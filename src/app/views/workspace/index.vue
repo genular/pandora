@@ -1,40 +1,73 @@
 <template>
     <div class="app-container workspace-container" v-loading="loading" :element-loading-text="$t('globals.page_loading')" @click="closeContextMenus">
-        <el-row type="flex" align="top">
-            <el-col :span="24">
-                <public-import style="float: left" ref="publicImporte" v-on:refresh-items="refreshFilesInDirectory">
-                </public-import>
-                <el-button style="float: right" icon="el-icon-delete" size="medium" type="primary" round @click.prevent.stop="deleteFilesInDirectory">
-                    {{ $t("views.workspace.index.buttons.delete_all") }}
-                </el-button>
-                <el-button style="float: right; margin-right: 15px;" icon="el-icon-folder-add" size="medium" type="primary" round @click.prevent.stop="createDirectory">
+        <div class="workspace-toolbar">
+            <div class="workspace-toolbar-left">
+                <public-import ref="publicImporte" v-on:refresh-items="refreshFilesInDirectory"></public-import>
+            </div>
+            <div class="workspace-toolbar-right">
+                <el-button icon="el-icon-folder-add" size="small" type="primary" round @click.prevent.stop="createDirectory">
                     {{ $t("views.workspace.index.buttons.create_directory") }}
                 </el-button>
-            </el-col>
-        </el-row>
+                <el-button icon="el-icon-delete" size="small" type="primary" plain round @click.prevent.stop="deleteFilesInDirectory">
+                    {{ $t("views.workspace.index.buttons.delete_all") }}
+                </el-button>
+            </div>
+        </div>
         <el-row class="dropzone-container" type="flex" align="top">
             <el-col :span="24">
                 <dropzone ref="workspaceDropzone" id="workspaceDropzone" v-on:fileRemoved="dropzoneRemoved" v-on:fileUploaded="dropzoneUploaded" v-on:actionListener="dropzoneFileClick" :showRemoveLink="!$config.isDemoServer" :thumbnailHeight="100" :thumbnailWidth="100" :maxFiles="1000" :maxFilesize="1000000" :authToken="auth_token" acceptedFiles=".txt,.csv,.gz,.fcs" :url="user_settings_server_address_backend + '/backend/system/filesystem/upload'"></dropzone>
             </el-col>
         </el-row>
-        <el-row class="dropzone-container" type="flex" align="top">
-            <el-col :span="24">
-                <i class="el-icon-s-home" style="float: left;font-size: 24px;line-height: 24px;"></i>
-                <el-breadcrumb style="float: left;padding-left: 10px;line-height: 24px;font-size: 18px;" separator-class="el-icon-arrow-right">
+        <div class="workspace-path-sort-bar">
+            <div class="workspace-path">
+                <i class="el-icon-s-home path-home-icon"></i>
+                <el-breadcrumb class="path-breadcrumb" separator-class="el-icon-arrow-right">
                     <el-breadcrumb-item v-for="(item, index) in workspace_current_directory.split('/')" :key="index">
                         <a @click="changeDirectory(workspace_current_directory.split('/').slice(0, index + 1).join('/'))">{{ item }}</a>
                     </el-breadcrumb-item>
                 </el-breadcrumb>
-            </el-col>
-        </el-row>
-        <el-row type="flex" align="top" style="padding-top: 10px; text-align: right">
-            <el-col :span="24">
-                <el-select @change="refreshFilesInDirectory" style="width: 140px; padding-right: 10px" class="filter-item" v-model="fetchSettings.args.sort_by">
+            </div>
+            <div class="workspace-sort-controls">
+                <el-select @change="refreshFilesInDirectory" size="small" class="filter-item workspace-sort-select" v-model="fetchSettings.args.sort_by">
                     <el-option v-for="item in fetchSettings.options.sort" :key="item.key" :label="item.label" :value="item.key"></el-option>
                 </el-select>
                 <el-switch v-model="fetchSettings.args.sort" @change="refreshFilesInDirectory" active-color="#13ce66" inactive-color="#ff4949" active-text="ASC" inactive-text="DESC"></el-switch>
-            </el-col>
-        </el-row>
+            </div>
+        </div>
+        <div v-if="selectedFiles.length > 0" class="workspace-selected-actions">
+            <span class="selected-file-label">
+                <i class="el-icon-document"></i>
+                {{ selectedFiles[0].basename }}
+            </span>
+            <div class="selected-file-buttons">
+                <el-button
+                    v-if="selectedFiles[0].extension === 'csv'"
+                    size="mini"
+                    type="info"
+                    plain
+                    round
+                    icon="el-icon-view"
+                    @click.prevent.stop="runSelectedFileAction('preview')"
+                >{{ $t("views.workspace.index.context_menu.preview") }}</el-button>
+                <el-button
+                    size="mini"
+                    type="success"
+                    plain
+                    round
+                    icon="el-icon-download"
+                    @click.prevent.stop="runSelectedFileAction('download')"
+                >{{ $t("views.workspace.index.context_menu.download") }}</el-button>
+                <el-button
+                    v-if="!$config.isDemoServer"
+                    size="mini"
+                    type="danger"
+                    plain
+                    round
+                    icon="el-icon-delete"
+                    @click.prevent.stop="runSelectedFileAction('delete')"
+                >{{ $t("views.workspace.index.context_menu.delete") }}</el-button>
+            </div>
+        </div>
         <el-row class="files-container" type="flex" align="top">
             <el-col :span="24">
                 <div class="dropzone-previews dropzone"></div>
@@ -49,7 +82,7 @@
                 <li class="menu-option" v-if="contextmenu.selectedFile && contextmenu.selectedFile.extension === 'csv'" @click="contextAction('preview')">{{ $t("views.workspace.index.context_menu.preview") }}</li>
             </ul>
         </div>
-        <el-dialog :title="'Preview of the First ' + currentPreviewRows + ' Rows and 50 Columns'" :visible.sync="previewFileDataDialog" width="50%">
+        <el-dialog :title="'Preview of the First ' + currentPreviewRows + ' Rows and 50 Columns'" :visible.sync="previewFileDataDialog" width="75%" append-to-body>
             <div class="dataset_preview_container">
                 <el-table 
                     height="500" 
@@ -185,7 +218,9 @@ export default {
                 })
                 .then((_) => {
                     if (!this.$config.isDemoServer) {
-                        this.$refs.workspaceDropzone.removeAllFiles(false);
+                        if (this.$refs.workspaceDropzone) {
+                            this.$refs.workspaceDropzone.removeAllFiles(false);
+                        }
                     } else {
                         this.$message({
                             type: "warning",
@@ -201,7 +236,7 @@ export default {
                 });
         },
         manuallyAddFiles(files) {
-            if (Array.isArray(files)) {
+            if (Array.isArray(files) && this.$refs.workspaceDropzone) {
                 files.map((file, i) => {
                     this.totalFileSize += file.size;
 
@@ -241,13 +276,39 @@ export default {
             }
         },
         toggleMenu(command) {
-            this.contextmenu.element.style.display = command === "show" ? "block" : "none";
-            this.contextmenu.visible = !this.contextmenu.visible;
+            if (!this.contextmenu.element) {
+                return;
+            }
+            const show = command === "show";
+            this.contextmenu.element.style.display = show ? "block" : "none";
+            this.contextmenu.visible = show;
         },
         setPosition({ top, left }) {
-            this.contextmenu.element.style.left = `${left}px`;
-            this.contextmenu.element.style.top = `${top}px`;
+            if (!this.contextmenu.element) {
+                return;
+            }
+            const menuWidth = 170;
+            const menuHeight = 180;
+            const clampedLeft = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - menuWidth - 8));
+            const clampedTop = Math.min(Math.max(8, top), Math.max(8, window.innerHeight - menuHeight - 8));
+            this.contextmenu.element.style.left = `${clampedLeft}px`;
+            this.contextmenu.element.style.top = `${clampedTop}px`;
             this.toggleMenu("show");
+        },
+        runSelectedFileAction(action) {
+            if (!this.selectedFiles || this.selectedFiles.length === 0) {
+                return;
+            }
+            const f = this.selectedFiles[0];
+            this.contextmenu.selectedFile = {
+                fileId: f.id,
+                id: f.id,
+                name: f.basename,
+                basename: f.basename,
+                extension: f.extension,
+                item_type: f.item_type,
+            };
+            this.contextAction(action);
         },
         getPreviewSummaries(param) {
             const { columns, data } = param;
@@ -344,8 +405,8 @@ export default {
                 this.contextmenu.selectedFile = item.file;
 
                 this.setPosition({
-                    left: item.event.pageX,
-                    top: item.event.pageY,
+                    left: item.event.clientX,
+                    top: item.event.clientY,
                 });
                 return false;
             }
@@ -376,9 +437,13 @@ export default {
                 // if file is not selected deselect all others and select current
             } else {
                 this.selectedFiles = this.selectedFiles.filter(({ id }) => selectedFile.id !== id);
-                this.$refs.workspaceDropzone.deselectAllFiles();
+                if (this.$refs.workspaceDropzone) {
+                    this.$refs.workspaceDropzone.deselectAllFiles();
+                }
                 if (isAlreadySelected === false) {
-                    item.file.previewElement.classList.add("dz-selected");
+                    if (item.file.previewElement) {
+                        item.file.previewElement.classList.add("dz-selected");
+                    }
                     this.selectedFiles = [selectedFile];
                 }
             }
@@ -484,7 +549,7 @@ export default {
                             this.totalFiles = response.data.message.length;
                             this.manuallyAddFiles(response.data.message);
 
-                            if (this.selectedFiles.length > 0) {
+                            if (this.selectedFiles.length > 0 && this.$refs.workspaceDropzone) {
                                 this.$refs.workspaceDropzone.preselectFilesByID(this.selectedFiles);
                             }
                         }
@@ -500,7 +565,10 @@ export default {
         },
         refreshFilesInDirectory() {
             this.refreshLoading = true;
-            this.$refs.workspaceDropzone.removeAllFiles(false);
+            this.directoryFilesHash = "";
+            if (this.$refs.workspaceDropzone) {
+                this.$refs.workspaceDropzone.removeAllFiles(false);
+            }
             this.fetchReadFilesInDirectory();
             this.refreshLoading = false;
         },
@@ -508,7 +576,9 @@ export default {
     watch: {
         selectedFiles(newVal, oldVal) {
             if (newVal.length === 0) {
-                this.$refs.workspaceDropzone.deselectAllFiles();
+                if (this.$refs.workspaceDropzone) {
+                    this.$refs.workspaceDropzone.deselectAllFiles();
+                }
                 // Reset selected file details that are set in editing module
                 this.selectedFileDetails = { id: null, columns: [], summary: [] };
             }
@@ -518,13 +588,129 @@ export default {
 
 </script>
 <style rel="stylesheet/scss" lang="scss">
+.workspace-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    .workspace-toolbar-left,
+    .workspace-toolbar-right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+
+        .el-button {
+            margin-left: 0 !important;
+        }
+    }
+}
+
+.workspace-path-sort-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+
+    .workspace-path {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1 1 200px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+
+        .path-home-icon {
+            font-size: 20px;
+            line-height: 1;
+            flex: 0 0 auto;
+        }
+
+        .path-breadcrumb {
+            font-size: 16px;
+            line-height: 22px;
+            white-space: nowrap;
+        }
+    }
+
+    .workspace-sort-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 0 0 auto;
+
+        .workspace-sort-select {
+            width: 130px;
+        }
+    }
+}
+
+.workspace-selected-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 12px;
+    background-color: #f4f5fb;
+    border: 1px solid #e0e3f0;
+    border-radius: 6px;
+
+    .selected-file-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: #35224a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
+    }
+
+    .selected-file-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+
+        .el-button {
+            margin-left: 0 !important;
+        }
+    }
+}
 
 .dropzone-container {
     margin-top: 10px;
+
+    #workspaceDropzone {
+        border: 2px dashed #d2d6e6;
+        border-radius: 8px;
+        background-color: #fafbfe;
+        min-height: 82px;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+
+        &:hover {
+            border-color: #35224a;
+            background-color: #f3f4fb;
+        }
+
+        > .dz-default {
+            padding: 16px 12px;
+            span i {
+                font-size: 20px !important;
+            }
+        }
+    }
 }
 
 .dropzone-context-menu {
-    box-shadow: 0 4px 5px 3px rgb(239, 240, 249);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    border: 1px solid #e4e7ed;
+    border-radius: 4px;
     position: fixed;
     display: none;
     z-index: 1001;
@@ -537,7 +723,7 @@ export default {
 
         .menu-option {
             font-size: 14px;
-            padding: 10px 40px 10px 20px;
+            padding: 10px 32px 10px 18px;
             cursor: pointer;
 
             &:hover {
@@ -549,10 +735,17 @@ export default {
 
 .files-container {
     margin-top: 10px;
+
+    .dropzone-previews {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: flex-start;
+    }
 }
 
 .dataset_preview_container {
-    max-height: 500px;
+    max-height: 60vh;
     overflow: auto;
     .custom-column .cell {
         overflow: hidden;
@@ -561,6 +754,34 @@ export default {
     }
 }
 
+@media (max-width: 767px) {
+    .workspace-toolbar {
+        .workspace-toolbar-left,
+        .workspace-toolbar-right {
+            width: 100%;
 
+            .workspace-public-import {
+                width: 100%;
+                .el-button {
+                    width: 100%;
+                }
+            }
 
+            > .el-button {
+                flex: 1 1 calc(50% - 4px);
+            }
+        }
+    }
+
+    .workspace-path-sort-bar {
+        .workspace-path .path-breadcrumb {
+            font-size: 14px;
+        }
+
+        .workspace-sort-controls {
+            width: 100%;
+            justify-content: space-between;
+        }
+    }
+}
 </style>

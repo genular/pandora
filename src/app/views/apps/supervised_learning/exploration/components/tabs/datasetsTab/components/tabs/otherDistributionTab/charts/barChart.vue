@@ -3,7 +3,7 @@
 </template>
 
 <script>
-import echarts from "echarts";
+import * as echarts from "echarts";
 // echarts theme
 require("echarts/theme/macarons");
 
@@ -46,10 +46,13 @@ export default {
         window.addEventListener("resize", this.__resizeHanlder);
     },
     beforeDestroy() {
+        if (this.__resizeHanlder) {
+            window.removeEventListener("resize", this.__resizeHanlder);
+            this.__resizeHanlder = null;
+        }
         if (!this.chart) {
             return;
         }
-        window.removeEventListener("resize", this.__resizeHanlder);
         this.chart.dispose();
         this.chart = null;
     },

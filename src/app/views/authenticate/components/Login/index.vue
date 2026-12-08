@@ -7,17 +7,19 @@
                         <el-input name="username" type="text" v-model="loginForm.username" autoComplete="on" :placeholder="$t('views.authenticate.components.Login.username')" />
                     </el-form-item>
                     <el-form-item prop="password">
-                        <el-input
-                            name="password"
-                            :type="passwordType"
-                            @keyup.enter.native="handleLogin"
-                            v-model="loginForm.password"
-                            autoComplete="on"
-                            :placeholder="$t('views.authenticate.components.Login.password')"
-                        />
-                        <span class="show-pwd" @click="showPassword">
-                            <i class="fa fa-icon fa-eye"></i>
-                        </span>
+                        <div class="password-input-wrap">
+                            <el-input
+                                name="password"
+                                :type="passwordType"
+                                @keyup.enter.native="handleLogin"
+                                v-model="loginForm.password"
+                                autoComplete="on"
+                                :placeholder="$t('views.authenticate.components.Login.password')"
+                            />
+                            <span class="show-pwd" @click="showPassword">
+                                <i class="fa fa-icon fa-eye"></i>
+                            </span>
+                        </div>
                     </el-form-item>
                     
                     <el-row>
@@ -150,28 +152,31 @@ export default {
 </script>
 <style rel="stylesheet/scss" lang="scss">
 .login-tab-container {
-    min-width: 400px;
+    width: 400px;
+    max-width: 100%;
+    min-width: 0;
 
-    @media only screen and (max-width: 768px) {
-        min-width: 100%;
+    @media only screen and (max-width: 767px) {
+        width: 100%;
+        min-width: 0;
     }
 
     .login-tab-form {
-        padding: 15px;
+        padding: 20px 18px 14px;
+
         .button-login {
             width: 100%;
             margin-top: 15px;
             margin-bottom: 0;
             margin-left: 0;
             margin-right: 0;
-            height: 75px;
+            height: 60px;
             font-size: 18px;
         }
     }
     .bottom-info {
         vertical-align: middle;
-        padding-right: 15px;
-        padding-bottom: 15px;
+        padding: 0 18px 18px;
         .info-text {
             text-align: left;
             height: 40px;
@@ -180,23 +185,51 @@ export default {
         }
         .info-button {
             text-align: right;
-            height: 40px;
+            min-height: 40px;
             line-height: 40px;
         }
     }
     .el-form-item {
-        margin-bottom: 30px;
+        margin-bottom: 24px;
     }
 
     .el-form-item__error {
         padding-left: 5px;
     }
+
+    .password-input-wrap {
+        position: relative;
+
+        .el-input__inner {
+            padding-right: 38px;
+        }
+    }
+
     .show-pwd {
         position: absolute;
         right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
         font-size: 16px;
         color: #333;
         cursor: pointer;
+        line-height: 1;
+        padding: 6px 4px;
+    }
+
+    @media only screen and (max-width: 767px) {
+        .login-tab-form {
+            padding: 16px 14px 12px;
+
+            .button-login {
+                height: 48px;
+                font-size: 16px;
+            }
+        }
+
+        .bottom-info {
+            padding: 0 14px 14px;
+        }
     }
 }
 </style>

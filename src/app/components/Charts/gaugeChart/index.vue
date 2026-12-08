@@ -40,37 +40,85 @@ export default {
             default: 100,
         },
     },
-    watch: { 
-        dataValue: function(newVal, oldVal) { // watch it
+    watch: {
+        dataValue: function(newVal) { // watch it
             this.setChartOptions(newVal);
-        }
+        },
+        width() {
+            this.$nextTick(() => {
+                this.handleResize();
+            });
+        },
+        height() {
+            this.$nextTick(() => {
+                this.handleResize();
+            });
+        },
     },
-    data() {
-        return {
-            chart: null,
-        };
+    created() {
+        this.chart = null;
+        this.__resizeHandler = null;
+        this.__resizeObserver = null;
+        this._isCompactGauge = null;
     },
     mounted() {
         this.$nextTick(() => {
             this.initChart();
         });
-        this.__resizeHanlder = debounce(() => {
-            if (this.chart) {
-                this.chart.resize();
-            }
+        this.__resizeHandler = debounce(() => {
+            this.handleResize();
         }, 100);
-        window.addEventListener("resize", this.__resizeHanlder);
+        window.addEventListener("resize", this.__resizeHandler);
+        if (typeof ResizeObserver !== "undefined" && this.$el) {
+            this.__resizeObserver = new ResizeObserver(this.__resizeHandler);
+            this.__resizeObserver.observe(this.$el);
+        }
     },
     beforeDestroy() {
-        if (!this.chart) {
-            return;
+        if (this.__resizeHandler) {
+            window.removeEventListener("resize", this.__resizeHandler);
+            this.__resizeHandler = null;
         }
-        window.removeEventListener("resize", this.__resizeHanlder);
-        this.chart.dispose();
-        this.chart = null;
+        if (this.__resizeObserver) {
+            this.__resizeObserver.disconnect();
+            this.__resizeObserver = null;
+        }
+        if (this.chart) {
+            this.chart.dispose();
+            this.chart = null;
+        }
     },
     methods: {
+        isCompactContainer() {
+            let containerHeight = 300;
+            if (this.$el && this.$el.clientHeight > 0) {
+                containerHeight = this.$el.clientHeight;
+            } else {
+                const parsed = parseInt(this.height, 10);
+                if (!isNaN(parsed) && parsed > 0) {
+                    containerHeight = parsed;
+                }
+            }
+            return containerHeight <= 180;
+        },
+        handleResize() {
+            if (!this.chart) {
+                return;
+            }
+            this.chart.resize();
+            const compact = this.isCompactContainer();
+            if (this._isCompactGauge !== compact) {
+                this.setChartOptions();
+            }
+        },
         setChartOptions() {
+            if (!this.chart) {
+                return;
+            }
+            const compact = this.isCompactContainer();
+            this._isCompactGauge = compact;
+
+            const lineWidth = compact ? 7 : 10;
             const chartOptions = {
                 series: [
                     // POPULATE THIS
@@ -84,7 +132,7 @@ export default {
                     type: "gauge",
                     axisLine: {
                         lineStyle: {
-                            width: 10,
+                            width: lineWidth,
                             color: [
                                 [0.15, "#472D2D"],
                                 [0.3, "#678983"],
@@ -99,31 +147,31 @@ export default {
                         },
                     },
                     axisTick: {
-                        distance: -10,
-                        length: 5,
+                        distance: -lineWidth,
+                        length: compact ? 3 : 5,
                         lineStyle: {
                             color: "#fff",
                             width: 1,
                         },
                     },
                     splitLine: {
-                        distance: -10,
-                        length: 5,
+                        distance: -lineWidth,
+                        length: compact ? 6 : 5,
                         lineStyle: {
                             color: "#fff",
-                            width: 10,
+                            width: compact ? 2 : 10,
                         },
                     },
                     axisLabel: {
                         color: "inherit",
-                        distance: 30,
-                        fontSize: 14,
+                        distance: compact ? 12 : 30,
+                        fontSize: compact ? 9 : 14,
                     },
                     detail: {
                         valueAnimation: true,
                         formatter: "{value}",
                         color: "inherit",
-                        fontSize: 14,
+                        fontSize: compact ? 12 : 14,
                     },
                     data: [
                         {
@@ -133,12 +181,15 @@ export default {
                 });
             }
 
-            this.chart.setOption(chartOptions);
+            this.chart.setOption(chartOptions, true);
         },
         initChart() {
-          // Initialize the chart
-          this.chart = echarts.init(this.$el, 'macarons');
-          this.setChartOptions();
+            if (!this.$el) {
+                return;
+            }
+            // Initialize the chart
+            this.chart = echarts.init(this.$el, 'macarons');
+            this.setChartOptions();
         }
     },
 };

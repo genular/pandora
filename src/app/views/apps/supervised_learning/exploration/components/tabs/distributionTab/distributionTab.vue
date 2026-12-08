@@ -33,7 +33,7 @@ export default {
     props: {
         jobDetailsData: {
             type: Object,
-            default: {}
+            default: () => ({})
         }
     },
     components: { subTabPane },
@@ -105,20 +105,5 @@ export default {
     }
 };
 </script>
-<style rel="stylesheet/scss" lang="scss">
-.clustering_form {
-    .el-form-item {
-        margin-bottom: 5px;
-        .checkbox_group {
-            .el-checkbox {
-                float: left;
-                min-width: 100px;
-            }
-        }
-        label {
-            color: #333333;
-            font-weight: 500;
-        }
-    }
-}
+<style rel="stylesheet/scss" lang="scss" scoped>
 </style>

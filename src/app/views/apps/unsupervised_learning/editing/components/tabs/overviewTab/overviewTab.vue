@@ -14,10 +14,10 @@
                 <!-- <pre>{{ JSON.stringify(selectedFileDetails, null, "\t") }}</pre> -->
             </el-col>
         </el-row>
-        <el-row v-else type="flex" align="top">
-            <el-col :span="4">
+        <el-row v-else :gutter="16" class="editing-split-row">
+            <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-row>
-                    <el-form ref="settingsForm" :model="settingsForm">
+                    <el-form ref="settingsForm" :model="settingsForm" class="pandora-settings-form">
                         <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
                             <el-collapse-item title="Column Selection" name="columnSelection">
                                 <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.title')">
@@ -36,7 +36,7 @@
                                         style="padding: 0; float: right" 
                                         v-waves 
                                         :icon="bottomBarOpen ? 'el-icon-arrow-down' : 'el-icon-arrow-up'" 
-                                        @click="bottomBarOpen = !bottomBarOpen">
+                                        @click="toggleBottomBar">
                                     </el-button>
                                     <br />
                                     <el-select
@@ -99,9 +99,9 @@
                                             <span style="float: right; color: #8492a6; font-size: 13px">
                                                 <el-tooltip placement="top">
                                                     <div slot="content" style="text-align: center">
-                                                        <img :src="'static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
+                                                        <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
                                                         <br />
-                                                        <span style="max-width: 125px; width: 150px; display: block">{{ item.description }}</span>
+                                                        <span style="max-width: 150px; display: block">{{ item.description }}</span>
                                                     </div>
                                                     <span class="el-icon-info"></span>
                                                 </el-tooltip>
@@ -117,9 +117,9 @@
                                             <span style="float: right; color: #8492a6; font-size: 13px">
                                                 <el-tooltip placement="top">
                                                     <div slot="content" style="text-align: center">
-                                                        <img :src="'static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
+                                                        <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
                                                         <br />
-                                                        <span style="max-width: 125px; width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                        <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
                                                     </div>
                                                     <span class="el-icon-info"></span>
                                                 </el-tooltip>
@@ -137,31 +137,23 @@
                                 </el-form-item>
                             </el-collapse-item>
                         </el-collapse>
-                        <el-row>
-                            <el-col :span="12" v-if="plot_data.saveObjectHash !== false">
-                                <el-form-item>
-                                    <el-tooltip placement="top">
-                                        <div slot="content" v-html="$t('views.apps.unsupervised_learning.editing.index.button.download_r_data.description')"></div>
-                                        <el-button style="float: left" type="danger" size="large" round @click="downloadRawData">
-                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                            <i class="el-icon-download el-icon-right"></i>
-                                        </el-button>
-                                    </el-tooltip>
-                                </el-form-item>
-                            </el-col>
+                        <div class="pandora-action-buttons">
+                            <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                                <div slot="content" v-html="$t('views.apps.unsupervised_learning.editing.index.button.download_r_data.description')"></div>
+                                <el-button type="danger" size="small" round @click="downloadRawData">
+                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                    <i class="el-icon-download el-icon-right"></i>
+                                </el-button>
+                            </el-tooltip>
 
-                            <el-col :span="plot_data.saveObjectHash !== false ? 12 : 24">
-                                <el-form-item>
-                                    <el-button type="primary" size="large" round @click="redrawImage" style="float: right">
-                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                                    </el-button>
-                                </el-form-item>
-                            </el-col>
-                        </el-row>
+                            <el-button type="primary" size="small" round @click="redrawImage">
+                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                            </el-button>
+                        </div>
                     </el-form>
                 </el-row>
             </el-col>
-            <el-col :span="19" :offset="1" class="data-overview-container" style="text-align: center">
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="data-overview-container" style="text-align: center">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
                     <el-tab-pane
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
@@ -181,20 +173,18 @@
                                         </span>
                                     </el-col>
                                     <el-col :span="24">
-                                        <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                            <div slot="content">
-                                                <el-button type="success" round @click="downloadPlotImage('table_plot')">
-                                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                </el-button>
-                                            </div>
-
+                                        <div class="plot-action-bar">
+                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('table_plot')">
+                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                            </el-button>
+                                        </div>
+                                        <div class="plot-image-wrapper">
                                             <img
                                                 id="analysis_images_table_plot"
                                                 class="animated fadeIn analysis_images"
                                                 :src="'data:image/png;base64,' + plot_data.table_plot_png"
-                                                fit="scale-down"
                                             />
-                                        </el-tooltip>
+                                        </div>
                                     </el-col>
                                 </el-row>
                             </el-col>
@@ -217,23 +207,22 @@
                                 <el-row>
                                     <el-col :span="24">
                                         <span>
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description") }}
+                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description") }}
                                         </span>
                                     </el-col>
                                     <el-col :span="24">
-                                        <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                            <div slot="content">
-                                                <el-button type="success" round @click="downloadPlotImage('distribution_plot')">
-                                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                </el-button>
-                                            </div>
+                                        <div class="plot-action-bar">
+                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('distribution_plot')">
+                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                            </el-button>
+                                        </div>
+                                        <div class="plot-image-wrapper">
                                             <img
                                                 id="analysis_images_distribution_plot"
                                                 class="animated fadeIn analysis_images"
                                                 :src="'data:image/png;base64,' + plot_data.distribution_plot_png"
-                                                fit="scale-down"
                                             />
-                                        </el-tooltip>
+                                        </div>
                                     </el-col>
                                 </el-row>
                             </el-col>
@@ -247,6 +236,12 @@
         </el-row>
 
         <el-aside class="bottom-column-details-bar" :class="{ open: bottomBarOpen }">
+            <div class="bottom-column-details-header">
+                <span class="bottom-column-details-title">Selected Column Details ({{ reverseSelectedColumns.length }})</span>
+                <el-button size="mini" type="info" plain icon="el-icon-close" @click="bottomBarOpen = false">
+                    Close
+                </el-button>
+            </div>
             <el-row v-for="(item, index) in reverseSelectedColumns" :key="item.remapped">
                 <el-card class="box-card box-column-item animated fadeIn" shadow="never">
                     <div slot="header" class="clearfix">
@@ -285,8 +280,8 @@
                             </div>
                             <i class="el-icon-question"></i>
                         </el-tooltip>
-                        Unique < 10%: <div class="box-column-item-details">{{ item.valid_10p === 1 ? "Yes" : "No" }}
-                    </div>
+                        Unique &lt; 10%:
+                        <div class="box-column-item-details">{{ item.valid_10p === 1 ? "Yes" : "No" }}</div>
                     </div>
                     <div class="box-column-item-text">
                         <el-tooltip placement="top">
@@ -309,9 +304,11 @@ import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
 
 import waves from "@/directive/waves";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "overviewTab",
+    mixins: [responsiveMixin],
     directives: {
         waves,
     },
@@ -393,6 +390,16 @@ export default {
         this.isTabEnabled();
     },
     methods: {
+        toggleBottomBar() {
+            if (!this.bottomBarOpen && typeof document !== "undefined") {
+                if (document.activeElement && typeof document.activeElement.blur === "function") {
+                    document.activeElement.blur();
+                }
+                document.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+                document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+            }
+            this.bottomBarOpen = !this.bottomBarOpen;
+        },
         downloadTable() {
             const exportData = this.selectedFileDetails.columns;
             import("@/vendor/Export2Excel").then((excel) => {
@@ -473,6 +480,9 @@ export default {
                 return; // Abort further execution
             }
 
+            // Send preProcessDataset alongside legacy preProcessedData to match updated overview API
+            settingsForm.preProcessDataset = settingsForm.preProcessedData;
+
             fetchOverViewPlot({
                 selectedFileID: this.selectedFiles[0].id,
                 settings: settingsForm,
@@ -486,10 +496,10 @@ export default {
                             const respItem = respData[respIndex];
 
                             // Check if response item is empty object or undefined
-                            const isEmptyObject = respItem && typeof respItem === "object" && Object.keys(respItem).length === 0;
+                            const isEmptyObject = respItem !== null && typeof respItem === "object" && Object.keys(respItem).length === 0;
 
                             // Only set data if it's non-empty and encode if it's a string (e.g., base64 image data)
-                            if (!isEmptyObject && respItem !== undefined) {
+                            if (!isEmptyObject && respItem !== undefined && respItem !== null && respItem !== false) {
                                 this.plot_data[respIndex] = typeof respItem === "string" ? encodeURIComponent(respItem) : respItem;
                                 
                                 // Update lastValid if the item is a plot type and not PNG or saveObjectHash
@@ -498,7 +508,7 @@ export default {
                                 }
                             } else {
                                 // If the item is empty and not a PNG or saveObjectHash, show error message
-                                if (!respIndex.endsWith("_png") && respIndex !== "saveObjectHash") {
+                                if (respItem !== false && !respIndex.endsWith("_png") && respIndex !== "saveObjectHash") {
                                     this.$message({
                                         message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
                                         type: "error",
@@ -559,11 +569,18 @@ export default {
             });
         },
         querySearch(query) {
+            if (!query || query.trim() === "") {
+                this.selectedFileDetailsDisplay = this.selectedFileDetails.columns || [];
+                return;
+            }
+            if (!this.fuseIndex) {
+                return;
+            }
             const items_found = this.fuseIndex.search(query);
             this.selectedFileDetailsDisplay = items_found.map((x) => x.item);
         },
         downloadPlotImage(imageType) {
-            if (typeof this.plot_data[imageType] === "undefined") {
+            if (typeof this.plot_data[imageType] === "undefined" || !this.plot_data[imageType]) {
                 return;
             }
 
@@ -580,14 +597,17 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
         },
         resetVariables() {
             this.fuseIndex = null;
+            this.bottomBarOpen = false;
             this.activeTab = "table_plot";
             this.selectedFileDetailsDisplay = [];
 
             this.settingsForm = {
                 selectedColumns: [],
+                cutOffColumnSize: 10,
                 groupingVariable: [],
                 preProcessedData: true,
                 fontSize: 12,
@@ -602,33 +622,37 @@ export default {
 
                 distribution_plot: false,
                 distribution_plot_png: false,
+
+                saveObjectHash: false,
             };
         },
     },
 
     watch: {
-        selectedFileDetails: function (newVal, oldVal) {
-            console.log("File selected change detected " + this.$options.name);
+        selectedFileDetails: {
+            handler(newVal) {
+                console.log("File selected change detected " + this.$options.name);
 
-            if (newVal.columns.length >= 1) {
-                this.tabEnabled = true;
-            } else {
-                this.tabEnabled = false;
-            }
+                if (newVal && newVal.columns && newVal.columns.length >= 1) {
+                    this.tabEnabled = true;
+                } else {
+                    this.tabEnabled = false;
+                }
 
-            this.resetVariables();
+                this.resetVariables();
 
-            if (this.tabEnabled === true) {
-                this.initFuse(newVal.columns);
-            }
+                if (this.tabEnabled === true) {
+                    this.initFuse(newVal.columns);
+                }
+            },
+            deep: true,
         },
-        deep: true,
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
     .data-overview-container {
-        .el-tabs__header {
+        /deep/ .el-tabs__header {
             padding-left: 20px;
             border-top-left-radius: 5px;
             border-top-right-radius: 5px;
@@ -636,7 +660,22 @@ export default {
     }
 
     .analysis_images {
-        width: 75%;
+        max-width: 80%;
+        width: auto;
+        height: auto;
     }
 
+    @media only screen and (max-width: 1023px) {
+        .data-overview-container {
+            /deep/ .el-tabs__header {
+                padding-left: 8px;
+            }
+        }
+
+        .analysis_images {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+        }
+    }
 </style>

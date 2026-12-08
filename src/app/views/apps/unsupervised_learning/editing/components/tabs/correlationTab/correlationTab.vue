@@ -12,9 +12,9 @@
                 ></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else type="flex" align="top">
-            <el-col :span="4">
-                <el-form ref="settingsForm" :model="settingsForm">
+        <el-row v-else :gutter="16" class="editing-split-row">
+            <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
+                <el-form ref="settingsForm" :model="settingsForm" class="pandora-settings-form">
 
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
                         <!-- Column Selection Section -->
@@ -81,7 +81,7 @@
                                 <el-select
                                     style="float: left;width: 100%;"
                                     v-model="settingsForm.correlation_method"
-                                    :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.correlation_method.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.correlation_method.placeholder')"
                                 >
                                     <el-option
                                         v-for="item in settingOptions.correlation_method"
@@ -109,14 +109,17 @@
                                     style="float: left; width: 100%"
                                     v-model="selectedPreProcess"
                                     clearable
+                                    collapse-tags
                                     :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')"
                                     multiple
                                 >
-                                    <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :value="item.value" :disabled="item.disabled">
-                                        <span style="float: left; margin-right: 10px; color: #8492a6; font-size: 13px">{{ item.value }}</span>
-                                        <span style="float: right">
-                                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                        </span>
+                                    <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
+                                        <div class="preprocess-option-row">
+                                            <span class="preprocess-option-key">{{ item.value }}</span>
+                                            <span class="preprocess-option-label">
+                                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
+                                            </span>
+                                        </div>
                                     </el-option>
                                 </el-select>
                             </el-form-item>
@@ -390,45 +393,36 @@
                             </el-form-item>
                         </el-collapse-item>
                     </el-collapse>
-                    <el-row>
-                        <el-col :span="12" v-if="plot_data.saveObjectHash !== false">
-                            <el-form-item>
-                                <el-tooltip placement="top">
-                                    <div slot="content">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
-                                    </div>
-                                    <el-button style="float: left"  size="large" type="danger" round @click="downloadRawData">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                        <i class="el-icon-download el-icon-right"></i>
-                                    </el-button>
-                                </el-tooltip>
-                            </el-form-item>
-                        </el-col>
+                    <div class="pandora-action-buttons">
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button size="small" type="danger" round @click="downloadRawData">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
+                            </el-button>
+                        </el-tooltip>
 
-                        <el-col :span="plot_data.saveObjectHash !== false ? 12 : 24">
-                            <el-form-item>
-                                <el-button type="primary" size="large" round @click="redrawImage" style="float: right">
-                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                                </el-button>
-                            </el-form-item>
-                        </el-col>
-                    </el-row>
+                        <el-button type="primary" size="small" round @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
                 </el-form>
             </el-col>
-            <el-col :span="19" :offset="1">
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
                 <el-row v-if="plot_data.correlation_plot_png !== false" style="text-align: center">
-                    <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                        <div slot="content">
-                            <el-button type="success" round @click="downloadPlotImage('correlation_plot')">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                            </el-button>
-                        </div>
+                    <div class="plot-action-bar">
+                        <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('correlation_plot')">
+                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                        </el-button>
+                    </div>
+                    <div class="plot-image-wrapper">
                         <img
                             class="animated fadeIn analysis_images_corolation"
                             :src="'data:image/png;base64,' + plot_data.correlation_plot_png"
-                            fit="scale-down"
                         />
-                    </el-tooltip>
+                    </div>
                 </el-row>
                 <el-row v-else class="plot-placeholder">
                     <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -445,9 +439,11 @@ import { debounce } from "@/utils/helpers";
 import Fuse from "fuse.js";
 
 import waves from "@/directive/waves";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "correlationTab",
+    mixins: [responsiveMixin],
     directives: {
         waves,
     },
@@ -702,6 +698,13 @@ export default {
             });
         },
         querySearch(query) {
+            if (!query || query.trim() === "") {
+                this.selectedFileDetailsDisplay = this.selectedFileDetails.columns || [];
+                return;
+            }
+            if (!this.fuseIndex) {
+                return;
+            }
             const items_found = this.fuseIndex.search(query);
             this.selectedFileDetailsDisplay = items_found.map((x) => x.item);
         },
@@ -726,7 +729,7 @@ export default {
             }
         },
         downloadPlotImage(imageType) {
-            if (typeof this.plot_data[imageType] === "undefined") {
+            if (typeof this.plot_data[imageType] === "undefined" || !this.plot_data[imageType]) {
                 return;
             }
             const svgImage = "data:image/svg+xml;base64," + this.plot_data[imageType];
@@ -740,6 +743,7 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
         },
         fetchRemoteAnalysis() {
             this.loadingPlot = true;
@@ -761,14 +765,16 @@ export default {
                         if (typeof this.plot_data[respIndex] !== "undefined") {
                             this.plot_data[respIndex] = false;
                             let respItem = respData[respIndex];
-                            if (respItem.length < 15 || typeof respItem == "undefined") {
+                            if (typeof respItem === "undefined" || respItem === null || respItem === false || (typeof respItem === "string" && respItem.length < 15)) {
                                 this.plot_data[respIndex] = false;
-                                this.$message({
-                                    message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
-                                    type: "error",
-                                });
+                                if (respIndex !== "saveObjectHash") {
+                                    this.$message({
+                                        message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
+                                        type: "error",
+                                    });
+                                }
                             } else {
-                                this.plot_data[respIndex] = encodeURIComponent(respItem);
+                                this.plot_data[respIndex] = typeof respItem === "string" ? encodeURIComponent(respItem) : respItem;
                             }
                         }
                     }
@@ -798,26 +804,57 @@ export default {
         },
     },
     watch: {
-        selectedFileDetails: function (newVal, oldVal) {
-            console.log("File selected change detected " + this.$options.name);
-            if (newVal.columns.length >= 1) {
-                this.tabEnabled = true;
-            } else {
-                this.tabEnabled = false;
-            }
-            this.resetVariables();
-            if (this.tabEnabled === true) {
-                this.initFuse(newVal.columns);
-            }
+        selectedFileDetails: {
+            handler(newVal) {
+                console.log("File selected change detected " + this.$options.name);
+                if (newVal && newVal.columns && newVal.columns.length >= 1) {
+                    this.tabEnabled = true;
+                } else {
+                    this.tabEnabled = false;
+                }
+                this.resetVariables();
+                if (this.tabEnabled === true) {
+                    this.initFuse(newVal.columns);
+                }
+            },
+            deep: true,
         },
-        deep: true,
     },
 };
 </script>
-<style rel="stylesheet/scss" lang="scss">
-
+<style rel="stylesheet/scss" lang="scss" scoped>
 .analysis_images_corolation {
-    width: 65%;
+    max-width: 80%;
+    width: auto;
+    height: auto;
 }
 
+.preprocess-option-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+
+    .preprocess-option-key {
+        color: #8492a6;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .preprocess-option-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: right;
+    }
+}
+
+@media only screen and (max-width: 1023px) {
+    .analysis_images_corolation {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+    }
+}
 </style>

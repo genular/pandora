@@ -1,13 +1,13 @@
 <template>
-    <div style="margin-top: -20px;height:100%;">
+    <div class="http404-wrapper">
         <div class="wscn-http404">
             <div class="pic-404">
                 <img class="pic-404__parent" :src="img_404" alt="404">
             </div>
             <div class="bullshit">
-                <div class="bullshit__oops">Oppssssss!</div>
+                <div class="bullshit__oops">Oops!</div>
                 <div class="bullshit__headline">{{ message }}</div>
-                <el-button type="danger" @click.native.prevent="handle404Refresh" style="float: right;">Reinitialize application</el-button>
+                <el-button type="danger" @click.native.prevent="handle404Refresh" class="bullshit__btn">Reinitialize application</el-button>
             </div>
         </div>
     </div>
@@ -36,46 +36,64 @@ export default {
 }
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.http404-wrapper {
+    width: 100%;
+    min-height: 100%;
+    height: 100%;
+    background-color: #ffffff;
+    overflow-y: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    box-sizing: border-box;
+}
+
 .wscn-http404 {
     position: relative;
-    width: 1200px;
-    margin: 20px auto 60px;
-    padding: 0 100px;
-    overflow: hidden;
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 32px;
+
     .pic-404 {
         position: relative;
-        float: left;
-        width: 600px;
-        padding: 150px 0;
+        flex: 1 1 320px;
+        max-width: 540px;
         overflow: hidden;
         &__parent {
+            display: block;
             width: 100%;
+            height: auto;
         }
     }
     .bullshit {
         position: relative;
-        float: left;
-        width: 300px;
-        padding: 150px 0;
+        flex: 1 1 260px;
+        max-width: 340px;
         overflow: hidden;
 
         &__oops {
-            font-size: 32px;
+            font-size: 36px;
             font-weight: bold;
-            line-height: 40px;
+            line-height: 1.2;
             color: #1482f0;
             opacity: 0;
-            margin-bottom: 20px;
+            margin-bottom: 14px;
             animation-name: slideUp;
             animation-duration: 0.5s;
             animation-fill-mode: forwards;
         }
         &__headline {
             font-size: 20px;
-            line-height: 24px;
+            line-height: 1.4;
             color: #1482f0;
             opacity: 0;
-            margin-bottom: 10px;
+            margin-bottom: 20px;
             animation-name: slideUp;
             animation-duration: 0.5s;
             animation-delay: 0.1s;
@@ -83,12 +101,34 @@ export default {
         }
         @keyframes slideUp {
             0% {
-                transform: translateY(60px);
+                transform: translateY(40px);
                 opacity: 0;
             }
             100% {
                 transform: translateY(0);
                 opacity: 1;
+            }
+        }
+    }
+}
+
+@media (max-width: 767px) {
+    .wscn-http404 {
+        gap: 20px;
+
+        .bullshit {
+            text-align: center;
+
+            &__oops {
+                font-size: 28px;
+            }
+
+            &__headline {
+                font-size: 16px;
+            }
+
+            &__btn {
+                width: 100%;
             }
         }
     }

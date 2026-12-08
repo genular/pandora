@@ -5,10 +5,27 @@ import {
     fetchServerLoad as APIFetchServerLoad
 } from "@/api/backend";
 
+const getInitialViewportWidth = () => (typeof window !== "undefined" ? window.innerWidth : 1280);
+const resolveDeviceType = (width) => {
+    if (width < 768) {
+        return "mobile";
+    }
+    if (width < 1024) {
+        return "tablet";
+    }
+    return "desktop";
+};
+
+const initialWidth = getInitialViewportWidth();
+const initialDevice = resolveDeviceType(initialWidth);
+
 const main = {
     state: {
+        device: initialDevice,
+        viewportWidth: initialWidth,
         sidebar: {
-            opened: !+estore.get("main-sidebar-opened"),
+            opened: initialDevice === "desktop" ? !+estore.get("main-sidebar-opened") : false,
+            withoutAnimation: false,
         },
         is_online: false,
         backendServerLoad: {},
@@ -44,13 +61,34 @@ const main = {
             estore.set("main-workspace-currentDirectory", currentDirectory);
         },
 
+        SET_DEVICE: (state, device) => {
+            state.device = device;
+        },
+        SET_VIEWPORT_WIDTH: (state, width) => {
+            state.viewportWidth = width;
+            state.device = resolveDeviceType(width);
+        },
         TOGGLE_SIDEBAR: (state) => {
-            if (state.sidebar.opened) {
-                estore.set("main-sidebar-opened", 1);
-            } else {
-                estore.set("main-sidebar-opened", 0);
+            state.sidebar.withoutAnimation = false;
+            if (state.device === "desktop") {
+                if (state.sidebar.opened) {
+                    estore.set("main-sidebar-opened", 1);
+                } else {
+                    estore.set("main-sidebar-opened", 0);
+                }
             }
             state.sidebar.opened = !state.sidebar.opened;
+        },
+        CLOSE_SIDEBAR: (state, withoutAnimation) => {
+            if (state.device === "desktop") {
+                estore.set("main-sidebar-opened", 1);
+            }
+            state.sidebar.opened = false;
+            state.sidebar.withoutAnimation = !!withoutAnimation;
+        },
+        OPEN_SIDEBAR: (state, withoutAnimation) => {
+            state.sidebar.opened = true;
+            state.sidebar.withoutAnimation = !!withoutAnimation;
         },
         SET_IS_ONLINE: (state, is_online) => {
             state.is_online = is_online;
@@ -116,6 +154,27 @@ const main = {
         },
         toggleSideBar({ commit }) {
             commit("TOGGLE_SIDEBAR");
+        },
+        closeSideBar({ commit }, { withoutAnimation = false } = {}) {
+            commit("CLOSE_SIDEBAR", withoutAnimation);
+        },
+        openSideBar({ commit }, { withoutAnimation = false } = {}) {
+            commit("OPEN_SIDEBAR", withoutAnimation);
+        },
+        setViewportWidth({ commit, state }, width) {
+            const prevDevice = state.device;
+            const nextDevice = resolveDeviceType(width);
+            commit("SET_VIEWPORT_WIDTH", width);
+            if (prevDevice === "desktop" && nextDevice !== "desktop" && state.sidebar.opened) {
+                commit("CLOSE_SIDEBAR", true);
+            } else if (prevDevice !== "desktop" && nextDevice === "desktop") {
+                const desktopOpened = !+estore.get("main-sidebar-opened");
+                if (desktopOpened) {
+                    commit("OPEN_SIDEBAR", true);
+                } else {
+                    commit("CLOSE_SIDEBAR", true);
+                }
+            }
         },
         setIsOnline({ commit }, is_online) {
             commit("SET_IS_ONLINE", is_online);

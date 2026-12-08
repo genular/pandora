@@ -56,34 +56,49 @@ export default {
 <style rel="stylesheet/scss" lang="scss">
 @import "~scss_vars";
 .app-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
     width: 100%;
-    height: 100%;
+    position: relative;
+    overflow: hidden;
 
     .app-main-inner {
         width: 100%;
-        min-width: 1000px;
-
+        min-width: 0;
         height: 100%;
-        overflow: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
         padding-top: 10px;
 
         .app-container {
+            width: 100%;
+            max-width: 100%;
+            padding-right: 12px;
+            padding-left: 12px;
+            padding-bottom: 96px;
+            padding-bottom: calc(96px + env(safe-area-inset-bottom));
 
-            padding-right: 10px;
-            padding-left: 10px;
-            padding-bottom: 120px;
+            @media only screen and (max-width: 767px) {
+                padding-right: 8px;
+                padding-left: 8px;
+                padding-bottom: 72px;
+                padding-bottom: calc(72px + env(safe-area-inset-bottom));
+            }
         }
 
         .lost-connectivity {
             .el-icon-loading {
-                font-size: 64px;
+                font-size: 48px;
             }
             .el-loading-text {
                 background-color: #35224a;
                 color: #fff;
                 font-weight: bold;
                 padding: 10px;
-                font-size: 18px;
+                font-size: 16px;
+                max-width: 90vw;
             }
         }
     }

@@ -12,9 +12,9 @@
                 ></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else type="flex" align="top">
-            <el-col :span="4">
-                <el-form ref="settingsForm" :model="settingsForm">
+        <el-row v-else :gutter="16" class="editing-split-row">
+            <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
+                <el-form ref="settingsForm" :model="settingsForm" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
                         <el-collapse-item title="Column Selection" name="columnSelection">
                             <el-form-item label="Columns:">
@@ -144,14 +144,17 @@
                                     style="float: left; width: 100%"
                                     v-model="selectedPreProcess"
                                     clearable
+                                    collapse-tags
                                     :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')"
                                     multiple
                                 >
-                                    <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :value="item.value" :disabled="item.disabled">
-                                        <span style="float: left; margin-right: 10px; color: #8492a6; font-size: 13px">{{ item.value }}</span>
-                                        <span style="float: right">
-                                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                        </span>
+                                    <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
+                                        <div class="preprocess-option-row">
+                                            <span class="preprocess-option-key">{{ item.value }}</span>
+                                            <span class="preprocess-option-label">
+                                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
+                                            </span>
+                                        </div>
                                     </el-option>
                                 </el-select>
                             </el-form-item>
@@ -188,6 +191,7 @@
                                     reserve-keyword
                                     value-key="remapped"
                                     clearable
+                                    collapse-tags
                                     :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
                                     :remote-method="
                                         (userInput) => {
@@ -293,9 +297,9 @@
                                         <span style="float: right; color: #8492a6; font-size: 13px">
                                             <el-tooltip placement="top">
                                                 <div slot="content" style="text-align: center">
-                                                    <img :src="'static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
+                                                    <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
                                                     <br />
-                                                    <span style="max-width: 125px; width: 150px; display: block">{{ item.description }}</span>
+                                                    <span style="max-width: 150px; display: block">{{ item.description }}</span>
                                                 </div>
                                                 <span class="el-icon-info"></span>
                                             </el-tooltip>
@@ -311,9 +315,9 @@
                                         <span style="float: right; color: #8492a6; font-size: 13px">
                                             <el-tooltip placement="top">
                                                 <div slot="content" style="text-align: center">
-                                                    <img :src="'static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
+                                                    <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
                                                     <br />
-                                                    <span style="max-width: 125px; width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                    <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
                                                 </div>
                                                 <span class="el-icon-info"></span>
                                             </el-tooltip>
@@ -351,33 +355,25 @@
                             </el-form-item>
                         </el-collapse-item>
                     </el-collapse>
-                    <el-row>
-                        <el-col :span="12" v-if="plot_data.saveObjectHash !== false">
-                            <el-form-item>
-                                <el-tooltip placement="top">
-                                    <div slot="content">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
-                                    </div>
-                                    <el-button style="float: left" size="large" type="danger" round 
-                                    @click="downloadRawData(plot_data.saveObjectHash, '_pca_analysis')">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                        <i class="el-icon-download el-icon-right"></i>
-                                    </el-button>
-                                </el-tooltip>
-                            </el-form-item>
-                        </el-col>
+                    <div class="pandora-action-buttons">
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button size="small" type="danger" round
+                            @click="downloadRawData(plot_data.saveObjectHash, '_pca_analysis')">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
+                            </el-button>
+                        </el-tooltip>
 
-                        <el-col :span="plot_data.saveObjectHash !== false ? 12 : 24">
-                            <el-form-item>
-                                <el-button type="primary" size="large" round @click="redrawImage" style="float: right">
-                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                                </el-button>
-                            </el-form-item>
-                        </el-col>
-                    </el-row>
+                        <el-button type="primary" size="small" round @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
                 </el-form>
             </el-col>
-            <el-col :span="19" :offset="1" class="correlation-svg-container" style="text-align: center">
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container" style="text-align: center">
                 <el-row>
                     <el-tabs v-model="activePCATabName" type="border-card" class="tab-container-second">
                         <el-tab-pane label="Bartlett's sphericity" name="bartlett" :disabled="isTabDisabled('plot_scree')">
@@ -422,7 +418,7 @@
                                 }"
                             >
                                 <el-col v-if="plot_data.plot_scree !== false">
-                                    <el-tabs :value="'tab_eigenvalues_scree_plot'" :tab-position="'left'">
+                                    <el-tabs :value="'tab_eigenvalues_scree_plot'" :tab-position="responsiveTabPosition('left')">
                                         <el-tab-pane label="Scree Plot" name="tab_eigenvalues_scree_plot">
                                             <el-row>
                                                 <el-col :span="24">
@@ -484,7 +480,7 @@
                                                         <a href="https://stats.stackexchange.com/a/35653" target="_blank" rel="noopener noreferrer">here</a>
                                                         &
                                                         <a
-                                                            href="https://web.archive.org/web/20210221232219/http://www.sthda.com/english/articles/31-principal-component-methods-in-r-practical-guide/112-pca-principal-component-analysis-essentials/"
+                                                            href="https://web.archive.org/web/20210221232219/https://www.sthda.com/english/articles/31-principal-component-methods-in-r-practical-guide/112-pca-principal-component-analysis-essentials/"
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                         >
@@ -495,19 +491,17 @@
                                                 </el-col>
 
                                                 <el-col :span="24">
-                                                    <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                        <div slot="content">
-                                                            <el-button type="success" round @click="downloadPlotImage('plot_scree')">
-                                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                            </el-button>
-                                                        </div>
+                                                    <div class="plot-action-bar">
+                                                        <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_scree')">
+                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                        </el-button>
+                                                    </div>
+                                                    <div class="plot-image-wrapper">
                                                         <img
-                                                            id="analysis_images_pca"
-                                                            class="animated fadeIn analysis_images"
+                                                            class="animated fadeIn analysis_images analysis_images_pca"
                                                             :src="'data:image/png;base64,' + plot_data.plot_scree_png"
-                                                            fit="scale-down"
                                                         />
-                                                    </el-tooltip>
+                                                    </div>
                                                 </el-col>
                                             </el-row>
                                         </el-tab-pane>
@@ -544,11 +538,11 @@
                                 }"
                             >
                                 <el-col :span="24">
-                                    <el-tabs :value="'tab_variables_correlation_circle'" :tab-position="'left'">
+                                    <el-tabs :value="'tab_variables_correlation_circle'" :tab-position="responsiveTabPosition('left')">
                                         <el-tab-pane label="Correlation circle(s)" name="tab_variables_correlation_circle">
                                             <el-tabs :value="'tab_variables_correlation_circle_correlation_plot'" :tab-position="'top'">
                                                 <el-tab-pane label="Correlation plot" name="tab_variables_correlation_circle_correlation_plot">
-                                                    <el-col v-if="plot_data.plot_var_cos2_correlation !== false">
+                                                    <div v-if="plot_data.plot_var_cos2_correlation !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -569,28 +563,26 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_var_cos2_correlation')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_var_cos2_correlation')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_var_cos2_correlation_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Correlation plot clustered" name="tab_variables_correlation_circle_correlation_plot_clustered">
-                                                    <el-col v-if="plot_data.plot_var_cos2_correlation_cluster !== false">
+                                                    <div v-if="plot_data.plot_var_cos2_correlation_cluster !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -600,32 +592,30 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_var_cos2_correlation')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_var_cos2_correlation_cluster')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_var_cos2_correlation_cluster_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                             </el-tabs>
                                         </el-tab-pane>
                                         <el-tab-pane label="Quality of representation" name="tab_variables_quality">
                                             <el-tabs :value="'tab_variables_quality_correlation'" :tab-position="'top'">
                                                 <el-tab-pane label="Correlation plot" name="tab_variables_quality_correlation">
-                                                    <el-col v-if="plot_data.plot_var_cos2_corrplot !== false">
+                                                    <div v-if="plot_data.plot_var_cos2_corrplot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -634,28 +624,26 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_var_cos2_corrplot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_var_cos2_corrplot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_var_cos2_corrplot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Bar plot" name="tab_variables_quality_bar">
-                                                    <el-col v-if="plot_data.plot_var_bar_plot !== false">
+                                                    <div v-if="plot_data.plot_var_bar_plot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -669,32 +657,30 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_var_bar_plot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_var_bar_plot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_var_bar_plot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                             </el-tabs>
                                         </el-tab-pane>
                                         <el-tab-pane label="Contributions of variables to PCs" name="tab_variables_contributions">
                                             <el-tabs :tab-position="'top'" :value="'tab_variables_contributions_correlation'">
                                                 <el-tab-pane label="Correlation plot" name="tab_variables_contributions_correlation">
-                                                    <el-col v-if="plot_data.plot_var_contrib_corrplot !== false">
+                                                    <div v-if="plot_data.plot_var_contrib_corrplot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -709,28 +695,26 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_var_contrib_corrplot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_var_contrib_corrplot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_var_contrib_corrplot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Bar plot" name="tab_variables_contributions_bar">
-                                                    <el-col v-if="plot_data.plot_var_contrib_bar_plot !== false">
+                                                    <div v-if="plot_data.plot_var_contrib_bar_plot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -739,55 +723,51 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_var_contrib_bar_plot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_var_contrib_bar_plot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_var_contrib_bar_plot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Correlation Circle" name="tab_variables_contributions_correlation_circle">
-                                                    <el-col v-if="plot_data.plot_var_contrib_correlation !== false">
+                                                    <div v-if="plot_data.plot_var_contrib_correlation !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span style="text-align: left"></span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_var_contrib_correlation')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_var_contrib_correlation')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_var_contrib_correlation_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Dimension description" name="tab_variables_contributions_dimension">
-                                                    <el-col v-if="details.desc_dim_1 !== false">
+                                                    <div v-if="details.desc_dim_1 !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <div class="code-output">
@@ -813,10 +793,10 @@
                                                                 </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                             </el-tabs>
                                         </el-tab-pane>
@@ -832,44 +812,42 @@
                                 }"
                             >
                                 <el-col :span="24">
-                                    <el-tabs :tab-position="'left'" :value="'tab_individuals_correlation_circle'">
+                                    <el-tabs :tab-position="responsiveTabPosition('left')" :value="'tab_individuals_correlation_circle'">
                                         <el-tab-pane label="Correlation circle(s)" name="tab_individuals_correlation_circle">
                                             <el-tabs :value="'tab_individuals_correlation_circle_original'" :tab-position="'top'">
                                                 <el-tab-pane label="Circle" name="tab_individuals_correlation_circle_original">
-                                                    <el-col v-if="plot_data.plot_ind_cos2_correlation !== false">
+                                                    <div v-if="plot_data.plot_ind_cos2_correlation !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">Graph of individuals.</span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_ind_cos2_correlation')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_ind_cos2_correlation')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_ind_cos2_correlation_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane
                                                     label="Grouped"
                                                     name="tab_individuals_correlation_circle_grouped"
-                                                    :disabled="plot_data.plot_ind_cos2_correlation_grouped.length === 0"
+                                                    :disabled="!Array.isArray(plot_data.plot_ind_cos2_correlation_grouped) || plot_data.plot_ind_cos2_correlation_grouped.length === 0"
                                                 >
                                                     <el-tabs
-                                                        :value="plot_data.plot_ind_cos2_correlation_grouped.length > 0 ? 'tab_individuals_correlation_circle_grouped_0' : null"
-                                                        :tab-position="'right'"
+                                                        :value="Array.isArray(plot_data.plot_ind_cos2_correlation_grouped) && plot_data.plot_ind_cos2_correlation_grouped.length > 0 ? 'tab_individuals_correlation_circle_grouped_0' : null"
+                                                        :tab-position="responsiveTabPosition('right', 1200)"
                                                     >
                                                         <el-tab-pane
                                                             v-for="(plotData, plotIndex) in plot_data.plot_ind_cos2_correlation_grouped"
@@ -884,24 +862,24 @@
                                                                         and confidence ellipses by groups.
                                                                     </span>
                                                                 </el-col>
-                                                                <el-col :span="24" v-if="true === true">
-                                                                    <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                        <div slot="content">
-                                                                            <el-button
-                                                                                type="success"
-                                                                                round
-                                                                                @click="downloadPlotImage('plot_ind_cos2_correlation_grouped', plotIndex)"
-                                                                            >
-                                                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                            </el-button>
-                                                                        </div>
+                                                                <el-col :span="24" v-if="plotData && plotData.png">
+                                                                    <div class="plot-action-bar">
+                                                                        <el-button
+                                                                            size="mini"
+                                                                            type="primary"
+                                                                            plain
+                                                                            icon="el-icon-download"
+                                                                            @click="downloadPlotImage('plot_ind_cos2_correlation_grouped', plotIndex)"
+                                                                        >
+                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                        </el-button>
+                                                                    </div>
+                                                                    <div class="plot-image-wrapper">
                                                                         <img
-                                                                            id="analysis_images_pca"
-                                                                            class="animated fadeIn analysis_images"
+                                                                            class="animated fadeIn analysis_images analysis_images_pca"
                                                                             :src="'data:image/png;base64,' + plotData.png"
-                                                                            fit="scale-down"
                                                                         />
-                                                                    </el-tooltip>
+                                                                    </div>
                                                                 </el-col>
                                                                 <el-col v-else class="plot-placeholder">
                                                                     <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -913,13 +891,13 @@
                                                 <el-tab-pane
                                                     label="Biplot"
                                                     name="tab_individuals_correlation_circle_biplot"
-                                                    :disabled="plot_data.plot_ind_cos2_correlation_grouped_biplot.length === 0"
+                                                    :disabled="!Array.isArray(plot_data.plot_ind_cos2_correlation_grouped_biplot) || plot_data.plot_ind_cos2_correlation_grouped_biplot.length === 0"
                                                 >
                                                     <el-tabs
                                                         :value="
-                                                            plot_data.plot_ind_cos2_correlation_grouped_biplot.length > 0 ? 'tab_individuals_correlation_circle_biplot_0' : null
+                                                            Array.isArray(plot_data.plot_ind_cos2_correlation_grouped_biplot) && plot_data.plot_ind_cos2_correlation_grouped_biplot.length > 0 ? 'tab_individuals_correlation_circle_biplot_0' : null
                                                         "
-                                                        :tab-position="'right'"
+                                                        :tab-position="responsiveTabPosition('right', 1200)"
                                                     >
                                                         <el-tab-pane
                                                             v-for="(plotData, plotIndex) in plot_data.plot_ind_cos2_correlation_grouped_biplot"
@@ -935,24 +913,24 @@
                                                                         their contributions.
                                                                     </span>
                                                                 </el-col>
-                                                                <el-col :span="24" v-if="true === true">
-                                                                    <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                        <div slot="content">
-                                                                            <el-button
-                                                                                type="success"
-                                                                                round
-                                                                                @click="downloadPlotImage('plot_ind_cos2_correlation_grouped_biplot', plotIndex)"
-                                                                            >
-                                                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                            </el-button>
-                                                                        </div>
+                                                                <el-col :span="24" v-if="plotData && plotData.png">
+                                                                    <div class="plot-action-bar">
+                                                                        <el-button
+                                                                            size="mini"
+                                                                            type="primary"
+                                                                            plain
+                                                                            icon="el-icon-download"
+                                                                            @click="downloadPlotImage('plot_ind_cos2_correlation_grouped_biplot', plotIndex)"
+                                                                        >
+                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                        </el-button>
+                                                                    </div>
+                                                                    <div class="plot-image-wrapper">
                                                                         <img
-                                                                            id="analysis_images_pca"
-                                                                            class="animated fadeIn analysis_images"
+                                                                            class="animated fadeIn analysis_images analysis_images_pca"
                                                                             :src="'data:image/png;base64,' + plotData.png"
-                                                                            fit="scale-down"
                                                                         />
-                                                                    </el-tooltip>
+                                                                    </div>
                                                                 </el-col>
                                                                 <el-col v-else class="plot-placeholder">
                                                                     <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -966,7 +944,7 @@
                                         <el-tab-pane label="Quality of representation">
                                             <el-tabs :tab-position="'top'">
                                                 <el-tab-pane label="Correlation plot">
-                                                    <el-col v-if="plot_data.plot_ind_cos2_corrplot !== false">
+                                                    <div v-if="plot_data.plot_ind_cos2_corrplot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -975,28 +953,26 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_ind_cos2_corrplot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_ind_cos2_corrplot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_ind_cos2_corrplot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Bar plot">
-                                                    <el-col v-if="plot_data.plot_ind_bar_plot !== false">
+                                                    <div v-if="plot_data.plot_ind_bar_plot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -1010,32 +986,30 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_ind_bar_plot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_ind_bar_plot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_ind_bar_plot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                             </el-tabs>
                                         </el-tab-pane>
                                         <el-tab-pane label="Contributions of variables to PCs">
                                             <el-tabs :tab-position="'top'">
                                                 <el-tab-pane label="Correlation plot">
-                                                    <el-col v-if="plot_data.plot_ind_contrib_corrplot !== false">
+                                                    <div v-if="plot_data.plot_ind_contrib_corrplot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -1050,28 +1024,26 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_ind_contrib_corrplot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_ind_contrib_corrplot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_ind_contrib_corrplot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Bar plot">
-                                                    <el-col v-if="plot_data.plot_ind_contrib_bar_plot !== false">
+                                                    <div v-if="plot_data.plot_ind_contrib_bar_plot !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span class="tab_intro_text">
@@ -1080,52 +1052,48 @@
                                                                 </span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_ind_contrib_bar_plot')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_ind_contrib_bar_plot')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_ind_contrib_bar_plot_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                                 <el-tab-pane label="Other">
-                                                    <el-col v-if="plot_data.plot_ind_contrib_correlation !== false">
+                                                    <div v-if="plot_data.plot_ind_contrib_correlation !== false">
                                                         <el-row>
                                                             <el-col :span="24">
                                                                 <span style="text-align: left"></span>
                                                             </el-col>
                                                             <el-col :span="24">
-                                                                <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                                    <div slot="content">
-                                                                        <el-button type="success" round @click="downloadPlotImage('plot_ind_contrib_correlation')">
-                                                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                                        </el-button>
-                                                                    </div>
+                                                                <div class="plot-action-bar">
+                                                                    <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('plot_ind_contrib_correlation')">
+                                                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                                                    </el-button>
+                                                                </div>
+                                                                <div class="plot-image-wrapper">
                                                                     <img
-                                                                        id="analysis_images_pca"
-                                                                        class="animated fadeIn analysis_images"
+                                                                        class="animated fadeIn analysis_images analysis_images_pca"
                                                                         :src="'data:image/png;base64,' + plot_data.plot_ind_contrib_correlation_png"
-                                                                        fit="scale-down"
                                                                     />
-                                                                </el-tooltip>
+                                                                </div>
                                                             </el-col>
                                                         </el-row>
-                                                    </el-col>
-                                                    <el-col v-else class="plot-placeholder">
+                                                    </div>
+                                                    <div v-else class="plot-placeholder">
                                                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                                                    </el-col>
+                                                    </div>
                                                 </el-tab-pane>
                                             </el-tabs>
                                         </el-tab-pane>
@@ -1163,9 +1131,11 @@ import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
 
 import Fuse from "fuse.js";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "pcaAnalysisTab",
+    mixins: [responsiveMixin],
     data() {
         return {
             activeSections: [],
@@ -1281,8 +1251,6 @@ export default {
                 desc_dim_1: false,
                 desc_dim_2: false,
             },
-            // Placeholder for dropdown columns - not used in this case
-            selectedFileDetailsDisplay: [],
 
             selectedOptions: {
                 analysis_method: [{id: "PCA", name: "PCA", description: "Principal Component Analysis (When variables are numericals)"}, {id: "MCA", name: "MCA", description: "Multiple Correspondence Analysis (When individuals are described by a set of categorical variables)"}],
@@ -1393,6 +1361,13 @@ export default {
             });
         },
         querySearch(query) {
+            if (!query || query.trim() === "") {
+                this.selectedFileDetailsDisplay = this.selectedFileDetails.columns || [];
+                return;
+            }
+            if (!this.fuseIndex) {
+                return;
+            }
             const items_found = this.fuseIndex.search(query);
             this.selectedFileDetailsDisplay = items_found.map((x) => x.item);
         },
@@ -1435,21 +1410,24 @@ export default {
             return isDisabled;
         },
         downloadPlotImage(imageType, itemIndex = null) {
-
-            if (typeof this.plot_data[imageType] === "undefined" || this.plot_data[imageType].length < 25) {
+            const plotEntry = this.plot_data[imageType];
+            if (typeof plotEntry === "undefined" || plotEntry === false || plotEntry === null) {
+                return;
+            }
+            if (!Array.isArray(plotEntry) && (typeof plotEntry !== "string" || plotEntry.length < 25)) {
                 return;
             }
             let svgString = "";
             let downloadName = this.$options.name + "_" + imageType;
             if (itemIndex !== null) {
-                if (typeof this.plot_data[imageType][itemIndex] !== "undefined") {
-                    svgString = this.plot_data[imageType][itemIndex].svg;
+                if (typeof plotEntry[itemIndex] !== "undefined" && plotEntry[itemIndex] && plotEntry[itemIndex].svg) {
+                    svgString = plotEntry[itemIndex].svg;
                     downloadName = downloadName + "_" + itemIndex;
                 }
-            } else {
-                svgString = this.plot_data[imageType];
+            } else if (typeof plotEntry === "string") {
+                svgString = plotEntry;
             }
-            if (svgString === "") {
+            if (!svgString || svgString.length < 25) {
                 return;
             }
 
@@ -1468,6 +1446,7 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
         },
         fetchRemoteAnalysis() {
             this.loadingPlot = true;
@@ -1525,7 +1504,7 @@ export default {
                 if (item && item.na_percentage > 0) {
                     this.settingsForm.anyNAValues = true;
                 }
-                if (item.unique_count <= 2) {
+                if (item && item.unique_count <= 2) {
                     this.settingsForm.categoricalVariables = true;
                 }
             });
@@ -1570,19 +1549,28 @@ export default {
                     this.plot_data["plot_ind_cos2_correlation_grouped"] = [];
                     this.plot_data["plot_ind_cos2_correlation_grouped_biplot"] = [];
 
+                    const arrayPlotKeys = ["plot_ind_cos2_correlation_grouped", "plot_ind_cos2_correlation_grouped_biplot"];
                     // Update the image data.
                     for (let respIndex in respData) {
                         if (typeof this.plot_data[respIndex] !== "undefined") {
+                            const isArrayKey = arrayPlotKeys.indexOf(respIndex) !== -1;
                             let respItem = respData[respIndex];
-                            if (typeof respItem === "object" && Object.keys(respItem).length === 0) {
-                                this.plot_data[respIndex] = false;
+                            if (respItem === null || typeof respItem === "undefined") {
+                                this.plot_data[respIndex] = isArrayKey ? [] : false;
+                            } else if (typeof respItem === "object" && Object.keys(respItem).length === 0) {
+                                this.plot_data[respIndex] = isArrayKey ? [] : false;
                             } else if (typeof respItem === "object") {
+                                if (!Array.isArray(this.plot_data[respIndex])) {
+                                    this.plot_data[respIndex] = [];
+                                }
                                 for (let respItemIndex in respItem) {
                                     let respItemSub = respItem[respItemIndex];
                                     this.plot_data[respIndex].push(respItemSub);
                                 }
-                            } else {
+                            } else if (typeof respItem === "string") {
                                 this.plot_data[respIndex] = encodeURIComponent(respItem);
+                            } else {
+                                this.plot_data[respIndex] = respItem;
                             }
                         }
                     }
@@ -1591,7 +1579,7 @@ export default {
                         if (typeof this.details[respIndex] !== "undefined") {
                             this.details[respIndex] = false;
                             let respItem = details[respIndex];
-                            if (typeof respItem === "object" || respItem.length < 15) {
+                            if (respItem === null || typeof respItem === "undefined" || typeof respItem === "object" || typeof respItem !== "string" || respItem.length < 15) {
                                 this.details[respIndex] = false;
                             } else {
                                 this.details[respIndex] = window.atob(respItem);
@@ -1608,43 +1596,141 @@ export default {
                     console.log(error);
                     this.loadingPlot = false;
 
-                    // Loop this.plot_data and set all keys to false
+                    // Reset plot_data cleanly (preserve array shape for grouped/biplot keys)
+                    const arrayPlotKeys = ["plot_ind_cos2_correlation_grouped", "plot_ind_cos2_correlation_grouped_biplot"];
                     for (let plotIndex in this.plot_data) {
-                        this.plot_data[plotIndex] = false;
+                        this.plot_data[plotIndex] = arrayPlotKeys.indexOf(plotIndex) !== -1 ? [] : false;
                     }
                 });
         },
         resetVariables() {
             this.fuseIndex = null;
+            this.activePCATabName = "bartlett";
+            this.selectedFileDetailsDisplay = [];
+            this.plot_data = {
+                plot_scree: false,
+                plot_scree_png: false,
+
+                plot_var_cos2_correlation: false,
+                plot_var_cos2_correlation_png: false,
+
+                plot_var_cos2_correlation_cluster: false,
+                plot_var_cos2_correlation_cluster_png: false,
+
+                plot_var_cos2_corrplot: false,
+                plot_var_cos2_corrplot_png: false,
+
+                plot_var_bar_plot: false,
+                plot_var_bar_plot_png: false,
+
+                plot_var_contrib_correlation: false,
+                plot_var_contrib_correlation_png: false,
+
+                plot_var_contrib_corrplot: false,
+                plot_var_contrib_corrplot_png: false,
+
+                plot_var_contrib_bar_plot: false,
+                plot_var_contrib_bar_plot_png: false,
+
+                plot_ind_cos2_correlation: false,
+                plot_ind_cos2_correlation_png: false,
+
+                plot_ind_cos2_correlation_grouped: [],
+                plot_ind_cos2_correlation_grouped_biplot: [],
+
+                plot_ind_cos2_corrplot: false,
+                plot_ind_cos2_corrplot_png: false,
+
+                plot_ind_bar_plot: false,
+                plot_ind_bar_plot_png: false,
+
+                plot_ind_contrib_correlation: false,
+                plot_ind_contrib_correlation_png: false,
+
+                plot_ind_contrib_corrplot: false,
+                plot_ind_contrib_corrplot_png: false,
+
+                plot_ind_contrib_bar_plot: false,
+                plot_ind_contrib_bar_plot_png: false,
+
+                saveObjectHash: false,
+            };
+            this.details = {
+                pca: false,
+                bartlett: false,
+                kmo: false,
+                eig: false,
+                desc_dim_1: false,
+                desc_dim_2: false,
+            };
         },
     },
     watch: {
-        selectedFileDetails: function (newVal, oldVal) {
-            console.log("File selected change detected " + this.$options.name);
-            if (newVal.columns.length >= 1) {
-                this.tabEnabled = true;
-            } else {
-                this.tabEnabled = false;
-            }
-            this.resetVariables();
-            if (this.tabEnabled === true) {
-                this.initFuse(newVal.columns);
-            }
+        selectedFileDetails: {
+            handler(newVal) {
+                console.log("File selected change detected " + this.$options.name);
+                if (newVal && newVal.columns && newVal.columns.length >= 1) {
+                    this.tabEnabled = true;
+                } else {
+                    this.tabEnabled = false;
+                }
+                this.resetVariables();
+                if (this.tabEnabled === true) {
+                    this.initFuse(newVal.columns);
+                }
+            },
+            deep: true,
         },
-        deep: true,
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 .tab_intro_text {
+    display: block;
     text-align: left;
-    float: left;
-    font-size: 16px;
-    padding: 20px;
+    float: none;
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 12px 0;
 }
 
 .analysis_images {
-    max-width: 50%;
+    max-width: 75%;
+    width: auto;
+    height: auto;
 }
 
+.preprocess-option-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+
+    .preprocess-option-key {
+        color: #8492a6;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .preprocess-option-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: right;
+    }
+}
+
+@media only screen and (max-width: 1023px) {
+    .tab_intro_text {
+        font-size: 14px;
+        padding: 8px 0;
+    }
+
+    .analysis_images {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+    }
+}
 </style>

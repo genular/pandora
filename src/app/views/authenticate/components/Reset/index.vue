@@ -14,7 +14,7 @@
                     <el-form-item>
                         <el-input
                             name="registration_key"
-                            type="registration_key"
+                            type="text"
                             v-model="resetForm.registration_key"
                             autoComplete="on"
                             :placeholder="$t('views.authenticate.components.Reset.registration_key')"
@@ -53,10 +53,16 @@ export default {
                 registration_key: null,
             },
             loadingWizard: false,
+            redirectTimer: null,
         };
     },
     mounted() {
         console.log("reset-tab-container");
+    },
+    beforeDestroy() {
+        if (this.redirectTimer) {
+            clearTimeout(this.redirectTimer);
+        }
     },
     methods: {
         resetPassword() {
@@ -79,16 +85,15 @@ export default {
                                 });
 
                                 // Redirect to login after 3 seconds
-                                setTimeout(() => {
-                                    this.$router.push({ name: "login" }); 
-                                    // or this.$router.push("/login")
+                                this.redirectTimer = setTimeout(() => {
+                                    this.$router.push({ path: "/authenticate/?action=login" });
                                 }, 3000);
 
                             } else {
                                 // Show an error message if not successful
                                 this.$message({
                                     type: "error",
-                                    message: response.message || 
+                                    message: (response && response.message) || 
                                              this.$t("views.authenticate.components.Reset.error_message") ||
                                              "Password reset failed.",
                                 });
@@ -116,33 +121,60 @@ export default {
 <style rel="stylesheet/scss" lang="scss">
 .reset-tab-container {
     padding: 25px;
+    width: 480px;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+
     .title {
         margin-top: 0;
         margin-bottom: 0;
-        font-size: 32px;
+        padding-right: 32px;
+        font-size: 30px;
         font-weight: normal;
-        line-height: 1.1;
-        letter-spacing: -1px;
+        line-height: 1.2;
+        letter-spacing: -0.5px;
     }
     .lead {
-        margin-top: 2px;
+        margin-top: 6px;
         margin-bottom: 0;
-        font-size: 16px;
+        font-size: 15px;
+        color: #606266;
     }
     .reset-tab-form {
-        padding: 15px;
+        padding: 15px 0 0;
 
         .button-reset {
             width: 100%;
-            margin-top: 15px;
+            margin-top: 12px;
             margin-bottom: 0;
             margin-left: 0;
             margin-right: 0;
-            height: 75px;
-            font-size: 18px;
+            height: 58px;
+            font-size: 17px;
             background-color: #4d4d50;
             border: 3px solid #343436;
             color: #ffffff;
+        }
+    }
+}
+
+@media (max-width: 767px) {
+    .reset-tab-container {
+        width: 100%;
+        padding: 16px 14px;
+
+        .title {
+            font-size: 22px;
+        }
+
+        .lead {
+            font-size: 14px;
+        }
+
+        .reset-tab-form .button-reset {
+            height: 46px;
+            font-size: 15px;
         }
     }
 }

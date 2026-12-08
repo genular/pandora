@@ -5,10 +5,10 @@
                 <el-col :span="24" style="text-align: center; padding: 25px; font-size: 24px">
                     This tab is not functional in this version and it's only a placeholder for future work.
                 </el-col>
-                <el-col :span="12">
+                <el-col :xs="24" :md="12">
                     <pie-chart className="chart3" :statisticalData="statisticalData"></pie-chart>
                 </el-col>
-                <el-col :span="12">
+                <el-col :xs="24" :md="12">
                     <bar-chart className="chart4" :statisticalData="statisticalData"></bar-chart>
                 </el-col>
             </el-row>
@@ -47,6 +47,7 @@ export default {
     components: { pieChart, barChart },
     data() {
         return {
+            isLoading: false,
             statisticalData: [],
         };
     },
@@ -56,6 +57,8 @@ export default {
             if (this.statisticalData.length === 0) {
                 this.handleFetchDatasetStatisticsOther();
             }
+        } else {
+            this.isLoading = false;
         }
     },
     computed: {
@@ -70,6 +73,7 @@ export default {
     },
     methods: {
         handleFetchDatasetStatisticsOther() {
+            this.isLoading = true;
             fetchDatasetStatisticsOther({ resampleID: this.selectedFeatureSetId, column_name: this.columnName })
                 .then((response) => {
                     console.log(response);
@@ -80,10 +84,11 @@ export default {
                     } else {
                         console.log(response.data);
                     }
-                    this.loading = false;
+                    this.isLoading = false;
                 })
                 .catch((error) => {
                     console.log(error);
+                    this.isLoading = false;
                 });
         },
     },

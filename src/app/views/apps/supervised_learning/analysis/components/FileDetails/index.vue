@@ -8,8 +8,8 @@
                     </el-col>
                 </el-row>
 
-                <el-row type="flex" align="bottom" class="stat-badges">
-                    <el-col :span="20">
+                <el-row type="flex" align="bottom" :gutter="12" class="stat-badges is-responsive-wrap">
+                    <el-col :xs="24" :sm="18" :md="20">
                         <small>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.head.description") }}</small>
                         <div class="formula-placeholder" v-if="regressionFormula !== '' || classificationFormula.length > 0">
                             <div v-if="regressionFormula !== ''">
@@ -18,60 +18,62 @@
                             </div>
                             <div v-if="classificationFormula.length > 0">
                                 <div class="formula-title">Classification</div>
-                                <el-tag class="formula-tag" :key="index" v-for="(classificationFormula, index) in classificationFormula" type="info" size="mini">
-                                    {{ classificationFormula }}
+                                <el-tag class="formula-tag" :key="index" v-for="(formulaItem, index) in classificationFormula" type="info" size="mini">
+                                    {{ formulaItem }}
                                 </el-tag>
                             </div>
                         </div>
                     </el-col>
-                    <el-col :span="4">
-                        <el-button style="float: right" size="medium" type="primary" @click="clearSelection">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.head.clear") }}</el-button>
+                    <el-col :xs="24" :sm="6" :md="4" class="clear-btn-col">
+                        <el-button class="clear-btn" size="mini" plain round icon="el-icon-refresh-left" type="primary" @click="clearSelection">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.head.clear") }}</el-button>
                     </el-col>
                 </el-row>
             </div>
-            <el-row type="flex" align="middle">
-                <el-col :span="1" style="min-width: 45px">
-                    <el-switch style="padding-top: 24px" v-model="filterFeatures"></el-switch>
-                </el-col>
-                <el-col :span="14" class="analysis-option">
-                    <el-tooltip placement="top">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.description") }}
+            <el-row type="flex" align="middle" :gutter="12" class="is-responsive-wrap analysis-options-row">
+                <el-col :xs="24" :sm="12" :md="12" :lg="15" class="analysis-option predictor-option">
+                    <div class="predictor-switch-wrap">
+                        <el-switch class="predictor-switch" v-model="filterFeatures"></el-switch>
+                        <div class="predictor-select-wrap">
+                            <el-tooltip placement="top">
+                                <div slot="content">
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.description") }}
+                                </div>
+                                <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.title") }}</span>
+                            </el-tooltip>
+                            <el-select
+                                class="flud-selects"
+                                popper-class="multipleDropdownSelect"
+                                v-model="selectedFeatures"
+                                multiple
+                                filterable
+                                remote
+                                clearable
+                                :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.placeholder')"
+                                value-key="position"
+                                :remote-method="
+                                    (userInput) => {
+                                        filterAvaliableFeaturesDisplay(userInput, 'selectedFeatures');
+                                    }
+                                "
+                                :loading="loading['selectedFeatures']"
+                                @change="
+                                    (selection) => {
+                                        resampleSelectionChange(selection, 'selectedFeatures');
+                                    }
+                                "
+                                @focus="selectAvaliableFeaturesDisplay('selectedFeatures')"
+                            >
+                                <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_selectedFeatures'" :label="item.original" :value="item">
+                                    <span style="float: left; padding-left: 5px">{{ item.original }}</span>
+                                    <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
+                                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
+                                    </span>
+                                </el-option>
+                            </el-select>
                         </div>
-                        <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.title") }}</span>
-                    </el-tooltip>
-                    <el-select
-                        class="flud-selects"
-                        popper-class="multipleDropdownSelect"
-                        v-model="selectedFeatures"
-                        multiple
-                        filterable
-                        remote
-                        clearable
-                        :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.placeholder')"
-                        value-key="position"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'selectedFeatures');
-                            }
-                        "
-                        :loading="loading['selectedFeatures']"
-                        @change="
-                            (selection) => {
-                                resampleSelectionChange(selection, 'selectedFeatures');
-                            }
-                        "
-                        @focus="selectAvaliableFeaturesDisplay('selectedFeatures')"
-                    >
-                        <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_selectedFeatures'" :label="item.original" :value="item">
-                            <span style="float: left; padding-left: 5px">{{ item.original }}</span>
-                            <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
-                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
-                            </span>
-                        </el-option>
-                    </el-select>
+                    </div>
                 </el-col>
-                <el-col :span="5" class="analysis-option">
+                <el-col :xs="24" :sm="12" :md="6" :lg="5" class="analysis-option">
                     <span class="field-title"></span>
                     <el-tooltip placement="bottom">
                         <div slot="content">
@@ -112,7 +114,7 @@
                     </el-select>
                 </el-col>
 
-                <el-col :span="4" class="analysis-option" style="min-width: 235px">
+                <el-col :xs="24" :sm="24" :md="6" :lg="4" class="analysis-option partition-option">
                     <span class="field-title" style="width: 100%; float: none">
                         <el-tooltip placement="bottom">
                             <div slot="content">
@@ -123,7 +125,6 @@
                     </span>
                     <el-slider
                         v-model="selectedPartitionSplit"
-                        height="200px"
                         :step="5"
                         :min="50"
                         :max="95"
@@ -134,9 +135,9 @@
                 </el-col>
             </el-row>
 
-            <el-row type="flex" align="middle">
-                <el-col :span="1" style="min-width: 45px"></el-col>
-                <el-col :span="7" class="analysis-option">
+            <el-row type="flex" align="middle" :gutter="12" class="is-responsive-wrap analysis-options-row">
+                <el-col v-if="!isNarrowDesktop" :lg="1" class="spacer-col"></el-col>
+                <el-col :xs="24" :sm="12" :md="8" :lg="7" class="analysis-option">
                     <el-tooltip placement="bottom">
                         <div slot="content">
                             {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.response.description") }}
@@ -174,7 +175,7 @@
                     </el-select>
                 </el-col>
 
-                <el-col :span="4" class="analysis-option">
+                <el-col :xs="24" :sm="12" :md="8" :lg="4" class="analysis-option">
                     <el-tooltip placement="bottom">
                         <div slot="content">
                             {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.description") }}
@@ -213,7 +214,7 @@
                     </el-select>
                 </el-col>
 
-                <el-col :span="3" class="analysis-option">
+                <el-col :xs="24" :sm="12" :md="8" :lg="3" class="analysis-option">
                     <el-tooltip placement="bottom">
                         <div slot="content">
                             {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.description") }}
@@ -252,7 +253,7 @@
                     </el-select>
                 </el-col>
 
-                <el-col :span="5" class="analysis-option">
+                <el-col :xs="24" :sm="12" :md="12" :lg="5" class="analysis-option">
                     <span class="field-title"></span>
                     <el-tooltip placement="bottom">
                         <div slot="content">
@@ -291,7 +292,7 @@
                     </el-select>
                 </el-col>
 
-                <el-col :span="4" class="analysis-option">
+                <el-col :xs="24" :sm="12" :md="12" :lg="4" class="analysis-option">
                     <el-tooltip placement="bottom">
                         <div slot="content">
                             {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.description") }}
@@ -320,7 +321,7 @@
                     {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.dialog.head") }}
                     <br />
                     {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.dialog.content_1") }}:
-                    <strong>{{ selectedFeatures.join(", ") }}</strong>
+                    <strong>{{ selectedFeaturesDisplay }}</strong>
 
                     <br />
                     <br />
@@ -338,11 +339,13 @@
 </template>
 <script>
 import clipboard from "@/utils/clipboard";
-import { findObjectIndexByKey, removeDuplicateObjectsByKey, arrayIntersection, debounce } from "@/utils/helpers";
+import responsiveMixin from "@/utils/responsiveMixin";
+import { findObjectIndexByKey, removeDuplicateObjectsByKey, debounce } from "@/utils/helpers";
 import { getSimonHeaderSuggest as ApiGetSimonHeaderSuggest } from "@/api/backend";
 
 export default {
     name: "FileDetails",
+    mixins: [responsiveMixin],
     data() {
         return {
             loading: {
@@ -550,6 +553,11 @@ export default {
                 this.$store.dispatch("setSelectedFiles", value);
             },
         },
+        selectedFeaturesDisplay() {
+            return (this.selectedFeatures || [])
+                .map((f) => (typeof f === "object" && f !== null ? f.original || f.remapped || "" : f))
+                .join(", ");
+        },
     },
     mounted() {
         if (this.avaliableFeaturesDisplay.length === 0) {
@@ -634,6 +642,20 @@ export default {
                     });
                 }
             }
+            const getFeatureKey = (item) => {
+                if (item !== null && typeof item === "object") {
+                    if (item.remapped) {
+                        return "r:" + item.remapped;
+                    }
+                    if (item.original) {
+                        return "o:" + item.original;
+                    }
+                    return "p:" + item.position;
+                }
+                return item;
+            };
+            const selectedKeys = (selected || []).map(getFeatureKey);
+
             for (let i = 0, l = selectors.length; i < l; i++) {
                 if (selectors[i] !== variable) {
                     if (variable === "selectedOutcome" && selectors[i] === "selectedFormula") {
@@ -641,13 +663,11 @@ export default {
                     } else if (variable === "selectedFormula" && selectors[i] === "selectedOutcome") {
                         continue;
                     }
-                    const selectionDifference = arrayIntersection(selected, this[selectors[i]]);
-                    if (selectionDifference.length > 0) {
-                        if (this[selectors[i]].length > 1) {
-                            this[selectors[i]] = removeDuplicateObjectsByKey(selectionDifference, "position");
-                        } else {
-                            this[selectors[i]] = [];
-                        }
+                    const currentList = this[selectors[i]] || [];
+                    const remaining = currentList.filter((item) => selectedKeys.indexOf(getFeatureKey(item)) === -1);
+                    if (remaining.length !== currentList.length) {
+                        const allObjectsWithPos = remaining.every((item) => item !== null && typeof item === "object" && "position" in item);
+                        this[selectors[i]] = allObjectsWithPos ? removeDuplicateObjectsByKey(remaining, "position") : remaining;
                     }
                 }
             }
@@ -686,7 +706,6 @@ export default {
         },
         /** On Clear button click clear all selections */
         clearSelection(event) {
-            this.selectedFilesHash = "";
             this.selectedFeatures = [];
             this.excludeFeatures = [];
             this.selectedPartitionSplit = 85;
@@ -733,7 +752,7 @@ export default {
                     this.selectedFeatures.splice(selectedIndex, 1);
                 }
                 if (avaliableIndex > -1) {
-                    this.avaliableFeaturesDisplay.splice(selectedIndex, 1);
+                    this.avaliableFeaturesDisplay.splice(avaliableIndex, 1);
                 }
             }
             this.checkFormula();
@@ -745,28 +764,47 @@ export default {
     },
 };
 </script>
-<style rel="stylesheet/scss" lang="scss">
+<style rel="stylesheet/scss" lang="scss" scoped>
 @import "~scss_vars";
 
 .stat-badges {
     padding-top: 10px;
-    .el-badge:not(:first-child) {
-        margin-left: 50px;
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 10px;
+
+    .el-badge {
+        margin-right: 16px;
+        margin-bottom: 6px;
     }
+
+    .clear-btn-col {
+        display: flex;
+        justify-content: flex-end;
+    }
+
     .formula-placeholder {
         width: 100%;
         padding-top: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 15px;
+
         > div {
-            float: left;
-            &:not(:last-child) {
-                margin-right: 15px;
-            }
+            max-width: 100%;
+            min-width: 0;
 
             .formula-title {
                 font-size: 14px;
             }
             .formula-tag {
                 margin-top: 5px;
+                white-space: normal;
+                word-break: break-word;
+                height: auto;
+                line-height: 1.4;
+                padding: 4px 8px;
+                max-width: 100%;
                 &:not(:last-child) {
                     margin-right: 5px;
                 }
@@ -774,22 +812,62 @@ export default {
         }
     }
 }
-.analysis-option {
+
+.analysis-options-row {
+    row-gap: 8px;
     &:not(:last-child) {
-        padding-right: 10px;
+        margin-bottom: 8px;
     }
+}
+
+.analysis-option {
+    min-width: 0;
 
     .field-title {
-        height: 25px;
+        min-height: 25px;
         line-height: 25px;
         font-size: 14px;
-        float: left;
-        display: block;
+        display: inline-block;
+        max-width: 100%;
+        word-break: break-word;
+    }
+}
+
+.predictor-switch-wrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+
+    .predictor-switch {
+        flex-shrink: 0;
+        margin-bottom: 8px;
+    }
+
+    .predictor-select-wrap {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+}
+
+.partition-option {
+    /deep/ .el-slider {
+        .el-slider__runway.show-input {
+            margin-right: 0;
+            width: 100%;
+        }
+        .el-slider__input {
+            float: none;
+            margin-top: 6px;
+            width: 100%;
+            max-width: 140px;
+        }
     }
 }
 
 .box-card {
-    .el-alert {
+    /deep/ .el-alert {
         padding-left: 5px;
         padding-right: 5px;
     }
@@ -813,15 +891,34 @@ export default {
     }
     .flud-selects {
         width: 100%;
-        margin-right: 10px;
         overflow: hidden;
     }
 }
 
+@media only screen and (max-width: 767px) {
+    .stat-badges {
+        .clear-btn-col {
+            justify-content: flex-start;
+        }
+        .clear-btn {
+            width: 100%;
+        }
+    }
+}
+</style>
+<style rel="stylesheet/scss" lang="scss">
 /* Dropdown el-select max height */
 .multipleDropdownSelect {
     .el-select-dropdown__wrap {
         max-height: 471px;
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .multipleDropdownSelect {
+        .el-select-dropdown__wrap {
+            max-height: 55vh;
+        }
     }
 }
 </style>

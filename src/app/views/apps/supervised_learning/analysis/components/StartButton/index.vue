@@ -1,7 +1,7 @@
 <template>
     <div class="pandora-start-button">
-        <el-row type="flex" align="middle">
-            <el-col :offset="13" :span="11">
+        <el-row type="flex" align="middle" class="is-responsive-wrap">
+            <el-col :xs="{ span: 24, offset: 0 }" :sm="{ span: 24, offset: 0 }" :md="{ span: 11, offset: 13 }">
                 <el-row type="flex" align="middle">
                     <el-col :span="24">
                         <el-button class="validate-analysis" size="large" type="primary" round icon="el-icon-caret-right" :disabled="isValidateDisabled == true" @click="validateJob">
@@ -15,35 +15,35 @@
         <el-dialog
             :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.title')"
             :visible.sync="submissionVisible"
-            width="40%"
+            width="720px"
             :before-close="handleSubmissionCancle"
         >
             <div class="tip">
-                <div style="float: left">{{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.header") }}:</div>
-                <el-tooltip placement="top">
-                    <div slot="content">
-                        {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.description") }}
-                    </div>
-                    <div style="float: right">
-                        {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.title") }}
-                        <span style="font-weight: bold" v-if="!isNaN(datasetQueueSparsity)">{{ Math.round(datasetQueueSparsity * 100) }}%</span>
-                        <span style="font-weight: bold" v-else>Not calculated</span>
-                    </div>
-                </el-tooltip>
-                <br />
-                <br />
+                <div class="confirm-dialog-header">
+                    <div>{{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.header") }}:</div>
+                    <el-tooltip placement="top">
+                        <div slot="content">
+                            {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.description") }}
+                        </div>
+                        <div class="sparsity-info">
+                            {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.title") }}
+                            <span style="font-weight: bold" v-if="!isNaN(datasetQueueSparsity)">{{ Math.round(datasetQueueSparsity * 100) }}%</span>
+                            <span style="font-weight: bold" v-else>Not calculated</span>
+                        </div>
+                    </el-tooltip>
+                </div>
                 <el-tabs v-if="datasetResamples.length > 0" type="border-card">
                     <el-tab-pane
                         v-for="(item, index) in datasetResamples"
                         :label="item.outcome.original + ' (' + datasetResamples[index]['data'].length + ')'"
                         :key="index"
                         :name="String(index)"
-                        :v-model="0"
                     >
                         <el-table
                             :data="datasetResamples[index]['data']"
                             :ref="'datasetResamplesTable_' + item.outcome.remapped"
-                            height="250"
+                            :max-height="isMobile ? 200 : 250"
+                            :size="isMobile ? 'mini' : 'small'"
                             style="width: 100%"
                             row-key="id"
                             @select="selectResampleItem"
@@ -53,26 +53,29 @@
                                 }
                             "
                         >
-                            <el-table-column type="selection"></el-table-column>
+                            <el-table-column type="selection" width="44"></el-table-column>
                             <el-table-column
                                 property="totalFeatures"
                                 :label="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.features')"
+                                min-width="115"
                                 sortable
                                 align="center"
                             ></el-table-column>
                             <el-table-column
                                 property="totalSamples"
                                 :label="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.samples')"
+                                min-width="115"
                                 sortable
                                 align="center"
                             ></el-table-column>
                             <el-table-column
                                 property="totalDatapoints"
                                 :label="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.datapoints')"
+                                min-width="128"
                                 sortable
                                 align="center"
                             ></el-table-column>
-                            <el-table-column align="center">
+                            <el-table-column min-width="76" align="center">
                                 <template slot-scope="scope">
                                     <el-button
                                         type="primary"
@@ -87,9 +90,9 @@
                                         :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.title')"
                                         width="200"
                                         style="margin-left: 5px"
-                                        trigger="hover"
+                                        :trigger="isCompact ? 'click' : 'hover'"
                                     >
-                                        <div v-for="(message, messageIndex) in scope.row.message">
+                                        <div v-for="(message, messageIndex) in scope.row.message" :key="messageIndex">
                                             {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.messages." + message.msg_info) }} {{ message.data }}
                                         </div>
                                         <el-button slot="reference" type="danger" size="small" icon="el-icon-warning" circle></el-button>
@@ -99,15 +102,15 @@
                         </el-table>
                     </el-tab-pane>
                 </el-tabs>
-                <br />
-                <br />
-                {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.footer_1") }}
-                <br />
-                <br />
-                {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.footer_2") }}
+                <p class="confirm-dialog-footer-note">
+                    {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.footer_1") }}
+                </p>
+                <p class="confirm-dialog-footer-note confirm-dialog-footer-ask">
+                    {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.footer_2") }}
+                </p>
             </div>
             <span slot="footer" class="dialog-footer">
-                <el-button type="info" size="medium" round icon="el-icon-caret-right" @click="handleSubmissionCancle">
+                <el-button type="info" size="medium" round icon="el-icon-caret-right" @click="handleSubmissionCancle(false)">
                     {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.buttons.cancel") }}
                 </el-button>
                 <el-button class="submit-analysis" size="medium" type="primary" round icon="el-icon-caret-right" :disabled="!processTaskVisible" @click="processTask">
@@ -118,10 +121,11 @@
         <!-- ERROR Alert Dialog -->
         <el-dialog
             :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors.title')"
-            :visible.sync="messageWarnings.length > 0"
-            width="35%"
+            :visible="messageWarnings.length > 0"
+            width="480px"
             :show-close="false"
             center
+            @close="messageWarnings = []"
         >
             <el-alert v-for="(item, index) in messageWarnings" :title="item" :key="index" type="info" :closable="false" show-icon></el-alert>
             <span slot="footer" class="dialog-footer">
@@ -142,11 +146,13 @@ import {
 } from "@/api/backend";
 
 import clipboard from "@/utils/clipboard";
+import responsiveMixin from "@/utils/responsiveMixin";
 import { findObjectIndexByKey } from "@/utils/helpers";
 import { downloadItemsTemplate } from "@/utils/templates";
 
 export default {
     name: "StartButton",
+    mixins: [responsiveMixin],
     data() {
         return {
             progressBar: {
@@ -324,27 +330,36 @@ export default {
             });
         },
         stopLoading() {
-            this.loadingInstance.close();
+            if (this.loadingInstance) {
+                this.loadingInstance.close();
+                this.loadingInstance = null;
+            }
         },
         /*
-            quite - Should we display confirmation box or not
+            quite - Should we display confirmation box or not.
+            Also handles Element UI dialog :before-close `done` callback and DOM click MouseEvent.
          */
         handleSubmissionCancle(quite = false) {
+            const isQuiet = quite === true;
+            const done = typeof quite === "function" ? quite : null;
             console.log("handleSubmissionCancle:" + this.datasetQueueID);
             this.startLoading();
-            if (quite === false) {
+            if (!isQuiet) {
                 this.$confirm(this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.cancel.message"))
                     .then((_) => {
-                        this.cancelSubmission();
+                        this.cancelSubmission(done);
                     })
                     .catch((_) => {
                         this.stopLoading();
                     });
             } else {
-                this.cancelSubmission();
+                this.cancelSubmission(done);
             }
         },
-        cancelSubmission() {
+        cancelSubmission(done) {
+            if (typeof done === "function") {
+                done();
+            }
             this.submissionVisible = false;
             this.processTaskVisible = false;
             this.isValidateDisabled = false;
@@ -435,11 +450,11 @@ export default {
                     })
                     .sort(sortAlphaNum),
                 selectedFilesHash: this.selectedFilesHash,
-                selectedFeatures: this.selectedFeatures.sort(sortAlphaNum),
-                excludeFeatures: this.excludeFeatures.sort(sortAlphaNum),
-                selectedOutcome: this.selectedOutcome.sort(sortAlphaNum),
+                selectedFeatures: this.selectedFeatures.slice().sort(sortAlphaNum),
+                excludeFeatures: this.excludeFeatures.slice().sort(sortAlphaNum),
+                selectedOutcome: this.selectedOutcome.slice().sort(sortAlphaNum),
 
-                selectedPreProcess: this.selectedPreProcess.sort(function (a, b) {
+                selectedPreProcess: this.selectedPreProcess.slice().sort(function (a, b) {
                     const sortingArr = [
                         "medianImpute",
                         "bagImpute",
@@ -458,14 +473,14 @@ export default {
                         "conditionalX",
                         "pca",
                     ];
-                    return sortingArr.indexOf(a[1]) - sortingArr.indexOf(b[1]);
+                    return sortingArr.indexOf(a) - sortingArr.indexOf(b);
                 }),
 
                 selectedPartitionSplit: this.selectedPartitionSplit,
                 modelProcessingTimeLimit: this.modelProcessingTimeLimit,
-                selectedFormula: this.selectedFormula.sort(sortAlphaNum),
-                timeSeriesDate: this.timeSeriesDate.sort(sortAlphaNum),
-                selectedClasses: this.selectedClasses.sort(sortAlphaNum),
+                selectedFormula: this.selectedFormula.slice().sort(sortAlphaNum),
+                timeSeriesDate: this.timeSeriesDate.slice().sort(sortAlphaNum),
+                selectedClasses: this.selectedClasses.slice().sort(sortAlphaNum),
                 selectedPackages: this.$store.getters.pandoraSelectedPackages
                     .map(function (item) {
                         return item.id;
@@ -532,7 +547,6 @@ export default {
                         type: "warning",
                     });
                     console.log(error);
-                    this.stopLoading();
                 });
         },
         preSelectDatasetResamples() {
@@ -594,28 +608,37 @@ export default {
 
                 if (action === false) {
                     // If row is not valid always deselected them!
-                    if (typeof unselectRows[selectedRow.id] === "undefined") {
+                    if (findObjectIndexByKey(unselectRows, "id", selectedRow.id) === -1) {
                         unselectRows.push(selectedRow);
                     }
                 }
             });
 
+            const tableRef = this.$refs[tableReference] && this.$refs[tableReference][0];
             for (let indexResamples = 0; indexResamples < this.datasetResamples[queueIndex].data.length; indexResamples++) {
+                const currentRow = this.datasetResamples[queueIndex].data[indexResamples];
+                let shouldUnselect = false;
                 for (let indexUnselect = 0; indexUnselect < unselectRows.length; indexUnselect++) {
-                    if (unselectRows[indexUnselect].id === this.datasetResamples[queueIndex].data[indexResamples].id) {
+                    if (unselectRows[indexUnselect].id === currentRow.id) {
                         console.log("unselecting resample: " + unselectRows[indexUnselect].id);
                         // Toggle HTML table
-                        this.$refs[tableReference][0].toggleRowSelection(unselectRows[indexUnselect], false);
+                        if (tableRef) {
+                            tableRef.toggleRowSelection(unselectRows[indexUnselect], false);
+                        }
                         // Toggle isSelected marker
-                        this.datasetResamples[queueIndex].data[indexResamples].isSelected = false;
-                        continue;
+                        currentRow.isSelected = false;
+                        shouldUnselect = true;
+                        break;
                     }
                 }
-                let selectedIndex = findObjectIndexByKey(selection, "id", this.datasetResamples[queueIndex].data[indexResamples].id);
+                if (shouldUnselect) {
+                    continue;
+                }
+                let selectedIndex = findObjectIndexByKey(selection, "id", currentRow.id);
                 if (selectedIndex === -1) {
-                    this.datasetResamples[queueIndex].data[indexResamples].isSelected = false;
-                } else if (this.datasetResamples[queueIndex].data[indexResamples].isSelected !== true) {
-                    this.datasetResamples[queueIndex].data[indexResamples].isSelected = true;
+                    currentRow.isSelected = false;
+                } else if (currentRow.isSelected !== true) {
+                    currentRow.isSelected = true;
                 }
             }
 
@@ -643,6 +666,30 @@ export default {
         float: right;
     }
 
+    .confirm-dialog-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-bottom: 14px;
+
+        .sparsity-info {
+            cursor: default;
+        }
+    }
+
+    .confirm-dialog-footer-note {
+        margin: 12px 0 0;
+        line-height: 1.45;
+        font-size: 13px;
+    }
+
+    .confirm-dialog-footer-ask {
+        margin-top: 6px;
+        font-weight: 600;
+    }
+
     .progress-circle {
         position: fixed;
         width: 100%;
@@ -658,6 +705,15 @@ export default {
             left: 50%;
             top: 50%;
             transform: translate(-50%, -50%);
+        }
+    }
+}
+
+@media only screen and (max-width: 991px) {
+    .pandora-start-button {
+        .validate-analysis {
+            float: none;
+            width: 100%;
         }
     }
 }

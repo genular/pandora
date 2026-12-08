@@ -40,24 +40,64 @@ export default {
     },
 
     created: function () {
-        window.addEventListener("resize", this.updateDimensions);
+        this._rafId = null;
+        this._timers = [];
+        this._controls = null;
+        this._isDestroyed = false;
     },
 
     mounted() {
+        window.addEventListener("resize", this.updateDimensions);
         this.init();
 
         this.once === false ? this.createTsne() : (this.once = true);
-        setTimeout(() => {
+        this.scheduleTimeout(() => {
             this.animate();
         }, 1000 / 30);
     },
 
-    destroyed: function () {
+    beforeDestroy: function () {
+        this._isDestroyed = true;
         window.removeEventListener("resize", this.updateDimensions);
+        if (this._rafId !== null) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        if (Array.isArray(this._timers)) {
+            this._timers.forEach((timerId) => clearTimeout(timerId));
+            this._timers = [];
+        }
+        if (this._controls && typeof this._controls.dispose === "function") {
+            this._controls.dispose();
+            this._controls = null;
+        }
+        if (this.renderer) {
+            this.renderer.dispose();
+            if (this.renderer.domElement && this.renderer.domElement.parentNode) {
+                this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+            }
+            this.renderer = null;
+        }
     },
 
     methods: {
+        scheduleTimeout(fn, delay) {
+            const id = setTimeout(() => {
+                const idx = this._timers.indexOf(id);
+                if (idx !== -1) {
+                    this._timers.splice(idx, 1);
+                }
+                if (!this._isDestroyed) {
+                    fn();
+                }
+            }, delay);
+            this._timers.push(id);
+            return id;
+        },
         init() {
+            if (!this.$refs.tsnethree || !this.$refs.textlabels) {
+                return;
+            }
             const domRect = this.$refs.tsnethree.getBoundingClientRect();
 
             const clientWidth = domRect.width;
@@ -67,12 +107,12 @@ export default {
                 this.isActive = true;
             }
 
-            //const clientWidth = this.$refs.tsnethree.clientWidth;
-            //const clientHeight = this.$refs.tsnethree.clientHeight;
+            const safeWidth = clientWidth > 0 ? clientWidth : 320;
+            const safeHeight = clientHeight > 0 ? clientHeight : 320;
 
-            this.$refs.textlabels.style.width = clientWidth + "px";
-            this.$refs.textlabels.style.height = clientWidth + "px";
-            this.camera = new THREE.PerspectiveCamera(100, clientWidth / clientHeight, 0.00002, 12000);
+            this.$refs.textlabels.style.width = safeWidth + "px";
+            this.$refs.textlabels.style.height = safeHeight + "px";
+            this.camera = new THREE.PerspectiveCamera(100, safeWidth / safeHeight, 0.00002, 12000);
 
             this.camera.position.z = 200;
             this.camera.rotation.x = 1.5;
@@ -92,23 +132,28 @@ export default {
             light.castShadow = true;
 
             this.scene.add(light);
-            this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }, { alpha: true });
-            this.renderer.setSize(clientWidth, clientHeight);
+            this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            this.renderer.setSize(safeWidth, safeHeight);
 
             const controls = new OrbitControls(this.camera, this.renderer.domElement);
             controls.enableDamping = false;
             controls.enableZoom = true;
             controls.dampingFactor = 0.85;
             controls.maxDistance = 100;
+            this._controls = controls;
             this.$refs.tsnethree.appendChild(this.renderer.domElement);
         },
         animate() {
-            setTimeout(() => {
+            if (this._isDestroyed || !this.renderer || !this.scene || !this.camera) {
+                return;
+            }
+            this.scheduleTimeout(() => {
                 if (this.labels != null) {
                     this.remapTextlabels();
                 }
             }, 1000 / 30);
-            requestAnimationFrame(this.animate);
+            this._rafId = requestAnimationFrame(this.animate);
 
             this.renderer.render(this.scene, this.camera);
         },
@@ -131,10 +176,16 @@ export default {
         },
 
         createTextLabels() {
+            if (!this.$refs.tsnethree || !this.$refs.textlabels || !this.labels) {
+                return;
+            }
             for (let i = 0; i < this.labels.length; i++) {
                 let label = document.createElement("p");
-                label.innerHTML += this.labels[i] + "</br>";
-                setTimeout(() => {
+                label.textContent = String(this.labels[i]);
+                this.scheduleTimeout(() => {
+                    if (!this.$refs.tsnethree || !this.$refs.textlabels || !this.pointsContainer.children[i]) {
+                        return;
+                    }
                     let currentPos = this.globalCoordinates(this.pointsContainer.children[i], this.camera);
                     label.style.marginTop = currentPos.y * 2 + this.$refs.tsnethree.clientHeight / 2 + "px";
                     label.style.marginLeft = currentPos.x * 2 + this.$refs.tsnethree.clientWidth / 2 + "px";
@@ -144,6 +195,9 @@ export default {
         },
 
         remapTextlabels() {
+            if (!this.$refs.tsnethree || !this.$refs.textlabels || !this.renderer || !this.camera) {
+                return;
+            }
             let children = this.$refs.textlabels.childNodes;
 
             for (let i = 0; i < this.pointsContainer.children.length; i++) {
@@ -176,12 +230,12 @@ export default {
                 let material;
                 if (this.imagePath !== "") {
                     let loader = new THREE.TextureLoader();
-                    loader.load(i < 9 ? "../assets/" + this.imagePath + "0" + (i + 1) + ".png" : "../assets/" + this.imagePath + (i + 1) + ".png", function (texture) {
+                    loader.load(i < 9 ? "../assets/" + this.imagePath + "0" + (i + 1) + ".png" : "../assets/" + this.imagePath + (i + 1) + ".png", (texture) => {
                         texture.repeat.set(1, 1);
                         material = new THREE.MeshBasicMaterial({
                             map: texture,
                         });
-                        setTimeout(() => {
+                        this.scheduleTimeout(() => {
                             return material;
                         }, 300);
                     });
@@ -191,7 +245,7 @@ export default {
                     });
                 }
 
-                setTimeout(() => {
+                this.scheduleTimeout(() => {
                     let sphere = new THREE.Mesh(geometry, material);
                     let zIndex;
                     this.dim === 2 ? (zIndex = 0) : (zIndex = this.tsneOutput[i][2]);
@@ -206,7 +260,7 @@ export default {
             this.pointsContainer.position.z -= 2;
             this.scene.add(this.pointsContainer);
 
-            setTimeout(() => {
+            this.scheduleTimeout(() => {
                 if (this.labels != null) {
                     this.createTextLabels();
                 }
@@ -229,24 +283,35 @@ export default {
             model.run();
             model.rerun();
             this.tsneOutput = model.getOutput();
-            setTimeout(() => {
+            this.scheduleTimeout(() => {
                 this.createThreeModel();
             }, 300);
         },
 
         updateDimensions() {
-            this.$refs.textlabels.style.width = this.$refs.tsnethree.clientWidth + "px";
-            this.$refs.textlabels.style.height = this.$refs.tsnethree.clientHeight + "px";
-            this.camera.aspect = this.$refs.tsnethree.clientWidth / this.$refs.tsnethree.clientHeight;
+            if (!this.$refs.tsnethree || !this.$refs.textlabels || !this.camera || !this.renderer) {
+                return;
+            }
+            const clientWidth = this.$refs.tsnethree.clientWidth;
+            const clientHeight = this.$refs.tsnethree.clientHeight;
+            if (clientWidth <= 0 || clientHeight <= 0) {
+                return;
+            }
+            this.$refs.textlabels.style.width = clientWidth + "px";
+            this.$refs.textlabels.style.height = clientHeight + "px";
+            this.camera.aspect = clientWidth / clientHeight;
             this.camera.updateProjectionMatrix();
-            this.renderer.setSize(this.$refs.tsnethree.clientWidth, this.$refs.tsnethree.clientHeight);
+            this.renderer.setSize(clientWidth, clientHeight);
         },
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 #tsne-three {
+    position: relative;
     width: 100%;
+    min-height: 320px;
+    height: 100%;
 }
 #tsnethree-text {
     position: absolute;

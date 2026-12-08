@@ -1,6 +1,8 @@
 const getters = {
     /** main.js **/
     sidebar: (state) => state.main.sidebar,
+    device: (state) => state.main.device,
+    viewportWidth: (state) => state.main.viewportWidth,
     is_online: (state) => state.main.is_online,
     backendServerLoad: (state) => state.main.backendServerLoad,
     systemUpdate: (state) => state.main.systemUpdate,

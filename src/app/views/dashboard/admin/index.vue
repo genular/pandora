@@ -2,7 +2,7 @@
     <div class="dashboard-inner-container">
         <panel-group></panel-group>
         <el-row>
-            <el-col :xs="{ span: 24 }" :sm="{ span: 24 }" :md="{ span: 24 }" :lg="{ span: 24 }" :xl="{ span: 24 }" style="padding-right:8px; margin-bottom:30px;">
+            <el-col :span="24" class="queue-table-col">
                 <queue-table></queue-table>
             </el-col>
         </el-row>
@@ -43,10 +43,25 @@ export default {
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.queue-table-col {
+    margin-bottom: 48px;
+}
+
 .tutorial_button {
     position: fixed;
-    right: 30px;
-    bottom: 5px;
+    right: 16px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
     z-index: 100;
+}
+
+@media (max-width: 767px) {
+    .queue-table-col {
+        margin-bottom: 56px;
+    }
+
+    .tutorial_button {
+        right: 12px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+    }
 }
 </style>

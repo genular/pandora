@@ -1,20 +1,20 @@
 <template>
-    <el-menu class="navbar" mode="horizontal">
-        <hamburger class="hamburger-container" :toggleClick="toggleSideBar" :isActive="sidebar.opened"></hamburger>
-        <breadcrumb class="breadcrumb-container"></breadcrumb>
+    <div class="navbar" role="navigation">
+        <div class="left-menu">
+            <hamburger class="hamburger-container" :toggleClick="toggleSideBar" :isActive="sidebar.opened"></hamburger>
+            <breadcrumb class="breadcrumb-container"></breadcrumb>
+        </div>
         <div class="right-menu">
-            <!--
-                <search id="header-search" class="right-menu-item" />
-            -->
+            <!-- Selected Files and Exploration IDs (shown inline on tablet/desktop; moved to sub-bar on phone) -->
+            <selected-files v-if="!isMobile" class="right-menu-item selected-files-inline"></selected-files>
+            <router-link v-else-if="!hasActiveSelections" to="/workspace/index" class="right-menu-item mobile-select-chip" :title="$t('components.SelectedFiles.select_file')">
+                <i class="fa fa-file-o" aria-hidden="true"></i>
+            </router-link>
 
-            <!-- Selected Files and Exploration IDs -->
-            <selected-files class="right-menu-item" style="height: 50px; vertical-align: middle;"></selected-files>
-            
             <error-log v-if="errorLogs.length > 0" class="right-menu-item error-logs"></error-log>
-            <lang-select class="right-menu-item international "></lang-select>
+            <lang-select class="right-menu-item international"></lang-select>
             <el-dropdown class="avatar-container right-menu-item" size="large" trigger="click">
                 <div class="avatar-wrapper">
-                    <!-- <img :src="user_settings_server_address_backend + '/backend/user/avatar?id=' + user_id + '&size=64'" /> -->
                     <i class="el-icon-user-solid user-avatar"></i>
                     <i class="el-icon-caret-bottom"></i>
                 </div>
@@ -36,9 +36,9 @@
                     </el-dropdown-item>
                 </el-dropdown-menu>
             </el-dropdown>
-            <UpdateWatcher class="right-menu-item" style="float: right; padding-right: 10px;" />
+            <UpdateWatcher class="right-menu-item update-watcher-item" />
         </div>
-    </el-menu>
+    </div>
 </template>
 <script>
 import { mapGetters } from "vuex";
@@ -47,22 +47,24 @@ import Hamburger from "@/components/Hamburger";
 import ErrorLog from "@/components/ErrorLog";
 import LangSelect from "@/components/LangSelect";
 import SelectedFiles from "@/components/SelectedFiles";
-import Search from '@/components/HeaderSearch';
-
+import responsiveMixin from "@/utils/responsiveMixin";
 
 import { generateRouteTitle } from "@/utils/i18n";
 export default {
+    mixins: [responsiveMixin],
     components: {
         Breadcrumb,
         SelectedFiles,
         Hamburger,
         ErrorLog,
         LangSelect,
-        Search,
-        UpdateWatcher: () => import("@/components/UpdateWatcher")
+        UpdateWatcher: () => import("@/components/UpdateWatcher"),
     },
     computed: {
-        ...mapGetters(["sidebar", "errorLogs", "user_id", "user_settings_server_address_backend"])
+        ...mapGetters(["sidebar", "errorLogs", "user_id", "user_settings_server_address_backend", "selectedFiles", "pandoraExplorationSelectedQueueID"]),
+        hasActiveSelections() {
+            return (this.selectedFiles && this.selectedFiles.length > 0) || !!this.pandoraExplorationSelectedQueueID;
+        },
     },
     methods: {
         generateRouteTitle,
@@ -72,89 +74,168 @@ export default {
         logoutUser() {
             this.$store
                 .dispatch("userLogout")
-                .then(status => {
+                .then((status) => {
                     console.log("userLogout status: " + status);
                     if (status === true) {
-                        // In order to re-instantiate the vue-router object to avoid bugs
                         location.reload();
                     }
                 })
-                .catch(error => {
+                .catch((error) => {
                     console.log(error);
                 });
-        }
-    }
+        },
+    },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 @import "~scss_vars";
-    
+
 .navbar {
-    height: 50px;
-    line-height: 50px;
+    flex: 0 0 auto;
+    height: 46px;
     width: 100%;
-    float: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     border: 0 none;
     background: $ui-background;
+    padding: 0 8px 0 4px;
+    overflow: hidden;
+
+    .left-menu {
+        display: flex;
+        align-items: center;
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        overflow: hidden;
+    }
 
     .hamburger-container {
-        line-height: 58px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         height: 50px;
-        float: left;
+        min-width: 42px;
         padding: 0 10px;
+        cursor: pointer;
     }
 
     .breadcrumb-container {
-        float: left;
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
     }
 
     .right-menu {
-        float: right;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
         height: 100%;
+        gap: 6px;
+        max-width: 65%;
+
         &:focus {
             outline: none;
         }
 
         .right-menu-item {
-            display: inline-block;
-            &:not(:last-child) {
-                padding-right: 10px;
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 40px;
+        }
+
+        .selected-files-inline {
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 420px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            &::-webkit-scrollbar {
+                display: none;
             }
         }
+
+        .mobile-select-chip {
+            width: 34px;
+            height: 32px;
+            border-radius: 4px;
+            background-color: $yellow;
+            color: $ui-background;
+            font-size: 15px;
+        }
+
         .international {
-            vertical-align: top;
             font-size: 20px;
             cursor: pointer;
-            width: 40px;
+            width: 34px;
             text-align: center;
         }
+
         .error-logs {
             color: #E4D04D;
-            vertical-align: top;
-            font-size: 20px;
+            font-size: 18px;
             cursor: pointer;
-            width: 40px;
+            width: 34px;
             text-align: center;
         }
+
         .avatar-container {
-            height: 50px;
-            margin-right: 5px;
-            width: 40px;
-            margin-left: 0;
+            height: 40px;
+            padding: 0 4px;
             cursor: pointer;
             color: $white;
 
             .avatar-wrapper {
-                margin-top: 5px;
-                position: relative;
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
                 .user-avatar {
-                    font-size: 24px;
+                    font-size: 22px;
                 }
                 .el-icon-caret-bottom {
-                    position: absolute;
-                    top: 15px;
-                    font-size: 12px;
+                    font-size: 11px;
                 }
+            }
+        }
+
+        .update-watcher-item {
+            padding: 0 4px;
+        }
+    }
+
+    @media only screen and (max-width: 767px) {
+        height: 42px;
+        padding: 0 6px 0 2px;
+
+        .hamburger-container {
+            height: 42px;
+            min-width: 38px;
+            padding: 0 8px;
+        }
+
+        .right-menu {
+            gap: 2px;
+            max-width: none;
+
+            .mobile-select-chip {
+                width: 30px;
+                height: 28px;
+                font-size: 13px;
+            }
+
+            .international,
+            .error-logs {
+                width: 30px;
+                font-size: 17px;
+            }
+
+            .avatar-container .avatar-wrapper .user-avatar {
+                font-size: 19px;
             }
         }
     }

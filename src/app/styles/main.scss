@@ -14,6 +14,12 @@
 $--font-path: "~element-ui/lib/theme-chalk/fonts";
 @import "~element-ui/packages/theme-chalk/src/index";
 
+html {
+    box-sizing: border-box;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+}
+
 *,
 *:before,
 *:after {
@@ -23,9 +29,11 @@ $--font-path: "~element-ui/lib/theme-chalk/fonts";
 html,
 body {
     height: 100%;
-    min-height: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
     width: 100%;
-    min-width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
 
     padding: 0;
     margin: 0;
@@ -222,32 +230,7 @@ div:focus {
     padding-left: 10px;
 }
 
-.unsupported_device {
-    display: none;
-    @media screen and (max-width: 1024px) {
-        display: block;
-    }
-
-    position: absolute;
-    left: 0;
-    top: 0;
-    background-color: #333333b3;
-    height: 100%;
-    width: 100%;
-    z-index: 9999;
-    text-align: center;
-    > span {
-        position: relative;
-        float: left;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        color: #ffffff;
-        font-weight: bold;
-        width: 50%;
-        font-size: 18px;
-    }
-}
+/* Legacy .unsupported_device overlay removed — app supports mobile and tablet viewports */
 
 /** Custom full page loading class 
     Example: ./src/app/views/apps/pandora/analysis/components/StartButton/index.vue:
@@ -264,19 +247,22 @@ div:focus {
 
 .custom-table-header-labels {
     width: 100%;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
     vertical-align: middle;
 
     .custom-table-header-labels-text {
         text-overflow: ellipsis;
-        float: left;
         white-space: nowrap;
-        max-width: calc(100% - 20px);
+        min-width: 0;
+        flex: 1 1 auto;
         overflow: hidden;
     }
-    span {
+    > span {
         &:nth-of-type(2) {
-            float: right;
+            flex: 0 0 auto;
             // Filter Icon
             i {
                 cursor: pointer;
@@ -286,19 +272,22 @@ div:focus {
 }
 
 .custom-table-header-labels-sortable {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: calc(100% - 26px);
     vertical-align: middle;
 
     .custom-table-header-labels-text {
         text-overflow: ellipsis;
-        float: left;
         white-space: nowrap;
-        max-width: calc(100% - 17px);
+        min-width: 0;
+        flex: 1 1 auto;
         overflow: hidden;
     }
-    span {
+    > span {
         &:nth-of-type(2) {
-            float: right;
+            flex: 0 0 auto;
             // Filter Icon
             i {
                 cursor: pointer;
@@ -321,7 +310,7 @@ div:focus {
 .el-tabs--border-card {
     border: none;
     box-shadow: none;
-    background-color: none;
+    background-color: transparent;
 
     .el-tabs__content {
         padding: 0;
@@ -333,6 +322,12 @@ div:focus {
         display: flex;
         align-items: center;
         justify-content: flex-start; // Aligns tabs to the left
+        max-width: 100%;
+
+        .el-tabs__nav-wrap {
+            width: 100%;
+            max-width: 100%;
+        }
 
         .el-tabs__item {
             color: #4a4a4a;
@@ -341,7 +336,7 @@ div:focus {
             transition: color 0.2s, border-bottom 0.2s;
             cursor: pointer;
 
-            &:is(.is-disabled) {
+            &.is-disabled {
                 color: #7a7a7a;
                 opacity: 0.5;
                 cursor: not-allowed;
@@ -352,7 +347,7 @@ div:focus {
                 border-bottom: 1px solid #888;
             }
 
-            &:is(.is-active) {
+            &.is-active {
                 color: #333;
                 border-bottom: 1px solid #000;
             }
@@ -368,11 +363,11 @@ div:focus {
         background-color: #FFF;
 
         .el-tabs__item {
-            &:is(.is-disabled) {
+            &.is-disabled {
                 opacity: 0.2;
             }
 
-            &:is(.is-active) {
+            &.is-active {
                 border-right-color: transparent;
                 border-left-color: transparent;
             }
@@ -471,7 +466,7 @@ div:focus {
     }
 
     /* Active tab with bottom border */
-    .el-tabs--border-card .el-tabs__header .el-tabs__item:is(.is-active) {
+    .el-tabs--border-card .el-tabs__header .el-tabs__item.is-active {
         color: #333;
         border-bottom: 1px solid #000;
     }
@@ -537,8 +532,18 @@ div:focus {
     background-color: $pink;
 }
 
-.el-switch__label {
+/* Keep switch labels white only on dark navigation surfaces; readable dark text elsewhere */
+.sidebar-container .el-switch__label,
+.navbar .el-switch__label {
     color: #FFFFFF;
+}
+
+.el-switch__label {
+    color: #303133;
+    &.is-active {
+        color: #121212;
+        font-weight: 600;
+    }
 }
 
 .el-message--warning{
@@ -560,15 +565,46 @@ div:focus {
 .bottom-column-details-bar {
     position: fixed;
     bottom: 0;
+    left: 0;
     right: 0;
-    width: 100%;
+    width: 100% !important;
+    max-width: 100vw;
     height: 0;
     overflow: hidden;
-    transition: height 0.3s ease;
-    z-index: 1000;
-    overflow: scroll;
+    background-color: #ffffff;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2);
+    transition: height 0.28s ease;
+    z-index: 1500;
+    pointer-events: none;
 }
 
 .bottom-column-details-bar.open {
-    height: 100%;
+    height: 85vh;
+    height: 85dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    pointer-events: auto;
+    padding: 16px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
+
+.bottom-column-details-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: -16px;
+    background: #ffffff;
+    padding: 12px 0;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #ebeef5;
+    z-index: 5;
+
+    .bottom-column-details-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: #303133;
+    }
+}
+
+@import "./responsive.scss";

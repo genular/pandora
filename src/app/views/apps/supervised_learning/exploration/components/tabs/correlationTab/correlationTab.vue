@@ -12,13 +12,13 @@
                     ></el-button>
                 </el-col>
             </el-row>
-            <el-row type="flex" align="top">
-                <el-col :span="9">
-                    <el-form class="corrolation-form" ref="settingsForm" :model="settingsForm" label-width="200px">
+            <el-row :gutter="16" class="editing-split-row">
+                <el-col :xs="24" :md="9">
+                    <el-form class="corrolation-form pandora-settings-form" ref="settingsForm" :model="settingsForm" :label-position="isCompact ? 'top' : 'left'" label-width="200px">
                         <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.form.correlation_method.label')">
                             <el-select
                                 v-model="settingsForm.correlation_method"
-                                :label="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.form.correlation_method.placeholder')"
+                                :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.form.correlation_method.placeholder')"
                             >
                                 <el-option
                                     v-for="item in settingOptions.correlation_method"
@@ -199,7 +199,7 @@
 
                         <el-form-item
                             v-if="settingsForm.significance.enable === true"
-                            :label="$t('views.apps.supervised_learning.editing.components.tabs.correlationTab.form.confidence.adjust_p_value')"
+                            :label="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.form.confidence.adjust_p_value')"
                         >
                             <el-checkbox v-model="settingsForm.significance.adjust_p_value"></el-checkbox>
                         </el-form-item>
@@ -244,8 +244,8 @@
                         </el-form-item>
                     </el-form>
                 </el-col>
-                <el-col :span="15" class="correlation-svg-container" style="text-align: center">
-                    <object id="correlation-svg" style="margin: 0 auto" :data="renderedImage" type="image/svg+xml"></object>
+                <el-col :xs="24" :md="15" class="correlation-svg-container plot-image-wrapper" style="text-align: center">
+                    <object id="correlation-svg" style="max-width: 100%; margin: 0 auto" :data="renderedImage" type="image/svg+xml"></object>
                 </el-col>
             </el-row>
         </el-row>
@@ -267,15 +267,17 @@
 <script>
 import { fetchCorrPlotImage } from "@/api/plots";
 import { md5String } from "@/utils";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
 
 export default {
     name: "correlationTab",
+    mixins: [responsiveMixin],
     props: {
         jobDetailsData: {
             type: Object,
-            default: {},
+            default: () => ({}),
         },
     },
     data() {
@@ -422,6 +424,7 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
         },
         handleFetchCorrPlotImage() {
             this.loadingPlot = true;
@@ -472,10 +475,10 @@ export default {
     },
 };
 </script>
-<style rel="stylesheet/scss" lang="scss">
+<style rel="stylesheet/scss" lang="scss" scoped>
 .corrolation-form {
-    .el-form-item {
-        margin-bottom: 5px;
+    /deep/ .el-form-item {
+        margin-bottom: 8px;
         label {
             color: #333333;
             font-weight: 500;

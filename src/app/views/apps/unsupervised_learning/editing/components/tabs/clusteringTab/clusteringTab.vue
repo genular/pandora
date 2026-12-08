@@ -5,9 +5,9 @@
                 <el-alert :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')" description="Tab is currently disabled. Please try to refresh or choose another file from Workspace." type="warning" style="margin-top: 20px" show-icon :closable="false"></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else type="flex" align="top">
-            <el-col :span="4">
-                <el-form ref="settingsForm" :model="settingsForm">
+        <el-row v-else :gutter="16" class="editing-split-row">
+            <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
+                <el-form ref="settingsForm" :model="settingsForm" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
                         <el-collapse-item title="Column Selection" name="columnSelection">
                             <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.title')">
@@ -90,19 +90,21 @@
                                     </div>
                                     <i class="el-icon-question"></i>
                                 </el-tooltip>
-                                <el-select style="float: left; width: 100%" v-model="selectedPreProcess" clearable :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')" multiple>
-                                    <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :value="item.value" :disabled="item.disabled">
-                                        <span style="float: left; margin-right: 10px; color: #8492a6; font-size: 13px">{{ item.value }}</span>
-                                        <span style="float: right">
-                                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                        </span>
+                                <el-select style="float: left; width: 100%" v-model="selectedPreProcess" clearable collapse-tags :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')" multiple>
+                                    <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
+                                        <div class="preprocess-option-row">
+                                            <span class="preprocess-option-key">{{ item.value }}</span>
+                                            <span class="preprocess-option-label">
+                                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
+                                            </span>
+                                        </div>
                                     </el-option>
                                 </el-select>
                             </el-form-item>
                             <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.remove_na.title')">
                                 <el-switch style="float: right; padding-top: 10px" v-model="settingsForm.removeNA"></el-switch>
                                 <el-tooltip placement="top">
-                                    <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.remove_na.description") }}</div>
+                                    <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.remove_na.description") }}</div>
                                     <i class="el-icon-question"></i>
                                 </el-tooltip>
                             </el-form-item>
@@ -175,9 +177,9 @@
                             </el-form-item>
                             <!-- ["numbers", "legend", "colnames", "rownames"] -->
                             <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.label')">
-                                <el-checkbox-group style="float: right" class="checkbox_group" v-model="settingsForm.displayOptions" size="medium">
-                                    <el-checkbox v-for="(item, index) in settingOptions.displayOptions" :style="index !== 0 && index % 2 === 0 ? 'width: 50%; margin-right: 0; clear: left;float: left;margin-left: 0;' : 'width: 50%; margin-right: 0;'" :key="item.id" :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.options.', item.id].join(''))" :value="item.id">
-                                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.options." + item.id) }}</span>
+                                <el-checkbox-group class="checkbox_group" v-model="settingsForm.displayOptions" size="medium">
+                                    <el-checkbox v-for="item in settingOptions.displayOptions" :key="item.id" :label="item.id">
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.options." + item.id) }}
                                     </el-checkbox>
                                 </el-checkbox-group>
                             </el-form-item>
@@ -201,40 +203,32 @@
                             </el-form-item>
                         </el-collapse-item>
                     </el-collapse>
-                    <el-row>
-                        <el-col :span="12" v-if="plot_data.saveObjectHash !== false">
-                            <el-form-item>
-                                <el-tooltip placement="top">
-                                    <div slot="content">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
-                                    </div>
-                                    <el-button style="float: left" type="danger" size="large" round @click="downloadRawData">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                        <i class="el-icon-download el-icon-right"></i>
-                                    </el-button>
-                                </el-tooltip>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="plot_data.saveObjectHash !== false ? 12 : 24">
-                            <el-form-item>
-                                <el-button type="primary" size="large" round @click="redrawImage" style="float: right">
-                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                                </el-button>
-                            </el-form-item>
-                        </el-col>
-                    </el-row>
+                    <div class="pandora-action-buttons">
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button type="danger" size="small" round @click="downloadRawData">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
+                            </el-button>
+                        </el-tooltip>
+                        <el-button type="primary" size="small" round @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
                 </el-form>
             </el-col>
-            <el-col :span="19">
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
                 <el-row v-if="plot_data.clustering_plot !== false" style="text-align: center">
-                    <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                        <div slot="content">
-                            <el-button type="success" round @click="downloadPlotImage('clustering_plot')">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                            </el-button>
-                        </div>
-                        <image-zoom v-if="plot_data.clustering_plot_png" img-class="animated fadeIn analysis_images_clustering" :regular="'data:image/png;base64,' + plot_data.clustering_plot_png" fit="scale-down" :click-zoom="true" :zoom-amount="1" click-message="Click to zoom" :lazyload="true" />
-                    </el-tooltip>
+                    <div class="plot-action-bar">
+                        <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('clustering_plot')">
+                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                        </el-button>
+                    </div>
+                    <div class="plot-image-wrapper">
+                        <image-zoom v-if="plot_data.clustering_plot_png" img-class="animated fadeIn analysis_images_clustering" :regular="'data:image/png;base64,' + plot_data.clustering_plot_png" :click-zoom="true" :zoom-amount="1" click-message="Click to zoom" :lazyload="true" />
+                    </div>
                 </el-row>
                 <el-row v-else class="plot-placeholder">
                     <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -250,12 +244,13 @@ import { debounce } from "@/utils/helpers";
 import Fuse from 'fuse.js'
 
 import waves from "@/directive/waves";
-
+import responsiveMixin from "@/utils/responsiveMixin";
 
 import imageZoom from 'vue-image-zoomer';
 
 export default {
     name: "clusteringTab",
+    mixins: [responsiveMixin],
     directives: {
         waves,
     },
@@ -382,7 +377,7 @@ export default {
                 preProcessDataset: [],
                 scale: "column",
                 datasetAnalysisGrouped: false,
-                datasetAnalysisGroupedColumn: [],
+                datasetAnalysisGroupedColumn: null,
 
                 displayOptions: ["legend", "colnames", "rownames"],
 
@@ -495,6 +490,10 @@ export default {
             });
         },
         querySearch(query) {
+            if (!query || query.trim() === "") {
+                this.selectedFileDetailsDisplay = this.selectedFileDetails.columns || [];
+                return;
+            }
             if (!this.fuseIndex) {
                 // Prevent running the function if fuse is not initialized
                 console.error("Fuse is not initialized.");
@@ -525,7 +524,7 @@ export default {
             }
         },
         downloadPlotImage(imageType) {
-            if (typeof this.plot_data[imageType] === "undefined") {
+            if (typeof this.plot_data[imageType] === "undefined" || !this.plot_data[imageType]) {
                 return;
             }
             const svgImage = "data:image/svg+xml;base64," + this.plot_data[imageType];
@@ -539,6 +538,7 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
         },
         calculateDynamicFontSizes(selectedColumns, selectedRows) {
             const columnCount = selectedColumns.length || 1;
@@ -564,7 +564,7 @@ export default {
 
             // Clone objects as an simple object
             const settingsForm = JSON.parse(JSON.stringify(this.settingsForm));
-            const availableColumns = this.selectedFileDetails.columns;
+            const availableColumns = this.selectedFileDetails.columns.slice();
             availableColumns.sort((a, b) => (a.na_percentage < b.na_percentage ? -1 : 1));
 
             // If no columns are selected
@@ -577,7 +577,7 @@ export default {
                 settingsForm.selectedColumns = settingsForm.selectedColumns.map((x) => x.remapped);
             }
 
-            if (settingsForm.datasetAnalysisGroupedColumn && settingsForm.datasetAnalysisGrouped === true) {
+            if (settingsForm.datasetAnalysisGroupedColumn && settingsForm.datasetAnalysisGroupedColumn.remapped && settingsForm.datasetAnalysisGrouped === true) {
                 settingsForm.datasetAnalysisGroupedColumn = settingsForm.datasetAnalysisGroupedColumn.remapped;
                 // add it to selectedColumns
                 settingsForm.selectedColumns.push(settingsForm.datasetAnalysisGroupedColumn);
@@ -601,13 +601,15 @@ export default {
 
 
             if (settingsForm.selectedColumns.length < 1) {
+                this.loadingPlot = false;
                 this.$message({
                     message: "Cannot generate plot with current selection of columns. Not enough columns were found that have valid categorical values or no columns are selected.",
                     type: "error",
                 });
                 return;
             }
-            if (settingsForm.selectedRows < 1) {
+            if (settingsForm.selectedRows.length < 1) {
+                this.loadingPlot = false;
                 this.$message({
                     message: "Cannot generate plot with current selection of rows. Not enough rows were found that have valid numerical values or no row/columns where selected.",
                     type: "error",
@@ -641,14 +643,16 @@ export default {
                         if (typeof this.plot_data[respIndex] !== "undefined") {
                             this.plot_data[respIndex] = false;
                             let respItem = respData[respIndex];
-                            if (respItem.length < 15 || typeof respItem == "undefined") {
+                            if (typeof respItem === "undefined" || respItem === null || respItem === false || (typeof respItem === "string" && respItem.length < 15)) {
                                 this.plot_data[respIndex] = false;
-                                this.$message({
-                                    message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
-                                    type: "error",
-                                });
+                                if (respIndex !== "saveObjectHash") {
+                                    this.$message({
+                                        message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
+                                        type: "error",
+                                    });
+                                }
                             } else {
-                                this.plot_data[respIndex] = encodeURIComponent(respItem);
+                                this.plot_data[respIndex] = typeof respItem === "string" ? encodeURIComponent(respItem) : respItem;
                             }
                         }
                     }
@@ -678,30 +682,82 @@ export default {
         },
     },
     watch: {
-        selectedFileDetails: function(newVal, oldVal) {
-            console.log("File selected change detected " + this.$options.name);
-            if (newVal.columns.length >= 1) {
-                this.tabEnabled = true;
-            } else {
-                this.tabEnabled = false;
-            }
-            this.resetVariables();
-            if (this.tabEnabled === true) {
-                this.initFuse(newVal.columns);
-            }
+        selectedFileDetails: {
+            handler(newVal) {
+                console.log("File selected change detected " + this.$options.name);
+                if (newVal && newVal.columns && newVal.columns.length >= 1) {
+                    this.tabEnabled = true;
+                } else {
+                    this.tabEnabled = false;
+                }
+                this.resetVariables();
+                if (this.tabEnabled === true) {
+                    this.initFuse(newVal.columns);
+                }
+            },
+            deep: true,
         },
-        deep: true,
     },
 };
 
 </script>
-<style rel="stylesheet/scss" lang="scss">
-.analysis_images_clustering {
-    width: 65%;
-    max-height: 100%;
-    /* Restrict the height to the parent container */
-    overflow-y: auto;
-    /* Add vertical scrollbar if content exceeds height */
+<style rel="stylesheet/scss" lang="scss" scoped>
+.editing-clustering-tab {
+    /deep/ .vh--outer {
+        max-width: 100%;
+    }
+
+    /deep/ .analysis_images_clustering {
+        max-width: 80%;
+        width: auto;
+        height: auto;
+        max-height: 100%;
+        overflow-y: auto;
+    }
+
+    /deep/ .checkbox_group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        width: 100%;
+
+        .el-checkbox {
+            margin-right: 0;
+            margin-left: 0;
+            flex: 1 1 45%;
+            min-width: 110px;
+        }
+    }
 }
 
+.preprocess-option-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+
+    .preprocess-option-key {
+        color: #8492a6;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .preprocess-option-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: right;
+    }
+}
+
+@media only screen and (max-width: 1023px) {
+    .editing-clustering-tab {
+        /deep/ .analysis_images_clustering {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+        }
+    }
+}
 </style>

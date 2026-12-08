@@ -34,12 +34,13 @@ export default {
 .emptyGif {
     display: block;
     width: 45%;
+    max-width: 360px;
     margin: 0 auto;
 }
 
 .dashboard-inner-container {
     background-color: $ui-icon-inactive;
-    padding: 50px;
+    padding: 36px 24px;
     .pan-info-roles {
         font-size: 12px;
         font-weight: 700;
@@ -48,15 +49,35 @@ export default {
     }
     .info-container {
         position: relative;
-        margin-left: 190px;
-        height: 150px;
-        line-height: 200px;
+        margin-left: 120px;
+        min-height: 120px;
+        padding-top: 16px;
         .display_name {
-            font-size: 48px;
-            line-height: 48px;
+            display: block;
+            font-size: 40px;
+            line-height: 1.2;
             color: #212121;
-            position: absolute;
-            top: 25px;
+            word-break: break-word;
+        }
+    }
+}
+
+@media (max-width: 767px) {
+    .emptyGif {
+        width: 85%;
+    }
+
+    .dashboard-inner-container {
+        padding: 20px 14px;
+
+        .info-container {
+            margin-left: 0;
+            text-align: center;
+            min-height: auto;
+
+            .display_name {
+                font-size: 28px;
+            }
         }
     }
 }

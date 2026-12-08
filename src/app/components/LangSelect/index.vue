@@ -79,8 +79,7 @@ export default {
 
 .language-dropdown {
     max-height: 300px;
-    overflow: scroll;
-    overflow-x: scroll;
+    overflow-y: auto;
     overflow-x: hidden;
 
     > li:hover {

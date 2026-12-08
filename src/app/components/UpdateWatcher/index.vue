@@ -141,7 +141,6 @@ export default {
     cursor: pointer;
     vertical-align: middle;
     font-size: 20px;
-    cursor: pointer;
     text-align: center;
     color: #ff0000;
     animation: blink-animation 3s linear infinite;

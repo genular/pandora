@@ -12,9 +12,9 @@
                     ></el-button>
                 </el-col>
             </el-row>
-            <el-row type="flex" align="top">
-                <el-col :span="9">
-                    <el-form ref="settingsForm" :model="settingsForm" class="clustering_form" label-width="200px">
+            <el-row :gutter="16" class="editing-split-row">
+                <el-col :xs="24" :md="9">
+                    <el-form ref="settingsForm" :model="settingsForm" class="clustering_form pandora-settings-form" :label-position="isCompact ? 'top' : 'left'" label-width="200px">
                         <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.clusteringTab.form.columns.title')">
                             <el-select
                                 v-model="settingsForm.selectedColumns"
@@ -74,11 +74,9 @@
                         <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.clusteringTab.form.display.label')">
                             <el-checkbox-group class="checkbox_group" v-model="settingsForm.displayOptions" size="mini">
                                 <el-checkbox
-                                    v-for="(item, index) in settingOptions.displayOptions"
-                                    :style="index !== 0 && index % 2 === 0 ? 'clear: left;float: left;margin-left: 0;' : ''"
+                                    v-for="item in settingOptions.displayOptions"
                                     :key="item.id"
-                                    :label="$t(['views.apps.supervised_learning.exploration.components.tabs.clusteringTab.form.display.options.', item.id].join(''))"
-                                    :value="item.id"
+                                    :label="item.id"
                                 >
                                     <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.clusteringTab.form.display.options." + item.id) }}</span>
                                 </el-checkbox>
@@ -209,8 +207,8 @@
                         </el-form-item>
                     </el-form>
                 </el-col>
-                <el-col :span="15" class="correlation-svg-container" :disabled="loadingPlot" :element-loading-text="$t('globals.page_loading')" style="text-align: center">
-                    <object id="correlation-svg" style="margin: 0 auto" :data="renderedImage" type="image/svg+xml"></object>
+                <el-col :xs="24" :md="15" class="correlation-svg-container plot-image-wrapper" :disabled="loadingPlot" :element-loading-text="$t('globals.page_loading')" style="text-align: center">
+                    <object id="correlation-svg" style="max-width: 100%; margin: 0 auto" :data="renderedImage" type="image/svg+xml"></object>
                 </el-col>
             </el-row>
         </el-row>
@@ -235,15 +233,17 @@ import { resamplesFeaturesSuggest as ApiGetResamplesFeaturesSuggest } from "@/ap
 import { fetchHeatmapImage } from "@/api/plots";
 
 import { debounce } from "@/utils/helpers";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
 
 export default {
     name: "clusteringTab",
+    mixins: [responsiveMixin],
     props: {
         jobDetailsData: {
             type: Object,
-            default: {},
+            default: () => ({}),
         },
     },
     data() {
@@ -400,6 +400,7 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
         },
         handleFetchHeatmapImage() {
             this.loadingPlot = true;
@@ -437,7 +438,7 @@ export default {
                 if (featureSet.featuresTotal > 2) {
                     this.tabEnabled = true;
                     if (this.renderedImage === "") {
-                        this.handleFetchCorrPlotImage();
+                        this.handleFetchHeatmapImage();
                     }
                 } else {
                     this.tabEnabled = false;
@@ -452,13 +453,17 @@ export default {
     },
 };
 </script>
-<style rel="stylesheet/scss" lang="scss">
+<style rel="stylesheet/scss" lang="scss" scoped>
 .clustering_form {
-    .el-form-item {
-        margin-bottom: 5px;
+    /deep/ .el-form-item {
+        margin-bottom: 8px;
         .checkbox_group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 12px;
             .el-checkbox {
-                float: left;
+                margin-left: 0;
+                margin-right: 0;
                 min-width: 100px;
             }
         }

@@ -1,100 +1,102 @@
 <template>
     <div class="variableImportanceTab-container" v-loading="listLoading" element-loading-text="Processing...">
         <div v-if="!isTabDisabled">
-            <el-col :span="10">
-                <el-row>
-                    <div class="filter-and-tags-container" style="display: flex; align-items: center; flex-wrap: nowrap;">
-                        <!-- Inline Form for filters -->
-                        <el-form :inline="true" size="large" class="filter-form" style="display: flex; align-items: center; flex-wrap: nowrap;">
-                            <el-form-item label="Class" style="margin-right: 20px;">
-                                <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="large" multiple placeholder="Outcome class" @change="handleFetchVariableImp">
-                                    <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
-                                    </el-option>
-                                </el-select>
-                            </el-form-item>
-                            <el-form-item label="Order" style="margin-right: 20px;">
-                                <el-select @change="handleTableFilter" class="filter-item" v-model="paginateVariableImpData.sort_by" size="large">
-                                    <el-option v-for="item in tableSortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
-                                </el-select>
-                            </el-form-item>
-                            <el-form-item style="margin-right: 20px;">
-                                <el-switch v-model="paginateVariableImpData.sort" @change="handleTableFilter" active-color="#13ce66" inactive-color="#ff4949" active-text="ASC" inactive-text="DESC"></el-switch>
-                            </el-form-item>
-                            <el-form-item>
-                                <el-button size="mini" class="filter-item" type="success" :loading="downloadLoading" v-waves icon="el-icon-download" @click="downloadTable"></el-button>
-                            </el-form-item>
-                        </el-form>
+            <el-row :gutter="16" class="editing-split-row">
+                <el-col :xs="24" :lg="10">
+                    <el-row>
+                        <div class="filter-and-tags-container">
+                            <!-- Inline Form for filters -->
+                            <el-form :inline="true" size="small" class="filter-form">
+                                <el-form-item label="Class" class="filter-select-item">
+                                    <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="small" multiple placeholder="Outcome class" @change="handleFetchVariableImp">
+                                        <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                                <el-form-item label="Order" class="filter-select-item">
+                                    <el-select @change="handleTableFilter" class="filter-item" v-model="paginateVariableImpData.sort_by" size="small">
+                                        <el-option v-for="item in tableSortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
+                                    </el-select>
+                                </el-form-item>
+                                <el-form-item class="filter-inline-action">
+                                    <el-switch v-model="paginateVariableImpData.sort" @change="handleTableFilter" active-color="#13ce66" inactive-color="#ff4949" active-text="ASC" inactive-text="DESC"></el-switch>
+                                </el-form-item>
+                                <el-form-item class="filter-inline-action filter-export-item">
+                                    <el-button size="mini" round class="filter-item" type="success" :loading="downloadLoading" v-waves icon="el-icon-download" title="Export table" @click="downloadTable"></el-button>
+                                </el-form-item>
+                            </el-form>
+                        </div>
+                    </el-row>
+                    <el-row style="padding-top: 10px;">
+                        <!-- Feature Tags Container -->
+                        <div class="feature-tag-container" v-if="selectedVariableImp.length > 0">
+                            <el-tag size="mini" :key="feature.id" v-for="feature in selectedVariableImp" :disable-transitions="false" type="success" closable @close="deselectVariableImp(feature)">
+                                {{ feature.original | truncateString(15) }}
+                            </el-tag>
+                        </div>
+                    </el-row>
+                    <el-row style="padding-top: 15px;">
+                        <el-table ref="variableImpTable" class="var-imp-table" :data="displayVariableImportance" :row-class-name="tableVariableImpClass" row-key="id" @select-all="handleVarImpSelection" @select="handleVarImpSelection" style="width: 100%" size="small" border>
+                            <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="95" label="Model">
+                                <template slot-scope="scope">
+                                    <span>{{ scope.row.model_internal_id }}</span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="95" label="Outcome">
+                                <template slot-scope="scope">
+                                    <span>{{ scope.row.class_original ? scope.row.class_original : 'Overall' }}</span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="115" label="Feature">
+                                <template slot-scope="scope">
+                                    <el-tooltip class="item" effect="dark" placement="top-start">
+                                        <div slot="content">{{ scope.row.original }} accounts for {{ scope.row.score_perc }}% of this model's variance, for selected class</div>
+                                        <span>{{ scope.row.original | truncateString(10)}} </span>
+                                    </el-tooltip>
+                                </template>
+                            </el-table-column>
+                            <el-table-column min-width="100" align="center" label="Rank" prop="rank">
+                                <template slot-scope="scope">
+                                    <span v-if="scope.row.rank !== undefined && scope.row.rank !== null && scope.row.rank !== ''">{{ scope.row.rank }}</span>
+                                    <span v-else>N/A</span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column min-width="100" align="center" label="Score" prop="score_perc">
+                                <template slot-scope="scope">
+                                    <span v-if="scope.row.score_perc !== undefined && scope.row.score_perc !== null && scope.row.score_perc !== ''">{{ scope.row.score_perc }}</span>
+                                    <span v-else>N/A</span>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+                        <div class="pagination-container">
+                            <el-pagination v-if="paginateVariableImpData.total_items > 20" background :small="isMobile" @size-change="handlePaginationPageSizeChange" @current-change="handlePaginationPageChange" :current-page.sync="paginateVariableImpData.page" :page-sizes="[10, 20, 30, 50]" :page-size="paginateVariableImpData.page_size" :layout="compactPaginationLayout" :total="paginateVariableImpData.total_items"></el-pagination>
+                        </div>
+                    </el-row>
+                </el-col>
+                <el-col :xs="24" :lg="14">
+                    <div v-if="displayVariableImportance.length > 0">
+                        <el-tabs v-model="activeChartTab">
+                            <el-tab-pane label="Features across dataset" name="features_across_dataset">
+                                <div v-if="selectedVariableImp.length > 0 && selectedVariableImp.length <= 25">
+                                    <var-imp-chart :selectedVariableImp="selectedVariableImp" :selectedOutcomeOptionsIDs="paginateVariableImpData.selectedOutcomeOptionsIDs"></var-imp-chart>
+                                </div>
+                                <div v-else>
+                                    <el-alert title="Notification:" description="Please select at least one Feature to display Graphs.. You can select maximum of 25 Features." type="warning" show-icon :closable="false"></el-alert>
+                                </div>
+                            </el-tab-pane>
+                            <el-tab-pane label="Variable Importance" name="variable_importance_chart">
+                                <category-stack v-if="activeChartTab === 'variable_importance_chart'" className="variable-importance-features-chart" :categoryStackData="categoryStackData" :width="'100%'" :height="isMobile ? '360px' : '560px'">
+                                </category-stack>
+                            </el-tab-pane>
+                        </el-tabs>
                     </div>
-                </el-row>
-                <el-row style="padding-top: 10px;">
-                    <!-- Feature Tags Container -->
-                    <div class="feature-tag-container" v-if="selectedVariableImp.length > 0">
-                        <el-tag size="mini" :key="feature.id" v-for="feature in selectedVariableImp" :disable-transitions="false" type="success" closable @close="deselectVariableImp(feature)">
-                            {{ feature.original | truncateString(15) }}
-                        </el-tag>
-                    </div>
-                </el-row>
-                <el-row style="padding-top: 15px;">
-                    <el-table ref="variableImpTable" :data="displayVariableImportance" :row-class-name="tableVariableImpClass" row-key="id" @select-all="handleVarImpSelection" @select="handleVarImpSelection" style="min-height: 600px" size="small" border>
-                        <el-table-column type="selection" reserve-selection></el-table-column>
-                        <el-table-column fixed label="Model">
-                            <template slot-scope="scope">
-                                <span>{{ scope.row.model_internal_id }}</span>
-                            </template>
-                        </el-table-column>
-                        <el-table-column fixed label="Outcome">
-                            <template slot-scope="scope">
-                                <span>{{ scope.row.class_original ? scope.row.class_original : 'Overall' }}</span>
-                            </template>
-                        </el-table-column>
-                        <el-table-column fixed label="Feature">
-                            <template slot-scope="scope">
-                                <el-tooltip class="item" effect="dark" placement="top-start">
-                                    <div slot="content">{{ scope.row.original }} accounts for {{ scope.row.score_perc }}% of this model's variance, for selected class</div>
-                                    <span>{{ scope.row.original | truncateString(10)}} </span>
-                                </el-tooltip>
-                            </template>
-                        </el-table-column>
-                        <el-table-column width="125px" align="center" label="Rank" prop="rank">
-                            <template slot-scope="scope">
-                                <span v-if="scope.row.rank">{{ scope.row.rank }}</span>
-                                <span v-else>N/A</span>
-                            </template>
-                        </el-table-column>
-                        <el-table-column width="125px" align="center" label="Score" prop="score_perc">
-                            <template slot-scope="scope">
-                                <span v-if="scope.row.score_perc">{{ scope.row.score_perc }}</span>
-                                <span v-else>N/A</span>
-                            </template>
-                        </el-table-column>
-                    </el-table>
-                    <div class="pagination-container">
-                        <el-pagination v-if="paginateVariableImpData.total_items > 20" background @size-change="handlePaginationPageSizeChange" @current-change="handlePaginationPageChange" :current-page.sync="paginateVariableImpData.page" :page-sizes="[10, 20, 30, 50]" :page-size="paginateVariableImpData.page_size" layout="total, prev, pager, next, jumper" :total="paginateVariableImpData.total_items"></el-pagination>
-                    </div>
-                </el-row>
-            </el-col>
-            <el-col :span="14" style="padding-left: 10px">
-                <div v-if="displayVariableImportance.length > 0">
-                    <el-tabs :value="'features_across_dataset'">
-                        <el-tab-pane label="Features across dataset" name="features_across_dataset">
-                            <div v-if="selectedVariableImp.length > 0 && selectedVariableImp.length <= 25">
-                                <var-imp-chart :selectedVariableImp="selectedVariableImp" :selectedOutcomeOptionsIDs="paginateVariableImpData.selectedOutcomeOptionsIDs"></var-imp-chart>
-                            </div>
-                            <div v-else>
-                                <el-alert title="Notification:" description="Please select at least one Feature to display Graphs.. You can select maximum of 25 Features." type="warning" show-icon :closable="false"></el-alert>
-                            </div>
-                        </el-tab-pane>
-                        <el-tab-pane label="Variable Importance" name="variable_importance_chart">
-                            <category-stack className="variable-importance-features-chart" :categoryStackData="categoryStackData" :width="'1000px'" :height="'1000px'">
-                            </category-stack>
-                        </el-tab-pane>
-                    </el-tabs>
-                </div>
-            </el-col>
+                </el-col>
+            </el-row>
         </div>
         <!-- ELSE if Tab is DISABLED -->
         <div v-else>
-            <el-alert title="Notification" description="Unfortionatly this function is currently disabled" type="warning" style="margin-top: 20px" show-icon :closable="false"></el-alert>
+            <el-alert title="Notification" description="Unfortunately this function is currently disabled." type="warning" style="margin-top: 12px" show-icon :closable="false"></el-alert>
         </div>
     </div>
 </template>
@@ -102,6 +104,7 @@
 import { getVariableImportance } from "@/api/backend";
 
 import waves from "@/directive/waves";
+import responsiveMixin from "@/utils/responsiveMixin";
 import { md5String } from "@/utils";
 import { parseTime } from "@/filters";
 
@@ -110,6 +113,7 @@ import categoryStack from "@/components/Charts/categoryStack";
 
 export default {
     name: "variableImportanceTab",
+    mixins: [responsiveMixin],
     directives: {
         waves,
     },
@@ -126,6 +130,7 @@ export default {
     },
     data() {
         return {
+            activeChartTab: "features_across_dataset",
             listLoading: false,
             selectedVariableImp: [],
 
@@ -238,7 +243,9 @@ export default {
                 return item.feature_name !== feature.feature_name;
             });
             // Uncheck table check-box
-            this.$refs.variableImpTable.toggleRowSelection(feature, false);
+            if (this.$refs.variableImpTable) {
+                this.$refs.variableImpTable.toggleRowSelection(feature, false);
+            }
         },
         handleVarImpSelection(selection, row) {
             console.log("handleVarImpSelection");
@@ -477,6 +484,13 @@ export default {
         },
     },
     watch: {
+        isMobile() {
+            this.$nextTick(() => {
+                if (this.$refs.variableImpTable) {
+                    this.$refs.variableImpTable.doLayout();
+                }
+            });
+        },
         /**
          * Watch for model selection change
          * @param  {[type]} newVal [description]
@@ -510,23 +524,69 @@ export default {
 
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.filter-and-tags-container {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+
 .feature-tag-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
     overflow: auto;
 
     .el-tag {
-        margin-left: 5px;
-        margin-top: 5px;
-
-        &:first-child {
-            margin-left: 0;
-        }
+        margin: 0;
     }
 }
 
 .filter-form {
-    .el-form-item {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    width: 100%;
+
+    /deep/ .el-form-item {
         margin-bottom: 0;
+        margin-right: 0;
+        max-width: 100%;
     }
 }
 
+.var-imp-table {
+    min-height: 400px;
+}
+
+@media only screen and (max-width: 767px) {
+    .var-imp-table {
+        min-height: 220px;
+    }
+    .filter-form {
+        gap: 6px;
+        /deep/ .el-form-item.filter-select-item {
+            flex: 1 1 calc(50% - 3px);
+            min-width: 130px;
+            .el-form-item__label {
+                padding: 0 0 2px;
+                line-height: 1.25;
+                font-size: 12px;
+            }
+            .el-form-item__content,
+            .el-select {
+                width: 100%;
+            }
+        }
+        /deep/ .el-form-item.filter-inline-action {
+            width: auto;
+            flex: 0 0 auto;
+        }
+        /deep/ .el-form-item.filter-export-item {
+            margin-left: auto;
+        }
+    }
+}
 </style>

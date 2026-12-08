@@ -1,7 +1,7 @@
 <template>
     <div class="app-container" v-loading="pageLoading" :element-loading-text="$t('globals.page_loading')">
         <el-tabs v-model="activeEditingTabName" type="border-card" class="tab-container-first">
-            <el-tab-pane v-for="item in tabMapOptions" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item) || selectedFileDetails.columns.length < 1">
+            <el-tab-pane v-for="item in tabMapOptions" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item) || !selectedFileDetails.columns || selectedFileDetails.columns.length < 1">
                 <span slot="label">
                     <i :class="item.icon" style="color: #8492a6; font-size: 16px; margin-right: 4px;"></i> <!-- Adjust color and size here -->
                     {{ item.label }}
@@ -98,20 +98,42 @@ export default {
             },
         },
     },
+    watch: {
+        activeEditingTabName() {
+            if (typeof document !== "undefined") {
+                if (document.activeElement && typeof document.activeElement.blur === "function") {
+                    document.activeElement.blur();
+                }
+                document.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+                document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+            }
+        },
+    },
     mounted() {
         console.log("mounted: " + this.$options.name);
+        this._skipNextActivate = true;
         this.getFileDetails();
     },
     activated() {
         console.log("activated: " + this.$options.name);
+        if (this._skipNextActivate) {
+            this._skipNextActivate = false;
+            return;
+        }
         this.getFileDetails();
+    },
+    deactivated() {
+        this._skipNextActivate = false;
     },
     methods: {
         getFileDetails() {
             const selectedFilesIDs = this.selectedFiles.map((x) => x.id);
             if (selectedFilesIDs.length === 0) {
+                this.pageLoading = false;
                 this.$message({
-                    message: this.$t("globals.errors.no_file_selected"),
+                    message: this.$te("globals.errors.no_file_selected")
+                        ? this.$t("globals.errors.no_file_selected")
+                        : "Please select a file from Workspace first.",
                     type: "warning",
                     duration: 5000,
                     showClose: true,
@@ -170,13 +192,13 @@ export default {
                     let varCount = 0;
                     item.restriction.forEach((element) => {
                         if (varCount === 0) {
-                            if (this[item.restriction] !== undefined) {
-                                restrictionVariable = this[item.restriction];
+                            if (this[element] !== undefined) {
+                                restrictionVariable = this[element];
                             }
+                        } else if (restrictionVariable && restrictionVariable[element] !== undefined) {
+                            restrictionVariable = restrictionVariable[element];
                         } else {
-                            if (restrictionVariable[item.restriction] !== undefined) {
-                                restrictionVariable = restrictionVariable[item.restriction];
-                            }
+                            restrictionVariable = false;
                         }
                         varCount++;
                     });
@@ -224,92 +246,92 @@ export default {
 };
 
 </script>
-<style rel="stylesheet/scss" lang="scss">
+<style rel="stylesheet/scss" lang="scss" scoped>
 @import "~scss_vars";
 
-.is-disabled {
-    opacity: 0.25;
-    cursor: no-drop !important;
-}
-
-.el-select__tags-text {
-    display: inline-flex;
-    text-overflow: ellipsis;
-    overflow: hidden;
-    max-width: 125px;
-    white-space: nowrap;
-}
-
-.el-tooltip__popper.is-light[x-placement^="top"] .popper__arrow {
-    border-top-color: transparent !important;
-    border: 0 !important;
-}
-
-.el-tooltip__popper.is-light[x-placement^="top"] .popper__arrow:after {
-    border-top-color: transparent !important;
-    border: 0 !important;
-}
-
-.download_tooltip {
-    background: none !important;
-    border: none !important;
-    border-top-color: transparent !important;
-}
-
-.plot-placeholder {
-    text-align: center;
-    height: 100%;
-    font-size: 256px;
-    opacity: 0.2;
-
-    i {
-        margin: 0 auto;
-        margin-top: 50px;
+.app-container {
+    /deep/ .is-disabled {
+        opacity: 0.25;
+        cursor: no-drop !important;
     }
-}
 
-.item_danger {
-    opacity: 0.4;
-}
+    /deep/ .el-select__tags-text {
+        display: inline-flex;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        max-width: 125px;
+        white-space: nowrap;
+    }
 
-.is_tab_active {
-    opacity: 0.1;
-}
+    /deep/ .plot-placeholder {
+        text-align: center;
+        height: 100%;
+        font-size: 256px;
+        line-height: 1.2;
+        opacity: 0.2;
 
-.code-output {
-    max-height: 1000px;
-    font-size: 12px;
-    margin-top: 15px;
-    text-align: left;
+        i {
+            margin: 0 auto;
+            margin-top: 50px;
+        }
+    }
 
-    .highlight_code {
-        font-family: monospace;
-        white-space: pre;
-        background-color: #20262e;
-        color: #afff00;
-        border-radius: 15px;
-        padding: 10px;
-        font-size: 14px;
+    /deep/ .item_danger {
+        opacity: 0.4;
+    }
+
+    /deep/ .is_tab_active {
+        opacity: 0.1;
+    }
+
+    /deep/ .code-output {
+        max-height: 70vh;
         overflow: auto;
+        -webkit-overflow-scrolling: touch;
+        font-size: 12px;
+        margin-top: 15px;
+        text-align: left;
+
+        .highlight_code {
+            font-family: monospace;
+            white-space: pre;
+            background-color: #20262e;
+            color: #afff00;
+            border-radius: 15px;
+            padding: 10px;
+            font-size: 14px;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .code-header {
+            font-size: 16px;
+            padding-bottom: 15px;
+            word-break: break-word;
+        }
     }
 
-    .code-header {
-        font-size: 16px;
-        padding-bottom: 15px;
-    }
-}
+    /deep/ .box-column-item {
+        margin-top: 10px;
 
-.box-column-item {
-    margin-top: 10px;
+        .box-column-item-text {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 6px;
+            font-size: 14px;
+            padding-top: 5px;
+            word-break: break-word;
 
-    .box-column-item-text {
-        font-size: 14px;
-        padding-top: 5px;
-
-        .box-column-item-details {
-            float: right;
+            .box-column-item-details {
+                float: none;
+                margin-left: auto;
+                font-weight: 600;
+                text-align: right;
+                word-break: break-word;
+            }
         }
     }
 }
-
 </style>

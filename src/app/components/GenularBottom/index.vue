@@ -4,9 +4,9 @@
             <el-button :title="$t('components.GenularBottom.buttons.star')" @click.prevent.stop="navigateTo('https://github.com/genular/pandora')" type="primary" size="medium" icon="fa fa-github"></el-button>
             <el-button :title="$t('components.GenularBottom.buttons.help')" @click.prevent.stop="navigateTo('https://crowdin.com/project/genular')" type="primary" size="medium" icon="fa fa-language"></el-button>
             <el-button :title="$t('components.GenularBottom.buttons.about')" @click.prevent.stop="navigateTo('about')" type="primary" size="medium" icon="fa fa-info-circle"></el-button>
-            <el-button style="z-index: 3000;" title="Toggle terminal" @click.prevent.stop="toggleTerminal" type="primary" size="medium" icon="fa fa-terminal"></el-button>
+            <el-button title="Toggle terminal" @click.prevent.stop="toggleTerminal" type="primary" size="medium" icon="fa fa-terminal"></el-button>
         </el-button-group>
-        <el-dialog class="about-dialog" :title="$t('components.GenularBottom.dialog.title')" :visible.sync="centerDialogVisible" width="600px" center>
+        <el-dialog class="about-dialog" :title="$t('components.GenularBottom.dialog.title')" :visible.sync="centerDialogVisible" width="600px" append-to-body center>
             <div class="about-container">
                 <div>
                     {{ $t("components.GenularBottom.dialog.intro") }}
@@ -43,34 +43,22 @@
                 </div>
             </div>
         </el-dialog>
-        
-        <TerminalComponent
-            v-if="isTerminalOpen"
-            @close="toggleTerminal"
-            :isTerminalOpen="isTerminalOpen"
-            :key="isTerminalOpen ? 'open' : 'closed'"
-        ></TerminalComponent>
-
     </div>
 </template>
 
 <script>
-import { mapGetters, mapMutations } from "vuex";
+import { mapMutations } from "vuex";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "GenularBottom",
-    components: {
-        TerminalComponent: () => import("@/components/TerminalComponent")
-    },
+    mixins: [responsiveMixin],
     data() {
         return {
             centerDialogVisible: false
         };
     },
     computed: {
-        ...mapGetters({
-            isTerminalOpen: 'terminalIsOpen'
-        }),
         isTerminalOpen: {
             get() {
                 return this.$store.getters.terminalIsOpen;
@@ -88,115 +76,135 @@ export default {
         navigateTo(command) {
             if (command === "about") {
                 this.centerDialogVisible = true;
+                if (this.isCompact) {
+                    this.$store.dispatch("closeSideBar", { withoutAnimation: false });
+                }
             } else {
                 window.open(command, "_blank");
             }
         },
         toggleTerminal() {
             this.isTerminalOpen = !this.isTerminalOpen;
+            if (this.isCompact && this.isTerminalOpen) {
+                this.$store.dispatch("closeSideBar", { withoutAnimation: false });
+            }
         }
     }
 };
 </script>
 
 <style rel="stylesheet/scss" lang="scss">
-.hideSidebar {
+.app-wrapper:not(.mobile).hideSidebar {
     .genular-bottom-buttons {
         .el-button-group {
-            left: 0;
+            flex-direction: column;
             width: 50px;
 
-            button {
+            .el-button {
                 width: 50px;
+                flex: 0 0 auto;
+                padding: 10px 0;
+                margin-left: 0;
                 border: 0 none;
                 border-radius: 0;
 
+                .fa {
+                    font-size: 18px;
+                }
             }
         }
     }
 }
 
 .genular-bottom-buttons {
+    flex: 0 0 auto;
+    width: 100%;
+
     a {
         width: auto !important;
     }
 
     .el-button-group {
-        position: absolute;
-        left: 0;
-        margin: 0 auto;
-        bottom: 0;
+        width: 100%;
         display: flex;
         /* Ensures buttons are aligned horizontally */
 
         .el-button {
+            flex: 1 1 25%;
             width: 25%;
-            /* Set each button to 25% of the total width */
+            padding: 10px 0;
             border-radius: 0;
+            margin-left: 0;
 
             .fa {
-                font-size: 24px;
-            }
-        }
-    }
-
-    .about-dialog {
-        >.el-dialog {
-            background-image: url(/static/images/sky.png);
-            background-color: #eff0f9;
-            background-repeat: no-repeat;
-            background-position: bottom;
-            background-size: contain;
-        }
-
-        .about-container {
-
-            font-size: 14px;
-            color: #606266;
-            letter-spacing: 1px;
-            word-break: normal;
-
-            >div {
-                line-height: 18px;
-            }
-
-            blockquote {
-                display: block;
-                margin-top: 25px;
-                position: relative;
-                padding-top: 25px;
-                padding-bottom: 10px;
-                font-size: 16px;
-                margin-bottom: 25px;
-                margin-left: 0;
-                margin-right: 0;
-
-                color: #191919;
-                font-weight: bold;
-
-                &:before {
-                    content: "\201C";
-                    position: absolute;
-                    top: 0em;
-                    left: 50%;
-                    transform: translate(-50%, -50%);
-                    width: 4rem;
-                    height: 3rem;
-                    font-size: 72px;
-                    color: #593e4b;
-                    text-align: center;
-                }
-
-                &:after {
-                    content: "\2013 \2003"attr(cite);
-                    display: block;
-                    text-align: right;
-                    font-size: 14px;
-                    color: #000;
-                }
+                font-size: 20px;
             }
         }
     }
 }
 
+.about-dialog {
+    >.el-dialog {
+        background-image: url(/static/images/sky.png);
+        background-color: #eff0f9;
+        background-repeat: no-repeat;
+        background-position: bottom;
+        background-size: contain;
+
+        .el-dialog__body {
+            max-height: 68vh;
+            max-height: 68dvh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 24px;
+        }
+    }
+
+    .about-container {
+        font-size: 14px;
+        color: #606266;
+        letter-spacing: 0.4px;
+        word-break: break-word;
+
+        >div {
+            line-height: 20px;
+        }
+
+        blockquote {
+            display: block;
+            margin-top: 25px;
+            position: relative;
+            padding-top: 25px;
+            padding-bottom: 10px;
+            font-size: 15px;
+            margin-bottom: 25px;
+            margin-left: 0;
+            margin-right: 0;
+
+            color: #191919;
+            font-weight: bold;
+
+            &:before {
+                content: "\201C";
+                position: absolute;
+                top: 0em;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 4rem;
+                height: 3rem;
+                font-size: 64px;
+                color: #593e4b;
+                text-align: center;
+            }
+
+            &:after {
+                content: "\2013 \2003" attr(cite);
+                display: block;
+                text-align: right;
+                font-size: 13px;
+                color: #000;
+            }
+        }
+    }
+}
 </style>

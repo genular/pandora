@@ -1,66 +1,131 @@
 <template>
     <el-breadcrumb class="app-breadcrumb" separator="/">
-        <transition-group name="breadcrumb">
-            <el-breadcrumb-item v-for="(item,index)  in levelList" :key="item.path" v-if='item.meta.title'>
-                <span v-if='item.redirect==="noredirect"||index==levelList.length-1' class="no-redirect">{{generateRouteTitle(item.meta.title)}}</span>
-                <router-link v-else :to="item.redirect||item.path">{{generateRouteTitle(item.meta.title)}}</router-link>
-            </el-breadcrumb-item>
-        </transition-group>
+        <el-breadcrumb-item v-for="(item, index) in visibleLevelList" :key="item.path + '_' + index">
+            <span v-if="item.redirect === 'noredirect' || index === visibleLevelList.length - 1" class="no-redirect" :title="generateRouteTitle(item.meta.title)">
+                {{ generateRouteTitle(item.meta.title) }}
+            </span>
+            <router-link v-else :to="item.redirect || item.path">{{ generateRouteTitle(item.meta.title) }}</router-link>
+        </el-breadcrumb-item>
     </el-breadcrumb>
 </template>
 <script>
 import { generateRouteTitle } from "@/utils/i18n";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
+    mixins: [responsiveMixin],
     created() {
         this.getBreadcrumb();
     },
     data() {
         return {
-            levelList: null
+            levelList: [],
         };
+    },
+    computed: {
+        titledLevelList() {
+            return (this.levelList || []).filter((item) => item.meta && item.meta.title);
+        },
+        visibleLevelList() {
+            const items = this.titledLevelList;
+            if (this.isMobile && items.length > 1) {
+                return [items[items.length - 1]];
+            }
+            return items;
+        },
     },
     watch: {
         $route() {
             this.getBreadcrumb();
-        }
+        },
     },
     methods: {
         generateRouteTitle,
         getBreadcrumb() {
-            let matched = this.$route.matched.filter(item => item.name);
+            let matched = this.$route.matched.filter((item) => item.name);
             const first = matched[0];
             if (first && first.name !== "dashboard") {
                 matched = [
                     {
                         path: "/dashboard",
                         meta: {
-                            title: "dashboard"
-                        }
-                    }
+                            title: "dashboard",
+                        },
+                    },
                 ].concat(matched);
             }
             this.levelList = matched;
-        }
-    }
+        },
+    },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 .app-breadcrumb.el-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: 15px;
+    height: 100%;
+    line-height: 1.3;
+    margin-left: 6px;
+    max-width: 100%;
 
-    display: inline-block;
-    font-size: 18px;
-    line-height: 50px;
-    margin-left: 10px;
+    /deep/ .el-breadcrumb__item {
+        display: inline-flex;
+        align-items: center;
+        float: none;
+        min-width: 0;
+        line-height: 1.3;
+        &:last-child {
+            flex: 0 1 auto;
+            overflow: hidden;
+            .el-breadcrumb__separator {
+                display: none;
+            }
+        }
+    }
+
+    /deep/ .el-breadcrumb__inner {
+        display: inline-flex;
+        align-items: center;
+        line-height: 1.3;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /deep/ .el-breadcrumb__separator {
+        display: inline-flex;
+        align-items: center;
+        line-height: 1.3;
+        margin: 0 8px;
+    }
 
     .no-redirect {
         color: #C0C4CC;
         cursor: text;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.3;
+        max-width: 100%;
     }
 
-    .el-breadcrumb__inner.is-link, .el-breadcrumb__inner a {
+    /deep/ .el-breadcrumb__inner.is-link,
+    /deep/ .el-breadcrumb__inner a {
         color: #FFFFFF;
+        font-weight: 500;
+    }
+
+    @media only screen and (max-width: 767px) {
+        font-size: 14px;
+        margin-left: 2px;
+        .no-redirect {
+            color: #FFFFFF;
+            font-weight: 600;
+        }
     }
 }
-
 </style>

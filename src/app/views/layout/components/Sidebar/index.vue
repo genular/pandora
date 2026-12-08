@@ -1,7 +1,7 @@
 <template>
     <div class="sidebar-wrapper">
-        <scroll-bar>
-            <el-menu class="sidebar-container" mode="vertical" :default-active="$route.path" :collapse="isCollapse">
+        <scroll-bar class="sidebar-scroll">
+            <el-menu class="sidebar-menu" mode="vertical" :default-active="$route.path" :collapse="isCollapse">
                 <sidebar-item :routes="permission_routers"></sidebar-item>
             </el-menu>
         </scroll-bar>
@@ -19,6 +19,7 @@ import SidebarItem from "./SidebarItem";
 import GenularBottom from "@/components/GenularBottom";
 
 import ServerLoad from "@/components/ServerLoad";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 // Import fetchServerLoad from api/backend
 // import { fetchServerLoad } from "@/api/backend";
@@ -26,6 +27,7 @@ import ServerLoad from "@/components/ServerLoad";
 
 export default {
     name: "Sidebar",
+    mixins: [responsiveMixin],
     components: {
         SidebarItem,
         ScrollBar,
@@ -35,14 +37,14 @@ export default {
     data() {
         return {
             currentServerLoad: 0,
-            serverLoadUpdate: false,
+            serverLoadUpdate: null,
             serverLoadUpdateInterval: 15000
         };
     },
     computed: {
         ...mapGetters(["permission_routers", "sidebar", "backendServerLoad"]),
         isCollapse() {
-            return !this.sidebar.opened;
+            return !this.isCompact && !this.sidebar.opened;
         },
     },
     mounted() {
@@ -52,6 +54,9 @@ export default {
     },
     methods: {
         setUpdateInterval(){
+            if (this.serverLoadUpdate) {
+                clearInterval(this.serverLoadUpdate);
+            }
             this.serverLoadUpdate = setInterval(() => {
                 this.updateServerLoad();
             }, this.serverLoadUpdateInterval);
@@ -60,16 +65,14 @@ export default {
             this.$store
                 .dispatch("setBackendServerLoad")
                 .then(status => {
-                    if (status === true && "cpu" in this.backendServerLoad) {
+                    if (status === true && this.backendServerLoad && "cpu" in this.backendServerLoad) {
                         this.currentServerLoad = this.backendServerLoad.cpu;
 
-                        if(this.currentServerLoad > 75 && this.serverLoadUpdateInterval === 5000){
+                        if (this.currentServerLoad > 75 && this.serverLoadUpdateInterval === 15000) {
                             this.serverLoadUpdateInterval = 60000;
-                            clearInterval(this.serverLoadUpdate);
                             this.setUpdateInterval();
-                        }else if(this.currentServerLoad < 75 && this.serverLoadUpdateInterval === 60000){
-                            this.serverLoadUpdateInterval = 5000;
-                            clearInterval(this.serverLoadUpdate);
+                        } else if (this.currentServerLoad < 75 && this.serverLoadUpdateInterval === 60000) {
+                            this.serverLoadUpdateInterval = 15000;
                             this.setUpdateInterval();
                         }
                     }
@@ -81,8 +84,24 @@ export default {
         }
     },
     beforeDestroy() {
-        clearInterval(this.serverLoadUpdate)
+        if (this.serverLoadUpdate) {
+            clearInterval(this.serverLoadUpdate);
+        }
     }
 };
 
 </script>
+<style rel="stylesheet/scss" lang="scss" scoped>
+.sidebar-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+}
+
+.sidebar-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+</style>

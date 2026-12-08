@@ -6,6 +6,23 @@ import _import from "./_import.js";
 
 Vue.use(Router);
 
+const originalPush = Router.prototype.push;
+Router.prototype.push = function push(location, onResolve, onReject) {
+    if (onResolve || onReject) {
+        return originalPush.call(this, location, onResolve, onReject);
+    }
+    const result = originalPush.call(this, location);
+    if (result && typeof result.catch === "function") {
+        return result.catch(function (err) {
+            if (err && (err.name === "NavigationDuplicated" || (err.message && err.message.indexOf("Redirected when going from") !== -1))) {
+                return err;
+            }
+            return Promise.reject(err);
+        });
+    }
+    return result;
+};
+
 /* Layout */
 import Layout from "../views/layout/Layout";
 

@@ -1,9 +1,9 @@
 <template>
     <div class="samrAnalysisTab-container">
         <div v-if="!isTabDisabled">
-            <el-row type="flex" align="top" :gutter="20">
-                <el-col :span="7" v-loading="loadingOptions" element-loading-text="Processing">
-                    <el-form ref="settingsForm" :model="settingsForm" label-width="200px">
+            <el-row :gutter="16" class="editing-split-row">
+                <el-col :xs="24" :md="9" v-loading="loadingOptions" element-loading-text="Processing">
+                    <el-form ref="settingsForm" :model="settingsForm" class="pandora-settings-form" label-width="200px">
                         <el-form-item label="k-fold size">
                             <el-slider
                                 v-model="settingsForm.kFolds.value"
@@ -42,7 +42,7 @@
                         </el-form-item>
                     </el-form>
                 </el-col>
-                <el-col :span="17" v-loading="loadingResults" element-loading-text="Processing">
+                <el-col :xs="24" :md="15" v-loading="loadingResults" element-loading-text="Processing">
                     <el-row>
                         <el-col :span="24" style="text-align: center;">
                             TODO

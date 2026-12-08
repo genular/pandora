@@ -61,6 +61,9 @@ export default {
     mounted() {
         this.addViewTags();
     },
+    beforeDestroy() {
+        window.removeEventListener("click", this.closeMenu);
+    },
     methods: {
         generateRouteTitle,
         generateRoute() {
@@ -80,8 +83,11 @@ export default {
             this.$store.dispatch("addVisitedViews", route);
         },
         moveToCurrentTag() {
-            const tags = this.$refs.tag;
             this.$nextTick(() => {
+                const tags = this.$refs.tag;
+                if (!tags || !tags.length || !this.$refs.scrollPane) {
+                    return;
+                }
                 for (const tag of tags) {
                     if (tag.to === this.$route.path) {
                         this.$refs.scrollPane.moveToTarget(tag.$el);
@@ -114,11 +120,16 @@ export default {
         },
         openMenu(tag, e) {
             if (this.$store.state.tagsView.visitedViews.length > 1) {
+                const menuMinWidth = 170;
+                const menuHeight = 130;
+                const maxLeft = Math.max(8, window.innerWidth - menuMinWidth - 8);
+                const maxTop = Math.max(8, window.innerHeight - menuHeight - 8);
+
                 this.visible = true;
                 this.selectedTag = tag;
 
-                this.left = e.clientX;
-                this.top = e.clientY;
+                this.left = Math.min(Math.max(8, e.clientX), maxLeft);
+                this.top = Math.min(Math.max(8, e.clientY), maxTop);
             }
         },
         closeMenu() {
@@ -130,32 +141,45 @@ export default {
 <style rel="stylesheet/scss" lang="scss" scoped>
 @import "~scss_vars";
 .tags-view-container {
+    flex: 0 0 auto;
     width: 100%;
-    float: left;
-    height: 50px;
-    line-height: 50px;
+    height: 34px;
     position: relative;
     z-index: 100;
-    margin-left: 5px;
+    padding: 0 8px;
+    border-bottom: 1px solid #e6e8f0;
+    background: #fafbfe;
 
     .tags-view-wrapper {
-        height: 50px;
+        height: 34px;
         .tags-view-item {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
             position: relative;
-            height: 40px;
-            line-height: 40px;
-            color: #ffffff;
-            background: $ui-background;
-            padding: 0 10px;
-            font-size: 18px;
-            margin-left: 5px;
-            &:first-of-type {
-                margin-left: 5px;
+            height: 25px;
+            line-height: 25px;
+            color: #4a4d5c;
+            background: #eceef5;
+            border: 1px solid #dcdfea;
+            border-radius: 4px;
+            padding: 0 9px;
+            font-size: 12.5px;
+            font-weight: 500;
+            margin-right: 5px;
+            flex: 0 0 auto;
+            overflow: hidden;
+            transition: background-color 0.15s ease, color 0.15s ease;
+
+            &:hover {
+                background-color: #e2e5f0;
+                color: #1f222d;
             }
+
             &.active {
                 background-color: $ui-background;
+                border-color: $ui-background;
                 color: #ffffff;
+                padding-left: 11px;
                 &::before {
                     content: "";
                     display: block;
@@ -164,6 +188,7 @@ export default {
                     background-color: #e3006e;
                     height: 100%;
                     left: 0;
+                    top: 0;
                 }
             }
         }
@@ -172,6 +197,9 @@ export default {
         position: fixed;
         z-index: 1001;
         background-color: #ffffff;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+        border: 1px solid #e4e7ed;
+        border-radius: 3px;
 
         .menu-options {
             list-style: none;
@@ -180,7 +208,7 @@ export default {
 
             .menu-option {
                 font-size: 14px;
-                padding: 10px 40px 10px 20px;
+                padding: 10px 32px 10px 16px;
                 line-height: 20px;
                 cursor: pointer;
 
@@ -195,18 +223,41 @@ export default {
 .tags-view-wrapper {
     .tags-view-item {
         .el-icon-close {
+            margin-left: 6px;
+            width: 18px;
+            height: 18px;
+            line-height: 18px;
+            border-radius: 50%;
             text-align: center;
             transition: all 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
-            transform-origin: 100% 50%;
             font-weight: bold;
-            &:before {
-                transform: scale(0.6);
-                display: inline-block;
-                vertical-align: -3px;
-            }
+            font-size: 11px;
             &:hover {
                 background-color: #e3006e;
                 color: #FFFFFF;
+            }
+        }
+    }
+}
+
+@media (max-width: 767px) {
+    .tags-view-container {
+        height: 30px;
+        padding: 0 6px;
+
+        .tags-view-wrapper {
+            height: 30px;
+
+            .tags-view-item {
+                height: 22px;
+                line-height: 22px;
+                font-size: 11.5px;
+                padding: 0 7px;
+                margin-right: 4px;
+
+                &.active {
+                    padding-left: 9px;
+                }
             }
         }
     }

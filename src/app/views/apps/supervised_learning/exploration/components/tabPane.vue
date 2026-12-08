@@ -1,6 +1,6 @@
 <template>
     <div>
-        <component v-bind:is="currentView" :jobDetailsData="jobDetailsData">
+        <component v-bind:is="currentView" :jobDetailsData="jobDetailsData" @refresh-queue="$emit('refresh-queue')">
             <!-- component changes when vm.currentView changes! -->
         </component>
     </div>
@@ -18,7 +18,7 @@ export default {
         },
         jobDetailsData: {
             type: Object,
-            default: {}
+            default: () => ({})
         }
     },
     components: {

@@ -2,20 +2,24 @@
     <transition name="slide-up">
         <div v-if="isTerminalOpen" class="terminal-container" :style="{ height: terminalHeight + 'px' }">
             <!-- Resize Handle -->
-            <div class="resize-handle" @mousedown="startResizing"></div>
+            <div class="resize-handle" @mousedown="startResizing" @touchstart.prevent="startResizing">
+                <span class="resize-grip"></span>
+            </div>
             <div class="terminal-header">
                 <el-tabs v-model="mainTab" type="border-card" class="tab-container-title">
                     <el-tab-pane label="Logs" name="logs"></el-tab-pane>
                     <el-tab-pane label="Assistant" name="assistant"></el-tab-pane>
                 </el-tabs>
-                <el-button icon="el-icon-copy-document" @click="copyToClipboard" class="utility-button"></el-button>
-                <el-button icon="el-icon-full-screen" @click="maximizeTerminal" v-if="!isMaximized" class="utility-button"></el-button>
-                <el-button icon="el-icon-minus" @click="minimizeTerminal" v-else class="utility-button"></el-button>
-                <el-button icon="el-icon-close" @click="$emit('close')" class="close-button"></el-button>
+                <div class="terminal-actions">
+                    <el-button icon="el-icon-copy-document" title="Copy logs" @click="copyToClipboard" class="utility-button"></el-button>
+                    <el-button icon="el-icon-full-screen" title="Maximize" @click="maximizeTerminal" v-if="!isMaximized" class="utility-button"></el-button>
+                    <el-button icon="el-icon-minus" title="Restore" @click="minimizeTerminal" v-else class="utility-button"></el-button>
+                    <el-button icon="el-icon-close" title="Close" @click="$emit('close')" class="close-button"></el-button>
+                </div>
             </div>
-            <div v-if="mainTab === 'logs'">
+            <div v-if="mainTab === 'logs'" class="terminal-body">
                 <!-- Tabbed Logs Output -->
-                <el-tabs v-model="activeTab" type="border-card" class="tab-container-logs">
+                <el-tabs v-if="Object.keys(displayLogs).length > 0" v-model="activeTab" type="border-card" class="tab-container-logs">
                     <el-tab-pane v-for="(logContent, normalizedLogType) in displayLogs" :key="normalizedLogType" :label="formatLabel(normalizedLogType)" :name="normalizedLogType">
                         <div :ref="`logContainer-${normalizedLogType}`" class="logs-output" @scroll="checkIfUserScrolled">
                             <div v-for="(line, index) in logContent" :key="`${normalizedLogType}-${index}`" class="log-line">
@@ -25,8 +29,11 @@
                         </div>
                     </el-tab-pane>
                 </el-tabs>
+                <div v-else class="logs-output logs-empty">
+                    <div class="log-line">Waiting for live logs... <span class="blinking-cursor">_</span></div>
+                </div>
             </div>
-            <div v-else-if="mainTab === 'assistant'">
+            <div v-else-if="mainTab === 'assistant'" class="terminal-body">
                 <!-- Assistant Output Tabs (e.g., Output) -->
                 <el-tabs v-model="llmActiveTab" type="border-card" class="tab-container-logs">
                     <el-tab-pane label="Output" name="output">
@@ -50,9 +57,12 @@ export default {
         isTerminalOpen: Boolean,
     },
     data() {
+        const defaultHeight = typeof window !== 'undefined'
+            ? Math.min(320, Math.max(180, Math.floor(window.innerHeight * 0.42)))
+            : 300;
         return {
             mainTab: 'logs', // Active main tab (Logs or Assistant)
-            activeTab: null, // Active sub-tab under Logs
+            activeTab: '', // Active sub-tab under Logs
 
             llmActiveTab: 'output', // Active sub-tab under Assistant
 
@@ -64,9 +74,9 @@ export default {
             scrollEnabled: true, // Determines if auto-scroll is enabled
             originalLabels: {}, // Maps normalized log types to their original labels,
 
-            terminalHeight: 300, // Initial height in pixels
+            terminalHeight: defaultHeight, // Initial height in pixels
             isResizing: false, // Flag to check if resizing is active
-            startY: 0, // Starting Y position of the mouse
+            startY: 0, // Starting Y position of pointer
             startHeight: 0,
             isMaximized: false, // Track if the terminal is maximized
         };
@@ -103,21 +113,26 @@ export default {
         }
     },
     methods: {
+        getPointerY(event) {
+            if (event.touches && event.touches.length > 0) {
+                return event.touches[0].clientY;
+            }
+            if (event.changedTouches && event.changedTouches.length > 0) {
+                return event.changedTouches[0].clientY;
+            }
+            return event.clientY;
+        },
         maximizeTerminal() {
             this.terminalHeight = window.innerHeight;
             this.isMaximized = true;
-
-            this.updateLogsContainerHeight();
         },
         minimizeTerminal() {
-            this.terminalHeight = 300;
+            this.terminalHeight = Math.min(320, Math.max(180, Math.floor(window.innerHeight * 0.42)));
             this.isMaximized = false;
-
-            this.updateLogsContainerHeight();
         },
         async copyToClipboard() {
             if (this.mainTab === 'logs') {
-                const activeLogs = this.displayLogs[this.activeTab] ?
+                const activeLogs = this.activeTab && this.displayLogs[this.activeTab] ?
                     this.displayLogs[this.activeTab].map(line => line.content).join('\n') :
                     '';
                 try {
@@ -127,23 +142,26 @@ export default {
                     this.$message.error('Failed to copy');
                     console.error("Error copying to clipboard:", error);
                 }
-            }else if (this.mainTab === 'assistant') {
+            } else if (this.mainTab === 'assistant') {
                 // Add logic to copy assistant output here
             }
         },
 
         startFetchingLogs() {
+            this.stopFetchingLogs();
             this.fetchLogs(); // Initial fetch
             this.fetchInterval = setInterval(this.fetchLogs, 1000); // Fetch every second
         },
         stopFetchingLogs() {
-            clearInterval(this.fetchInterval);
-            this.fetchInterval = null;
+            if (this.fetchInterval) {
+                clearInterval(this.fetchInterval);
+                this.fetchInterval = null;
+            }
         },
         async fetchLogs() {
             try {
                 const response = await fetchLiveLogs(this.offsets);
-                if (response.data.success) {
+                if (response && response.data && response.data.success && response.data.logs) {
                     this.updateLogs(response.data.logs);
                 }
             } catch (error) {
@@ -161,18 +179,22 @@ export default {
                     this.$set(this.seenHashes, normalizedLogType, new Set());
                 }
 
-                newLogs[logType].forEach((logLine) => {
-                    if (!this.seenHashes[normalizedLogType].has(logLine.hash)) {
-                        this.seenHashes[normalizedLogType].add(logLine.hash);
-                        this.displayLogs[normalizedLogType].push(logLine);
-                    }
-                });
+                if (Array.isArray(newLogs[logType])) {
+                    newLogs[logType].forEach((logLine) => {
+                        if (!this.seenHashes[normalizedLogType].has(logLine.hash)) {
+                            this.seenHashes[normalizedLogType].add(logLine.hash);
+                            this.displayLogs[normalizedLogType].push(logLine);
+                        }
+                    });
+                }
 
                 this.offsets[normalizedLogType] = this.displayLogs[normalizedLogType].length;
             });
 
-            if (this.activeTab.length === 1) {
+            if (!this.activeTab || !this.displayLogs[this.activeTab]) {
                 this.setActiveTab();
+            } else if (this.scrollEnabled) {
+                this.scrollToBottom();
             }
         },
         setActiveTab() {
@@ -189,7 +211,8 @@ export default {
             return this.originalLabels[normalizedLogType] || normalizedLogType;
         },
         checkIfUserScrolled() {
-            const logContainer = this.$refs[`logContainer-${this.activeTab}`];
+            const refEntry = this.$refs[`logContainer-${this.activeTab}`];
+            const logContainer = Array.isArray(refEntry) ? refEntry[0] : refEntry;
             if (logContainer) {
                 this.scrollEnabled =
                     logContainer.scrollTop + logContainer.clientHeight >=
@@ -198,64 +221,61 @@ export default {
         },
         scrollToBottom() {
             this.$nextTick(() => {
+                if (!this.$el || typeof this.$el.querySelectorAll !== 'function') {
+                    return;
+                }
                 const logContainers = this.$el.querySelectorAll('.logs-output');
                 logContainers.forEach(logContainer => {
                     if (logContainer && typeof logContainer.scrollHeight !== 'undefined') {
                         logContainer.scrollTop = logContainer.scrollHeight;
-                    } else {
-                        console.warn("Log container or scrollHeight is undefined.", logContainer);
                     }
                 });
-                
             });
         },
         startResizing(event) {
             this.isResizing = true;
-            this.startY = event.clientY;
+            this.startY = this.getPointerY(event);
             this.startHeight = this.terminalHeight;
 
             document.addEventListener('mousemove', this.resizing);
             document.addEventListener('mouseup', this.stopResizing);
+            document.addEventListener('touchmove', this.resizing, { passive: false });
+            document.addEventListener('touchend', this.stopResizing);
+            document.addEventListener('touchcancel', this.stopResizing);
         },
         resizing(event) {
             if (!this.isResizing) return;
+            if (event.type === 'touchmove') {
+                event.preventDefault();
+            }
 
-            const dy = this.startY - event.clientY;
+            const dy = this.startY - this.getPointerY(event);
             let newHeight = this.startHeight + dy;
 
-            newHeight = Math.max(100, newHeight); // Minimum height
-            newHeight = Math.min(window.innerHeight - 100, newHeight); // Maximum height
+            newHeight = Math.max(140, newHeight); // Minimum height
+            newHeight = Math.min(window.innerHeight - 40, newHeight); // Maximum height
 
             this.terminalHeight = newHeight;
-
-
-            this.updateLogsContainerHeight();
+            this.isMaximized = false;
             this.scrollToBottom();
-        },
-        updateLogsContainerHeight(){
-            const logsOutputHeight = this.terminalHeight - 125;
-            const logContainers = this.$el.querySelectorAll('.logs-output');
-            logContainers.forEach(logContainer => {
-                logContainer.style.maxHeight = `${logsOutputHeight}px`;
-            });
         },
         stopResizing() {
             this.isResizing = false;
             document.removeEventListener('mousemove', this.resizing);
             document.removeEventListener('mouseup', this.stopResizing);
+            document.removeEventListener('touchmove', this.resizing);
+            document.removeEventListener('touchend', this.stopResizing);
+            document.removeEventListener('touchcancel', this.stopResizing);
         },
     },
     beforeDestroy() {
         this.stopFetchingLogs();
-        if (this.isResizing) {
-            document.removeEventListener('mousemove', this.resizing);
-            document.removeEventListener('mouseup', this.stopResizing);
-        }
+        this.stopResizing();
     },
 };
 
 </script>
-<style scoped>
+<style rel="stylesheet/scss" lang="scss" scoped>
 /* Slide-up transition */
 .slide-up-enter-active,
 .slide-up-leave-active {
@@ -267,66 +287,110 @@ export default {
     transform: translateY(100%);
 }
 
-.utility-button {
-    color: #00ff00;
-    background-color: transparent;
-    border: none;
-    margin-left: 10px;
-}
-
 /* Terminal Container Styles */
 .terminal-container {
     position: fixed;
     bottom: 0;
     left: 0;
+    right: 0;
     width: 100%;
+    max-height: 100vh;
+    max-height: 100dvh;
     background-color: #000;
     color: #00ff00;
     border-top: 2px solid #333;
-    z-index: 9999;
+    z-index: 2500;
     display: flex;
     flex-direction: column;
-    box-shadow: 0px -2px 10px rgba(0, 0, 0, 0.5);
+    box-shadow: 0px -2px 12px rgba(0, 0, 0, 0.55);
     overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* Resize Handle */
 .resize-handle {
-    height: 2px;
+    flex: 0 0 auto;
+    height: 12px;
     cursor: ns-resize;
-    background-color: #333;
-    position: fixed;
+    background-color: #1c1c1c;
+    border-bottom: 1px solid #333;
+    position: relative;
     width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+
+    .resize-grip {
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background-color: #555;
+    }
 }
 
 .terminal-header {
+    flex: 0 0 auto;
     background-color: #111;
-    padding: 10px 20px;
-    font-size: 16px;
+    padding: 4px 12px;
+    font-size: 14px;
     display: flex;
     align-items: center;
+    gap: 8px;
     color: #00ff00;
+    min-width: 0;
+    border-bottom: 1px solid #2b2b2b;
 }
 
+.terminal-actions {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.utility-button,
 .close-button {
     color: #00ff00;
     background-color: transparent;
     border: none;
+    padding: 8px 10px;
+    margin-left: 0 !important;
+    min-width: 36px;
+    min-height: 36px;
+
+    &:hover,
+    &:focus {
+        color: #ffffff;
+        background-color: #262626;
+    }
+}
+
+.terminal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .tab-container-title {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    background-color: black;
+    flex: 1 1 auto;
+    min-width: 0;
+    background-color: #111;
+    border: none;
+    box-shadow: none;
 
-    .el-tabs__header {
+    /deep/ .el-tabs__header {
         border: none;
         background-color: #111;
+        margin: 0;
 
         .el-tabs__item {
             color: #00ff00;
+            height: 36px;
+            line-height: 36px;
+            border: none;
 
             &:hover {
                 color: #ffffff;
@@ -335,32 +399,44 @@ export default {
             &.is-active {
                 color: #ffffff;
                 background-color: #333;
+                border: none;
             }
-        }
-
-        .el-tabs__active-bar {
-            background-color: #00ff00;
         }
     }
 
-    .el-tabs__content {
+    /deep/ .el-tabs__content {
         display: none;
     }
 }
 
 .tab-container-logs {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     height: 100%;
-    background-color: black;
+    background-color: #000;
+    border: none;
+    box-shadow: none;
 
-    .el-tabs__header {
+    /deep/ .el-tabs__header {
+        flex: 0 0 auto;
         background-color: #111;
         border-bottom: 1px solid #333;
+        margin: 0;
+
+        .el-tabs__nav-prev,
+        .el-tabs__nav-next {
+            color: #00ff00;
+            line-height: 34px;
+        }
 
         .el-tabs__item {
             color: #00ff00;
+            height: 34px;
+            line-height: 34px;
+            font-size: 13px;
+            border-color: #222;
 
             &:hover {
                 color: #ffffff;
@@ -369,40 +445,56 @@ export default {
             &.is-active {
                 color: #ffffff;
                 background-color: #333;
+                border-color: #333;
             }
-        }
-
-        .el-tabs__active-bar {
-            background-color: #00ff00;
         }
     }
 
-    .el-tabs__content {
-        flex: 1;
+    /deep/ .el-tabs__content {
+        flex: 1 1 auto;
+        min-height: 0;
         overflow: hidden;
         padding: 0;
+        display: flex;
+        flex-direction: column;
+
+        .el-tab-pane {
+            flex: 1 1 auto;
+            min-height: 0;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
     }
 }
 
 .logs-output {
-    flex: 1;
-    max-height: 203px;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
     overflow-y: auto;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 12px;
     font-family: 'Courier New', Courier, monospace;
-    font-size: 14px;
+    font-size: 13px;
+    line-height: 1.45;
     color: #00ff00;
     background-color: #000;
 }
 
 .log-line {
     white-space: pre-wrap;
-    text-shadow: 0 0 10px #00ff00;
+    word-break: break-word;
+    text-shadow: 0 0 6px rgba(0, 255, 0, 0.35);
+
     .log-line-number {
         color: #666;
         margin-right: 10px;
-        width: 25px;
+        min-width: 28px;
         display: inline-block;
-        font-size: 10px;
+        font-size: 11px;
+        user-select: none;
     }
 }
 
@@ -420,4 +512,22 @@ export default {
     }
 }
 
+@media (max-width: 767px) {
+    .terminal-header {
+        padding: 2px 6px;
+        gap: 4px;
+    }
+
+    .utility-button,
+    .close-button {
+        padding: 6px;
+        min-width: 32px;
+        min-height: 32px;
+    }
+
+    .logs-output {
+        font-size: 11px;
+        padding: 6px 8px;
+    }
+}
 </style>

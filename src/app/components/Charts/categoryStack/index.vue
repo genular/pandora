@@ -12,6 +12,7 @@ import {
     TitleComponent
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
+import 'echarts/theme/macarons';
 import { debounce } from "@/utils/helpers";
 
 // Register components and the renderer
@@ -49,19 +50,34 @@ export default {
             default: 'macarons',
         },
     },
-    data() {
-        return {
-            chart: null,
-        };
+    created() {
+        this.chart = null;
+        this.__resizeHandler = null;
+        this.__resizeObserver = null;
     },
     mounted() {
         this.initChart();
-        this.__resizeHanlder = debounce(() => this.chart && this.chart.resize(), 100);
-        window.addEventListener("resize", this.__resizeHanlder);
+        this.__resizeHandler = debounce(() => {
+            if (this.chart) {
+                this.chart.resize();
+            }
+        }, 100);
+        window.addEventListener("resize", this.__resizeHandler);
+        if (typeof ResizeObserver !== "undefined" && this.$el) {
+            this.__resizeObserver = new ResizeObserver(this.__resizeHandler);
+            this.__resizeObserver.observe(this.$el);
+        }
     },
     beforeDestroy() {
+        if (this.__resizeHandler) {
+            window.removeEventListener("resize", this.__resizeHandler);
+            this.__resizeHandler = null;
+        }
+        if (this.__resizeObserver) {
+            this.__resizeObserver.disconnect();
+            this.__resizeObserver = null;
+        }
         if (this.chart) {
-            window.removeEventListener("resize", this.__resizeHanlder);
             this.chart.dispose();
             this.chart = null;
         }
@@ -77,23 +93,42 @@ export default {
             handler() {
                 this.initChart();
             }
-        }
+        },
+        width() {
+            this.$nextTick(() => {
+                if (this.chart) {
+                    this.chart.resize();
+                }
+            });
+        },
+        height() {
+            this.$nextTick(() => {
+                if (this.chart) {
+                    this.chart.resize();
+                }
+            });
+        },
     },
     methods: {
         initChart() {
             if (this.chart != null) {
                 this.chart.dispose(); // Dispose the existing chart instance before creating a new one
             }
+            if (!this.$el) {
+                return;
+            }
             this.chart = echarts.init(this.$el, this.theme);
             this.updateChart();
         },
         updateChart() {
-            if (!this.chart) {
+            if (!this.chart || !this.categoryStackData) {
                 return;
             }
+            const yAxis = this.categoryStackData.yAxis || { type: 'category', data: [] };
+            const series = Array.isArray(this.categoryStackData.series) ? this.categoryStackData.series : [];
             const option = {
-                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-                legend: {},
+                tooltip: { trigger: 'axis', confine: true, axisPointer: { type: 'shadow' } },
+                legend: { type: 'scroll' },
                 grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
                 xAxis: {
                     type: 'value', // Example category data
@@ -101,8 +136,8 @@ export default {
                         color: 'black', // Set y-axis label color to black
                     }
                 },
-                yAxis: this.categoryStackData.yAxis,
-                series: this.categoryStackData.series,
+                yAxis: yAxis,
+                series: series,
             };
             this.chart.setOption(option, true); // The second parameter `true` ensures not to merge with previous options
         }

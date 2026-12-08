@@ -26,7 +26,7 @@ export default {
         },
         jobDetailsData: {
             type: Object,
-            default: {}
+            default: () => ({})
         }
     },
     components: {

@@ -1,41 +1,35 @@
 <template>
     <div class="distributionResample-container">
         <div v-if="!isTabDisabled">
-            <el-row>
-                <el-col :span="8" v-loading="listLoading" element-loading-text="Processing...">
-                    <div v-if="plot_data.histogram_png !== false" style="text-align: center;">
-                        <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                            <div slot="content">
-                                <el-button type="success" round @click="downloadPlotImage('histogram')">Download (.svg)</el-button>
-                            </div>
-                            <img id="distribution_training_histogram" class="animated fadeIn distribution_images" :src="'data:image/png;base64,' + plot_data.histogram_png" fit="scale-down">
-                        </el-tooltip>
+            <el-row :gutter="16">
+                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
+                    <div v-if="plot_data.histogram_png !== false" class="plot-image-wrapper">
+                        <div class="plot-action-bar">
+                            <el-button type="success" size="mini" icon="el-icon-download" round :disabled="!plot_data.histogram || isFallbackImage(plot_data.histogram)" @click="downloadPlotImage('histogram')">Download (.svg)</el-button>
+                        </div>
+                        <img class="animated fadeIn distribution_images" :src="getPlotSrc(plot_data.histogram_png)">
                     </div>
                     <div class="plot-placeholder" v-else>
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
                     </div>
                 </el-col>
-                <el-col :span="8" v-loading="listLoading" element-loading-text="Processing...">
-                    <div v-if="plot_data.density_png !== false" style="text-align: center;">
-                        <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                            <div slot="content">
-                                <el-button type="success" round @click="downloadPlotImage('density')">Download (.svg)</el-button>
-                            </div>
-                            <img id="distribution_training_density" class="animated fadeIn distribution_images" :src="'data:image/png;base64,' + plot_data.density_png" fit="scale-down">
-                        </el-tooltip>
+                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
+                    <div v-if="plot_data.density_png !== false" class="plot-image-wrapper">
+                        <div class="plot-action-bar">
+                            <el-button type="success" size="mini" icon="el-icon-download" round :disabled="!plot_data.density || isFallbackImage(plot_data.density)" @click="downloadPlotImage('density')">Download (.svg)</el-button>
+                        </div>
+                        <img class="animated fadeIn distribution_images" :src="getPlotSrc(plot_data.density_png)">
                     </div>
                     <div class="plot-placeholder" v-else>
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
                     </div>
                 </el-col>
-                <el-col :span="8" v-loading="listLoading" element-loading-text="Processing...">
-                    <div v-if="plot_data.boxplot_png !== false" style="text-align: center;">
-                        <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                            <div slot="content">
-                                <el-button type="success" round @click="downloadPlotImage('boxplot')">Download (.svg)</el-button>
-                            </div>
-                            <img id="distribution_training_boxplot" class="animated fadeIn distribution_images" :src="'data:image/png;base64,' + plot_data.boxplot_png" fit="scale-down">
-                        </el-tooltip>
+                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
+                    <div v-if="plot_data.boxplot_png !== false" class="plot-image-wrapper">
+                        <div class="plot-action-bar">
+                            <el-button type="success" size="mini" icon="el-icon-download" round :disabled="!plot_data.boxplot || isFallbackImage(plot_data.boxplot)" @click="downloadPlotImage('boxplot')">Download (.svg)</el-button>
+                        </div>
+                        <img class="animated fadeIn distribution_images" :src="getPlotSrc(plot_data.boxplot_png)">
                     </div>
                     <div class="plot-placeholder" v-else>
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -109,8 +103,20 @@ export default {
         }
     },
     methods: {
+        isFallbackImage(val) {
+            return val === line_chart_404;
+        },
+        getPlotSrc(val) {
+            if (!val) {
+                return "";
+            }
+            if (val === line_chart_404 || val.indexOf("data:") === 0 || val.indexOf("static/") === 0 || val.indexOf("/") === 0) {
+                return val;
+            }
+            return "data:image/png;base64," + val;
+        },
         downloadPlotImage(imageType) {
-            if(typeof this.plot_data[imageType] === "undefined"){
+            if (!this.plot_data[imageType] || this.isFallbackImage(this.plot_data[imageType])) {
                 return;
             }
 
@@ -127,6 +133,7 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
         },
         handleFetchDistributionPlot() {
             this.listLoading = true;
@@ -139,12 +146,14 @@ export default {
                     let respData = response.data.message;
                     // Update the image data.
                     // list( boxplot = NULL, rocplot = NULL, info = list(summary = NULL, differences = NULL))
-                    for (let respIndex in respData) {
-                        let respItem = respData[respIndex];
-                        if (respItem.length < 15) {
-                            this.plot_data[respIndex] = line_chart_404;
-                        } else {
-                           this.plot_data[respIndex] = encodeURIComponent(respItem);
+                    if (respData && typeof respData === "object") {
+                        for (let respIndex in respData) {
+                            let respItem = respData[respIndex];
+                            if (typeof respItem !== "string" || respItem.length < 15) {
+                                this.$set(this.plot_data, respIndex, line_chart_404);
+                            } else {
+                                this.$set(this.plot_data, respIndex, encodeURIComponent(respItem));
+                            }
                         }
                     }
                     this.listLoading = false;
@@ -161,20 +170,15 @@ export default {
     }
 };
 </script>
-<style rel="stylesheet/scss" lang="scss">
-    .el-tooltip__popper.is-light[x-placement^=top] .popper__arrow{
-        border-top-color: transparent !important;
-        border: 0 !important;
-    }
+<style rel="stylesheet/scss" lang="scss" scoped>
+.distribution-col {
+    margin-bottom: 16px;
+}
 
-    .el-tooltip__popper.is-light[x-placement^=top] .popper__arrow:after {
-        border-top-color: transparent !important;
-        border: 0 !important;
-    }
-
-    .download_tooltip {
-      background: none !important;
-      border: none !important;
-      border-top-color:  transparent !important;
-    }
+.distribution_images {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
 </style>

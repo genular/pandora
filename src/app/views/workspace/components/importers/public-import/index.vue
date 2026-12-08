@@ -1,14 +1,13 @@
 <template>
     <div class="workspace-public-import">
-        <el-button icon="el-icon-question" size="medium" type="primary" round v-waves :loading="datasetsLoading" @click.prevent.stop="fetchDatasets">
+        <el-button icon="el-icon-download" size="small" type="primary" round v-waves :loading="datasetsLoading" @click.prevent.stop="fetchDatasets">
             {{ $t("views.workspace.components.importers.public_import.button") }}
         </el-button>
 
-        <el-dialog :title="$t('views.workspace.components.importers.public_import.dialog.title')" :visible.sync="datasetsDialog" :close-on-click-modal="false">
+        <el-dialog :title="$t('views.workspace.components.importers.public_import.dialog.title')" :visible.sync="datasetsDialog" :width="isCompact ? '96%' : '80%'" append-to-body :close-on-click-modal="false">
             <div class="filter-container">
                 <el-input
-                    style="width: 300px;"
-                    class="filter-item"
+                    class="filter-item public-import-search"
                     @keyup.enter.native="filterUpdate(1, 'page')"
                     :placeholder="$t('views.workspace.components.importers.public_import.dialog.filters.full_text.placeholder')"
                     v-model="filterQuery.custom"
@@ -118,7 +117,7 @@
                 >
                     <template slot-scope="scope">
                         <span v-if="scope.row.sparsity < 50"> <span class="el-icon-success"></span> {{ scope.row.sparsity }}% </span>
-                        <span v-else-if="scope.row.sparsity > 50 && scope.row.sparsity < 75"> <span class="el-icon-warning"></span> {{ scope.row.sparsity }}% </span>
+                        <span v-else-if="scope.row.sparsity >= 50 && scope.row.sparsity < 75"> <span class="el-icon-warning"></span> {{ scope.row.sparsity }}% </span>
                         <span v-else> <span class="el-icon-error"></span> {{ scope.row.sparsity }}% </span>
                     </template>
                 </el-table-column>
@@ -187,6 +186,7 @@
             <div class="pagination-container">
                 <el-pagination
                     background
+                    :small="isMobile"
                     @size-change="
                         input => {
                             filterUpdate(input, 'limit');
@@ -201,7 +201,7 @@
                     :page-sizes="[5, 25, 50]"
                     :page-size="filterQuery.limit"
                     :total="itemsTotal"
-                    layout="total, sizes, prev, pager, next, jumper"
+                    :layout="paginationLayout"
                 >
                 </el-pagination>
             </div>
@@ -212,9 +212,11 @@
 import waves from "@/directive/waves";
 import { getPublicDatasets as ApiGetPublicDatasets, importPublicDatasets as ApiImportPublicDatasets } from "@/api/backend";
 import { parseTime } from "@/filters";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "workspace-public-import",
+    mixins: [responsiveMixin],
 
     mounted() {
         console.log("mounted: workspace-public-import");
@@ -262,9 +264,9 @@ export default {
                             this.datasetsLoading = false;
                             if (response.data.success === true) {
                                 response.data.message.forEach(item => {
-                                    let statusMsg = item.status === true ? " imported successfully!" : " not imported.";
+                                    let statusMsg = item.status === true ? "imported successfully!" : "not imported.";
                                     this.$message({
-                                        type: statusMsg,
+                                        type: item.status === true ? "success" : "warning",
                                         message: "Dataset: " + item.datasetID + " " + statusMsg
                                     });
                                 });
@@ -342,16 +344,36 @@ export default {
                     this.datasetsDialog = false;
                 });
         },
+        escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        },
         escapeRegExp(str) {
             return str.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g, "\\$&");
         },
         highlightMatches(row, expandedRows) {
-            if (this.filterQuery.custom.trim().length > 3) {
+            const query = this.filterQuery.custom ? this.filterQuery.custom.trim() : "";
+            if (query.length > 3 && row && typeof row.description === "string") {
                 const index = this.datasetsData.findIndex(p => p.datasetID == row.datasetID);
-                this.datasetsData[index].description = row.description.replace(
-                    new RegExp(this.escapeRegExp(this.filterQuery.custom), "gi"),
-                    "<span class='highlight_match'>" + this.filterQuery.custom + "</span>"
-                );
+                if (index !== -1) {
+                    const target = this.datasetsData[index];
+                    if (typeof target._rawDescription === "undefined") {
+                        target._rawDescription = target.description;
+                    }
+                    const safeQuery = this.escapeHtml(query);
+                    this.$set(
+                        target,
+                        "description",
+                        target._rawDescription.replace(
+                            new RegExp(this.escapeRegExp(safeQuery), "gi"),
+                            "<span class='highlight_match'>$&</span>"
+                        )
+                    );
+                }
             }
         },
         exportData() {
@@ -407,10 +429,16 @@ export default {
         }
     }
 }
+.public-import-search {
+    width: 300px;
+    max-width: 100%;
+}
+
 /** CSV Example preview modal class */
 .preview_container {
-    max-width: 500px;
-    max-height: 500px;
+    max-width: 85vw;
+    width: 480px;
+    max-height: 60vh;
     overflow: auto;
 }
 </style>

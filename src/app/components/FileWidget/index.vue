@@ -1,5 +1,5 @@
 <template>
-    <el-col :xs="{ span: 3 }" :sm="{ span: 2 }" :md="{ span: 3 }" :lg="{ span: 3 }" :xl="{ span: 2 }">
+    <el-col :xs="8" :sm="6" :md="4" :lg="3" :xl="2">
         <template v-if="Array.isArray(file)">
             <div class="file">
                 <div class="file-preview">
@@ -77,6 +77,9 @@ $fileHeight: 100px;
             margin: 0 4px;
             line-height: 20px;
             font-size: 10px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
     }
 }

@@ -5,215 +5,187 @@
                 <el-alert :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')" description="Tab is currently disabled. Please try to refresh or choose another file from Workspace." type="warning" style="margin-top: 20px" show-icon :closable="false"></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else type="flex" align="top">
-            <el-col :span="4">
+        <el-row v-else :gutter="16" class="editing-split-row">
+            <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-row>
-                    <el-form ref="settingsForm" :model="settingsForm">
-                        <el-form-item label="Columns">
-                            <el-button size="medium" class="filter-item" type="success" style="padding: 0" v-waves icon="el-icon-download" @click="downloadTable" round></el-button>
-                            <el-tooltip placement="top" style="padding-left: 5px">
-                                <div slot="content">Please select columns you wish to analyze and plot. Leaving this empty will take all columns except excluded ones.</div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                            <br />
-                            <el-select style="float: left;width: 100%;" v-model="settingsForm.selectedColumns" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
-                                    (userInput) => {
-                                        querySearch(userInput);
-                                    }
-                                ">
-                                <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item" v-bind:class="{
-                                        item_danger: item.valid_numeric !== 1,
-                                    }">
-                                    <el-row>
-                                        <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
-                                            {{ item.original }}
-                                        </el-col>
-                                        <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
-                                            {{ item.valid_10p === 1 ? "*" : "" }}
-                                            {{ item.unique_count }}
-                                            {{ item.na_percentage > 0 ? "NA" : "" }}
-                                        </el-col>
-                                    </el-row>
-                                </el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="First (n) columns">
-                            <el-tooltip placement="top" style="padding-left: 5px">
-                                <div slot="content">If you have not selected any columns we will take first n columns from your dataset, based on this value.</div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                            <br />
-                            <el-input-number style="float: left; width: 100%;" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
-                        </el-form-item>
-                        <el-form-item label="Exclude Columns">
-                            <el-tooltip placement="top" style="padding-left: 5px">
-                                <div slot="content">Please select any columns you wish to exclude from analysis.</div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                            <br />
-                            <el-select style="float: left;width: 100%;" v-model="settingsForm.excludedColumns" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
-                                    (userInput) => {
-                                        querySearch(userInput);
-                                    }
-                                ">
-                                <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item">
-                                    <el-row>
-                                        <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
-                                            {{ item.original }}
-                                        </el-col>
-                                        <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
-                                            {{ item.valid_10p === 1 ? "*" : "" }}
-                                            {{ item.unique_count }}
-                                            {{ item.na_percentage > 0 ? "NA" : "" }}
-                                        </el-col>
-                                    </el-row>
-                                </el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="Grouping variable">
-                            <el-tooltip placement="top" style="padding-left: 5px">
-                                <div slot="content">Please select categorical column to "group by" UMAP plot. Grouping variable(s) will be excluded from UMAP analysis.</div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                            <br />
-                            <el-select style="float: left;width: 100%;" v-model="settingsForm.groupingVariables" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
-                                    (userInput) => {
-                                        querySearch(userInput);
-                                    }
-                                ">
-                                <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item" :disabled="item.valid_10p !== 1 || item.unique_count < 2">
-                                    <el-row>
-                                        <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
-                                            {{ item.original }}
-                                        </el-col>
-                                        <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
-                                            {{ item.valid_10p === 1 ? "*" : "" }}
-                                            {{ item.unique_count }}
-                                            {{ item.na_percentage > 0 ? "NA" : "" }}
-                                        </el-col>
-                                    </el-row>
-                                </el-option>
-                            </el-select>
-                        </el-form-item>
-                        <!--
-                        <el-form-item label="Keep groups?">
-                            <el-switch style="float: right; padding-top: 10px" v-model="settingsForm.includeOtherGroups"></el-switch>
-                            <el-tooltip placement="top">
-                                <div slot="content">
-                                    When we process each umap computation for each group selected should we drop other group columns if any selected or keep them in analysis?
-                                </div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                        </el-form-item>
-                        -->
-                        <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title')">
-                            <el-tooltip placement="top">
-                                <div slot="content">
-                                    Should we apply preprocessing ("medianImpute", "center", "scale") and remove zero-variance, near-zero-variance and highly correlated features
-                                    before any calculation?
-                                </div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                            <el-select style="float: left; width: 100%" v-model="selectedPreProcess" clearable collapse-tags :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')" multiple>
-                                <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :value="item.value" :disabled="item.disabled">
-                                    <span style="float: left; margin-right: 10px; color: #8492a6; font-size: 13px">{{ item.value }}</span>
-                                    <span style="float: right">
-                                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                    </span>
-                                </el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="Remove NA">
-                            <el-switch style="float: right; padding-top: 10px" v-model="settingsForm.removeNA"></el-switch>
-                            <el-tooltip placement="top">
-                                <div slot="content">Should we drop rows with NA values in dataset before any calculation?</div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                        </el-form-item>
-                        <el-form-item label="Partition split">
-                            <el-slider style="clear: both; width: 100%; float: right" v-model="settingsForm.selectedPartitionSplit" :step="5" :min="50" :max="100" show-input :format-tooltip="formatPartitionSplitTooltip" show-stops></el-slider>
-                            <el-tooltip placement="top">
-                                <div slot="content">
-                                    If you wish to compute Supervised Learning on umap please mark what percentage should we use for Train and Test dataset. They will be split
-                                    based on distribution of grouping variables.
-                                </div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                        </el-form-item>
-                        <el-divider></el-divider>
-                        <el-form-item label="Theme">
-                            <el-select v-model="settingsForm.theme" size="medium" placeholder="Select" style="float: right">
-                                <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                    <span style="float: left">{{ item.name }}</span>
-                                    <span style="float: right; color: #8492a6; font-size: 13px">
-                                        <el-tooltip placement="top">
-                                            <div slot="content" style="text-align: center">
-                                                <img :src="'static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
-                                                <br />
-                                                <span style="max-width: 125px; width: 150px; display: block">{{ item.description }}</span>
+                    <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
+                        <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
+                            <el-collapse-item title="Column Selection" name="columnSelection">
+                                <el-form-item label="Columns">
+                                    <el-button size="mini" class="filter-item" type="success" style="padding: 3px 6px" v-waves icon="el-icon-download" @click="downloadTable" round></el-button>
+                                    <el-tooltip placement="top" style="padding-left: 5px">
+                                        <div slot="content">Please select columns you wish to analyze and plot. Leaving this empty will take all columns except excluded ones.</div>
+                                        <i class="el-icon-question"></i>
+                                    </el-tooltip>
+                                    <el-select style="width: 100%; margin-top: 4px;" v-model="settingsForm.selectedColumns" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
+                                            (userInput) => {
+                                                querySearch(userInput);
+                                            }
+                                        ">
+                                        <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item" v-bind:class="{
+                                                item_danger: item.valid_numeric !== 1,
+                                            }">
+                                            <el-row>
+                                                <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
+                                                    {{ item.original }}
+                                                </el-col>
+                                                <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
+                                                    {{ item.valid_10p === 1 ? "*" : "" }}
+                                                    {{ item.unique_count }}
+                                                    {{ item.na_percentage > 0 ? "NA" : "" }}
+                                                </el-col>
+                                            </el-row>
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                                <el-form-item label="First (n) columns">
+                                    <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
+                                </el-form-item>
+                                <el-form-item label="Exclude Columns">
+                                    <el-select style="width: 100%;" v-model="settingsForm.excludedColumns" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
+                                            (userInput) => {
+                                                querySearch(userInput);
+                                            }
+                                        ">
+                                        <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item">
+                                            <el-row>
+                                                <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
+                                                    {{ item.original }}
+                                                </el-col>
+                                                <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
+                                                    {{ item.valid_10p === 1 ? "*" : "" }}
+                                                    {{ item.unique_count }}
+                                                    {{ item.na_percentage > 0 ? "NA" : "" }}
+                                                </el-col>
+                                            </el-row>
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                                <el-form-item label="Grouping variable">
+                                    <el-select style="width: 100%;" v-model="settingsForm.groupingVariables" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
+                                            (userInput) => {
+                                                querySearch(userInput);
+                                            }
+                                        ">
+                                        <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item" :disabled="item.valid_10p !== 1 || item.unique_count < 2">
+                                            <el-row>
+                                                <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
+                                                    {{ item.original }}
+                                                </el-col>
+                                                <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
+                                                    {{ item.valid_10p === 1 ? "*" : "" }}
+                                                    {{ item.unique_count }}
+                                                    {{ item.na_percentage > 0 ? "NA" : "" }}
+                                                </el-col>
+                                            </el-row>
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                            </el-collapse-item>
+
+                            <el-collapse-item title="Preprocessing & Split" name="preprocessingOptions">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title')">
+                                    <el-select style="width: 100%" v-model="selectedPreProcess" clearable collapse-tags :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')" multiple>
+                                        <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
+                                            <div class="preprocess-option-row">
+                                                <span class="preprocess-option-key">{{ item.value }}</span>
+                                                <span class="preprocess-option-label">
+                                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
+                                                </span>
                                             </div>
-                                            <span class="el-icon-info"></span>
-                                        </el-tooltip>
-                                    </span>
-                                </el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="Color">
-                            <el-select v-model="settingsForm.colorPalette" size="medium" placeholder="Select" style="float: right">
-                                <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                    <span style="float: left">{{ item.value }}</span>
-                                    <span style="float: right; color: #8492a6; font-size: 13px">
-                                        <el-tooltip placement="top">
-                                            <div slot="content" style="text-align: center">
-                                                <img :src="'static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
-                                                <br />
-                                                <span style="max-width: 125px; width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
-                                            </div>
-                                            <span class="el-icon-info"></span>
-                                        </el-tooltip>
-                                    </span>
-                                </el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="Font size">
-                            <el-input-number style="float: right" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
-                        </el-form-item>
-                        <el-form-item label="Ratio">
-                            <el-input-number style="float: right" size="medium" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
-                        </el-form-item>
-                        <el-row>
-                            <el-col :span="12" v-if="plot_data.saveObjectHash !== false">
-                                <el-form-item>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
-                                        </div>
-                                        <el-button style="float: left" type="danger" size="large" round @click="downloadRawData">
-                                            {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                            <i class="el-icon-download el-icon-right"></i>
-                                        </el-button>
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                                <el-form-item label="Remove NA">
+                                    <el-switch v-model="settingsForm.removeNA"></el-switch>
+                                    <el-tooltip placement="top" style="padding-left: 8px">
+                                        <div slot="content">Should we drop rows with NA values in dataset before any calculation?</div>
+                                        <i class="el-icon-question"></i>
                                     </el-tooltip>
                                 </el-form-item>
-                            </el-col>
-                            <el-col :span="plot_data.saveObjectHash !== false ? 12 : 24">
-                                <el-form-item>
-                                    <el-button type="primary" size="large" round @click="redrawImage" style="float: right">
-                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                                    </el-button>
+                                <el-form-item label="Partition split (%)">
+                                    <el-slider v-model="settingsForm.selectedPartitionSplit" :step="5" :min="50" :max="100" show-input :format-tooltip="formatPartitionSplitTooltip" show-stops></el-slider>
                                 </el-form-item>
-                            </el-col>
-                        </el-row>
+                            </el-collapse-item>
+
+                            <el-collapse-item title="Theme Settings" name="themeSettings">
+                                <el-row class="settings-mini-grid">
+                                    <el-col :span="12">
+                                        <el-form-item label="Theme">
+                                            <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                                                <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
+                                                    <span style="float: left">{{ item.name }}</span>
+                                                    <span style="float: right; color: #8492a6; font-size: 13px">
+                                                        <el-tooltip placement="top">
+                                                            <div slot="content" style="text-align: center">
+                                                                <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
+                                                                <br />
+                                                                <span style="max-width: 150px; display: block">{{ item.description }}</span>
+                                                            </div>
+                                                            <span class="el-icon-info"></span>
+                                                        </el-tooltip>
+                                                    </span>
+                                                </el-option>
+                                            </el-select>
+                                        </el-form-item>
+                                    </el-col>
+                                    <el-col :span="12">
+                                        <el-form-item label="Color">
+                                            <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                                                <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
+                                                    <span style="float: left">{{ item.value }}</span>
+                                                    <span style="float: right; color: #8492a6; font-size: 13px">
+                                                        <el-tooltip placement="top">
+                                                            <div slot="content" style="text-align: center">
+                                                                <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
+                                                                <br />
+                                                                <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                            </div>
+                                                            <span class="el-icon-info"></span>
+                                                        </el-tooltip>
+                                                    </span>
+                                                </el-option>
+                                            </el-select>
+                                        </el-form-item>
+                                    </el-col>
+                                    <el-col :span="12">
+                                        <el-form-item label="Font size">
+                                            <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
+                                        </el-form-item>
+                                    </el-col>
+                                    <el-col :span="12">
+                                        <el-form-item label="Ratio">
+                                            <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
+                                        </el-form-item>
+                                    </el-col>
+                                </el-row>
+                            </el-collapse-item>
+                        </el-collapse>
+                        <div class="pandora-action-buttons">
+                            <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                                <div slot="content">
+                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                                </div>
+                                <el-button type="danger" size="small" round @click="downloadRawData">
+                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                    <i class="el-icon-download el-icon-right"></i>
+                                </el-button>
+                            </el-tooltip>
+                            <el-button type="primary" size="small" round @click="redrawImage">
+                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                            </el-button>
+                        </div>
                     </el-form>
                 </el-row>
             </el-col>
-            <el-col :span="19" :offset="1" class="correlation-svg-container" style="text-align: center">
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container" style="text-align: center">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
                     <el-tab-pane label="UMAP Analysis" name="umap_plot" :disabled="isTabDisabled('umap_plot')">
-                        <el-tabs :value="plot_data.umap_plot.length > 0 ? 'tab_umap_grouped_0' : null" :tab-position="'right'" type="card" class="tab-container-third-vertical">
+                        <el-tabs v-if="Array.isArray(plot_data.umap_plot) && plot_data.umap_plot.length > 0" :value="'tab_umap_grouped_0'" :tab-position="responsiveTabPosition('right')" type="card" class="tab-container-third-vertical">
                             
                             <el-tab-pane v-for="(plotData, plotIndex) in plot_data.umap_plot" :key="'tab_umap_grouped_' + plotIndex" :label="plotData.name" :name="'tab_umap_grouped_' + plotIndex">
-                                <el-row>
-                                    <el-col :span="24">
+                                <el-row :gutter="12">
+                                    <el-col :span="24" style="margin-bottom: 12px;">
                                         <span class="tab_intro_text" v-if="plotData.name === 'Main Plot'">
                                             UMAP Display of Supervised Learning embedding, where numeric values are leveraged so that similar points are closer together.
                                         </span>
@@ -226,32 +198,35 @@
                                         </span>
                                     </el-col>
 
-                                    <el-col :span="typeof plotData.train !== 'undefined' && typeof plotData.train.png !== 'undefined' ? 12 : 24" v-if="plotData.train" class="umap_training">
-                                        Training
-                                        <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                            <div slot="content">
-                                                <el-button type="success" round @click="downloadPlotImage('umap_plot', plotIndex)">
-                                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                </el-button>
-                                            </div>
-                                            <img id="analysis_images_pca" class="animated fadeIn analysis_images" :src="'data:image/png;base64,' + plotData.train.png" fit="scale-down" />
-                                        </el-tooltip>
+                                    <el-col :xs="24" :lg="hasTestPlot(plotData) ? 12 : 24" v-if="plotData.train && plotData.train.png" class="umap_training">
+                                        <div class="umap-split-label">Training</div>
+                                        <div class="plot-action-bar">
+                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('umap_plot', plotIndex, 'train')">
+                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                            </el-button>
+                                        </div>
+                                        <div class="plot-image-wrapper">
+                                            <img class="animated fadeIn analysis_images analysis_images_umap" :src="'data:image/png;base64,' + plotData.train.png" />
+                                        </div>
                                     </el-col>
 
-                                    <el-col :span="typeof plotData.test !== 'undefined' && typeof plotData.test.png !== 'undefined' ? 12 : 24" v-if="typeof plotData.test !== 'undefined' && typeof plotData.test.png !== 'undefined'" class="umap_testing">
-                                        Testing
-                                        <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                            <div slot="content">
-                                                <el-button type="success" round @click="downloadPlotImage('umap_plot', plotIndex)">
-                                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                                </el-button>
-                                            </div>
-                                            <img id="analysis_images_pca" class="animated fadeIn analysis_images" :src="'data:image/png;base64,' + plotData.test.png" fit="scale-down" />
-                                        </el-tooltip>
+                                    <el-col :xs="24" :lg="12" v-if="hasTestPlot(plotData)" class="umap_testing">
+                                        <div class="umap-split-label">Testing</div>
+                                        <div class="plot-action-bar">
+                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('umap_plot', plotIndex, 'test')">
+                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
+                                            </el-button>
+                                        </div>
+                                        <div class="plot-image-wrapper">
+                                            <img class="animated fadeIn analysis_images analysis_images_umap" :src="'data:image/png;base64,' + plotData.test.png" />
+                                        </div>
                                     </el-col>
                                 </el-row>
                             </el-tab-pane>
                         </el-tabs>
+                        <div v-else class="plot-placeholder">
+                            <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
+                        </div>
                     </el-tab-pane>
                     <el-tab-pane label="SVM" name="umap_svm" :disabled="true">
                         <el-row>
@@ -271,9 +246,11 @@ import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
 
 import waves from "@/directive/waves";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "umapTab",
+    mixins: [responsiveMixin],
     directives: {
         waves,
     },
@@ -334,6 +311,7 @@ export default {
                 theme: plotThemes,
                 colorPalette: plotColorPalettes,
             },
+            activeSections: [],
 
             settingsForm: {
                 selectedColumns: [],
@@ -407,15 +385,18 @@ export default {
         this.isTabEnabled();
     },
     methods: {
+        hasTestPlot(plotData) {
+            return Boolean(plotData && plotData.test && plotData.test.png);
+        },
         formatPartitionSplitTooltip(val) {
             const training = Math.round(val);
             const testing = Math.round(100 - training);
             const message =
-                this.$t("views.apps.pandora.analysis.components.FileDetails.other.training") +
+                this.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.training") +
                 ": " +
                 training +
                 "% - " +
-                this.$t("views.apps.pandora.analysis.components.FileDetails.other.testing") +
+                this.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.testing") +
                 ": " +
                 testing +
                 "%";
@@ -538,7 +519,7 @@ export default {
                 if (item && item.na_percentage > 0) {
                     this.settingsForm.anyNAValues = true;
                 }
-                if (item.unique_count <= 2) {
+                if (item && item.unique_count <= 2) {
                     this.settingsForm.categoricalVariables = true;
                 }
             });
@@ -565,15 +546,22 @@ export default {
                     for (let respIndex in respData) {
                         if (typeof this.plot_data[respIndex] !== "undefined") {
                             let respItem = respData[respIndex];
-                            if (typeof respItem === "object" && Object.keys(respItem).length === 0) {
-                                this.plot_data[respIndex] = false;
+                            if (respItem === null || typeof respItem === "undefined") {
+                                this.plot_data[respIndex] = respIndex === "umap_plot" ? [] : false;
+                            } else if (typeof respItem === "object" && Object.keys(respItem).length === 0) {
+                                this.plot_data[respIndex] = respIndex === "umap_plot" ? [] : false;
                             } else if (typeof respItem === "object") {
+                                if (!Array.isArray(this.plot_data[respIndex])) {
+                                    this.plot_data[respIndex] = [];
+                                }
                                 for (let respItemIndex in respItem) {
                                     let respItemSub = respItem[respItemIndex];
                                     this.plot_data[respIndex].push(respItemSub);
                                 }
-                            } else {
+                            } else if (typeof respItem === "string") {
                                 this.plot_data[respIndex] = encodeURIComponent(respItem);
+                            } else {
+                                this.plot_data[respIndex] = respItem;
                             }
                         }
                     }
@@ -587,9 +575,9 @@ export default {
                     console.log(error);
                     this.loadingPlot = false;
 
-                    // Loop this.plot_data and set all keys to false
+                    // Loop this.plot_data and reset array vs scalar keys cleanly
                     for (let plotIndex in this.plot_data) {
-                        this.plot_data[plotIndex] = false;
+                        this.plot_data[plotIndex] = plotIndex === "umap_plot" ? [] : false;
                     }
                 });
         },
@@ -617,24 +605,38 @@ export default {
             });
         },
         querySearch(query) {
+            if (!query || query.trim() === "") {
+                this.selectedFileDetailsDisplay = this.selectedFileDetails.columns || [];
+                return;
+            }
+            if (!this.fuseIndex) {
+                return;
+            }
             const items_found = this.fuseIndex.search(query);
             this.selectedFileDetailsDisplay = items_found.map((x) => x.item);
         },
-        downloadPlotImage(imageType, itemIndex = null) {
-            if (typeof this.plot_data[imageType] === "undefined") {
+        downloadPlotImage(imageType, itemIndex = null, split = null) {
+            const plotEntry = this.plot_data[imageType];
+            if (typeof plotEntry === "undefined" || plotEntry === false || plotEntry === null) {
                 return;
             }
             let svgString = "";
             let downloadName = this.$options.name + "_" + imageType;
             if (itemIndex !== null) {
-                if (typeof this.plot_data[imageType][itemIndex] !== "undefined") {
-                    svgString = this.plot_data[imageType][itemIndex].svg;
-                    downloadName = downloadName + "_" + itemIndex;
+                const item = plotEntry[itemIndex];
+                if (typeof item !== "undefined" && item !== null) {
+                    if (split && item[split] && item[split].svg) {
+                        svgString = item[split].svg;
+                        downloadName = downloadName + "_" + itemIndex + "_" + split;
+                    } else if (item.svg) {
+                        svgString = item.svg;
+                        downloadName = downloadName + "_" + itemIndex;
+                    }
                 }
-            } else {
-                svgString = this.plot_data[imageType];
+            } else if (typeof plotEntry === "string") {
+                svgString = plotEntry;
             }
-            if (svgString === "") {
+            if (!svgString) {
                 return;
             }
 
@@ -653,11 +655,13 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
         },
         resetVariables() {
             this.fuseIndex = null;
+            this.selectedFileDetailsDisplay = [];
             this.plot_data = {
-                umap_plot: false,
+                umap_plot: [],
 
                 saveObjectHash: false,
             };
@@ -665,20 +669,22 @@ export default {
     },
 
     watch: {
-        selectedFileDetails: function(newVal, oldVal) {
-            console.log("File selected change detected " + this.$options.name);
-            if (newVal.columns.length >= 1) {
-                this.tabEnabled = true;
-            } else {
-                this.tabEnabled = false;
-            }
-            this.resetVariables();
+        selectedFileDetails: {
+            handler(newVal) {
+                console.log("File selected change detected " + this.$options.name);
+                if (newVal && newVal.columns && newVal.columns.length >= 1) {
+                    this.tabEnabled = true;
+                } else {
+                    this.tabEnabled = false;
+                }
+                this.resetVariables();
 
-            if (this.tabEnabled === true) {
-                this.initFuse(newVal.columns);
-            }
+                if (this.tabEnabled === true) {
+                    this.initFuse(newVal.columns);
+                }
+            },
+            deep: true,
         },
-        deep: true,
     },
 };
 
@@ -688,17 +694,66 @@ export default {
     margin-top: 10px;
 
     .box-column-item-text {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
         font-size: 14px;
         padding-top: 5px;
 
         .box-column-item-details {
-            float: right;
+            float: none;
+            margin-left: auto;
+            font-weight: 600;
         }
     }
 }
 
-.analysis_images {
-    max-width: 100%;
+.umap-split-label {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 6px;
+    color: #303133;
 }
 
+.umap_training,
+.umap_testing {
+    margin-bottom: 16px;
+}
+
+.analysis_images {
+    max-width: 85%;
+    width: auto;
+    height: auto;
+}
+
+.preprocess-option-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+
+    .preprocess-option-key {
+        color: #8492a6;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .preprocess-option-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: right;
+    }
+}
+
+@media only screen and (max-width: 1023px) {
+    .analysis_images {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+    }
+}
 </style>

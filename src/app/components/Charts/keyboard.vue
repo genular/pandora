@@ -2,7 +2,8 @@
     <div :class="className" :id="id" :style="{height:height,width:width}"></div>
 </template>
 <script>
-import echarts from 'echarts'
+import * as echarts from 'echarts'
+import { debounce } from '@/utils/helpers'
 
 export default {
     props: {
@@ -23,24 +24,60 @@ export default {
             default: '200px'
         }
     },
-    data() {
-        return {
-            chart: null
+    watch: {
+        width() {
+            this.$nextTick(() => {
+                if (this.chart) {
+                    this.chart.resize()
+                }
+            })
+        },
+        height() {
+            this.$nextTick(() => {
+                if (this.chart) {
+                    this.chart.resize()
+                }
+            })
         }
+    },
+    created() {
+        this.chart = null
+        this.__resizeHandler = null
+        this.__resizeObserver = null
     },
     mounted() {
         this.initChart()
+        this.__resizeHandler = debounce(() => {
+            if (this.chart) {
+                this.chart.resize()
+            }
+        }, 100)
+        window.addEventListener('resize', this.__resizeHandler)
+        if (typeof ResizeObserver !== 'undefined' && this.$el) {
+            this.__resizeObserver = new ResizeObserver(this.__resizeHandler)
+            this.__resizeObserver.observe(this.$el)
+        }
     },
     beforeDestroy() {
-        if (!this.chart) {
-            return
+        if (this.__resizeHandler) {
+            window.removeEventListener('resize', this.__resizeHandler)
+            this.__resizeHandler = null
         }
-        this.chart.dispose()
-        this.chart = null
+        if (this.__resizeObserver) {
+            this.__resizeObserver.disconnect()
+            this.__resizeObserver = null
+        }
+        if (this.chart) {
+            this.chart.dispose()
+            this.chart = null
+        }
     },
     methods: {
         initChart() {
-            this.chart = echarts.init(document.getElementById(this.id))
+            if (!this.$el) {
+                return
+            }
+            this.chart = echarts.init(this.$el)
 
             const xAxisData = []
             const data = []

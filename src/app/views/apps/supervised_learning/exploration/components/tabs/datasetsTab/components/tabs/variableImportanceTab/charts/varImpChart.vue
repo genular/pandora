@@ -50,7 +50,7 @@
                     </el-form-item>
                 </el-form>
             </el-col>
-            <el-col :span="24" style="text-align: right;">
+            <el-col :span="24" class="plot-action-bar">
                 <el-button size="mini" type="danger" :loading="loadingPlot" round @click="redrawImage">Redraw Plot</el-button>
                 <el-button size="mini" type="success" icon="el-icon-download" :disabled="renderedImage === false || loadingPlot" @click="downloadPlotImage"></el-button>
             </el-col>
@@ -58,8 +58,8 @@
         <el-row justify="center">
             <el-col :span="24" v-loading="loadingPlot" element-loading-text="Processing..." style="text-align: center;">
                 <!-- SVG Plot placeholder -->
-                <div v-if="renderedImage !== false" style="text-align: center;">
-                    <img id="var_imp_chart" class="animated fadeIn" :src="renderedImageDisplay" fit="scale-down">
+                <div v-if="renderedImage !== false" class="plot-image-wrapper">
+                    <img id="var_imp_chart" class="animated fadeIn" :src="renderedImageDisplay">
                 </div>
                 <div v-else class="plot-placeholder">
                     <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -71,6 +71,7 @@
 
 <script>
 import { fetchGraphVariableImportance } from "@/api/plots";
+import responsiveMixin from "@/utils/responsiveMixin";
 import { md5String } from "@/utils";
 
 import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
@@ -80,6 +81,7 @@ import plotThemes from "@/assets/plots/themes.json";
 
 export default {
     name: "varImpChart",
+    mixins: [responsiveMixin],
     props: {
         selectedVariableImp: {
             type: Array,
@@ -153,6 +155,7 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
         },
         handleFetchGraphVariableImportance() {
             this.loadingPlot = true;
@@ -191,10 +194,9 @@ export default {
 }
 #var_imp_chart {
     max-width: 100%;
-    margin: 0 auto;
-    margin-top: 10px;
+    height: auto;
+    margin: 10px auto 0;
     display: block;
     image-rendering: pixelated;
-    float: right;
 }
 </style>

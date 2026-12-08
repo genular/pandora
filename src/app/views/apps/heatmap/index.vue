@@ -1,6 +1,6 @@
 <template>
     <div class="app-container">
-         <el-button type="primary"round>startTSNE</el-button>
+         <el-button type="primary" round>startTSNE</el-button>
     </div>
 </template>
 <script>

@@ -57,10 +57,13 @@ export default {
         console.log("pie created: " + this.className);
     },
     beforeDestroy() {
+        if (this.__resizeHanlder) {
+            window.removeEventListener("resize", this.__resizeHanlder);
+            this.__resizeHanlder = null;
+        }
         if (!this.chart) {
             return;
         }
-        window.removeEventListener("resize", this.__resizeHanlder);
         this.chart.dispose();
         this.chart = null;
     },

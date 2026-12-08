@@ -1,20 +1,20 @@
 <template>
     <div class="app-container settings-container" v-loading="requestLoading" :element-loading-text="$t('globals.page_loading')">
-        <el-row :gutter="20">
+        <el-row :gutter="20" class="settings-row">
             <!-- AVATAR -->
-            <el-col :span="4">
-                <el-card>
-                    <img :src="user_settings_server_address_backend + '/backend/user/avatar?id=' + user_id + '&size=256'" class="image" style="max-width: 100%; max-height: 100%" />
+            <el-col :xs="24" :sm="24" :md="6" :lg="4" class="settings-col">
+                <el-card class="avatar-card">
+                    <img :src="user_settings_server_address_backend + '/backend/user/avatar?id=' + user_id + '&size=256'" class="avatar-image" alt="User avatar" />
                 </el-card>
             </el-col>
             <!-- ACTION BOXES -->
-            <el-col :span="10">
+            <el-col :xs="24" :sm="24" :md="18" :lg="10" class="settings-col">
                 <el-card class="box-card">
                     <div slot="header" class="clearfix">
                         <span>{{ $t("views.settings.account_information.title") }} & {{ $t("views.settings.profile_information.title") }}</span>
                     </div>
                     <div>
-                        <el-form size="large" ref="settingsForm" v-model="settingsForm" label-width="120px">
+                        <el-form size="large" ref="settingsForm" :model="settingsForm" :label-position="isMobile ? 'top' : 'right'" :label-width="isMobile ? 'auto' : '155px'">
                             <!-- Account Information Section -->
                             <div>
                                 <el-form-item :label="$t('views.settings.account_information.username')">
@@ -42,13 +42,13 @@
                                     <el-input name="llm_api_endpoint" type="text" prop="llm_api_endpoint" v-model="settingsForm.llm_api_endpoint"></el-input>
                                 </el-form-item>
                                 <el-form-item :label="$t('views.settings.profile_information.registration_key.title')">
-                                    <el-input :maxlength='32' name="registration_key" type="text" prop="registration_key" v-model="settingsForm.registration_key"></el-input>
+                                    <el-input :maxlength="32" name="registration_key" type="text" prop="registration_key" v-model="settingsForm.registration_key"></el-input>
                                 </el-form-item>
                             </div>
                         </el-form>
                         <!-- Action Buttons -->
-                        <div style="text-align: right; margin-top: 15px">
-                            <el-button size="large" type="primary" :disabled="this.$config.name == 'production' && this.$config.isDemoServer == true" @click="updateProfile">
+                        <div class="settings-card-actions">
+                            <el-button size="large" type="primary" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="updateProfile">
                                 {{ $t("views.settings.profile_information.save_button") }}
                             </el-button>
                         </div>
@@ -56,43 +56,37 @@
                 </el-card>
             </el-col>
             <!-- ACTION BOXES -->
-            <el-col :span="10">
-                <el-card class="box-card" style="margin-top: 15px">
+            <el-col :xs="24" :sm="24" :md="24" :lg="10" class="settings-col">
+                <el-card class="box-card">
                     <div slot="header" class="clearfix"><span>System debugging</span></div>
-                    <el-row type="flex" class="row-bg" justify="space-between">
-                        <el-col :span="6" style="text-align: left">
-                            <el-button size="large" type="primary" :disabled="this.$config.isDemoServer == true" @click="systemUpdate">Update</el-button>
-                        </el-col>
-                        <el-col :span="18" style="text-align: right">
-                            <el-button size="large" type="primary" :disabled="this.$config.isDemoServer == true" @click="generateSystemLogFile">System log file</el-button>
-                            <el-button size="large" type="primary" :disabled="this.$config.isDemoServer == true" @click="generateBrowserLogFile">Browser log file</el-button>
-                        </el-col>
-                    </el-row>
+                    <div class="debug-actions">
+                        <el-button size="medium" type="primary" :disabled="$config.isDemoServer == true" @click="triggerSystemUpdate">Update</el-button>
+                        <div class="debug-log-buttons">
+                            <el-button size="medium" type="primary" :disabled="$config.isDemoServer == true" @click="generateSystemLogFile">System log file</el-button>
+                            <el-button size="medium" type="primary" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">Browser log file</el-button>
+                        </div>
+                    </div>
                 </el-card>
                 <el-card class="box-card" style="margin-top: 15px">
                     <div slot="header" class="clearfix">
                         <span>{{ $t("views.settings.danger_area.title") }}</span>
                     </div>
-                    <div style="text-align: right">
-                        <el-button size="large" type="primary" :disabled="this.$config.name == 'production' && this.$config.isDemoServer == true" @click="deleteAccount">
+                    <div class="settings-card-actions">
+                        <el-button size="medium" type="danger" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="deleteAccount">
                             {{ $t("views.settings.danger_area.delete_button") }}
                         </el-button>
                     </div>
                 </el-card>
             </el-col>
         </el-row>
-        <el-row style="position: fixed; bottom: 15px; right: 15px">
-            <el-col :span="24">
-                <div style="color: #781717; font-size: 13px; text-align: right">
-                    Version information:
-                    <br />
-                    PANDORA {{ packageVersion }} ({{ packageEnviroment }})
-                    <br />
-                    Developed by the
-                    <a href="https://atomic-lab.org" target="_blank">aTomic Lab</a>.
-                </div>
-            </el-col>
-        </el-row>
+        <div class="settings-version-footer">
+            Version information:
+            <br />
+            PANDORA {{ packageVersion }} ({{ packageEnviroment }})
+            <br />
+            Developed by the
+            <a href="https://atomic-lab.org" target="_blank">aTomic Lab</a>.
+        </div>
     </div>
 </template>
 <script>
@@ -105,9 +99,11 @@ import {
     updateUserProfile
 } from "@/api/backend";
 import { downloadItemsTemplate } from "@/utils/templates.js";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "UserSettings",
+    mixins: [responsiveMixin],
     props: {
         startIndex: {
             default: 0,
@@ -256,7 +252,7 @@ export default {
                 } else {
                     this.$message({
                         type: "info",
-                        message: "not empty",
+                        message: "Browser log is empty",
                     });
                 }
             } else {
@@ -266,7 +262,7 @@ export default {
                 });
             }
         },
-        systemUpdate() {
+        triggerSystemUpdate() {
             this.$confirm(
                     "This operation can permanently destroy all your data and settings. The process may take a few minutes.",
                     "Update PANDORA to the latest version?", {
@@ -314,7 +310,92 @@ export default {
 };
 
 </script>
-<style rel="stylesheet/scss" lang="scss">
-.settings-settings {}
+<style rel="stylesheet/scss" lang="scss" scoped>
+.settings-container {
+    .settings-col {
+        margin-bottom: 16px;
+    }
 
+    .avatar-card {
+        text-align: center;
+    }
+
+    .avatar-image {
+        display: block;
+        margin: 0 auto;
+        width: 100%;
+        max-width: 180px;
+        height: auto;
+        border-radius: 4px;
+    }
+
+    .settings-card-actions {
+        text-align: right;
+        margin-top: 15px;
+    }
+
+    .debug-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+
+        .debug-log-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .el-button {
+            margin-left: 0 !important;
+        }
+    }
+
+    .settings-version-footer {
+        position: fixed;
+        bottom: calc(15px + env(safe-area-inset-bottom));
+        right: 15px;
+        color: #781717;
+        font-size: 13px;
+        text-align: right;
+        line-height: 1.45;
+    }
+}
+
+@media (max-width: 1023px) {
+    .settings-container {
+        .settings-version-footer {
+            position: static;
+            margin-top: 12px;
+            padding: 8px 4px;
+            text-align: center;
+        }
+    }
+}
+
+@media (max-width: 767px) {
+    .settings-container {
+        .avatar-image {
+            max-width: 120px;
+        }
+
+        .settings-card-actions .el-button {
+            width: 100%;
+        }
+
+        .debug-actions {
+            flex-direction: column;
+            align-items: stretch;
+
+            .debug-log-buttons {
+                flex-direction: column;
+            }
+
+            .el-button {
+                width: 100%;
+            }
+        }
+    }
+}
 </style>

@@ -16,17 +16,19 @@
                 </el-checkbox-group>
             </el-col>
         </el-row>
-        <el-row>
-            <el-col :span="11">
+        <el-row :gutter="16" class="package-columns-row">
+            <el-col :xs="24" :sm="24" :md="12" class="package-column">
                 <el-card class="box-card">
-                    <div slot="header">
-                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.title") }}
-                        <span class="track-count">{{ enabledPackagesTotal - enabledPackagesSelected }}/{{ allPackagesTotal }}</span>
+                    <div slot="header" class="card-header-flex">
+                        <span class="header-title-wrap">
+                            {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.title") }}
+                            <span class="track-count">{{ enabledPackagesTotal - enabledPackagesSelected }}/{{ allPackagesTotal }}</span>
+                        </span>
                         <el-switch v-model="filter.allPackages"></el-switch>
                     </div>
                     <div class="box-item">
-                        <el-row>
-                            <el-col :span="16">
+                        <el-row :gutter="10" class="search-filter-row">
+                            <el-col :xs="24" :sm="14" class="search-filter-col">
                                 <div class="search-packages">
                                     <el-select
                                         class="flud-selects"
@@ -49,14 +51,13 @@
                                     </el-select>
                                 </div>
                             </el-col>
-                            <el-col :span="8">
+                            <el-col :xs="24" :sm="10" class="search-filter-col">
                                 <el-select
                                     class="flud-selects"
                                     v-model="filter.packagesFeatures"
                                     clearable
                                     multiple
                                     placeholder="Filter by model features"
-                                    style="float: right; padding-left: 20px"
                                 >
                                     <el-option v-for="item in packagesFeatures" :key="item" :label="item" :value="item"></el-option>
                                 </el-select>
@@ -81,8 +82,19 @@
                                 >
                                     <template slot="title">
                                         <span :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'" aria-hidden="true"></span>
-                                        <span class="item-title">{{ item.label }}</span>
+                                        <span class="item-title" :title="item.label">{{ item.label }}</span>
                                         <span class="item-library">{{ item.internal_id }}</span>
+                                        <el-button
+                                            class="item-action-btn"
+                                            type="success"
+                                            icon="el-icon-plus"
+                                            size="mini"
+                                            circle
+                                            plain
+                                            :disabled="item.disabled"
+                                            :title="'Add ' + item.label"
+                                            @click.stop="selectPackage(item)"
+                                        ></el-button>
                                     </template>
                                     <div class="draggable-item-content-wrap">
                                         <ul class="general_info">
@@ -98,8 +110,8 @@
                                                 </span>
                                                 <el-tooltip placement="top">
                                                     <div slot="content">
-                                                        <span v-for="(key, value) in item.citations" :key="key" class="item">
-                                                            <span>{{ value }} - {{ key }}</span>
+                                                        <span v-for="(value, key) in item.citations" :key="key" class="item">
+                                                            <span>{{ key }} - {{ value }}</span>
                                                             <br />
                                                             <br />
                                                         </span>
@@ -133,12 +145,14 @@
                     </div>
                 </el-card>
             </el-col>
-            <el-col :span="11" :push="2">
+            <el-col :xs="24" :sm="24" :md="12" class="package-column">
                 <el-card class="box-card">
-                    <div slot="header">
-                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.title") }}
-                        <span class="track-count">{{ selectedPackages.length }}</span>
-                        <span style="float: right">
+                    <div slot="header" class="card-header-flex">
+                        <span class="header-title-wrap">
+                            {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.title") }}
+                            <span class="track-count">{{ selectedPackages.length }}</span>
+                        </span>
+                        <span class="timeout-control">
                             Timeout:
                             <el-input-number size="mini" v-model="modelProcessingTimeLimit" :step="1" :min="1" :max="1000" :precision="0"></el-input-number>
                             <el-tooltip placement="top" style="padding-left: 5px">
@@ -148,23 +162,25 @@
                         </span>
                     </div>
                     <div class="box-item">
-                        <div style="float: left; height: 36px; line-height: 36px">
-                            <el-tooltip placement="top">
-                                <div slot="content">
-                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.description") }}
-                                </div>
-                                <span class="field-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.title") }}</span>
-                            </el-tooltip>
-                            <el-switch v-model="filterExtraction"></el-switch>
-                        </div>
-                        <div style="float: right; height: 36px; line-height: 36px">
-                            <el-tooltip placement="top">
-                                <div slot="content">
-                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.description") }}
-                                </div>
-                                <span class="field-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.title") }}</span>
-                            </el-tooltip>
-                            <el-switch v-model="backwardSelection"></el-switch>
+                        <div class="selected-switches-row">
+                            <div class="switch-item">
+                                <el-tooltip placement="top">
+                                    <div slot="content">
+                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.description") }}
+                                    </div>
+                                    <span class="field-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.title") }}</span>
+                                </el-tooltip>
+                                <el-switch v-model="filterExtraction"></el-switch>
+                            </div>
+                            <div class="switch-item">
+                                <el-tooltip placement="top">
+                                    <div slot="content">
+                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.description") }}
+                                    </div>
+                                    <span class="field-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.title") }}</span>
+                                </el-tooltip>
+                                <el-switch v-model="backwardSelection"></el-switch>
+                            </div>
                         </div>
                         <div class="draggable-containers">
                             <draggable
@@ -185,8 +201,18 @@
                                 >
                                     <template slot="title">
                                         <span :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'" aria-hidden="true"></span>
-                                        <span class="item-title">{{ item.label }}</span>
+                                        <span class="item-title" :title="item.label">{{ item.label }}</span>
                                         <span class="item-library">{{ item.internal_id }}</span>
+                                        <el-button
+                                            class="item-action-btn"
+                                            type="danger"
+                                            icon="el-icon-close"
+                                            size="mini"
+                                            circle
+                                            plain
+                                            :title="'Remove ' + item.label"
+                                            @click.stop="deSelectPackage(item)"
+                                        ></el-button>
                                     </template>
                                     <div class="draggable-item-content-wrap">
                                         <ul class="general_info">
@@ -202,8 +228,8 @@
                                                 </span>
                                                 <el-tooltip placement="top">
                                                     <div slot="content">
-                                                        <span v-for="(key, value) in item.citations" :key="key" class="item">
-                                                            <span>{{ value }} - {{ key }}</span>
+                                                        <span v-for="(value, key) in item.citations" :key="key" class="item">
+                                                            <span>{{ key }} - {{ value }}</span>
                                                             <br />
                                                             <br />
                                                         </span>
@@ -242,10 +268,12 @@
 </template>
 <script>
 import draggable from "vuedraggable";
+import responsiveMixin from "@/utils/responsiveMixin";
 import { findObjectIndexByKey, removeDuplicateObjectsByKey, orderBy, debounce } from "@/utils/helpers";
 
 export default {
     name: "PackageSelection",
+    mixins: [responsiveMixin],
     components: {
         draggable,
     },
@@ -371,7 +399,7 @@ export default {
             const result = [];
             const map = new Map();
             for (const item of this.avaliablePackages) {
-                if (item.tags === null || item.disabled === true) {
+                if (!Array.isArray(item.tags) || item.disabled === true) {
                     continue;
                 }
                 for (const tag of item.tags) {
@@ -397,14 +425,14 @@ export default {
         },
         handleAvaliableChange(activeTabs) {
             console.log("===== handleAvaliableChange =====");
-            if (activeTabs.length > 0) {
+            if (activeTabs.length > 0 && this.avaliablePackages[activeTabs[0]]) {
                 console.log(activeTabs);
                 console.log(this.avaliablePackages[activeTabs[0]].label);
             }
         },
         handleSelectedChange(activeTabs) {
             console.log("===== handleSelectedChange =====");
-            if (activeTabs.length > 0) {
+            if (activeTabs.length > 0 && this.selectedPackages[activeTabs[0]]) {
                 console.log(this.selectedPackages[activeTabs[0]].label);
             }
         },
@@ -437,11 +465,15 @@ export default {
         },
         // Select a package on user click
         selectPackage(item, selectedNotify = true) {
-            if (typeof item === "object") {
+            if (item !== null && typeof item === "object") {
+                if (item.disabled === true) {
+                    return;
+                }
                 this.packagesSearch.input = "";
 
                 const itemIndexAvaliable = findObjectIndexByKey(this.avaliablePackages, "id", item.id);
                 const itemIndexSearch = findObjectIndexByKey(this.packagesSearch.results, "id", item.id);
+                const itemIndexSelected = findObjectIndexByKey(this.selectedPackages, "id", item.id);
 
                 if (itemIndexSearch > -1) {
                     this.packagesSearch.results.splice(itemIndexSearch, 1);
@@ -451,7 +483,9 @@ export default {
                     this.avaliablePackages.splice(itemIndexAvaliable, 1);
                 }
 
-                this.selectedPackages.unshift(item);
+                if (itemIndexSelected === -1) {
+                    this.selectedPackages.unshift(item);
+                }
                 if (selectedNotify === true) {
                     this.$message({
                         message: item.label + " selected!",
@@ -464,17 +498,22 @@ export default {
         deSelectPackage(item, selectedNotify = true) {
             console.log("==> deSelectPackage");
 
-            if (typeof item === "object") {
+            if (item !== null && typeof item === "object") {
                 //this.packagesSearch.input = "";
 
                 const itemSelected = findObjectIndexByKey(this.selectedPackages, "id", item.id);
+                const itemIndexAvaliable = findObjectIndexByKey(this.avaliablePackages, "id", item.id);
 
                 if (itemSelected > -1) {
                     this.selectedPackages.splice(itemSelected, 1);
                 }
 
-                this.packagesSearch.results.unshift(item);
-                this.avaliablePackages.unshift(item);
+                if (findObjectIndexByKey(this.packagesSearch.results, "id", item.id) === -1) {
+                    this.packagesSearch.results.unshift(item);
+                }
+                if (itemIndexAvaliable === -1) {
+                    this.avaliablePackages.unshift(item);
+                }
 
                 if (selectedNotify === true) {
                     this.$message({
@@ -529,14 +568,16 @@ export default {
             let selectedPackages = [];
             newVal.forEach((packageFilter) => {
                 let filteredPackages = this.avaliablePackages.filter(function (item) {
-                    return item.tags === null || item.disabled === true ? false : item.tags.includes(packageFilter);
+                    return !Array.isArray(item.tags) || item.disabled === true ? false : item.tags.includes(packageFilter);
                 });
 
-                selectedPackages = [selectedPackages, ...filteredPackages];
+                selectedPackages = [...selectedPackages, ...filteredPackages];
             });
 
+            selectedPackages = removeDuplicateObjectsByKey(selectedPackages, "id");
+
             for (let i = 0; i < selectedPackages.length; i++) {
-                if (typeof selectedPackages[i].internal_id !== "undefined") {
+                if (selectedPackages[i] && typeof selectedPackages[i].internal_id !== "undefined") {
                     this.selectPackage(selectedPackages[i], false);
                 }
             }
@@ -552,14 +593,16 @@ export default {
                 let deselectedPackages = [];
                 deselectedTags.forEach((packageFilter) => {
                     let filteredPackages = this.selectedPackages.filter(function (item) {
-                        return item.tags === null || item.disabled === true ? false : item.tags.includes(packageFilter);
+                        return !Array.isArray(item.tags) || item.disabled === true ? false : item.tags.includes(packageFilter);
                     });
 
-                    deselectedPackages = [selectedPackages, ...filteredPackages];
+                    deselectedPackages = [...deselectedPackages, ...filteredPackages];
                 });
 
+                deselectedPackages = removeDuplicateObjectsByKey(deselectedPackages, "id");
+
                 for (let i = 0; i < deselectedPackages.length; i++) {
-                    if (typeof deselectedPackages[i].internal_id !== "undefined") {
+                    if (deselectedPackages[i] && typeof deselectedPackages[i].internal_id !== "undefined") {
                         this.deSelectPackage(deselectedPackages[i], false);
                     }
                 }
@@ -582,13 +625,14 @@ export default {
             });
         },
         preselectPackages(preselectedPackages) {
-            if (preselectedPackages.length > 0) {
+            if (Array.isArray(preselectedPackages) && preselectedPackages.length > 0) {
                 for (let i = 0; i < preselectedPackages.length; i++) {
                     this.selectPackage(preselectedPackages[i]);
                 }
             } else {
-                for (let i = 0; i < this.selectedPackages.length; i++) {
-                    this.deSelectPackage(this.selectedPackages[i]);
+                const toDeselect = this.selectedPackages.slice();
+                for (let i = 0; i < toDeselect.length; i++) {
+                    this.deSelectPackage(toDeselect[i]);
                 }
             }
         },
@@ -610,17 +654,71 @@ export default {
 
 .pandora-package-selection {
     .checkbox-filters {
-        height: 50px;
-        line-height: 50px;
+        min-height: 40px;
+        padding: 8px 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: center;
+
+        /deep/ .el-checkbox {
+            margin-right: 0;
+        }
     }
-    .el-card__header {
+    .package-columns-row {
+        .package-column {
+            margin-bottom: 16px;
+        }
+    }
+    .card-header-flex {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+
+        .header-title-wrap {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .timeout-control {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+    }
+    /deep/ .el-card__header {
         .track-count {
             color: #97a8be;
             font-size: 13px;
-            margin-left: 15px;
+            margin-left: 8px;
         }
-        .el-switch {
-            float: right;
+    }
+    .search-filter-row {
+        .search-filter-col {
+            margin-bottom: 8px;
+        }
+        .flud-selects {
+            width: 100%;
+            overflow: hidden;
+        }
+    }
+    .selected-switches-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        min-height: 36px;
+
+        .switch-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
         }
     }
     .search-packages {
@@ -635,10 +733,8 @@ export default {
         overflow-y: auto;
         overflow-x: hidden;
         max-height: 490px;
-        margin-top: 15px;
-        float: left;
+        margin-top: 12px;
         width: 100%;
-        clear: left;
         .draggable-items {
             overflow: visible;
             box-sizing: border-box;
@@ -701,32 +797,55 @@ export default {
                     }
                 }
 
-                .el-collapse-item__header {
+                /deep/ .el-collapse-item__header {
                     overflow: hidden;
+                    display: flex;
+                    align-items: center;
+                    padding-right: 4px;
                 }
-                .tag-container .el-tag {
-                    margin-left: 10px;
-                    margin-top: 5px;
+                .tag-container {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 5px;
+                    padding-top: 4px;
+                }
+                .item-icon {
+                    flex-shrink: 0;
+                    margin-right: 6px;
                 }
                 .item-title {
-                    margin-left: 5px;
-                    text-overflow: ellipsis;
+                    flex: 1;
+                    min-width: 0;
                     overflow: hidden;
-                    width: 240px;
+                    text-overflow: ellipsis;
                     white-space: nowrap;
                 }
                 .item-library {
                     color: $ui-background;
-                    font-size: 13px;
+                    font-size: 12px;
                     text-align: right;
-                    flex-grow: 1;
-                    margin-right: 15px;
+                    flex-shrink: 0;
+                    margin: 0 8px;
+                }
+                .item-action-btn {
+                    flex-shrink: 0;
+                    margin-right: 6px;
+                    padding: 5px;
                 }
             }
         }
     }
 }
 
+@media only screen and (max-width: 767px) {
+    .pandora-package-selection {
+        .draggable-containers {
+            max-height: 360px;
+        }
+    }
+}
+</style>
+<style rel="stylesheet/scss" lang="scss">
 .packages-autocomplete {
     li {
         line-height: normal;
@@ -744,6 +863,14 @@ export default {
     }
     .el-select-dropdown__wrap {
         max-height: 471px;
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .packages-autocomplete {
+        .el-select-dropdown__wrap {
+            max-height: 55vh;
+        }
     }
 }
 </style>

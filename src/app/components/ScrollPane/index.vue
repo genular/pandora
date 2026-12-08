@@ -1,6 +1,6 @@
 <template>
-    <div class="scroll-container" ref="scrollContainer" @wheel.prevent="handleScroll">
-        <div class="scroll-wrapper" ref="scrollWrapper" :style="{ left: left + 'px' }">
+    <div class="scroll-container" ref="scrollContainer" @wheel="handleScroll">
+        <div class="scroll-wrapper" ref="scrollWrapper">
             <slot></slot>
         </div>
     </div>
@@ -11,48 +11,30 @@ const padding = 15; // tag's padding
 // Example ./src/app/views/layout/components/TagsView.vue
 export default {
     name: "scrollPane",
-    data() {
-        return {
-            left: 0
-        };
-    },
     methods: {
         handleScroll(e) {
-            const eventDelta = e.wheelDelta || -e.deltaY * 3;
             const $container = this.$refs.scrollContainer;
-            const $containerWidth = $container.offsetWidth;
-            const $wrapper = this.$refs.scrollWrapper;
-            const $wrapperWidth = $wrapper.offsetWidth;
-
-            if (eventDelta > 0) {
-                this.left = Math.min(0, this.left + eventDelta);
-            } else {
-                if ($containerWidth - padding < $wrapperWidth) {
-                    if (this.left < -($wrapperWidth - $containerWidth + padding)) {
-                        this.left = this.left;
-                    } else {
-                        this.left = Math.max(this.left + eventDelta, $containerWidth - $wrapperWidth - padding);
-                    }
-                } else {
-                    this.left = 0;
-                }
+            if (!$container || $container.scrollWidth <= $container.clientWidth) {
+                return;
+            }
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                $container.scrollLeft += e.deltaY;
             }
         },
         moveToTarget($target) {
             const $container = this.$refs.scrollContainer;
-            const $containerWidth = $container.offsetWidth;
-            const $targetLeft = $target.offsetLeft;
-            const $targetWidth = $target.offsetWidth;
+            if (!$container || !$target) {
+                return;
+            }
+            const containerWidth = $container.clientWidth;
+            const targetLeft = $target.offsetLeft;
+            const targetWidth = $target.offsetWidth;
 
-            if ($targetLeft < -this.left) {
-                // tag in the left
-                this.left = -$targetLeft + padding;
-            } else if ($targetLeft + padding > -this.left && $targetLeft + $targetWidth < -this.left + $containerWidth - padding) {
-                // tag in the current view
-                // eslint-disable-line
-            } else {
-                // tag in the right
-                this.left = -($targetLeft - ($containerWidth - $targetWidth) + padding);
+            if (targetLeft < $container.scrollLeft) {
+                $container.scrollLeft = Math.max(0, targetLeft - padding);
+            } else if (targetLeft + targetWidth > $container.scrollLeft + containerWidth) {
+                $container.scrollLeft = targetLeft - containerWidth + targetWidth + padding;
             }
         }
     }
@@ -62,10 +44,20 @@ export default {
 .scroll-container {
     white-space: nowrap;
     position: relative;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
     width: 100%;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
     .scroll-wrapper {
-        position: absolute;
+        display: inline-flex;
+        align-items: center;
+        min-height: 100%;
     }
 }
 </style>

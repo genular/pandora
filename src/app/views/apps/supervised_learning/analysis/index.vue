@@ -16,14 +16,14 @@
         >
             <span v-html="errorDialogMessage"></span>
             <span slot="footer" class="dialog-footer">
-                <div v-if="errorDialogType === 'server_error'">
+                <template v-if="errorDialogType === 'server_error'">
                     <el-button @click="cancelInitFeatures">{{ $t("views.apps.supervised_learning.analysis.index.dialog.buttons.cancel") }}</el-button>
                     <el-button type="primary" @click="reinitializeInitFeatures">{{ $t("views.apps.supervised_learning.analysis.index.dialog.buttons.try_again") }}</el-button>
-                </div>
-                <div v-else-if="errorDialogType === 'general_error'">
+                </template>
+                <template v-else-if="errorDialogType === 'general_error'">
                     <el-button @click="errorDialogVisible = false">{{ $t("views.apps.supervised_learning.analysis.index.dialog.buttons.select_another") }}</el-button>
-                </div>
-                <div v-else>undefined error</div>
+                </template>
+                <span v-else>undefined error</span>
             </span>
         </el-dialog>
     </div>
@@ -31,10 +31,10 @@
 <script>
 import { createHashFromArrayID } from "@/utils/helpers";
 import { FileDetails, PackageSelection, StartButton } from "./components";
-import { htmlentities } from "@/utils/3rdparty/htmlentities";
+import htmlentities from "@/utils/3rdparty/htmlentities";
 
 export default {
-    name: "layout",
+    name: "supervised-analysis",
     components: {
         FileDetails,
         PackageSelection,
@@ -43,6 +43,7 @@ export default {
     data() {
         return {
             loadingInstance: null,
+            loadingCount: 0,
             errorDialogVisible: false,
             errorDialogMessage: "",
             errorDialogType: "server_error",
@@ -96,20 +97,32 @@ export default {
         console.log("mounted: analysis");
         this.initFeatures();
     },
+    beforeDestroy() {
+        this.loadingCount = 0;
+        if (this.loadingInstance !== null) {
+            this.loadingInstance.close();
+            this.loadingInstance = null;
+        }
+    },
     methods: {
         loadingStart() {
-            this.loadingInstance = this.$loading({
-                lock: true,
-                text: "Loading...",
-                spinner: "el-icon-loading",
-                fullscreen: true,
-                customClass: "loading-api",
-                background: "rgba(0, 0, 0, 0.7)",
-            });
+            this.loadingCount += 1;
+            if (this.loadingInstance === null) {
+                this.loadingInstance = this.$loading({
+                    lock: true,
+                    text: "Loading...",
+                    spinner: "el-icon-loading",
+                    fullscreen: true,
+                    customClass: "loading-api",
+                    background: "rgba(0, 0, 0, 0.7)",
+                });
+            }
         },
         loadingEnd() {
-            if (this.loadingInstance !== null) {
+            this.loadingCount = Math.max(0, this.loadingCount - 1);
+            if (this.loadingCount === 0 && this.loadingInstance !== null) {
                 this.loadingInstance.close();
+                this.loadingInstance = null;
             }
         },
         cancelInitFeatures() {

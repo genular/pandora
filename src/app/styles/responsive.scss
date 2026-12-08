@@ -1,0 +1,612 @@
+/* ==========================================================================
+   Global Responsive Safety Net & Shared Utility Classes
+   LibSass (node-sass 5.0.0) & css-loader 0.28.11 compatible
+   Breakpoints aligned with Element UI 2:
+     - Phone:  <= 767px  (xs)
+     - Tablet: 768px - 1023px (sm)
+     - Laptop: 1024px - 1199px (md)
+     - Wide:   >= 1200px (lg/xl)
+   ========================================================================== */
+
+/* Keep empty table placeholder text visible inside horizontally scrollable tables */
+.el-table__empty-block {
+    width: 100% !important;
+    min-width: 100%;
+    justify-content: flex-start;
+
+    .el-table__empty-text {
+        position: sticky;
+        left: 0;
+        width: auto;
+        max-width: calc(100vw - 48px);
+        white-space: normal;
+        line-height: 1.5;
+        padding: 16px 14px;
+        margin: 0 auto;
+        box-sizing: border-box;
+    }
+}
+
+/* Prevent Element UI flex rows from forcing horizontal overflow when wrapping is requested */
+.el-row--flex.is-responsive-wrap {
+    flex-wrap: wrap;
+}
+
+/* Shared responsive split row for settings sidebar + plot canvas */
+.editing-split-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+
+    > .el-col {
+        min-width: 0;
+    }
+}
+
+/* Shared visible touch-accessible action bar above/below rendered plots */
+.plot-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 8px;
+    width: 100%;
+}
+
+.plot-image-wrapper {
+    width: 100%;
+    text-align: center;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+
+    img,
+    object {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .vh--outer {
+        max-width: 100% !important;
+        img {
+            max-width: 100% !important;
+            height: auto !important;
+        }
+    }
+}
+
+/* Make forms inside settings sidebars cleanly fill their column with slim density */
+.pandora-settings-form {
+    .el-form-item {
+        margin-bottom: 8px;
+    }
+    .el-form-item__label {
+        float: none;
+        display: block;
+        text-align: left;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #303133;
+        line-height: 1.3;
+        padding: 0 0 3px 0;
+        width: 100% !important;
+        word-break: break-word;
+    }
+    .el-form-item__content {
+        margin-left: 0 !important;
+        width: 100%;
+        line-height: 30px;
+    }
+    .el-select,
+    .el-input,
+    .el-input-number,
+    .el-cascader,
+    .el-date-editor {
+        width: 100% !important;
+        float: none !important;
+    }
+    .el-input__inner {
+        height: 32px;
+        line-height: 32px;
+        font-size: 13px;
+    }
+    .el-input__icon {
+        line-height: 32px;
+    }
+    .el-input-number {
+        line-height: 30px;
+        .el-input-number__decrease,
+        .el-input-number__increase {
+            width: 30px;
+            line-height: 30px;
+            height: 30px;
+        }
+        .el-input__inner {
+            padding-left: 34px;
+            padding-right: 34px;
+        }
+    }
+    .el-collapse {
+        border: none;
+        .el-collapse-item {
+            margin-bottom: 6px;
+            border: 1px solid #e6e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+        .el-collapse-item__header {
+            height: 36px;
+            line-height: 36px;
+            padding: 0 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #2c2e3e;
+            background-color: #f6f7fb;
+            border-bottom: none;
+            &.is-active {
+                border-bottom: 1px solid #e6e8f0;
+                background-color: #eef0f7;
+            }
+        }
+        .el-collapse-item__wrap {
+            border-bottom: none;
+        }
+        .el-collapse-item__content {
+            padding: 10px 12px 6px;
+        }
+    }
+    .el-slider {
+        .el-slider__runway {
+            margin-left: 9px;
+            margin-right: 9px;
+            width: calc(100% - 18px);
+        }
+        .el-slider__runway.show-input {
+            margin-left: 9px;
+            margin-right: 9px;
+            margin-bottom: 6px;
+            width: calc(100% - 18px);
+        }
+        .el-slider__input {
+            float: none;
+            margin-top: 4px;
+            width: 100%;
+            max-width: 140px;
+        }
+    }
+}
+
+/* Slim modern global card, container, and border-card tab proportions */
+.app-main > .app-container,
+.app-main > .dashboard-container {
+    padding: 10px 12px;
+}
+
+.el-card {
+    border-radius: 6px;
+    border-color: #e6e8f0;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+
+    .el-card__header {
+        padding: 9px 14px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: #2c2e3e;
+        background-color: #fafbfe;
+        border-bottom-color: #ebeef5;
+
+        small {
+            font-weight: 400;
+            color: #606266;
+            line-height: 1.35;
+        }
+    }
+
+    .el-card__body {
+        padding: 12px 14px;
+    }
+}
+
+.el-tabs--border-card {
+    border-radius: 6px;
+    border-color: #e2e5ef;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+
+    > .el-tabs__header {
+        background-color: #f6f7fb;
+        border-bottom-color: #e2e5ef;
+
+        .el-tabs__item {
+            height: 36px;
+            line-height: 36px;
+            font-size: 13px;
+            padding: 0 13px;
+        }
+
+        .el-tabs__nav-prev,
+        .el-tabs__nav-next {
+            line-height: 36px;
+        }
+    }
+
+    > .el-tabs__content {
+        padding: 12px;
+    }
+}
+
+/* Clean flex action buttons at bottom of settings panels */
+.pandora-action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    width: 100%;
+
+    .el-button {
+        float: none !important;
+        margin-left: 0 !important;
+        flex: 1 1 auto;
+        height: 34px;
+        padding: 7px 14px;
+        font-size: 13px;
+    }
+}
+
+/* Compact 2-column form grid helper inside slim sidebars */
+.settings-mini-grid {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: -4px;
+    margin-right: -4px;
+
+    > .el-col {
+        padding-left: 4px;
+        padding-right: 4px;
+        min-width: 0;
+    }
+}
+
+/* Shared table filter bar */
+.filter-container {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 10px;
+
+    .filter-item {
+        margin-bottom: 0 !important;
+        margin-left: 0 !important;
+    }
+}
+
+/* Smooth touch scroll & slim cell padding on Element UI tables */
+.el-table {
+    max-width: 100%;
+    font-size: 13px;
+
+    th, td {
+        padding: 7px 0;
+    }
+
+    .el-table__body-wrapper {
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+@media (max-width: 767px) {
+    .app-main > .app-container,
+    .app-main > .dashboard-container {
+        padding: 8px;
+    }
+
+    .el-card {
+        .el-card__header {
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+        .el-card__body {
+            padding: 10px 12px;
+        }
+    }
+
+    .el-tabs--border-card {
+        > .el-tabs__header {
+            .el-tabs__item {
+                height: 34px;
+                line-height: 34px;
+                font-size: 12.5px;
+                padding: 0 10px;
+            }
+            .el-tabs__nav-prev,
+            .el-tabs__nav-next {
+                line-height: 34px;
+            }
+        }
+        > .el-tabs__content {
+            padding: 8px;
+        }
+    }
+
+    .el-table {
+        font-size: 12.5px;
+        th, td {
+            padding: 5px 0;
+        }
+    }
+}
+
+/* Responsive dropdown / popover / tooltip / message bounds */
+.el-select-dropdown {
+    max-width: 94vw !important;
+}
+
+.el-popover {
+    max-width: 94vw !important;
+    box-sizing: border-box;
+}
+
+.el-tooltip__popper {
+    max-width: 90vw !important;
+    word-break: break-word;
+}
+
+/* Prevent Element UI's default word-break: break-all inside dialogs from splitting English words mid-word */
+.el-dialog__body {
+    word-break: normal;
+    overflow-wrap: break-word;
+}
+
+/* Prevent tall multi-line backend validation toasts from obscuring the viewport */
+.el-message {
+    max-width: 92vw;
+    max-height: 55vh;
+    max-height: 55dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    align-items: flex-start;
+    box-sizing: border-box;
+
+    .el-message__content {
+        word-break: break-word;
+        line-height: 1.45;
+        padding-right: 18px;
+    }
+
+    .el-message__icon {
+        margin-top: 3px;
+        flex-shrink: 0;
+    }
+
+    .el-message__closeBtn {
+        top: 18px;
+        transform: none;
+    }
+}
+
+/* Prevent horizontal nav overflow inside Element UI tabs */
+.el-tabs {
+    max-width: 100%;
+    .el-tabs__header {
+        max-width: 100%;
+    }
+    .el-tabs__item {
+        max-width: 100%;
+    }
+}
+
+/* Flex option rows inside select dropdowns */
+.el-select-dropdown__item {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Tablet & smaller laptops (<= 1023px) */
+@media only screen and (max-width: 1023px) {
+    .components-container {
+        margin: 16px 12px;
+    }
+
+    .el-dialog:not(.is-fullscreen) {
+        width: 88vw !important;
+        max-width: 88vw !important;
+        margin-top: 5vh !important;
+        margin-bottom: 5vh !important;
+    }
+
+    .el-dialog__body {
+        max-height: 75vh;
+        max-height: 75dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-container-first {
+        min-height: 300px;
+        .el-collapse .el-collapse-item {
+            .el-collapse-item__header {
+                font-size: 14px;
+                padding: 8px 12px;
+                height: auto;
+                min-height: 44px;
+                line-height: 1.3;
+            }
+            .el-collapse-item__wrap {
+                padding: 8px 10px;
+            }
+        }
+    }
+
+    .editing-split-row > .el-col {
+        margin-bottom: 16px;
+    }
+
+    .plot-placeholder,
+    .plot-placeholder > i {
+        font-size: 132px !important;
+        margin-top: 20px !important;
+    }
+
+    /* Stack wide horizontal forms inside compact viewports */
+    .el-form:not(.el-form--inline) {
+        .el-form-item__label {
+            float: none !important;
+            display: block !important;
+            text-align: left !important;
+            width: 100% !important;
+            line-height: 1.35 !important;
+            padding: 0 0 4px 0 !important;
+        }
+        .el-form-item__content {
+            margin-left: 0 !important;
+        }
+    }
+}
+
+/* Mobile phones (<= 767px) */
+@media only screen and (max-width: 767px) {
+    .components-container {
+        margin: 10px 8px;
+    }
+
+    .pagination-container {
+        margin-top: 16px;
+        text-align: center;
+    }
+
+    .el-pagination {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 0;
+
+        .el-pagination__jump,
+        .el-pagination__sizes {
+            display: none !important;
+        }
+    }
+
+    .el-dialog:not(.is-fullscreen) {
+        width: 94vw !important;
+        max-width: 94vw !important;
+        margin-top: 3vh !important;
+        margin-bottom: 3vh !important;
+    }
+
+    .el-dialog__header {
+        padding: 14px 36px 10px 14px;
+        word-break: break-word;
+    }
+
+    .el-dialog__body {
+        padding: 12px 14px !important;
+        max-height: 76vh;
+        max-height: 76dvh;
+        overflow-y: auto;
+    }
+
+    .el-dialog__footer {
+        padding: 10px 14px 14px;
+        .dialog-footer {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+            .el-button + .el-button {
+                margin-left: 0;
+            }
+        }
+    }
+
+    .el-message-box {
+        width: 92vw !important;
+        max-width: 92vw !important;
+    }
+
+    .el-message {
+        min-width: 0 !important;
+        width: 92vw !important;
+        max-width: 92vw !important;
+        box-sizing: border-box;
+    }
+
+    .el-notification {
+        width: 90vw !important;
+        max-width: 90vw !important;
+    }
+
+    .filter-container {
+        .el-input.filter-item,
+        .el-select.filter-item {
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        .el-button.filter-item {
+            flex: 1 1 auto;
+        }
+    }
+
+    .el-form--inline {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        .el-form-item {
+            margin-right: 0;
+            margin-bottom: 8px;
+            max-width: 100%;
+        }
+    }
+
+    .el-slider {
+        .el-slider__runway,
+        .el-slider__runway.show-input {
+            margin-left: 9px !important;
+            margin-right: 9px !important;
+            width: calc(100% - 18px) !important;
+        }
+        .el-slider__input {
+            float: none !important;
+            margin-top: 6px !important;
+            width: 100% !important;
+            max-width: 160px;
+        }
+    }
+
+    .plot-placeholder,
+    .plot-placeholder > i {
+        font-size: 84px !important;
+        margin-top: 16px !important;
+    }
+
+    .el-steps {
+        .el-step__title {
+            font-size: 13px;
+            line-height: 1.3;
+        }
+        .el-step__description {
+            font-size: 11px;
+            line-height: 1.3;
+            padding-left: 4px;
+            padding-right: 4px;
+        }
+    }
+
+    /* Driver.js guided tour popover fits small screens */
+    #driver-popover-item {
+        max-width: 90vw !important;
+        min-width: 0 !important;
+    }
+}
+
+/* Subtle polish on very small phones (<= 400px) */
+@media only screen and (max-width: 400px) {
+    .el-tabs--border-card .el-tabs__header .el-tabs__item {
+        font-size: 12px;
+        padding: 0 9px;
+    }
+}

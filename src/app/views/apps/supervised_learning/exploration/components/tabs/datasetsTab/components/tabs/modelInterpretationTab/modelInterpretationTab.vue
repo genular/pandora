@@ -3,7 +3,7 @@
         <el-row type="flex" align="top" v-if="isTabDisabled === true">
             <el-col :span="24">
                 <el-alert
-                    :title="$t('views.apps.supervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
+                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
                     description="Tab is currently disabled. Please try to select another models to get overview."
                     type="warning"
                     style="margin-top: 20px"
@@ -12,16 +12,16 @@
                 ></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else type="flex" align="top">
-            <el-col :span="5">
-                <el-form ref="settingsForm" :model="settingsForm" size="large">
+        <el-row v-else :gutter="16" class="editing-split-row">
+            <el-col :xs="24" :md="8" :lg="6" :xl="5">
+                <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-form-item label="Vars">
-                        <el-select v-model="settingsForm.displayVariableImportance" collapse-tags multiple style="float: right">
+                        <el-select v-model="settingsForm.displayVariableImportance" collapse-tags multiple>
                             <el-option v-for="item in uniqueDisplayVariableImportance" :key="item.id" :label="item.original" :value="item.feature_name"></el-option>
                         </el-select>
                     </el-form-item>
                     <el-form-item label="Analysis">
-                        <el-select v-model="settingsForm.selectedPlots" collapse-tags multiple style="float: right">
+                        <el-select v-model="settingsForm.selectedPlots" collapse-tags multiple>
                             <el-option v-for="(itemData, itemIndex) in plotDescriptions" :key="itemIndex" :label="itemData.title" :value="itemIndex">
                                 <el-row>
                                     <el-col :span="24" :title="itemData.title">
@@ -40,94 +40,102 @@
                             </el-option>
                         </el-select>
                     </el-form-item>
-                    <el-form-item label="Theme">
-                        <el-select v-model="settingsForm.theme" placeholder="Select" style="float: right">
-                            <el-option v-for="item in selectedOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                <span style="float: left">{{ item.name }}</span>
-                                <span style="float: right; color: #8492a6; font-size: 13px">
-                                    <el-tooltip placement="top">
-                                        <div slot="content" style="text-align: center">
-                                            <img :src="'static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
-                                            <br />
-                                            <span style="max-width: 125px; width: 150px; display: block">{{ item.description }}</span>
-                                        </div>
-                                        <span class="el-icon-info"></span>
-                                    </el-tooltip>
-                                </span>
-                            </el-option>
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item label="Color">
-                        <el-select v-model="settingsForm.colorPalette" placeholder="Select" style="float: right">
-                            <el-option v-for="item in selectedOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                <span style="float: left">{{ item.value }}</span>
-                                <span style="float: right; color: #8492a6; font-size: 13px">
-                                    <el-tooltip placement="top">
-                                        <div slot="content" style="text-align: center">
-                                            <img :src="'static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
-                                            <br />
-                                            <span style="max-width: 125px; width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
-                                        </div>
-                                        <span class="el-icon-info"></span>
-                                    </el-tooltip>
-                                </span>
-                            </el-option>
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item label="Font size">
-                        <el-input-number style="float: right" v-model="settingsForm.fontSize" :step="1" :min="8" :max="124"></el-input-number>
-                    </el-form-item>
-                    <el-form-item label="Point size">
-                        <el-input-number style="float: right" v-model="settingsForm.pointSize" :step="0.5" :min="0.1" :max="12"></el-input-number>
-                    </el-form-item>
-                    <el-form-item label="Label size">
-                        <el-input-number style="float: right" v-model="settingsForm.labelSize" :step="1" :min="0.1" :max="124"></el-input-number>
-                    </el-form-item>
-                    <el-form-item label="Ratio">
-                        <el-input-number style="float: right" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
-                    </el-form-item>
-                    <el-form-item label="Plot size">
-                        <el-input-number style="float: right" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
-                    </el-form-item>
-                    <el-row>
-                        <el-col :span="12" v-if="plot_data.saveObjectHash !== false">
-                            <el-form-item>
-                                <el-tooltip placement="top">
-                                    <div slot="content">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
-                                    </div>
-                                    <el-button style="float: left" type="primary" size="large" round @click="downloadRawData">
-                                        {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                        <i class="el-icon-download el-icon-right"></i>
-                                    </el-button>
-                                </el-tooltip>
+                    <el-row class="settings-mini-grid">
+                        <el-col :span="12">
+                            <el-form-item label="Theme">
+                                <el-select v-model="settingsForm.theme" placeholder="Select">
+                                    <el-option v-for="item in selectedOptions.theme" :key="item.id" :label="item.name" :value="item.id">
+                                        <span style="float: left">{{ item.name }}</span>
+                                        <span style="float: right; color: #8492a6; font-size: 13px">
+                                            <el-tooltip placement="top">
+                                                <div slot="content" style="text-align: center">
+                                                    <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
+                                                    <br />
+                                                    <span style="max-width: 150px; display: block">{{ item.description }}</span>
+                                                </div>
+                                                <span class="el-icon-info"></span>
+                                            </el-tooltip>
+                                        </span>
+                                    </el-option>
+                                </el-select>
                             </el-form-item>
                         </el-col>
-                        <el-col :span="plot_data.saveObjectHash !== false ? 12 : 24">
-                            <el-form-item>
-                                <el-button type="primary" size="large" round @click="redrawImage" style="float: right">
-                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.correlationTab.buttons.plot_image") }}
-                                </el-button>
+                        <el-col :span="12">
+                            <el-form-item label="Color">
+                                <el-select v-model="settingsForm.colorPalette" placeholder="Select">
+                                    <el-option v-for="item in selectedOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
+                                        <span style="float: left">{{ item.value }}</span>
+                                        <span style="float: right; color: #8492a6; font-size: 13px">
+                                            <el-tooltip placement="top">
+                                                <div slot="content" style="text-align: center">
+                                                    <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
+                                                    <br />
+                                                    <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                </div>
+                                                <span class="el-icon-info"></span>
+                                            </el-tooltip>
+                                        </span>
+                                    </el-option>
+                                </el-select>
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="12">
+                            <el-form-item label="Font size">
+                                <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="124"></el-input-number>
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="12">
+                            <el-form-item label="Point size">
+                                <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.1" :max="12"></el-input-number>
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="12">
+                            <el-form-item label="Label size">
+                                <el-input-number size="small" v-model="settingsForm.labelSize" :step="1" :min="0.1" :max="124"></el-input-number>
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="12">
+                            <el-form-item label="Ratio">
+                                <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="12">
+                            <el-form-item label="Plot size">
+                                <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
                             </el-form-item>
                         </el-col>
                     </el-row>
+                    <div class="pandora-action-buttons">
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button type="danger" size="small" round @click="downloadRawData">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
+                            </el-button>
+                        </el-tooltip>
+                        <el-button type="primary" size="small" round @click="redrawImage">
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
                 </el-form>
             </el-col>
-            <el-col :span="19" style="padding-left: 15px">
-                <el-row v-if="Object.keys(plot_data).length > 0 && settingsForm.selectedPlots.length > 0">
+            <el-col :xs="24" :md="16" :lg="18" :xl="19">
+                <el-row v-if="plot_data && Object.keys(plot_data).length > 0 && settingsForm.selectedPlots.length > 0">
                     <el-tabs v-model="activeModelTab">
                         <el-tab-pane v-for="methodName in responseMethods" :key="methodName" :name="methodName">
                             <span slot="label">{{ methodName }}</span>
 
                             <!-- Vertical Tabs for each plot item -->
-                            <el-tabs tab-position="right" class="inner-tabs" v-model="activeModelTabPlots[methodName]">
+                            <el-tabs :tab-position="responsiveTabPosition('right')" class="inner-tabs" v-model="activeModelTabPlots[methodName]">
                                 <el-tab-pane
                                     v-for="(item, imageType) in plot_data"
                                     v-if="imageType !== 'saveObjectHash' && !imageType.endsWith('_png') && typeof item === 'object' && item !== null"
                                     :key="imageType + '_' + methodName"
                                     :name="imageType + '_' + methodName"
                                 >
-                                    <span slot="label" style="float: left">
+                                    <span slot="label" class="tab-label-inline">
                                         <span v-if="plotDescriptions[imageType]">
                                             {{ plotDescriptions[imageType].title }}
                                         </span>
@@ -141,27 +149,26 @@
                                         </el-tooltip>
                                     </span>
 
-                                    <el-tabs tab-position="left" v-model="activeModelTabPlotsFeature[imageType + '_png' + '_' + methodName]">
+                                    <el-tabs :tab-position="responsiveTabPosition('left')" v-model="activeModelTabPlotsFeature[imageType + '_png' + '_' + methodName]">
                                         <el-tab-pane
                                             v-if="plot_data[imageType + '_png'] && plot_data[imageType + '_png'][methodName]"
                                             v-for="(plotItems, featureName) in plot_data[imageType + '_png'][methodName]"
                                             :key="imageType + '_png' + '_' + methodName + '_' + featureName"
                                             :name="imageType + '_png' + '_' + methodName + '_' + featureName"
                                         >
-                                            <span slot="label" style="float: left">{{ featureName }}</span>
-                                            <el-tooltip effect="light" placement="top-end" popper-class="download_tooltip">
-                                                <template v-slot:content>
-                                                    <el-button type="success" round @click="downloadPlotImage('testing', 'comparison_png', 'comparison')">Download</el-button>
-                                                </template>
-
+                                            <span slot="label" class="tab-label-inline">{{ featureName }}</span>
+                                            <div v-if="plot_data[imageType + '_png'][methodName][featureName]" class="plot-action-bar">
+                                                <el-button type="success" size="mini" icon="el-icon-download" round @click="downloadPlotImage(imageType, methodName, featureName)">
+                                                    Download
+                                                </el-button>
+                                            </div>
+                                            <div class="plot-image-wrapper">
                                                 <img
                                                     v-if="plot_data[imageType + '_png'][methodName][featureName]"
                                                     class="animated fadeIn"
-                                                    style="max-width: 100%"
                                                     :src="'data:image/png;base64,' + plot_data[imageType + '_png'][methodName][featureName]"
-                                                    fit="scale-down"
                                                 />
-                                            </el-tooltip>
+                                            </div>
                                         </el-tab-pane>
                                     </el-tabs>
                                 </el-tab-pane>
@@ -177,6 +184,7 @@
 import { fetchModelInterpretationPlot } from "@/api/plots";
 import { md5String } from "@/utils";
 import clipboard from "@/utils/clipboard";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
 
@@ -185,6 +193,7 @@ import plotThemes from "@/assets/plots/themes.json";
 
 export default {
     name: "modelInterpretationTab",
+    mixins: [responsiveMixin],
     props: {
         columnName: {
             type: String,
@@ -269,7 +278,7 @@ export default {
                 fontSize: 24,
                 pointSize: 0.5,
                 labelSize: 4,
-                displayVariableImportance: false,
+                displayVariableImportance: [],
                 selectedPlots: ["iml_featureimp"],
             },
         };
@@ -304,7 +313,8 @@ export default {
         },
         uniqueDisplayVariableImportance() {
             const unique = {};
-            this.displayVariableImportance.forEach((item) => {
+            const list = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
+            list.forEach((item) => {
                 unique[item.feature_name] = item; // Keep the last item encountered for each unique feature_name
             });
             const uniqueArray = Object.values(unique);
@@ -383,77 +393,66 @@ export default {
                     //console.log("Response Data:", respData);
                     //console.log("Details:", details);
 
-                    let activeTab = false;
+                    let activeTab = "";
                     // Update the image data.
-                    for (const [respIndex, respItem] of Object.entries(respData)) {
-                        //console.log(`Processing respIndex: ${respIndex}`, respItem);
-                        if (!this.plot_data.hasOwnProperty(respIndex)) {
-                            // console.log(`Adding new respIndex to plot_data: ${respIndex}`);
-                            this.$set(this.plot_data, respIndex, {});
-                        }
+                    if (respData && typeof respData === "object") {
+                        for (const [respIndex, respItem] of Object.entries(respData)) {
+                            if (!Object.prototype.hasOwnProperty.call(this.plot_data, respIndex)) {
+                                this.$set(this.plot_data, respIndex, {});
+                            }
 
-                        if (typeof respItem === "object" && Object.keys(respItem).length !== 0) {
-                            let resetPlotData = false; // Flag to determine if plot_data needs to be reset
+                            if (respItem !== null && typeof respItem === "object" && Object.keys(respItem).length !== 0) {
+                                let resetPlotData = false; // Flag to determine if plot_data needs to be reset
 
-                            for (const [respItemIndex, item] of Object.entries(respItem)) {
-                                // console.log(`Processing respItemIndex: ${respItemIndex}`, item);
-
-                                if (item === false) {
-                                    resetPlotData = true; // Set flag if any item is false
-                                    //console.log(`Item is false, setting resetPlotData to true for respIndex: ${respIndex}`);
-                                    break; // No need to process further if we're going to reset this entry
-                                }
-
-                                if (typeof this.plot_data[respIndex][respItemIndex] !== "object" || this.plot_data[respIndex][respItemIndex] === null) {
-                                    //console.log(`Initializing plot_data[${respIndex}][${respItemIndex}]`);
-                                    this.$set(this.plot_data[respIndex], respItemIndex, {});
-                                }
-
-                                if (typeof item === "object") {
-                                    for (const [index2, value] of Object.entries(item)) {
-                                        // console.log(`Processing index2: ${index2}`, value);
-
-                                        if (activeTab === false) {
-                                            activeTab = respItemIndex;
-                                            //console.log(`Setting activeTab to: ${activeTab}`);
-                                        }
-
-                                        if (!this.activeModelTabPlots[respItemIndex]) {
-                                            this.activeModelTabPlots[respItemIndex] = `${respIndex}_${respItemIndex}`;
-                                            //console.log(`Setting activeModelTabPlots[${respItemIndex}] to: ${this.activeModelTabPlots[respItemIndex]}`);
-                                        }
-
-                                        const activePlotFeatureKey = `${respIndex}_${respItemIndex}`;
-                                        if (!this.activeModelTabPlotsFeature[activePlotFeatureKey]) {
-                                            if (respIndex !== "saveObjectHash" && respIndex.endsWith("_png")) {
-                                                this.activeModelTabPlotsFeature[activePlotFeatureKey] = `${respIndex}_${respItemIndex}_${index2}`;
-                                                //console.log(
-                                                //    `Setting activeModelTabPlotsFeature[${activePlotFeatureKey}] to: ${this.activeModelTabPlotsFeature[activePlotFeatureKey]}`
-                                                //);
-                                            }
-                                        }
-
-                                        if (!this.responseMethods.includes(respItemIndex)) {
-                                            this.responseMethods.push(respItemIndex);
-                                            //console.log(`Added ${respItemIndex} to responseMethods`);
-                                        }
-
-                                        this.$set(this.plot_data[respIndex][respItemIndex], index2, value);
-                                        //console.log(`Set plot_data[${respIndex}][${respItemIndex}][${index2}]`, value);
+                                for (const [respItemIndex, item] of Object.entries(respItem)) {
+                                    if (item === false) {
+                                        resetPlotData = true; // Set flag if any item is false
+                                        break; // No need to process further if we're going to reset this entry
                                     }
-                                } else {
-                                    this.plot_data[respIndex][respItemIndex] = item;
-                                    //console.log(`Set plot_data[${respIndex}][${respItemIndex}]`, item);
-                                }
-                            }
 
-                            if (resetPlotData) {
-                                this.plot_data[respIndex] = false; // Reset the entire plot_data index if the flag is true
-                                //console.log(`Reset plot_data[${respIndex}] to false`);
+                                    if (typeof this.plot_data[respIndex][respItemIndex] !== "object" || this.plot_data[respIndex][respItemIndex] === null) {
+                                        this.$set(this.plot_data[respIndex], respItemIndex, {});
+                                    }
+
+                                    if (item !== null && typeof item === "object") {
+                                        for (const [index2, value] of Object.entries(item)) {
+                                            if (activeTab === "") {
+                                                activeTab = respItemIndex;
+                                            }
+
+                                            if (!this.activeModelTabPlots[respItemIndex] && respIndex !== "saveObjectHash" && !respIndex.endsWith("_png")) {
+                                                this.$set(this.activeModelTabPlots, respItemIndex, `${respIndex}_${respItemIndex}`);
+                                            }
+
+                                            const activePlotFeatureKey = `${respIndex}_${respItemIndex}`;
+                                            if (!this.activeModelTabPlotsFeature[activePlotFeatureKey]) {
+                                                if (respIndex !== "saveObjectHash" && respIndex.endsWith("_png")) {
+                                                    this.$set(this.activeModelTabPlotsFeature, activePlotFeatureKey, `${respIndex}_${respItemIndex}_${index2}`);
+                                                }
+                                            }
+
+                                            if (!this.responseMethods.includes(respItemIndex)) {
+                                                this.responseMethods.push(respItemIndex);
+                                            }
+
+                                            this.$set(this.plot_data[respIndex][respItemIndex], index2, value);
+                                        }
+                                    } else {
+                                        this.$set(this.plot_data[respIndex], respItemIndex, item);
+                                    }
+                                }
+
+                                if (resetPlotData) {
+                                    this.$set(this.plot_data, respIndex, false); // Reset the entire plot_data index if the flag is true
+                                }
+                            } else {
+                                const isEmpty =
+                                    respItem === null ||
+                                    respItem === undefined ||
+                                    respItem === false ||
+                                    (typeof respItem === "object" && Object.keys(respItem).length === 0);
+                                this.$set(this.plot_data, respIndex, isEmpty ? false : encodeURIComponent(respItem));
                             }
-                        } else {
-                            this.plot_data[respIndex] = Object.keys(respItem).length === 0 ? false : encodeURIComponent(respItem);
-                            //console.log(`Set plot_data[${respIndex}]`, this.plot_data[respIndex]);
                         }
                     }
 
@@ -526,24 +525,18 @@ export default {
             document.body.appendChild(downloadLink);
             downloadLink.click();
             document.body.removeChild(downloadLink);
+            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
         },
     },
-    watch: {
-        /**
-         * Once tab is enabled lets load the data
-         * @param  boolean  newVal New item value
-         * @param  boolean  oldVal Old item value
-         * @return null
-         */
-        isTabDisabled: function (newVal, oldVal) {
-            if (newVal === false) {
-                this.handleFetchSummaryPlots();
-            }
-        },
-    },
+    watch: {},
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.tab-label-inline {
+    display: inline-flex;
+    align-items: center;
+}
+
 .analysis_images {
     width: 100%;
     float: left;

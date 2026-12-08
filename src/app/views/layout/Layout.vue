@@ -1,15 +1,16 @@
 <template>
-    <div>
-        <div class="app-wrapper" :class="{ showSidebar: sidebar.opened, hideSidebar: !sidebar.opened }">
+    <div class="layout-root">
+        <div class="app-wrapper" :class="classObj">
+            <div v-if="isCompact && sidebar.opened" class="drawer-bg" @click="handleClickOutside"></div>
             <sidebar class="sidebar-container"></sidebar>
             <div class="main-container">
                 <navbar></navbar>
+                <div v-if="isMobile && hasActiveSelections" class="mobile-selection-bar">
+                    <selected-files></selected-files>
+                </div>
                 <tags-view></tags-view>
                 <app-main></app-main>
             </div>
-        </div>
-        <div class="unsupported_device">
-            <span>{{ $t("globals.errors.unsupported_device") }}</span>
         </div>
         <!-- System update overlay and notification -->
         <div v-if="systemUpdate === true">
@@ -18,75 +19,147 @@
                 <span>System update in progress. Please wait!</span>
             </div>
         </div>
+        <TerminalComponent
+            v-if="terminalIsOpen"
+            @close="closeTerminal"
+            :isTerminalOpen="terminalIsOpen"
+            :key="terminalIsOpen ? 'open' : 'closed'"
+        ></TerminalComponent>
     </div>
 </template>
 <script>
-import { mapGetters } from "vuex";
+import { mapGetters, mapMutations } from "vuex";
 import { Navbar, Sidebar, AppMain, TagsView } from "./components";
-
+import SelectedFiles from "@/components/SelectedFiles";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "layout",
+    mixins: [responsiveMixin],
     components: {
         Navbar,
         Sidebar,
         AppMain,
         TagsView,
+        SelectedFiles,
+        TerminalComponent: () => import("@/components/TerminalComponent"),
     },
     computed: {
-        ...mapGetters(["sidebar", "systemUpdate"]),
+        ...mapGetters(["sidebar", "systemUpdate", "selectedFiles", "pandoraExplorationSelectedQueueID", "terminalIsOpen"]),
+        classObj() {
+            return {
+                showSidebar: this.sidebar.opened,
+                hideSidebar: !this.sidebar.opened,
+                withoutAnimation: this.sidebar.withoutAnimation,
+                mobile: this.isCompact,
+            };
+        },
+        hasActiveSelections() {
+            return (this.selectedFiles && this.selectedFiles.length > 0) || !!this.pandoraExplorationSelectedQueueID;
+        },
     },
     watch: {
+        $route() {
+            if (this.isCompact && this.sidebar.opened) {
+                this.$store.dispatch("closeSideBar", { withoutAnimation: false });
+            }
+        },
         systemUpdate(newValue, oldValue) {
-            // Check if the update was in progress and now it's finished
             if (oldValue === true && newValue === false) {
-                console.log('System update completed, refreshing page...');
+                console.log("System update completed, refreshing page...");
                 window.location.reload();
             }
-        }
+        },
     },
     mounted() {
-        
         console.log("mounted: " + this.$options.name);
-
         this.$nextTick(function () {
             window.addEventListener("online", this.changeOnlineStatus);
             window.addEventListener("offline", this.changeOnlineStatus);
-            // Init
+            window.addEventListener("keydown", this.handleKeydown);
             this.changeOnlineStatus();
         });
     },
     methods: {
+        ...mapMutations({
+            SET_TERMINAL_OPEN: "SET_TERMINAL_OPEN",
+        }),
+        closeTerminal() {
+            this.SET_TERMINAL_OPEN(false);
+        },
         changeOnlineStatus() {
             this.$store.dispatch("setIsOnline", navigator.onLine);
+        },
+        handleClickOutside() {
+            this.$store.dispatch("closeSideBar", { withoutAnimation: false });
+        },
+        handleKeydown(event) {
+            if (event.key === "Escape" && this.isCompact && this.sidebar.opened) {
+                this.$store.dispatch("closeSideBar", { withoutAnimation: false });
+            }
         },
     },
     beforeDestroy() {
         window.removeEventListener("online", this.changeOnlineStatus);
         window.removeEventListener("offline", this.changeOnlineStatus);
+        window.removeEventListener("keydown", this.handleKeydown);
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.layout-root {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+}
+
 .app-wrapper {
+    position: relative;
     height: 100%;
     display: flex;
     width: 100%;
-    float: left;
+    overflow: hidden;
+}
+
+.drawer-bg {
+    background: rgba(0, 0, 0, 0.52);
+    width: 100%;
+    top: 0;
+    left: 0;
+    height: 100%;
+    position: fixed;
+    z-index: 1001;
+}
+
+.mobile-selection-bar {
+    flex: 0 0 auto;
+    width: 100%;
+    background: #16161b;
+    padding: 4px 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-top: 1px solid #2b2b33;
+    &::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 .system_update {
     position: fixed;
-    top: 50%; // Center vertically
-    left: 50%; // Center horizontally
-    transform: translate(-50%, -50%); // Adjust to exact center
-    background-color: rgba(255, 165, 0, 0.9); // Deep orange with opacity
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: rgba(255, 165, 0, 0.9);
     color: white;
     padding: 20px 40px;
     border-radius: 10px;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
     font-size: 16px;
-    z-index: 1050; // High z-index to ensure it is above the overlay
+    z-index: 1050;
+    max-width: 90vw;
+    text-align: center;
 
     span {
         font-weight: bold;
@@ -99,18 +172,17 @@ export default {
     left: 0;
     width: 100%;
     height: 100%;
-    background-color: rgba(0, 0, 0, 0.5); // Semi-transparent black background
-    z-index: 1040; // Just below the update notification
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 1040;
     display: flex;
     justify-content: center;
     align-items: center;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
     .system_update {
-        padding: 15px 30px;
+        padding: 15px 24px;
         font-size: 14px;
     }
 }
-
 </style>

@@ -1,20 +1,21 @@
 <template>
     <div class="selected-files-container">
-        <div v-if="selectedFiles.length < 1" class="files-view-item empty-selection animated fadeInLeft">{{ $t("components.SelectedFiles.select_file") }}</div>
-        <div v-for="file in selectedFiles" :key="file.id" class="files-view-item active animated flipInX">
-            {{ file.basename }}
-            <span class="close-container" @click="closeSelectedFile(file.id)">x</span>
+        <router-link v-if="selectedFiles.length < 1 && !selectedQueueID" to="/workspace/index" class="files-view-item empty-selection">
+            {{ $t("components.SelectedFiles.select_file") }}
+        </router-link>
+        <div v-for="file in selectedFiles" :key="file.id" class="files-view-item active" :title="file.basename">
+            <span class="file-label">{{ file.basename }}</span>
+            <span class="close-container" @click="closeSelectedFile(file.id)" aria-label="Remove file">&times;</span>
         </div>
-        <div v-if="selectedQueueID != ''" class="files-view-item selectedQueueID animated flipInY" closable>
-            Queue ID: <strong>{{ selectedQueueID }}</strong>
-            <span class="close-container" @click.prevent.stop="closeSelectedQueue()">x</span>
+        <div v-if="selectedQueueID != ''" class="files-view-item selectedQueueID">
+            <span class="file-label">Queue ID: <strong>{{ selectedQueueID }}</strong></span>
+            <span class="close-container" @click.prevent.stop="closeSelectedQueue()" aria-label="Clear queue">&times;</span>
         </div>
     </div>
 </template>
 <script>
 export default {
     computed: {
-        // Array of selected files from Workspace
         selectedFiles: {
             get() {
                 return this.$store.getters.selectedFiles;
@@ -48,11 +49,9 @@ export default {
             if (this.selectedFiles.length === 1) {
                 this.$store.dispatch("resetPandoraSelectedFiles");
             } else {
-
                 this.selectedFiles = this.selectedFiles.filter(function (item) {
                     return selectdFileID !== item.id;
                 });
-
                 this.selectedFileDetails = { id: null, columns: [], summary: [] };
             }
         },
@@ -63,40 +62,63 @@ export default {
 @import "~scss_vars";
 
 .selected-files-container {
-    vertical-align: middle;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    max-width: 100%;
 
     .empty-selection {
-        font-size: 14px;
-        font-weight: 400;
+        font-size: 13px;
+        font-weight: 500;
+        color: $ui-background;
+        display: inline-block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 390px;
+        padding: 0 12px;
     }
 
     .files-view-item {
-        /* display: inline-block; */
-        float: left;
-        line-height: 40px;
-        /* border: 0; */
+        display: inline-flex;
+        align-items: center;
+        flex: 0 0 auto;
         background-color: $yellow;
-        /* color: #fff; */
+        color: $ui-background;
         padding: 0 10px;
-        height: 40px;
-        font-size: 16px;
+        height: 32px;
+        line-height: 32px;
+        border-radius: 3px;
+        font-size: 13px;
         cursor: pointer;
+        max-width: 240px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
 
-        &:not(:last-child) {
-            margin-right: 10px;
+        &.empty-selection {
+            display: inline-block;
+            max-width: 390px;
+        }
+
+        .file-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
         }
 
         .close-container {
+            flex: 0 0 auto;
             width: 20px;
             height: 20px;
             border-radius: 50%;
             text-align: center;
             font-weight: bold;
-            font-size: 15px;
-            float: right;
-            line-height: 20px;
-            margin-top: 10px;
-            margin-left: 5px;
+            font-size: 14px;
+            line-height: 19px;
+            margin-left: 6px;
 
             &:hover {
                 background-color: $ui-background;
@@ -108,6 +130,25 @@ export default {
     .selectedQueueID {
         background-color: $pink;
         color: $white;
+    }
+
+    @media only screen and (max-width: 767px) {
+        .files-view-item {
+            height: 24px;
+            line-height: 24px;
+            font-size: 11.5px;
+            padding: 0 7px;
+            max-width: 210px;
+            border-radius: 3px;
+
+            .close-container {
+                width: 16px;
+                height: 16px;
+                line-height: 15px;
+                font-size: 13px;
+                margin-left: 5px;
+            }
+        }
     }
 }
 </style>

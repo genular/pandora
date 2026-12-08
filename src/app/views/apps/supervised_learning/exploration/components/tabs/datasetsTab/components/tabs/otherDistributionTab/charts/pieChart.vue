@@ -51,10 +51,13 @@ export default {
         console.log("created: " + this.$options.name);
     },
     beforeDestroy() {
+        if (this.__resizeHanlder) {
+            window.removeEventListener("resize", this.__resizeHanlder);
+            this.__resizeHanlder = null;
+        }
         if (!this.chart) {
             return;
         }
-        window.removeEventListener("resize", this.__resizeHanlder);
         this.chart.dispose();
         this.chart = null;
     },
@@ -93,7 +96,7 @@ export default {
                     {
                         name: "min distribution",
                         type: "pie",
-                        radius: 60,
+                        radius: "28%",
                         center: ["25%", "30%"],
                         data: [
                             { value: 25, name: "Training" },
@@ -103,7 +106,7 @@ export default {
                     {
                         name: "max distribution",
                         type: "pie",
-                        radius: 60,
+                        radius: "28%",
                         center: ["75%", "30%"],
                         data: [
                             { value: 50, name: "Training" },
@@ -113,7 +116,7 @@ export default {
                     {
                         name: "median",
                         type: "pie",
-                        radius: 60,
+                        radius: "28%",
                         center: ["25%", "75%"],
                         data: [
                             { value: 50, name: "Training" },
@@ -123,8 +126,8 @@ export default {
                     {
                         name: "unique values",
                         type: "pie",
-                        radius: 60,
-                        center: ["25%", "75%"],
+                        radius: "28%",
+                        center: ["75%", "75%"],
                         data: [
                             { value: 50, name: "Training" },
                             { value: 50, name: "Testing" },

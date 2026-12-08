@@ -1,6 +1,6 @@
 <template>
     <div :class="{'show':show}" class="header-search">
-        <el-button type="primary" icon="el-icon-search" round lass-name="search-icon" @click.stop="click" ></el-button>
+        <el-button type="primary" icon="el-icon-search" round class="search-icon" @click.stop="click" ></el-button>
 
         <el-select ref="headerSearchSelect" 
             v-model="search" 
@@ -59,6 +59,9 @@ export default {
     },
     mounted() {
         this.searchPool = this.generateRoutes(this.routes)
+    },
+    beforeDestroy() {
+        document.body.removeEventListener('click', this.close)
     },
     methods: {
         click() {
@@ -169,7 +172,7 @@ export default {
         display: inline-block;
         vertical-align: middle;
 
-        .el-input__inner {
+        /deep/ .el-input__inner {
             border-radius: 0;
             border: 0;
             padding-left: 0;
@@ -183,6 +186,7 @@ export default {
     &.show {
         .header-search-select {
             width: 210px;
+            max-width: 55vw;
             margin-left: 10px;
         }
     }

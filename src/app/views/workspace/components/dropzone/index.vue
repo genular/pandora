@@ -391,7 +391,7 @@ export default {
         min-height: 120px;
 
         &:not(:first-child) {
-            margin: 0 0 0 5px;
+            margin: 0;
         }
 
         &:hover {
@@ -455,19 +455,20 @@ export default {
             position: absolute;
             z-index: 1000;
             color: #fff;
-            padding: 1px;
+            padding: 2px 6px;
             text-decoration: none;
             text-transform: uppercase;
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 1.1px;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
             text-align: center;
-            top: 45px;
+            bottom: 24px;
             left: 50%;
             opacity: 0;
-            background-color: rgba(227, 0, 110, 0.6);
-            margin-left: -50px;
-            width: 100px;
+            border-radius: 3px;
+            background-color: rgba(227, 0, 110, 0.85);
+            transform: translateX(-50%);
+            transition: opacity 0.18s ease;
         }
         .dz-progress {
             opacity: 0;
@@ -487,6 +488,15 @@ export default {
         &:hover {
             .dz-remove {
                 opacity: 1;
+            }
+        }
+        @media (hover: none), (pointer: coarse) {
+            .dz-remove {
+                opacity: 0;
+                pointer-events: none;
+            }
+            &.dz-selected .dz-remove {
+                opacity: 0;
             }
         }
         .dz-success-mark,
