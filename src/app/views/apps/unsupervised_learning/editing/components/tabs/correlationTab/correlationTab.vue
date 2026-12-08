@@ -446,11 +446,11 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
 const PREPROCESS_RULES = [
-    { value: "center", incompatible: ["knnImpute"] },
-    { value: "scale", incompatible: ["knnImpute"] },
-    { value: "knnImpute", incompatible: ["center", "scale"] },
-    { value: "bagImpute", incompatible: ["medianImpute"] },
-    { value: "medianImpute", incompatible: ["bagImpute"] },
+    { value: "center", incompatible: [] },
+    { value: "scale", incompatible: [] },
+    { value: "knnImpute", incompatible: ["bagImpute", "medianImpute"] },
+    { value: "bagImpute", incompatible: ["medianImpute", "knnImpute"] },
+    { value: "medianImpute", incompatible: ["bagImpute", "knnImpute"] },
     { value: "corr", incompatible: [] },
     { value: "zv", incompatible: [] },
     { value: "nzv", incompatible: [] },
@@ -650,15 +650,23 @@ export default {
             if (Array.isArray(this.settingsForm.selectedColumns) && this.settingsForm.selectedColumns.length > 0) {
                 return this.settingsForm.selectedColumns;
             }
-            var cutoff = Number(this.settingsForm.cutOffColumnSize) || 100;
+            var cutoff = Math.max(2, Number(this.settingsForm.cutOffColumnSize) || 100);
             var sorted = this.availableColumns.slice().sort(function (a, b) {
-                var pa = Number(a.position) || 0;
-                var pb = Number(b.position) || 0;
-                return pa - pb;
+                var ua = Number(a.unique_count) || 0;
+                var ub = Number(b.unique_count) || 0;
+                if (ub !== ua) {
+                    return ub - ua;
+                }
+                return (Number(a.position) || 0) - (Number(b.position) || 0);
             });
-            return sorted.slice(Math.max(0, sorted.length - cutoff)).filter(function (c) {
-                return c && c.valid_numeric === 1;
-            });
+            return sorted
+                .slice(0, cutoff)
+                .sort(function (a, b) {
+                    return (Number(a.position) || 0) - (Number(b.position) || 0);
+                })
+                .filter(function (c) {
+                    return c && c.valid_numeric === 1;
+                });
         },
         naWarningCount() {
             var cols = this.effectiveColumns;

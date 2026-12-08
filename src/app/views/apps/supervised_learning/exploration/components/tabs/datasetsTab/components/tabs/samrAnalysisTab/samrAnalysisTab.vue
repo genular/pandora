@@ -85,6 +85,12 @@
                             <template v-else>
                                 Significant features table
                             </template>
+                            <span
+                                v-if="resultsData.contrast_info && resultsData.contrast_info.direction_note"
+                                style="display: block; font-size: 12px; font-weight: 400; color: #606266; margin-top: 2px;"
+                            >
+                                {{ resultsData.contrast_info.direction_note }}
+                            </span>
                         </span>
                         <div v-if="resultsData.sig_table.length > 0" class="results-export-btns">
                             <el-button
@@ -342,6 +348,7 @@ export default {
             resultsData: {
                 sig_table: [],
                 request: null,
+                contrast_info: null,
             },
         };
     },
@@ -363,6 +370,9 @@ export default {
                 this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
             },
         },
+        selectedOutcomeOptions() {
+            return this.$store.getters.pandoraExplorationSelectedOutcomeOptions || [];
+        },
     },
     created() {
         this._optionsCancelSource = null;
@@ -371,6 +381,7 @@ export default {
         this._elapsedTimer = null;
     },
     mounted() {
+        this.syncDefaultResponseByClassCount();
         if (this.isTabDisabled === false) {
             this.handleFetchFormOptions();
         }
@@ -481,9 +492,17 @@ export default {
                     this._jobCancelSource = null;
                     this.stopElapsedTimer();
                     if (response && response.data && response.data.status === "success" && response.data.message) {
+                        if (
+                            response.data.message.request &&
+                            response.data.message.request.responseType_array &&
+                            response.data.message.request.responseType_array !== this.settingsForm.responseType_array
+                        ) {
+                            this.settingsForm.responseType_array = response.data.message.request.responseType_array;
+                        }
                         this.resultsData = {
                             sig_table: coerceSigTableRows(response.data.message.sig_table),
                             request: response.data.message.request ? JSON.stringify(response.data.message.request, null, 2) : null,
+                            contrast_info: response.data.message.contrast_info || null,
                         };
                     } else {
                         const errMsg =
@@ -511,6 +530,16 @@ export default {
                     console.log(error);
                     this.loadingResults = false;
                 });
+        },
+        syncDefaultResponseByClassCount() {
+            var nonZeroClasses = (Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : []).filter(function (opt) {
+                return opt && Number(opt.id) > 0;
+            });
+            if (nonZeroClasses.length >= 3 && this.settingsForm.responseType_array === "Two class unpaired") {
+                this.settingsForm.responseType_array = "Multiclass";
+            } else if (nonZeroClasses.length === 2 && this.settingsForm.responseType_array === "Multiclass") {
+                this.settingsForm.responseType_array = "Two class unpaired";
+            }
         },
         handleFetchFormOptions() {
             if (this._optionsCancelSource) {
@@ -615,12 +644,20 @@ export default {
             this.resultsData = {
                 sig_table: [],
                 request: null,
+                contrast_info: null,
             };
+            this.syncDefaultResponseByClassCount();
+        },
+        selectedOutcomeOptions() {
+            this.syncDefaultResponseByClassCount();
         },
         /** Once tab is enabled lets load the data */
         isTabDisabled(newVal) {
-            if (newVal === false && this.settingOptions.responseType_array.length === 0) {
-                this.handleFetchFormOptions();
+            if (newVal === false) {
+                this.syncDefaultResponseByClassCount();
+                if (this.settingOptions.responseType_array.length === 0) {
+                    this.handleFetchFormOptions();
+                }
             }
         },
     },

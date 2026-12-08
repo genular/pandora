@@ -704,7 +704,9 @@ export default {
                 {
                     resampleID: this.selectedFeatureSetId,
                     modelsIDs: JSON.stringify(this.selectedModelsIDs),
-                    settings: this.settingsForm,
+                    settings: Object.assign({}, this.settingsForm, {
+                        selectedOutcomeOptionsIDs: Array.isArray(this.selectedOutcomeOptionsIDs) ? this.selectedOutcomeOptionsIDs.slice() : [0],
+                    }),
                 },
                 { cancelToken: source.token }
             )
@@ -885,6 +887,17 @@ export default {
             }
         },
         selectedModelsIDs() {
+            this._varsCacheKey = "";
+            if (this.responseMethods.length > 0) {
+                this.plotsStale = true;
+            }
+            if (this._isViewActive && !this.isTabDisabled) {
+                this.ensureFullImportanceVarsLoaded();
+            } else {
+                this._varsDirty = true;
+            }
+        },
+        selectedOutcomeOptionsIDs() {
             this._varsCacheKey = "";
             if (this.responseMethods.length > 0) {
                 this.plotsStale = true;

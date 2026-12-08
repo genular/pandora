@@ -936,11 +936,11 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
 const PREPROCESS_RULES = [
-    { value: "center", incompatible: ["knnImpute"] },
-    { value: "scale", incompatible: ["knnImpute"] },
-    { value: "knnImpute", incompatible: ["center", "scale"] },
-    { value: "bagImpute", incompatible: ["medianImpute"] },
-    { value: "medianImpute", incompatible: ["bagImpute"] },
+    { value: "center", incompatible: [] },
+    { value: "scale", incompatible: [] },
+    { value: "knnImpute", incompatible: ["bagImpute", "medianImpute"] },
+    { value: "bagImpute", incompatible: ["medianImpute", "knnImpute"] },
+    { value: "medianImpute", incompatible: ["bagImpute", "knnImpute"] },
     { value: "corr", incompatible: [] },
     { value: "zv", incompatible: [] },
     { value: "nzv", incompatible: [] },
@@ -1441,22 +1441,33 @@ export default {
                     .map(function (k) { return colByRemapped[k]; })
                     .filter(Boolean);
             } else {
-                var cutoff = Number(settingsForm.cutOffColumnSize) || 50000;
-                var candidates = this.availableColumns.slice().sort(function (a, b) {
-                    return (Number(a.position) || 0) - (Number(b.position) || 0);
-                });
+                var cutoff = Math.max(2, Number(settingsForm.cutOffColumnSize) || 50000);
+                var candidates = this.availableColumns.slice();
                 if (settingsForm.cutOffUnique === true) {
                     var uniqMin = Number(settingsForm.cutOffUniqueSize) || 5;
                     candidates = candidates.filter(function (col) {
                         return Number(col.unique_count) >= uniqMin;
                     });
                 }
-                candidates = candidates.slice(Math.max(0, candidates.length - cutoff)).filter(function (col) {
-                    return (
-                        settingsForm.excludedColumns.indexOf(col.remapped) === -1 &&
-                        settingsForm.groupingVariables.indexOf(col.remapped) === -1
-                    );
-                });
+                candidates = candidates
+                    .sort(function (a, b) {
+                        var ua = Number(a.unique_count) || 0;
+                        var ub = Number(b.unique_count) || 0;
+                        if (ub !== ua) {
+                            return ub - ua;
+                        }
+                        return (Number(a.position) || 0) - (Number(b.position) || 0);
+                    })
+                    .slice(0, cutoff)
+                    .sort(function (a, b) {
+                        return (Number(a.position) || 0) - (Number(b.position) || 0);
+                    })
+                    .filter(function (col) {
+                        return (
+                            settingsForm.excludedColumns.indexOf(col.remapped) === -1 &&
+                            settingsForm.groupingVariables.indexOf(col.remapped) === -1
+                        );
+                    });
                 if (settingsForm.remove_less_10p === true) {
                     candidates = candidates.filter(function (col) {
                         return col.valid_10p !== 1;

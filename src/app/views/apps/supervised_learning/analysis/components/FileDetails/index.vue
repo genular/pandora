@@ -397,32 +397,32 @@ export default {
                 },
                 {
                     value: "center",
-                    incompatible: ["knnImpute", "pca", "spatialSign"],
+                    incompatible: ["pca", "spatialSign"],
                     disabled: false,
                 },
                 {
                     value: "scale",
-                    incompatible: ["knnImpute", "range", "pca", "spatialSign"],
+                    incompatible: ["range", "pca", "spatialSign"],
                     disabled: false,
                 },
                 {
                     value: "range",
-                    incompatible: ["scale"],
+                    incompatible: ["scale", "knnImpute"],
                     disabled: true,
                 },
                 {
                     value: "knnImpute",
-                    incompatible: ["scale", "center"],
+                    incompatible: ["range", "bagImpute", "medianImpute"],
                     disabled: false,
                 },
                 {
                     value: "bagImpute",
-                    incompatible: ["medianImpute"],
+                    incompatible: ["medianImpute", "knnImpute"],
                     disabled: false,
                 },
                 {
                     value: "medianImpute",
-                    incompatible: ["bagImpute"],
+                    incompatible: ["bagImpute", "knnImpute"],
                     disabled: false,
                 },
                 {

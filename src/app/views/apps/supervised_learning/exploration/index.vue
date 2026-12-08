@@ -46,7 +46,7 @@
                         size="small"
                         multiple
                         placeholder="Outcome class"
-                        @change="getDatasetResamples"
+                        @change="handleOutcomeSelectionChange"
                     >
                         <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
                         </el-option>
@@ -263,6 +263,21 @@ export default {
                 this.selectedOutcomeOptionsIDs = [0];
                 this.getDatasetResamples();
             });
+        },
+        handleOutcomeSelectionChange(val) {
+            var list = Array.isArray(val) ? val.slice() : [];
+            if (list.length === 0) {
+                this.selectedOutcomeOptionsIDs = [0];
+            } else if (list.length > 1 && list[list.length - 1] === 0) {
+                // User explicitly clicked "Outcome: Overall" -> clear specific classes
+                this.selectedOutcomeOptionsIDs = [0];
+            } else if (list.length > 1 && list.indexOf(0) !== -1) {
+                // "Overall" was active and user picked specific class(es) -> drop 0
+                this.selectedOutcomeOptionsIDs = list.filter(function (id) {
+                    return Number(id) !== 0;
+                });
+            }
+            this.getDatasetResamples();
         },
         getDatasetResamples() {
             if (this._cancelSource) {

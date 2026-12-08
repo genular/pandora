@@ -394,11 +394,11 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
 const PREPROCESS_RULES = [
-    { value: "center", incompatible: ["knnImpute"] },
-    { value: "scale", incompatible: ["knnImpute"] },
-    { value: "knnImpute", incompatible: ["center", "scale"] },
-    { value: "bagImpute", incompatible: ["medianImpute"] },
-    { value: "medianImpute", incompatible: ["bagImpute"] },
+    { value: "center", incompatible: [] },
+    { value: "scale", incompatible: [] },
+    { value: "knnImpute", incompatible: ["bagImpute", "medianImpute"] },
+    { value: "bagImpute", incompatible: ["medianImpute", "knnImpute"] },
+    { value: "medianImpute", incompatible: ["bagImpute", "knnImpute"] },
     { value: "corr", incompatible: [] },
     { value: "zv", incompatible: [] },
     { value: "nzv", incompatible: [] },

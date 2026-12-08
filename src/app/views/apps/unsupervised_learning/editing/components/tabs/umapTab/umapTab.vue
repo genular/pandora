@@ -356,11 +356,11 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
 const PREPROCESS_RULES = [
-    { value: "center", incompatible: ["knnImpute"] },
-    { value: "scale", incompatible: ["knnImpute"] },
-    { value: "knnImpute", incompatible: ["center", "scale"] },
-    { value: "bagImpute", incompatible: ["medianImpute"] },
-    { value: "medianImpute", incompatible: ["bagImpute"] },
+    { value: "center", incompatible: [] },
+    { value: "scale", incompatible: [] },
+    { value: "knnImpute", incompatible: ["bagImpute", "medianImpute"] },
+    { value: "bagImpute", incompatible: ["medianImpute", "knnImpute"] },
+    { value: "medianImpute", incompatible: ["bagImpute", "knnImpute"] },
     { value: "corr", incompatible: [] },
     { value: "zv", incompatible: [] },
     { value: "nzv", incompatible: [] },
@@ -729,12 +729,20 @@ export default {
             // Resolve effective columns (including auto-selected columns when selectedColumns is empty)
             var effectiveKeys = settingsForm.selectedColumns;
             if (effectiveKeys.length === 0) {
-                var cutoff = Number(settingsForm.cutOffColumnSize) || 50000;
+                var cutoff = Math.max(2, Number(settingsForm.cutOffColumnSize) || 50000);
                 var sorted = this.availableColumns.slice().sort(function (a, b) {
+                    var ua = Number(a.unique_count) || 0;
+                    var ub = Number(b.unique_count) || 0;
+                    if (ub !== ua) {
+                        return ub - ua;
+                    }
                     return (Number(a.position) || 0) - (Number(b.position) || 0);
                 });
                 effectiveKeys = sorted
-                    .slice(Math.max(0, sorted.length - cutoff))
+                    .slice(0, cutoff)
+                    .sort(function (a, b) {
+                        return (Number(a.position) || 0) - (Number(b.position) || 0);
+                    })
                     .map(function (x) {
                         return x.remapped;
                     })

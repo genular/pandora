@@ -1016,6 +1016,10 @@ export default {
         selectedFeatureSetId() {
             this.scheduleDirtyOrRefresh();
         },
+        selectedOutcomeOptionsIDs(newVal) {
+            this.settingsForm.selectedOutcomeOptionsIDs = Array.isArray(newVal) && newVal.length > 0 ? newVal.slice() : [0];
+            this.scheduleDirtyOrRefresh();
+        },
         /** Once tab is enabled lets load the data */
         isTabDisabled(newVal) {
             if (newVal === false) {

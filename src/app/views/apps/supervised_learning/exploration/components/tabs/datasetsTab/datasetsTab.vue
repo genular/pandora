@@ -44,12 +44,12 @@
                         <el-table-column :fixed="isMobile ? false : true" min-width="96" :label="'IDs'" prop="dataSource" :show-overflow-tooltip="true">
                             <template slot-scope="scope">
                                 <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.title')">
-                                    <span v-if="scope.row.dataSource == 1">
-                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.initial") }}
-                                    </span>
-                                    <span v-else-if="scope.row.dataSource == 2">Original RFE</span>
-                                    <span v-else>
+                                    <span v-if="isRfePredictedResample(scope.row)">
                                         {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.predicted") }}
+                                    </span>
+                                    <span v-else-if="scope.row.dataSource == 2 || scope.row.dataSource == 0">Original RFE</span>
+                                    <span v-else>
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.initial") }}
                                     </span>
                                 </span>
                                 <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.resample_id')">-{{ scope.row.resampleID }}</span>
@@ -743,6 +743,15 @@ export default {
             }
             return this.tableFilters[tableReference][columnProperty];
         },
+        isRfePredictedResample(row) {
+            if (!row || !row.selectedOptions) {
+                return false;
+            }
+            if (typeof row.selectedOptions === "string") {
+                return row.selectedOptions.indexOf('"parentResampleID"') !== -1;
+            }
+            return Boolean(row.selectedOptions.parentResampleID);
+        },
         // Download and delete resample actions
         handleOperations(clickAction, rowInfo) {
             if (clickAction === "downloadResample") {
@@ -750,7 +759,7 @@ export default {
                 ApiGenarateFileDownloadLink({ downloadType: "resample", recordID: rowInfo.resampleID })
                     .then((response) => {
                         if (response && response.data && response.data.success === true && response.data.message.length > 0) {
-                            this.$alert(downloadItemsTemplate(response.data.message), "Download links (partitions are preprocessed)", {
+                            this.$alert(downloadItemsTemplate(response.data.message), "Download links (train/test partitions)", {
                                 dangerouslyUseHTMLString: true,
                                 callback: () => {},
                             });
