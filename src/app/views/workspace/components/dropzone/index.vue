@@ -53,9 +53,11 @@ export default {
             createImageThumbnails: false,
             timeout: (1000 * 60 * 60 * 24 * 2),
             dictDefaultMessage:
-                '<i style="display: table-cell; vertical-align: middle; font-size: 32px;" class="el-icon-upload">  ' +
+                '<span class="dz-upload-prompt">' +
+                '<i class="el-icon-upload dz-upload-icon" aria-hidden="true"></i>' +
+                '<span class="dz-upload-label">' +
                 this.$t("views.workspace.components.dropzone.messages.upload_placeholder") +
-                "</i>",
+                "</span></span>",
             headers: {
                 "X-Token": this.authToken || "failed",
                 "U-Path": this.workingDirectory
@@ -443,30 +445,54 @@ export default {
     }
 
     > .dz-default {
-        padding: 25px;
+        padding: 20px 14px;
         margin: 0;
 
         > span {
             width: 100%;
-            display: table;
-            > i {
-                font-size: 24px;
-                padding: 5px;
-                color: #35224a;
-            }
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dz-upload-prompt {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-family: inherit;
+        }
+
+        .dz-upload-icon {
+            font-size: 26px;
+            color: #2563eb;
+            line-height: 1;
+        }
+
+        .dz-upload-label {
+            font-family: inherit;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #475569;
+            letter-spacing: -0.005em;
+            line-height: 1.35;
         }
     }
 
     > .dz-selected {
-        border-bottom: 1px dashed $ui-background !important;
-        background: rgba(239, 240, 249, 0.67) !important;
+        border: 1.5px solid #3b82f6 !important;
+        background: #eff6ff !important;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
     }
 
     > .dz-preview {
         margin: 0;
         vertical-align: middle;
-        transition: all 0.3s linear;
-        border-bottom: 1px dashed transparent;
+        transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        border: 1.5px solid transparent;
+        border-radius: 10px;
+        padding: 4px;
         min-height: 120px;
 
         &:not(:first-child) {
@@ -474,15 +500,18 @@ export default {
         }
 
         &:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+
             .dz-image {
                 > img {
-                    filter: blur(1px);
+                    filter: blur(0.6px);
                 }
             }
         }
 
         .dz-image {
-            border-radius: 0;
+            border-radius: 8px;
             width: 100%;
             height: 100%;
 
@@ -493,7 +522,7 @@ export default {
         .dz-details {
             bottom: 0;
             top: 0;
-            color: white;
+            color: #ffffff;
             text-align: left;
             opacity: 1;
             background: transparent;
@@ -501,16 +530,27 @@ export default {
             cursor: pointer;
             .dz-size {
                 text-align: center;
-                font-size: 13px;
+                font-size: 10.5px;
+                font-weight: 600;
+                line-height: 1.25;
+                font-variant-numeric: tabular-nums;
                 position: absolute;
-                top: 5px;
-                background-color: rgba(227, 0, 110, 0.8);
+                top: 6px;
+                left: 6px;
+                padding: 2px 7px;
+                border-radius: 999px;
+                background-color: #0f172a;
+                color: #f8fafc;
+                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+                margin-bottom: 0;
             }
             .dz-filename {
                 overflow: visible;
                 position: absolute;
                 bottom: 5px;
-                color: #333;
+                color: #0f172a;
+                font-size: 12px;
+                font-weight: 500;
                 text-align: center;
                 width: 100%;
             }
@@ -522,7 +562,9 @@ export default {
                 border: none;
             }
             .dz-filename:hover span {
-                background-color: #f8f8f8;
+                background-color: #f1f5f9;
+                border-radius: 4px;
+                padding: 1px 4px;
                 white-space: nowrap;
                 border: none;
             }
@@ -578,8 +620,9 @@ export default {
             bottom: 24px;
             left: 50%;
             opacity: 0;
-            border-radius: 3px;
-            background-color: rgba(227, 0, 110, 0.85);
+            border-radius: 999px;
+            background-color: #dc2626;
+            box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
             transform: translateX(-50%);
             transition: opacity 0.18s ease;
         }

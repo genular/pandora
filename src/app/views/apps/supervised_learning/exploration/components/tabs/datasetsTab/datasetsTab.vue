@@ -2,26 +2,37 @@
     <div class="datasetsTab-container">
         <el-row align="top">
             <el-col :span="24">
-                <el-card class="box-card" shadow="hover">
+                <el-card class="box-card step-card" shadow="never">
                     <div slot="header" class="card-header-flex">
-                        <div class="card_intro">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.title") }}</div>
-                        <div v-if="selectedFeatureSetId > 0 && hasDynamicDistributionTabs && queueClassesDisplay.length > 0" class="models_actions_wrap">
-                            <div class="models_actions">
-                                <el-select
-                                    class="classes-select"
-                                    v-model="selectedClasses"
-                                    multiple
-                                    filterable
-                                    remote
-                                    default-first-option
-                                    :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.filters.exploration_classes.placeholder')"
-                                    size="small"
-                                    :remote-method="filterAvaliableClasses"
-                                    @change="selectChangeClasses"
-                                    @focus="selectSuggestClasses"
-                                >
-                                    <el-option v-for="classItem in queueClassesDisplay" :key="classItem.remapped" :label="classItem.original" :value="classItem.remapped" :disabled="classItem.unique < 2"></el-option>
-                                </el-select>
+                        <div class="step-heading-group">
+                            <span class="step-circle" :class="{ 'is-complete': selectedFeatureSetId > 0 }" aria-hidden="true">1</span>
+                            <div class="step-title-copy">
+                                <div class="card_intro">Dataset splits</div>
+                                <div class="step-helper">Pick a training/testing split to inspect its trained models.</div>
+                            </div>
+                        </div>
+                        <div class="models_actions_right">
+                            <span v-if="activeResamplesList.length > 0" class="selection-count-badge is-neutral">
+                                {{ activeResamplesList.length }} {{ activeResamplesList.length === 1 ? "split" : "splits" }}
+                            </span>
+                            <div v-if="selectedFeatureSetId > 0 && hasDynamicDistributionTabs && queueClassesDisplay.length > 0" class="models_actions_wrap">
+                                <div class="models_actions">
+                                    <el-select
+                                        class="classes-select"
+                                        v-model="selectedClasses"
+                                        multiple
+                                        filterable
+                                        remote
+                                        default-first-option
+                                        :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.filters.exploration_classes.placeholder')"
+                                        size="small"
+                                        :remote-method="filterAvaliableClasses"
+                                        @change="selectChangeClasses"
+                                        @focus="selectSuggestClasses"
+                                    >
+                                        <el-option v-for="classItem in queueClassesDisplay" :key="classItem.remapped" :label="classItem.original" :value="classItem.remapped" :disabled="classItem.unique < 2"></el-option>
+                                    </el-select>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -30,7 +41,7 @@
                     <el-table ref="resamplesTable" v-loading="tableLoading.resamples" :data="displayResamples" :row-class-name="resamplesTableRowClass" @select-all="selectResample" @select="selectResample" row-key="resampleID" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
 
-                        <el-table-column :fixed="isMobile ? false : true" min-width="115" :label="'IDs'" prop="dataSource" :show-overflow-tooltip="true">
+                        <el-table-column :fixed="isMobile ? false : true" min-width="96" :label="'IDs'" prop="dataSource" :show-overflow-tooltip="true">
                             <template slot-scope="scope">
                                 <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.title')">
                                     <span v-if="scope.row.dataSource == 1">
@@ -49,7 +60,7 @@
                             v-for="(performanceItem, performanceIndex) in jobDetailsData.performance"
                             :prop="'performance|' + performanceItem"
                             :key="performanceItem + '_' + performanceIndex"
-                            min-width="120"
+                            min-width="138"
                             :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))"
                             :show-overflow-tooltip="true"
                             :render-header="
@@ -66,9 +77,9 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column :label="'Details'" prop="samplesTotal" min-width="150">
+                        <el-table-column :label="'Details'" prop="samplesTotal" min-width="144">
                             <template slot-scope="scope">
-                                <span>
+                                <span style="white-space: nowrap;">
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.samples_total')" v-if="scope.row.samplesTotal">{{ scope.row.samplesTotal }}</span>
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.samples_training')" v-if="scope.row.samplesTotal"> - {{ scope.row.samplesTraining }}</span>
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.samples_testing')" v-if="scope.row.samplesTotal"> - {{ scope.row.samplesTesting }}</span>
@@ -78,7 +89,7 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column align="center" class-name="settings" :fixed="isMobile ? false : 'right'" min-width="140" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.actions')">
+                        <el-table-column align="center" class-name="settings" :fixed="isMobile ? false : 'right'" width="124" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.actions')">
                             <template slot="header">
                                 <el-popover v-if="tableFiltersOrder['resamplesTable'].length > 0" placement="left" :trigger="isCompact ? 'click' : 'hover'">
                                     <el-card class="box-card">
@@ -96,9 +107,9 @@
                                 <span v-else>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.actions") }}</span>
                             </template>
                             <template slot-scope="scope">
-                                <el-button-group>
-                                    <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.download.title')" style="float: left" type="success" icon="el-icon-download" @click="handleOperations('downloadResample', scope.row)"></el-button>
-                                    <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.title')" style="float: right" type="danger" icon="el-icon-delete" @click="handleOperations('deleteResample', scope.row)"></el-button>
+                                <el-button-group style="display: inline-flex; flex-wrap: nowrap;">
+                                    <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.download.title')" type="success" icon="el-icon-download" @click="handleOperations('downloadResample', scope.row)"></el-button>
+                                    <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.title')" type="danger" icon="el-icon-delete" @click="handleOperations('deleteResample', scope.row)"></el-button>
                                 </el-button-group>
                             </template>
                         </el-table-column>
@@ -107,12 +118,43 @@
                 </el-card>
             </el-col>
         </el-row>
-        <el-row align="top" style="margin-top: 15px">
+        <el-row align="top" style="margin-top: 14px">
             <el-col :span="24">
-                <el-card class="box-card" shadow="hover">
+                <el-card class="box-card step-card" shadow="never">
                     <div slot="header" class="card-header-flex">
-                        <div class="card_intro">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.title") }}</div>
+                        <div class="step-heading-group">
+                            <span class="step-circle" :class="{ 'is-complete': selectedModelsIDs.length > 0 }" aria-hidden="true">2</span>
+                            <div class="step-title-copy">
+                                <div class="card_intro">Compare trained models</div>
+                                <div class="step-helper">Check models to compare metrics, ROC curves, and top features.</div>
+                            </div>
+                        </div>
                         <div class="models_actions models-header-actions">
+                            <span
+                                v-if="selectedFeatureSetId > 0 && activeModelsList.length > 0"
+                                class="selection-count-badge"
+                                :class="selectedModelsIDs.length > 0 ? 'is-active' : 'is-neutral'"
+                            >
+                                {{ selectedModelsIDs.length }} of {{ validModelsCount }} selected
+                            </span>
+                            <el-button
+                                v-if="validModelsCount > 0"
+                                size="mini"
+                                plain
+                                round
+                                @click="toggleSelectAllModels"
+                            >
+                                {{ allValidModelsSelected ? "Clear" : "Select all" }}
+                            </el-button>
+                            <el-button
+                                v-if="selectedModelsIDs.length > 0 && !allValidModelsSelected"
+                                size="mini"
+                                type="text"
+                                class="clear-selection-link"
+                                @click="clearSelectedModels"
+                            >
+                                Clear
+                            </el-button>
                             <el-button
                                 v-if="tableFiltersOrder['modelDetailsTable'].length > 0"
                                 size="mini"
@@ -125,7 +167,7 @@
                                 {{ $te("globals.buttons.clear_all_filters") ? $t("globals.buttons.clear_all_filters") : "Clear all filters" }} ({{ tableFiltersOrder['modelDetailsTable'].length }})
                             </el-button>
                             <el-button-group v-if="selectedModelsIDs.length > 0">
-                                <el-button size="small" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.title')" type="success" icon="el-icon-download" @click="handleOperations('downloadModels', null)"></el-button>
+                                <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.title')" type="success" icon="el-icon-download" @click="handleOperations('downloadModels', null)"></el-button>
                                 <!-- TODO
                                 <el-button
                                     size="small"
@@ -146,7 +188,7 @@
                         </div>
                     </div>
                     <!-- Model Details data -->
-                    <el-table ref="modelDetailsTable" v-loading="tableLoading.models" :data="displayModels" @select-all="handleModelsSelectionChange" @select="handleModelsSelectionChange" row-key="modelID" :empty-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.no_data')" :border="false" style="width: 100%" size="medium">
+                    <el-table ref="modelDetailsTable" v-loading="tableLoading.models" :data="displayModels" @select-all="handleModelsSelectionChange" @select="handleModelsSelectionChange" row-key="modelID" :empty-text="modelsTableEmptyText" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection :selectable="checkModelsSelectionChange"></el-table-column>
                         <el-table-column
                             :fixed="isMobile ? false : true"
@@ -196,7 +238,7 @@
                             v-for="(performanceItem, performanceIndex) in jobDetailsData.performance"
                             :prop="'performance|' + performanceItem"
                             :key="performanceItem + '_' + performanceIndex"
-                            min-width="120"
+                            min-width="138"
                             :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))"
                             :show-overflow-tooltip="true"
                             :render-header="
@@ -234,21 +276,66 @@
                 </el-card>
             </el-col>
         </el-row>
-        <el-row>
-            <el-col :span="24" style="margin-top: 15px">
-                <el-tabs v-model="activeDatasetSubTabName" v-if="selectedFeatureSetId > 0" type="card">
-                    <!-- Don't display Tab Pane if it doesn't satisfy display criteria -->
-                    <el-tab-pane v-for="item in visibleDatasetSubTabs" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
-                        <span slot="label">
-                            <i :class="item.icon"></i>
-                            {{ item.label }}
+        <el-row v-if="selectedFeatureSetId > 0" class="analysis-step-section">
+            <el-col :span="24">
+                <div class="analysis-section-header">
+                    <div class="step-heading-group">
+                        <span class="step-circle" :class="{ 'is-complete': selectedModelsIDs.length > 0 }" aria-hidden="true">3</span>
+                        <div class="step-title-copy">
+                            <div class="card_intro">Visual &amp; Statistical Analysis</div>
+                            <div class="step-helper">{{ activeSubTabDescription }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    v-if="selectedModelsIDs.length === 0 && activeModelsList.length > 0"
+                    class="model-prompt-banner"
+                    role="status"
+                >
+                    <div class="prompt-banner-main">
+                        <i class="el-icon-info prompt-banner-icon" aria-hidden="true"></i>
+                        <span class="prompt-banner-text">
+                            Select one or more models in Step 2 above to unlock Variable Importance, Training Summary, ROC Curves, and Model Interpretation.
+                        </span>
+                    </div>
+                    <el-button
+                        v-if="validModelsCount > 0"
+                        size="mini"
+                        type="primary"
+                        round
+                        icon="el-icon-magic-stick"
+                        class="prompt-banner-btn"
+                        @click="selectTopModels(3)"
+                    >
+                        Select top {{ topAutoSelectCount }} {{ topAutoSelectCount === 1 ? "model" : "models" }}
+                    </el-button>
+                </div>
+
+                <el-tabs v-model="activeDatasetSubTabName" type="card" class="analysis-sub-tabs">
+                    <el-tab-pane
+                        v-for="item in allDatasetSubTabs"
+                        :label="item.label"
+                        :key="item.key"
+                        :name="item.key"
+                        :disabled="isSubTabDisabled(item)"
+                    >
+                        <span slot="label" class="sub-tab-label" :title="getSubTabDisabledHint(item)">
+                            <i :class="item.icon" class="sub-tab-icon" aria-hidden="true"></i>
+                            <span>{{ item.label }}</span>
+                            <span
+                                v-if="isSubTabDisabled(item) && item.restriction_details >= 2 && selectedModelsIDs.length > 0"
+                                class="tab-req-pill"
+                            >
+                                {{ item.restriction_details }}+
+                            </span>
                         </span>
                         <keep-alive>
                             <sub-tab-pane
-                                v-if="activeDatasetSubTabName === item.key"
+                                v-if="activeDatasetSubTabName === item.key && !isSubTabDisabled(item)"
                                 :currentView="item.view"
                                 :columnName="item.key"
-                                :isTabDisabled="isTabDisabled(item)"
+                                :isTabDisabled="isSubTabDisabled(item)"
                                 :isActive="activeDatasetSubTabName === item.key"
                                 :jobDetailsData="jobDetailsData"
                             ></sub-tab-pane>
@@ -325,6 +412,84 @@ function isNumericMetricValid(value) {
     return !isNaN(num) && isFinite(num) && num !== 0;
 }
 
+function isPerformanceValid(performance) {
+    if (!performance || typeof performance !== "object") {
+        return false;
+    }
+    return Object.keys(performance).some(function (key) {
+        return isNumericMetricValid(performance[key]);
+    });
+}
+
+function isModelSelectable(model) {
+    return Boolean(model && model.status > 0 && model.performance && isPerformanceValid(model.performance));
+}
+
+function isResampleSelectable(row) {
+    return Boolean(row && Number(row.modelsTotal) > 0 && Number(row.dataSource) !== 2);
+}
+
+function pickDefaultResample(resamplesList) {
+    var list = Array.isArray(resamplesList) ? resamplesList : [];
+    var fallback = null;
+    for (var i = 0; i < list.length; i++) {
+        var row = list[i];
+        if (!isResampleSelectable(row)) {
+            continue;
+        }
+        if (Number(row.dataSource) === 1) {
+            return row;
+        }
+        if (!fallback) {
+            fallback = row;
+        }
+    }
+    return fallback;
+}
+
+function pickTopValidModels(modelsList, perfMetrics, maxCount) {
+    var list = Array.isArray(modelsList) ? modelsList : [];
+    var limit = typeof maxCount === "number" && maxCount > 0 ? maxCount : 3;
+    var primaryMetric = Array.isArray(perfMetrics) && perfMetrics.length > 0 ? perfMetrics[0] : null;
+    var valid = [];
+
+    for (var i = 0; i < list.length; i++) {
+        var model = list[i];
+        if (!isModelSelectable(model)) {
+            continue;
+        }
+        var score = -Infinity;
+        if (primaryMetric && model.performance && model.performance[primaryMetric] !== undefined && model.performance[primaryMetric] !== null && model.performance[primaryMetric] !== "") {
+            var parsed = parseFloat(model.performance[primaryMetric]);
+            if (!isNaN(parsed) && isFinite(parsed)) {
+                score = parsed;
+            }
+        }
+        valid.push({ model: model, idx: i, score: score });
+    }
+
+    if (primaryMetric && valid.length > 1) {
+        var hasAnyScore = valid.some(function (entry) {
+            return entry.score > -Infinity;
+        });
+        if (hasAnyScore) {
+            valid.sort(function (a, b) {
+                if (b.score !== a.score) {
+                    return b.score - a.score;
+                }
+                return a.idx - b.idx;
+            });
+        }
+    }
+
+    var count = Math.min(limit, valid.length);
+    var out = [];
+    for (var j = 0; j < count; j++) {
+        out.push(valid[j].model);
+    }
+    return out;
+}
+
 export default {
     name: "datasetsTab",
     mixins: [responsiveMixin],
@@ -382,7 +547,7 @@ export default {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.variableImportanceTab.title"),
                     view: "variableImportanceTab",
                     key: "varImp",
-                    icon: "fa fa-balance-scale",
+                    icon: "el-icon-s-data",
                     restriction: "selectedModels",
                     restriction_details: -1,
                     // If restriction (selectedModels) is array this is more or eq.. >=1 it will pass
@@ -391,7 +556,7 @@ export default {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.summaryTab.title"),
                     view: "summaryTab",
                     key: "summaryTab",
-                    icon: "fa fa-balance-scale",
+                    icon: "el-icon-data-board",
                     restriction: "selectedModels",
                     restriction_details: 2,
                 },
@@ -399,7 +564,7 @@ export default {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.rocAnalysisTab.title"),
                     view: "rocAnalysisTab",
                     key: "rocAnalysisTab",
-                    icon: "fa fa-balance-scale",
+                    icon: "el-icon-data-line",
                     restriction: "selectedModels",
                     restriction_details: 1,
                 },
@@ -407,7 +572,7 @@ export default {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.modelInterpretationTab.title"),
                     view: "modelInterpretationTab",
                     key: "modelInterpretationTab",
-                    icon: "fa fa-balance-scale",
+                    icon: "el-icon-discover",
                     restriction: "selectedModels",
                     restriction_details: 1,
                 },
@@ -415,14 +580,14 @@ export default {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.samrAnalysisTab.title"),
                     view: "samrAnalysisTab",
                     key: "samrAnalysisTab",
-                    icon: "fa fa-balance-scale",
+                    icon: "el-icon-s-marketing",
                     restriction: "selectedFeatureSetId",
                 },
                 // {
                 //     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.catBoostTab.title"),
                 //     view: "catBoostTab",
                 //     key: "catBoostTab",
-                //     icon: "fa fa-balance-scale",
+                //     icon: "el-icon-s-data",
                 //     restriction: "selectedModels",
                 //     restriction_details: 10000,
                 // },
@@ -437,12 +602,54 @@ export default {
             var comps = subTabPane && subTabPane.components ? subTabPane.components : null;
             return Boolean(comps && (comps.booleanDistributionTab || comps.otherDistributionTab));
         },
+        /** Always keep core analysis tabs visible (upgrade stale persisted icons without dropping dynamic class tabs) */
+        allDatasetSubTabs() {
+            var stored = Array.isArray(this.datasetsTabMapOptions) ? this.datasetsTabMapOptions : [];
+            var coreTabs = this.datasetsTabMapOptionsTemplate.map(function (tpl) {
+                return Object.assign({}, tpl);
+            });
+            var dynamicTabs = stored.filter(function (item) {
+                return item && item.isDynamicClass === true;
+            });
+            return coreTabs.concat(dynamicTabs);
+        },
         visibleDatasetSubTabs() {
-            var list = Array.isArray(this.datasetsTabMapOptions) ? this.datasetsTabMapOptions : [];
+            var list = this.allDatasetSubTabs;
             var self = this;
             return list.filter(function (item) {
                 return !self.isTabDisabled(item);
             });
+        },
+        validActiveModels() {
+            var list = Array.isArray(this.activeModelsList) ? this.activeModelsList : [];
+            return list.filter(function (model) {
+                return isModelSelectable(model);
+            });
+        },
+        validModelsCount() {
+            return this.validActiveModels.length;
+        },
+        topAutoSelectCount() {
+            return Math.min(3, this.validModelsCount);
+        },
+        allValidModelsSelected() {
+            return this.validModelsCount > 0 && this.selectedModelsIDs.length >= this.validModelsCount;
+        },
+        modelsTableEmptyText() {
+            if (this.selectedFeatureSetId <= 0 && this.activeResamplesList.length > 0) {
+                return "Check a dataset split in Step 1 above to view its trained models.";
+            }
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.no_data");
+        },
+        activeSubTabDescription() {
+            var descriptions = {
+                varImp: "Rank top predictive features and inspect their value distributions across outcome classes.",
+                summaryTab: "Compare cross-validation metric distributions and training summaries across selected models.",
+                rocAnalysisTab: "Evaluate ROC curves, sensitivity/specificity trade-offs, and AUC scores.",
+                modelInterpretationTab: "Inspect model predictions, confusion matrices, and decision explanations.",
+                samrAnalysisTab: "Run Significance Analysis of Microarrays (SAM) to detect differentially expressed features.",
+            };
+            return descriptions[this.activeDatasetSubTabName] || "Explore class distribution patterns across the selected dataset split.";
         },
         currentResampleModels() {
             var models = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
@@ -504,16 +711,21 @@ export default {
             },
         },
     },
+    created() {
+        this._autoSelectedResampleId = null;
+        this._userClearedResampleForQueue = null;
+        this._lastQueueId = null;
+    },
     mounted() {
         console.log("mounted: " + this.$options.name);
-        if (!Array.isArray(this.datasetsTabMapOptions) || this.datasetsTabMapOptions.length === 0) {
-            this.datasetsTabMapOptions = this.datasetsTabMapOptionsTemplate.map(function (item) {
-                return Object.assign({}, item);
-            });
+        this.datasetsTabMapOptions = this.syncCoreTabsMetadata(this.datasetsTabMapOptions);
+        if (this.jobDetailsData && this.jobDetailsData.queueDetails && this.jobDetailsData.queueDetails.id) {
+            this._lastQueueId = this.jobDetailsData.queueDetails.id;
         }
         if (this.jobDetailsData && Array.isArray(this.jobDetailsData.resamplesList) && this.jobDetailsData.resamplesList.length > 0) {
             this.activeResamplesList = this.jobDetailsData.resamplesList.slice();
             this.paginateResamples(1);
+            this.initSelectedResample(this.activeResamplesList);
         }
     },
     activated() {
@@ -761,19 +973,128 @@ export default {
                 }
             }
         },
-        // Restore user selection of models for specific feature set!
+        syncCoreTabsMetadata(existingTabs) {
+            var list = Array.isArray(existingTabs) ? existingTabs : [];
+            var coreTabs = this.datasetsTabMapOptionsTemplate.map(function (item) {
+                return Object.assign({}, item);
+            });
+            var dynamicTabs = list.filter(function (item) {
+                return item && item.isDynamicClass === true;
+            });
+            return coreTabs.concat(dynamicTabs);
+        },
+        isSubTabDisabled(item) {
+            return this.isTabDisabled(item);
+        },
+        getSubTabDisabledHint(item) {
+            if (!item || !this.isSubTabDisabled(item)) {
+                return "";
+            }
+            if (item.restriction === "selectedModels") {
+                if (typeof item.restriction_details === "number" && item.restriction_details >= 2) {
+                    return "Select at least " + item.restriction_details + " models in Step 2 to unlock " + item.label;
+                }
+                return "Select at least 1 model in Step 2 to unlock " + item.label;
+            }
+            return "Select a dataset split in Step 1 to unlock " + item.label;
+        },
+        ensureValidActiveSubTab(prevCount) {
+            var tabs = this.allDatasetSubTabs;
+            var activeTabObj = tabs.find((tab) => tab.key === this.activeDatasetSubTabName);
+            if (!activeTabObj || this.isSubTabDisabled(activeTabObj)) {
+                var firstEnabledTab = tabs.find((tab) => !this.isSubTabDisabled(tab));
+                if (firstEnabledTab) {
+                    this.activeDatasetSubTabName = firstEnabledTab.key;
+                }
+            } else if (prevCount === 0 && this.selectedModels.length >= 1 && this.activeDatasetSubTabName === "samrAnalysisTab") {
+                this.activeDatasetSubTabName = "varImp";
+            }
+        },
+        syncModelTableCheckboxes(modelsToCheck) {
+            var rows = Array.isArray(modelsToCheck) ? modelsToCheck : [];
+            this.$nextTick(() => {
+                if (!this.$refs.modelDetailsTable) {
+                    return;
+                }
+                this.$refs.modelDetailsTable.clearSelection();
+                for (var i = 0; i < rows.length; i++) {
+                    this.$refs.modelDetailsTable.toggleRowSelection(rows[i], true);
+                }
+            });
+        },
+        applyModelSelection(models, autoSwitchFromSam) {
+            var prevCount = this.selectedModels.length;
+            var list = Array.isArray(models) ? models : [];
+            var seen = Object.create(null);
+            var filtered = [];
+            for (var i = 0; i < list.length; i++) {
+                var m = list[i];
+                if (!isModelSelectable(m) || seen[m.modelID]) {
+                    continue;
+                }
+                seen[m.modelID] = true;
+                filtered.push(m);
+            }
+            this.selectedModels = filtered;
+            this.selectedModelsIDs = filtered.map(function (model) {
+                return model.modelID;
+            });
+            this.syncModelTableCheckboxes(filtered);
+            this.ensureValidActiveSubTab(autoSwitchFromSam ? 0 : prevCount);
+        },
+        selectTopModels(maxCount) {
+            var perfMetrics = this.jobDetailsData && Array.isArray(this.jobDetailsData.performance) ? this.jobDetailsData.performance : [];
+            var topModels = pickTopValidModels(this.activeModelsList, perfMetrics, maxCount || 3);
+            this._autoSelectedResampleId = this.selectedFeatureSetId;
+            this.applyModelSelection(topModels, true);
+        },
+        toggleSelectAllModels() {
+            this._autoSelectedResampleId = this.selectedFeatureSetId;
+            if (this.allValidModelsSelected) {
+                this.applyModelSelection([], false);
+            } else {
+                this.applyModelSelection(this.validActiveModels, true);
+            }
+        },
+        clearSelectedModels() {
+            this._autoSelectedResampleId = this.selectedFeatureSetId;
+            this.applyModelSelection([], false);
+        },
+        // Restore user selection of models for specific feature set, or auto-select top 3 valid models once per resample
         initSelectedModels() {
-            if (this.selectedModelsIDs.length > 0 && this.selectedModels.length === 0 && this.selectedFeatureSetId > 0) {
-                if (this.activeModelsList.length > 0 && this.$refs.modelDetailsTable) {
-                    var selectedIdSet = this.selectedModelsIDs;
-                    this.selectedModels = this.activeModelsList.filter(function (model) {
-                        return selectedIdSet.indexOf(model.modelID) !== -1;
-                    });
-                    this.selectedModels.forEach((row) => {
-                        this.$refs.modelDetailsTable.toggleRowSelection(row, true);
-                    });
+            if (this.selectedFeatureSetId <= 0 || !Array.isArray(this.activeModelsList) || this.activeModelsList.length === 0) {
+                return;
+            }
+            var selectedIdSet = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs : [];
+            if (selectedIdSet.length > 0) {
+                var matched = this.activeModelsList.filter(function (model) {
+                    return isModelSelectable(model) && selectedIdSet.indexOf(model.modelID) !== -1;
+                });
+                if (matched.length > 0) {
+                    this._autoSelectedResampleId = this.selectedFeatureSetId;
+                    this.selectedModels = matched;
+                    if (matched.length !== selectedIdSet.length) {
+                        this.selectedModelsIDs = matched.map(function (m) {
+                            return m.modelID;
+                        });
+                    }
+                    this.syncModelTableCheckboxes(matched);
+                    this.ensureValidActiveSubTab(0);
+                    return;
                 }
             }
+
+            // Do not re-force auto-selection if the user explicitly unchecked all models on this resample
+            if (this._autoSelectedResampleId === this.selectedFeatureSetId) {
+                this.selectedModels = [];
+                this.ensureValidActiveSubTab(0);
+                return;
+            }
+
+            this._autoSelectedResampleId = this.selectedFeatureSetId;
+            var perfMetrics = this.jobDetailsData && Array.isArray(this.jobDetailsData.performance) ? this.jobDetailsData.performance : [];
+            var topModels = pickTopValidModels(this.activeModelsList, perfMetrics, 3);
+            this.applyModelSelection(topModels, topModels.length > 0);
         },
         /**
          * Check if Tab should be disabled based on restriction property in datasetsTabMapOptions
@@ -832,24 +1153,12 @@ export default {
         // Selects models on user check-box click
         handleModelsSelectionChange(selection) {
             var prevCount = this.selectedModels.length;
-
-            var isPerformanceValid = function (performance) {
-                if (!performance || typeof performance !== "object") {
-                    return false;
-                }
-                return Object.keys(performance).some(function (key) {
-                    return isNumericMetricValid(performance[key]);
-                });
-            };
-
-            var isValidModel = function (model) {
-                return Boolean(model && model.status > 0 && model.performance && isPerformanceValid(model.performance));
-            };
+            this._autoSelectedResampleId = this.selectedFeatureSetId;
 
             var filteredSelection = [];
             var invalidSelection = [];
             for (var i = 0; i < selection.length; i++) {
-                if (isValidModel(selection[i])) {
+                if (isModelSelectable(selection[i])) {
                     filteredSelection.push(selection[i]);
                 } else {
                     invalidSelection.push(selection[i]);
@@ -869,15 +1178,7 @@ export default {
             }
 
             // Keep user on current sub-tab if still valid; switch only if disabled or coming from 0 selected models
-            var activeTabObj = this.datasetsTabMapOptions.find((tab) => tab.key === this.activeDatasetSubTabName);
-            if (!activeTabObj || this.isTabDisabled(activeTabObj)) {
-                var firstEnabledTab = this.datasetsTabMapOptions.find((tab) => !this.isTabDisabled(tab));
-                if (firstEnabledTab) {
-                    this.activeDatasetSubTabName = firstEnabledTab.key;
-                }
-            } else if (prevCount === 0 && this.selectedModels.length >= 1 && this.activeDatasetSubTabName === "samrAnalysisTab") {
-                this.activeDatasetSubTabName = "varImp";
-            }
+            this.ensureValidActiveSubTab(prevCount);
         },
         paginateResamplesSizeChange(val) {
             this.paginateResamplesData.page_size = val;
@@ -910,9 +1211,44 @@ export default {
                 (zeroIdx + 1) * this.paginateModelsData.page_size
             );
         },
+        initSelectedResample(resamplesList) {
+            var list = Array.isArray(resamplesList) ? resamplesList : [];
+            if (list.length === 0) {
+                return;
+            }
+            var queueId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var targetRow = null;
+            if (this.selectedFeatureSetId > 0) {
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i] && list[i].resampleID === this.selectedFeatureSetId && isResampleSelectable(list[i])) {
+                        targetRow = list[i];
+                        break;
+                    }
+                }
+            }
+            if (!targetRow) {
+                if (this._userClearedResampleForQueue !== null && this._userClearedResampleForQueue === queueId) {
+                    return;
+                }
+                targetRow = pickDefaultResample(list);
+            }
+            if (!targetRow) {
+                return;
+            }
+            this.$nextTick(() => {
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.clearSelection();
+                    this.$refs.resamplesTable.toggleRowSelection(targetRow, true);
+                }
+                this.selectResample([], targetRow, true);
+            });
+        },
         selectResample(selection, row, init = false) {
+            var currentQueueId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
             // In-case "select all" check-box is pressed, row is undefined
             if (typeof row === "undefined") {
+                this._userClearedResampleForQueue = currentQueueId;
+                this._autoSelectedResampleId = null;
                 this.selectedFeatureSetId = 0;
                 this.activeModelsList = [];
                 this.displayModels = [];
@@ -966,6 +1302,7 @@ export default {
             }
 
             if (row.resampleID !== this.selectedFeatureSetId || init === true) {
+                this._userClearedResampleForQueue = null;
                 this.selectedFeatureSetId = row.resampleID;
                 this.$set(this.tableFilters, "modelDetailsTable", {});
                 this.$set(this.tableFiltersOrder, "modelDetailsTable", []);
@@ -994,6 +1331,8 @@ export default {
                 });
             } else {
                 // Nothing is selected
+                this._userClearedResampleForQueue = currentQueueId;
+                this._autoSelectedResampleId = null;
                 this.selectedFeatureSetId = 0;
                 this.activeModelsList = [];
                 this.displayModels = [];
@@ -1387,16 +1726,20 @@ export default {
             });
         },
         "jobDetailsData.queueDetails": function (newVal) {
+            var nextQueueId = newVal && newVal.id ? newVal.id : null;
+            if (nextQueueId !== this._lastQueueId) {
+                this._lastQueueId = nextQueueId;
+                this._autoSelectedResampleId = null;
+                this._userClearedResampleForQueue = null;
+            }
             if (newVal && typeof newVal.selectedOptions !== "undefined") {
                 this.queueClassesDisplay = Array.isArray(newVal.selectedOptions.classes) ? newVal.selectedOptions.classes : [];
                 this.$set(this.tableFilters, "resamplesTable", {});
                 this.$set(this.tableFiltersOrder, "resamplesTable", []);
 
                 this.$nextTick(() => {
-                    this.datasetsTabMapOptions = this.datasetsTabMapOptionsTemplate.map(function (item) {
-                        return Object.assign({}, item);
-                    });
-                    if (this.selectedModelsIDs.length === 0 && this.selectedFeatureSetId <= 0) {
+                    this.datasetsTabMapOptions = this.syncCoreTabsMetadata([]);
+                    if (this.selectedModelsIDs.length === 0 && this.selectedFeatureSetId <= 0 && this.activeResamplesList.length === 0) {
                         this.activeModelsList = [];
                         this.displayModels = [];
                         this.selectedModels = [];
@@ -1421,18 +1764,13 @@ export default {
             }
 
             this.$nextTick(() => {
-                // If we have selectedFeatureSetId preselect its matching row
-                if (this.selectedFeatureSetId > 0) {
-                    const selectedRow = list.filter((item) => item.resampleID === this.selectedFeatureSetId);
-                    if (selectedRow.length === 1) {
-                        this.$nextTick(() => {
-                            if (this.$refs.resamplesTable) {
-                                this.$refs.resamplesTable.toggleRowSelection(selectedRow[0], true);
-                            }
-                            this.selectResample([], selectedRow[0], true);
-                        });
-                    }
+                if (list.length === 0) {
+                    this.activeModelsList = [];
+                    this.displayModels = [];
+                    this.selectedModels = [];
+                    return;
                 }
+                this.initSelectedResample(list);
             });
         },
     },
@@ -1440,9 +1778,16 @@ export default {
 </script>
 <style rel="stylesheet/scss" lang="scss">
 .datasetsTab-container {
-    /* Mark active tab in bold */
-    .el-tabs--card > .el-tabs__header .el-tabs__item.is-active {
-        font-weight: bold;
+    .step-card {
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+        > .el-card__header {
+            padding: 12px 16px;
+            background-color: #fbfcfe;
+            border-bottom: 1px solid #edf2f7;
+        }
     }
 
     .card-header-flex {
@@ -1453,9 +1798,95 @@ export default {
         gap: 8px 12px;
     }
 
+    .step-heading-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex: 1 1 240px;
+    }
+
+    .step-circle {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 12.5px;
+        font-weight: 700;
+        background-color: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1d4ed8;
+        transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+
+        &.is-complete {
+            background-color: #2563eb;
+            border-color: #2563eb;
+            color: #ffffff;
+        }
+    }
+
+    .step-title-copy {
+        min-width: 0;
+    }
+
     .card_intro {
-        line-height: 1.4;
-        font-weight: 500;
+        line-height: 1.3;
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .step-helper {
+        margin-top: 2px;
+        font-size: 12px;
+        line-height: 1.35;
+        color: #64748b;
+    }
+
+    .models_actions_right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        max-width: 100%;
+    }
+
+    .selection-count-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.3;
+        white-space: nowrap;
+
+        &.is-active {
+            background-color: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            color: #065f46;
+        }
+
+        &.is-neutral {
+            background-color: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+        }
+    }
+
+    .clear-selection-link {
+        padding: 4px 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+
+        &:hover {
+            color: #dc2626;
+        }
     }
 
     .models_actions_wrap {
@@ -1469,13 +1900,130 @@ export default {
         flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;
-        gap: 8px;
+        gap: 6px 8px;
         max-width: 100%;
+
+        .el-button {
+            margin-left: 0;
+        }
 
         .classes-select {
             width: 100%;
             max-width: 350px;
             min-width: 0;
+        }
+    }
+
+    .analysis-step-section {
+        margin-top: 16px;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px 16px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .analysis-section-header {
+        margin-bottom: 12px;
+    }
+
+    .model-prompt-banner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 14px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+        border: 1px solid #bfdbfe;
+        background-color: #eff6ff;
+        color: #1e40af;
+
+        .prompt-banner-main {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex: 1 1 260px;
+            min-width: 0;
+        }
+
+        .prompt-banner-icon {
+            font-size: 16px;
+            color: #2563eb;
+            flex-shrink: 0;
+        }
+
+        .prompt-banner-text {
+            font-size: 12.5px;
+            line-height: 1.4;
+            min-width: 0;
+            word-break: break-word;
+        }
+
+        .prompt-banner-btn {
+            flex-shrink: 0;
+            font-weight: 600;
+        }
+    }
+
+    .sub-tab-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .sub-tab-icon {
+        font-size: 14px;
+        color: #64748b;
+        transition: color 0.14s ease;
+    }
+
+    .tab-req-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 5px;
+        border-radius: 999px;
+        background-color: #f1f5f9;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1.5;
+    }
+
+    /* Mark active tab in bold and keep locked tabs clearly legible */
+    .analysis-sub-tabs.el-tabs--card > .el-tabs__header {
+        margin-bottom: 14px;
+        border-bottom-color: #e2e8f0;
+
+        .el-tabs__nav {
+            border-color: #e2e8f0;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+        }
+
+        .el-tabs__item {
+            border-left-color: #e2e8f0;
+            color: #334155;
+            font-weight: 500;
+            padding: 0 14px;
+
+            &.is-active {
+                font-weight: 700;
+                color: #1d4ed8;
+                background-color: #ffffff;
+
+                .sub-tab-icon {
+                    color: #2563eb;
+                }
+            }
+
+            &.is-disabled {
+                opacity: 0.5;
+                color: #64748b;
+                background-color: #f8fafc;
+                cursor: not-allowed !important;
+            }
         }
     }
 
@@ -1498,10 +2046,24 @@ export default {
 
 @media only screen and (max-width: 767px) {
     .datasetsTab-container {
+        .step-card > .el-card__header {
+            padding: 10px 12px;
+        }
+
+        .analysis-step-section {
+            padding: 12px;
+        }
+
+        .models_actions_right {
+            justify-content: flex-start;
+            width: 100%;
+        }
+
         .models_actions_wrap {
             flex: 1 1 100%;
             width: 100%;
         }
+
         .models_actions {
             justify-content: flex-start;
             width: 100%;
@@ -1509,6 +2071,19 @@ export default {
             .classes-select {
                 max-width: 100%;
             }
+        }
+
+        .model-prompt-banner {
+            padding: 10px 12px;
+
+            .prompt-banner-btn {
+                width: 100%;
+            }
+        }
+
+        .analysis-sub-tabs.el-tabs--card > .el-tabs__header .el-tabs__item {
+            padding: 0 10px;
+            font-size: 12.5px;
         }
     }
 }

@@ -1,9 +1,21 @@
 <template>
     <div class="selected-files-container">
-        <router-link v-if="selectedFiles.length < 1 && !selectedQueueID" to="/workspace/index" class="files-view-item empty-selection">
-            {{ $t("components.SelectedFiles.select_file") }}
+        <router-link
+            v-if="selectedFiles.length < 1 && !selectedQueueID"
+            to="/workspace/index"
+            class="files-view-item empty-selection"
+            :title="$t('components.SelectedFiles.select_file')"
+        >
+            <i class="el-icon-folder-opened pill-icon" aria-hidden="true"></i>
+            <span class="file-label">{{ $t("components.SelectedFiles.select_file") }}</span>
         </router-link>
-        <div v-for="file in selectedFiles" :key="file.id" class="files-view-item active" :title="file.basename">
+        <div
+            v-for="file in selectedFiles"
+            :key="file.id"
+            class="files-view-item active"
+            :title="file.basename"
+        >
+            <i class="el-icon-document pill-icon" aria-hidden="true"></i>
             <span class="file-label">{{ file.basename }}</span>
             <button
                 type="button"
@@ -13,8 +25,13 @@
                 :title="'Remove file ' + file.basename"
             >&times;</button>
         </div>
-        <div v-if="selectedQueueID && selectedQueueID !== ''" class="files-view-item selectedQueueID">
-            <span class="file-label">Queue ID: <strong>{{ selectedQueueID }}</strong></span>
+        <div
+            v-if="selectedQueueID && selectedQueueID !== ''"
+            class="files-view-item selectedQueueID"
+            :title="'Queue #' + selectedQueueID"
+        >
+            <i class="el-icon-data-analysis pill-icon" aria-hidden="true"></i>
+            <span class="file-label">Queue <strong>#{{ selectedQueueID }}</strong></span>
             <button
                 type="button"
                 class="close-container"
@@ -80,39 +97,50 @@ export default {
     gap: 6px;
     max-width: 100%;
 
-    .empty-selection {
+    .pill-icon {
+        flex: 0 0 auto;
         font-size: 13px;
-        font-weight: 500;
-        color: $ui-background;
-        display: inline-block;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 390px;
-        padding: 0 12px;
+        margin-right: 5px;
+        line-height: 1;
     }
 
     .files-view-item {
         display: inline-flex;
         align-items: center;
         flex: 0 0 auto;
-        background-color: $yellow;
-        color: $ui-background;
-        padding: 0 10px;
-        height: 32px;
-        line-height: 32px;
-        border-radius: 3px;
-        font-size: 13px;
+        background-color: #fef3c7;
+        color: #92400e;
+        border: 1px solid #fcd34d;
+        padding: 0 6px 0 10px;
+        height: 28px;
+        line-height: 26px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 500;
         cursor: default;
         max-width: 240px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        box-sizing: border-box;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 
         &.empty-selection {
-            display: inline-block;
+            background-color: rgba(59, 130, 246, 0.16);
+            color: #bfdbfe;
+            border: 1px solid rgba(96, 165, 250, 0.35);
+            padding: 0 12px;
             cursor: pointer;
-            max-width: 390px;
+            max-width: 420px;
+            text-decoration: none;
+
+            &:hover,
+            &:focus {
+                background-color: rgba(59, 130, 246, 0.26);
+                border-color: rgba(147, 197, 253, 0.55);
+                color: #ffffff;
+                outline: none;
+            }
         }
 
         .file-label {
@@ -120,6 +148,11 @@ export default {
             text-overflow: ellipsis;
             white-space: nowrap;
             min-width: 0;
+            line-height: 1.2;
+
+            strong {
+                font-weight: 700;
+            }
         }
 
         .close-container {
@@ -130,50 +163,69 @@ export default {
             border: 0;
             background: transparent;
             color: inherit;
+            opacity: 0.72;
             padding: 0;
             cursor: pointer;
-            width: 20px;
-            height: 20px;
+            width: 18px;
+            height: 18px;
             border-radius: 50%;
             text-align: center;
-            font-weight: bold;
-            font-size: 14px;
-            line-height: 19px;
-            margin-left: 6px;
+            font-weight: 700;
+            font-size: 13px;
+            line-height: 1;
+            margin-left: 5px;
+            transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
 
             &:hover,
             &:focus {
-                background-color: $ui-background;
-                color: #fff;
+                opacity: 1;
+                background-color: rgba(146, 64, 14, 0.16);
+                color: #78350f;
                 outline: none;
             }
 
             &:focus-visible {
-                box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75);
+                box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.45);
             }
         }
     }
 
     .selectedQueueID {
-        background-color: $pink;
-        color: $white;
+        background-color: #dbeafe;
+        color: #1e40af;
+        border: 1px solid #93c5fd;
+
+        .close-container {
+            &:hover,
+            &:focus {
+                background-color: rgba(30, 64, 175, 0.16);
+                color: #1e3a8a;
+            }
+
+            &:focus-visible {
+                box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.45);
+            }
+        }
     }
 
     @media only screen and (max-width: 767px) {
+        .pill-icon {
+            font-size: 12px;
+            margin-right: 4px;
+        }
+
         .files-view-item {
-            height: 24px;
-            line-height: 24px;
+            height: 25px;
+            line-height: 23px;
             font-size: 11.5px;
-            padding: 0 7px;
-            max-width: 210px;
-            border-radius: 3px;
+            padding: 0 5px 0 9px;
+            max-width: 220px;
 
             .close-container {
                 width: 16px;
                 height: 16px;
-                line-height: 15px;
-                font-size: 13px;
-                margin-left: 5px;
+                font-size: 12px;
+                margin-left: 4px;
             }
         }
     }

@@ -1,46 +1,50 @@
 <template>
     <div class="queue-list-container" v-loading="queueListLoading" :element-loading-text="$t('globals.page_loading')">
+        <div class="queue-card-shell">
         <div class="filter-container queue-filter-container">
-            <el-input
-                @keyup.enter.native="handleFilter"
-                @clear="handleFilter"
-                class="filter-item queue-search-input"
-                :placeholder="$t('views.dashboard.admin.components.QueueTable.filters.queue_id.placeholder')"
-                size="small"
-                clearable
-                v-model="queueFilterQuery.queueID"
-            ></el-input>
-            <el-select @change="handleFilter" size="small" class="filter-item queue-sort-select" v-model="queueFilterQuery.sort">
-                <el-option v-for="item in sortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
-            </el-select>
-            <el-button class="filter-item queue-action-btn" size="small" type="primary" v-waves icon="el-icon-search" @click="handleFilter">
-                {{ $t("views.dashboard.admin.components.QueueTable.filters.buttons.search") }}
-            </el-button>
-            <el-button
-                class="filter-item queue-action-btn"
-                size="small"
-                plain
-                :loading="manualRefreshing"
-                icon="el-icon-refresh"
-                :title="tOr('views.dashboard.admin.components.QueueTable.filters.buttons.refresh', 'Refresh')"
-                @click="handleManualRefresh"
-            >
-                {{ tOr("views.dashboard.admin.components.QueueTable.filters.buttons.refresh", "Refresh") }}
-            </el-button>
-            <el-button class="filter-item queue-action-btn" size="small" type="primary" plain :loading="downloadLoading" v-waves icon="el-icon-download" @click="handleDownload">
-                {{ $t("views.dashboard.admin.components.QueueTable.filters.buttons.export") }}
-            </el-button>
-            <el-button
-                v-if="selectedQueueIDs.length > 0"
-                :title="$t('views.dashboard.admin.components.QueueTable.table.operations.delete.title')"
-                :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.delete.title')"
-                class="filter-item"
-                type="danger"
-                size="small"
-                v-waves
-                icon="el-icon-delete"
-                @click="handleOperationsMultiple('delete')"
-            >{{ selectedQueueIDs.length }}</el-button>
+            <div class="queue-filter-controls">
+                <el-input
+                    @keyup.enter.native="handleFilter"
+                    @clear="handleFilter"
+                    class="filter-item queue-search-input"
+                    prefix-icon="el-icon-search"
+                    :placeholder="$t('views.dashboard.admin.components.QueueTable.filters.queue_id.placeholder')"
+                    size="small"
+                    clearable
+                    v-model="queueFilterQuery.queueID"
+                ></el-input>
+                <el-select @change="handleFilter" size="small" class="filter-item queue-sort-select" v-model="queueFilterQuery.sort">
+                    <el-option v-for="item in sortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
+                </el-select>
+                <el-button class="filter-item queue-action-btn queue-search-btn" size="small" type="primary" v-waves icon="el-icon-search" @click="handleFilter">
+                    {{ $t("views.dashboard.admin.components.QueueTable.filters.buttons.search") }}
+                </el-button>
+                <el-button
+                    class="filter-item queue-action-btn"
+                    size="small"
+                    plain
+                    :loading="manualRefreshing"
+                    icon="el-icon-refresh"
+                    :title="tOr('views.dashboard.admin.components.QueueTable.filters.buttons.refresh', 'Refresh')"
+                    @click="handleManualRefresh"
+                >
+                    {{ tOr("views.dashboard.admin.components.QueueTable.filters.buttons.refresh", "Refresh") }}
+                </el-button>
+                <el-button class="filter-item queue-action-btn" size="small" type="primary" plain :loading="downloadLoading" v-waves icon="el-icon-download" @click="handleDownload">
+                    {{ $t("views.dashboard.admin.components.QueueTable.filters.buttons.export") }}
+                </el-button>
+                <el-button
+                    v-if="selectedQueueIDs.length > 0"
+                    :title="$t('views.dashboard.admin.components.QueueTable.table.operations.delete.title')"
+                    :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.delete.title')"
+                    class="filter-item queue-bulk-delete-btn"
+                    type="danger"
+                    size="small"
+                    v-waves
+                    icon="el-icon-delete"
+                    @click="handleOperationsMultiple('delete')"
+                >{{ selectedQueueIDs.length }}</el-button>
+            </div>
             <div class="queue-toolbar-right">
                 <span v-if="lastUpdatedLabel" class="queue-poll-status" :class="{ 'is-live': hasActiveQueueTasks }" :title="pollStatusTooltip">
                     <span class="poll-dot" aria-hidden="true"></span>
@@ -49,15 +53,221 @@
                 <slot name="toolbar-extra"></slot>
             </div>
         </div>
-        <!-- Queue Table -->
+        <!-- Mobile Card View (< 768px) -->
+        <div v-if="isMobile" class="mobile-queue-cards">
+            <div v-if="selectedQueueIDs.length > 0" class="mqc-selection-bar">
+                <span>{{ selectedQueueIDs.length }} selected</span>
+                <button type="button" class="mqc-clear-sel-btn" @click="clearMobileSelection">Clear</button>
+            </div>
+            <div v-if="queueList.length === 0" class="mobile-queue-empty">
+                <span class="mqe-icon" aria-hidden="true">
+                    <i :class="hasActiveFilter ? 'el-icon-search' : 'el-icon-tickets'"></i>
+                </span>
+                <p class="mqe-text">{{ emptyTableText }}</p>
+                <el-button
+                    v-if="hasActiveFilter"
+                    size="small"
+                    plain
+                    icon="el-icon-close"
+                    @click="clearFilter"
+                >Clear filter</el-button>
+                <el-button
+                    v-else
+                    size="small"
+                    type="primary"
+                    class="mqe-workspace-btn"
+                    icon="el-icon-folder-opened"
+                    @click="goToWorkspace"
+                >Go to Workspace</el-button>
+            </div>
+            <article
+                v-for="row in queueList"
+                :key="'mqc-' + row.queueID"
+                class="mobile-queue-card"
+                :class="[
+                    getCardAccentClass(row.status),
+                    {
+                        'is-selected': isQueueRowSelected(row),
+                        'is-current': hasMetricValue(selectedQueueID) && String(selectedQueueID) === String(getRowQueueID(row)),
+                    },
+                ]"
+                @click="selectWorkingQueueID(row)"
+            >
+                <!-- Row 1: Checkbox + #ID + Name (or inline rename) + Status Pill -->
+                <div class="mqc-header" :class="{ 'is-editing': row.edit && row.edit.queueName }">
+                    <div class="mqc-title-group">
+                        <el-checkbox
+                            class="mqc-checkbox"
+                            :value="isQueueRowSelected(row)"
+                            :aria-label="'Select task ' + row.queueID"
+                            @click.native.stop
+                            @change="toggleMobileRowSelection(row, $event)"
+                        ></el-checkbox>
+                        <span class="mqc-id">#{{ row.queueID }}</span>
+                        <template v-if="row.edit && row.edit.queueName">
+                            <div class="mqc-rename-editor" @click.stop>
+                                <el-input
+                                    size="mini"
+                                    v-model="row.queueName"
+                                    :ref="'queueNameInput_' + row.queueID"
+                                    @click.native.stop
+                                    @keyup.enter.native.stop="saveTableField(row, 'queueName')"
+                                    @keyup.esc.native.stop="cancelTableFieldEdit(row, 'queueName')"
+                                ></el-input>
+                                <el-button
+                                    size="mini"
+                                    type="success"
+                                    plain
+                                    :title="tOr('globals.buttons.save', 'Save')"
+                                    :aria-label="tOr('globals.buttons.save', 'Save')"
+                                    @click.stop="saveTableField(row, 'queueName')"
+                                    icon="el-icon-check"
+                                    circle
+                                ></el-button>
+                                <el-button
+                                    size="mini"
+                                    type="info"
+                                    plain
+                                    :title="tOr('globals.buttons.cancel', 'Cancel')"
+                                    :aria-label="tOr('globals.buttons.cancel', 'Cancel')"
+                                    @click.stop="cancelTableFieldEdit(row, 'queueName')"
+                                    icon="el-icon-close"
+                                    circle
+                                ></el-button>
+                            </div>
+                        </template>
+                        <template v-else>
+                            <span class="mqc-name" :title="row.queueName">{{ row.queueName }}</span>
+                            <button
+                                v-if="row.edit && typeof row.edit.queueName !== 'undefined'"
+                                type="button"
+                                class="mqc-rename-btn"
+                                :title="tOr('views.dashboard.admin.components.QueueTable.table.operations.rename.title', 'Rename task')"
+                                :aria-label="tOr('views.dashboard.admin.components.QueueTable.table.operations.rename.title', 'Rename task')"
+                                @click.stop="startTableFieldEdit(row, 'queueName')"
+                            >
+                                <i class="el-icon-edit" aria-hidden="true"></i>
+                            </button>
+                        </template>
+                    </div>
+                    <el-tag
+                        v-if="!(row.edit && row.edit.queueName)"
+                        size="mini"
+                        :type="statusFilter(row.status, 'class')"
+                        class="queue-status-tag mqc-status-tag"
+                    >
+                        <span v-if="isActiveRunningStatus(row.status)" class="status-pulse-dot" aria-hidden="true"></span>
+                        <span>{{ statusFilter(row.status, "value") }}</span>
+                        <small v-if="shouldShowProgress(row)"> {{ computeProgressPercent(row) }}%</small>
+                    </el-tag>
+                </div>
+
+                <!-- Optional slim 3px progress bar for active running tasks -->
+                <div v-if="isActiveRunningStatus(row.status)" class="mqc-progress-track" aria-hidden="true">
+                    <div class="mqc-progress-fill" :style="{ width: computeProgressPercent(row) + '%' }"></div>
+                </div>
+
+                <!-- Row 2: Compact muted metadata chips -->
+                <div class="mqc-meta">
+                    <span class="mqc-chip">
+                        <i class="el-icon-time" aria-hidden="true"></i>
+                        <span>{{ row.created | parseTime("{y}-{m}-{d} {h}:{i}") }}</span>
+                    </span>
+                    <span class="mqc-chip">
+                        <i class="el-icon-timer" aria-hidden="true"></i>
+                        <span v-if="row.queueProcessingTime">{{ row.queueProcessingTime | millisecondsToStr }}</span>
+                        <span v-else>N/A</span>
+                    </span>
+                    <span class="mqc-chip">
+                        <span v-if="Number(row.sparsity) < 0.5" class="el-icon-success" aria-hidden="true"></span>
+                        <span v-else-if="Number(row.sparsity) >= 0.5 && Number(row.sparsity) < 0.75" class="el-icon-warning" aria-hidden="true"></span>
+                        <span v-else class="el-icon-error" aria-hidden="true"></span>
+                        <span>Sparsity {{ Math.round((Number(row.sparsity) || 0) * 100).toFixed(0) }}%</span>
+                    </span>
+                    <span class="mqc-chip">
+                        <span>{{ $t("views.dashboard.admin.components.QueueTable.table.header.extraction.title") }}:
+                            {{ row.queueExtraction < 1
+                                ? $t("views.dashboard.admin.components.QueueTable.table.header.extraction.options.no")
+                                : $t("views.dashboard.admin.components.QueueTable.table.header.extraction.options.yes")
+                            }}</span>
+                    </span>
+                    <span v-if="getExpectedModelsCount(row) > 0" class="mqc-chip">
+                        <span>{{ row.modelsTotal || 0 }}/{{ getExpectedModelsCount(row) }} models</span>
+                    </span>
+                </div>
+
+                <!-- Row 3: Full-width thumb-friendly action strip -->
+                <div class="mqc-actions" @click.stop>
+                    <el-button
+                        v-if="Number(row.status) === 5"
+                        size="mini"
+                        type="success"
+                        class="mqc-btn mqc-btn-explore"
+                        icon="el-icon-data-analysis"
+                        @click.stop="handleOperations('explore', row)"
+                    >Explore</el-button>
+                    <el-button
+                        v-if="canPauseRow(row)"
+                        size="mini"
+                        type="warning"
+                        plain
+                        class="mqc-btn"
+                        icon="el-icon-video-pause"
+                        @click.stop="handleOperations('pause', row)"
+                    >Pause</el-button>
+                    <el-button
+                        v-if="canResumeRow(row)"
+                        size="mini"
+                        type="primary"
+                        plain
+                        class="mqc-btn"
+                        icon="el-icon-video-play"
+                        @click.stop="handleOperations('resume', row)"
+                    >Resume</el-button>
+                    <el-button
+                        v-if="canCancelRow(row)"
+                        size="mini"
+                        type="danger"
+                        plain
+                        class="mqc-btn"
+                        icon="el-icon-close"
+                        @click.stop="handleOperations('cancel', row)"
+                    >Cancel</el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        class="mqc-btn"
+                        icon="el-icon-info"
+                        @click.stop="handleOperations('info', row)"
+                    >Info</el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        class="mqc-btn"
+                        icon="el-icon-download"
+                        @click.stop="handleOperations('download', row)"
+                    >Download</el-button>
+                    <el-button
+                        size="mini"
+                        type="danger"
+                        plain
+                        class="mqc-btn mqc-btn-delete"
+                        icon="el-icon-delete"
+                        @click.stop="handleOperations('delete', row)"
+                    >Delete</el-button>
+                </div>
+            </article>
+        </div>
+        <!-- Desktop / Tablet Queue Table (>= 768px) -->
         <el-table
+            v-else
             :data="queueList"
             ref="queueTable"
             :empty-text="emptyTableText"
             row-key="queueID"
             stripe
             :border="true"
-            :size="isMobile ? 'mini' : 'small'"
+            size="small"
             fit
             class="queue-list-container-table"
             highlight-current-row
@@ -66,15 +276,15 @@
             :row-class-name="queueTableRowClassName"
             style="width: 100%"
         >
-            <el-table-column type="selection" reserve-selection width="42" :fixed="isMobile ? false : true"></el-table-column>
-            <el-table-column align="center" :label="$t('views.dashboard.admin.components.QueueTable.table.header.queue_id')" :show-overflow-tooltip="true" width="65">
+            <el-table-column type="selection" reserve-selection width="36" align="center" :fixed="isCompact ? false : true"></el-table-column>
+            <el-table-column align="center" :label="$t('views.dashboard.admin.components.QueueTable.table.header.queue_id')" :show-overflow-tooltip="true" width="44">
                 <template slot-scope="scope">
-                    <span>{{ scope.row.queueID }}</span>
+                    <span class="queue-tabular-val queue-id-val">{{ scope.row.queueID }}</span>
                 </template>
             </el-table-column>
             <el-table-column
                 align="left"
-                min-width="200"
+                min-width="124"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.queue_name')"
                 :show-overflow-tooltip="true"
                 prop="queueName"
@@ -137,7 +347,7 @@
             </el-table-column>
             <el-table-column
                 align="center"
-                min-width="135"
+                min-width="126"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.created')"
                 :show-overflow-tooltip="true"
                 prop="created"
@@ -148,12 +358,12 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span>{{ scope.row.created | parseTime("{y}-{m}-{d} {h}:{i}") }}</span>
+                    <span class="queue-tabular-val queue-date-val">{{ scope.row.created | parseTime("{y}-{m}-{d} {h}:{i}") }}</span>
                 </template>
             </el-table-column>
             <el-table-column
                 align="center"
-                min-width="142"
+                min-width="74"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.queueProcessingTime')"
                 :show-overflow-tooltip="true"
                 prop="queueProcessingTime"
@@ -164,8 +374,8 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span v-if="scope.row.queueProcessingTime">{{ scope.row.queueProcessingTime | millisecondsToStr }}</span>
-                    <span v-else>N/A</span>
+                    <span class="queue-tabular-val" v-if="scope.row.queueProcessingTime">{{ scope.row.queueProcessingTime | millisecondsToStr }}</span>
+                    <span class="queue-muted-val" v-else>N/A</span>
                 </template>
             </el-table-column>
             <el-table-column
@@ -173,7 +383,7 @@
                 class-name="status-col"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.status')"
                 :show-overflow-tooltip="true"
-                min-width="164"
+                min-width="128"
                 prop="status"
                 :render-header="
                     (h, { column, store }) => {
@@ -182,7 +392,7 @@
                 "
             >
                 <template slot-scope="scope">
-                    <el-tag size="small" :type="statusFilter(scope.row.status, 'class')" class="queue-status-tag">
+                    <el-tag size="mini" :type="statusFilter(scope.row.status, 'class')" class="queue-status-tag">
                         <span v-if="isActiveRunningStatus(scope.row.status)" class="status-pulse-dot" aria-hidden="true"></span>
                         <span>{{ statusFilter(scope.row.status, "value") }}</span>
                         <small v-if="shouldShowProgress(scope.row)"> ({{ computeProgressPercent(scope.row) }}%)</small>
@@ -191,7 +401,7 @@
             </el-table-column>
             <el-table-column
                 align="center"
-                min-width="118"
+                min-width="66"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.extraction.title')"
                 prop="queueExtraction"
                 :render-header="
@@ -201,7 +411,7 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span v-if="scope.row.queueExtraction < 1">
+                    <span v-if="scope.row.queueExtraction < 1" class="queue-muted-val">
                         {{ $t("views.dashboard.admin.components.QueueTable.table.header.extraction.options.no") }}
                     </span>
                     <span v-else>
@@ -211,7 +421,7 @@
             </el-table-column>
             <el-table-column
                 align="center"
-                min-width="126"
+                min-width="76"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.sparsity')"
                 prop="sparsity"
                 :render-header="
@@ -221,23 +431,23 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span v-if="scope.row.sparsity < 0.5">
+                    <span class="queue-tabular-val" v-if="scope.row.sparsity < 0.5">
                         <span class="el-icon-success"></span>
-                        {{ Math.round(scope.row.sparsity * 100).toFixed(0) }}%
+                        {{ Math.round((Number(scope.row.sparsity) || 0) * 100).toFixed(0) }}%
                     </span>
-                    <span v-else-if="scope.row.sparsity >= 0.5 && scope.row.sparsity < 0.75">
+                    <span class="queue-tabular-val" v-else-if="scope.row.sparsity >= 0.5 && scope.row.sparsity < 0.75">
                         <span class="el-icon-warning"></span>
-                        {{ Math.round(scope.row.sparsity * 100).toFixed(0) }}%
+                        {{ Math.round((Number(scope.row.sparsity) || 0) * 100).toFixed(0) }}%
                     </span>
-                    <span v-else>
+                    <span class="queue-tabular-val" v-else>
                         <span class="el-icon-error"></span>
-                        {{ Math.round(scope.row.sparsity * 100).toFixed(0) }}%
+                        {{ Math.round((Number(scope.row.sparsity) || 0) * 100).toFixed(0) }}%
                     </span>
                 </template>
             </el-table-column>
             <el-table-column
                 align="center"
-                min-width="120"
+                min-width="60"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.resamples')"
                 prop="resamplesTotal"
                 :render-header="
@@ -247,12 +457,12 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span>{{ scope.row.resamplesTotal }}</span>
+                    <span class="queue-tabular-val">{{ scope.row.resamplesTotal }}</span>
                 </template>
             </el-table-column>
             <el-table-column
                 align="center"
-                min-width="148"
+                min-width="74"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.modelsTotal')"
                 prop="modelsTotal"
                 :render-header="
@@ -262,12 +472,12 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span>{{ scope.row.modelsTotal }} / {{ (scope.row.packages ? scope.row.packages.length : 0) * (scope.row.resamplesTotal || 0) }}</span>
+                    <span class="queue-tabular-val">{{ scope.row.modelsTotal }} / {{ (scope.row.packages ? scope.row.packages.length : 0) * (scope.row.resamplesTotal || 0) }}</span>
                 </template>
             </el-table-column>
             <el-table-column
                 align="center"
-                min-width="152"
+                min-width="68"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.modelsSuccess')"
                 prop="modelsSuccess"
                 :render-header="
@@ -277,10 +487,10 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span>{{ scope.row.modelsSuccess }}</span>
+                    <span class="queue-tabular-val">{{ scope.row.modelsSuccess }}</span>
                 </template>
             </el-table-column>
-            <el-table-column class-name="settings" :fixed="isCompact ? false : 'right'" :label="$t('views.dashboard.admin.components.QueueTable.table.header.operations')" width="192" align="center">
+            <el-table-column class-name="settings" :fixed="isCompact ? false : 'right'" :label="$t('views.dashboard.admin.components.QueueTable.table.header.operations')" width="148" align="center">
                 <template slot-scope="scope">
                     <div class="queue-ops-group">
                         <el-button
@@ -359,7 +569,7 @@
                 </template>
             </el-table-column>
         </el-table>
-        <div class="pagination-container">
+        <div class="pagination-container queue-pagination-container">
             <el-pagination
                 background
                 :small="isMobile"
@@ -371,6 +581,7 @@
                 :layout="paginationLayout"
                 :total="queueTotalItems || 0"
             ></el-pagination>
+        </div>
         </div>
         <!-- Queue Details Info Dialog -->
         <el-dialog :visible.sync="dialogQueueDetails" :before-close="closeQueueDetailsDialog" :width="isCompact ? '96%' : '78%'" append-to-body center custom-class="queue-details-dialog">
@@ -1082,14 +1293,28 @@ export default {
          * @param  {[type]} tableReference [description]
          * @return {[type]}                [description]
          */
-        renderHeader(h, { column }) {
+        renderHeader(h, { column }, tableKey) {
             let element = column.label;
+            const compactLabels = tableKey === "queueTable"
+                ? {
+                      queueProcessingTime: "Duration",
+                      queueExtraction: "Extract",
+                      sparsity: "Sparsity",
+                      resamplesTotal: "Splits",
+                      modelsTotal: "Models",
+                      modelsSuccess: "Success",
+                  }
+                : null;
 
             if (typeof column.property !== "undefined") {
                 let sortable = "";
                 if (column.sortable) {
                     sortable = "-sortable";
                 }
+                const displayLabel =
+                    compactLabels && Object.prototype.hasOwnProperty.call(compactLabels, column.property)
+                        ? compactLabels[column.property]
+                        : column.label;
                 element = h("span", { class: "custom-table-header-labels" + sortable }, [
                     h("span", { class: "custom-table-header-labels-text" }, [
                         h(
@@ -1097,7 +1322,7 @@ export default {
                             {
                                 props: { content: column.label, placement: "top" },
                             },
-                            [h("span", { class: "custom-table-header-text-" + column.property }, column.label)]
+                            [h("span", { class: "custom-table-header-text-" + column.property }, displayLabel)]
                         ),
                     ]),
                 ]);
@@ -1860,6 +2085,74 @@ export default {
             }));
             this.selectedQueueIDs = this.selectedQueueRows.map((item) => item.queueID);
         },
+        getCardAccentClass(status) {
+            const code = Number(status);
+            if (code === 5) {
+                return "is-completed";
+            }
+            if (code === 0 || code === 1 || code === 3 || code === 4 || code === 8) {
+                return "is-active";
+            }
+            if (code === 2 || code === 7) {
+                return "is-warning";
+            }
+            if (code === 6) {
+                return "is-error";
+            }
+            return "is-neutral";
+        },
+        getExpectedModelsCount(row) {
+            const pkgCount = row && Array.isArray(row.packages) ? row.packages.length : 0;
+            const resamples = row && row.resamplesTotal ? Number(row.resamplesTotal) : 0;
+            return pkgCount * resamples;
+        },
+        isQueueRowSelected(row) {
+            const qid = this.getRowQueueID(row);
+            if (!this.hasMetricValue(qid) || !Array.isArray(this.selectedQueueIDs)) {
+                return false;
+            }
+            const targetKey = String(qid);
+            return this.selectedQueueIDs.some(function (id) {
+                return String(id) === targetKey;
+            });
+        },
+        toggleMobileRowSelection(row, checked) {
+            const qid = this.getRowQueueID(row);
+            if (!this.hasMetricValue(qid)) {
+                return;
+            }
+            const targetKey = String(qid);
+            const isChecked = Boolean(checked);
+            const nextRows = (this.selectedQueueRows || []).filter(function (item) {
+                return item && String(item.queueID) !== targetKey;
+            });
+            if (isChecked) {
+                nextRows.push({
+                    queueID: qid,
+                    status: Number(row.status),
+                });
+            }
+            this.selectedQueueRows = nextRows;
+            this.selectedQueueIDs = nextRows.map(function (item) {
+                return item.queueID;
+            });
+        },
+        clearMobileSelection() {
+            this.selectedQueueRows = [];
+            this.selectedQueueIDs = [];
+            if (this.$refs.queueTable) {
+                this.$refs.queueTable.clearSelection();
+            }
+        },
+        clearFilter() {
+            this.queueFilterQuery.queueID = "";
+            this.handleFilter();
+        },
+        goToWorkspace() {
+            if (this.$router && (!this.$route || this.$route.path !== "/workspace/index")) {
+                this.$router.push("/workspace/index");
+            }
+        },
         modelDetailsTableRowClassName({ row }) {
             if (row.status === 0) {
                 return "warning-row";
@@ -1952,6 +2245,30 @@ export default {
                 }
             });
         },
+
+        isMobile: function (nowMobile) {
+            if (!nowMobile) {
+                const preservedIds = Array.isArray(this.selectedQueueIDs) ? this.selectedQueueIDs.slice() : [];
+                this.$nextTick(() => {
+                    const table = this.$refs.queueTable;
+                    if (!table) {
+                        return;
+                    }
+                    if (preservedIds.length > 0) {
+                        const keySet = {};
+                        for (let i = 0; i < preservedIds.length; i++) {
+                            keySet[String(preservedIds[i])] = true;
+                        }
+                        this.queueList.forEach((row) => {
+                            if (keySet[String(this.getRowQueueID(row))]) {
+                                table.toggleRowSelection(row, true);
+                            }
+                        });
+                    }
+                    table.doLayout();
+                });
+            }
+        },
     },
 };
 </script>
@@ -1972,26 +2289,58 @@ export default {
 }
 
 .queue-list-container {
+    .queue-card-shell {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 14px 16px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
     .queue-filter-container {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        justify-content: space-between;
         gap: 8px;
+        padding-bottom: 12px;
         margin-bottom: 12px;
+        border-bottom: 1px solid #f1f5f9;
+
+        .queue-filter-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 7px;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
 
         .filter-item {
             margin: 0 !important;
         }
 
         .queue-search-input {
-            width: 260px;
+            width: 240px;
             max-width: 100%;
-            flex: 0 1 260px;
+            flex: 0 1 240px;
         }
 
         .queue-sort-select {
-            width: 136px;
+            width: 132px;
             flex: 0 0 auto;
+        }
+
+        .queue-search-btn {
+            background-color: #0f172a;
+            border-color: #0f172a;
+
+            &:hover,
+            &:focus {
+                background-color: #1e293b;
+                border-color: #1e293b;
+            }
         }
 
         .queue-toolbar-right {
@@ -2006,34 +2355,63 @@ export default {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            font-size: 12px;
+            font-size: 11.5px;
+            font-weight: 500;
             line-height: 1;
-            color: #7c8296;
-            background: #f4f5f9;
-            border: 1px solid #e6e8f0;
-            border-radius: 12px;
+            color: #64748b;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
             padding: 6px 10px;
             white-space: nowrap;
 
             .poll-dot {
-                width: 7px;
-                height: 7px;
+                width: 6px;
+                height: 6px;
                 border-radius: 50%;
-                background-color: #909399;
+                background-color: #94a3b8;
                 flex: 0 0 auto;
             }
 
             &.is-live {
-                color: #2f6db8;
-                background: #ecf5ff;
-                border-color: #c6e2ff;
+                color: #1d4ed8;
+                background: #eff6ff;
+                border-color: #bfdbfe;
 
                 .poll-dot {
-                    background-color: #409eff;
+                    background-color: #2563eb;
                     animation: pandoraStatusPulse 1.8s ease-in-out infinite;
                 }
             }
         }
+    }
+
+    .queue-pagination-container {
+        margin-top: 14px;
+        display: flex;
+        justify-content: flex-end;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .queue-tabular-val {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .queue-id-val {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+    }
+
+    .queue-date-val {
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .queue-muted-val {
+        color: #94a3b8;
     }
 
     .queue-name-cell {
@@ -2047,7 +2425,7 @@ export default {
     .queue-name-editor {
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 3px;
         flex: 0 0 auto;
 
         &.is-editing {
@@ -2057,30 +2435,341 @@ export default {
 
         .el-button {
             margin-left: 0 !important;
-            padding: 5px !important;
+            padding: 4px !important;
         }
     }
 
     .queue-status-tag {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 4px;
         vertical-align: middle;
+        border-radius: 999px;
+        padding: 0 7px;
+        font-weight: 600;
+        font-size: 11px;
+        line-height: 20px;
+        height: 22px;
 
         .status-pulse-dot {
             display: inline-block;
             width: 6px;
             height: 6px;
             border-radius: 50%;
-            background-color: #409eff;
+            background-color: #2563eb;
             flex: 0 0 auto;
             animation: pandoraStatusPulse 1.6s ease-in-out infinite;
         }
     }
 
+    /* Mobile task cards (< 768px) */
+    .mobile-queue-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .mqc-selection-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 10px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #1d4ed8;
+    }
+
+    .mqc-clear-sel-btn {
+        border: 0;
+        background: transparent;
+        color: #1d4ed8;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: underline;
+        padding: 0 4px;
+    }
+
+    .mobile-queue-empty {
+        text-align: center;
+        padding: 28px 16px;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        background: #f8fafc;
+
+        .mqe-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+
+        .mqe-text {
+            margin: 0 0 12px;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #475569;
+        }
+
+        .mqe-workspace-btn {
+            background-color: #0f172a;
+            border-color: #0f172a;
+        }
+    }
+
+    .mobile-queue-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-left-width: 3.5px;
+        border-radius: 10px;
+        padding: 11px 12px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease;
+
+        &.is-completed {
+            border-left-color: #10b981;
+        }
+
+        &.is-active {
+            border-left-color: #3b82f6;
+        }
+
+        &.is-warning {
+            border-left-color: #f59e0b;
+        }
+
+        &.is-error {
+            border-left-color: #ef4444;
+        }
+
+        &.is-neutral {
+            border-left-color: #94a3b8;
+        }
+
+        &.is-selected {
+            background: #f8fbff;
+            border-color: #93c5fd;
+        }
+
+        &.is-current {
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14);
+        }
+    }
+
+    .mqc-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
+
+        &.is-editing {
+            align-items: stretch;
+        }
+    }
+
+    .mqc-title-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .mqc-checkbox {
+        flex: 0 0 auto;
+        margin-right: 0;
+    }
+
+    .mqc-id {
+        flex: 0 0 auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 2px 6px;
+        border-radius: 5px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .mqc-name {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #0f172a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+        flex: 0 1 auto;
+    }
+
+    .mqc-rename-btn {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: #64748b;
+        font-size: 12px;
+        cursor: pointer;
+        padding: 0;
+
+        &:hover,
+        &:focus {
+            background: #f1f5f9;
+            color: #0f172a;
+            outline: none;
+        }
+    }
+
+    .mqc-rename-editor {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: 1 1 auto;
+        min-width: 0;
+
+        .el-input {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .el-button {
+            margin-left: 0 !important;
+            padding: 5px !important;
+            flex: 0 0 auto;
+        }
+    }
+
+    .mqc-status-tag {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .mqc-progress-track {
+        width: 100%;
+        height: 3px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+
+        .mqc-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
+            transition: width 0.3s ease;
+        }
+    }
+
+    .mqc-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .mqc-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        line-height: 1.3;
+        color: #475569;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 2px 7px;
+        font-variant-numeric: tabular-nums;
+
+        i {
+            color: #64748b;
+            font-size: 11px;
+        }
+    }
+
+    .mqc-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 1px solid #f1f5f9;
+
+        .mqc-btn {
+            margin-left: 0 !important;
+            min-height: 30px;
+            padding: 5px 9px;
+            font-size: 11.5px;
+            font-weight: 600;
+            border-radius: 7px;
+            flex: 1 1 auto;
+        }
+
+        .mqc-btn-explore {
+            background-color: #059669;
+            border-color: #059669;
+            color: #ffffff;
+            flex: 1 1 100%;
+
+            &:hover,
+            &:focus {
+                background-color: #047857;
+                border-color: #047857;
+            }
+        }
+    }
+
+    /* Desktop / Tablet Table (>= 768px) */
     .queue-list-container-table {
+        border-radius: 8px;
+        overflow: hidden;
+        border-color: #e2e8f0;
+        font-size: 12.5px;
+
+        th.el-table__cell,
+        th {
+            background-color: #f8fafc !important;
+            color: #475569;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.015em;
+            border-color: #e2e8f0;
+            padding: 8px 0;
+        }
+
+        td.el-table__cell,
+        td {
+            border-color: #eef2f6;
+            padding: 6px 0;
+        }
+
+        .cell {
+            padding-left: 6px;
+            padding-right: 6px;
+            line-height: 20px;
+        }
+
         .queue-name {
-            line-height: 28px;
+            line-height: 24px;
+            font-weight: 600;
+            color: #0f172a;
             text-overflow: ellipsis;
             overflow: hidden;
             white-space: nowrap;
@@ -2089,61 +2778,67 @@ export default {
         }
 
         /* Base styling for all rows */
-        .queue-row {
-            border-bottom: 1px solid #e0e0e0; // Light grey border for separation
-            transition: background-color 0.25s ease; // Smooth transition for hover effects
+        .el-table__body tr.queue-row {
+            border-bottom: 1px solid #e2e8f0;
+            transition: background-color 0.2s ease;
 
-            &:hover {
-                background-color: #f5f5f5; // Lighter grey on hover
+            &:hover > td {
+                background-color: #f1f5f9 !important;
             }
         }
 
         // Specific status styles scoped strictly to queue table rows
-        $success-color: #2a662a;
-        $error-color: #d32f2f;
+        $success-color: #14532d;
+        $error-color: #991b1b;
 
-        .queue-row {
-            &.created-row {
-                background-color: #f4f6fa;
+        .el-table__body tr.queue-row {
+            &.created-row > td {
+                background-color: #f8fafc;
             }
 
-            &.confirmed-active-row {
-                background-color: #edf7f0;
+            &.confirmed-active-row > td {
+                background-color: #f0fdf4;
             }
 
-            &.canceled-inactive-row {
-                background-color: #fdf5ec;
+            &.canceled-inactive-row > td {
+                background-color: #fffbeb;
             }
 
-            &.marked-processing-row {
-                background-color: #f0f7ff;
+            &.marked-processing-row > td {
+                background-color: #eff6ff;
             }
 
-            &.processing-row {
-                background-color: #e6f2ff;
+            &.processing-row > td {
+                background-color: #eff6ff;
             }
 
             &.success-row {
-                background-color: #e6ffed; // Light green for success
-                color: $success-color; // Darker green text for better contrast and readability
-                cursor: pointer; // Change cursor to pointer on hover for better UX
+                color: $success-color;
+                cursor: pointer;
+
+                > td {
+                    background-color: #f0fdf4;
+                }
             }
 
             &.error-row {
-                background-color: #ffebee; // Very light red for errors
-                color: $error-color; // Dark red text for visibility
+                color: $error-color;
+
+                > td {
+                    background-color: #fef2f2;
+                }
             }
 
-            &.paused-row {
-                background-color: #fef7e0;
+            &.paused-row > td {
+                background-color: #fefce8;
             }
 
-            &.resumed-row {
-                background-color: #e6f6ff;
+            &.resumed-row > td {
+                background-color: #eff6ff;
             }
 
-            &.unknown-status-row {
-                background-color: #f0f0f0;
+            &.unknown-status-row > td {
+                background-color: #f8fafc;
             }
         }
     }
@@ -2154,6 +2849,8 @@ export default {
 }
 
 .queue-details-dialog {
+    border-radius: 12px;
+
     .el-table .warning-row {
         background-color: rgba(53, 34, 74, 0.05);
     }
@@ -2185,12 +2882,17 @@ export default {
 
 .queue-list-container .el-icon-success,
 .queue-details-dialog .el-icon-success {
-    color: #67c23a;
+    color: #10b981;
 }
 
 .queue-list-container .el-icon-warning,
 .queue-details-dialog .el-icon-warning {
-    color: #e3006e;
+    color: #d97706;
+}
+
+.queue-list-container .el-icon-error,
+.queue-details-dialog .el-icon-error {
+    color: #ef4444;
 }
 
 .queue-ops-group {
@@ -2198,13 +2900,14 @@ export default {
     flex-wrap: nowrap;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 3px;
 
     .el-button {
         margin-left: 0 !important;
-        padding: 5px !important;
-        width: 26px;
-        height: 26px;
+        padding: 4px !important;
+        width: 24px;
+        height: 24px;
+        font-size: 12px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -2213,6 +2916,12 @@ export default {
 
 @media (prefers-reduced-motion: reduce) {
     .queue-list-container {
+        .queue-card-shell,
+        .mobile-queue-card,
+        .mqc-progress-track .mqc-progress-fill {
+            transition: none !important;
+        }
+
         .queue-filter-container .queue-poll-status.is-live .poll-dot,
         .queue-status-tag .status-pulse-dot {
             animation: none;
@@ -2222,24 +2931,39 @@ export default {
 
 @media (max-width: 767px) {
     .queue-list-container {
+        .queue-card-shell {
+            padding: 10px;
+            border-radius: 10px;
+            background: #f8fafc;
+        }
+
         .queue-filter-container {
             gap: 6px;
-            margin-bottom: 8px;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            border-bottom-color: #e2e8f0;
+
+            .queue-filter-controls {
+                width: 100%;
+                gap: 6px;
+            }
 
             .queue-search-input {
-                flex: 1 1 calc(60% - 3px);
+                flex: 1 1 calc(58% - 3px);
                 min-width: 130px;
                 width: auto;
             }
 
             .queue-sort-select {
-                flex: 1 1 calc(40% - 3px);
+                flex: 1 1 calc(42% - 3px);
                 min-width: 100px;
                 width: auto;
             }
 
             .queue-action-btn {
                 flex: 1 1 auto;
+                padding-left: 8px;
+                padding-right: 8px;
             }
 
             .queue-toolbar-right {
@@ -2251,7 +2975,13 @@ export default {
             .queue-poll-status {
                 font-size: 11px;
                 padding: 5px 8px;
+                background: #ffffff;
             }
+        }
+
+        .queue-pagination-container {
+            justify-content: center;
+            margin-top: 12px;
         }
     }
 

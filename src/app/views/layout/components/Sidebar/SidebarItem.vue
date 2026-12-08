@@ -32,6 +32,11 @@
                     >
                         <i v-if="child.meta && child.meta.icon" :class="child.meta.icon" aria-hidden="true"></i>
                         <span slot="title" v-if="child.meta && child.meta.title">{{ generateRouteTitle(child.meta.title) }}</span>
+                        <i
+                            v-if="generateMenuClass(child) === 'notready'"
+                            class="fa fa-lock restriction-lock-hint"
+                            aria-hidden="true"
+                        ></i>
                     </el-menu-item>
                 </div>
             </el-submenu>
@@ -234,48 +239,136 @@ export default {
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 @import "~scss_vars";
+
 .menu-wrapper {
-    .notready {
-        background: repeating-linear-gradient(-55deg, #222, #222 10px, #333 10px, #333 29px);
-        opacity: 0.5;
-        cursor: default;
-    }
     .el-menu-item {
-        color: #ffffff;
-        height: 50px;
-        line-height: 50px;
-        font-size: 18px;
+        position: relative;
+        color: #cbd5e1;
+        background-color: transparent;
+        height: 44px;
+        line-height: 44px;
+        font-size: 14px;
+        font-weight: 500;
+        transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+
+        /deep/ .fa-icon,
+        > i {
+            color: #94a3b8;
+            transition: color 0.15s ease;
+        }
+
+        &:hover,
+        &:focus {
+            background-color: rgba(148, 163, 184, 0.1) !important;
+            color: #f8fafc;
+
+            /deep/ .fa-icon,
+            > i {
+                color: #e2e8f0;
+            }
+        }
     }
+
+    /deep/ .el-submenu {
+        > .el-submenu__title {
+            color: #cbd5e1;
+            background-color: transparent;
+            height: 44px;
+            line-height: 44px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.15s ease, color 0.15s ease;
+
+            .fa-icon,
+            i {
+                color: #94a3b8;
+                transition: color 0.15s ease;
+            }
+
+            .el-submenu__icon-arrow {
+                color: #64748b;
+                font-size: 12px;
+            }
+
+            &:hover,
+            &:focus {
+                background-color: rgba(148, 163, 184, 0.1) !important;
+                color: #f8fafc;
+
+                .fa-icon,
+                i {
+                    color: #e2e8f0;
+                }
+            }
+        }
+
+        > .el-menu {
+            background-color: rgba(2, 6, 23, 0.28) !important;
+        }
+    }
+
+    .notready {
+        background: transparent !important;
+        opacity: 0.45;
+        color: #94a3b8;
+        cursor: not-allowed;
+        padding-right: 30px !important;
+
+        .restriction-lock-hint {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 11px;
+            color: #64748b;
+            opacity: 0.25;
+            transition: opacity 0.15s ease, color 0.15s ease;
+            pointer-events: none;
+        }
+
+        &:hover,
+        &:focus {
+            opacity: 0.62;
+            background-color: rgba(148, 163, 184, 0.06) !important;
+            color: #cbd5e1;
+
+            .restriction-lock-hint {
+                opacity: 0.9;
+                color: #94a3b8;
+            }
+        }
+    }
+
     .is-active {
-        background-color: $ui-background-secondary !important;
+        background-color: rgba(59, 130, 246, 0.18) !important;
+        color: #ffffff !important;
+        font-weight: 600;
+
+        /deep/ .fa-icon,
+        > i {
+            color: #60a5fa !important;
+        }
 
         &:before {
             content: "";
             display: block;
             position: absolute;
-            width: 5px;
-            background-color: $pink;
-            height: 50px;
+            width: 3px;
+            background-color: #3b82f6;
+            height: 100%;
             left: 0;
+            top: 0;
+        }
+
+        &:hover,
+        &:focus {
+            background-color: rgba(59, 130, 246, 0.24) !important;
+            color: #ffffff !important;
         }
     }
 }
 
-.showSidebar {
-    .menu-wrapper {
-        .is-active {
-            &:before {
-                content: "";
-                display: block;
-                position: absolute;
-                width: 5px;
-                background-color: $pink;
-                height: 50px;
-                left: 0;
-            }
-        }
-    }
-}
+.showSidebar,
 .hideSidebar {
     .menu-wrapper {
         .is-active {
@@ -283,10 +376,11 @@ export default {
                 content: "";
                 display: block;
                 position: absolute;
-                width: 5px;
-                background-color: $pink;
-                height: 50px;
+                width: 3px;
+                background-color: #3b82f6;
+                height: 100%;
                 left: 0;
+                top: 0;
             }
         }
     }

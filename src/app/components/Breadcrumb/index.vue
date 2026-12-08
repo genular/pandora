@@ -1,7 +1,12 @@
 <template>
-    <el-breadcrumb class="app-breadcrumb" separator="/">
+    <el-breadcrumb class="app-breadcrumb" separator-class="el-icon-arrow-right">
         <el-breadcrumb-item v-for="(item, index) in visibleLevelList" :key="item.path + '_' + index">
-            <span v-if="item.redirect === 'noredirect' || index === visibleLevelList.length - 1" class="no-redirect" :title="formatBreadcrumbTitle(item)">
+            <span
+                v-if="item.redirect === 'noredirect' || index === visibleLevelList.length - 1"
+                class="no-redirect"
+                :class="{ 'is-leaf': index === visibleLevelList.length - 1 }"
+                :title="formatBreadcrumbTitle(item)"
+            >
                 {{ formatBreadcrumbTitle(item) }}
             </span>
             <router-link v-else :to="item.redirect || item.path">{{ formatBreadcrumbTitle(item) }}</router-link>
@@ -88,10 +93,10 @@ export default {
     flex-wrap: nowrap;
     white-space: nowrap;
     overflow: hidden;
-    font-size: 15px;
+    font-size: 13.5px;
     height: 100%;
     line-height: 1.3;
-    margin-left: 6px;
+    margin-left: 4px;
     max-width: 100%;
 
     /deep/ .el-breadcrumb__item {
@@ -116,36 +121,53 @@ export default {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        color: #94a3b8;
     }
 
     /deep/ .el-breadcrumb__separator {
         display: inline-flex;
         align-items: center;
-        line-height: 1.3;
-        margin: 0 8px;
+        line-height: 1;
+        margin: 0 7px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
     }
 
     .no-redirect {
-        color: #C0C4CC;
+        color: #94a3b8;
+        font-weight: 500;
         cursor: text;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
         line-height: 1.3;
         max-width: 100%;
+
+        &.is-leaf {
+            color: #f8fafc;
+            font-weight: 600;
+        }
     }
 
     /deep/ .el-breadcrumb__inner.is-link,
     /deep/ .el-breadcrumb__inner a {
-        color: #FFFFFF;
+        color: #94a3b8;
         font-weight: 500;
+        transition: color 0.15s ease;
+
+        &:hover,
+        &:focus {
+            color: #f8fafc;
+        }
     }
 
     @media only screen and (max-width: 767px) {
-        font-size: 14px;
+        font-size: 13.5px;
         margin-left: 2px;
+
         .no-redirect {
-            color: #FFFFFF;
+            color: #f8fafc;
             font-weight: 600;
         }
     }

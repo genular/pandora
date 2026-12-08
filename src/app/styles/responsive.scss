@@ -78,7 +78,7 @@
         text-align: left;
         font-size: 12.5px;
         font-weight: 600;
-        color: #303133;
+        color: $text-secondary;
         line-height: 1.3;
         padding: 0 0 3px 0;
         width: 100% !important;
@@ -121,31 +121,42 @@
     .el-collapse {
         border: none;
         .el-collapse-item {
-            margin-bottom: 6px;
-            border: 1px solid #e6e8f0;
-            border-radius: 6px;
+            margin-bottom: 8px;
+            border: 1px solid $border-subtle;
+            border-radius: $radius-md;
             overflow: hidden;
-            background: #ffffff;
-        }
-        .el-collapse-item__header {
-            height: 36px;
-            line-height: 36px;
-            padding: 0 12px;
-            font-size: 13px;
-            font-weight: 600;
-            color: #2c2e3e;
-            background-color: #f6f7fb;
-            border-bottom: none;
-            &.is-active {
-                border-bottom: 1px solid #e6e8f0;
-                background-color: #eef0f7;
+            background: $surface-card;
+
+            .el-collapse-item__header {
+                height: 36px;
+                line-height: 36px;
+                padding: 0 12px;
+                font-size: 13px;
+                font-weight: 600;
+                color: $text-primary;
+                background-color: $surface-subtle;
+                border-bottom: none;
+                transition: background-color 0.15s ease, color 0.15s ease;
+
+                &:hover {
+                    background-color: $surface-track;
+                }
+
+                &.is-active {
+                    border-bottom: 1px solid $accent-blue-border;
+                    background-color: $accent-blue-soft;
+                    color: #1e3a8a;
+                }
             }
-        }
-        .el-collapse-item__wrap {
-            border-bottom: none;
-        }
-        .el-collapse-item__content {
-            padding: 10px 12px 6px;
+
+            .el-collapse-item__wrap {
+                border-bottom: none;
+                background-color: $surface-card;
+            }
+
+            .el-collapse-item__content {
+                padding: 10px 12px 6px;
+            }
         }
     }
     .el-slider {
@@ -169,62 +180,10 @@
     }
 }
 
-/* Slim modern global card, container, and border-card tab proportions */
+/* Slim modern global container padding */
 .app-main > .app-container,
 .app-main > .dashboard-container {
-    padding: 10px 12px;
-}
-
-.el-card {
-    border-radius: 6px;
-    border-color: #e6e8f0;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04) !important;
-
-    .el-card__header {
-        padding: 9px 14px;
-        font-size: 13.5px;
-        font-weight: 600;
-        color: #2c2e3e;
-        background-color: #fafbfe;
-        border-bottom-color: #ebeef5;
-
-        small {
-            font-weight: 400;
-            color: #606266;
-            line-height: 1.35;
-        }
-    }
-
-    .el-card__body {
-        padding: 12px 14px;
-    }
-}
-
-.el-tabs--border-card {
-    border-radius: 6px;
-    border-color: #e2e5ef;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-
-    > .el-tabs__header {
-        background-color: #f6f7fb;
-        border-bottom-color: #e2e5ef;
-
-        .el-tabs__item {
-            height: 36px;
-            line-height: 36px;
-            font-size: 13px;
-            padding: 0 13px;
-        }
-
-        .el-tabs__nav-prev,
-        .el-tabs__nav-next {
-            line-height: 36px;
-        }
-    }
-
-    > .el-tabs__content {
-        padding: 12px;
-    }
+    padding: 12px 16px;
 }
 
 /* Clean flex action buttons at bottom of settings panels */
@@ -298,7 +257,7 @@
 
     .el-card {
         .el-card__header {
-            padding: 8px 12px;
+            padding: 9px 12px;
             font-size: 13px;
         }
         .el-card__body {
@@ -306,28 +265,41 @@
         }
     }
 
-    .el-tabs--border-card {
+    .el-tabs--border-card:not(.tab-container-title):not(.tab-container-logs):not(.tab-container-second):not(.tab-container-third-vertical) {
+        border-radius: $radius-card;
+
         > .el-tabs__header {
+            padding: 4px;
+
             .el-tabs__item {
-                height: 34px;
-                line-height: 34px;
+                height: 32px;
+                line-height: 30px;
                 font-size: 12.5px;
-                padding: 0 10px;
+                padding: 0 11px !important;
             }
             .el-tabs__nav-prev,
             .el-tabs__nav-next {
-                line-height: 34px;
+                line-height: 32px;
+                height: 32px;
             }
         }
         > .el-tabs__content {
-            padding: 8px;
+            padding: 10px;
         }
+    }
+
+    .el-tabs.tab-container-second > .el-tabs__header .el-tabs__item,
+    .el-tabs--card:not(.tab-container-third-vertical) > .el-tabs__header .el-tabs__item {
+        height: 34px;
+        line-height: 34px;
+        font-size: 12.5px;
+        padding: 0 11px !important;
     }
 
     .el-table {
         font-size: 12.5px;
         th, td {
-            padding: 5px 0;
+            padding: 6px 0;
         }
     }
 }
@@ -370,12 +342,12 @@
     }
 
     .el-message__icon {
-        margin-top: 3px;
+        margin-top: 1px;
         flex-shrink: 0;
     }
 
     .el-message__closeBtn {
-        top: 18px;
+        top: 15px;
         transform: none;
     }
 }
@@ -421,14 +393,14 @@
         min-height: 300px;
         .el-collapse .el-collapse-item {
             .el-collapse-item__header {
-                font-size: 14px;
+                font-size: 13px;
                 padding: 8px 12px;
                 height: auto;
-                min-height: 44px;
+                min-height: 38px;
                 line-height: 1.3;
             }
-            .el-collapse-item__wrap {
-                padding: 8px 10px;
+            .el-collapse-item__content {
+                padding: 8px 10px 6px;
             }
         }
     }
@@ -455,6 +427,73 @@
         }
         .el-form-item__content {
             margin-left: 0 !important;
+        }
+    }
+}
+
+/* Stack vertical tab rails above content on compact viewports so plots never get squeezed */
+@media only screen and (max-width: 900px) {
+    .el-tabs.tab-container-third-vertical.el-tabs--left,
+    .el-tabs.tab-container-third-vertical.el-tabs--right {
+        display: flex;
+        flex-direction: column;
+
+        > .el-tabs__header.is-left,
+        > .el-tabs__header.is-right {
+            float: none !important;
+            width: 100% !important;
+            height: auto !important;
+            order: -1;
+            margin: 0 0 12px 0 !important;
+            padding: 0 0 8px 0 !important;
+            border-left: none !important;
+            border-right: none !important;
+            border-bottom: 1px solid $border-subtle !important;
+        }
+
+        > .el-tabs__header .el-tabs__nav-wrap.is-left,
+        > .el-tabs__header .el-tabs__nav-wrap.is-right {
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            padding: 0 !important;
+        }
+
+        > .el-tabs__header .el-tabs__nav-prev,
+        > .el-tabs__header .el-tabs__nav-next {
+            display: none !important;
+        }
+
+        > .el-tabs__header .el-tabs__nav-scroll {
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        > .el-tabs__header .el-tabs__nav.is-left,
+        > .el-tabs__header .el-tabs__nav.is-right {
+            float: none !important;
+            display: inline-flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            transform: none !important;
+            white-space: nowrap;
+        }
+
+        > .el-tabs__header .el-tabs__item.is-left,
+        > .el-tabs__header .el-tabs__item.is-right {
+            display: inline-flex;
+            align-items: center;
+            text-align: center;
+            height: 32px;
+            line-height: 32px;
+            margin: 0 4px 0 0;
+            padding: 0 11px !important;
+            font-size: 12.5px;
+        }
+
+        > .el-tabs__content {
+            width: 100%;
+            min-width: 0;
         }
     }
 }
@@ -598,9 +637,9 @@
 
 /* Subtle polish on very small phones (<= 400px) */
 @media only screen and (max-width: 400px) {
-    .el-tabs--border-card .el-tabs__header .el-tabs__item {
+    .el-tabs--border-card:not(.tab-container-title):not(.tab-container-logs):not(.tab-container-second):not(.tab-container-third-vertical) > .el-tabs__header .el-tabs__item {
         font-size: 12px;
-        padding: 0 9px;
+        padding: 0 9px !important;
     }
 }
 

@@ -7,8 +7,14 @@
         <div class="right-menu">
             <!-- Selected Files and Exploration IDs (shown inline on tablet/desktop; moved to sub-bar on phone) -->
             <selected-files v-if="!isMobile" class="right-menu-item selected-files-inline"></selected-files>
-            <router-link v-else-if="!hasActiveSelections" to="/workspace/index" class="right-menu-item mobile-select-chip" :title="$t('components.SelectedFiles.select_file')">
-                <i class="fa fa-file-o" aria-hidden="true"></i>
+            <router-link
+                v-else-if="!hasActiveSelections"
+                to="/workspace/index"
+                class="right-menu-item mobile-select-chip"
+                :title="$t('components.SelectedFiles.select_file')"
+                :aria-label="$t('components.SelectedFiles.select_file')"
+            >
+                <i class="el-icon-folder-opened" aria-hidden="true"></i>
             </router-link>
 
             <error-log v-if="errorLogs.length > 0" class="right-menu-item error-logs"></error-log>
@@ -18,7 +24,7 @@
                     <i class="el-icon-user-solid user-avatar" aria-hidden="true"></i>
                     <i class="el-icon-caret-bottom" aria-hidden="true"></i>
                 </div>
-                <el-dropdown-menu slot="dropdown">
+                <el-dropdown-menu slot="dropdown" class="pandora-user-dropdown">
                     <router-link to="/">
                         <el-dropdown-item>
                             {{ generateRouteTitle("dashboard") }}
@@ -92,14 +98,15 @@ export default {
 
 .navbar {
     flex: 0 0 auto;
-    height: 46px;
+    height: 48px;
     width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
     border: 0 none;
-    background: $ui-background;
-    padding: 0 8px 0 4px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    background: #0f172a;
+    padding: 0 10px 0 8px;
     overflow: hidden;
 
     .left-menu {
@@ -108,18 +115,38 @@ export default {
         flex: 1 1 auto;
         min-width: 0;
         height: 100%;
+        gap: 4px;
         overflow: hidden;
     }
 
     .hamburger-container {
         flex: 0 0 auto;
-        display: flex;
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: 46px;
-        min-width: 42px;
-        padding: 0 10px;
+        height: 34px;
+        width: 34px;
+        min-width: 34px;
+        padding: 0;
+        border-radius: 8px;
         cursor: pointer;
+        transition: background-color 0.15s ease;
+
+        &:hover {
+            background-color: rgba(255, 255, 255, 0.09);
+        }
+
+        /deep/ .hamburger {
+            width: 17px;
+            height: 17px;
+            path {
+                fill: #e2e8f0;
+            }
+        }
+
+        &:hover /deep/ .hamburger path {
+            fill: #ffffff;
+        }
     }
 
     .breadcrumb-container {
@@ -134,8 +161,8 @@ export default {
         align-items: center;
         justify-content: flex-end;
         height: 100%;
-        gap: 6px;
-        max-width: 65%;
+        gap: 4px;
+        max-width: 68%;
 
         &:focus {
             outline: none;
@@ -146,13 +173,14 @@ export default {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            height: 40px;
+            height: 34px;
         }
 
         .selected-files-inline {
             flex: 0 1 auto;
             min-width: 0;
-            max-width: 420px;
+            max-width: 440px;
+            margin-right: 4px;
             overflow-x: auto;
             scrollbar-width: none;
             &::-webkit-scrollbar {
@@ -161,61 +189,108 @@ export default {
         }
 
         .mobile-select-chip {
-            width: 34px;
-            height: 32px;
-            border-radius: 4px;
-            background-color: $yellow;
-            color: $ui-background;
-            font-size: 15px;
+            width: 32px;
+            height: 30px;
+            border-radius: 999px;
+            background-color: rgba(59, 130, 246, 0.16);
+            color: #bfdbfe;
+            border: 1px solid rgba(96, 165, 250, 0.35);
+            font-size: 14px;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+            &:hover,
+            &:focus {
+                background-color: rgba(59, 130, 246, 0.28);
+                border-color: rgba(147, 197, 253, 0.55);
+                color: #ffffff;
+            }
         }
 
         .international {
-            font-size: 20px;
+            font-size: 17px;
             cursor: pointer;
             width: 34px;
+            height: 34px;
+            border-radius: 8px;
             text-align: center;
+            color: #e2e8f0;
+            transition: background-color 0.15s ease, color 0.15s ease;
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.09);
+                color: #ffffff;
+
+                /deep/ i {
+                    color: #ffffff;
+                }
+            }
+
+            /deep/ .lang-trigger {
+                border-radius: 8px;
+                &:focus {
+                    outline: none;
+                }
+                &:focus-visible {
+                    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.7);
+                }
+            }
         }
 
         .error-logs {
-            color: #E4D04D;
-            font-size: 18px;
+            color: #fcd34d;
+            font-size: 17px;
             cursor: pointer;
             width: 34px;
+            height: 34px;
+            border-radius: 8px;
             text-align: center;
+            transition: background-color 0.15s ease;
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.09);
+            }
         }
 
         .avatar-container {
-            height: 40px;
-            padding: 0 4px;
+            height: 34px;
+            padding: 0 7px;
+            border-radius: 8px;
             cursor: pointer;
-            color: $white;
+            color: #e2e8f0;
+            transition: background-color 0.15s ease, color 0.15s ease;
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.09);
+                color: #ffffff;
+            }
 
             .avatar-wrapper {
                 display: inline-flex;
                 align-items: center;
-                gap: 2px;
+                gap: 3px;
                 .user-avatar {
-                    font-size: 22px;
+                    font-size: 18px;
                 }
                 .el-icon-caret-bottom {
-                    font-size: 11px;
+                    font-size: 10px;
+                    color: #94a3b8;
                 }
             }
         }
 
         .update-watcher-item {
-            padding: 0 4px;
+            padding: 0;
         }
     }
 
     @media only screen and (max-width: 767px) {
-        height: 42px;
-        padding: 0 6px 0 2px;
+        height: 44px;
+        padding: 0 6px 0 4px;
 
         .hamburger-container {
-            height: 42px;
-            min-width: 38px;
-            padding: 0 8px;
+            height: 32px;
+            width: 32px;
+            min-width: 32px;
         }
 
         .right-menu {
@@ -230,12 +305,17 @@ export default {
 
             .international,
             .error-logs {
-                width: 30px;
-                font-size: 17px;
+                width: 32px;
+                height: 32px;
+                font-size: 16px;
             }
 
-            .avatar-container .avatar-wrapper .user-avatar {
-                font-size: 19px;
+            .avatar-container {
+                height: 32px;
+                padding: 0 5px;
+                .avatar-wrapper .user-avatar {
+                    font-size: 17px;
+                }
             }
         }
     }

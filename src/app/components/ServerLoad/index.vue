@@ -1,5 +1,6 @@
 <template>
     <div class="server-load sidebar-server-load">
+        <div class="server-load-heading">SERVER LOAD</div>
         <el-row>
             <el-col :span="24">
                 <el-tooltip
@@ -13,12 +14,13 @@
                             className="gauge-chart-cpu"
                             :dataValue="effectiveLoad"
                             :width="'100%'"
-                            :height="'150px'"
+                            :height="'136px'"
                         ></gauge-chart>
                     </div>
                 </el-tooltip>
             </el-col>
         </el-row>
+        <div v-if="subtitleText" class="server-load-subtitle">{{ subtitleText }}</div>
     </div>
 </template>
 
@@ -60,6 +62,28 @@ export default {
             }
             return isFinite(raw) ? raw : 0;
         },
+        subtitleText() {
+            const info = this.resolvedLoadInfo;
+            const cpuCount =
+                typeof info.cpu_count !== "undefined" && info.cpu_count !== null
+                    ? Number(info.cpu_count)
+                    : NaN;
+            const load1m =
+                typeof info.load_1m !== "undefined" && info.load_1m !== null
+                    ? Number(info.load_1m)
+                    : NaN;
+            if (isFinite(cpuCount) && cpuCount > 0) {
+                const coresLabel = cpuCount + (cpuCount === 1 ? " core" : " cores");
+                if (isFinite(load1m)) {
+                    return coresLabel + " \u00b7 1m load " + load1m.toFixed(2);
+                }
+                return coresLabel + " \u00b7 1m load";
+            }
+            if (isFinite(load1m)) {
+                return "1m load " + load1m.toFixed(2);
+            }
+            return "";
+        },
         tooltipContent() {
             const info = this.resolvedLoadInfo;
             const pct = this.effectiveLoad;
@@ -86,12 +110,12 @@ export default {
                 parts.push("Memory: " + memVal.toFixed(1).replace(/\.0$/, "") + "%");
             }
 
-            let summary = parts.join(" • ");
+            let summary = parts.join(" \u2022 ");
             if (pct > 100) {
                 const highNote = this.$te("components.ServerLoad.high_load_tooltip")
                     ? this.$t("components.ServerLoad.high_load_tooltip")
                     : "Linux 1-minute load average exceeds 100% of CPU core capacity (tasks are queued for CPU time).";
-                summary += " — " + highNote;
+                summary += " \u2014 " + highNote;
             }
             return summary;
         },
@@ -107,11 +131,39 @@ export default {
     flex: 0 0 auto;
     width: 100%;
     overflow: hidden;
-    padding: 0 8px 4px;
+    padding: 10px 10px 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.12);
+    background-color: rgba(2, 6, 23, 0.22);
+}
+
+.server-load-heading {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    text-align: center;
+    line-height: 1.2;
+    margin-bottom: -4px;
+    user-select: none;
 }
 
 .server-load-gauge-wrap {
     width: 100%;
+}
+
+.server-load-subtitle {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #64748b;
+    text-align: center;
+    line-height: 1.25;
+    margin-top: -6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
 }
 
 @media (max-height: 600px) {

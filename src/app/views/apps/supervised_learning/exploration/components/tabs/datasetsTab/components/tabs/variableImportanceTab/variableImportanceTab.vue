@@ -2,34 +2,49 @@
     <div class="variableImportanceTab-container" v-loading="listLoading" element-loading-text="Processing...">
         <div v-if="!isTabDisabled">
             <el-row :gutter="16" class="editing-split-row">
-                <el-col :xs="24" :lg="10">
-                    <el-row>
-                        <div class="filter-and-tags-container">
-                            <!-- Inline Form for filters -->
-                            <el-form :inline="true" size="small" class="filter-form">
-                                <el-form-item label="Class" class="filter-select-item">
-                                    <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="small" multiple placeholder="Outcome class" @change="handleOutcomeFilterChange">
-                                        <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
-                                <el-form-item label="Order" class="filter-select-item">
-                                    <el-select @change="handleTableFilter" class="filter-item" v-model="paginateVariableImpData.sort_by" size="small">
-                                        <el-option v-for="item in tableSortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
-                                    </el-select>
-                                </el-form-item>
-                                <el-form-item class="filter-inline-action">
-                                    <el-switch v-model="paginateVariableImpData.sort" @change="handleTableFilter" active-color="#13ce66" inactive-color="#ff4949" active-text="ASC" inactive-text="DESC"></el-switch>
-                                </el-form-item>
-                                <el-form-item class="filter-inline-action filter-export-item">
-                                    <el-button size="mini" round class="filter-item" type="success" :loading="downloadLoading" v-waves icon="el-icon-download" title="Export table" @click="downloadTable"></el-button>
-                                </el-form-item>
-                            </el-form>
+                <el-col :xs="24" :lg="10" class="varimp-table-col">
+                    <div class="filter-and-tags-container">
+                        <!-- Inline Form for filters -->
+                        <el-form :inline="true" size="small" class="filter-form">
+                            <el-form-item label="Class" class="filter-select-item">
+                                <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="small" multiple placeholder="Outcome class" @change="handleOutcomeFilterChange">
+                                    <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
+                                    </el-option>
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item label="Order" class="filter-select-item">
+                                <el-select @change="handleTableFilter" class="filter-item" v-model="paginateVariableImpData.sort_by" size="small">
+                                    <el-option v-for="item in tableSortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
+                                </el-select>
+                            </el-form-item>
+                            <el-form-item class="filter-inline-action">
+                                <el-switch v-model="paginateVariableImpData.sort" @change="handleTableFilter" active-color="#13ce66" inactive-color="#ff4949" active-text="ASC" inactive-text="DESC"></el-switch>
+                            </el-form-item>
+                            <el-form-item class="filter-inline-action filter-export-item">
+                                <el-button size="mini" round class="filter-item" type="success" :loading="downloadLoading" v-waves icon="el-icon-download" title="Export table" @click="downloadTable"></el-button>
+                            </el-form-item>
+                        </el-form>
+                    </div>
+
+                    <!-- Selected Features Counter & Tags (only rendered when features are checked) -->
+                    <div v-if="selectedVariableImp.length > 0" class="selected-features-bar">
+                        <div class="selected-features-meta">
+                            <span
+                                class="selected-count-pill"
+                                :class="{ 'is-over-limit': selectedVariableImp.length > 25 }"
+                            >
+                                {{ selectedVariableImp.length }} selected for dotplot
+                            </span>
+                            <el-button
+                                type="text"
+                                size="mini"
+                                class="clear-features-btn"
+                                @click="clearSelectedFeatures"
+                            >
+                                Clear
+                            </el-button>
                         </div>
-                    </el-row>
-                    <el-row style="padding-top: 10px;">
-                        <!-- Feature Tags Container -->
-                        <div class="feature-tag-container" v-if="selectedVariableImp.length > 0">
+                        <div class="feature-tag-container">
                             <el-tag
                                 size="mini"
                                 :key="feature.id"
@@ -43,21 +58,33 @@
                                 {{ feature.original | truncateString(18) }}
                             </el-tag>
                         </div>
-                    </el-row>
-                    <el-row style="padding-top: 15px;">
-                        <el-table ref="variableImpTable" class="var-imp-table" :data="displayVariableImportance" :row-class-name="tableVariableImpClass" row-key="id" @select-all="handleVarImpSelection" @select="handleVarImpSelection" style="width: 100%" size="small" border>
-                            <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="90" label="Model" prop="model_internal_id" show-overflow-tooltip>
+                    </div>
+
+                    <div class="var-imp-table-wrap">
+                        <el-table
+                            ref="variableImpTable"
+                            class="var-imp-table"
+                            :data="displayVariableImportance"
+                            :row-class-name="tableVariableImpClass"
+                            row-key="id"
+                            @select-all="handleVarImpSelection"
+                            @select="handleVarImpSelection"
+                            style="width: 100%"
+                            :size="isMobile ? 'mini' : 'small'"
+                            border
+                        >
+                            <el-table-column type="selection" width="44" align="center" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="74" label="Model" prop="model_internal_id" show-overflow-tooltip>
                                 <template slot-scope="scope">
-                                    <span>{{ scope.row.model_internal_id }}</span>
+                                    <span class="cell-model-code">{{ scope.row.model_internal_id }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="90" label="Outcome" show-overflow-tooltip>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="88" label="Outcome" show-overflow-tooltip>
                                 <template slot-scope="scope">
                                     <span>{{ scope.row.class_original ? scope.row.class_original : "Overall" }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="140" label="Feature" prop="original" show-overflow-tooltip>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="106" label="Feature" prop="original" show-overflow-tooltip>
                                 <template slot-scope="scope">
                                     <span
                                         class="feature-name-ellipsis"
@@ -65,22 +92,24 @@
                                     >{{ scope.row.original }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column min-width="80" align="center" label="Rank" prop="rank">
+                            <el-table-column min-width="56" align="center" label="Rank" prop="rank">
                                 <template slot-scope="scope">
                                     <span v-if="scope.row.rank !== undefined && scope.row.rank !== null && scope.row.rank !== ''">{{ scope.row.rank }}</span>
                                     <span v-else>N/A</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column min-width="85" align="center" label="Score" prop="score_perc">
+                            <el-table-column min-width="64" align="center" label="Score" prop="score_perc">
                                 <template slot-scope="scope">
                                     <span v-if="scope.row.score_perc !== undefined && scope.row.score_perc !== null && scope.row.score_perc !== ''">{{ scope.row.score_perc }}</span>
                                     <span v-else>N/A</span>
                                 </template>
                             </el-table-column>
                         </el-table>
-                        <div class="pagination-container">
+                        <div
+                            v-if="paginateVariableImpData.total_items > paginateVariableImpData.page_size"
+                            class="pagination-container"
+                        >
                             <el-pagination
-                                v-if="paginateVariableImpData.total_items > paginateVariableImpData.page_size"
                                 background
                                 :small="isMobile"
                                 @size-change="handlePaginationPageSizeChange"
@@ -92,17 +121,52 @@
                                 :total="paginateVariableImpData.total_items"
                             ></el-pagination>
                         </div>
-                    </el-row>
+                    </div>
                 </el-col>
-                <el-col :xs="24" :lg="14">
+                <el-col :xs="24" :lg="14" class="varimp-chart-col">
                     <div v-if="displayVariableImportance.length > 0">
                         <el-tabs v-model="activeChartTab">
                             <el-tab-pane label="Features across dataset" name="features_across_dataset">
                                 <div v-if="selectedVariableImp.length > 0 && selectedVariableImp.length <= 25">
                                     <var-imp-chart :selectedVariableImp="selectedVariableImp" :selectedOutcomeOptionsIDs="paginateVariableImpData.selectedOutcomeOptionsIDs"></var-imp-chart>
                                 </div>
-                                <div v-else>
-                                    <el-alert title="Notification:" description="Select at least one feature to display graphs (up to 25)." type="warning" show-icon :closable="false"></el-alert>
+                                <div v-else-if="selectedVariableImp.length > 25" class="varimp-empty-prompt is-warning">
+                                    <div class="prompt-body">
+                                        <i class="el-icon-warning-outline prompt-icon" aria-hidden="true"></i>
+                                        <div class="prompt-copy">
+                                            <div class="prompt-title">Too many features selected ({{ selectedVariableImp.length }}/25).</div>
+                                            <div class="prompt-desc">Select at least one feature to display graphs (up to 25).</div>
+                                        </div>
+                                    </div>
+                                    <div class="prompt-actions">
+                                        <el-button size="mini" type="primary" round @click="selectTopFeatures(3)">
+                                            Select top {{ topFeatureSelectCount }} {{ topFeatureSelectCount === 1 ? "feature" : "features" }}
+                                        </el-button>
+                                        <el-button size="mini" plain round @click="clearSelectedFeatures">
+                                            Clear
+                                        </el-button>
+                                    </div>
+                                </div>
+                                <div v-else class="varimp-empty-prompt">
+                                    <div class="prompt-body">
+                                        <i class="el-icon-s-data prompt-icon" aria-hidden="true"></i>
+                                        <div class="prompt-copy">
+                                            <div class="prompt-title">Select at least one feature to display graphs (up to 25).</div>
+                                            <div class="prompt-desc">Check rows in the importance table or preview the top ranked features in one click.</div>
+                                        </div>
+                                    </div>
+                                    <div class="prompt-actions">
+                                        <el-button
+                                            v-if="topFeatureSelectCount > 0"
+                                            size="mini"
+                                            type="primary"
+                                            round
+                                            icon="el-icon-magic-stick"
+                                            @click="selectTopFeatures(3)"
+                                        >
+                                            Select top {{ topFeatureSelectCount }} {{ topFeatureSelectCount === 1 ? "feature" : "features" }}
+                                        </el-button>
+                                    </div>
                                 </div>
                             </el-tab-pane>
                             <el-tab-pane label="Variable Importance" name="variable_importance_chart">
@@ -245,6 +309,26 @@ export default {
         };
     },
     computed: {
+        topFeatureSelectCount() {
+            var rows = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
+            var seen = Object.create(null);
+            var count = 0;
+            for (var i = 0; i < rows.length; i++) {
+                var entry = rows[i];
+                if (!entry) {
+                    continue;
+                }
+                var key = entry.feature_name || entry.original || String(entry.id);
+                if (!seen[key]) {
+                    seen[key] = true;
+                    count += 1;
+                    if (count >= 3) {
+                        return 3;
+                    }
+                }
+            }
+            return count;
+        },
         dynamicChartHeight() {
             var count = this.visibleChartFeatureCount || 0;
             var px = Math.max(260, Math.min(860, count * 30 + 100));
@@ -402,6 +486,45 @@ export default {
             if (this.$refs.variableImpTable) {
                 this.$refs.variableImpTable.toggleRowSelection(feature, false);
             }
+        },
+        clearSelectedFeatures() {
+            this.selectedVariableImp = [];
+            if (this.$refs.variableImpTable) {
+                this.$refs.variableImpTable.clearSelection();
+            }
+        },
+        selectTopFeatures(maxCount) {
+            var limit = typeof maxCount === "number" && maxCount > 0 ? maxCount : 3;
+            var rows = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
+            var seen = Object.create(null);
+            var picked = [];
+            for (var i = 0; i < rows.length; i++) {
+                var entry = rows[i];
+                if (!entry) {
+                    continue;
+                }
+                var key = entry.feature_name || entry.original || String(entry.id);
+                if (seen[key]) {
+                    continue;
+                }
+                seen[key] = true;
+                picked.push(entry);
+                if (picked.length >= limit) {
+                    break;
+                }
+            }
+            if (picked.length === 0) {
+                return;
+            }
+            this.selectedVariableImp = picked;
+            this.$nextTick(() => {
+                if (this.$refs.variableImpTable) {
+                    this.$refs.variableImpTable.clearSelection();
+                    for (var j = 0; j < picked.length; j++) {
+                        this.$refs.variableImpTable.toggleRowSelection(picked[j], true);
+                    }
+                }
+            });
         },
         handleVarImpSelection(selection) {
             const seen = Object.create(null);
@@ -820,6 +943,55 @@ export default {
     flex-wrap: wrap;
     gap: 8px;
     width: 100%;
+    padding: 8px 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.selected-features-bar {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+}
+
+.selected-features-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+
+    .selected-count-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background-color: #dcfce7;
+        color: #166534;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.3;
+
+        &.is-over-limit {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+    }
+
+    .clear-features-btn {
+        padding: 0 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+
+        &:hover {
+            color: #dc2626;
+        }
+    }
 }
 
 .feature-tag-container {
@@ -847,8 +1019,39 @@ export default {
     }
 }
 
+.var-imp-table-wrap {
+    margin-top: 10px;
+}
+
 .var-imp-table {
-    min-height: 400px;
+    min-height: 0;
+    border-radius: 8px;
+    overflow: hidden;
+
+    /deep/ th.el-table__cell,
+    /deep/ th {
+        background-color: #f8fafc;
+        color: #475569;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 6px 0;
+    }
+
+    /deep/ td.el-table__cell,
+    /deep/ td {
+        padding: 5px 0;
+        font-size: 12px;
+    }
+
+    /deep/ .el-table__empty-block {
+        min-height: 88px;
+    }
+}
+
+.cell-model-code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 11.5px;
+    color: #334155;
 }
 
 .feature-name-ellipsis {
@@ -856,6 +1059,82 @@ export default {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.pagination-container {
+    margin-top: 10px;
+}
+
+.varimp-empty-prompt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+    background-color: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    color: #334155;
+
+    &.is-warning {
+        background-color: #fffbeb;
+        border-color: #fcd34d;
+
+        .prompt-icon {
+            color: #d97706;
+            background-color: #fef3c7;
+        }
+    }
+
+    .prompt-body {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        flex: 1 1 240px;
+        min-width: 0;
+    }
+
+    .prompt-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 17px;
+        color: #2563eb;
+        background-color: #eff6ff;
+    }
+
+    .prompt-copy {
+        min-width: 0;
+    }
+
+    .prompt-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #0f172a;
+        line-height: 1.35;
+    }
+
+    .prompt-desc {
+        margin-top: 2px;
+        font-size: 12px;
+        color: #64748b;
+        line-height: 1.4;
+    }
+
+    .prompt-actions {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
 }
 
 .varimp-chart-toolbar {
@@ -867,7 +1146,7 @@ export default {
     padding: 6px 10px;
     background-color: #f8fafc;
     border: 1px solid #e6e8f0;
-    border-radius: 6px;
+    border-radius: 8px;
 
     .toolbar-control {
         display: inline-flex;
@@ -892,14 +1171,37 @@ export default {
     min-height: 260px;
     background: #ffffff;
     border: 1px solid #e6e8f0;
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 8px;
     box-sizing: border-box;
 }
 
+@media only screen and (max-width: 1199px) {
+    .varimp-table-col {
+        margin-bottom: 12px;
+    }
+    .varimp-chart-col {
+        margin-bottom: 0;
+    }
+}
+
 @media only screen and (max-width: 767px) {
+    .varimp-table-col {
+        margin-bottom: 10px;
+    }
     .var-imp-table {
-        min-height: 220px;
+        min-height: 0;
+    }
+    .varimp-empty-prompt {
+        padding: 12px 14px;
+
+        .prompt-actions {
+            width: 100%;
+
+            .el-button {
+                width: 100%;
+            }
+        }
     }
     .varimp-chart-toolbar .toolbar-note {
         margin-left: 0;

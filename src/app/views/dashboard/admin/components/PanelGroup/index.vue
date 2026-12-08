@@ -1,46 +1,50 @@
 <template>
-    <el-row class="dashboard-inner-panel-group" :gutter="15" justify="center" v-loading="listLoading" :element-loading-text="$t('globals.page_loading')">
+    <el-row class="dashboard-inner-panel-group" :gutter="12" justify="center" v-loading="listLoading" :element-loading-text="$t('globals.page_loading')">
         <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
             <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-1">
-                    <i class="fa fa-icon fa-database card-panel-icon"></i>
+                <div class="card-panel-icon-wrapper icon-1 icon-tasks">
+                    <i class="fa fa-icon fa-database card-panel-icon" aria-hidden="true"></i>
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_queue" :endVal="statistics.total_queue" :duration="800"></count-to>
+                    <div class="card-panel-sub">Total runs</div>
                 </div>
             </div>
         </el-col>
         <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
             <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-2">
-                    <i class="fa fa-icon fa-filter card-panel-icon"></i>
+                <div class="card-panel-icon-wrapper icon-2 icon-datasets">
+                    <i class="fa fa-icon fa-filter card-panel-icon" aria-hidden="true"></i>
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_resamples" :endVal="statistics.total_resamples" :duration="800"></count-to>
+                    <div class="card-panel-sub">Uploaded CSVs</div>
                 </div>
             </div>
         </el-col>
         <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
             <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-3">
-                    <i class="fa fa-icon fa-area-chart card-panel-icon"></i>
+                <div class="card-panel-icon-wrapper icon-3 icon-models">
+                    <i class="fa fa-icon fa-area-chart card-panel-icon" aria-hidden="true"></i>
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.models.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_models" :endVal="statistics.total_models" :duration="800"></count-to>
+                    <div class="card-panel-sub">Trained classifiers</div>
                 </div>
             </div>
         </el-col>
         <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
             <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-4">
-                    <i class="fa fa-icon fa-cog card-panel-icon"></i>
+                <div class="card-panel-icon-wrapper icon-4 icon-features">
+                    <i class="fa fa-icon fa-cog card-panel-icon" aria-hidden="true"></i>
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.features.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_features" :endVal="statistics.total_features" :duration="800"></count-to>
+                    <div class="card-panel-sub">Analyzed columns</div>
                 </div>
             </div>
         </el-col>
@@ -155,80 +159,115 @@ export default {
 @import "~scss_vars";
 
 .dashboard-inner-panel-group {
-    margin-bottom: 4px;
+    margin-bottom: 2px;
 
     .card-panel-col {
-        margin-bottom: 10px;
+        margin-bottom: 12px;
     }
 
     .card-panel {
-        min-height: 70px;
+        min-height: 78px;
         cursor: default;
         font-size: 12px;
         position: relative;
         overflow: hidden;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        padding: 10px 14px;
-        gap: 10px;
+        justify-content: flex-start;
+        padding: 13px 15px;
+        gap: 13px;
         box-sizing: border-box;
         background: #ffffff;
-        border: 1px solid #e6e8f0;
-        border-radius: 8px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
         transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
         &:hover {
-            border-color: #cfd4e4;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
         }
 
         .card-panel-icon-wrapper {
             flex: 0 0 auto;
             width: 44px;
             height: 44px;
-            transition: all 0.25s ease-out;
-            border-radius: 8px;
-            background-color: #f2f3f9;
-            color: $ui-background;
+            border-radius: 10px;
             display: flex;
             align-items: center;
             justify-content: center;
+            transition: transform 0.2s ease;
+
+            &.icon-tasks {
+                background-color: #eff6ff;
+                color: #2563eb;
+                border: 1px solid #dbeafe;
+            }
+
+            &.icon-datasets {
+                background-color: #ecfdf5;
+                color: #059669;
+                border: 1px solid #d1fae5;
+            }
+
+            &.icon-models {
+                background-color: #f5f3ff;
+                color: #7c3aed;
+                border: 1px solid #ede9fe;
+            }
+
+            &.icon-features {
+                background-color: #fffbeb;
+                color: #d97706;
+                border: 1px solid #fef3c7;
+            }
         }
 
         .card-panel-icon {
-            font-size: 22px;
+            font-size: 19px;
             line-height: 1;
         }
 
         .card-panel-description {
             flex: 1 1 auto;
             min-width: 0;
-            text-align: right;
+            text-align: left;
 
             .card-panel-text {
                 line-height: 1.2;
-                font-size: 12px;
+                font-size: 11px;
                 font-weight: 600;
                 text-transform: uppercase;
-                letter-spacing: 0.4px;
-                color: #7c8296;
+                letter-spacing: 0.05em;
+                color: #64748b;
                 margin-bottom: 3px;
-                text-align: right;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
 
             .card-panel-num {
-                font-size: 21px;
+                font-size: 24px;
                 font-weight: 700;
                 line-height: 1.15;
-                text-align: right;
+                letter-spacing: -0.02em;
+                font-variant-numeric: tabular-nums;
                 width: 100%;
                 display: block;
-                color: $ui-background-secondary;
+                color: #0f172a;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .card-panel-sub {
+                margin-top: 2px;
+                font-size: 11px;
+                line-height: 1.25;
+                color: #94a3b8;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
             }
         }
     }
@@ -237,22 +276,23 @@ export default {
 @media (max-width: 767px) {
     .dashboard-inner-panel-group {
         .card-panel-col {
-            margin-bottom: 8px;
+            margin-bottom: 9px;
         }
 
         .card-panel {
-            min-height: 58px;
-            padding: 8px 10px;
-            gap: 8px;
+            min-height: 66px;
+            padding: 10px 11px;
+            gap: 10px;
+            border-radius: 10px;
 
             .card-panel-icon-wrapper {
-                width: 34px;
-                height: 34px;
-                border-radius: 6px;
+                width: 36px;
+                height: 36px;
+                border-radius: 9px;
             }
 
             .card-panel-icon {
-                font-size: 16px;
+                font-size: 15px;
             }
 
             .card-panel-description {
@@ -262,10 +302,45 @@ export default {
                 }
 
                 .card-panel-num {
-                    font-size: 17px;
+                    font-size: 20px;
+                }
+
+                .card-panel-sub {
+                    font-size: 10px;
                 }
             }
         }
+    }
+}
+
+@media (max-width: 359px) {
+    .dashboard-inner-panel-group {
+        .card-panel {
+            padding: 8px 9px;
+            gap: 8px;
+
+            .card-panel-icon-wrapper {
+                width: 32px;
+                height: 32px;
+            }
+
+            .card-panel-description {
+                .card-panel-num {
+                    font-size: 18px;
+                }
+
+                .card-panel-sub {
+                    display: none;
+                }
+            }
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-inner-panel-group .card-panel,
+    .dashboard-inner-panel-group .card-panel .card-panel-icon-wrapper {
+        transition: none !important;
     }
 }
 </style>

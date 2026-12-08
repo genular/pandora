@@ -1,22 +1,33 @@
 <template>
     <div class="app-container settings-container" v-loading="requestLoading" :element-loading-text="$t('globals.page_loading')">
-        <el-row :gutter="20" class="settings-row">
+        <header class="settings-page-header">
+            <h2 class="settings-page-title">Account &amp; System Settings</h2>
+            <p class="settings-page-subtitle">
+                Manage your profile details, API configuration, diagnostic logs, and account controls.
+            </p>
+        </header>
+        <el-row :gutter="16" class="settings-row">
             <!-- AVATAR -->
             <el-col :xs="24" :sm="24" :md="6" :lg="4" class="settings-col">
-                <el-card class="avatar-card">
+                <el-card class="box-card avatar-card">
                     <img :src="user_settings_server_address_backend + '/backend/user/avatar?id=' + user_id + '&size=256'" class="avatar-image" alt="User avatar" />
+                    <div v-if="settingsForm.username || settingsForm.email" class="avatar-meta">
+                        <div v-if="settingsForm.username" class="avatar-username" :title="settingsForm.username">{{ settingsForm.username }}</div>
+                        <div v-if="settingsForm.email" class="avatar-email" :title="settingsForm.email">{{ settingsForm.email }}</div>
+                    </div>
                 </el-card>
             </el-col>
             <!-- ACTION BOXES -->
             <el-col :xs="24" :sm="24" :md="18" :lg="10" class="settings-col">
                 <el-card ref="profileCard" class="box-card" :class="{ 'is-focused-section': highlightedSection === 0 }">
-                    <div slot="header" class="clearfix">
-                        <span>{{ $t("views.settings.account_information.title") }} & {{ $t("views.settings.profile_information.title") }}</span>
+                    <div slot="header" class="clearfix settings-card-title">
+                        <i class="el-icon-user settings-card-icon" aria-hidden="true"></i>
+                        <span>{{ $t("views.settings.account_information.title") }} &amp; {{ $t("views.settings.profile_information.title") }}</span>
                     </div>
                     <div>
-                        <el-form ref="settingsForm" :model="settingsForm" :label-position="isMobile ? 'top' : 'right'" :label-width="isMobile ? 'auto' : '155px'">
+                        <el-form ref="settingsForm" :model="settingsForm" :label-position="isMobile ? 'top' : 'right'" :label-width="isMobile ? 'auto' : '155px'" size="small">
                             <!-- Account Information Section -->
-                            <div>
+                            <div class="settings-form-group">
                                 <el-form-item :label="$t('views.settings.account_information.username')">
                                     <el-input name="username" type="text" prop="username" v-model="settingsForm.username" disabled></el-input>
                                 </el-form-item>
@@ -25,7 +36,7 @@
                                 </el-form-item>
                             </div>
                             <!-- Profile Information Section -->
-                            <div style="margin-top: 15px">
+                            <div class="settings-form-group settings-form-divider">
                                 <el-form-item :label="$t('views.settings.profile_information.first_name')">
                                     <el-input name="first_name" type="text" prop="first_name" v-model="settingsForm.first_name"></el-input>
                                 </el-form-item>
@@ -48,7 +59,7 @@
                         </el-form>
                         <!-- Action Buttons -->
                         <div class="settings-card-actions">
-                            <el-button size="medium" type="primary" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="updateProfile">
+                            <el-button size="medium" type="primary" class="settings-save-btn" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="updateProfile">
                                 {{ $t("views.settings.profile_information.save_button") }}
                             </el-button>
                         </div>
@@ -58,35 +69,42 @@
             <!-- ACTION BOXES -->
             <el-col :xs="24" :sm="24" :md="24" :lg="10" class="settings-col">
                 <el-card ref="debugCard" class="box-card" :class="{ 'is-focused-section': highlightedSection === 1 }">
-                    <div slot="header" class="clearfix"><span>System debugging</span></div>
+                    <div slot="header" class="clearfix settings-card-title">
+                        <i class="el-icon-setting settings-card-icon" aria-hidden="true"></i>
+                        <span>System debugging</span>
+                    </div>
+                    <p class="settings-section-hint">
+                        Export server or browser diagnostic logs for troubleshooting, or update this PANDORA instance to the latest release.
+                    </p>
                     <div class="debug-actions">
-                        <el-button size="medium" type="primary" :disabled="$config.isDemoServer == true" @click="triggerSystemUpdate">Update</el-button>
+                        <el-button size="small" type="primary" class="settings-save-btn" icon="el-icon-refresh" :disabled="$config.isDemoServer == true" @click="triggerSystemUpdate">Update</el-button>
                         <div class="debug-log-buttons">
-                            <el-button size="medium" type="primary" :disabled="$config.isDemoServer == true" @click="generateSystemLogFile">System log file</el-button>
-                            <el-button size="medium" type="primary" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">Browser log file</el-button>
+                            <el-button size="small" plain icon="el-icon-download" :disabled="$config.isDemoServer == true" @click="generateSystemLogFile">System log file</el-button>
+                            <el-button size="small" plain icon="el-icon-document" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">Browser log file</el-button>
                         </div>
                     </div>
                 </el-card>
-                <el-card ref="dangerCard" class="box-card" :class="{ 'is-focused-section': highlightedSection === 2 }" style="margin-top: 15px">
-                    <div slot="header" class="clearfix">
+                <el-card ref="dangerCard" class="box-card danger-card" :class="{ 'is-focused-section': highlightedSection === 2 }">
+                    <div slot="header" class="clearfix settings-card-title is-danger">
+                        <i class="el-icon-warning-outline settings-card-icon" aria-hidden="true"></i>
                         <span>{{ $t("views.settings.danger_area.title") }}</span>
                     </div>
+                    <p class="settings-danger-hint">
+                        Deleting your account is permanent and cannot be undone. All associated profile settings and personal workspace data will be removed.
+                    </p>
                     <div class="settings-card-actions">
-                        <el-button size="medium" type="danger" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="deleteAccount">
+                        <el-button size="small" type="danger" plain icon="el-icon-delete" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="deleteAccount">
                             {{ $t("views.settings.danger_area.delete_button") }}
                         </el-button>
                     </div>
                 </el-card>
             </el-col>
         </el-row>
-        <div class="settings-version-footer">
-            Version information:
-            <br />
-            PANDORA {{ packageVersion }} ({{ packageEnviroment }})
-            <br />
-            Developed by the
-            <a href="https://atomic-lab.org" target="_blank" rel="noopener noreferrer">aTomic Lab</a>.
-        </div>
+        <footer class="settings-version-footer">
+            <span>PANDORA {{ packageVersion }} ({{ packageEnviroment }})</span>
+            <span class="footer-sep" aria-hidden="true">&middot;</span>
+            <span>Developed by the <a href="https://atomic-lab.org" target="_blank" rel="noopener noreferrer">aTomic Lab</a></span>
+        </footer>
     </div>
 </template>
 <script>
@@ -386,17 +404,128 @@ export default {
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 .settings-container {
+    .settings-page-header {
+        margin-bottom: 14px;
+        padding: 2px 2px 0;
+    }
+
+    .settings-page-title {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+    }
+
+    .settings-page-subtitle {
+        margin: 3px 0 0;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #64748b;
+    }
+
     .settings-col {
         margin-bottom: 16px;
     }
 
     .box-card {
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+        overflow: hidden;
         transition: border-color 0.25s ease, box-shadow 0.25s ease;
 
-        &.is-focused-section {
-            border-color: #409eff;
-            box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+        /deep/ .el-card__header {
+            padding: 12px 16px;
+            background: #ffffff;
+            border-bottom: 1px solid #f1f5f9;
         }
+
+        /deep/ .el-card__body {
+            padding: 16px;
+        }
+
+        &.is-focused-section {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18) !important;
+        }
+    }
+
+    .settings-card-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+
+        .settings-card-icon {
+            font-size: 15px;
+            color: #475569;
+        }
+
+        &.is-danger {
+            color: #991b1b;
+
+            .settings-card-icon {
+                color: #dc2626;
+            }
+        }
+    }
+
+    .settings-form-divider {
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    .settings-save-btn {
+        background-color: #0f172a;
+        border-color: #0f172a;
+        font-weight: 600;
+
+        &:hover,
+        &:focus {
+            background-color: #1e293b;
+            border-color: #1e293b;
+        }
+
+        &.is-disabled,
+        &.is-disabled:hover {
+            background-color: #94a3b8;
+            border-color: #94a3b8;
+        }
+    }
+
+    .settings-section-hint {
+        margin: 0 0 14px;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #64748b;
+    }
+
+    .danger-card {
+        margin-top: 16px;
+        background: #f8fafc;
+        border-color: #fecaca;
+
+        /deep/ .el-card__header {
+            background: #fef2f2;
+            border-bottom-color: #fecaca;
+        }
+
+        /deep/ .el-card__body {
+            background: #f8fafc;
+        }
+    }
+
+    .settings-danger-hint {
+        margin: 0 0 12px;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #475569;
     }
 
     .avatar-card {
@@ -407,14 +536,38 @@ export default {
         display: block;
         margin: 0 auto;
         width: 100%;
-        max-width: 180px;
+        max-width: 168px;
         height: auto;
-        border-radius: 4px;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+    }
+
+    .avatar-meta {
+        margin-top: 10px;
+        min-width: 0;
+    }
+
+    .avatar-username {
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #0f172a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .avatar-email {
+        margin-top: 2px;
+        font-size: 11.5px;
+        color: #64748b;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .settings-card-actions {
         text-align: right;
-        margin-top: 15px;
+        margin-top: 12px;
     }
 
     .debug-actions {
@@ -422,12 +575,12 @@ export default {
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 8px;
 
         .debug-log-buttons {
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 8px;
         }
 
         .el-button {
@@ -436,22 +589,40 @@ export default {
     }
 
     .settings-version-footer {
-        position: fixed;
-        bottom: calc(15px + env(safe-area-inset-bottom));
-        right: 15px;
-        color: #781717;
-        font-size: 13px;
-        text-align: right;
+        margin-top: 8px;
+        padding: 12px 4px calc(10px + env(safe-area-inset-bottom));
+        border-top: 1px solid #e2e8f0;
+        color: #64748b;
+        font-size: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
         line-height: 1.45;
+
+        .footer-sep {
+            color: #cbd5e1;
+        }
+
+        a {
+            color: #2563eb;
+            font-weight: 500;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+
+            &:hover,
+            &:focus {
+                color: #1d4ed8;
+            }
+        }
     }
 }
 
 @media (max-width: 1023px) {
     .settings-container {
         .settings-version-footer {
-            position: static;
-            margin-top: 12px;
-            padding: 8px 4px;
+            justify-content: center;
             text-align: center;
         }
     }
@@ -459,8 +630,28 @@ export default {
 
 @media (max-width: 767px) {
     .settings-container {
+        .settings-page-title {
+            font-size: 17px;
+        }
+
+        .settings-page-subtitle {
+            font-size: 12px;
+        }
+
+        .box-card {
+            border-radius: 10px;
+
+            /deep/ .el-card__header {
+                padding: 10px 13px;
+            }
+
+            /deep/ .el-card__body {
+                padding: 12px 13px;
+            }
+        }
+
         .avatar-image {
-            max-width: 120px;
+            max-width: 112px;
         }
 
         .settings-card-actions .el-button {
@@ -479,6 +670,12 @@ export default {
                 width: 100%;
             }
         }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-container .box-card {
+        transition: none !important;
     }
 }
 </style>

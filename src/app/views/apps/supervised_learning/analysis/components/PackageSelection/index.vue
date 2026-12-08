@@ -7,6 +7,13 @@
             </el-col>
         </el-row>
         -->
+        <div v-if="showOutcomeHint" class="outcome-hint-banner" role="status">
+            <i class="el-icon-info outcome-hint-icon" aria-hidden="true"></i>
+            <span class="outcome-hint-text">
+                Pick a <strong>Response</strong> variable in Step 1 above to unlock compatible ML models and quick presets.
+            </span>
+        </div>
+
         <div class="pkg-toolbar-strip">
             <div class="pkg-chip-group" role="group" aria-label="Filter models">
                 <span class="chip-group-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") : "Show" }}:</span>
@@ -42,6 +49,7 @@
                     :key="preset.key"
                     type="button"
                     class="pkg-chip is-preset"
+                    :class="{ 'is-muted': showOutcomeHint }"
                     :title="preset.tooltip"
                     @click="applyPreset(preset)"
                 >
@@ -543,6 +551,12 @@ export default {
         enabledPackagesTotal() {
             return this.enabledPackagesAvaliable + this.enabledPackagesSelected;
         },
+        enabledAvailableCount() {
+            return this.enabledPackagesAvaliable;
+        },
+        showOutcomeHint() {
+            return this.allPackagesTotal > 0 && this.enabledAvailableCount === 0 && this.selectedPackages.length === 0;
+        },
         allEnabledSelected() {
             return this.enabledPackagesTotal > 0 && this.enabledPackagesAvaliable === 0;
         },
@@ -1033,6 +1047,31 @@ export default {
 @import "~scss_vars";
 
 .pandora-package-selection {
+    .outcome-hint-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 12px 0 2px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid #bfdbfe;
+        background-color: #eff6ff;
+        color: #1e40af;
+        font-size: 13px;
+        line-height: 1.4;
+
+        .outcome-hint-icon {
+            flex-shrink: 0;
+            font-size: 16px;
+            color: #2563eb;
+        }
+
+        .outcome-hint-text {
+            min-width: 0;
+            word-break: break-word;
+        }
+    }
+
     .pkg-toolbar-strip {
         display: flex;
         flex-wrap: wrap;
@@ -1060,21 +1099,21 @@ export default {
         appearance: none;
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        padding: 4px 10px;
+        gap: 5px;
+        padding: 5px 12px;
         font-size: 12px;
         line-height: 1.3;
-        border-radius: 14px;
+        border-radius: 999px;
         border: 1px solid #d5dbe6;
         background-color: #ffffff;
-        color: #4b5563;
+        color: #475569;
         cursor: pointer;
-        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 
         &:hover {
-            border-color: #409eff;
-            color: #409eff;
-            background-color: #f0f7ff;
+            border-color: #3b82f6;
+            color: #2563eb;
+            background-color: #eff6ff;
         }
 
         &.is-active {
@@ -1084,6 +1123,7 @@ export default {
         }
 
         &.is-preset {
+            border-radius: 999px;
             border-color: #cbd5e1;
             background-color: #f8fafc;
             color: #1e293b;
@@ -1093,6 +1133,10 @@ export default {
                 border-color: #0d9488;
                 background-color: #f0fdfa;
                 color: #0f766e;
+            }
+
+            &.is-muted {
+                opacity: 0.65;
             }
         }
     }
@@ -1219,22 +1263,23 @@ export default {
 
     .pkg-row {
         background-color: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 5px;
-        margin-bottom: 4px;
-        transition: border-color 0.12s ease;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        margin-bottom: 5px;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
 
         &:last-child {
             margin-bottom: 0;
         }
 
         &:hover:not(.is-disabled) {
-            border-color: #c7d2fe;
+            border-color: #93c5fd;
+            background-color: #f8fbff;
         }
 
         &.is-disabled {
-            opacity: 0.5;
-            background-color: #f9fafb;
+            opacity: 0.52;
+            background-color: #f8fafc;
         }
 
         &.ghost {
@@ -1247,9 +1292,9 @@ export default {
     .pkg-row-header {
         display: flex;
         align-items: center;
-        gap: 6px;
-        min-height: 36px;
-        padding: 4px 8px;
+        gap: 7px;
+        min-height: 38px;
+        padding: 5px 10px;
         cursor: pointer;
         user-select: none;
         box-sizing: border-box;

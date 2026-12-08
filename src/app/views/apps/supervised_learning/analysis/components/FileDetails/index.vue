@@ -137,7 +137,7 @@
 
             <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
                 <el-col v-if="!isNarrowDesktop" :lg="1" class="spacer-col"></el-col>
-                <el-col :xs="24" :sm="12" :md="8" :lg="7" class="analysis-option">
+                <el-col :xs="24" :sm="12" :md="8" :lg="6" class="analysis-option">
                     <el-tooltip placement="bottom">
                         <div slot="content">
                             {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.response.description") }}
@@ -219,7 +219,7 @@
                     </el-select>
                 </el-col>
 
-                <el-col :xs="24" :sm="12" :md="8" :lg="3" class="analysis-option">
+                <el-col :xs="24" :sm="12" :md="8" :lg="4" class="analysis-option">
                     <div class="field-title-row">
                         <el-tooltip placement="bottom">
                             <div slot="content">

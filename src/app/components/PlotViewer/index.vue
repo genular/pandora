@@ -65,7 +65,9 @@
 
             <!-- Error state -->
             <div v-if="!loading && errorMessage && !hasImage" class="plot-viewer-empty is-error">
-                <i class="el-icon-warning-outline empty-icon"></i>
+                <div class="empty-icon-tile">
+                    <i class="el-icon-warning-outline empty-icon"></i>
+                </div>
                 <div class="empty-title">Could not render plot</div>
                 <div class="empty-desc">{{ errorMessage }}</div>
                 <el-button
@@ -74,6 +76,7 @@
                     type="primary"
                     round
                     icon="el-icon-refresh"
+                    class="empty-action-btn"
                     @click="$emit('generate')"
                 >
                     Retry
@@ -102,7 +105,9 @@
 
             <!-- Clean informative empty state -->
             <div v-else-if="!loading" class="plot-viewer-empty">
-                <i :class="emptyIcon" class="empty-icon"></i>
+                <div class="empty-icon-tile">
+                    <i :class="emptyIcon" class="empty-icon"></i>
+                </div>
                 <div class="empty-title">{{ emptyTitle }}</div>
                 <div v-if="emptyDescription" class="empty-desc">{{ emptyDescription }}</div>
                 <div v-if="emptyHint" class="empty-hint">{{ emptyHint }}</div>
@@ -112,6 +117,7 @@
                     type="primary"
                     round
                     icon="el-icon-data-analysis"
+                    class="empty-action-btn"
                     @click="$emit('generate')"
                 >
                     {{ emptyActionText }}
@@ -539,6 +545,12 @@ export default {
 .pandora-plot-viewer {
     width: 100%;
     position: relative;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background-color: #ffffff;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    box-sizing: border-box;
 }
 
 .plot-viewer-toolbar {
@@ -546,9 +558,12 @@ export default {
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 6px 10px;
-    margin-bottom: 8px;
-    min-height: 28px;
+    gap: 8px;
+    padding: 8px 12px;
+    min-height: 40px;
+    background-color: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    box-sizing: border-box;
 }
 
 .plot-viewer-title {
@@ -561,7 +576,8 @@ export default {
     .plot-title-text {
         font-size: 13px;
         font-weight: 600;
-        color: #2c2e3e;
+        color: #0f172a;
+        letter-spacing: -0.005em;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -574,11 +590,17 @@ export default {
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
+    margin-left: auto;
     flex: 0 0 auto;
 
     .el-button {
         margin-left: 0 !important;
-        padding: 5px 9px;
+        padding: 4px 9px;
+        height: 26px;
+        line-height: 16px;
+        font-size: 12px;
+        font-weight: 500;
+        border-radius: 6px;
     }
 }
 
@@ -586,8 +608,6 @@ export default {
     position: relative;
     width: 100%;
     min-height: 220px;
-    border-radius: 6px;
-    border: 1px solid #e6e8f0;
     background-color: #ffffff;
     overflow: hidden;
     display: flex;
@@ -597,7 +617,7 @@ export default {
 
     &.has-image {
         min-height: 140px;
-        padding: 8px;
+        padding: 12px;
     }
 }
 
@@ -612,8 +632,8 @@ export default {
     outline: none;
 
     &:focus-visible {
-        box-shadow: 0 0 0 2px #409eff;
-        border-radius: 4px;
+        box-shadow: 0 0 0 2px #2563eb;
+        border-radius: 6px;
     }
 }
 
@@ -623,7 +643,7 @@ export default {
     height: auto;
     object-fit: contain;
     vertical-align: middle;
-    border-radius: 3px;
+    border-radius: 4px;
     transition: opacity 0.18s ease;
 }
 
@@ -634,7 +654,7 @@ export default {
     bottom: 0;
     left: 0;
     z-index: 15;
-    background: rgba(255, 255, 255, 0.86);
+    background: rgba(248, 250, 252, 0.88);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -643,18 +663,18 @@ export default {
 
     .loading-card {
         background: #ffffff;
-        border: 1px solid #e2e5ef;
-        border-radius: 8px;
-        padding: 16px 22px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 18px 24px;
         text-align: center;
-        box-shadow: 0 6px 20px rgba(24, 28, 50, 0.08);
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
         max-width: 300px;
         width: 100%;
     }
 
     .loading-spinner {
-        font-size: 26px;
-        color: #181a24;
+        font-size: 24px;
+        color: #2563eb;
         margin-bottom: 8px;
         display: block;
     }
@@ -662,71 +682,115 @@ export default {
     .loading-title {
         font-size: 13px;
         font-weight: 600;
-        color: #2c2e3e;
+        color: #0f172a;
         margin-bottom: 4px;
     }
 
     .loading-elapsed {
         font-size: 12px;
-        color: #6b7280;
+        color: #64748b;
         font-variant-numeric: tabular-nums;
         margin-bottom: 10px;
     }
 }
 
 .plot-viewer-empty {
-    padding: 36px 20px;
+    padding: 40px 24px;
     text-align: center;
     max-width: 420px;
     margin: 0 auto;
 
-    .empty-icon {
-        font-size: 40px;
-        color: #9aa1b2;
-        margin-bottom: 10px;
-        display: inline-block;
+    .empty-icon-tile {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background-color: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
     }
 
-    &.is-error .empty-icon {
-        color: #f56c6c;
+    .empty-icon {
+        font-size: 22px;
+        color: inherit;
+        line-height: 1;
+        display: block;
+    }
+
+    &.is-error .empty-icon-tile {
+        background-color: #fef2f2;
+        border-color: #fecaca;
+        color: #dc2626;
     }
 
     .empty-title {
         font-size: 14px;
         font-weight: 600;
-        color: #2c2e3e;
+        color: #0f172a;
+        letter-spacing: -0.01em;
         margin-bottom: 6px;
     }
 
     .empty-desc {
         font-size: 12.5px;
-        color: #606266;
-        line-height: 1.5;
-        margin-bottom: 8px;
+        color: #64748b;
+        line-height: 1.55;
+        margin-bottom: 12px;
     }
 
     .empty-hint {
         font-size: 11.5px;
-        color: #909399;
-        line-height: 1.4;
-        margin-bottom: 12px;
+        color: #94a3b8;
+        line-height: 1.45;
+        margin-bottom: 14px;
+    }
+
+    .empty-action-btn {
+        padding: 8px 18px;
+        font-weight: 500;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
     }
 }
 
 .plot-viewer-caption {
-    margin-top: 6px;
-    font-size: 11.5px;
-    color: #6b7280;
+    padding: 7px 12px;
+    background-color: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12px;
+    color: #64748b;
     text-align: center;
-    line-height: 1.4;
+    line-height: 1.45;
 }
 
 @media (max-width: 480px) {
-    .plot-viewer-actions .action-btn-label {
-        font-size: 11px;
+    .plot-viewer-toolbar {
+        padding: 7px 10px;
+        gap: 6px;
+    }
+    .plot-viewer-actions {
+        gap: 4px;
+
+        .el-button {
+            padding: 4px 7px;
+            height: 25px;
+            font-size: 11.5px;
+        }
+        .action-btn-label {
+            font-size: 11px;
+        }
+    }
+    .plot-viewer-stage.has-image {
+        padding: 8px;
     }
     .plot-viewer-empty {
-        padding: 24px 12px;
+        padding: 28px 16px;
+    }
+    .plot-viewer-caption {
+        padding: 6px 10px;
+        font-size: 11.5px;
     }
 }
 </style>
@@ -735,12 +799,12 @@ export default {
 .pandora-plot-lightbox {
     display: flex;
     flex-direction: column;
-    background: #14161f !important;
+    background: #0f172a !important;
 
     .el-dialog__header {
         padding: 8px 14px !important;
-        background: #1c1f2b;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        background: #1e293b;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.16);
         flex: 0 0 auto;
     }
 
@@ -771,7 +835,7 @@ export default {
     }
 
     .lightbox-title {
-        color: #f3f4f6;
+        color: #f8fafc;
         font-size: 14px;
         font-weight: 600;
         white-space: nowrap;
@@ -780,8 +844,9 @@ export default {
     }
 
     .lightbox-dims {
-        color: #9ca3af;
+        color: #94a3b8;
         font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
         white-space: nowrap;
     }
 
@@ -805,7 +870,7 @@ export default {
         overflow: hidden;
         background: #ffffff;
         margin: 10px;
-        border-radius: 6px;
+        border-radius: 10px;
         touch-action: none;
         user-select: none;
         cursor: zoom-in;
@@ -836,7 +901,7 @@ export default {
 
     .lightbox-caption {
         font-size: 11.5px;
-        color: #9ca3af;
+        color: #94a3b8;
     }
 }
 </style>

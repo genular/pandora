@@ -6,6 +6,53 @@
             v-loading="isLoading"
             :element-loading-text="$t('globals.page_loading')"
         >
+            <nav class="analysis-stepper" aria-label="Analysis setup steps">
+                <div
+                    class="stepper-step"
+                    :class="{ 'is-done': stepVariablesDone, 'is-active': !stepVariablesDone }"
+                >
+                    <span class="stepper-badge" aria-hidden="true">
+                        <i v-if="stepVariablesDone" class="el-icon-check"></i>
+                        <span v-else>1</span>
+                    </span>
+                    <span class="stepper-text">
+                        <span class="stepper-label">Configure Variables</span>
+                        <span v-if="stepVariablesDone" class="stepper-meta">
+                            {{ selectedOutcome.length }} outcome{{ selectedOutcome.length === 1 ? "" : "s" }}
+                        </span>
+                    </span>
+                </div>
+                <span class="stepper-connector" :class="{ 'is-done': stepVariablesDone }" aria-hidden="true"></span>
+                <div
+                    class="stepper-step"
+                    :class="{ 'is-done': stepModelsDone, 'is-active': stepVariablesDone && !stepModelsDone }"
+                >
+                    <span class="stepper-badge" aria-hidden="true">
+                        <i v-if="stepModelsDone" class="el-icon-check"></i>
+                        <span v-else>2</span>
+                    </span>
+                    <span class="stepper-text">
+                        <span class="stepper-label">Choose ML Algorithms</span>
+                        <span v-if="stepModelsDone" class="stepper-meta">
+                            {{ selectedPackages.length }} selected
+                        </span>
+                    </span>
+                </div>
+                <span class="stepper-connector" :class="{ 'is-done': stepReadyToValidate }" aria-hidden="true"></span>
+                <div
+                    class="stepper-step"
+                    :class="{ 'is-ready': stepReadyToValidate }"
+                >
+                    <span class="stepper-badge" aria-hidden="true">
+                        <i v-if="stepReadyToValidate" class="el-icon-check"></i>
+                        <span v-else>3</span>
+                    </span>
+                    <span class="stepper-text">
+                        <span class="stepper-label">Validate &amp; Queue</span>
+                        <span v-if="stepReadyToValidate" class="stepper-meta">Ready</span>
+                    </span>
+                </div>
+            </nav>
             <file-details></file-details>
             <package-selection :preselectPackages="preselectPackages"></package-selection>
             <start-button></start-button>
@@ -135,6 +182,23 @@ export default {
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedOutcome", value);
             },
+        },
+        selectedFeatures() {
+            return this.$store.getters.pandoraAnalysisSelectedFeatures || [];
+        },
+        filterFeatures() {
+            return Boolean(this.$store.getters.pandoraAnalysisFilterFeatures);
+        },
+        stepVariablesDone() {
+            var hasOutcome = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0;
+            var hasPredictors = this.filterFeatures || (Array.isArray(this.selectedFeatures) && this.selectedFeatures.length > 0);
+            return hasOutcome && hasPredictors;
+        },
+        stepModelsDone() {
+            return Array.isArray(this.selectedPackages) && this.selectedPackages.length > 0;
+        },
+        stepReadyToValidate() {
+            return this.stepVariablesDone && this.stepModelsDone;
         },
     },
     mounted() {
@@ -304,5 +368,165 @@ export default {
 <style rel="stylesheet/scss" lang="scss" scoped>
 .analysis-content-wrap {
     min-height: 240px;
+}
+
+.analysis-stepper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    .stepper-step {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+        padding: 4px 10px 4px 6px;
+        border-radius: 999px;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #64748b;
+        transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+
+        .stepper-badge {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11.5px;
+            font-weight: 700;
+            flex-shrink: 0;
+            background-color: #e2e8f0;
+            color: #475569;
+            transition: background-color 0.16s ease, color 0.16s ease;
+        }
+
+        .stepper-text {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .stepper-label {
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        .stepper-meta {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background-color: rgba(15, 23, 42, 0.06);
+            color: inherit;
+            line-height: 1.3;
+        }
+
+        &.is-active {
+            background-color: #eff6ff;
+            border-color: #bfdbfe;
+            color: #1d4ed8;
+
+            .stepper-badge {
+                background-color: #2563eb;
+                color: #ffffff;
+            }
+        }
+
+        &.is-done {
+            background-color: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+
+            .stepper-badge {
+                background-color: #10b981;
+                color: #ffffff;
+            }
+
+            .stepper-meta {
+                background-color: #d1fae5;
+                color: #047857;
+            }
+        }
+
+        &.is-ready {
+            background-color: #eef2ff;
+            border-color: #a5b4fc;
+            color: #3730a3;
+
+            .stepper-badge {
+                background-color: #4f46e5;
+                color: #ffffff;
+            }
+
+            .stepper-meta {
+                background-color: #e0e7ff;
+                color: #3730a3;
+            }
+        }
+    }
+
+    .stepper-connector {
+        flex: 1 1 20px;
+        min-width: 14px;
+        height: 2px;
+        border-radius: 2px;
+        background-color: #e2e8f0;
+        transition: background-color 0.16s ease;
+
+        &.is-done {
+            background-color: #6ee7b7;
+        }
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .analysis-stepper {
+        gap: 6px;
+        padding: 8px 10px;
+        margin-bottom: 12px;
+
+        .stepper-step {
+            gap: 5px;
+            padding: 3px 8px 3px 4px;
+
+            .stepper-badge {
+                width: 20px;
+                height: 20px;
+                font-size: 11px;
+            }
+
+            .stepper-label {
+                font-size: 11.5px;
+            }
+
+            .stepper-meta {
+                display: none;
+            }
+        }
+
+        .stepper-connector {
+            min-width: 10px;
+            flex: 0 0 10px;
+        }
+    }
 }
 </style>

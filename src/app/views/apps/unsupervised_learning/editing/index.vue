@@ -9,6 +9,21 @@
             :closable="false"
             style="margin-bottom: 12px"
         ></el-alert>
+        <div v-if="primarySelectedFileId !== null" class="discovery-header">
+            <div class="discovery-header-top">
+                <span class="discovery-file-chip" :title="activeFileName">
+                    <i class="el-icon-document" aria-hidden="true"></i>
+                    <span class="discovery-file-name">{{ activeFileName }}</span>
+                </span>
+                <span v-if="hasAvailableColumns" class="discovery-cols-pill">
+                    {{ availableColumnCount }} {{ availableColumnCount === 1 ? "column" : "columns" }}
+                </span>
+                <span v-else-if="pageLoading" class="discovery-cols-pill">
+                    Loading columns...
+                </span>
+            </div>
+            <p class="discovery-subtitle">{{ activeTabDescription }}</p>
+        </div>
         <el-tabs v-model="activeEditingTabName" type="border-card" class="tab-container-first">
             <el-tab-pane
                 v-for="item in tabMapOptions"
@@ -17,9 +32,9 @@
                 :name="item.key"
                 :disabled="isTabDisabled(item) || !hasAvailableColumns"
             >
-                <span slot="label">
-                    <i :class="item.icon" style="color: #8492a6; font-size: 16px; margin-right: 4px;"></i>
-                    {{ item.label }}
+                <span slot="label" class="discovery-tab-label">
+                    <i :class="item.icon" class="discovery-tab-icon" aria-hidden="true"></i>
+                    <span>{{ item.label }}</span>
                 </span>
                 <keep-alive>
                     <tab-pane v-if="activeEditingTabName == item.key" :currentView="item.key"></tab-pane>
@@ -56,7 +71,7 @@ export default {
                 {
                     label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.title"),
                     key: "correlationTab",
-                    icon: "el-icon-s-operation",
+                    icon: "el-icon-s-grid",
                     restriction: "selectedFileDetails",
                     restriction_details: -1,
                 },
@@ -77,14 +92,14 @@ export default {
                 {
                     label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.title"),
                     key: "tSNETab",
-                    icon: "el-icon-s-promotion",
+                    icon: "el-icon-discover",
                     restriction: "selectedFileDetails",
                     restriction_details: -1,
                 },
                 {
                     label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.title"),
                     key: "umapTab",
-                    icon: "el-icon-s-flag",
+                    icon: "el-icon-connection",
                     restriction: "selectedFileDetails",
                     restriction_details: -1,
                 },
@@ -127,6 +142,30 @@ export default {
                     Array.isArray(this.selectedFileDetails.columns) &&
                     this.selectedFileDetails.columns.length >= 1
             );
+        },
+        availableColumnCount() {
+            if (this.selectedFileDetails && Array.isArray(this.selectedFileDetails.columns)) {
+                return this.selectedFileDetails.columns.length;
+            }
+            return 0;
+        },
+        activeFileName() {
+            if (Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]) {
+                var file = this.selectedFiles[0];
+                return file.basename || file.filename || file.name || "Dataset #" + file.id;
+            }
+            return "";
+        },
+        activeTabDescription() {
+            var map = {
+                overviewTab: "Inspect dataset completeness, missing values, pairwise correlations, and feature distributions at a glance.",
+                correlationTab: "Visualize pairwise feature correlations with significance testing and clustered ordering.",
+                clusteringTab: "Group samples and features using hierarchical clustering and scaled expression heatmaps.",
+                pcaAnalysisTab: "Reduce dimensionality via PCA/MCA/FAMD to explore variance drivers, loadings, and sample clusters.",
+                tSNETab: "Reveal nonlinear local clusters using auto-tuned Barnes-Hut t-SNE with Louvain/DBSCAN/k-means.",
+                umapTab: "Project high-dimensional features into a topology-preserving 2D UMAP embedding.",
+            };
+            return map[this.activeEditingTabName] || map.overviewTab;
         },
     },
     watch: {
@@ -330,6 +369,105 @@ export default {
 @import "~scss_vars";
 
 .app-container {
+    .discovery-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 14px;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .discovery-header-top {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .discovery-file-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background-color: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e40af;
+        font-size: 12.5px;
+        font-weight: 600;
+        max-width: 100%;
+        min-width: 0;
+
+        i {
+            flex-shrink: 0;
+            font-size: 13px;
+            color: #2563eb;
+        }
+
+        .discovery-file-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .discovery-cols-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background-color: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .discovery-subtitle {
+        margin: 0;
+        flex: 1 1 320px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: #64748b;
+    }
+
+    .discovery-tab-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .discovery-tab-icon {
+        font-size: 14px;
+        color: #64748b;
+        transition: color 0.15s ease;
+    }
+
+    /deep/ .tab-container-first {
+        border-radius: 10px;
+        border-color: #e2e8f0;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+        > .el-tabs__header {
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+            overflow: hidden;
+        }
+
+        > .el-tabs__header .el-tabs__item.is-active .discovery-tab-icon {
+            color: #2563eb;
+        }
+    }
+
     /deep/ .is-disabled {
         opacity: 0.4;
         cursor: no-drop !important;

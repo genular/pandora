@@ -80,8 +80,8 @@
                     :name="normalizedLogType"
                     :lazy="true"
                 >
-                    <span slot="label" class="log-tab-label">
-                        <span>{{ formatLabel(normalizedLogType) }}</span>
+                    <span slot="label" class="log-tab-label" :title="formatTabBadgeTooltip(normalizedLogType)">
+                        <span class="log-tab-name">{{ formatLabel(normalizedLogType) }}</span>
                         <span class="tab-count-badge">{{ formatTabBadge(normalizedLogType) }}</span>
                     </span>
                     <div :ref="'logContainer-' + normalizedLogType" class="logs-output" @scroll="checkIfUserScrolled">
@@ -89,18 +89,21 @@
                             v-for="(line, index) in displayLogs[normalizedLogType]"
                             :key="normalizedLogType + '-' + ((lineStartNumbers[normalizedLogType] || 1) + index)"
                             class="log-line"
+                            :class="getLogLineClass(line)"
                         >
-                            <span class="log-line-number">{{ (lineStartNumbers[normalizedLogType] || 1) + index }}</span>{{ line }}
+                            <span class="log-line-number">{{ (lineStartNumbers[normalizedLogType] || 1) + index }}</span><span class="log-line-text">{{ line }}</span>
                         </div>
                         <div v-if="displayLogs[normalizedLogType].length === 0" class="log-line log-line-muted">
                             {{ emptyLogTabLabel }}
                         </div>
-                        <div v-if="activeTab === normalizedLogType" class="blinking-cursor" aria-hidden="true">_</div>
+                        <div v-if="activeTab === normalizedLogType" class="cursor-row" aria-hidden="true">
+                            <span class="blinking-cursor"></span>
+                        </div>
                     </div>
                 </el-tab-pane>
             </el-tabs>
             <div v-else class="logs-output logs-empty">
-                <div class="log-line">{{ waitingLogsLabel }} <span class="blinking-cursor" aria-hidden="true">_</span></div>
+                <div class="log-line log-line-muted">{{ waitingLogsLabel }} <span class="blinking-cursor" aria-hidden="true"></span></div>
             </div>
         </div>
         <div v-else-if="mainTab === 'assistant'" class="terminal-body">
@@ -554,13 +557,72 @@ export default {
         formatLabel(normalizedLogType) {
             return this.tabLabels[normalizedLogType] || this._originalLabels[normalizedLogType] || normalizedLogType;
         },
+        formatCompactCount(n) {
+            const num = Number(n) || 0;
+            if (num >= 1000) {
+                const formatted = (num / 1000).toFixed(num % 1000 === 0 ? 0 : 1);
+                return formatted.replace(/\.0$/, "") + "k";
+            }
+            return String(num);
+        },
         formatTabBadge(normalizedLogType) {
             const total = this.lineCounts[normalizedLogType] || 0;
             const shown = this.displayLogs[normalizedLogType] ? this.displayLogs[normalizedLogType].length : 0;
             if (total > MAX_LOG_LINES && shown === MAX_LOG_LINES) {
-                return shown + "/" + total;
+                return this.formatCompactCount(shown) + "/" + this.formatCompactCount(total);
             }
-            return String(shown);
+            return this.formatCompactCount(shown);
+        },
+        formatTabBadgeTooltip(normalizedLogType) {
+            const label = this.formatLabel(normalizedLogType);
+            const total = this.lineCounts[normalizedLogType] || 0;
+            const shown = this.displayLogs[normalizedLogType] ? this.displayLogs[normalizedLogType].length : 0;
+            if (total > MAX_LOG_LINES && shown === MAX_LOG_LINES) {
+                return label + " — showing last " + shown + " of " + total + " lines";
+            }
+            return label + " — " + shown + (shown === 1 ? " line" : " lines");
+        },
+        getLogLineClass(line) {
+            if (!line || typeof line !== "string") {
+                return "";
+            }
+            const lower = line.toLowerCase();
+            if (
+                lower.indexOf("error") !== -1 ||
+                lower.indexOf("fatal") !== -1 ||
+                lower.indexOf("exception") !== -1 ||
+                lower.indexOf("halted") !== -1 ||
+                lower.indexOf("failed") !== -1
+            ) {
+                return "log-line-error";
+            }
+            if (lower.indexOf("warn") !== -1 || lower.indexOf("deprecated") !== -1) {
+                return "log-line-warn";
+            }
+            if (line.indexOf("===>") !== -1 || lower.indexOf("info:") !== -1) {
+                return "log-line-info";
+            }
+            if (
+                line.indexOf("GET ") !== -1 ||
+                line.indexOf("POST ") !== -1 ||
+                line.indexOf("OPTIONS ") !== -1 ||
+                line.indexOf("DELETE ") !== -1
+            ) {
+                return "log-line-http";
+            }
+            if (
+                lower.indexOf("success") !== -1 ||
+                lower.indexOf("completed") !== -1 ||
+                lower.indexOf("running plumber") !== -1 ||
+                lower.indexOf("online") !== -1 ||
+                lower.indexOf("[ok]") !== -1 ||
+                lower.indexOf(" ok ") !== -1 ||
+                lower === "ok" ||
+                lower.slice(-3) === " ok"
+            ) {
+                return "log-line-success";
+            }
+            return "";
         },
         getActiveLogContainer() {
             if (!this.activeTab) {
@@ -671,7 +733,7 @@ export default {
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
-/* Terminal Container Styles */
+/* Terminal Container Styles — Modern GitHub / Vercel Dark Console */
 .terminal-container {
     position: fixed;
     bottom: 0;
@@ -680,13 +742,13 @@ export default {
     width: 100%;
     max-height: 100vh;
     max-height: 100dvh;
-    background-color: #000;
-    color: #00ff00;
-    border-top: 2px solid #333;
+    background-color: #0d1117;
+    color: #e6edf3;
+    border-top: 1px solid #30363d;
     z-index: 2500;
     display: flex;
     flex-direction: column;
-    box-shadow: 0px -2px 12px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.52);
     overflow: hidden;
     padding-bottom: env(safe-area-inset-bottom);
 }
@@ -694,10 +756,10 @@ export default {
 /* Resize Handle */
 .resize-handle {
     flex: 0 0 auto;
-    height: 12px;
+    height: 11px;
     cursor: ns-resize;
-    background-color: #1c1c1c;
-    border-bottom: 1px solid #333;
+    background-color: #161b22;
+    border-bottom: 1px solid #21262d;
     position: relative;
     width: 100%;
     display: flex;
@@ -706,24 +768,30 @@ export default {
     touch-action: none;
 
     .resize-grip {
-        width: 40px;
-        height: 4px;
-        border-radius: 2px;
-        background-color: #555;
+        width: 36px;
+        height: 3px;
+        border-radius: 999px;
+        background-color: #484f58;
+        transition: background-color 0.15s ease, width 0.15s ease;
+    }
+
+    &:hover .resize-grip {
+        background-color: #6e7681;
+        width: 48px;
     }
 }
 
 .terminal-header {
     flex: 0 0 auto;
-    background-color: #111;
-    padding: 4px 12px;
-    font-size: 14px;
+    background-color: #161b22;
+    padding: 0 10px 0 6px;
+    font-size: 13px;
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #00ff00;
+    color: #e6edf3;
     min-width: 0;
-    border-bottom: 1px solid #2b2b2b;
+    border-bottom: 1px solid #30363d;
 }
 
 .terminal-actions {
@@ -731,39 +799,60 @@ export default {
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    padding: 3px 0;
 }
 
 .line-count-pill {
-    font-family: "Courier New", Courier, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     font-size: 11px;
     line-height: 1;
-    color: #9be79b;
-    background-color: #1f2a1f;
-    border: 1px solid #2f4a2f;
-    border-radius: 10px;
-    padding: 4px 8px;
-    margin-right: 4px;
+    color: #8b949e;
+    background-color: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 999px;
+    padding: 4px 9px;
+    margin-right: 6px;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
 .utility-button,
 .close-button {
-    color: #00ff00;
+    color: #8b949e;
     background-color: transparent;
     border: none;
-    padding: 8px 10px;
+    border-radius: 6px;
+    padding: 6px 8px;
     margin-left: 0 !important;
-    min-width: 34px;
-    min-height: 34px;
+    min-width: 30px;
+    min-height: 30px;
+    font-size: 14px;
+    transition: background-color 0.14s ease, color 0.14s ease;
 
     &:hover,
     &:focus {
-        color: #ffffff;
-        background-color: #262626;
+        color: #f0f6fc;
+        background-color: #21262d;
+        outline: none;
     }
 
     &.is-paused {
-        color: #e4d04d;
+        color: #fcd34d;
+        background-color: rgba(252, 211, 77, 0.12);
+
+        &:hover,
+        &:focus {
+            color: #fde68a;
+            background-color: rgba(252, 211, 77, 0.2);
+        }
+    }
+}
+
+.close-button {
+    &:hover,
+    &:focus {
+        color: #fda4af;
+        background-color: rgba(244, 63, 94, 0.16);
     }
 }
 
@@ -773,58 +862,80 @@ export default {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    background-color: #0d1117;
 }
 
 .tab-container-title {
     flex: 1 1 auto;
     min-width: 0;
-    background-color: #111;
+    background-color: #161b22;
     border: none;
+    border-radius: 0;
     box-shadow: none;
 
     /deep/ .el-tabs__header {
         border: none;
-        background-color: #111;
+        background-color: #161b22;
         margin: 0;
 
+        .el-tabs__nav-wrap::after {
+            display: none;
+            background-color: transparent;
+        }
+
         .el-tabs__item {
-            color: #00ff00;
+            color: #8b949e;
             height: 36px;
             line-height: 36px;
+            font-size: 12.5px;
+            font-weight: 600;
+            padding: 0 14px;
             border: none;
+            border-bottom: 2px solid transparent;
+            background-color: transparent;
+            transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
 
             &:hover {
-                color: #ffffff;
+                color: #f0f6fc;
+                border-bottom-color: transparent;
             }
 
             &.is-active {
-                color: #ffffff;
-                background-color: #333;
+                color: #f0f6fc;
+                background-color: #0d1117;
                 border: none;
+                border-bottom: 2px solid #3b82f6;
             }
         }
     }
 
     /deep/ .el-tabs__content {
         display: none;
+        padding: 0;
     }
 }
 
 .log-tab-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+}
+
+.log-tab-name {
+    white-space: nowrap;
 }
 
 .tab-count-badge {
-    font-family: "Courier New", Courier, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     font-size: 10px;
-    line-height: 1.2;
+    font-weight: 500;
+    line-height: 1.25;
     padding: 1px 5px;
-    border-radius: 8px;
-    background-color: #222;
-    color: #8fd18f;
-    border: 1px solid #3a3a3a;
+    border-radius: 999px;
+    background-color: #21262d;
+    color: #8b949e;
+    border: 1px solid #30363d;
+    font-variant-numeric: tabular-nums;
 }
 
 .tab-container-logs {
@@ -833,42 +944,64 @@ export default {
     display: flex;
     flex-direction: column;
     height: 100%;
-    background-color: #000;
+    background-color: #0d1117;
     border: none;
+    border-radius: 0;
     box-shadow: none;
 
     /deep/ .el-tabs__header {
         flex: 0 0 auto;
-        background-color: #111;
-        border-bottom: 1px solid #333;
+        background-color: #161b22;
+        border-bottom: 1px solid #30363d;
         margin: 0;
+
+        .el-tabs__nav-wrap::after {
+            display: none;
+            background-color: transparent;
+        }
 
         .el-tabs__nav-prev,
         .el-tabs__nav-next {
-            color: #00ff00;
-            line-height: 34px;
+            color: #8b949e;
+            line-height: 32px;
+            background-color: #161b22;
+
+            &:hover {
+                color: #f0f6fc;
+            }
         }
 
         .el-tabs__item {
-            color: #00ff00;
-            height: 34px;
-            line-height: 34px;
-            font-size: 13px;
-            border-color: #222;
+            color: #8b949e;
+            height: 32px;
+            line-height: 32px;
+            font-size: 12px;
+            font-weight: 500;
+            padding: 0 12px;
+            border: none;
+            border-right: 1px solid #21262d;
+            border-top: 2px solid transparent;
+            background-color: transparent;
+            transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
 
             &:hover {
-                color: #ffffff;
+                color: #e6edf3;
+                background-color: rgba(110, 118, 129, 0.08);
+                border-bottom: none;
             }
 
             &.is-active {
-                color: #ffffff;
-                background-color: #333;
-                border-color: #333;
+                color: #f0f6fc;
+                font-weight: 600;
+                background-color: #0d1117;
+                border-right-color: #30363d;
+                border-top: 2px solid #3b82f6;
+                border-bottom: none;
 
                 .tab-count-badge {
-                    background-color: #1c1c1c;
-                    color: #ffffff;
-                    border-color: #555;
+                    background-color: rgba(59, 130, 246, 0.16);
+                    color: #93c5fd;
+                    border-color: rgba(59, 130, 246, 0.35);
                 }
             }
         }
@@ -878,9 +1011,10 @@ export default {
         flex: 1 1 auto;
         min-height: 0;
         overflow: hidden;
-        padding: 0;
+        padding: 0 !important;
         display: flex;
         flex-direction: column;
+        background-color: #0d1117;
 
         .el-tab-pane {
             flex: 1 1 auto;
@@ -899,32 +1033,93 @@ export default {
     overflow-y: auto;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 8px 12px;
-    font-family: "Courier New", Courier, monospace;
-    font-size: 13px;
-    line-height: 1.45;
-    color: #00ff00;
-    background-color: #000;
+    padding: 8px 12px 12px;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #e6edf3;
+    background-color: #0d1117;
+
+    &::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: #0d1117;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background: #30363d;
+        border-radius: 4px;
+
+        &:hover {
+            background: #484f58;
+        }
+    }
 }
 
 .log-line {
+    display: flex;
+    align-items: flex-start;
     white-space: pre-wrap;
     word-break: break-word;
+    padding: 0 4px;
+    border-radius: 3px;
+
+    &:hover {
+        background-color: rgba(110, 118, 129, 0.08);
+    }
 
     .log-line-number {
-        color: #6f786f;
+        flex: 0 0 auto;
+        color: #6e7681;
+        border-right: 1px solid #21262d;
+        padding-right: 10px;
         margin-right: 10px;
-        min-width: 34px;
+        min-width: 44px;
         display: inline-block;
         text-align: right;
         font-size: 11px;
+        line-height: 1.7;
+        font-variant-numeric: tabular-nums;
         user-select: none;
     }
 
+    .log-line-text {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
     &.log-line-muted {
-        color: #7c8a7c;
+        color: #8b949e;
         font-style: italic;
     }
+
+    &.log-line-error {
+        color: #fda4af;
+        background-color: rgba(244, 63, 94, 0.06);
+    }
+
+    &.log-line-warn {
+        color: #fcd34d;
+    }
+
+    &.log-line-info {
+        color: #7dd3fc;
+    }
+
+    &.log-line-http {
+        color: #c4b5fd;
+    }
+
+    &.log-line-success {
+        color: #6ee7b7;
+    }
+}
+
+.cursor-row {
+    padding: 2px 4px 0 58px;
 }
 
 .assistant-empty-state {
@@ -933,7 +1128,7 @@ export default {
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background-color: #0c0d10;
+    background-color: #0d1117;
     overflow-y: auto;
 }
 
@@ -941,38 +1136,41 @@ export default {
     max-width: 420px;
     width: 100%;
     text-align: center;
-    padding: 20px 24px;
-    border-radius: 6px;
-    background-color: #16181f;
-    border: 1px solid #2c303d;
-    color: #d7dce6;
+    padding: 22px 24px;
+    border-radius: 10px;
+    background-color: #161b22;
+    border: 1px solid #30363d;
+    color: #e6edf3;
 
     .assistant-card-icon {
         font-size: 28px;
-        color: #67c23a;
-        margin-bottom: 8px;
+        color: #3b82f6;
+        margin-bottom: 10px;
     }
 
     .assistant-card-title {
-        font-size: 15px;
+        font-size: 14.5px;
         font-weight: 600;
-        color: #ffffff;
+        color: #f0f6fc;
         margin-bottom: 6px;
     }
 
     .assistant-card-desc {
         margin: 0;
         font-size: 12.5px;
-        line-height: 1.5;
-        color: #9aa3b5;
+        line-height: 1.55;
+        color: #8b949e;
     }
 }
 
 .blinking-cursor {
     display: inline-block;
-    width: 10px;
-    background-color: #00ff00;
-    animation: blink 1s step-start infinite;
+    width: 7px;
+    height: 13px;
+    vertical-align: middle;
+    border-radius: 1px;
+    background-color: #3b82f6;
+    animation: blink 1.1s step-start infinite;
     margin-left: 2px;
 }
 
@@ -991,7 +1189,7 @@ export default {
 
 @media (max-width: 767px) {
     .terminal-header {
-        padding: 2px 6px;
+        padding: 0 6px 0 2px;
         gap: 4px;
     }
 
@@ -1001,14 +1199,79 @@ export default {
 
     .utility-button,
     .close-button {
-        padding: 6px;
-        min-width: 30px;
-        min-height: 30px;
+        padding: 5px;
+        min-width: 28px;
+        min-height: 28px;
+        font-size: 13px;
+    }
+
+    .tab-container-title {
+        /deep/ .el-tabs__header {
+            .el-tabs__item {
+                height: 32px;
+                line-height: 32px;
+                font-size: 12px;
+                padding: 0 10px;
+            }
+        }
+    }
+
+    .log-tab-label {
+        gap: 3px;
+    }
+
+    .tab-count-badge {
+        font-size: 9px;
+        padding: 0 4px;
+        line-height: 1.35;
+    }
+
+    .tab-container-logs {
+        /deep/ .el-tabs__header {
+            .el-tabs__nav-prev,
+            .el-tabs__nav-next {
+                line-height: 30px;
+                width: 16px;
+                font-size: 11px;
+            }
+
+            .el-tabs__item {
+                height: 30px;
+                line-height: 30px;
+                font-size: 11px !important;
+                padding: 0 6px !important;
+            }
+        }
     }
 
     .logs-output {
         font-size: 11px;
-        padding: 6px 8px;
+        line-height: 1.5;
+        padding: 6px 8px 10px;
+    }
+
+    .log-line {
+        .log-line-number {
+            min-width: 36px;
+            padding-right: 7px;
+            margin-right: 7px;
+            font-size: 10px;
+        }
+    }
+
+    .cursor-row {
+        padding-left: 47px;
+    }
+}
+
+@media (max-width: 400px) {
+    .tab-container-logs {
+        /deep/ .el-tabs__header {
+            .el-tabs__item {
+                font-size: 10.5px !important;
+                padding: 0 5px !important;
+            }
+        }
     }
 }
 </style>

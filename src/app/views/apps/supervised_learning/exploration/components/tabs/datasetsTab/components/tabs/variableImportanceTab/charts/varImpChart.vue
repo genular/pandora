@@ -1,59 +1,98 @@
 <template>
     <div class="var-imp-chart-wrap">
-        <el-row>
-            <el-col :span="24">
-                <el-form :inline="true" class="varimp-settings-form">
-                    <el-form-item label="Theme">
-                        <el-select v-model="settingsForm.theme" size="mini" placeholder="Select" @change="redrawImage" style="width: 135px;">
-                            <el-option v-for="item in settingOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                <span style="float: left">{{ item.name }}</span>
-                                <span style="float: right; color: #8492a6; font-size: 13px">
-                                    <el-tooltip placement="top">
-                                        <div slot="content" style="text-align: center;">
-                                            <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px;" /><br />
-                                            <span style="max-width: 125px; width: 150px; display: block;">{{ item.description }}</span>
-                                        </div>
-                                        <span class="el-icon-info"></span>
-                                    </el-tooltip>
-                                </span>
-                            </el-option>
-                        </el-select>
-                    </el-form-item>
+        <div class="varimp-controls-bar">
+            <div class="varimp-controls-grid">
+                <div class="varimp-control-field">
+                    <label class="varimp-control-label">Theme</label>
+                    <el-select v-model="settingsForm.theme" size="small" placeholder="Select" @change="redrawImage" class="varimp-control-input">
+                        <el-option v-for="item in settingOptions.theme" :key="item.id" :label="item.name" :value="item.id">
+                            <span style="float: left">{{ item.name }}</span>
+                            <span style="float: right; color: #8492a6; font-size: 13px">
+                                <el-tooltip placement="top">
+                                    <div slot="content" style="text-align: center;">
+                                        <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px;" /><br />
+                                        <span style="max-width: 125px; width: 150px; display: block;">{{ item.description }}</span>
+                                    </div>
+                                    <span class="el-icon-info"></span>
+                                </el-tooltip>
+                            </span>
+                        </el-option>
+                    </el-select>
+                </div>
 
-                    <el-form-item label="Color">
-                        <el-select v-model="settingsForm.colorPalette" @change="redrawImage" size="mini" placeholder="Select" style="width: 130px;">
-                            <el-option v-for="item in settingOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                <span style="float: left">{{ item.value }}</span>
-                                <span style="float: right; color: #8492a6; font-size: 13px">
-                                    <el-tooltip placement="top">
-                                        <div slot="content" style="text-align: center;">
-                                            <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px;" /><br />
-                                            <span style="max-width: 125px; width: 150px; display: block;">colorblind: {{ item.colorblind }}</span>
-                                        </div>
-                                        <span class="el-icon-info"></span>
-                                    </el-tooltip>
-                                </span>
-                            </el-option>
-                        </el-select>
-                    </el-form-item>
+                <div class="varimp-control-field">
+                    <label class="varimp-control-label">Color</label>
+                    <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select" @change="redrawImage" class="varimp-control-input">
+                        <el-option v-for="item in settingOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
+                            <span style="float: left">{{ item.value }}</span>
+                            <span style="float: right; color: #8492a6; font-size: 13px">
+                                <el-tooltip placement="top">
+                                    <div slot="content" style="text-align: center;">
+                                        <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px;" /><br />
+                                        <span style="max-width: 125px; width: 150px; display: block;">colorblind: {{ item.colorblind }}</span>
+                                    </div>
+                                    <span class="el-icon-info"></span>
+                                </el-tooltip>
+                            </span>
+                        </el-option>
+                    </el-select>
+                </div>
 
-                    <el-form-item label="Font">
-                        <el-input-number size="mini" v-model="settingsForm.fontSize" :step="1" :max="48" :min="6" style="width: 100px;"></el-input-number>
-                    </el-form-item>
+                <div class="varimp-control-field">
+                    <label class="varimp-control-label">Font</label>
+                    <el-input-number
+                        size="small"
+                        controls-position="right"
+                        v-model="settingsForm.fontSize"
+                        :step="1"
+                        :max="48"
+                        :min="6"
+                        class="varimp-control-input"
+                    ></el-input-number>
+                </div>
 
-                    <el-form-item label="Dot">
-                        <el-input-number size="mini" v-model="settingsForm.dotsize" :step="0.02" :max="75" :min="0.02" style="width: 100px;"></el-input-number>
-                    </el-form-item>
+                <div class="varimp-control-field">
+                    <label class="varimp-control-label">Dot</label>
+                    <el-input-number
+                        size="small"
+                        controls-position="right"
+                        v-model="settingsForm.dotsize"
+                        :step="0.02"
+                        :max="75"
+                        :min="0.02"
+                        class="varimp-control-input"
+                    ></el-input-number>
+                </div>
 
-                    <el-form-item label="Ratio">
-                        <el-input-number size="mini" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1" style="width: 100px;"></el-input-number>
-                    </el-form-item>
-                </el-form>
-            </el-col>
-            <el-col :span="24" class="plot-action-bar">
-                <el-button size="mini" type="primary" :loading="loadingPlot" round icon="el-icon-refresh" @click="redrawImage">Redraw Plot</el-button>
+                <div class="varimp-control-field">
+                    <label class="varimp-control-label">Ratio</label>
+                    <el-input-number
+                        size="small"
+                        controls-position="right"
+                        v-model="settingsForm.aspect_ratio"
+                        :step="0.1"
+                        :max="4"
+                        :min="1"
+                        class="varimp-control-input"
+                    ></el-input-number>
+                </div>
+
+                <div class="varimp-control-action">
+                    <el-button
+                        size="small"
+                        type="primary"
+                        class="varimp-redraw-btn"
+                        :loading="loadingPlot"
+                        icon="el-icon-refresh"
+                        @click="redrawImage"
+                    >
+                        Redraw Plot
+                    </el-button>
+                </div>
+            </div>
+
+            <div v-if="selectionStale && Boolean(plotUrl)" class="plot-stale-row">
                 <el-tag
-                    v-if="selectionStale && Boolean(plotUrl)"
                     size="mini"
                     type="warning"
                     effect="light"
@@ -63,8 +102,8 @@
                     <i class="el-icon-warning-outline"></i>
                     {{ $te("views.apps.supervised_learning.exploration.varimp.selection_updated") ? $t("views.apps.supervised_learning.exploration.varimp.selection_updated") : "Selection updated — click Redraw" }}
                 </el-tag>
-            </el-col>
-        </el-row>
+            </div>
+        </div>
 
         <plot-viewer
             :src="plotUrl"
@@ -298,25 +337,125 @@ export default {
 <style rel="stylesheet/scss" lang="scss" scoped>
 .var-imp-chart-wrap {
     width: 100%;
+    min-width: 0;
 }
 
-.varimp-settings-form {
-    /deep/ .el-form-item {
-        margin-bottom: 8px;
+.varimp-controls-bar {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+}
+
+.varimp-controls-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+    gap: 8px 10px;
+    align-items: end;
+}
+
+.varimp-control-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.varimp-control-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #475569;
+    line-height: 1.2;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.varimp-control-input {
+    width: 100%;
+    min-width: 0;
+
+    /deep/ .el-input__inner {
+        height: 32px;
+        line-height: 32px;
+        padding-left: 8px;
+        padding-right: 26px;
+        font-size: 12px;
+        border-radius: 6px;
+    }
+
+    /deep/ .el-input__suffix {
+        right: 3px;
+    }
+
+    /deep/ .el-input-number__increase,
+    /deep/ .el-input-number__decrease {
+        width: 22px;
+        line-height: 15px;
     }
 }
 
-.plot-action-bar {
+.varimp-control-action {
+    display: flex;
+    align-items: flex-end;
+    min-width: 0;
+
+    .varimp-redraw-btn {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 6px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+}
+
+.plot-stale-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
 }
 
 .stale-selection-badge {
     display: inline-flex;
     align-items: center;
     gap: 4px;
+}
+
+@media only screen and (max-width: 991px) {
+    .varimp-controls-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .varimp-control-action .varimp-redraw-btn {
+        width: 100%;
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .varimp-controls-bar {
+        padding: 10px;
+    }
+
+    .varimp-controls-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .varimp-control-action {
+        grid-column: 1 / -1;
+        margin-top: 2px;
+
+        .varimp-redraw-btn {
+            width: 100%;
+        }
+    }
 }
 </style>
