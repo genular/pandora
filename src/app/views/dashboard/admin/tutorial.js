@@ -96,5 +96,32 @@ export function tutorial() {
 		}
 	];
 
-	return steps;
+	if (typeof document === "undefined" || typeof window === "undefined") {
+		return steps;
+	}
+
+	return steps.filter(function (step) {
+		if (!step || !step.element) {
+			return false;
+		}
+		var el = document.querySelector(step.element);
+		if (!el) {
+			return false;
+		}
+		var style = window.getComputedStyle(el);
+		if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity) === 0) {
+			return false;
+		}
+		if (style.position !== "fixed" && el.offsetParent === null) {
+			return false;
+		}
+		var rect = el.getBoundingClientRect();
+		if (rect.width <= 0 || rect.height <= 0) {
+			return false;
+		}
+		if (rect.right <= 0 || rect.left >= window.innerWidth) {
+			return false;
+		}
+		return true;
+	});
 }

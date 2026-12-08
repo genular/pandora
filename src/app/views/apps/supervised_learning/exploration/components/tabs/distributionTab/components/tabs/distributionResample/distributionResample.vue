@@ -38,7 +38,7 @@
             </el-row>
         </div>
         <div v-else>
-            <el-alert title="Notification" description="Unfortionatly this function is currently disabled" type="warning" style="margin-top: 20px;" show-icon :closable="false">
+            <el-alert title="Notification" description="Unfortunately this function is currently disabled." type="warning" style="margin-top: 20px;" show-icon :closable="false">
             </el-alert>
         </div>
     </div>

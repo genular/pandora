@@ -29,7 +29,7 @@
                     </el-col>
                 </el-row>
             </div>
-            <el-row type="flex" align="middle" :gutter="12" class="is-responsive-wrap analysis-options-row">
+            <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
                 <el-col :xs="24" :sm="12" :md="12" :lg="15" class="analysis-option predictor-option">
                     <div class="predictor-switch-wrap">
                         <el-switch class="predictor-switch" v-model="filterFeatures"></el-switch>
@@ -63,7 +63,7 @@
                                 "
                                 @focus="selectAvaliableFeaturesDisplay('selectedFeatures')"
                             >
-                                <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_selectedFeatures'" :label="item.original" :value="item">
+                                <el-option v-for="item in optionsByField.selectedFeatures" :key="item.position + '_selectedFeatures'" :label="item.original" :value="item">
                                     <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                                     <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                         {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
@@ -105,7 +105,7 @@
                         "
                         @focus="selectAvaliableFeaturesDisplay('excludeFeatures')"
                     >
-                        <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_excludeFeatures'" :label="item.original" :value="item">
+                        <el-option v-for="item in optionsByField.excludeFeatures" :key="item.position + '_excludeFeatures'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
@@ -135,7 +135,7 @@
                 </el-col>
             </el-row>
 
-            <el-row type="flex" align="middle" :gutter="12" class="is-responsive-wrap analysis-options-row">
+            <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
                 <el-col v-if="!isNarrowDesktop" :lg="1" class="spacer-col"></el-col>
                 <el-col :xs="24" :sm="12" :md="8" :lg="7" class="analysis-option">
                     <el-tooltip placement="bottom">
@@ -166,7 +166,7 @@
                         "
                         @focus="selectAvaliableFeaturesDisplay('selectedOutcome')"
                     >
-                        <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_selectedOutcome'" :label="item.original" :value="item">
+                        <el-option v-for="item in optionsByField.selectedOutcome" :key="item.position + '_selectedOutcome'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
@@ -176,12 +176,17 @@
                 </el-col>
 
                 <el-col :xs="24" :sm="12" :md="8" :lg="4" class="analysis-option">
-                    <el-tooltip placement="bottom">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.description") }}
-                        </div>
-                        <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.title") }}</span>
-                    </el-tooltip>
+                    <div class="field-title-row">
+                        <el-tooltip placement="bottom">
+                            <div slot="content">
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.description") }}
+                            </div>
+                            <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.title") }}</span>
+                        </el-tooltip>
+                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true" class="coming-soon-tag">
+                            {{ $te("globals.labels.coming_soon") ? $t("globals.labels.coming_soon") : "Coming soon" }}
+                        </el-tag>
+                    </div>
                     <el-select
                         class="flud-selects"
                         v-model="selectedFormula"
@@ -205,7 +210,7 @@
                         "
                         @focus="selectAvaliableFeaturesDisplay('selectedFormula')"
                     >
-                        <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_selectedFormula'" :label="item.original" :value="item">
+                        <el-option v-for="item in optionsByField.selectedFormula" :key="item.position + '_selectedFormula'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
@@ -215,12 +220,17 @@
                 </el-col>
 
                 <el-col :xs="24" :sm="12" :md="8" :lg="3" class="analysis-option">
-                    <el-tooltip placement="bottom">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.description") }}
-                        </div>
-                        <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.title") }}</span>
-                    </el-tooltip>
+                    <div class="field-title-row">
+                        <el-tooltip placement="bottom">
+                            <div slot="content">
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.description") }}
+                            </div>
+                            <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.title") }}</span>
+                        </el-tooltip>
+                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true" class="coming-soon-tag">
+                            {{ $te("globals.labels.coming_soon") ? $t("globals.labels.coming_soon") : "Coming soon" }}
+                        </el-tag>
+                    </div>
                     <el-select
                         class="flud-selects"
                         v-model="timeSeriesDate"
@@ -244,7 +254,7 @@
                         "
                         @focus="selectAvaliableFeaturesDisplay('timeSeriesDate')"
                     >
-                        <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_timeSeriesDate'" :label="item.original" :value="item">
+                        <el-option v-for="item in optionsByField.timeSeriesDate" :key="item.position + '_timeSeriesDate'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
@@ -283,7 +293,7 @@
                         "
                         @focus="selectAvaliableFeaturesDisplay('selectedClasses')"
                     >
-                        <el-option v-for="item in avaliableFeaturesDisplay" :key="item.position + '_selectedClasses'" :label="item.original" :value="item">
+                        <el-option v-for="item in optionsByField.selectedClasses" :key="item.position + '_selectedClasses'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
@@ -306,42 +316,50 @@
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')"
                         :loading="loading['selectedPreProcess']"
                         multiple
+                        @change="handlePreProcessChange"
                     >
-                        <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :value="item.value" :disabled="item.disabled">
-                            <span style="float: left; margin-right: 10px; color: #8492a6; font-size: 13px">{{ item.value }}</span>
-                            <span style="float: right">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}</span>
+                        <el-option
+                            v-for="item in computedPreProcessOptions"
+                            :key="item.value"
+                            :value="item.value"
+                            :label="item.value"
+                            :disabled="item.effectiveDisabled"
+                        >
+                            <span class="preprocess-opt-row" :title="item.conflictHint">
+                                <span class="preprocess-opt-key">{{ item.value }}</span>
+                                <span class="preprocess-opt-desc">
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
+                                    <small v-if="item.conflictsWith.length > 0" class="preprocess-conflict-note">
+                                        ({{ $te("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with") : "conflicts with" }} {{ item.conflictsWith.join(", ") }})
+                                    </small>
+                                </span>
+                            </span>
                         </el-option>
                     </el-select>
                 </el-col>
             </el-row>
         </el-card>
-        <el-dialog :title="$t('views.apps.supervised_learning.analysis.components.FileDetails.dialog.title')" :visible.sync="notEnoughSamplesDialog" width="35%" center>
-            <div class="tip">
-                <p>
-                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.dialog.head") }}
-                    <br />
-                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.dialog.content_1") }}:
-                    <strong>{{ selectedFeaturesDisplay }}</strong>
-
-                    <br />
-                    <br />
-                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.dialog.content_2") }}
-                    <br />
-                    <br />
-                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.dialog.content_3") }}
-                </p>
-            </div>
-            <span slot="footer" class="dialog-footer">
-                <el-button type="danger" @click="notEnoughSamplesDialog = false">Confirm</el-button>
-            </span>
-        </el-dialog>
     </div>
 </template>
 <script>
+import axios from "axios";
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { findObjectIndexByKey, removeDuplicateObjectsByKey, debounce } from "@/utils/helpers";
 import { getSimonHeaderSuggest as ApiGetSimonHeaderSuggest } from "@/api/backend";
+
+var FEATURE_FIELDS = ["selectedFeatures", "excludeFeatures", "selectedOutcome", "selectedFormula", "timeSeriesDate", "selectedClasses"];
+
+function createEmptyOptionsByField() {
+    return {
+        selectedFeatures: [],
+        excludeFeatures: [],
+        selectedOutcome: [],
+        selectedFormula: [],
+        timeSeriesDate: [],
+        selectedClasses: [],
+    };
+}
 
 export default {
     name: "FileDetails",
@@ -357,10 +375,8 @@ export default {
                 selectedClasses: false,
                 selectedPreProcess: false,
             },
-            /** Insufficient samples (rows) modal dialog */
-            notEnoughSamplesDialog: false,
-            /** Current features for display based on user filter criteria, copy of avaliableFeatures */
-            avaliableFeaturesDisplay: [],
+            /** Per-selector option arrays so searching one field never overwrites others */
+            optionsByField: createEmptyOptionsByField(),
             regressionFormula: "",
             classificationFormula: [],
             selectedPreProcessOptions: [
@@ -381,12 +397,12 @@ export default {
                 },
                 {
                     value: "center",
-                    incompatible: [],
+                    incompatible: ["knnImpute", "pca", "spatialSign"],
                     disabled: false,
                 },
                 {
                     value: "scale",
-                    incompatible: [],
+                    incompatible: ["knnImpute", "range", "pca", "spatialSign"],
                     disabled: false,
                 },
                 {
@@ -448,6 +464,56 @@ export default {
         };
     },
     computed: {
+        /** Symmetric map of incompatible preprocessing values */
+        preProcessConflictMap() {
+            var map = Object.create(null);
+            for (var i = 0; i < this.selectedPreProcessOptions.length; i++) {
+                var opt = this.selectedPreProcessOptions[i];
+                if (!map[opt.value]) {
+                    map[opt.value] = [];
+                }
+                var list = Array.isArray(opt.incompatible) ? opt.incompatible : [];
+                for (var j = 0; j < list.length; j++) {
+                    var other = list[j];
+                    if (map[opt.value].indexOf(other) === -1) {
+                        map[opt.value].push(other);
+                    }
+                    if (!map[other]) {
+                        map[other] = [];
+                    }
+                    if (map[other].indexOf(opt.value) === -1) {
+                        map[other].push(opt.value);
+                    }
+                }
+            }
+            return map;
+        },
+        /** Dynamically enforce incompatible preprocessing rules */
+        computedPreProcessOptions() {
+            var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
+            var conflictMap = this.preProcessConflictMap;
+            return this.selectedPreProcessOptions.map(function (opt) {
+                var isSelected = current.indexOf(opt.value) !== -1;
+                var conflicts = [];
+                if (!opt.disabled && !isSelected) {
+                    var peers = conflictMap[opt.value] || [];
+                    for (var i = 0; i < peers.length; i++) {
+                        if (current.indexOf(peers[i]) !== -1) {
+                            conflicts.push(peers[i]);
+                        }
+                    }
+                }
+                var conflictHint = conflicts.length > 0 ? "Incompatible with: " + conflicts.join(", ") : "";
+                return {
+                    value: opt.value,
+                    incompatible: opt.incompatible,
+                    disabled: opt.disabled,
+                    conflictsWith: conflicts,
+                    conflictHint: conflictHint,
+                    effectiveDisabled: Boolean(opt.disabled || conflicts.length > 0),
+                };
+            });
+        },
         /** All available Features */
         avaliableFeatures: {
             get() {
@@ -553,38 +619,76 @@ export default {
                 this.$store.dispatch("setSelectedFiles", value);
             },
         },
-        selectedFeaturesDisplay() {
-            return (this.selectedFeatures || [])
-                .map((f) => (typeof f === "object" && f !== null ? f.original || f.remapped || "" : f))
-                .join(", ");
-        },
+    },
+    created() {
+        this._suggestCancelSources = Object.create(null);
+        this._suggestSeq = Object.create(null);
+        this._debouncedSuggest = Object.create(null);
+        var self = this;
+        for (var i = 0; i < FEATURE_FIELDS.length; i++) {
+            (function (field) {
+                self._suggestSeq[field] = 0;
+                self._debouncedSuggest[field] = debounce(function (userInput) {
+                    self.fetchHeaderSuggestions(userInput, field);
+                }, 300);
+            })(FEATURE_FIELDS[i]);
+        }
     },
     mounted() {
-        if (this.avaliableFeaturesDisplay.length === 0) {
-            let allSelectedFeatures = [
-                ...this.selectedFeatures,
-                ...this.excludeFeatures,
-                ...this.selectedOutcome,
-                ...this.selectedFormula,
-                ...this.timeSeriesDate,
-                ...this.selectedClasses,
-            ];
-            let allSelectedFeaturesUnique = [];
-
-            if (allSelectedFeatures.length === 0) {
-                allSelectedFeatures = this.avaliableFeatures;
-            }
-
-            if (allSelectedFeatures.length > 0) {
-                allSelectedFeaturesUnique = removeDuplicateObjectsByKey(allSelectedFeatures, "position");
-            }
-            console.log("Found total of:  " + allSelectedFeaturesUnique.length + " unique features");
-
-            this.avaliableFeaturesDisplay = allSelectedFeaturesUnique;
-        }
+        this.seedAllFieldOptions();
         this.checkFormula();
     },
+    beforeDestroy() {
+        for (var i = 0; i < FEATURE_FIELDS.length; i++) {
+            var field = FEATURE_FIELDS[i];
+            if (this._debouncedSuggest && this._debouncedSuggest[field] && typeof this._debouncedSuggest[field].clear === "function") {
+                this._debouncedSuggest[field].clear();
+            }
+            if (this._suggestCancelSources && this._suggestCancelSources[field]) {
+                this._suggestCancelSources[field].cancel("Component destroyed");
+                this._suggestCancelSources[field] = null;
+            }
+        }
+    },
     methods: {
+        seedFieldOptions(field) {
+            var currentSelected = Array.isArray(this[field]) ? this[field] : [];
+            var existing = Array.isArray(this.optionsByField[field]) ? this.optionsByField[field] : [];
+            var base = existing.length > 0 ? existing : (Array.isArray(this.avaliableFeatures) ? this.avaliableFeatures.slice(0, 50) : []);
+            var combined = currentSelected.concat(base);
+            var unique = combined.length > 0 ? removeDuplicateObjectsByKey(combined, "position") : [];
+            this.$set(this.optionsByField, field, unique);
+        },
+        seedAllFieldOptions() {
+            for (var i = 0; i < FEATURE_FIELDS.length; i++) {
+                this.seedFieldOptions(FEATURE_FIELDS[i]);
+            }
+        },
+        handlePreProcessChange(nextValues) {
+            if (!Array.isArray(nextValues) || nextValues.length < 2) {
+                return;
+            }
+            // Keep the most recently selected option when an incompatible pair exists
+            var conflictMap = this.preProcessConflictMap;
+            var cleaned = [];
+            for (var i = nextValues.length - 1; i >= 0; i--) {
+                var val = nextValues[i];
+                var peers = conflictMap[val] || [];
+                var hasLaterConflict = false;
+                for (var j = 0; j < cleaned.length; j++) {
+                    if (peers.indexOf(cleaned[j]) !== -1) {
+                        hasLaterConflict = true;
+                        break;
+                    }
+                }
+                if (!hasLaterConflict) {
+                    cleaned.unshift(val);
+                }
+            }
+            if (cleaned.length !== nextValues.length) {
+                this.selectedPreProcess = cleaned;
+            }
+        },
         formatPartitionSplitTooltip(val) {
             const training = Math.round(val);
             const testing = Math.round(100 - training);
@@ -600,29 +704,55 @@ export default {
 
             return message;
         },
-        /** On user Input search available Features and suggest some results */
-        filterAvaliableFeaturesDisplay: debounce(function (userInput, inputType) {
+        fetchHeaderSuggestions(userInput, inputType) {
+            if (this._suggestCancelSources[inputType]) {
+                this._suggestCancelSources[inputType].cancel("Superseded suggestion request");
+            }
+            var source = axios.CancelToken.source();
+            this._suggestCancelSources[inputType] = source;
+            var reqId = (this._suggestSeq[inputType] || 0) + 1;
+            this._suggestSeq[inputType] = reqId;
+
             this.loading[inputType] = true;
-            ApiGetSimonHeaderSuggest(this.selectedFiles, userInput)
+            ApiGetSimonHeaderSuggest(this.selectedFiles, userInput, { cancelToken: source.token })
                 .then((response) => {
-                    if (response.data.success === true) {
-                        this.avaliableFeaturesDisplay = response.data.message;
+                    if (reqId !== this._suggestSeq[inputType]) {
+                        return;
+                    }
+                    if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
+                        var currentSelected = Array.isArray(this[inputType]) ? this[inputType] : [];
+                        var merged = response.data.message.concat(currentSelected);
+                        this.$set(this.optionsByField, inputType, removeDuplicateObjectsByKey(merged, "position"));
                     }
                     this.loading[inputType] = false;
                 })
                 .catch((error) => {
-                    this.loading[inputType] = false;
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (reqId === this._suggestSeq[inputType]) {
+                        this.loading[inputType] = false;
+                    }
                     console.log(error);
                 });
-        }, 500),
+        },
+        /** On user Input search available Features and suggest some results */
+        filterAvaliableFeaturesDisplay(userInput, inputType) {
+            if (this._debouncedSuggest && this._debouncedSuggest[inputType]) {
+                this._debouncedSuggest[inputType](userInput);
+            } else {
+                this.fetchHeaderSuggestions(userInput, inputType);
+            }
+        },
         /** On user focus display first rand 50 Features in drop-down */
         selectAvaliableFeaturesDisplay(inputType) {
-            if (this.avaliableFeaturesDisplay.length <= 1) {
-                this.filterAvaliableFeaturesDisplay("", inputType);
+            var currentOpts = this.optionsByField[inputType] || [];
+            if (currentOpts.length <= 1) {
+                this.fetchHeaderSuggestions("", inputType);
             }
         },
         resampleSelectionChange(selected, variable) {
-            const selectors = ["selectedFeatures", "excludeFeatures", "selectedOutcome", "selectedFormula", "timeSeriesDate", "selectedClasses"];
+            const selectors = FEATURE_FIELDS;
 
             if (variable === "selectedFeatures") {
                 const selectedFeaturesIndex = findObjectIndexByKey(this.selectedFeatures, "remapped", "ALL");
@@ -675,7 +805,7 @@ export default {
             this.checkFormula();
         },
         checkFormula() {
-            const allExcludeFeatures = [...this.excludeFeatures, ...this.selectedOutcome, ...this.selectedFormula, ...this.timeSeriesDate, ...this.selectedClasses];
+            const allExcludeFeatures = [].concat(this.excludeFeatures, this.selectedOutcome, this.selectedFormula, this.timeSeriesDate, this.selectedClasses);
             const allExcludeFeaturesUnique = removeDuplicateObjectsByKey(allExcludeFeatures, "position");
             // Construct regression formula if any regression fields are selected
             if (this.selectedFeatures.length > 0 && this.selectedFormula.length > 0) {
@@ -688,15 +818,15 @@ export default {
                 this.regressionFormula += " - (-" + allExcludeFeaturesUnique.map((i) => i.original).join(", -") + ")";
             }
 
-            // Construct classification formula if any regression fields are selected
+            // Construct classification formula if any classification fields are selected
             if (this.selectedFeatures.length > 0 && this.selectedOutcome.length > 0) {
                 this.classificationFormula = [];
                 let i = 0;
                 this.selectedOutcome.forEach((outcome) => {
-                    this.classificationFormula[i] = outcome.original + " ~ " + this.selectedFeatures.map((i) => i.original).join(" + ");
+                    this.classificationFormula[i] = outcome.original + " ~ " + this.selectedFeatures.map((f) => f.original).join(" + ");
 
                     if (this.filterFeatures === true && allExcludeFeaturesUnique.length > 0) {
-                        this.classificationFormula[i] += " - (-" + allExcludeFeaturesUnique.map((i) => i.original).join(", -") + ")";
+                        this.classificationFormula[i] += " - (-" + allExcludeFeaturesUnique.map((f) => f.original).join(", -") + ")";
                     }
                     i++;
                 });
@@ -704,20 +834,20 @@ export default {
                 this.classificationFormula = [];
             }
         },
-        /** On Clear button click clear all selections */
-        clearSelection(event) {
+        /** On Clear button click clear all selections (aligned with store/modules/apps.js defaults) */
+        clearSelection() {
             this.selectedFeatures = [];
             this.excludeFeatures = [];
-            this.selectedPartitionSplit = 85;
+            this.selectedPartitionSplit = 75;
             this.modelProcessingTimeLimit = 5;
             this.selectedOutcome = [];
             this.selectedClasses = [];
             this.selectedFormula = [];
             this.timeSeriesDate = [];
-            this.selectedPreProcess = ["center", "scale", "medianImpute"];
+            this.selectedPreProcess = ["center", "scale"];
             this.regressionFormula = "";
             this.classificationFormula = [];
-            this.avaliableFeaturesDisplay = [];
+            this.optionsByField = createEmptyOptionsByField();
 
             this.filterFeatures = false;
 
@@ -732,9 +862,9 @@ export default {
         },
     },
     watch: {
-        filterFeatures: function (newVal, oldVal) {
-            const selectedIndex = findObjectIndexByKey(this.selectedFeatures, "remapped", "ALL");
-            const avaliableIndex = findObjectIndexByKey(this.avaliableFeaturesDisplay, "remapped", "ALL");
+        filterFeatures: function (newVal) {
+            const currentOpts = Array.isArray(this.optionsByField.selectedFeatures) ? this.optionsByField.selectedFeatures : [];
+            const avaliableIndex = findObjectIndexByKey(currentOpts, "remapped", "ALL");
 
             if (newVal === true) {
                 const allSwitch = {
@@ -743,23 +873,45 @@ export default {
                     remapped: "ALL",
                 };
                 if (avaliableIndex === -1) {
-                    this.avaliableFeaturesDisplay.push(allSwitch);
+                    this.$set(this.optionsByField, "selectedFeatures", [allSwitch].concat(currentOpts));
                 }
                 this.selectedFeatures = [allSwitch];
             } else {
                 this.excludeFeatures = [];
-                if (selectedIndex > -1) {
-                    this.selectedFeatures.splice(selectedIndex, 1);
-                }
+                this.selectedFeatures = (this.selectedFeatures || []).filter(function (item) {
+                    return !item || item.remapped !== "ALL";
+                });
                 if (avaliableIndex > -1) {
-                    this.avaliableFeaturesDisplay.splice(avaliableIndex, 1);
+                    this.$set(
+                        this.optionsByField,
+                        "selectedFeatures",
+                        currentOpts.filter(function (item) {
+                            return !item || item.remapped !== "ALL";
+                        })
+                    );
                 }
             }
             this.checkFormula();
         },
-        avaliableFeatures: function (newVal, oldVal) {
-            console.log("Resetting display features");
-            this.avaliableFeaturesDisplay = [];
+        avaliableFeatures: function () {
+            this.optionsByField = createEmptyOptionsByField();
+            this.seedAllFieldOptions();
+        },
+        excludeFeatures: function () {
+            this.seedFieldOptions("excludeFeatures");
+            this.checkFormula();
+        },
+        selectedFeatures: function () {
+            this.seedFieldOptions("selectedFeatures");
+            this.checkFormula();
+        },
+        selectedOutcome: function () {
+            this.seedFieldOptions("selectedOutcome");
+            this.checkFormula();
+        },
+        selectedClasses: function () {
+            this.seedFieldOptions("selectedClasses");
+            this.checkFormula();
         },
     },
 };
@@ -823,6 +975,14 @@ export default {
 .analysis-option {
     min-width: 0;
 
+    .field-title-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 25px;
+    }
+
     .field-title {
         min-height: 25px;
         line-height: 25px;
@@ -831,6 +991,41 @@ export default {
         max-width: 100%;
         word-break: break-word;
     }
+
+    .coming-soon-tag {
+        font-size: 10px;
+        height: 18px;
+        line-height: 16px;
+        padding: 0 5px;
+        color: #8492a6;
+        border-color: #d9dde7;
+    }
+}
+
+.preprocess-opt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+}
+
+.preprocess-opt-key {
+    color: #8492a6;
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+.preprocess-opt-desc {
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.preprocess-conflict-note {
+    color: #c0c4cc;
+    font-size: 11px;
+    margin-left: 4px;
 }
 
 .predictor-switch-wrap {

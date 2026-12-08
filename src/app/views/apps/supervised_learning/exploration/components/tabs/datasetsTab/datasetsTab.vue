@@ -2,13 +2,25 @@
     <div class="datasetsTab-container">
         <el-row align="top">
             <el-col :span="24">
-                <el-card class="box-card animated fadeIn" shadow="hover">
+                <el-card class="box-card" shadow="hover">
                     <div slot="header" class="card-header-flex">
                         <div class="card_intro">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.title") }}</div>
-                        <div v-if="selectedFeatureSetId > 0" class="models_actions_wrap">
-                            <div class="models_actions animated fadeIn" v-if="queueClassesDisplay.length > 0">
-                                <el-select class="classes-select" v-model="selectedClasses" multiple filterable remote default-first-option :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.filters.exploration_classes.placeholder')" size="large" :remote-method="filterAvaliableClasses" @change="selectChangeClasses" @focus="selectSuggestClasses">
-                                    <el-option v-for="(classItem, index) in queueClassesDisplay" :key="classItem.remapped" :label="classItem.original" :value="classItem.remapped" :disabled="classItem.unique < 2"></el-option>
+                        <div v-if="selectedFeatureSetId > 0 && hasDynamicDistributionTabs && queueClassesDisplay.length > 0" class="models_actions_wrap">
+                            <div class="models_actions">
+                                <el-select
+                                    class="classes-select"
+                                    v-model="selectedClasses"
+                                    multiple
+                                    filterable
+                                    remote
+                                    default-first-option
+                                    :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.filters.exploration_classes.placeholder')"
+                                    size="small"
+                                    :remote-method="filterAvaliableClasses"
+                                    @change="selectChangeClasses"
+                                    @focus="selectSuggestClasses"
+                                >
+                                    <el-option v-for="classItem in queueClassesDisplay" :key="classItem.remapped" :label="classItem.original" :value="classItem.remapped" :disabled="classItem.unique < 2"></el-option>
                                 </el-select>
                             </div>
                         </div>
@@ -17,7 +29,7 @@
                     <!-- Main queue Resamples Table -->
                     <el-table ref="resamplesTable" v-loading="tableLoading.resamples" :data="displayResamples" :row-class-name="resamplesTableRowClass" @select-all="selectResample" @select="selectResample" row-key="resampleID" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
-                        
+
                         <el-table-column :fixed="isMobile ? false : true" min-width="115" :label="'IDs'" prop="dataSource" :show-overflow-tooltip="true">
                             <template slot-scope="scope">
                                 <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.title')">
@@ -33,13 +45,21 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column v-for="(performanceItem, performanceIndex) in jobDetailsData.performance" :prop="'performance|' + performanceItem" :key="performanceItem + '_' + performanceIndex" min-width="120" :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))" :show-overflow-tooltip="true" :render-header="
+                        <el-table-column
+                            v-for="(performanceItem, performanceIndex) in jobDetailsData.performance"
+                            :prop="'performance|' + performanceItem"
+                            :key="performanceItem + '_' + performanceIndex"
+                            min-width="120"
+                            :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))"
+                            :show-overflow-tooltip="true"
+                            :render-header="
                                 (h, { column, store }) => {
                                     return renderFilterHeader(h, { column, store }, 'resamplesTable');
                                 }
-                            ">
+                            "
+                        >
                             <template slot-scope="scope">
-                                <span v-if="typeof scope.row.performance !== 'undefined' && scope.row.performance[performanceItem] !== undefined && scope.row.performance[performanceItem] !== null && scope.row.performance[performanceItem] !== ''">
+                                <span v-if="typeof scope.row.performance !== 'undefined' && scope.row.performance !== null && scope.row.performance[performanceItem] !== undefined && scope.row.performance[performanceItem] !== null && scope.row.performance[performanceItem] !== ''">
                                     {{ scope.row.performance[performanceItem] }}
                                 </span>
                                 <span v-else style="font-weight: bold; color: red;">N/A</span>
@@ -47,35 +67,33 @@
                         </el-table-column>
 
                         <el-table-column :label="'Details'" prop="samplesTotal" min-width="150">
-
                             <template slot-scope="scope">
                                 <span>
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.samples_total')" v-if="scope.row.samplesTotal">{{ scope.row.samplesTotal }}</span>
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.samples_training')" v-if="scope.row.samplesTotal"> - {{ scope.row.samplesTraining }}</span>
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.samples_testing')" v-if="scope.row.samplesTotal"> - {{ scope.row.samplesTesting }}</span>
-                                    <span  :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.total_models')" v-if="scope.row.samplesTotal"> | {{ scope.row.modelsTotal }}</span>
+                                    <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.total_models')" v-if="scope.row.samplesTotal"> | {{ scope.row.modelsTotal }}</span>
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.total_features')" v-if="scope.row.featuresTotal"> - {{ scope.row.featuresTotal }}</span>
                                 </span>
                             </template>
                         </el-table-column>
 
-                        
-                        <el-table-column align="center" class-name="settings" :fixed="isMobile ? false : 'right'" min-width="125" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.actions')">
-                            <template slot="header" slot-scope="scope">
-                                <el-popover placement="left" :trigger="isCompact ? 'click' : 'hover'" v-show="tableFiltersOrder['resamplesTable'].length > 0">
+                        <el-table-column align="center" class-name="settings" :fixed="isMobile ? false : 'right'" min-width="140" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.actions')">
+                            <template slot="header">
+                                <el-popover v-if="tableFiltersOrder['resamplesTable'].length > 0" placement="left" :trigger="isCompact ? 'click' : 'hover'">
                                     <el-card class="box-card">
                                         <div slot="header" class="clearfix">
                                             <el-button @click="clearTableFilter('resamplesTable')" type="text">Clear all filters</el-button>
                                         </div>
-                                        <template v-if="tableFiltersOrder['resamplesTable'].length > 0">
-                                            <div v-for="(item, index) in tableFiltersOrder['resamplesTable']" :key="item" class="text item">
-                                                {{ index + " - " + item }}
-                                            </div>
-                                        </template>
-                                        <div v-else>Nothing to display!</div>
+                                        <div v-for="(item, index) in tableFiltersOrder['resamplesTable']" :key="item" class="text item">
+                                            {{ index + 1 + ". " + item }}
+                                        </div>
                                     </el-card>
-                                    <el-button slot="reference" type="primary" size="mini" class="animated flipInY">User active filters</el-button>
+                                    <el-button slot="reference" type="primary" size="mini">
+                                        Filters ({{ tableFiltersOrder['resamplesTable'].length }})
+                                    </el-button>
                                 </el-popover>
+                                <span v-else>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.actions") }}</span>
                             </template>
                             <template slot-scope="scope">
                                 <el-button-group>
@@ -91,11 +109,22 @@
         </el-row>
         <el-row align="top" style="margin-top: 15px">
             <el-col :span="24">
-                <el-card class="box-card animated fadeIn" shadow="hover">
+                <el-card class="box-card" shadow="hover">
                     <div slot="header" class="card-header-flex">
                         <div class="card_intro">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.title") }}</div>
-                        <div class="models_actions" v-if="selectedModelsIDs.length > 0">
-                            <el-button-group>
+                        <div class="models_actions models-header-actions">
+                            <el-button
+                                v-if="tableFiltersOrder['modelDetailsTable'].length > 0"
+                                size="mini"
+                                type="primary"
+                                plain
+                                round
+                                icon="el-icon-refresh-left"
+                                @click="clearTableFilter('modelDetailsTable')"
+                            >
+                                {{ $te("globals.buttons.clear_all_filters") ? $t("globals.buttons.clear_all_filters") : "Clear all filters" }} ({{ tableFiltersOrder['modelDetailsTable'].length }})
+                            </el-button>
+                            <el-button-group v-if="selectedModelsIDs.length > 0">
                                 <el-button size="small" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.title')" type="success" icon="el-icon-download" @click="handleOperations('downloadModels', null)"></el-button>
                                 <!-- TODO
                                 <el-button
@@ -117,22 +146,36 @@
                         </div>
                     </div>
                     <!-- Model Details data -->
-                    <el-table ref="modelDetailsTable" v-loading="tableLoading.models" :data="displayModels" @select-all="handleModelsSelectionChange" @select="handleModelsSelectionChange" row-key="modelID" :empty-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.no_data')" :border="false" style="width: 100%"  size="medium">
+                    <el-table ref="modelDetailsTable" v-loading="tableLoading.models" :data="displayModels" @select-all="handleModelsSelectionChange" @select="handleModelsSelectionChange" row-key="modelID" :empty-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.no_data')" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection :selectable="checkModelsSelectionChange"></el-table-column>
-                        <el-table-column :fixed="isMobile ? false : true" align="center" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.resample_id')" prop="modelID" width="100" :render-header="
+                        <el-table-column
+                            :fixed="isMobile ? false : true"
+                            align="center"
+                            :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.resample_id')"
+                            prop="modelID"
+                            width="100"
+                            :render-header="
                                 (h, { column, store }) => {
                                     return renderFilterHeader(h, { column, store }, 'modelDetailsTable');
                                 }
-                            ">
+                            "
+                        >
                             <template slot-scope="scope">
                                 <span>{{ scope.row.modelID }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column :fixed="isMobile ? false : true" min-width="150" prop="modelName" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.header.model_name')" :show-overflow-tooltip="true" :render-header="
+                        <el-table-column
+                            :fixed="isMobile ? false : true"
+                            min-width="150"
+                            prop="modelName"
+                            :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.header.model_name')"
+                            :show-overflow-tooltip="true"
+                            :render-header="
                                 (h, { column, store }) => {
                                     return renderFilterHeader(h, { column, store }, 'modelDetailsTable');
                                 }
-                            ">
+                            "
+                        >
                             <template slot-scope="scope">
                                 <div v-if="scope.row.status > 0" style="float: left">
                                     <span class="el-icon-success"></span>
@@ -149,23 +192,38 @@
                                 <span v-else style="padding-left: 10px">N/A</span>
                             </template>
                         </el-table-column>
-                        <el-table-column v-for="(performanceItem, performanceIndex) in jobDetailsData.performance" :prop="'performance|' + performanceItem" :key="performanceItem + '_' + performanceIndex" min-width="120" :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))" :show-overflow-tooltip="true" :render-header="
+                        <el-table-column
+                            v-for="(performanceItem, performanceIndex) in jobDetailsData.performance"
+                            :prop="'performance|' + performanceItem"
+                            :key="performanceItem + '_' + performanceIndex"
+                            min-width="120"
+                            :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))"
+                            :show-overflow-tooltip="true"
+                            :render-header="
                                 (h, { column, store }) => {
                                     return renderFilterHeader(h, { column, store }, 'modelDetailsTable');
                                 }
-                            ">
+                            "
+                        >
                             <template slot-scope="scope">
-                                <span v-if="typeof scope.row.performance !== 'undefined' && scope.row.performance[performanceItem] !== undefined && scope.row.performance[performanceItem] !== null && scope.row.performance[performanceItem] !== ''">
+                                <span v-if="typeof scope.row.performance !== 'undefined' && scope.row.performance !== null && scope.row.performance[performanceItem] !== undefined && scope.row.performance[performanceItem] !== null && scope.row.performance[performanceItem] !== ''">
                                     {{ scope.row.performance[performanceItem] }}
                                 </span>
                                 <span v-else style="font-weight: bold; color: red;">N/A</span>
                             </template>
                         </el-table-column>
-                        <el-table-column align="center" prop="processing_time" min-width="125" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.header.processing_time')" :show-overflow-tooltip="true" :render-header="
+                        <el-table-column
+                            align="center"
+                            prop="processing_time"
+                            min-width="125"
+                            :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.header.processing_time')"
+                            :show-overflow-tooltip="true"
+                            :render-header="
                                 (h, { column, store }) => {
                                     return renderFilterHeader(h, { column, store }, 'modelDetailsTable');
                                 }
-                            ">
+                            "
+                        >
                             <template slot-scope="scope">
                                 <span v-if="scope.row.processing_time">{{ scope.row.processing_time | millisecondsToStr }}</span>
                                 <span v-else>N/A</span>
@@ -179,14 +237,21 @@
         <el-row>
             <el-col :span="24" style="margin-top: 15px">
                 <el-tabs v-model="activeDatasetSubTabName" v-if="selectedFeatureSetId > 0" type="card">
-                    <!-- Don't display Tab Pane if we have only one Tab to display and he doesn't satisfy display criteria -->
-                    <el-tab-pane v-for="item in datasetsTabMapOptions" v-if="!isTabDisabled(item)" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
+                    <!-- Don't display Tab Pane if it doesn't satisfy display criteria -->
+                    <el-tab-pane v-for="item in visibleDatasetSubTabs" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
                         <span slot="label">
                             <i :class="item.icon"></i>
                             {{ item.label }}
                         </span>
                         <keep-alive>
-                            <sub-tab-pane v-if="activeDatasetSubTabName == item.key" :currentView="item.view" :columnName="item.key" :isTabDisabled="isTabDisabled(item)" :jobDetailsData="jobDetailsData"></sub-tab-pane>
+                            <sub-tab-pane
+                                v-if="activeDatasetSubTabName === item.key"
+                                :currentView="item.view"
+                                :columnName="item.key"
+                                :isTabDisabled="isTabDisabled(item)"
+                                :isActive="activeDatasetSubTabName === item.key"
+                                :jobDetailsData="jobDetailsData"
+                            ></sub-tab-pane>
                             <!-- inactive components will be cached! -->
                         </keep-alive>
                     </el-tab-pane>
@@ -201,14 +266,64 @@ import { deleteDatasetResampleTask as ApiDeleteDatasetResampleTask, genarateFile
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { parseTime } from "@/filters";
-import { findMinMax, tableSorting } from "@/utils/helpers";
+import { tableSorting } from "@/utils/helpers";
 
 import subTabPane from "./components/subTabPane";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 
-import * as excel from "@/vendor/Export2Excel";
+import { firstBy } from "thenby";
 
-import { firstBy, thenBy } from "thenby";
+function computeNonMutatingMinMax(rows, propName, isPerformance, decimalPoint) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+        return [0, 0, 0];
+    }
+    var min = Infinity;
+    var max = -Infinity;
+    var found = false;
+
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row || typeof row !== "object") {
+            continue;
+        }
+        var raw = isPerformance ? (row.performance && typeof row.performance === "object" ? row.performance[propName] : undefined) : row[propName];
+        if (raw === undefined || raw === null || raw === "") {
+            continue;
+        }
+        var num = parseFloat(raw);
+        if (!isNaN(num) && isFinite(num)) {
+            if (num < min) {
+                min = num;
+            }
+            if (num > max) {
+                max = num;
+            }
+            found = true;
+        }
+    }
+
+    if (!found) {
+        return [0, 0, 0];
+    }
+
+    min = Number(min.toFixed(decimalPoint));
+    max = Number(max.toFixed(decimalPoint));
+
+    var step = Number(((max - min) / 10).toFixed(decimalPoint));
+    if (!isFinite(step) || step <= 0 || min === max) {
+        step = decimalPoint > 0 ? 0.01 : 1;
+    }
+
+    return [min, max, step];
+}
+
+function isNumericMetricValid(value) {
+    if (value === undefined || value === null || value === "") {
+        return false;
+    }
+    var num = Number(value);
+    return !isNaN(num) && isFinite(num) && num !== 0;
+}
 
 export default {
     name: "datasetsTab",
@@ -216,7 +331,7 @@ export default {
     props: {
         jobDetailsData: {
             type: Object,
-            default: function() {
+            default: function () {
                 return {};
             },
         },
@@ -246,23 +361,24 @@ export default {
             paginateResamplesData: {
                 currentPage: 1,
                 page_size: 5,
-                total_items: null,
+                total_items: 0,
             },
             paginateModelsData: {
                 currentPage: 1,
                 page_size: 5,
-                total_items: null,
+                total_items: 0,
             },
             // Copy of this.jobDetailsData.resamplesList
             activeResamplesList: [],
-            // Holder for only columns on current table page
+            // Holder for only rows on current table page
             displayResamples: [],
-            // Copy of this.jobDetailsData.resamplesList
+            // Filtered copy of models for selected resample
             activeModelsList: [],
             displayModels: [],
 
             selectedModels: [],
-            datasetsTabMapOptionsTemplate: [{
+            datasetsTabMapOptionsTemplate: [
+                {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.variableImportanceTab.title"),
                     view: "variableImportanceTab",
                     key: "varImp",
@@ -285,8 +401,6 @@ export default {
                     key: "rocAnalysisTab",
                     icon: "fa fa-balance-scale",
                     restriction: "selectedModels",
-                    // restriction_details: 1
-                    // Temp disable tab,
                     restriction_details: 1,
                 },
                 {
@@ -303,14 +417,12 @@ export default {
                     key: "samrAnalysisTab",
                     icon: "fa fa-balance-scale",
                     restriction: "selectedFeatureSetId",
-                }
+                },
                 // {
                 //     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.catBoostTab.title"),
                 //     view: "catBoostTab",
                 //     key: "catBoostTab",
                 //     icon: "fa fa-balance-scale",
-                //     // restriction: "selectedFeatureSetId"
-                //     // Temp disable tab
                 //     restriction: "selectedModels",
                 //     restriction_details: 10000,
                 // },
@@ -320,6 +432,53 @@ export default {
         };
     },
     computed: {
+        /** Hide exploration class selector unless dynamic distribution tab components are registered */
+        hasDynamicDistributionTabs() {
+            var comps = subTabPane && subTabPane.components ? subTabPane.components : null;
+            return Boolean(comps && (comps.booleanDistributionTab || comps.otherDistributionTab));
+        },
+        visibleDatasetSubTabs() {
+            var list = Array.isArray(this.datasetsTabMapOptions) ? this.datasetsTabMapOptions : [];
+            var self = this;
+            return list.filter(function (item) {
+                return !self.isTabDisabled(item);
+            });
+        },
+        currentResampleModels() {
+            var models = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
+            var targetId = this.selectedFeatureSetId;
+            if (!targetId) {
+                return [];
+            }
+            return models.filter(function (model) {
+                return model && model.resampleID === targetId;
+            });
+        },
+        /** Precomputed min/max/step per table + column property (zero render-time cloning or $set) */
+        columnMinMaxMap() {
+            var resamples = this.jobDetailsData && Array.isArray(this.jobDetailsData.resamplesList) ? this.jobDetailsData.resamplesList : [];
+            var models = this.currentResampleModels;
+            var perfMetrics = this.jobDetailsData && Array.isArray(this.jobDetailsData.performance) ? this.jobDetailsData.performance : [];
+
+            var resamplesMap = Object.create(null);
+            var modelsMap = Object.create(null);
+
+            for (var i = 0; i < perfMetrics.length; i++) {
+                var metric = perfMetrics[i];
+                var propKey = "performance|" + metric;
+                resamplesMap[propKey] = computeNonMutatingMinMax(resamples, metric, true, 2);
+                modelsMap[propKey] = computeNonMutatingMinMax(models, metric, true, 2);
+            }
+
+            modelsMap.modelID = computeNonMutatingMinMax(models, "modelID", false, 0);
+            modelsMap.modelName = [0, 0, 0];
+            modelsMap.processing_time = computeNonMutatingMinMax(models, "processing_time", false, 0);
+
+            return {
+                resamplesTable: resamplesMap,
+                modelDetailsTable: modelsMap,
+            };
+        },
         selectedFeatureSetId: {
             get() {
                 return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
@@ -347,22 +506,41 @@ export default {
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
-        console.log("selectedFeatureSetId (resampleID): " + this.selectedFeatureSetId);
+        if (!Array.isArray(this.datasetsTabMapOptions) || this.datasetsTabMapOptions.length === 0) {
+            this.datasetsTabMapOptions = this.datasetsTabMapOptionsTemplate.map(function (item) {
+                return Object.assign({}, item);
+            });
+        }
+        if (this.jobDetailsData && Array.isArray(this.jobDetailsData.resamplesList) && this.jobDetailsData.resamplesList.length > 0) {
+            this.activeResamplesList = this.jobDetailsData.resamplesList.slice();
+            this.paginateResamples(1);
+        }
     },
     activated() {
         console.log("activated: " + this.$options.name);
     },
     methods: {
+        ensureTableFilterEntry(tableReference, columnProperty, minMax) {
+            if (!this.tableFilters[tableReference][columnProperty]) {
+                var bounds = Array.isArray(minMax) && minMax.length >= 2 ? [minMax[0], minMax[1]] : [0, 0];
+                this.$set(this.tableFilters[tableReference], columnProperty, {
+                    range: bounds,
+                    sortby: "",
+                    locked: true,
+                });
+            }
+            return this.tableFilters[tableReference][columnProperty];
+        },
         // Download and delete resample actions
         handleOperations(clickAction, rowInfo) {
             if (clickAction === "downloadResample") {
                 this.tableLoading.resamples = true;
                 ApiGenarateFileDownloadLink({ downloadType: "resample", recordID: rowInfo.resampleID })
                     .then((response) => {
-                        if (response.data.success === true && response.data.message.length > 0) {
+                        if (response && response.data && response.data.success === true && response.data.message.length > 0) {
                             this.$alert(downloadItemsTemplate(response.data.message), "Download links (partitions are preprocessed)", {
                                 dangerouslyUseHTMLString: true,
-                                callback: (action) => {},
+                                callback: () => {},
                             });
                         }
                         this.tableLoading.resamples = false;
@@ -373,12 +551,13 @@ export default {
                     });
             } else if (clickAction === "deleteResample") {
                 this.$confirm(
-                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.dialog.description"),
-                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.dialog.title"), {
-                            type: "warning",
-                        }
-                    )
-                    .then((_) => {
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.dialog.description"),
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.dialog.title"),
+                    {
+                        type: "warning",
+                    }
+                )
+                    .then(() => {
                         if (this.$config.isDemoServer) {
                             this.$message({
                                 type: "warning",
@@ -390,7 +569,7 @@ export default {
                         this.tableLoading.resamples = true;
                         ApiDeleteDatasetResampleTask({ resampleID: rowInfo.resampleID })
                             .then((response) => {
-                                if (response.data.success === true) {
+                                if (response && response.data && response.data.success === true) {
                                     this.$emit("refresh-queue");
                                     this.$message({
                                         type: "success",
@@ -404,7 +583,7 @@ export default {
                                 this.tableLoading.resamples = false;
                             });
                     })
-                    .catch((_) => {
+                    .catch(() => {
                         this.$message({
                             type: "info",
                             message: this.$t("globals.messages.canceled"),
@@ -412,15 +591,16 @@ export default {
                     });
             } else if (clickAction === "deleteModels") {
                 this.$confirm(
-                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.dialog.description"),
-                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.dialog.title"), {
-                            type: "warning",
-                        }
-                    )
-                    .then((_) => {
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.dialog.description"),
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.dialog.title"),
+                    {
+                        type: "warning",
+                    }
+                )
+                    .then(() => {
                         ApiDeleteDatasetResampleTask({ modelIDs: this.selectedModelsIDs })
                             .then((response) => {
-                                if (response.data.success === true) {
+                                if (response && response.data && response.data.success === true) {
                                     this.$emit("refresh-queue");
                                     this.$message({
                                         type: "success",
@@ -432,7 +612,7 @@ export default {
                                 console.log(error);
                             });
                     })
-                    .catch((_) => {
+                    .catch(() => {
                         this.$message({
                             type: "info",
                             message: this.$t("globals.messages.canceled"),
@@ -442,7 +622,7 @@ export default {
                 this.tableLoading.models = true;
                 ApiGenarateFileDownloadLink({ downloadType: "models", recordID: this.selectedModelsIDs })
                     .then((response) => {
-                        if (response.data.success === true && response.data.message.length > 0) {
+                        if (response && response.data && response.data.success === true && response.data.message.length > 0) {
                             this.$confirm(downloadItemsTemplate(response.data.message), "Download links", {
                                 dangerouslyUseHTMLString: true,
                                 distinguishCancelAndClose: true,
@@ -450,7 +630,7 @@ export default {
                                 cancelButtonText: "Export table",
                                 callback: (action) => {
                                     // Export table is clicked, make the export!
-                                    if (action == "cancel") {
+                                    if (action === "cancel") {
                                         this.exportTableToCSV("models");
                                     }
                                 },
@@ -471,30 +651,51 @@ export default {
         },
         // Filter and display classes on user typing!
         filterAvaliableClasses(userInput) {
-            if (userInput.length >= 2) {
-                this.queueClassesDisplay = this.jobDetailsData.queueDetails.selectedOptions.classes.filter((item) => {
-                    return item.original.toLowerCase().indexOf(userInput.toLowerCase()) > -1;
+            var classes =
+                this.jobDetailsData &&
+                this.jobDetailsData.queueDetails &&
+                this.jobDetailsData.queueDetails.selectedOptions &&
+                Array.isArray(this.jobDetailsData.queueDetails.selectedOptions.classes)
+                    ? this.jobDetailsData.queueDetails.selectedOptions.classes
+                    : [];
+            if (userInput && userInput.length >= 2) {
+                var lower = userInput.toLowerCase();
+                this.queueClassesDisplay = classes.filter(function (item) {
+                    return item && item.original && item.original.toLowerCase().indexOf(lower) > -1;
                 });
             } else {
                 this.queueClassesDisplay = [];
             }
         },
-        // Display random first five items (classes) on user click/focus
-        selectSuggestClasses(event) {
-            if (this.queueClassesDisplay.length === 0) {
-                let sliceEnd = 5;
-                if (this.jobDetailsData.queueDetails.selectedOptions.classes.length < 5) {
-                    sliceEnd = this.jobDetailsData.queueDetails.selectedOptions.classes.length;
-                }
-                this.queueClassesDisplay = this.jobDetailsData.queueDetails.selectedOptions.classes.slice(0, sliceEnd);
+        // Display first five items (classes) on user click/focus
+        selectSuggestClasses() {
+            var classes =
+                this.jobDetailsData &&
+                this.jobDetailsData.queueDetails &&
+                this.jobDetailsData.queueDetails.selectedOptions &&
+                Array.isArray(this.jobDetailsData.queueDetails.selectedOptions.classes)
+                    ? this.jobDetailsData.queueDetails.selectedOptions.classes
+                    : [];
+            if (this.queueClassesDisplay.length === 0 && classes.length > 0) {
+                this.queueClassesDisplay = classes.slice(0, Math.min(5, classes.length));
             }
         },
-        // When some class is selected lets make a Tab from it!
+        // When some class is selected create a dynamic distribution tab (never remove static core tabs!)
         selectChangeClasses(selected) {
-            console.log(selected);
+            if (!this.hasDynamicDistributionTabs) {
+                return;
+            }
+            var classes =
+                this.jobDetailsData &&
+                this.jobDetailsData.queueDetails &&
+                this.jobDetailsData.queueDetails.selectedOptions &&
+                Array.isArray(this.jobDetailsData.queueDetails.selectedOptions.classes)
+                    ? this.jobDetailsData.queueDetails.selectedOptions.classes
+                    : [];
 
-            // If there is no classes selected show only Variable Importance Tab
-            if (selected.length > 0) {
+            var currentTabs = Array.isArray(this.datasetsTabMapOptions) ? this.datasetsTabMapOptions.slice() : [];
+
+            if (Array.isArray(selected) && selected.length > 0) {
                 if (selected.length > 5) {
                     this.$message({
                         message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.max_classes"),
@@ -502,103 +703,86 @@ export default {
                     });
                     return;
                 }
-                // STEP 1
-                // Fetch details for specifically selected classes
-                const selectedClassesDetails = this.jobDetailsData.queueDetails.selectedOptions.classes.filter((item) => {
+                // STEP 1: Add newly selected dynamic class tabs
+                var selectedClassesDetails = classes.filter(function (item) {
                     return selected.indexOf(item.remapped) > -1;
                 });
 
-                for (let i = 0, lenI = selectedClassesDetails.length; i < lenI; i++) {
-                    let selectedClass = selectedClassesDetails[i];
-                    console.log("selectedClass: ", selectedClass);
-
-                    let checkIfClassInSelectedTabs = this.datasetsTabMapOptions.filter(function(e) {
+                for (var i = 0; i < selectedClassesDetails.length; i++) {
+                    var selectedClass = selectedClassesDetails[i];
+                    var exists = currentTabs.some(function (e) {
                         return e.key === selectedClass.remapped;
                     });
-
-                    // If selected class have total number of unique values 2 activate corresponding Tab
-                    if (checkIfClassInSelectedTabs.length === 0 && selectedClass.unique >= 2) {
-                        let tabTitle = "Boolean: " + selectedClass.original;
-                        let tabView = "booleanDistributionTab";
-                        let icon = "fa fa-area-chart";
-
-                        if (selectedClass.unique > 2) {
-                            tabTitle = "Other: " + selectedClass.original;
-                            tabView = "otherDistributionTab";
-                            icon = "fa fa-bar-chart";
-                        }
-                        const template = {
+                    if (!exists && selectedClass.unique >= 2) {
+                        var isMulti = selectedClass.unique > 2;
+                        var template = {
                             restriction: "selectedClasses",
-                            label: tabTitle,
-                            view: tabView,
-                            icon: icon,
+                            label: (isMulti ? "Other: " : "Boolean: ") + selectedClass.original,
+                            view: isMulti ? "otherDistributionTab" : "booleanDistributionTab",
+                            icon: isMulti ? "fa fa-bar-chart" : "fa fa-area-chart",
                             key: selectedClass.remapped,
+                            isDynamicClass: true,
                         };
-
-                        console.log("STEP 1 ====================");
-                        // Add this Tab template only if it doesn't exist in Tabs already
-                        console.log("adding: " + selectedClass.remapped);
-                        this.datasetsTabMapOptions.push(template);
+                        currentTabs.push(template);
                         this.activeDatasetSubTabName = template.key;
-                    } else {
-                        console.log("skipping: " + selectedClass.remapped);
                     }
                 }
-                console.log("STEP 2 ====================: " + this.datasetsTabMapOptions.length, this.datasetsTabMapOptions);
-                // STEP 2
-                // Remove classes from TABS that are not selected anymore
-                for (let k = 0, lenK = this.datasetsTabMapOptions.length; k < lenK; k++) {
-                    let tabClass = this.datasetsTabMapOptions[k];
-                    if (typeof tabClass === "undefined") {
-                        continue;
+
+                // STEP 2: Only clean up dynamic class tabs (isDynamicClass === true) so core tabs are NEVER deleted
+                var filteredTabs = currentTabs.filter(function (tabClass) {
+                    if (!tabClass) {
+                        return false;
                     }
-                    console.log("Looping " + k + ": ", tabClass);
-                    // If current tab is not in selected classes remove it!
-                    if (tabClass.key !== "varImp" && selected.indexOf(tabClass.key) === -1) {
-                        // Reset Active selected TAB to the initial varImp tab
-                        if (tabClass.key === this.activeDatasetSubTabName) {
-                            this.activeDatasetSubTabName = this.datasetsTabMapOptions[0].key;
-                        }
-                        this.datasetsTabMapOptions = this.datasetsTabMapOptions.filter(function(e) {
-                            return e.key !== tabClass.key;
-                        });
+                    if (tabClass.isDynamicClass === true && selected.indexOf(tabClass.key) === -1) {
+                        return false;
                     }
+                    return true;
+                });
+
+                this.datasetsTabMapOptions = filteredTabs;
+                var activeStillPresent = filteredTabs.some((t) => t.key === this.activeDatasetSubTabName);
+                if (!activeStillPresent && filteredTabs.length > 0) {
+                    this.activeDatasetSubTabName = filteredTabs[0].key;
                 }
             } else {
-                // Nothing is selected init default values
-                this.datasetsTabMapOptions = this.datasetsTabMapOptionsTemplate.map((item) => Object.assign({}, item));
-                this.activeDatasetSubTabName = this.datasetsTabMapOptions[0].key;
+                // Remove only dynamic class tabs while preserving built-in tabs
+                var baseTabs = currentTabs.filter(function (tabClass) {
+                    return tabClass && tabClass.isDynamicClass !== true;
+                });
+                this.datasetsTabMapOptions =
+                    baseTabs.length > 0
+                        ? baseTabs
+                        : this.datasetsTabMapOptionsTemplate.map(function (item) {
+                              return Object.assign({}, item);
+                          });
+                var stillValid = this.datasetsTabMapOptions.some((t) => t.key === this.activeDatasetSubTabName);
+                if (!stillValid && this.datasetsTabMapOptions.length > 0) {
+                    this.activeDatasetSubTabName = this.datasetsTabMapOptions[0].key;
+                }
             }
         },
         // Restore user selection of models for specific feature set!
         initSelectedModels() {
-            console.log("==> initPreSelectedModels: ", this.selectedModelsIDs.length);
-            if (this.selectedModelsIDs.length > 0 && this.selectedModels.length === 0) {
-                if (this.selectedFeatureSetId > 0) {
-                    console.log("Checking models")
-                    if (this.jobDetailsData.resampleModels.length > 0 && typeof this.jobDetailsData.resampleModels[this.selectedFeatureSetId] !== "undefined") {
-                        if (this.jobDetailsData.resampleModels[this.selectedFeatureSetId].length > 0) {
-                            this.selectedModels = this.activeModelsList.filter((model) => this.selectedModelsIDs.includes(model.modelID));
-                            this.selectedModels.forEach((row) => {
-                                this.$refs.modelDetailsTable.toggleRowSelection(row, true);
-                            });
-                        }
-                    }
+            if (this.selectedModelsIDs.length > 0 && this.selectedModels.length === 0 && this.selectedFeatureSetId > 0) {
+                if (this.activeModelsList.length > 0 && this.$refs.modelDetailsTable) {
+                    var selectedIdSet = this.selectedModelsIDs;
+                    this.selectedModels = this.activeModelsList.filter(function (model) {
+                        return selectedIdSet.indexOf(model.modelID) !== -1;
+                    });
+                    this.selectedModels.forEach((row) => {
+                        this.$refs.modelDetailsTable.toggleRowSelection(row, true);
+                    });
                 }
             }
         },
         /**
          * Check if Tab should be disabled based on restriction property in datasetsTabMapOptions
-         * Returns true is tab is disabled and false if tab is enabled
-         * @param  {[type]}  item [description]
-         * @return {Boolean}      [description]
+         * Returns true if tab is disabled and false if tab is enabled
          */
         isTabDisabled(item) {
             let check = false;
-            if (item.restriction !== undefined) {
+            if (item && item.restriction !== undefined) {
                 let restrictionVariable = false;
-                // Restriction can be an array
-                // Example: restriction: ["jobDetailsData", "resamplesList"]
                 if (Array.isArray(item.restriction)) {
                     let varCount = 0;
                     item.restriction.forEach((element) => {
@@ -620,20 +804,15 @@ export default {
                 }
 
                 if (restrictionVariable !== false) {
-                    // If restriction variable is Integer disable tab if variable value is 0
                     if (Number.isInteger(restrictionVariable)) {
                         if (restrictionVariable < 1) {
                             check = true;
                         }
-                        // If restriction variable is array
                     } else if (Array.isArray(restrictionVariable)) {
-                        let more_or_eq = 0;
-                        // If there is nothing in array disable tab
                         if (restrictionVariable.length < 1) {
                             check = true;
                             return check;
                         }
-                        // Check for restriction details
                         if (item.restriction_details !== undefined) {
                             if (restrictionVariable.length < item.restriction_details) {
                                 check = true;
@@ -647,106 +826,111 @@ export default {
             }
             return check;
         },
-        checkModelsSelectionChange(row, index) {
-            if (row.status > 0) {
-                return true;
-            } else {
-                return false;
-            }
+        checkModelsSelectionChange(row) {
+            return Boolean(row && row.status > 0);
         },
         // Selects models on user check-box click
         handleModelsSelectionChange(selection) {
+            var prevCount = this.selectedModels.length;
 
-            console.log("=============> handleModelsSelectionChange")
-            console.log(this.selectedModels)
-            console.log(this.selectedModelsIDs)
-
-            const isPerformanceValid = (performance) => {
-                // Check if any value is not undefined or 0
-                return Object.values(performance).some(value => value !== undefined && value !== 0);
+            var isPerformanceValid = function (performance) {
+                if (!performance || typeof performance !== "object") {
+                    return false;
+                }
+                return Object.keys(performance).some(function (key) {
+                    return isNumericMetricValid(performance[key]);
+                });
             };
 
-            const isValidModel = (model) => {
-                // Check if the model is visible and all performance metrics are defined
-                return model.status > 0 && (model.performance && isPerformanceValid(model.performance));
+            var isValidModel = function (model) {
+                return Boolean(model && model.status > 0 && model.performance && isPerformanceValid(model.performance));
             };
 
-            const invalidModelDeselection = (model) => {
-                // A model is considered invalid if its status is 0 or any performance metric is undefined
-                return model.status === 0 || !(model.performance && isPerformanceValid(model.performance));
-            };
-
-            console.log(selection);
-
-            // Filter valid selections based on visibility and performance validity
-            const filteredSelection = selection.filter(isValidModel);
+            var filteredSelection = [];
+            var invalidSelection = [];
+            for (var i = 0; i < selection.length; i++) {
+                if (isValidModel(selection[i])) {
+                    filteredSelection.push(selection[i]);
+                } else {
+                    invalidSelection.push(selection[i]);
+                }
+            }
 
             this.selectedModels = filteredSelection;
-            this.selectedModelsIDs = filteredSelection.map(model => model.modelID);
-
-            // Deselect invalid models
-            selection.filter(invalidModelDeselection).forEach(model => {
-                this.$refs.modelDetailsTable.toggleRowSelection(model, false);
+            this.selectedModelsIDs = filteredSelection.map(function (model) {
+                return model.modelID;
             });
 
-            console.log("=============")
-            console.log(this.selectedModels)
-            console.log(this.selectedModelsIDs)
+            // Deselect invalid models
+            if (invalidSelection.length > 0 && this.$refs.modelDetailsTable) {
+                invalidSelection.forEach((model) => {
+                    this.$refs.modelDetailsTable.toggleRowSelection(model, false);
+                });
+            }
 
-            // Update active tab based on the number of selected models
-            if (this.selectedModels.length === 0) {
-                // Activate the first enabled tab if no models are selected
-                const firstEnabledTab = this.datasetsTabMapOptions.find(tab => !this.isTabDisabled(tab));
-                if (firstEnabledTab) this.activeDatasetSubTabName = firstEnabledTab.key;
-            } else if (this.selectedModels.length === 1) {
-                // Activate the Variable Importance tab if one model is selected
+            // Keep user on current sub-tab if still valid; switch only if disabled or coming from 0 selected models
+            var activeTabObj = this.datasetsTabMapOptions.find((tab) => tab.key === this.activeDatasetSubTabName);
+            if (!activeTabObj || this.isTabDisabled(activeTabObj)) {
+                var firstEnabledTab = this.datasetsTabMapOptions.find((tab) => !this.isTabDisabled(tab));
+                if (firstEnabledTab) {
+                    this.activeDatasetSubTabName = firstEnabledTab.key;
+                }
+            } else if (prevCount === 0 && this.selectedModels.length >= 1 && this.activeDatasetSubTabName === "samrAnalysisTab") {
                 this.activeDatasetSubTabName = "varImp";
             }
         },
-
         paginateResamplesSizeChange(val) {
             this.paginateResamplesData.page_size = val;
-            this.paginateResamples(this.paginateResamplesData.currentPage);
+            this.paginateResamples(1);
         },
-        // Initialize Pagination of Features
+        // Initialize Pagination of Resamples
         paginateResamples(pageNumber) {
             if (this.selectedFeatureSetId <= 0 && this.$refs.resamplesTable) {
                 this.$refs.resamplesTable.clearSelection();
             }
             this.paginateResamplesData.currentPage = pageNumber;
             // because pages logically start with 1, but technically with 0
-            pageNumber = pageNumber - 1;
+            var zeroIdx = pageNumber - 1;
             this.paginateResamplesData.total_items = this.activeResamplesList.length;
 
-            this.displayResamples = this.activeResamplesList.slice(pageNumber * this.paginateResamplesData.page_size, (pageNumber + 1) * this.paginateResamplesData.page_size);
+            this.displayResamples = this.activeResamplesList.slice(
+                zeroIdx * this.paginateResamplesData.page_size,
+                (zeroIdx + 1) * this.paginateResamplesData.page_size
+            );
         },
         // Initialize Pagination of Models
         paginateModels(pageNumber) {
             this.paginateModelsData.currentPage = pageNumber;
             // because pages logically start with 1, but technically with 0
-            pageNumber = pageNumber - 1;
+            var zeroIdx = pageNumber - 1;
             this.paginateModelsData.total_items = this.activeModelsList.length;
 
-            this.displayModels = this.activeModelsList.slice(pageNumber * this.paginateModelsData.page_size, (pageNumber + 1) * this.paginateModelsData.page_size);
+            this.displayModels = this.activeModelsList.slice(
+                zeroIdx * this.paginateModelsData.page_size,
+                (zeroIdx + 1) * this.paginateModelsData.page_size
+            );
         },
         selectResample(selection, row, init = false) {
-            console.log(selection);
-            console.log(row);
-            // In-case "select all" check-box is pressed, row is than undefined
+            // In-case "select all" check-box is pressed, row is undefined
             if (typeof row === "undefined") {
-                console.log("selectResample: reseting feature set!");
                 this.selectedFeatureSetId = 0;
+                this.activeModelsList = [];
                 this.displayModels = [];
+                this.selectedModels = [];
                 this.selectedModelsIDs = [];
+                this.paginateModelsData.total_items = 0;
 
-                this.$refs.resamplesTable.setCurrentRow();
-                this.$refs.resamplesTable.clearSelection();
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.setCurrentRow();
+                    this.$refs.resamplesTable.clearSelection();
+                }
                 return;
             }
 
-            console.log("Feature set change: " + row.resampleID + " " + this.selectedFeatureSetId);
-
             if (row.modelsTotal === 0) {
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.toggleRowSelection(row, false);
+                }
                 this.$message({
                     message: this.$t("views.dashboard.admin.components.QueueTable.messages.missing_models"),
                     type: "warning",
@@ -755,6 +939,9 @@ export default {
             }
 
             if (row.dataSource === 2) {
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.toggleRowSelection(row, false);
+                }
                 this.$message({
                     message: "No models processed in this resample since it was used for Recursive Feature Elimination",
                     type: "warning",
@@ -762,34 +949,44 @@ export default {
                 return;
             }
 
-            // If someone select multiple rows keep only last one
+            // If someone selects multiple rows keep only last one
             if (selection.length > 1) {
-                this.$refs.resamplesTable.clearSelection();
-                row = selection.pop();
-                this.$refs.resamplesTable.toggleRowSelection(row, true);
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.clearSelection();
+                }
+                row = selection[selection.length - 1];
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.toggleRowSelection(row, true);
+                }
             } else if (selection.length === 1) {
-                row = selection.pop();
-                this.$refs.resamplesTable.toggleRowSelection(row, true);
+                row = selection[0];
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.toggleRowSelection(row, true);
+                }
             }
 
             if (row.resampleID !== this.selectedFeatureSetId || init === true) {
-                console.log("Filtering models for new resample!");
-
                 this.selectedFeatureSetId = row.resampleID;
+                this.$set(this.tableFilters, "modelDetailsTable", {});
+                this.$set(this.tableFiltersOrder, "modelDetailsTable", []);
+
                 if (init === false) {
-                    console.log("Resetting model ids")
+                    this.selectedModels = [];
                     this.selectedModelsIDs = [];
-                    this.$refs.modelDetailsTable.clearSelection();
+                    if (this.$refs.modelDetailsTable) {
+                        this.$refs.modelDetailsTable.clearSelection();
+                    }
                 }
 
                 // Select only models with that feature set ID
-                this.activeModelsList = this.jobDetailsData.modelsList.filter((model) => model.resampleID === this.selectedFeatureSetId);
+                this.activeModelsList = (this.jobDetailsData.modelsList || []).filter((model) => model.resampleID === this.selectedFeatureSetId);
 
-                this.$refs.resamplesTable.setCurrentRow(row);
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.setCurrentRow(row);
+                }
                 this.paginateModels(1);
 
                 this.$nextTick(() => {
-                    console.log("models:" + this.selectedModelsIDs.length)
                     this.initSelectedModels();
                     if (this.$refs.modelDetailsTable) {
                         this.$refs.modelDetailsTable.doLayout();
@@ -798,24 +995,27 @@ export default {
             } else {
                 // Nothing is selected
                 this.selectedFeatureSetId = 0;
+                this.activeModelsList = [];
                 this.displayModels = [];
+                this.selectedModels = [];
                 this.selectedModelsIDs = [];
-                this.$refs.resamplesTable.setCurrentRow();
+                this.paginateModelsData.total_items = 0;
+                if (this.$refs.resamplesTable) {
+                    this.$refs.resamplesTable.setCurrentRow();
+                }
             }
         },
-        resamplesTableRowClass({ row, rowIndex }) {
+        resamplesTableRowClass({ row }) {
             const perfValues = ["Accuracy"];
             let cssClass = "";
-            if (typeof row.performance === "undefined") {
+            if (!row || typeof row.performance === "undefined" || row.performance === null) {
                 return cssClass;
             }
 
-            perfValues.forEach(function(pref) {
-                if (typeof row.performance[pref] !== "undefined") {
-                    if (row.performance[pref] > 0.6) {
+            perfValues.forEach(function (pref) {
+                if (typeof row.performance[pref] !== "undefined" && row.performance[pref] !== null && row.performance[pref] !== "") {
+                    if (Number(row.performance[pref]) > 0.6) {
                         cssClass = "success-row";
-                    } else if (row.performance[pref] <= 0.5) {
-                        // cssClass = "warning-row";
                     }
                 }
             });
@@ -823,176 +1023,140 @@ export default {
             return cssClass;
         },
         /**
-         * Used to render header filters on 1st main datasets table
-         * @param  {[type]} h              [description]
-         * @param  {[type]} options.column [description]
-         * @param  {[type]} options.store  [description]
-         * @param  {[type]} tableReference [description]
-         * @return {[type]}                [description]
+         * Render header filter popovers using precomputed columnMinMaxMap (zero render-time cloning or $set)
          */
-        renderFilterHeader(h, { column, store }, tableReference) {
+        renderFilterHeader(h, { column }, tableReference) {
             let element = column.label;
-
-            let exportData = null;
-
-            if (tableReference === "resamplesTable") {
-                exportData = JSON.parse(JSON.stringify(this.jobDetailsData.resamplesList));
-            } else if (tableReference === "modelDetailsTable") {
-                exportData = JSON.parse(JSON.stringify(this.jobDetailsData.modelsList.filter((model) => model.resampleID === this.selectedFeatureSetId)));
-            }
-
-            let flattenData = exportData;
-            // If data is not jet loaded just return default element
-            if (typeof flattenData === "undefined" || flattenData.length < 1) {
+            var sourceRows = tableReference === "resamplesTable" ? this.jobDetailsData.resamplesList : this.currentResampleModels;
+            if (!Array.isArray(sourceRows) || sourceRows.length < 1) {
                 return element;
             }
 
             if (typeof column.property !== "undefined") {
-                let decimalPoint = 2;
+                var tableMinMax = this.columnMinMaxMap[tableReference] || {};
+                var minMax = tableMinMax[column.property] || [0, 0, 0];
+                var rangeDisabled = minMax[0] === minMax[1] || (minMax[0] === 0 && minMax[1] === 0 && minMax[2] === 0);
 
-                const prefValue = column.property.split("|");
-                let prefValueSearch = prefValue;
-
-                // Lets detect if its normal column or performance value!
-                if (prefValue.length === 2) {
-                    if (prefValue[0] === "performance") {
-                        prefValueSearch = prefValue[1];
-
-                        flattenData = exportData.map(function(item) {
-                            let itemFlat = item;
-                            if (typeof item.performance !== "undefined") {
-                                itemFlat = Object.assign(itemFlat, item.performance);
-                                delete itemFlat.performance;
-                            }
-                            return itemFlat;
-                        });
-                    }
-                } else {
-                    prefValueSearch = prefValue[0];
-                    decimalPoint = 0;
-                }
-                const minMax = findMinMax(flattenData, prefValueSearch, decimalPoint);
-                let rangeDisabled = false;
-                if (minMax[0] === 0 && minMax[1] === 0 && minMax[2] === 0) {
-                    rangeDisabled = true;
-                }
-
-                // Check if property filter is defined
-                if (typeof this.tableFilters[tableReference][column.property] === "undefined") {
-                    this.$set(this.tableFilters[tableReference], column.property, { range: [minMax[0], minMax[1]], sortby: "", locked: true });
-                }
+                // Read-only lookup during render (NEVER call $set inside render function)
+                var existing = this.tableFilters[tableReference][column.property];
+                var currentRange = existing && Array.isArray(existing.range) ? existing.range : [minMax[0], minMax[1]];
+                var currentSortby = existing ? existing.sortby : "";
+                var currentLocked = existing ? existing.locked : true;
 
                 element = h("span", { class: "custom-table-header-labels" }, [
                     h("span", { class: "custom-table-header-labels-text" }, [
                         h(
-                            "el-tooltip", {
+                            "el-tooltip",
+                            {
                                 props: { content: column.label, placement: "top" },
                             },
                             [h("span", { class: "custom-table-header-text-" + column.property }, column.label)]
                         ),
                     ]),
-                    h(
-                        "el-popover", { props: { placement: "top-start", title: column.label + " filters", trigger: "click" } },
-
-                        [
-                            h("div", {}, [
-                                h("el-slider", {
-                                    props: {
-                                        range: true,
-                                        "show-stops": true,
-                                        min: minMax[0],
-                                        max: minMax[1],
-                                        step: minMax[2],
-                                        disabled: rangeDisabled,
+                    h("el-popover", { props: { placement: "top-start", title: column.label + " filters", trigger: "click" } }, [
+                        h("div", {}, [
+                            h("el-slider", {
+                                props: {
+                                    value: currentRange,
+                                    range: true,
+                                    "show-stops": true,
+                                    min: minMax[0],
+                                    max: minMax[1],
+                                    step: minMax[2],
+                                    disabled: rangeDisabled,
+                                },
+                                style: "width: 90%;margin: 0 auto;",
+                                on: {
+                                    input: (value) => {
+                                        var entry = this.ensureTableFilterEntry(tableReference, column.property, minMax);
+                                        this.$set(entry, "range", Array.isArray(value) ? value.slice() : [minMax[0], minMax[1]]);
                                     },
-                                    style: "width: 90%;margin: 0 auto;",
+                                    change: (value) => {
+                                        var entry = this.ensureTableFilterEntry(tableReference, column.property, minMax);
+                                        var key = column.property + "|range";
+                                        var index = this.tableFiltersOrder[tableReference].indexOf(key);
+                                        if (index !== -1) {
+                                            this.tableFiltersOrder[tableReference].splice(index, 1);
+                                        }
+                                        this.$set(entry, "range", Array.isArray(value) ? value.slice() : [minMax[0], minMax[1]]);
+                                        if (value[0] !== minMax[0] || value[1] !== minMax[1]) {
+                                            this.tableFiltersOrder[tableReference].push(key);
+                                        }
+                                        this.tableFilter(tableReference);
+                                    },
+                                },
+                            }),
+                            h(
+                                "el-select",
+                                {
+                                    props: {
+                                        value: currentSortby,
+                                        placeholder: "Sort by",
+                                        size: "mini",
+                                        clearable: true,
+                                    },
+                                    style: "width: 100%;",
                                     on: {
-                                        /**
-                                         * Called on range change
-                                         * @param  {[type]} value 0.65,0.81_PredictAUC
-                                         * @return {[type]}       [description]
-                                         */
-                                        change: (value) => {
-                                            const index = this.tableFiltersOrder[tableReference].indexOf(column.property + "|" + "range");
+                                        input: (value) => {
+                                            var entry = this.ensureTableFilterEntry(tableReference, column.property, minMax);
+                                            var key = column.property + "|sortby";
+                                            var index = this.tableFiltersOrder[tableReference].indexOf(key);
                                             if (index !== -1) {
                                                 this.tableFiltersOrder[tableReference].splice(index, 1);
                                             }
-                                            this.$set(this.tableFilters[tableReference][column.property], "range", value);
-                                            this.tableFiltersOrder[tableReference].push(column.property + "|" + "range");
-
+                                            if (!value) {
+                                                this.$set(entry, "sortby", "");
+                                            } else {
+                                                this.$set(entry, "sortby", value);
+                                                this.tableFiltersOrder[tableReference].push(key);
+                                            }
                                             this.tableFilter(tableReference);
                                         },
                                     },
-                                }),
-                                h(
-                                    "el-select", {
+                                },
+                                [
+                                    h("el-option", {
                                         props: {
-                                            value: this.tableFilters[tableReference][column.property]["sortby"],
-                                            placeholder: "Sort by",
-                                            size: "mini",
-                                            clearable: true,
+                                            label: "Descending",
+                                            value: "descending",
                                         },
-                                        style: "width: 100%;",
-                                        on: {
-                                            input: (value) => {
-                                                const index = this.tableFiltersOrder[tableReference].indexOf(column.property + "|" + "sortby");
-                                                if (index !== -1) {
-                                                    this.tableFiltersOrder[tableReference].splice(index, 1);
-                                                }
-
-                                                if (value === null) {
-                                                    this.$set(this.tableFilters[tableReference][column.property], "sortby", "");
-                                                } else {
-                                                    this.$set(this.tableFilters[tableReference][column.property], "sortby", value);
-                                                    this.tableFiltersOrder[tableReference].push(column.property + "|" + "sortby");
-                                                }
-                                                this.tableFilter(tableReference);
-                                            },
+                                    }),
+                                    h("el-option", {
+                                        props: {
+                                            label: "Ascending",
+                                            value: "ascending",
+                                        },
+                                    }),
+                                ]
+                            ),
+                            h(
+                                "el-checkbox",
+                                {
+                                    props: {
+                                        value: currentLocked,
+                                        size: "mini",
+                                        border: true,
+                                    },
+                                    style: "float: right; clear: left; margin-top: 10px;",
+                                    on: {
+                                        change: (value) => {
+                                            var entry = this.ensureTableFilterEntry(tableReference, column.property, minMax);
+                                            var key = column.property + "|locked";
+                                            var index = this.tableFiltersOrder[tableReference].indexOf(key);
+                                            if (index !== -1) {
+                                                this.tableFiltersOrder[tableReference].splice(index, 1);
+                                            }
+                                            this.$set(entry, "locked", value);
+                                            this.tableFiltersOrder[tableReference].push(key);
+                                            this.tableFilter(tableReference);
                                         },
                                     },
-                                    [
-                                        h("el-option", {
-                                            props: {
-                                                label: "Descending",
-                                                value: "descending",
-                                            },
-                                        }),
-                                        h("el-option", {
-                                            props: {
-                                                label: "Ascending",
-                                                value: "ascending",
-                                            },
-                                        }),
-                                    ]
-                                ),
-                                h(
-                                    "el-checkbox", {
-                                        props: {
-                                            value: this.tableFilters[tableReference][column.property]["locked"],
-                                            size: "mini",
-                                            border: true,
-                                        },
-                                        style: "float: right; clear: left; margin-top: 10px;",
-                                        on: {
-                                            change: (value) => {
-                                                const index = this.tableFiltersOrder[tableReference].indexOf(column.property + "|" + "locked");
-                                                if (index !== -1) {
-                                                    this.tableFiltersOrder[tableReference].splice(index, 1);
-                                                }
-                                                this.$set(this.tableFilters[tableReference][column.property], "locked", value);
-                                                //if (value === true) {
-                                                this.tableFiltersOrder[tableReference].push(column.property + "|" + "locked");
-                                                //}
-                                                this.tableFilter(tableReference);
-                                            },
-                                        },
-                                    },
-                                    [h("i", { class: "el-icon-lock" }, "")]
-                                ),
-                            ]),
-                            h("i", { slot: "reference", class: "el-icon-s-operation", style: "margin-left: 5px;" }, ""),
-                        ]
-                    ),
+                                },
+                                [h("i", { class: "el-icon-lock" }, "")]
+                            ),
+                        ]),
+                        h("i", { slot: "reference", class: "el-icon-s-operation", style: "margin-left: 5px; cursor: pointer;" }, ""),
+                    ]),
                 ]);
 
                 element.fnScopeId = this.$options._scopeId;
@@ -1002,52 +1166,44 @@ export default {
             return element;
         },
         /**
-         * [tableFilter description]
-         * @return {[type]} [description]
+         * Non-mutating table filter & sort pipeline
          */
         tableFilter(tableReference) {
             let sort_stack = null;
-            console.log(this.tableFiltersOrder[tableReference]);
 
-            let sortData = null;
+            let sortData = [];
             if (tableReference === "resamplesTable") {
-                sortData = this.jobDetailsData.resamplesList;
+                sortData = Array.isArray(this.jobDetailsData.resamplesList) ? this.jobDetailsData.resamplesList.slice() : [];
             } else if (tableReference === "modelDetailsTable") {
-                sortData = this.jobDetailsData.modelsList.filter((model) => model.resampleID === this.selectedFeatureSetId);
+                sortData = this.currentResampleModels.slice();
             }
 
             let lockSorting = true;
-            this.tableFiltersOrder[tableReference].forEach((value, index) => {
+            this.tableFiltersOrder[tableReference].forEach((value) => {
                 const columnIds = value.split("|");
                 const actionType = columnIds.pop();
-                // Remove last array item since that only sorting identifier
+                // Remove last array item since that is only sorting identifier
                 const columnIdentifier = columnIds.join("|");
-                // console.log(index + " ========================");
-                // console.log(actionType);
-                // console.log(columnIdentifier);
-
-                const action = this.tableFilters[tableReference][columnIdentifier][actionType];
-                // console.log(action);
+                const filterObj = this.tableFilters[tableReference][columnIdentifier];
+                if (!filterObj) {
+                    return;
+                }
+                const action = filterObj[actionType];
 
                 let sortDirection = 1;
-                let minMax = null;
-                let sortType = "normal"; // subkey
-                if (columnIds.length === 2) {
-                    sortType = "subkey";
-                }
+                let sortType = columnIds.length === 2 ? "subkey" : "normal";
 
                 if (actionType === "sortby" && action === "descending") {
                     sortDirection = -1;
-                } else if (actionType === "range") {} else if (actionType === "locked" && lockSorting === true) {
+                } else if (actionType === "locked" && lockSorting === true) {
                     lockSorting = action;
                 }
                 // If filter is not locked reset any previously declared sorting stack
                 if (lockSorting === false) {
                     sort_stack = null;
                 }
-                console.log("Sorting lock: " + lockSorting);
 
-                if (actionType === "sortby") {
+                if (actionType === "sortby" && action) {
                     if (sortType === "normal") {
                         if (sort_stack === null) {
                             sort_stack = firstBy(columnIdentifier, { ignoreCase: false, direction: sortDirection });
@@ -1059,39 +1215,44 @@ export default {
                             sort_stack = firstBy(
                                 (v1, v2) => {
                                     return tableSorting(v1, v2, columnIds);
-                                }, { ignoreCase: false, direction: sortDirection }
+                                },
+                                { ignoreCase: false, direction: sortDirection }
                             );
                         } else {
                             sort_stack = sort_stack.thenBy(
                                 (v1, v2) => {
                                     return tableSorting(v1, v2, columnIds);
-                                }, { ignoreCase: false, direction: sortDirection }
+                                },
+                                { ignoreCase: false, direction: sortDirection }
                             );
                         }
                     }
-                } else if (actionType === "range") {
-                    console.log("removing items from data: " + sortType + " " + action[0] + "-" + action[1]);
-                    // remove rows from array
+                } else if (actionType === "range" && Array.isArray(action) && action.length === 2) {
+                    // Never mutate rows or turn missing cells into 0
                     if (sortType === "normal") {
-                        sortData = sortData.filter((item) => item[columnIdentifier] >= action[0] && item[columnIdentifier] <= action[1]);
-                    } else if (sortType === "subkey") {
-                        sortData = sortData.filter(function(item) {
-                            if (typeof item[columnIds[0]] === "undefined") {
-                                item[columnIds[0]] = {};
-                                item[columnIds[0]][columnIds[1]] = 0;
-                            } else if (typeof item[columnIds[0]][columnIds[1]] === "undefined") {
-                                item[columnIds[0]][columnIds[1]] = 0;
+                        sortData = sortData.filter((item) => {
+                            var raw = item ? item[columnIdentifier] : undefined;
+                            if (raw === undefined || raw === null || raw === "") {
+                                return false;
                             }
-
-                            return item[columnIds[0]][columnIds[1]] >= action[0] && item[columnIds[0]][columnIds[1]] <= action[1];
+                            var num = parseFloat(raw);
+                            return !isNaN(num) && isFinite(num) && num >= action[0] && num <= action[1];
+                        });
+                    } else if (sortType === "subkey") {
+                        sortData = sortData.filter(function (item) {
+                            var sub = item && item[columnIds[0]] && typeof item[columnIds[0]] === "object" ? item[columnIds[0]] : null;
+                            var raw = sub ? sub[columnIds[1]] : undefined;
+                            if (raw === undefined || raw === null || raw === "") {
+                                return false;
+                            }
+                            var num = parseFloat(raw);
+                            return !isNaN(num) && isFinite(num) && num >= action[0] && num <= action[1];
                         });
                     }
                 }
             });
             if (sort_stack !== null) {
-                console.log("Sorting data:");
-                console.log(sort_stack);
-                sortData = sortData.sort(sort_stack);
+                sortData = sortData.slice().sort(sort_stack);
             }
             if (tableReference === "resamplesTable") {
                 this.activeResamplesList = sortData;
@@ -1108,28 +1269,29 @@ export default {
             }
         },
         /**
-         * [clearTableFilter description]
-         * @param  {[type]} tableReference [description]
-         * @return {[type]}                [description]
+         * Reset all active filters and restore slider ranges to [min, max] (not [0, 0])
          */
         clearTableFilter(tableReference) {
-            let sortData = null;
+            let sortData = [];
             if (tableReference === "resamplesTable") {
-                sortData = this.jobDetailsData.resamplesList;
+                sortData = Array.isArray(this.jobDetailsData.resamplesList) ? this.jobDetailsData.resamplesList.slice() : [];
             } else if (tableReference === "modelDetailsTable") {
-                sortData = this.jobDetailsData.modelsList.filter((model) => model.resampleID === this.selectedFeatureSetId);
+                sortData = this.currentResampleModels.slice();
             }
 
-            this.tableFiltersOrder[tableReference].forEach((value, index) => {
-                const columnIds = value.split("|");
-                const actionType = columnIds.pop();
-                // Remove last array item since that only sorting identifier
-                const columnIdentifier = columnIds.join("|");
+            var tableMinMax = this.columnMinMaxMap[tableReference] || {};
+            var existingKeys = Object.keys(this.tableFilters[tableReference] || {});
+            for (var i = 0; i < existingKeys.length; i++) {
+                var colKey = existingKeys[i];
+                var bounds = tableMinMax[colKey] || [0, 0, 0];
+                this.$set(this.tableFilters[tableReference], colKey, {
+                    range: [bounds[0], bounds[1]],
+                    sortby: "",
+                    locked: true,
+                });
+            }
 
-                this.$set(this.tableFilters[tableReference], columnIdentifier, { range: [0, 0], sortby: "", locked: true });
-            });
-
-            this.tableFiltersOrder[tableReference] = [];
+            this.$set(this.tableFiltersOrder, tableReference, []);
 
             if (tableReference === "resamplesTable") {
                 this.activeResamplesList = sortData;
@@ -1146,9 +1308,8 @@ export default {
             }
         },
         /**
-         * [exportTableToCSV description]
-         * @param  {[type]} tableType models or resamples
-         * @return {[type]}           [description]
+         * Export table to Excel via lazy dynamic import of Export2Excel
+         * @param  {string} tableType models or resamples
          */
         exportTableToCSV(tableType) {
             this.tableLoading[tableType] = true;
@@ -1157,48 +1318,56 @@ export default {
             let exportData = [];
 
             if (tableType === "models") {
-                exportData = JSON.parse(JSON.stringify(this.jobDetailsData.modelsList.filter((model) => model.resampleID === this.selectedFeatureSetId)));
+                exportData = JSON.parse(JSON.stringify(this.currentResampleModels));
                 downloadFilename = tableType + "_resampleID_" + this.selectedFeatureSetId;
             } else if (tableType === "resamples") {
-                exportData = JSON.parse(JSON.stringify(this.jobDetailsData.resamplesList));
+                exportData = JSON.parse(JSON.stringify(this.jobDetailsData.resamplesList || []));
                 downloadFilename = tableType + "_" + this.jobDetailsData.queueDetails.id;
             }
 
-            if (exportData.length > 0) {
-                console.log(exportData);
-
-                // Map performance and packageDetails variables to root column node
-                const flattenData = exportData.map(function(item) {
-                    let itemFlat = item;
-                    if (typeof item.performance !== "undefined") {
-                        itemFlat = Object.assign(itemFlat, item.performance);
-                        delete itemFlat.performance;
-                    }
-
-                    if (typeof item.packageDetails !== "undefined") {
-                        itemFlat = Object.assign(itemFlat, item.packageDetails);
-                        delete itemFlat.packageDetails;
-                    }
-
-                    return itemFlat;
-                });
-                let filterVal = Object.keys(flattenData[0]);
-                let tHeader = filterVal;
-                const formattedData = this.formatJson(filterVal, flattenData);
-
-                excel.export_json_to_excel(tHeader, formattedData, downloadFilename);
+            if (exportData.length === 0) {
+                this.tableLoading[tableType] = false;
+                return;
             }
 
-            this.tableLoading[tableType] = false;
+            // Map performance and packageDetails variables to root column node
+            const flattenData = exportData.map(function (item) {
+                let itemFlat = item;
+                if (typeof item.performance !== "undefined" && item.performance !== null) {
+                    itemFlat = Object.assign(itemFlat, item.performance);
+                    delete itemFlat.performance;
+                }
+                if (typeof item.packageDetails !== "undefined" && item.packageDetails !== null) {
+                    itemFlat = Object.assign(itemFlat, item.packageDetails);
+                    delete itemFlat.packageDetails;
+                }
+                return itemFlat;
+            });
+            const filterVal = Object.keys(flattenData[0]);
+            const tHeader = filterVal;
+            const formattedData = this.formatJson(filterVal, flattenData);
+
+            import("@/vendor/Export2Excel")
+                .then((excel) => {
+                    excel.export_json_to_excel(tHeader, formattedData, downloadFilename);
+                    this.tableLoading[tableType] = false;
+                })
+                .catch((error) => {
+                    console.error("Failed to export Excel:", error);
+                    this.$message({
+                        type: "error",
+                        message: "Unable to export table.",
+                    });
+                    this.tableLoading[tableType] = false;
+                });
         },
         formatJson(filterVal, jsonData) {
             return jsonData.map((v) =>
                 filterVal.map((j) => {
                     if (j === "submitted") {
                         return parseTime(v[j]);
-                    } else {
-                        return v[j];
                     }
+                    return v[j];
                 })
             );
         },
@@ -1217,18 +1386,20 @@ export default {
                 }
             });
         },
-        "jobDetailsData.queueDetails": function(newVal, oldVal) {
-            console.log("Updating queueClassesDisplay");
-            // And new selected queue classes
-            if (typeof newVal.selectedOptions !== "undefined") {
-                this.queueClassesDisplay = newVal.selectedOptions.classes;
-                // Paginate Resample
-                this.paginateResamples(1);
+        "jobDetailsData.queueDetails": function (newVal) {
+            if (newVal && typeof newVal.selectedOptions !== "undefined") {
+                this.queueClassesDisplay = Array.isArray(newVal.selectedOptions.classes) ? newVal.selectedOptions.classes : [];
+                this.$set(this.tableFilters, "resamplesTable", {});
+                this.$set(this.tableFiltersOrder, "resamplesTable", []);
 
                 this.$nextTick(() => {
-                    this.datasetsTabMapOptions = this.datasetsTabMapOptionsTemplate.map((item) => Object.assign({}, item));
-                    if (this.selectedModelsIDs.length === 0) {
+                    this.datasetsTabMapOptions = this.datasetsTabMapOptionsTemplate.map(function (item) {
+                        return Object.assign({}, item);
+                    });
+                    if (this.selectedModelsIDs.length === 0 && this.selectedFeatureSetId <= 0) {
+                        this.activeModelsList = [];
                         this.displayModels = [];
+                        this.selectedModels = [];
                         if (this.$refs.resamplesTable) {
                             this.$refs.resamplesTable.setCurrentRow();
                             this.$refs.resamplesTable.clearSelection();
@@ -1237,8 +1408,9 @@ export default {
                 });
             }
         },
-        "jobDetailsData.resamplesList": function(newVal, oldVal) {
-            this.activeResamplesList = newVal;
+        "jobDetailsData.resamplesList": function (newVal) {
+            var list = Array.isArray(newVal) ? newVal.slice() : [];
+            this.activeResamplesList = list;
 
             this.paginateResamples(1);
             if (this.$refs.resamplesTable) {
@@ -1249,16 +1421,13 @@ export default {
             }
 
             this.$nextTick(() => {
-                // If no resamples are selected but we have selectedFeatureSetId preselect one
+                // If we have selectedFeatureSetId preselect its matching row
                 if (this.selectedFeatureSetId > 0) {
-                    const selectedRow = this.jobDetailsData.resamplesList.filter((item) => item.resampleID === this.selectedFeatureSetId);
+                    const selectedRow = list.filter((item) => item.resampleID === this.selectedFeatureSetId);
                     if (selectedRow.length === 1) {
-                        console.log(selectedRow[0]);
-
                         this.$nextTick(() => {
-                            console.log("Preselecting resample");
                             if (this.$refs.resamplesTable) {
-                                this.$refs.resamplesTable.toggleRowSelection(selectedRow[0]);
+                                this.$refs.resamplesTable.toggleRowSelection(selectedRow[0], true);
                             }
                             this.selectResample([], selectedRow[0], true);
                         });
@@ -1268,7 +1437,6 @@ export default {
         },
     },
 };
-
 </script>
 <style rel="stylesheet/scss" lang="scss">
 .datasetsTab-container {
@@ -1301,6 +1469,7 @@ export default {
         flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;
+        gap: 8px;
         max-width: 100%;
 
         .classes-select {

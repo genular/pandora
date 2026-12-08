@@ -22,13 +22,20 @@ function hasOutAppPermission(whiteListURLs, currentURL) {
     return whiteListURLs.some((url) => currentURL.startsWith(url));
 }
 
-const whiteList = ["/authenticate/?action=login", "/authenticate/?action=register", "/authenticate/?action=reset"];
+const whiteList = ["/authenticate/?action=login", "/authenticate/?action=register", "/authenticate/?action=reset", "/404", "/401"];
 
 router.beforeEach((to, from, next) => {
     NProgress.start();
 
+    // Always allow static error pages without triggering auth/role redirect loops
+    if (to.path === "/404" || to.path === "/401") {
+        next();
+        return;
+    }
+
     const isConfigured = estore.get("main-is_configured");
     const userAuthToken = estore.get("user-auth_token");
+    const hasAuthToken = typeof userAuthToken !== "undefined" && userAuthToken !== null && userAuthToken !== "";
 
     // 1st check if Settings are configured if not always redirect to login page where they will be configured
     if (typeof isConfigured === "undefined" || isConfigured === false) {
@@ -40,17 +47,20 @@ router.beforeEach((to, from, next) => {
     }
 
     // 2nd check if user is logged in
-    if (typeof userAuthToken !== "undefined") {
+    if (hasAuthToken) {
         if (store.getters.user_role === 0) {
             store
                 .dispatch("getUserDetails")
                 .then((response) => {
                     if (response !== false) {
                         // Not used all routes are already defined in Router
-                        store.dispatch("generateUserSpecificRoutes", response.account_type).then((response) => {
+                        store.dispatch("generateUserSpecificRoutes", response.account_type).then(() => {
                             console.log("Adding user / application routes");
                             next({ ...to, replace: true });
                         });
+                    } else {
+                        next({ path: "/authenticate/?action=login", replace: true });
+                        NProgress.done();
                     }
                 })
                 .catch((error) => {
@@ -59,19 +69,22 @@ router.beforeEach((to, from, next) => {
 
                     store
                         .dispatch("userLogout")
-                        .then((response) => {
+                        .then(() => {
                             Message.error("Verification failed, please authenticate again");
                             next({ path: "/authenticate/?action=login" });
                         })
-                        .catch((error) => {
+                        .catch((logoutError) => {
                             console.log("Auth error: store.getters.user_role 2:");
-                            console.log(error);
+                            console.log(logoutError);
+                            next({ path: "/authenticate/?action=login" });
+                            NProgress.done();
                         });
                 });
         } else {
             // 3rd check some app specific restrictions
-            if (hasInAppPermission(store.getters.user_role, to.meta.roles) === true) {
-                next(); //
+            const requiredRoles = to.meta ? to.meta.roles : undefined;
+            if (hasInAppPermission(store.getters.user_role, requiredRoles) === true) {
+                next();
             } else {
                 next({
                     path: "/401",

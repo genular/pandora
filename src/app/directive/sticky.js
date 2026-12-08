@@ -1,5 +1,4 @@
 const vueSticky = {};
-let listenAction;
 vueSticky.install = Vue => {
     Vue.directive("sticky", {
         inserted(el, binding) {
@@ -73,15 +72,24 @@ vueSticky.install = Vue => {
                     }
                 }
             };
-            listenAction = () => {
+            const handler = () => {
                 check();
             };
+            el._stickyHandler = handler;
+            el._stickyPlaceholder = placeholder;
 
-            window.addEventListener("scroll", listenAction);
+            window.addEventListener("scroll", handler, { passive: true });
         },
 
-        unbind() {
-            window.removeEventListener("scroll", listenAction);
+        unbind(el) {
+            if (el._stickyHandler) {
+                window.removeEventListener("scroll", el._stickyHandler);
+                delete el._stickyHandler;
+            }
+            if (el._stickyPlaceholder && el._stickyPlaceholder.parentNode) {
+                el._stickyPlaceholder.parentNode.removeChild(el._stickyPlaceholder);
+                delete el._stickyPlaceholder;
+            }
         }
     });
 };

@@ -1,16 +1,41 @@
 <template>
     <div class="pandora-start-button">
         <el-row type="flex" align="middle" class="is-responsive-wrap">
-            <el-col :xs="{ span: 24, offset: 0 }" :sm="{ span: 24, offset: 0 }" :md="{ span: 11, offset: 13 }">
-                <el-row type="flex" align="middle">
-                    <el-col :span="24">
-                        <el-button class="validate-analysis" size="large" type="primary" round icon="el-icon-caret-right" :disabled="isValidateDisabled == true" @click="validateJob">
-                            Validate data
+            <el-col :xs="{ span: 24, offset: 0 }" :sm="{ span: 24, offset: 0 }" :md="{ span: 14, offset: 10 }">
+                <div class="validate-bar">
+                    <div v-if="isValidating" class="validate-status-strip" role="status" aria-live="polite">
+                        <i class="el-icon-loading status-spinner"></i>
+                        <span class="status-text">
+                            {{ $te("views.apps.supervised_learning.analysis.components.StartButton.other.validating") ? $t("views.apps.supervised_learning.analysis.components.StartButton.other.validating") : "Validating dataset..." }}
+                        </span>
+                        <span class="status-elapsed">{{ formattedElapsed }}</span>
+                        <el-button
+                            size="mini"
+                            type="danger"
+                            plain
+                            round
+                            icon="el-icon-close"
+                            @click="cancelValidation"
+                        >
+                            {{ $te("globals.buttons.cancel") ? $t("globals.buttons.cancel") : "Cancel" }}
                         </el-button>
-                    </el-col>
-                </el-row>
+                    </div>
+                    <el-button
+                        class="validate-analysis"
+                        size="medium"
+                        type="primary"
+                        round
+                        icon="el-icon-caret-right"
+                        :loading="isValidating"
+                        :disabled="isValidateDisabled === true || isValidating"
+                        @click="validateJob"
+                    >
+                        Validate data
+                    </el-button>
+                </div>
             </el-col>
         </el-row>
+
         <!-- Confirm submission Alert Dialog -->
         <el-dialog
             :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.title')"
@@ -27,7 +52,7 @@
                         </div>
                         <div class="sparsity-info">
                             {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.title") }}
-                            <span style="font-weight: bold" v-if="!isNaN(datasetQueueSparsity)">{{ Math.round(datasetQueueSparsity * 100) }}%</span>
+                            <span style="font-weight: bold" v-if="datasetQueueSparsity !== false && !isNaN(datasetQueueSparsity)">{{ Math.round(datasetQueueSparsity * 100) }}%</span>
                             <span style="font-weight: bold" v-else>Not calculated</span>
                         </div>
                     </el-tooltip>
@@ -36,7 +61,7 @@
                     <el-tab-pane
                         v-for="(item, index) in datasetResamples"
                         :label="item.outcome.original + ' (' + datasetResamples[index]['data'].length + ')'"
-                        :key="index"
+                        :key="item.outcome.remapped || index"
                         :name="String(index)"
                     >
                         <el-table
@@ -53,7 +78,7 @@
                                 }
                             "
                         >
-                            <el-table-column type="selection" width="44"></el-table-column>
+                            <el-table-column type="selection" width="44" :selectable="isResampleRowSelectable"></el-table-column>
                             <el-table-column
                                 property="totalFeatures"
                                 :label="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.features')"
@@ -80,6 +105,7 @@
                                     <el-button
                                         type="primary"
                                         size="small"
+                                        :loading="downloadingResampleId === scope.row.id"
                                         @click.native.prevent="downloadResampleDataset(scope.$index, index)"
                                         icon="el-icon-download"
                                         circle
@@ -88,7 +114,7 @@
                                         placement="top-start"
                                         v-if="!scope.row.isValid"
                                         :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.title')"
-                                        width="200"
+                                        width="220"
                                         style="margin-left: 5px"
                                         :trigger="isCompact ? 'click' : 'hover'"
                                     >
@@ -110,15 +136,98 @@
                 </p>
             </div>
             <span slot="footer" class="dialog-footer">
-                <el-button type="info" size="medium" round icon="el-icon-caret-right" @click="handleSubmissionCancle(false)">
+                <el-button
+                    type="info"
+                    size="medium"
+                    round
+                    icon="el-icon-close"
+                    :loading="isCancellingTask"
+                    :disabled="isSubmittingTask"
+                    @click="handleSubmissionCancle(false)"
+                >
                     {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.buttons.cancel") }}
                 </el-button>
-                <el-button class="submit-analysis" size="medium" type="primary" round icon="el-icon-caret-right" :disabled="!processTaskVisible" @click="processTask">
+                <el-button
+                    class="submit-analysis"
+                    size="medium"
+                    type="primary"
+                    round
+                    icon="el-icon-caret-right"
+                    :loading="isSubmittingTask"
+                    :disabled="!processTaskVisible || isCancellingTask"
+                    @click="onClickProcessTask"
+                >
                     {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.buttons.process") }}
                 </el-button>
             </span>
         </el-dialog>
-        <!-- ERROR Alert Dialog -->
+
+        <!-- Safe Vue-rendered Validation Issues / Invalid Columns Recovery Dialog -->
+        <el-dialog
+            :title="$te('views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.title') ? $t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.title') : 'Dataset validation issue'"
+            :visible.sync="validationIssueDialogVisible"
+            width="560px"
+            :close-on-click-modal="false"
+        >
+            <div class="validation-issues-body">
+                <el-alert
+                    v-for="(issue, idx) in validationIssueMessages"
+                    :key="'issue_' + idx"
+                    :title="issue.title"
+                    :description="issue.description"
+                    :type="issue.type || 'warning'"
+                    :closable="false"
+                    show-icon
+                    class="issue-alert"
+                ></el-alert>
+
+                <div v-if="invalidColumnsList.length > 0" class="invalid-columns-section">
+                    <div class="invalid-columns-heading">
+                        {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.columns_heading") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.columns_heading") : "Affected columns" }}
+                        ({{ invalidColumnsList.length }}):
+                    </div>
+                    <div class="invalid-columns-chips">
+                        <el-tag
+                            v-for="(col, colIdx) in invalidColumnsList"
+                            :key="'col_' + colIdx + '_' + col"
+                            size="small"
+                            type="danger"
+                            effect="plain"
+                            :disable-transitions="true"
+                        >{{ col }}</el-tag>
+                    </div>
+                    <p class="invalid-columns-hint">
+                        {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.recovery_hint") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.recovery_hint") : "These columns contain missing or non-numeric values. You can impute missing numeric values with medianImpute or exclude these columns and re-validate immediately." }}
+                    </p>
+                </div>
+            </div>
+            <span slot="footer" class="dialog-footer validation-issue-footer">
+                <el-button size="small" @click="validationIssueDialogVisible = false">Close</el-button>
+                <el-button
+                    v-if="invalidColumnsList.length > 0"
+                    size="small"
+                    type="warning"
+                    plain
+                    icon="el-icon-remove-outline"
+                    :loading="isApplyingRecovery"
+                    @click="excludeInvalidColumnsAndRevalidate"
+                >
+                    {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.exclude_and_revalidate") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.exclude_and_revalidate") : "Exclude these columns & Re-validate" }}
+                </el-button>
+                <el-button
+                    v-if="invalidColumnsList.length > 0"
+                    size="small"
+                    type="primary"
+                    icon="el-icon-magic-stick"
+                    :loading="isApplyingRecovery"
+                    @click="addMedianImputeAndRevalidate"
+                >
+                    {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.impute_and_revalidate") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.impute_and_revalidate") : "Add medianImpute & Re-validate" }}
+                </el-button>
+            </span>
+        </el-dialog>
+
+        <!-- ERROR Alert Dialog (missing required form inputs) -->
         <el-dialog
             :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors.title')"
             :visible="messageWarnings.length > 0"
@@ -127,45 +236,96 @@
             center
             @close="messageWarnings = []"
         >
-            <el-alert v-for="(item, index) in messageWarnings" :title="item" :key="index" type="info" :closable="false" show-icon></el-alert>
+            <el-alert v-for="(item, index) in messageWarnings" :title="item" :key="index" type="info" :closable="false" show-icon class="issue-alert"></el-alert>
             <span slot="footer" class="dialog-footer">
                 <el-button type="primary" size="medium" @click="messageWarnings = []">{{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors.confirm") }}</el-button>
             </span>
         </el-dialog>
-        <div class="progress-circle" v-if="progressBar.percentage > 0 || progressBar.status != ''">
-            <el-progress type="circle" :percentage="progressBar.percentage" :width="256" :stroke-width="8" :status="progressBar.status"></el-progress>
-        </div>
     </div>
 </template>
 <script>
-import { sortAlphaNum } from "@/utils/helpers";
+import axios from "axios";
+import { sortAlphaNum, findObjectIndexByKey, removeDuplicateObjectsByKey } from "@/utils/helpers";
 import {
     getSimonPreAnalysisDetails as ApiGetSimonPreAnalysisDetails,
     cancelDatasetQueueTask as ApiCancelDatasetQueueTask,
     genarateFileDownloadLink as ApiGenarateFileDownloadLink,
+    getSimonHeaderSuggest as ApiGetSimonHeaderSuggest,
 } from "@/api/backend";
 
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
-import { findObjectIndexByKey } from "@/utils/helpers";
 import { downloadItemsTemplate } from "@/utils/templates";
+
+function sortFeatureObjects(a, b) {
+    var nameA = a && typeof a === "object" ? String(a.original || a.remapped || "") : String(a || "");
+    var nameB = b && typeof b === "object" ? String(b.original || b.remapped || "") : String(b || "");
+    return sortAlphaNum(nameA, nameB);
+}
+
+function extractColumnNames(rawData) {
+    var out = [];
+    if (rawData === null || typeof rawData === "undefined" || rawData === "") {
+        return out;
+    }
+    if (Array.isArray(rawData)) {
+        for (var i = 0; i < rawData.length; i++) {
+            var entry = rawData[i];
+            if (typeof entry === "string" && entry.trim()) {
+                out.push(entry.trim());
+            } else if (entry && typeof entry === "object") {
+                var label = entry.original || entry.remapped || entry.name || entry.column || "";
+                if (String(label).trim()) {
+                    out.push(String(label).trim());
+                }
+            }
+        }
+        return out;
+    }
+    if (typeof rawData === "object") {
+        var singleLabel = rawData.original || rawData.remapped || rawData.name || rawData.column || "";
+        if (String(singleLabel).trim()) {
+            out.push(String(singleLabel).trim());
+        }
+        return out;
+    }
+    var str = String(rawData).trim();
+    if (!str) {
+        return out;
+    }
+    if (str.indexOf(",") !== -1) {
+        var parts = str.split(",");
+        for (var p = 0; p < parts.length; p++) {
+            if (parts[p].trim()) {
+                out.push(parts[p].trim());
+            }
+        }
+    } else {
+        out.push(str);
+    }
+    return out;
+}
 
 export default {
     name: "StartButton",
     mixins: [responsiveMixin],
     data() {
         return {
-            progressBar: {
-                percentage: 0,
-                status: "",
-            },
-            loadingInstance: null,
-            loadingText: this.$t("globals.page_loading_slow"),
+            isValidating: false,
+            isSubmittingTask: false,
+            isCancellingTask: false,
+            isApplyingRecovery: false,
+            downloadingResampleId: null,
+            elapsedSec: 0,
 
             submissionVisible: false,
             processTaskVisible: false,
             isValidateDisabled: false,
             messageWarnings: [],
+
+            validationIssueDialogVisible: false,
+            validationIssueMessages: [],
+            invalidColumnsList: [],
 
             datasetResamples: [],
             datasetQueueID: 0,
@@ -188,8 +348,35 @@ export default {
             },
         };
     },
-    mounted() {},
+    created() {
+        this._validateCancelSource = null;
+        this._elapsedTimer = null;
+        this._validateSeq = 0;
+    },
+    beforeDestroy() {
+        this.stopElapsedTimer();
+        if (this._validateCancelSource) {
+            this._validateCancelSource.cancel("Component destroyed");
+            this._validateCancelSource = null;
+        }
+    },
     computed: {
+        formattedElapsed() {
+            var mins = Math.floor(this.elapsedSec / 60);
+            var secs = this.elapsedSec % 60;
+            return mins + ":" + (secs < 10 ? "0" + secs : String(secs));
+        },
+        avaliableFeatures() {
+            return this.$store.getters.pandoraAnalysisAvaliableFeatures || [];
+        },
+        filterFeatures: {
+            get() {
+                return this.$store.getters.pandoraAnalysisFilterFeatures;
+            },
+            set(value) {
+                this.$store.dispatch("setSimonAnalysisFilterFeatures", value);
+            },
+        },
         /** Current Selected Features */
         selectedFeatures: {
             get() {
@@ -258,7 +445,7 @@ export default {
                 this.$store.dispatch("setSimonAnalysisSelectedPartitionSplit", value);
             },
         },
-        /** Time limit in seconds before we terminate model building */
+        /** Time limit in minutes before we terminate model building */
         modelProcessingTimeLimit: {
             get() {
                 return this.$store.getters.pandoraAnalysisModelProcessingTimeLimit;
@@ -285,55 +472,58 @@ export default {
         },
     },
     methods: {
+        isResampleRowSelectable(row) {
+            return Boolean(row && row.isValid);
+        },
+        startElapsedTimer() {
+            this.stopElapsedTimer();
+            this.elapsedSec = 0;
+            var self = this;
+            this._elapsedTimer = setInterval(function () {
+                if (!document.hidden) {
+                    self.elapsedSec += 1;
+                }
+            }, 1000);
+        },
+        stopElapsedTimer() {
+            if (this._elapsedTimer !== null) {
+                clearInterval(this._elapsedTimer);
+                this._elapsedTimer = null;
+            }
+        },
+        cancelValidation() {
+            if (this._validateCancelSource) {
+                this._validateCancelSource.cancel("Validation cancelled by user");
+                this._validateCancelSource = null;
+            }
+            this._validateSeq += 1;
+            this.isValidating = false;
+            this.stopElapsedTimer();
+            this.$message({
+                type: "info",
+                message: "Validation request cancelled.",
+            });
+        },
         downloadResampleDataset(rowIndex, resampleIndex) {
-            this.startLoading();
             const item = this.datasetResamples[resampleIndex]["data"][rowIndex];
+            if (!item) {
+                return;
+            }
+            this.downloadingResampleId = item.id;
 
             ApiGenarateFileDownloadLink({ downloadType: "resample", recordID: item.id })
                 .then((response) => {
-                    if (response.data.success === true && response.data.message.length > 0) {
+                    if (response && response.data && response.data.success === true && response.data.message.length > 0) {
                         this.$alert(downloadItemsTemplate(response.data.message), "Download links", {
                             dangerouslyUseHTMLString: true,
-                            callback: (action) => {},
+                            callback: () => {},
                         });
                     }
-                    this.stopLoading();
+                    this.downloadingResampleId = null;
                 })
-                .catch((error) => {
-                    this.stopLoading();
+                .catch(() => {
+                    this.downloadingResampleId = null;
                 });
-        },
-        progressStatus(percentage, status = "") {
-            this.progressBar.percentage = percentage;
-            this.progressBar.status = status;
-            if (status !== "") {
-                setTimeout(() => {
-                    this.progressBar = {
-                        percentage: 0,
-                        status: "",
-                    };
-                    if (status === "success") {
-                        this.submissionVisible = true;
-                        this.isValidateDisabled = true;
-                    }
-                }, 1500);
-            }
-        },
-        startLoading() {
-            this.loadingInstance = this.$loading({
-                lock: true,
-                text: this.loadingText,
-                spinner: "el-icon-loading",
-                fullscreen: true,
-                customClass: "loading-api",
-                background: "rgba(0, 0, 0, 0.7)",
-            });
-        },
-        stopLoading() {
-            if (this.loadingInstance) {
-                this.loadingInstance.close();
-                this.loadingInstance = null;
-            }
         },
         /*
             quite - Should we display confirmation box or not.
@@ -342,45 +532,72 @@ export default {
         handleSubmissionCancle(quite = false) {
             const isQuiet = quite === true;
             const done = typeof quite === "function" ? quite : null;
-            console.log("handleSubmissionCancle:" + this.datasetQueueID);
-            this.startLoading();
             if (!isQuiet) {
+                // Prompt confirmation BEFORE activating spinner
                 this.$confirm(this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.cancel.message"))
-                    .then((_) => {
+                    .then(() => {
                         this.cancelSubmission(done);
                     })
-                    .catch((_) => {
-                        this.stopLoading();
+                    .catch(() => {
+                        // User kept dialog open
                     });
             } else {
                 this.cancelSubmission(done);
             }
         },
         cancelSubmission(done) {
-            if (typeof done === "function") {
-                done();
+            var queueIdToCancel = this.datasetQueueID;
+            if (!queueIdToCancel) {
+                if (typeof done === "function") {
+                    done();
+                }
+                this.submissionVisible = false;
+                this.processTaskVisible = false;
+                this.isValidateDisabled = false;
+                return Promise.resolve();
             }
-            this.submissionVisible = false;
-            this.processTaskVisible = false;
-            this.isValidateDisabled = false;
 
-            ApiCancelDatasetQueueTask({ queueID: this.datasetQueueID })
-                .then((response) => {
-                    this.stopLoading();
+            this.isCancellingTask = true;
+            return ApiCancelDatasetQueueTask({ queueID: queueIdToCancel })
+                .then(() => {
+                    this.isCancellingTask = false;
+                    this.datasetQueueID = 0;
+                    if (typeof done === "function") {
+                        done();
+                    }
+                    this.submissionVisible = false;
+                    this.processTaskVisible = false;
+                    this.isValidateDisabled = false;
                 })
                 .catch((error) => {
-                    this.stopLoading();
+                    this.isCancellingTask = false;
+                    if (typeof done === "function") {
+                        done();
+                    }
+                    this.submissionVisible = false;
+                    this.processTaskVisible = false;
+                    this.isValidateDisabled = false;
                     console.log(error);
                 });
         },
+        onClickProcessTask() {
+            this.processTask().catch(() => {
+                this.$message({
+                    type: "error",
+                    message: this.$te("views.apps.supervised_learning.analysis.components.StartButton.other.submit_failed")
+                        ? this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.submit_failed")
+                        : "Unable to submit analysis task to the server. Please try again.",
+                });
+            });
+        },
         processTask() {
             return new Promise((resolve, reject) => {
-                this.loadingText = this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.loading_data");
-                this.startLoading();
+                this.isSubmittingTask = true;
 
                 this.$store
                     .dispatch("addSimonJobAnalysis", { queueID: this.datasetQueueID, resamples: this.datasetResamples })
                     .then((status) => {
+                        this.isSubmittingTask = false;
                         if (status === true) {
                             // Reset current JobID
                             this.$store.dispatch("setSimonAnalysisJobId", "");
@@ -392,20 +609,262 @@ export default {
                             });
                             resolve(status);
                         } else {
-                            reject(true);
-                            console.log("Cannot submit Task to the server for analysis, status is false:");
-                            console.log(status);
+                            console.log("Cannot submit Task to the server for analysis, status is false:", status);
+                            reject(new Error("Submission returned false"));
                         }
-
-                        this.stopLoading();
                     })
                     .catch((error) => {
-                        console.log("Cannot submit Task to the server for analysis");
-                        console.log(error);
-                        this.stopLoading();
-                        reject(true);
+                        console.log("Cannot submit Task to the server for analysis", error);
+                        this.isSubmittingTask = false;
+                        reject(error);
                     });
             });
+        },
+        presentValidationIssues(respData) {
+            var detailMessages = respData && respData.details && Array.isArray(respData.details.message) ? respData.details.message : [];
+            var topMessages = respData && Array.isArray(respData.message) ? respData.message : [];
+            var combined = detailMessages.concat(topMessages);
+
+            var invalidCols = [];
+            var invalidColsSeen = Object.create(null);
+            var issueCards = [];
+            var seenCodes = Object.create(null);
+
+            for (var i = 0; i < combined.length; i++) {
+                var msg = combined[i];
+                if (!msg || typeof msg !== "object") {
+                    if (typeof msg === "string" && msg.trim()) {
+                        issueCards.push({
+                            title: msg.trim(),
+                            description: "",
+                            type: "error",
+                        });
+                    }
+                    continue;
+                }
+                var code = msg.msg_info;
+                if (code === "invalid_columns" || code === "missing_values" || code === "na_columns") {
+                    var extracted = extractColumnNames(msg.data);
+                    for (var c = 0; c < extracted.length; c++) {
+                        if (!invalidColsSeen[extracted[c]]) {
+                            invalidColsSeen[extracted[c]] = true;
+                            invalidCols.push(extracted[c]);
+                        }
+                    }
+                    if (!seenCodes.invalid_columns) {
+                        seenCodes.invalid_columns = true;
+                        issueCards.push({
+                            title: "Invalid or missing column values detected",
+                            description: "One or more selected columns contain missing (NA) or non-numeric entries.",
+                            type: "warning",
+                        });
+                    }
+                } else if (code === "no_resamples") {
+                    if (!seenCodes.no_resamples) {
+                        seenCodes.no_resamples = true;
+                        issueCards.push({
+                            title: "No valid resamples could be generated",
+                            description: "Adjust your selected predictors, enable imputation (e.g., medianImpute), or change the partition split.",
+                            type: "warning",
+                        });
+                    }
+                } else if (code === "queue_exists") {
+                    if (!seenCodes.queue_exists) {
+                        seenCodes.queue_exists = true;
+                        issueCards.push({
+                            title: "An identical analysis queue already exists",
+                            description: "Check your Dashboard for an existing job with the same dataset, features, models, and preprocessing settings.",
+                            type: "info",
+                        });
+                    }
+                } else if (code === "source_not_found") {
+                    if (!seenCodes.source_not_found) {
+                        seenCodes.source_not_found = true;
+                        issueCards.push({
+                            title: "Source dataset file not found",
+                            description: "The selected workspace file could not be accessed on the server. Return to Workspace and re-select or re-upload the file.",
+                            type: "error",
+                        });
+                    }
+                } else if (code) {
+                    var fallbackDesc = msg.data ? String(msg.data) : "";
+                    issueCards.push({
+                        title: "Validation error: " + String(code),
+                        description: fallbackDesc,
+                        type: "error",
+                    });
+                }
+            }
+
+            if (issueCards.length === 0) {
+                issueCards.push({
+                    title: this.$t("globals.errors.request_general"),
+                    description: "Pre-analysis validation failed without additional server details.",
+                    type: "error",
+                });
+            }
+
+            this.invalidColumnsList = invalidCols;
+            this.validationIssueMessages = issueCards;
+            this.validationIssueDialogVisible = true;
+        },
+        addMedianImputeAndRevalidate() {
+            var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+            // Remove incompatible bagImpute before adding medianImpute
+            var next = current.filter(function (item) {
+                return item !== "bagImpute";
+            });
+            if (next.indexOf("medianImpute") === -1) {
+                next.push("medianImpute");
+            }
+            this.selectedPreProcess = next;
+            this.validationIssueDialogVisible = false;
+            this.$message({
+                type: "info",
+                message: "Added medianImpute preprocessing. Re-validating dataset...",
+            });
+            this.$nextTick(() => {
+                this.validateJob();
+            });
+        },
+        findLocalFeatureByName(colName) {
+            var pools = [this.selectedFeatures || [], this.avaliableFeatures || [], this.excludeFeatures || []];
+            var targetLower = String(colName).toLowerCase();
+            var fuzzyMatch = null;
+            for (var p = 0; p < pools.length; p++) {
+                var list = pools[p];
+                for (var i = 0; i < list.length; i++) {
+                    var item = list[i];
+                    if (!item || typeof item !== "object" || item.remapped === "ALL") {
+                        continue;
+                    }
+                    if (item.original === colName || item.remapped === colName) {
+                        return item;
+                    }
+                    if (
+                        !fuzzyMatch &&
+                        ((item.original && String(item.original).toLowerCase() === targetLower) ||
+                            (item.remapped && String(item.remapped).toLowerCase() === targetLower))
+                    ) {
+                        fuzzyMatch = item;
+                    }
+                }
+            }
+            return fuzzyMatch;
+        },
+        resolveInvalidColumnObjects(columnNames) {
+            var self = this;
+            var promises = columnNames.map(function (colName) {
+                var local = self.findLocalFeatureByName(colName);
+                if (local && typeof local.position !== "undefined") {
+                    return Promise.resolve(local);
+                }
+                return ApiGetSimonHeaderSuggest(self.selectedFiles, colName)
+                    .then(function (resp) {
+                        var items = resp && resp.data && resp.data.success === true && Array.isArray(resp.data.message) ? resp.data.message : [];
+                        var targetLower = String(colName).toLowerCase();
+                        for (var i = 0; i < items.length; i++) {
+                            var cand = items[i];
+                            if (cand && (cand.original === colName || cand.remapped === colName)) {
+                                return cand;
+                            }
+                        }
+                        for (var j = 0; j < items.length; j++) {
+                            var cand2 = items[j];
+                            if (
+                                cand2 &&
+                                ((cand2.original && String(cand2.original).toLowerCase() === targetLower) ||
+                                    (cand2.remapped && String(cand2.remapped).toLowerCase() === targetLower))
+                            ) {
+                                return cand2;
+                            }
+                        }
+                        return null;
+                    })
+                    .catch(function () {
+                        return null;
+                    });
+            });
+            return Promise.all(promises);
+        },
+        excludeInvalidColumnsAndRevalidate() {
+            var cols = this.invalidColumnsList.slice();
+            if (cols.length === 0) {
+                return;
+            }
+            this.isApplyingRecovery = true;
+            this.resolveInvalidColumnObjects(cols)
+                .then((resolved) => {
+                    this.isApplyingRecovery = false;
+                    var validObjs = resolved.filter(function (item) {
+                        return item !== null && typeof item === "object" && typeof item.position !== "undefined";
+                    });
+
+                    var nameSet = Object.create(null);
+                    for (var c = 0; c < cols.length; c++) {
+                        nameSet[String(cols[c]).toLowerCase()] = true;
+                    }
+                    var posSet = Object.create(null);
+                    for (var v = 0; v < validObjs.length; v++) {
+                        posSet[String(validObjs[v].position)] = true;
+                    }
+
+                    var isAllSwitch =
+                        this.filterFeatures === true ||
+                        findObjectIndexByKey(this.selectedFeatures || [], "remapped", "ALL") !== -1;
+
+                    // Append resolved objects to excludeFeatures (deduplicated by position)
+                    if (validObjs.length > 0) {
+                        var nextExclude = removeDuplicateObjectsByKey((this.excludeFeatures || []).concat(validObjs), "position");
+                        this.excludeFeatures = nextExclude;
+                    } else if (isAllSwitch) {
+                        this.$message({
+                            type: "warning",
+                            message: "Could not resolve column positions automatically. Please exclude them manually in the Exclude dropdown.",
+                        });
+                        return;
+                    }
+
+                    // Remove matching columns from explicitly picked selectedFeatures
+                    if (!isAllSwitch) {
+                        var nextSelected = (this.selectedFeatures || []).filter(function (item) {
+                            if (!item || typeof item !== "object") {
+                                return true;
+                            }
+                            if (typeof item.position !== "undefined" && posSet[String(item.position)]) {
+                                return false;
+                            }
+                            var orig = item.original ? String(item.original).toLowerCase() : "";
+                            var remap = item.remapped ? String(item.remapped).toLowerCase() : "";
+                            return !nameSet[orig] && !nameSet[remap];
+                        });
+                        this.selectedFeatures = nextSelected;
+                        if (nextSelected.length === 0) {
+                            this.validationIssueDialogVisible = false;
+                            this.$message({
+                                type: "warning",
+                                message: "All explicitly selected predictors were excluded. Please select at least one valid predictor column.",
+                            });
+                            return;
+                        }
+                    }
+
+                    this.validationIssueDialogVisible = false;
+                    this.$message({
+                        type: "info",
+                        message: "Excluded " + cols.length + " column" + (cols.length === 1 ? "" : "s") + ". Re-validating dataset...",
+                    });
+                    this.$nextTick(() => {
+                        this.validateJob();
+                    });
+                })
+                .catch(() => {
+                    this.isApplyingRecovery = false;
+                    this.$message({
+                        type: "error",
+                        message: "Failed to resolve invalid columns for exclusion.",
+                    });
+                });
         },
         validateJob() {
             if (this.$config.isDemoServer) {
@@ -421,7 +880,6 @@ export default {
                 message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.misssing_features"));
             }
             // Check if Packages are selected
-            //      if this is a demo server and more than five packages are selected warn the user!
             if (this.$store.getters.pandoraSelectedPackages.length === 0) {
                 message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.misssing_packages"));
             }
@@ -434,13 +892,14 @@ export default {
                 this.messageWarnings = message_warnings;
                 return;
             }
-            // Reset stat info
-            this.samples = {
-                naValues: 0,
-                naValuesColumns: [],
-                totalNaValues: 0,
-                totalSamples: 0,
-            };
+
+            if (this._validateCancelSource) {
+                this._validateCancelSource.cancel("Superseded by new validation request");
+            }
+            var source = axios.CancelToken.source();
+            this._validateCancelSource = source;
+            var reqId = this._validateSeq + 1;
+            this._validateSeq = reqId;
 
             // Try to get number of usable samples from server
             this.submitJobForm = {
@@ -450,9 +909,9 @@ export default {
                     })
                     .sort(sortAlphaNum),
                 selectedFilesHash: this.selectedFilesHash,
-                selectedFeatures: this.selectedFeatures.slice().sort(sortAlphaNum),
-                excludeFeatures: this.excludeFeatures.slice().sort(sortAlphaNum),
-                selectedOutcome: this.selectedOutcome.slice().sort(sortAlphaNum),
+                selectedFeatures: this.selectedFeatures.slice().sort(sortFeatureObjects),
+                excludeFeatures: this.excludeFeatures.slice().sort(sortFeatureObjects),
+                selectedOutcome: this.selectedOutcome.slice().sort(sortFeatureObjects),
 
                 selectedPreProcess: this.selectedPreProcess.slice().sort(function (a, b) {
                     const sortingArr = [
@@ -478,9 +937,9 @@ export default {
 
                 selectedPartitionSplit: this.selectedPartitionSplit,
                 modelProcessingTimeLimit: this.modelProcessingTimeLimit,
-                selectedFormula: this.selectedFormula.slice().sort(sortAlphaNum),
-                timeSeriesDate: this.timeSeriesDate.slice().sort(sortAlphaNum),
-                selectedClasses: this.selectedClasses.slice().sort(sortAlphaNum),
+                selectedFormula: this.selectedFormula.slice().sort(sortFeatureObjects),
+                timeSeriesDate: this.timeSeriesDate.slice().sort(sortFeatureObjects),
+                selectedClasses: this.selectedClasses.slice().sort(sortFeatureObjects),
                 selectedPackages: this.$store.getters.pandoraSelectedPackages
                     .map(function (item) {
                         return item.id;
@@ -491,57 +950,56 @@ export default {
             };
             this.datasetResamples = [];
             this.datasetQueueID = 0;
+            this.processTaskVisible = false;
+            this.isValidating = true;
+            this.startElapsedTimer();
 
-            console.log("Start loading");
-
-            this.startLoading();
-
-            console.log("End loading");
-
-            ApiGetSimonPreAnalysisDetails(this.submitJobForm)
+            ApiGetSimonPreAnalysisDetails(this.submitJobForm, { cancelToken: source.token })
                 .then((response) => {
-                    if (response.data.success === true) {
-                        this.datasetResamples = response.data.details.dataset_queues;
-                        this.datasetQueueID = response.data.details.queueID;
+                    if (reqId !== this._validateSeq) {
+                        return;
+                    }
+                    this._validateCancelSource = null;
+                    this.isValidating = false;
+                    this.stopElapsedTimer();
+
+                    var respData = response ? response.data : null;
+                    if (respData && respData.success === true) {
+                        var details = respData.details || {};
+                        var queues = Array.isArray(details.dataset_queues) ? details.dataset_queues : [];
+                        this.datasetResamples = queues;
+                        this.datasetQueueID = details.queueID || 0;
 
                         if (this.datasetResamples.length > 0) {
-                            this.datasetQueueSparsity = response.data.details.sparsity;
-
+                            this.datasetQueueSparsity = details.sparsity;
                             this.submissionVisible = true;
                             this.isValidateDisabled = true;
                             // Automatically preselect valid re-samples
                             this.$nextTick(() => {
-                                console.log("INFO: preSelectDatasetResamples");
                                 this.preSelectDatasetResamples();
                             });
                         } else {
-                            // TODO:
-                            // Cancel task, delete Queue from database
-                            this.handleSubmissionCancle(true);
-
-                            const h = this.$createElement;
-                            let messageInfo = this.$t("globals.errors.request_general") + "<br />";
-
-                            response.data.details.message.forEach((msg, msgIndex) => {
-                                if (msg.msg_info === "invalid_columns") {
-                                    messageInfo = messageInfo + "<br />Invalid column values detected: " + msg.data;
-                                }
-                            });
-
-                            this.$message({
-                                dangerouslyUseHTMLString: true,
-                                message: messageInfo,
-                                type: "error",
-                                duration: 10000,
-                                showClose: true,
-                            });
+                            // Quietly clean up empty queue from database before showing recovery dialog
+                            if (this.datasetQueueID > 0) {
+                                this.cancelSubmission(null);
+                            }
+                            this.presentValidationIssues(respData);
                         }
+                    } else {
+                        this.isValidateDisabled = false;
+                        this.presentValidationIssues(respData || {});
                     }
-
-                    this.stopLoading();
                 })
                 .catch((error) => {
-                    this.stopLoading();
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (reqId !== this._validateSeq) {
+                        return;
+                    }
+                    this._validateCancelSource = null;
+                    this.isValidating = false;
+                    this.stopElapsedTimer();
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
                         type: "warning",
@@ -550,105 +1008,79 @@ export default {
                 });
         },
         preSelectDatasetResamples() {
-            // Loop all created tables and preselect all rows
-            this.datasetResamples.forEach((queue, resampleIndex) => {
+            // Loop all created tables and preselect all valid rows (:selectable blocks invalid ones)
+            this.datasetResamples.forEach((queue) => {
                 const tableReference = "datasetResamplesTable_" + queue.outcome.remapped;
-                console.log(tableReference);
-                this.$refs[tableReference][0].toggleAllSelection();
+                const tableRef = this.$refs[tableReference] && this.$refs[tableReference][0];
+                if (tableRef) {
+                    const rows = Array.isArray(queue.data) ? queue.data : [];
+                    for (var i = 0; i < rows.length; i++) {
+                        if (rows[i] && rows[i].isValid) {
+                            tableRef.toggleRowSelection(rows[i], true);
+                        }
+                    }
+                }
             });
+            this.updateProcessTaskVisible();
+        },
+        updateProcessTaskVisible() {
+            var hasAnySelected = false;
+            for (var q = 0; q < this.datasetResamples.length; q++) {
+                var rows = this.datasetResamples[q] && Array.isArray(this.datasetResamples[q].data) ? this.datasetResamples[q].data : [];
+                for (var r = 0; r < rows.length; r++) {
+                    if (rows[r] && rows[r].isValid && rows[r].isSelected === true) {
+                        hasAnySelected = true;
+                        break;
+                    }
+                }
+                if (hasAnySelected) {
+                    break;
+                }
+            }
+            this.processTaskVisible = hasAnySelected;
         },
         /**
          * Check if we can select specific resample when user clicks check-box next to it!
-         * @param  {[type]} selection [description]
-         * @param  {[type]} row       [description]
-         * @return {[type]}           [description]
          */
         selectResampleItem(selection, row) {
-            // In-case select all check-box is pressed, row is than undefined
+            // In-case select all check-box is pressed, row is undefined
             if (typeof row !== "undefined") {
                 if (row.isValid === false) {
-                    row.message.forEach((message, messageIndex) => {
+                    (row.message || []).forEach((message) => {
                         this.$message({
                             message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.messages." + message.msg_info),
                             type: "warning",
                         });
                     });
                     return true;
-                } else {
-                    return false;
                 }
+                return false;
             }
         },
         /**
-         * On each selection change check if we need to adjust isSelected variable in datasetResamples and
-         * enable/disable main task process button
-         * @param  {[type]} selection Whole current selection of the complete table
-         * @param  {[type]} index     [description]
-         * @return {[type]}           [description]
+         * On each selection change update isSelected flags for the active queue and
+         * compute processTaskVisible across ALL datasetResamples outcome tabs.
          */
-        resampleSelectionChange(selection, queueIndex, tableTab) {
-            const tableReference = "datasetResamplesTable_" + tableTab;
-            // Unselect following rows
-            let unselectRows = [];
-            // Total active selected rows
-            let totalSelectedRows = 0;
-
-            console.log("resampleSelectionChange: " + selection.length);
-
-            // For each resample lets check if it selected in user side table
-            selection.forEach((selectedRow, selectedRowIndex) => {
-                let action = true;
-                // Never mark row for processing if its not valid
-                if (selectedRow.isValid === true) {
-                    totalSelectedRows++;
-                    action = true;
-                } else {
-                    action = false;
-                }
-
-                if (action === false) {
-                    // If row is not valid always deselected them!
-                    if (findObjectIndexByKey(unselectRows, "id", selectedRow.id) === -1) {
-                        unselectRows.push(selectedRow);
-                    }
-                }
-            });
-
-            const tableRef = this.$refs[tableReference] && this.$refs[tableReference][0];
-            for (let indexResamples = 0; indexResamples < this.datasetResamples[queueIndex].data.length; indexResamples++) {
-                const currentRow = this.datasetResamples[queueIndex].data[indexResamples];
-                let shouldUnselect = false;
-                for (let indexUnselect = 0; indexUnselect < unselectRows.length; indexUnselect++) {
-                    if (unselectRows[indexUnselect].id === currentRow.id) {
-                        console.log("unselecting resample: " + unselectRows[indexUnselect].id);
-                        // Toggle HTML table
-                        if (tableRef) {
-                            tableRef.toggleRowSelection(unselectRows[indexUnselect], false);
-                        }
-                        // Toggle isSelected marker
-                        currentRow.isSelected = false;
-                        shouldUnselect = true;
-                        break;
-                    }
-                }
-                if (shouldUnselect) {
-                    continue;
-                }
-                let selectedIndex = findObjectIndexByKey(selection, "id", currentRow.id);
-                if (selectedIndex === -1) {
-                    currentRow.isSelected = false;
-                } else if (currentRow.isSelected !== true) {
-                    currentRow.isSelected = true;
+        resampleSelectionChange(selection, queueIndex) {
+            var queue = this.datasetResamples[queueIndex];
+            if (!queue || !Array.isArray(queue.data)) {
+                this.updateProcessTaskVisible();
+                return;
+            }
+            var selectedIdMap = Object.create(null);
+            for (var i = 0; i < selection.length; i++) {
+                if (selection[i] && selection[i].isValid) {
+                    selectedIdMap[String(selection[i].id)] = true;
                 }
             }
-
-            console.log("Found " + totalSelectedRows + " selected resamples!");
-            // Enable final Process button if there are some resamples selected
-            if (totalSelectedRows > 0) {
-                this.processTaskVisible = true;
-            } else {
-                this.processTaskVisible = false;
+            for (var r = 0; r < queue.data.length; r++) {
+                var currentRow = queue.data[r];
+                var nextSelected = Boolean(currentRow && currentRow.isValid && selectedIdMap[String(currentRow.id)]);
+                if (currentRow.isSelected !== nextSelected) {
+                    this.$set(currentRow, "isSelected", nextSelected);
+                }
             }
+            this.updateProcessTaskVisible();
         },
         copyToClipboard(content, event) {
             clipboard(content, event);
@@ -662,8 +1094,39 @@ export default {
 .pandora-start-button {
     margin-top: 20px;
 
-    .validate-analysis {
-        float: right;
+    .validate-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px 14px;
+    }
+
+    .validate-status-strip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px 5px 12px;
+        background-color: #f4f6fb;
+        border: 1px solid #dbe2ef;
+        border-radius: 18px;
+        font-size: 12.5px;
+        color: #2c2e3e;
+
+        .status-spinner {
+            color: #409eff;
+            font-size: 14px;
+        }
+
+        .status-text {
+            font-weight: 500;
+        }
+
+        .status-elapsed {
+            font-variant-numeric: tabular-nums;
+            color: #6b7280;
+            font-size: 12px;
+        }
     }
 
     .confirm-dialog-header {
@@ -690,29 +1153,62 @@ export default {
         font-weight: 600;
     }
 
-    .progress-circle {
-        position: fixed;
-        width: 100%;
-        height: 100%;
-        display: block;
-        top: 0;
-        left: 0;
-        z-index: 100;
-        background-color: rgba(255, 255, 255, 0.5);
+    .issue-alert {
+        margin-bottom: 10px;
+    }
 
-        .el-progress {
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
+    .invalid-columns-section {
+        margin-top: 12px;
+
+        .invalid-columns-heading {
+            font-size: 13px;
+            font-weight: 600;
+            color: #2c2e3e;
+            margin-bottom: 8px;
+        }
+
+        .invalid-columns-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding: 10px;
+            background-color: #fafbfe;
+            border: 1px solid #e6e8f0;
+            border-radius: 6px;
+        }
+
+        .invalid-columns-hint {
+            margin: 10px 0 0;
+            font-size: 12.5px;
+            color: #606266;
+            line-height: 1.45;
+        }
+    }
+
+    .validation-issue-footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+
+        .el-button {
+            margin-left: 0;
         }
     }
 }
 
 @media only screen and (max-width: 991px) {
     .pandora-start-button {
+        .validate-bar {
+            justify-content: stretch;
+        }
+        .validate-status-strip {
+            width: 100%;
+            justify-content: space-between;
+        }
         .validate-analysis {
-            float: none;
             width: 100%;
         }
     }

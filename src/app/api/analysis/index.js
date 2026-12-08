@@ -7,42 +7,66 @@
 import request from "@/utils/request";
 const baseUrlPath = "/analysis";
 
-export function submitSimonJobAnalysis(formData) {
-    return request({
-        url: baseUrlPath + "/queue/submit-job",
-        method: "POST",
-        data: formData
-    });
+export function submitSimonJobAnalysis(formData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/submit-job",
+                method: "POST",
+                data: formData,
+            },
+            extraConfig
+        )
+    );
 }
 
-
-export function fetchSamrFormOptions() {
-    return request({
-        url: baseUrlPath + "/other/sam/render-options",
-        method: "GET"
-    });
+export function fetchSamrFormOptions(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/other/sam/render-options",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function submitSAMJob(query) {
-    return request({
-        url: baseUrlPath + "/other/sam/render-plot",
-        method: "GET",
-        params: query
-    });
+export function submitSAMJob(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/other/sam/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 // <!-- CATBOOST functions -->
-export function fetchCatBoostFormOptions() {
-    return request({
-        url: baseUrlPath + "/other/predict/catboost/renderOptions",
-        method: "GET"
-    });
+export function fetchCatBoostFormOptions(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/other/predict/catboost/renderOptions",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function submitCatBoostJob(query) {
-    return request({
-        url: baseUrlPath + "/other/predict/catboost/submit",
-        method: "GET",
-        params: query
-    });
+export function submitCatBoostJob(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/other/predict/catboost/submit",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }

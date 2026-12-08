@@ -1,10 +1,41 @@
 <template>
     <div class="genular-bottom-buttons">
         <el-button-group>
-            <el-button :title="$t('components.GenularBottom.buttons.star')" @click.prevent.stop="navigateTo('https://github.com/genular/pandora')" type="primary" size="medium" icon="fa fa-github"></el-button>
-            <el-button :title="$t('components.GenularBottom.buttons.help')" @click.prevent.stop="navigateTo('https://crowdin.com/project/genular')" type="primary" size="medium" icon="fa fa-language"></el-button>
-            <el-button :title="$t('components.GenularBottom.buttons.about')" @click.prevent.stop="navigateTo('about')" type="primary" size="medium" icon="fa fa-info-circle"></el-button>
-            <el-button title="Toggle terminal" @click.prevent.stop="toggleTerminal" type="primary" size="medium" icon="fa fa-terminal"></el-button>
+            <el-button
+                :title="$t('components.GenularBottom.buttons.star')"
+                :aria-label="$t('components.GenularBottom.buttons.star')"
+                @click.prevent.stop="navigateTo('https://github.com/genular/pandora')"
+                type="primary"
+                size="medium"
+                icon="fa fa-github"
+            ></el-button>
+            <el-button
+                :title="$t('components.GenularBottom.buttons.help')"
+                :aria-label="$t('components.GenularBottom.buttons.help')"
+                @click.prevent.stop="navigateTo('https://crowdin.com/project/genular')"
+                type="primary"
+                size="medium"
+                icon="fa fa-language"
+            ></el-button>
+            <el-button
+                :title="$t('components.GenularBottom.buttons.about')"
+                :aria-label="$t('components.GenularBottom.buttons.about')"
+                @click.prevent.stop="navigateTo('about')"
+                type="primary"
+                size="medium"
+                icon="fa fa-info-circle"
+            ></el-button>
+            <el-button
+                class="terminal-toggle-btn"
+                data-testid="terminal-toggle"
+                :title="toggleTerminalLabel"
+                :aria-label="toggleTerminalLabel"
+                :aria-pressed="String(isTerminalOpen)"
+                @click.prevent.stop="toggleTerminal"
+                type="primary"
+                size="medium"
+                icon="fa fa-terminal"
+            ></el-button>
         </el-button-group>
         <el-dialog class="about-dialog" :title="$t('components.GenularBottom.dialog.title')" :visible.sync="centerDialogVisible" width="600px" append-to-body center>
             <div class="about-container">
@@ -25,20 +56,26 @@
                     <br />
                     {{ $t("components.GenularBottom.dialog.links.title") }}:
                     <ul>
-                        <li><a href="https://atomic-lab.org" target="_blank">aTomic Lab website</a></li>
+                        <li><a href="https://atomic-lab.org" target="_blank" rel="noopener noreferrer">aTomic Lab website</a></li>
 
                         <!--
-                        <el-tooltip class="item" effect="dark" :content="$t('components.GenularBottom.dialog.links.tooltip.forums')" placement="left">
-                            <li><a href="https://community.atomic-lab.org" target="_blank">community forums</a></li>
-                        </el-tooltip>
+                        <li>
+                            <el-tooltip class="item" effect="dark" :content="$t('components.GenularBottom.dialog.links.tooltip.forums')" placement="left">
+                                <a href="https://community.atomic-lab.org" target="_blank" rel="noopener noreferrer">community forums</a>
+                            </el-tooltip>
+                        </li>
                         -->
-                        
-                        <el-tooltip class="item" effect="dark" :content="$t('components.GenularBottom.dialog.links.tooltip.github')" placement="left">
-                            <li><a href="https://github.com/genular/" target="_blank">github development page</a></li>
-                        </el-tooltip>
-                        <el-tooltip class="item" effect="dark" :content="$t('components.GenularBottom.dialog.links.tooltip.translation')" placement="left">
-                            <li><a href="https://crowdin.com/project/genular" target="_blank">translation community</a></li>
-                        </el-tooltip>
+
+                        <li>
+                            <el-tooltip class="item" effect="dark" :content="$t('components.GenularBottom.dialog.links.tooltip.github')" placement="left">
+                                <a href="https://github.com/genular/" target="_blank" rel="noopener noreferrer">github development page</a>
+                            </el-tooltip>
+                        </li>
+                        <li>
+                            <el-tooltip class="item" effect="dark" :content="$t('components.GenularBottom.dialog.links.tooltip.translation')" placement="left">
+                                <a href="https://crowdin.com/project/genular" target="_blank" rel="noopener noreferrer">translation community</a>
+                            </el-tooltip>
+                        </li>
                     </ul>
                 </div>
             </div>
@@ -66,6 +103,11 @@ export default {
             set(value) {
                 this.SET_TERMINAL_OPEN(value);
             }
+        },
+        toggleTerminalLabel() {
+            return this.$te("components.GenularBottom.buttons.terminal")
+                ? this.$t("components.GenularBottom.buttons.terminal")
+                : "Toggle terminal";
         }
     },
     methods: {
@@ -80,7 +122,7 @@ export default {
                     this.$store.dispatch("closeSideBar", { withoutAnimation: false });
                 }
             } else {
-                window.open(command, "_blank");
+                window.open(command, "_blank", "noopener,noreferrer");
             }
         },
         toggleTerminal() {

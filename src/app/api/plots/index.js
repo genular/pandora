@@ -10,250 +10,373 @@ const baseUrlPath = "/plots";
 /**
  * [fetchCorrPlotImage description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig] Optional axios request config (e.g. cancelToken, silentError, timeout)
  * @return {[type]}       [description]
  */
-export function fetchCorrPlotImage(query) {
-    return request({
-        url: baseUrlPath + "/correlation/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchCorrPlotImage(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/correlation/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchEditingCorrPlotImage description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchEditingCorrPlotImage(query) {
-    return request({
-        url: baseUrlPath + "/editing/correlation/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchEditingCorrPlotImage(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/correlation/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchEditingPcaAnalysisPlot Fetch available columns for PCA analysis]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function getPCAavailableColumns(query) {
-    return request({
-        url: baseUrlPath + "/editing/pcaAnalysis/getAvaliableColumns",
-        method: "GET",
-        params: query,
-    });
+export function getPCAavailableColumns(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/pcaAnalysis/getAvaliableColumns",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [getOverViewAavailableColumns Fetch overview of available columns]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function getOverViewAavailableColumns(query) {
-    return request({
-        url: baseUrlPath + "/editing/overview/getAvaliableColumns",
-        method: "GET",
-        params: query,
-    });
+export function getOverViewAavailableColumns(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/overview/getAvaliableColumns",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchEditingPcaAnalysisPlot description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchEditingPcaAnalysisPlot(query) {
-    return request({
-        url: baseUrlPath + "/editing/pcaAnalysis/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchEditingPcaAnalysisPlot(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/pcaAnalysis/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchOverViewPlot description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchOverViewPlot(query) {
-    return request({
-        url: baseUrlPath + "/editing/overview/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchOverViewPlot(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/overview/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchTsnePlot description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchTsnePlot(query) {
-    return request({
-        url: baseUrlPath + "/editing/tsne/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchTsnePlot(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/tsne/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchUmapPlot description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchUmapPlot(query) {
-    return request({
-        url: baseUrlPath + "/editing/umap/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchUmapPlot(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/umap/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchEditingPcaAnalysisPlotZoomed description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchEditingPcaAnalysisPlotZoomed(query) {
-    return request({
-        url: baseUrlPath + "/editing/pcaAnalysis/render-plot-zoomed",
-        method: "GET",
-        params: query,
-    });
+export function fetchEditingPcaAnalysisPlotZoomed(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/pcaAnalysis/render-plot-zoomed",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchHeatmapImage description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchHeatmapImage(query) {
-    return request({
-        url: baseUrlPath + "/heatmap/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchHeatmapImage(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/heatmap/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchHeatmapImage description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchEditingClusteringPlotImage(query) {
-    return request({
-        url: baseUrlPath + "/editing/heatmap/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchEditingClusteringPlotImage(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/heatmap/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * [fetchGraphVariableImportance description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchGraphVariableImportance(query) {
-    return request({
-        url: baseUrlPath + "/variableImportance/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchGraphVariableImportance(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/variableImportance/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * [fetchDatasetStatisticsBoolean description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchDatasetStatisticsBoolean(query) {
-    return request({
-        url: baseUrlPath + "/stats/two-class",
-        method: "GET",
-        params: query,
-    });
+export function fetchDatasetStatisticsBoolean(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/stats/two-class",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * [fetchDatasetStatisticsOther description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchDatasetStatisticsOther(query) {
-    return request({
-        url: baseUrlPath + "/stats/multi-class",
-        method: "GET",
-        params: query,
-    });
+export function fetchDatasetStatisticsOther(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/stats/multi-class",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * [fetchGraphSummary description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchGraphSummary(query) {
-    return request({
-        url: baseUrlPath + "/summary/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchGraphSummary(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/summary/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * [fetchGraphModelSummaryTwoClass description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchGraphModelSummaryTwoClass(query) {
-    return request({
-        url: baseUrlPath + "/model-summary/render-plot/two-class",
-        method: "GET",
-        params: query,
-    });
+export function fetchGraphModelSummaryTwoClass(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/model-summary/render-plot/two-class",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * [fetchGraphModelSummaryMultiClass description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchGraphModelSummaryMultiClass(query) {
-    return request({
-        url: baseUrlPath + "/model-summary/render-plot/multi-class",
-        method: "GET",
-        params: query,
-    });
+export function fetchGraphModelSummaryMultiClass(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/model-summary/render-plot/multi-class",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
-
-export function fetchModelInterpretationPlot(query) {
-    return request({
-        url: baseUrlPath + "/model-interpretation/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchModelInterpretationPlot(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/model-interpretation/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [fetchGraphDistribution description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function fetchGraphDistribution(query) {
-    return request({
-        url: baseUrlPath + "/distribution/render-plot",
-        method: "GET",
-        params: query,
-    });
+export function fetchGraphDistribution(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/distribution/render-plot",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * [getDatasetTempPath description]
  * @param  {[type]} query [description]
+ * @param  {object} [extraConfig]
  * @return {[type]}       [description]
  */
-export function getDatasetTempPath(query) {
-    return request({
-        url: baseUrlPath + "/general/get-temp-file-path",
-        method: "GET",
-        params: query,
-    });
+export function getDatasetTempPath(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/general/get-temp-file-path",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
-

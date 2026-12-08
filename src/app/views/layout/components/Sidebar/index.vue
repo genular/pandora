@@ -5,7 +5,7 @@
                 <sidebar-item :routes="permission_routers"></sidebar-item>
             </el-menu>
         </scroll-bar>
-        <server-load :currentServerLoad="currentServerLoad"></server-load>
+        <server-load :currentServerLoad="currentServerLoad" :serverLoadInfo="backendServerLoad"></server-load>
         <genular-bottom></genular-bottom>
     </div>
 </template>
@@ -20,10 +20,7 @@ import GenularBottom from "@/components/GenularBottom";
 
 import ServerLoad from "@/components/ServerLoad";
 import responsiveMixin from "@/utils/responsiveMixin";
-
-// Import fetchServerLoad from api/backend
-// import { fetchServerLoad } from "@/api/backend";
-
+import { createVisibilityPoller } from "@/utils/visibilityPoll";
 
 export default {
     name: "Sidebar",
@@ -37,8 +34,6 @@ export default {
     data() {
         return {
             currentServerLoad: 0,
-            serverLoadUpdate: null,
-            serverLoadUpdateInterval: 15000
         };
     },
     computed: {
@@ -47,47 +42,64 @@ export default {
             return !this.isCompact && !this.sidebar.opened;
         },
     },
+    watch: {
+        "sidebar.opened"(opened) {
+            if (opened && this._serverLoadPoller) {
+                this._serverLoadPoller.trigger();
+            }
+        },
+    },
+    created() {
+        this._serverLoadPoller = null;
+    },
     mounted() {
         console.log("mounted: " + this.$options.name);
-        this.updateServerLoad();
-        this.setUpdateInterval();
+        this._serverLoadPoller = createVisibilityPoller({
+            fn: () => this.updateServerLoad(),
+            getInterval: () => (this.currentServerLoad > 75 ? 60000 : 15000),
+            shouldRun: () => this.shouldPollServerLoad(),
+            immediate: true,
+        });
     },
     methods: {
-        setUpdateInterval(){
-            if (this.serverLoadUpdate) {
-                clearInterval(this.serverLoadUpdate);
+        shouldPollServerLoad() {
+            if (!this.sidebar || !this.sidebar.opened) {
+                return false;
             }
-            this.serverLoadUpdate = setInterval(() => {
-                this.updateServerLoad();
-            }, this.serverLoadUpdateInterval);
+            if (typeof window !== "undefined" && window.innerHeight < 600) {
+                return false;
+            }
+            return true;
         },
         updateServerLoad() {
-            this.$store
+            return this.$store
                 .dispatch("setBackendServerLoad")
-                .then(status => {
-                    if (status === true && this.backendServerLoad && "cpu" in this.backendServerLoad) {
-                        this.currentServerLoad = this.backendServerLoad.cpu;
-
-                        if (this.currentServerLoad > 75 && this.serverLoadUpdateInterval === 15000) {
-                            this.serverLoadUpdateInterval = 60000;
-                            this.setUpdateInterval();
-                        } else if (this.currentServerLoad < 75 && this.serverLoadUpdateInterval === 60000) {
-                            this.serverLoadUpdateInterval = 15000;
-                            this.setUpdateInterval();
+                .then((status) => {
+                    const loadData = this.backendServerLoad;
+                    if (status === true && loadData) {
+                        let rawLoad = null;
+                        if (typeof loadData.load_pct !== "undefined" && loadData.load_pct !== null) {
+                            rawLoad = Number(loadData.load_pct);
+                        } else if (typeof loadData.cpu !== "undefined" && loadData.cpu !== null) {
+                            rawLoad = Number(loadData.cpu);
+                        }
+                        if (rawLoad !== null && isFinite(rawLoad)) {
+                            this.currentServerLoad = rawLoad;
                         }
                     }
                 })
-                .catch(error => {
-                    console.log("==> setBackendServerLoad: ")
+                .catch((error) => {
+                    console.log("==> setBackendServerLoad: ");
                     console.log(error);
                 });
-        }
+        },
     },
     beforeDestroy() {
-        if (this.serverLoadUpdate) {
-            clearInterval(this.serverLoadUpdate);
+        if (this._serverLoadPoller) {
+            this._serverLoadPoller.stop();
+            this._serverLoadPoller = null;
         }
-    }
+    },
 };
 
 </script>

@@ -3,10 +3,20 @@
         <panel-group></panel-group>
         <el-row>
             <el-col :span="24" class="queue-table-col">
-                <queue-table></queue-table>
+                <queue-table>
+                    <template slot="toolbar-extra">
+                        <el-button
+                            class="filter-item tutorial-toolbar-btn"
+                            icon="el-icon-question"
+                            size="small"
+                            type="info"
+                            plain
+                            @click.prevent.stop="startGuide"
+                        >{{ $t("globals.buttons.guide.title") }}</el-button>
+                    </template>
+                </queue-table>
             </el-col>
         </el-row>
-        <el-button class="tutorial_button" icon="el-icon-question" size="mini" type="primary" round @click.prevent.stop="startGuide">{{ $t("globals.buttons.guide.title") }}</el-button>
     </div>
 </template>
 <script>
@@ -24,44 +34,57 @@ export default {
     },
     mounted() {
         console.log("mounted: dashboard");
-        this.driver = new Driver({
-            doneBtnText: this.$t("globals.buttons.guide.doneBtnText"),
-            closeBtnText: this.$t("globals.buttons.guide.closeBtnText"),
-            nextBtnText: this.$t("globals.buttons.guide.nextBtnText"),
-            prevBtnText: this.$t("globals.buttons.guide.prevBtnText")
-        });
+        this.driver = null;
+    },
+    beforeDestroy() {
+        if (this.driver) {
+            try {
+                if (this.driver.isActivated) {
+                    this.driver.reset(true);
+                }
+            } catch (e) {
+                // Ignore driver cleanup errors
+            }
+            this.driver = null;
+        }
     },
     methods: {
         tutorial,
         startGuide() {
-            this.driver.defineSteps(this.tutorial());
-            if (!this.driver.isActivated) {
-                this.driver.start();
+            if (this.driver && this.driver.isActivated) {
+                this.driver.reset(true);
             }
+            const visibleSteps = this.tutorial();
+            if (!Array.isArray(visibleSteps) || visibleSteps.length === 0) {
+                this.$message({
+                    type: "info",
+                    message: this.$te("views.dashboard.admin.tutorial.no_steps")
+                        ? this.$t("views.dashboard.admin.tutorial.no_steps")
+                        : "Guided tour steps are not visible on this viewport."
+                });
+                return;
+            }
+            // Recreate Driver lazily so active i18n language labels are always applied
+            this.driver = new Driver({
+                doneBtnText: this.$t("globals.buttons.guide.doneBtnText"),
+                closeBtnText: this.$t("globals.buttons.guide.closeBtnText"),
+                nextBtnText: this.$t("globals.buttons.guide.nextBtnText"),
+                prevBtnText: this.$t("globals.buttons.guide.prevBtnText")
+            });
+            this.driver.defineSteps(visibleSteps);
+            this.driver.start();
         }
     }
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 .queue-table-col {
-    margin-bottom: 48px;
-}
-
-.tutorial_button {
-    position: fixed;
-    right: 16px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
-    z-index: 100;
+    margin-bottom: 24px;
 }
 
 @media (max-width: 767px) {
     .queue-table-col {
-        margin-bottom: 56px;
-    }
-
-    .tutorial_button {
-        right: 12px;
-        bottom: calc(8px + env(safe-area-inset-bottom));
+        margin-bottom: 20px;
     }
 }
 </style>

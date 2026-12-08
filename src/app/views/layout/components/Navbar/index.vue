@@ -13,10 +13,10 @@
 
             <error-log v-if="errorLogs.length > 0" class="right-menu-item error-logs"></error-log>
             <lang-select class="right-menu-item international"></lang-select>
-            <el-dropdown class="avatar-container right-menu-item" size="large" trigger="click">
+            <el-dropdown class="avatar-container right-menu-item" trigger="click">
                 <div class="avatar-wrapper">
-                    <i class="el-icon-user-solid user-avatar"></i>
-                    <i class="el-icon-caret-bottom"></i>
+                    <i class="el-icon-user-solid user-avatar" aria-hidden="true"></i>
+                    <i class="el-icon-caret-bottom" aria-hidden="true"></i>
                 </div>
                 <el-dropdown-menu slot="dropdown">
                     <router-link to="/">
@@ -29,8 +29,8 @@
                             {{ generateRouteTitle("settings") }}
                         </el-dropdown-item>
                     </router-link>
-                    <el-dropdown-item divided>
-                        <span @click="logoutUser" style="display:block;">
+                    <el-dropdown-item divided @click.native="logoutUser">
+                        <span>
                             {{ $t('views.layout.components.Navbar.logout') }}
                         </span>
                     </el-dropdown-item>
@@ -116,7 +116,7 @@ export default {
         display: flex;
         align-items: center;
         justify-content: center;
-        height: 50px;
+        height: 46px;
         min-width: 42px;
         padding: 0 10px;
         cursor: pointer;

@@ -1,42 +1,44 @@
 <template>
-    <div class="summaryTab-container" v-loading="loading" element-loading-text="Processing...">
+    <div class="summaryTab-container">
         <div v-if="!isTabDisabled">
             <el-row :gutter="16">
                 <el-col :span="24">
-                    <div class="summary-section-header">
-                        <span class="summary-section-title">Comparison of model performance measurements</span>
-                        <el-button size="mini" round type="success" icon="el-icon-download" :disabled="summary.boxplot === false || isBoxplotFallback" @click="downloadPlotImage('boxplot')"></el-button>
-                    </div>
-                    <!-- SVG Plot placeholder -->
-                    <div v-if="summary.boxplot !== false" class="plot-image-wrapper">
-                        <img id="summary-boxplot" class="animated fadeIn" :src="boxplotImageSrc" />
-                    </div>
-                    <div class="plot-placeholder" v-else>
-                        <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                    </div>
+                    <plot-viewer
+                        :src="boxplotUrl"
+                        title="Comparison of model performance measurements"
+                        filename="summaryTab_boxplot"
+                        alt="Comparison of model performance measurements boxplot"
+                        :loading="loading"
+                        loading-text="Rendering model comparison boxplot..."
+                        :show-svg-download="hasBoxplotSvg"
+                        :error-message="errorMessage"
+                        empty-title="No comparison plot available"
+                        empty-description="Select at least two valid models to compare resampling performance distributions."
+                        :show-empty-action="selectedModelsIDs.length >= 2"
+                        empty-action-text="Reload plot"
+                        @cancel="cancelSummaryRequest"
+                        @generate="handleFetchSummaryPlots"
+                        @download-svg="downloadPlotImage('boxplot')"
+                    ></plot-viewer>
                 </el-col>
             </el-row>
             <el-row type="flex" align="top" :gutter="16" class="is-responsive-wrap summary-details-row">
-                <el-col :xs="24" :md="differencesColSpan" v-if="summary.info.differences">
+                <el-col :xs="24" :md="differencesColSpan" v-if="summaryInfo.differences">
                     <div class="summary-section-header">
                         <span class="summary-section-title">Performance measurements</span>
-                        <el-button size="mini" round type="success" icon="el-icon-document-copy" @click="copyToClipboard(summary.info.differences, $event)"></el-button>
+                        <el-button size="mini" round type="success" icon="el-icon-document-copy" title="Copy to clipboard" @click="copyToClipboard(summaryInfo.differences, $event)"></el-button>
                     </div>
                     <div class="code-output">
-                        <div class="highlight_code">
-                            {{ summary.info.differences }}
-                        </div>
+                        <div class="highlight_code">{{ summaryInfo.differences }}</div>
                     </div>
                 </el-col>
-                <el-col :xs="24" :md="summaryColSpan" v-if="summary.info.summary">
+                <el-col :xs="24" :md="summaryColSpan" v-if="summaryInfo.summary">
                     <div class="summary-section-header">
                         <span class="summary-section-title">Model fitting result summaries</span>
-                        <el-button size="mini" round type="success" icon="el-icon-document-copy" @click="copyToClipboard(summary.info.summary, $event)"></el-button>
+                        <el-button size="mini" round type="success" icon="el-icon-document-copy" title="Copy to clipboard" @click="copyToClipboard(summaryInfo.summary, $event)"></el-button>
                     </div>
                     <div class="code-output">
-                        <div class="highlight_code">
-                            {{ summary.info.summary }}
-                        </div>
+                        <div class="highlight_code">{{ summaryInfo.summary }}</div>
                     </div>
                 </el-col>
             </el-row>
@@ -48,16 +50,25 @@
     </div>
 </template>
 <script>
+import axios from "axios";
 import { fetchGraphSummary } from "@/api/plots";
-import { md5String } from "@/utils";
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { debounce } from "@/utils/helpers";
+import PlotViewer from "@/components/PlotViewer";
+import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 
-import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
+var EMPTY_INFO = Object.freeze({
+    summary: "",
+    differences: "",
+});
 
 export default {
     name: "summaryTab",
     mixins: [responsiveMixin],
+    components: {
+        PlotViewer,
+    },
     props: {
         columnName: {
             type: String,
@@ -67,41 +78,28 @@ export default {
             type: Boolean,
             default: true,
         },
+        isActive: {
+            type: Boolean,
+            default: true,
+        },
     },
     data() {
         return {
             loading: false,
-            summary: {
-                boxplot: false,
-                boxplot_png: false,
-                info: {
-                    summary: false,
-                    differences: false,
-                },
-            },
+            boxplotUrl: "",
+            hasBoxplotSvg: false,
+            errorMessage: "",
+            summaryInfo: EMPTY_INFO,
         };
     },
     computed: {
-        isBoxplotFallback() {
-            return this.summary.boxplot === line_chart_404;
-        },
-        boxplotImageSrc() {
-            const png = this.summary.boxplot_png;
-            if (!png) {
-                return "";
-            }
-            if (png === line_chart_404 || png.indexOf("data:") === 0 || png.indexOf("static/") === 0 || png.indexOf("/") === 0) {
-                return png;
-            }
-            return "data:image/png;base64," + png;
-        },
         differencesColSpan() {
             // If there is no summary, expand to full width
-            return this.summary.info.summary ? 12 : 24;
+            return this.summaryInfo.summary ? 12 : 24;
         },
         summaryColSpan() {
             // If there are no differences, expand to full width
-            return this.summary.info.differences ? 12 : 24;
+            return this.summaryInfo.differences ? 12 : 24;
         },
         selectedOutcomeOptions: {
             get() {
@@ -117,7 +115,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedOutcomeOptionsIDs", value);
-            }
+            },
         },
         selectedFeatureSetId: {
             get() {
@@ -136,99 +134,200 @@ export default {
             },
         },
     },
+    created() {
+        this._blobRegistry = createBlobRegistry();
+        this._svgStore = Object.create(null);
+        this._cancelSource = null;
+        this._reqSeq = 0;
+        this._isViewActive = Boolean(this.isActive);
+        this._isDirty = false;
+        this._debouncedFetch = debounce(() => {
+            if (!this._isViewActive || this.isTabDisabled || this.selectedModelsIDs.length < 2) {
+                this._isDirty = true;
+                return;
+            }
+            this._isDirty = false;
+            this.handleFetchSummaryPlots();
+        }, 250);
+    },
     mounted() {
-        console.log("mounted: summaryTab");
-        if (this.isTabDisabled === false && this.selectedModelsIDs.length > 0) {
+        this._isViewActive = Boolean(this.isActive);
+        if (this.isTabDisabled === false && this.selectedModelsIDs.length >= 2) {
+            if (this._isViewActive) {
+                this.handleFetchSummaryPlots();
+            } else {
+                this._isDirty = true;
+            }
+        }
+    },
+    activated() {
+        this._isViewActive = true;
+        if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= 2) {
+            this._isDirty = false;
             this.handleFetchSummaryPlots();
         }
+    },
+    deactivated() {
+        this._isViewActive = false;
+    },
+    beforeDestroy() {
+        if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
+            this._debouncedFetch.clear();
+        }
+        this._reqSeq += 1;
+        if (this._cancelSource) {
+            this._cancelSource.cancel("Component destroyed");
+            this._cancelSource = null;
+        }
+        if (this._blobRegistry) {
+            this._blobRegistry.revokeAll();
+            this._blobRegistry = null;
+        }
+        this._svgStore = null;
     },
     methods: {
         copyToClipboard(content, event) {
             clipboard(content, event);
         },
-
-        downloadPlotImage(imageType, itemIndex = null) {
-            if (typeof this.summary[imageType] === "undefined") {
-                return;
+        clearPlotAssets() {
+            if (this._blobRegistry) {
+                this._blobRegistry.revokeAll();
             }
-            let svgString = "";
-            let downloadName = this.$options.name + "_" + imageType;
-            if (itemIndex !== null) {
-                if (typeof this.summary[imageType][itemIndex] !== "undefined") {
-                    svgString = this.summary[imageType][itemIndex].svg;
-                    downloadName = downloadName + "_" + itemIndex;
-                }
-            } else {
-                svgString = this.summary[imageType];
+            this._svgStore = Object.create(null);
+            this.boxplotUrl = "";
+            this.hasBoxplotSvg = false;
+        },
+        cancelSummaryRequest() {
+            this._reqSeq += 1;
+            if (this._cancelSource) {
+                this._cancelSource.cancel("Cancelled by user");
+                this._cancelSource = null;
             }
-            if (svgString === "") {
-                return;
-            }
-
-            downloadName = downloadName + ".svg";
-
-            const svgImage = "data:image/svg+xml;base64," + svgString;
-            const svgBlob = new Blob([window.atob(decodeURIComponent(svgImage.substring(26))) + "<!-- created by PANDORA: https://atomic-lab.org -->"], {
-                type: "image/svg+xml;charset=utf-8",
+            this.loading = false;
+            this.$message({
+                type: "info",
+                message: "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
+                duration: 5000,
             });
-
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement("a");
-            downloadLink.href = svgUrl;
-            downloadLink.download = downloadName;
-
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
+        },
+        scheduleDirtyOrRefresh() {
+            if (this.isTabDisabled || this.selectedModelsIDs.length < 2) {
+                this._isDirty = false;
+                this.clearPlotAssets();
+                this.summaryInfo = EMPTY_INFO;
+                return;
+            }
+            if (!this._isViewActive) {
+                this._isDirty = true;
+                this._reqSeq += 1;
+                if (this._cancelSource) {
+                    this._cancelSource.cancel("Tab inactive");
+                    this._cancelSource = null;
+                }
+                this.loading = false;
+                return;
+            }
+            this._debouncedFetch();
+        },
+        downloadPlotImage(imageType) {
+            var svgB64 = this._svgStore ? this._svgStore[imageType] : "";
+            if (!svgB64) {
+                return;
+            }
+            var ok = downloadBase64Svg(svgB64, this.$options.name + "_" + imageType + ".svg");
+            if (!ok) {
+                this.$message.error("Unable to export SVG file.");
+            }
         },
         handleFetchSummaryPlots() {
-            this.loading = true;
+            if (!this.selectedFeatureSetId || this.selectedModelsIDs.length < 2) {
+                return;
+            }
+            if (this._cancelSource) {
+                this._cancelSource.cancel("Superseded summary plot request");
+            }
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            var reqSeq = this._reqSeq + 1;
+            this._reqSeq = reqSeq;
 
-            fetchGraphSummary({
+            this.loading = true;
+            this.errorMessage = "";
+
+            fetchGraphSummary(
+                {
                     resampleID: this.selectedFeatureSetId,
                     modelsIDs: JSON.stringify(this.selectedModelsIDs),
-                })
+                },
+                { cancelToken: source.token }
+            )
                 .then((response) => {
-                    let respData = response.data.message;
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    var respData = response && response.data ? response.data.message : null;
+
+                    this.clearPlotAssets();
+                    var nextSummaryText = "";
+                    var nextDiffText = "";
 
                     if (respData && typeof respData === "object") {
-                        for (const [respIndex, respItem] of Object.entries(respData)) {
-                            // Check if respItem is an object and not null
-                            if (typeof respItem === "object" && respItem !== null) {
-                                for (const [respSumIndex, encodedResult] of Object.entries(respItem)) {
-                                    try {
-                                        // Safely decode base64 encoded results
-                                        if (typeof encodedResult === 'string') {
-                                            this.$set(this.summary.info, respSumIndex, window.atob(encodedResult));
+                        var keys = Object.keys(respData);
+                        for (var i = 0; i < keys.length; i++) {
+                            var respIndex = keys[i];
+                            var respItem = respData[respIndex];
+                            if (respItem && typeof respItem === "object") {
+                                var subKeys = Object.keys(respItem);
+                                for (var j = 0; j < subKeys.length; j++) {
+                                    var subKey = subKeys[j];
+                                    var encoded = respItem[subKey];
+                                    if (typeof encoded === "string" && encoded.length > 0) {
+                                        var decoded = decodeBase64Utf8(encoded);
+                                        if (subKey === "summary") {
+                                            nextSummaryText = decoded;
+                                        } else if (subKey === "differences") {
+                                            nextDiffText = decoded;
                                         }
-                                    } catch (error) {
-                                        console.error('Error decoding base64 string:', error);
-                                        this.$set(this.summary.info, respSumIndex, false);
                                     }
                                 }
-                            } else if (typeof respItem === 'string') {
-                                // Check the length of the string response item
-                                if (respItem.length < 15) {
-                                    this.$set(this.summary, respIndex, line_chart_404);
-                                } else {
-                                    try {
-                                        this.$set(this.summary, respIndex, encodeURIComponent(respItem));
-                                    } catch (error) {
-                                        console.error('Error encoding URI component:', error);
-                                        this.$set(this.summary, respIndex, false);
-                                    }
+                            } else if (typeof respItem === "string" && respItem.length >= 15 && isValidPlotPayload(respItem)) {
+                                if (respIndex === "boxplot_png") {
+                                    this.boxplotUrl = this._blobRegistry.fromBase64(respItem, "image/png");
+                                } else if (respIndex === "boxplot") {
+                                    this._svgStore.boxplot = respItem;
+                                    this.hasBoxplotSvg = true;
+                                } else if (respIndex.slice(-4) !== "_png") {
+                                    this._svgStore[respIndex] = respItem;
                                 }
-                            } else {
-                                console.error('Unexpected data type in response:', typeof respItem);
-                                console.log(respItem);
                             }
                         }
+
+                        if (!this.boxplotUrl && this._svgStore.boxplot) {
+                            this.boxplotUrl = this._blobRegistry.fromBase64(this._svgStore.boxplot, "image/svg+xml");
+                        }
+                        if (!this.boxplotUrl) {
+                            this.errorMessage = "Comparison boxplot could not be generated for the selected models.";
+                        }
+                    } else {
+                        this.errorMessage = "No summary data returned by the server.";
                     }
 
+                    this.summaryInfo = Object.freeze({
+                        summary: nextSummaryText,
+                        differences: nextDiffText,
+                    });
                     this.loading = false;
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    this.errorMessage = this.$t("globals.errors.request_general");
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
                         type: "error",
@@ -239,44 +338,30 @@ export default {
         },
     },
     watch: {
-        /**
-         * Watch for model selection change
-         * @param  {[type]} newVal [description]
-         * @param  {[type]} oldVal [description]
-         * @return {[type]}        [description]
-         */
-        selectedModelsIDs: function(newVal, oldVal) {
-            console.log("summaryTab getting new handleFetchSummaryPlots based on model change");
-            if (this.isTabDisabled === false) {
-                // Remove any previously selected variables
+        isActive(active) {
+            this._isViewActive = Boolean(active);
+            if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= 2) {
+                this._isDirty = false;
                 this.handleFetchSummaryPlots();
             }
         },
-        /**
-         * Once tab is enabled lets load the data
-         * @param  boolean  newVal New item value
-         * @param  boolean  oldVal Old item value
-         * @return null
-         */
-        isTabDisabled: function(newVal, oldVal) {
+        /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
+        selectedModelsIDs() {
+            this.scheduleDirtyOrRefresh();
+        },
+        selectedFeatureSetId() {
+            this.scheduleDirtyOrRefresh();
+        },
+        /** Once tab is enabled lets load the data */
+        isTabDisabled(newVal) {
             if (newVal === false) {
-                this.handleFetchSummaryPlots();
+                this.scheduleDirtyOrRefresh();
             }
         },
     },
 };
-
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
-.plot-placeholder {
-    text-align: center;
-
-    >i {
-        font-size: 256px;
-        color: #333333;
-    }
-}
-
 .code-output {
     max-height: 360px;
     font-size: 12px;
@@ -343,15 +428,4 @@ export default {
     margin-top: 16px;
     row-gap: 16px;
 }
-
-/* Graphs */
-#summary-boxplot {
-    max-width: 100%;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-}
-
-#summary-rocplot {}
-
 </style>

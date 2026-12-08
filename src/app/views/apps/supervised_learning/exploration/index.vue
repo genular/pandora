@@ -21,13 +21,13 @@
                 </el-tooltip>
                 <el-tooltip placement="top" v-if="selectedFeatureSetId > 0">
                     <div slot="content">{{ $t("globals.buttons.copy") }}</div>
-                    <el-button class="header-badge-btn animated flipInX" type="success" size="mini" round @click="copyToClipboard(selectedFeatureSetId, $event)">
+                    <el-button class="header-badge-btn" type="success" size="mini" round @click="copyToClipboard(selectedFeatureSetId, $event)">
                         {{ $t("views.apps.supervised_learning.exploration.header.selected_dataset") }}: {{ selectedFeatureSetId }}
                     </el-button>
                 </el-tooltip>
                 <el-tooltip placement="top" v-if="selectedModelsIDs.length > 0">
                     <div slot="content">{{ $t("globals.buttons.copy") }}</div>
-                    <el-button class="header-badge-btn models-badge-btn animated flipInX" type="success" plain size="mini" round @click="copyToClipboard(JSON.stringify(selectedModelsIDs), $event)">
+                    <el-button class="header-badge-btn models-badge-btn" type="success" plain size="mini" round @click="copyToClipboard(JSON.stringify(selectedModelsIDs), $event)">
                         {{ $t("views.apps.supervised_learning.exploration.header.selected_models") }}: {{ selectedModelsIDs.join(", ") }}
                     </el-button>
                 </el-tooltip>
@@ -48,6 +48,7 @@
     </div>
 </template>
 <script>
+import axios from "axios";
 import clipboard from "@/utils/clipboard";
 
 import { fetchQueueExplorationDetails as ApiFetchQueueExplorationDetails } from "@/api/backend";
@@ -144,8 +145,14 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedOutcomeOptionsIDs", value);
-            }
+            },
         },
+    },
+    created() {
+        this._loadedQueueID = null;
+        this._reqSeq = 0;
+        this._cancelSource = null;
+        this._hasMounted = false;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
@@ -158,19 +165,29 @@ export default {
             this._hasMounted = false;
             return;
         }
+        // Preserve scroll, selected models & cached charts when hopping back to the same loaded queue
+        if (this._loadedQueueID !== null && this.selectedQueueID === this._loadedQueueID) {
+            return;
+        }
         this.resetExploration();
     },
     deactivated() {
         this._hasMounted = false;
     },
+    beforeDestroy() {
+        this._reqSeq += 1;
+        if (this._cancelSource) {
+            this._cancelSource.cancel("Component destroyed");
+            this._cancelSource = null;
+        }
+    },
     methods: {
         resetExploration() {
-            console.log("Current selectedModelsIDs:", this.selectedModelsIDs);
+            this._loadedQueueID = null;
             // Check if new queue is selected if we already have loaded queue details
             if (typeof this.jobDetailsData.queueDetails.id !== "undefined") {
                 // If completely new queue is selected
                 if (this.selectedQueueID !== this.jobDetailsData.queueDetails.id) {
-                    console.log("Resting exploration variables");
                     this.selectedFeatureSetId = 0;
                     this.jobDetailsData = {
                         // Returned from server
@@ -181,16 +198,14 @@ export default {
                         // In the JS
                         resampleModels: [],
                         // Array of selected performaceVariables
-                        performance: []
+                        performance: [],
                     };
                     // Reset any selected models for the resample
                     this.selectedModelsIDs = [];
                 }
             } else {
-                console.log("Fetching queue exploration details for first time (resetExploration)");
-                // in case user is back on page and he didn't changed selection
+                // First load
                 this.selectedFeatureSetId = 0;
-                // Reset any selected models for the resample
                 this.selectedModelsIDs = [];
             }
 
@@ -199,73 +214,91 @@ export default {
                 this.selectedOutcomeOptionsIDs = [0];
                 this.getDatasetResamples();
             });
-
         },
         getDatasetResamples() {
-            console.log("getDatasetResamples: " + this.selectedQueueID);
-
-            this.jobDetailsData.performance = [];
+            if (this._cancelSource) {
+                this._cancelSource.cancel("Superseded exploration details request");
+            }
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            var reqSeq = this._reqSeq + 1;
+            this._reqSeq = reqSeq;
+            var requestedQueueID = this.selectedQueueID;
 
             this.explorationLoading = true;
-            ApiFetchQueueExplorationDetails({ queueID: this.selectedQueueID, measurements: this.initialMeasurements, selectedOutcomeOptionsIDs: this.selectedOutcomeOptionsIDs })
+            ApiFetchQueueExplorationDetails(
+                {
+                    queueID: requestedQueueID,
+                    measurements: this.initialMeasurements,
+                    selectedOutcomeOptionsIDs: this.selectedOutcomeOptionsIDs,
+                },
+                { cancelToken: source.token }
+            )
                 .then((response) => {
-                    if (response.data.success === true) {
-                        this.jobDetailsData.resamplesList = response.data.message.resamplesList;
-                        this.jobDetailsData.modelsList = response.data.message.modelsList;
-                        this.jobDetailsData.queueDetails = response.data.message.queueDetails;
-                        this.jobDetailsData.performaceVariables = response.data.message.performaceVariables;
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    if (response && response.data && response.data.success === true) {
+                        var msg = response.data.message || {};
+                        var availVars = Array.isArray(msg.performaceVariables) ? msg.performaceVariables : [];
+                        this.jobDetailsData.resamplesList = Array.isArray(msg.resamplesList) ? msg.resamplesList : [];
+                        this.jobDetailsData.modelsList = Array.isArray(msg.modelsList) ? msg.modelsList : [];
+                        this.jobDetailsData.queueDetails = msg.queueDetails || {};
+                        this.jobDetailsData.performaceVariables = availVars;
+                        this._loadedQueueID = requestedQueueID;
 
-                        console.log("Trying to preselect performance variables:");
                         if (this.jobDetailsData.queueDetails.outcomeMappings && this.jobDetailsData.queueDetails.outcomeMappings.length > 0) {
-
-                            console.log("Outcome mappings found!");
-                            console.log(this.jobDetailsData.queueDetails.outcomeMappings);
-
                             // Copy the first outcomeMapping and modify it as needed
-                            let newOutcomeOption = { ...this.jobDetailsData.queueDetails.outcomeMappings[0] };
-                            newOutcomeOption.id = 0;
-                            newOutcomeOption.class_original = "Overall";
-                            newOutcomeOption.class_remapped = "overall";
-
-                            // Prepare selectedOutcomeOptions by mapping outcomeMappings
-                            this.selectedOutcomeOptions = this.jobDetailsData.queueDetails.outcomeMappings.map(mapping => ({
-                                id: mapping.id,
-                                drid: mapping.drid,
-                                class_column: mapping.class_column,
-                                class_type: mapping.class_type,
-                                class_original: mapping.class_original,
-                                class_remapped: mapping.class_remapped
-                            }));
-
-                            // Add the modified copy to the beginning of the array
-                            this.selectedOutcomeOptions.unshift(newOutcomeOption);
-                        }
-                        // Preselect if nothing selected, e.g., first run
-                        if (this.jobDetailsData.performance.length < 1) {
-                            const preferredVariables = ["Accuracy", "PredictAUC", "Sensitivity", "Specificity", "Recall"];
-                            this.jobDetailsData.performance = [];
-
-                            // Add preferred variables if they exist in performaceVariables
-                            preferredVariables.forEach(item => {
-                                if (this.jobDetailsData.performaceVariables.includes(item)) {
-                                    this.jobDetailsData.performance.push(item);
-                                }
+                            var newOutcomeOption = Object.assign({}, this.jobDetailsData.queueDetails.outcomeMappings[0], {
+                                id: 0,
+                                class_original: "Overall",
+                                class_remapped: "overall",
                             });
 
-                            // Calculate the number of variables still needed to preselect
-                            const neededVars = 5 - this.jobDetailsData.performance.length;
+                            // Prepare selectedOutcomeOptions by mapping outcomeMappings
+                            var mappedOptions = this.jobDetailsData.queueDetails.outcomeMappings.map(function (mapping) {
+                                return {
+                                    id: mapping.id,
+                                    drid: mapping.drid,
+                                    class_column: mapping.class_column,
+                                    class_type: mapping.class_type,
+                                    class_original: mapping.class_original,
+                                    class_remapped: mapping.class_remapped,
+                                };
+                            });
 
-                            // Add more variables from performaceVariables if needed, avoiding duplicates
-                            if (neededVars > 0) {
-                                const additionalVars = this.jobDetailsData.performaceVariables.filter(item => 
-                                    !this.jobDetailsData.performance.includes(item)
-                                ).slice(0, neededVars);
-                                
-                                this.jobDetailsData.performance = [...this.jobDetailsData.performance, ...additionalVars];
-                            }
+                            mappedOptions.unshift(newOutcomeOption);
+                            this.selectedOutcomeOptions = mappedOptions;
                         }
 
+                        // Keep still-valid chosen performance variables; preselect defaults when empty
+                        var keptPerformance = (this.jobDetailsData.performance || []).filter(function (item) {
+                            return availVars.indexOf(item) !== -1;
+                        });
+                        if (keptPerformance.length < 1) {
+                            var preferredVariables = ["Accuracy", "PredictAUC", "Sensitivity", "Specificity", "Recall"];
+                            var defaults = [];
+                            for (var i = 0; i < preferredVariables.length; i++) {
+                                if (availVars.indexOf(preferredVariables[i]) !== -1) {
+                                    defaults.push(preferredVariables[i]);
+                                }
+                            }
+                            var neededVars = 5 - defaults.length;
+                            if (neededVars > 0) {
+                                var additionalVars = availVars
+                                    .filter(function (item) {
+                                        return defaults.indexOf(item) === -1;
+                                    })
+                                    .slice(0, neededVars);
+                                defaults = defaults.concat(additionalVars);
+                            }
+                            this.jobDetailsData.performance = defaults;
+                        } else {
+                            this.jobDetailsData.performance = keptPerformance;
+                        }
                     } else {
+                        this._loadedQueueID = null;
                         // Something went wrong, cannot fetch details from Server
                         this.$message({
                             message: this.$t("globals.errors.request_general"),
@@ -273,14 +306,18 @@ export default {
                             duration: 10000,
                             showClose: true,
                         });
-
-                        // this.$router.push({
-                        //     path: "/dashboard",
-                        // });
                     }
                     this.explorationLoading = false;
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    this._loadedQueueID = null;
                     console.log(error);
                     this.explorationLoading = false;
                 });
@@ -316,7 +353,6 @@ export default {
                             check = true;
                         }
                     } else if (Array.isArray(restrictionVariable)) {
-                        let more_or_eq = 0;
                         // If there is nothing in array TAB is always disabled
                         if (restrictionVariable.length < 1) {
                             check = true;

@@ -4,15 +4,15 @@
             <i class="fa fa-bug" aria-hidden="true"></i>
         </el-badge>
 
-        <el-dialog :title="$t('components.ErrorLog.dialog.help-us')" :visible.sync="errorDialog" width="80%" append-to-body :lock-scroll="false">
+        <el-dialog :title="dialogTitle" :visible.sync="errorDialog" width="80%" append-to-body :lock-scroll="false">
             <el-row type="flex" align="middle" class="is-responsive-wrap error-log-header" :gutter="12">
                 <el-col class="help-us" :xs="24" :sm="16">
                     {{ $t('components.ErrorLog.dialog.help-us') }}
-                    <a href="https://github.com/genular/pandora#submitting-bugs-and-enhancements" target="_blank">{{ $t('components.ErrorLog.dialog.more-info') }}</a>
+                    <a href="https://github.com/genular/pandora#submitting-bugs-and-enhancements" target="_blank" rel="noopener noreferrer">{{ $t('components.ErrorLog.dialog.more-info') }}</a>
                 </el-col>
                 <el-col class="actions" :xs="24" :sm="8">
-                    <el-button size="mini" round type="primary" icon="el-icon-delete" @click="clearErrorLog()"></el-button>
-                    <el-button size="mini" round type="primary" icon="el-icon-download" @click="copyToClipboard($event)"></el-button>
+                    <el-button size="mini" round type="primary" icon="el-icon-delete" title="Clear error log" aria-label="Clear error log" @click="clearErrorLog()"></el-button>
+                    <el-button size="mini" round type="primary" icon="el-icon-document-copy" title="Copy error log to clipboard" aria-label="Copy error log to clipboard" @click="copyToClipboard($event)"></el-button>
                 </el-col>
             </el-row>
 
@@ -21,11 +21,11 @@
                     <template slot-scope="scope">
                         <div class="message-item">
                             <span class="message-title">{{ $t('components.ErrorLog.table.message') }}:</span>
-                            <el-tag v-if="scope.row.err" type="danger">{{ scope.row.err.message }}</el-tag>
+                            <el-tag v-if="resolveMessage(scope.row)" type="danger">{{ resolveMessage(scope.row) }}</el-tag>
                         </div>
                         <div class="message-item">
                             <span class="message-title" style="padding-right: 10px;">Info: </span>
-                            <el-tag v-if="scope.row.vm && scope.row.vm.$vnode" type="warning">{{ scope.row.vm.$vnode.tag }} error in {{ scope.row.info }}</el-tag>
+                            <el-tag v-if="resolveVmTag(scope.row) || scope.row.info" type="warning">{{ resolveVmTag(scope.row) }} error in {{ scope.row.info }}</el-tag>
                         </div>
                         <div class="message-item">
                             <span class="message-title" style="padding-right: 16px;">Url: </span>
@@ -36,7 +36,7 @@
                 <el-table-column label="Traceback" min-width="260">
                     <template slot-scope="scope">
                         <div class="error-description">
-                            <pre v-if="scope.row.err" class="code-output"><div class="highlight_code">{{ scope.row.err.stack }}</div></pre>
+                            <pre v-if="resolveStack(scope.row)" class="code-output"><div class="highlight_code">{{ resolveStack(scope.row) }}</div></pre>
                         </div>
                     </template>
                 </el-table-column>
@@ -55,6 +55,11 @@ export default {
         };
     },
     computed: {
+        dialogTitle() {
+            return this.$te && this.$te("components.ErrorLog.dialog.title")
+                ? this.$t("components.ErrorLog.dialog.title")
+                : "Error Log Overview";
+        },
         errorLogs: {
             get() {
                 return this.$store.getters.errorLogs;
@@ -65,21 +70,38 @@ export default {
         }
     },
     methods: {
+        resolveMessage(log) {
+            if (!log) return "";
+            if (typeof log.message === "string" && log.message) return log.message;
+            return log.err ? (log.err.message || String(log.err)) : "";
+        },
+        resolveVmTag(log) {
+            if (!log) return "unknown";
+            if (log.vmTag) return log.vmTag;
+            return log.vm && log.vm.$vnode ? log.vm.$vnode.tag : "unknown";
+        },
+        resolveStack(log) {
+            if (!log) return "";
+            if (typeof log.stack === "string" && log.stack) return log.stack;
+            return log.err && log.err.stack ? log.err.stack : "";
+        },
         clearErrorLog() {
             this.$store.dispatch("clearLog");
         },
         copyToClipboard(event) {
-            const logs = [];
+            var self = this;
+            var logs = [];
             this.errorLogs.forEach(function(log) {
-                const vmTag = log.vm && log.vm.$vnode ? log.vm.$vnode.tag : "unknown";
+                var vmTag = self.resolveVmTag(log);
                 logs.push({
-                    message: log.err ? (log.err.message || String(log.err)) : "",
+                    message: self.resolveMessage(log),
                     info: vmTag + " error in " + (log.info || ""),
                     url: log.url || "",
-                    error: log.err && log.err.stack ? log.err.stack : ""
+                    timestamp: log.timestamp || "",
+                    error: self.resolveStack(log)
                 });
             });
-            clipboard(JSON.stringify(logs), event);
+            clipboard(JSON.stringify(logs, null, 2), event);
         }
     }
 };

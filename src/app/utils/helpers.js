@@ -100,12 +100,139 @@ export function findMinMax(objectArray, objProp, decimalPoint) {
  * @return {boolean}   Returns boolean
  */
 export function IsJsonString(str) {
+    if (typeof str !== "string" || !str.length) {
+        return false;
+    }
     try {
         JSON.parse(str);
     } catch (e) {
         return false;
     }
     return true;
+}
+
+/**
+ * UTF-8-safe base64 encoder for arbitrary strings (Babel 6 safe).
+ * Prevents DOMException on Unicode/Greek biomedical labels or accented names.
+ * @param  {string} str
+ * @return {string}
+ */
+export function encodeStringBase64(str) {
+    var input = str === null || typeof str === "undefined" ? "" : String(str);
+    return encodeURIComponent(window.btoa(unescape(encodeURIComponent(input))));
+}
+
+/**
+ * UTF-8-safe JSON + base64 + URI encoder for API requests (Babel 6 safe).
+ * @param  {*} data
+ * @return {string}
+ */
+export function encodeJsonBase64(data) {
+    return encodeStringBase64(JSON.stringify(data));
+}
+
+/**
+ * Circular-safe, depth- and length-bounded serializer for console & error log capture.
+ * Prevents retaining detached DOM nodes, Vue components, or huge Axios payloads.
+ * @param  {*}      value
+ * @param  {number} [maxDepth=3]
+ * @param  {number} [maxLen=2000]
+ * @return {*}
+ */
+export function safeSerializeForLog(value, maxDepth, maxLen) {
+    var depthLimit = typeof maxDepth === "number" ? maxDepth : 3;
+    var strLimit = typeof maxLen === "number" ? maxLen : 2000;
+    var seen = [];
+
+    function truncate(text) {
+        if (text.length <= strLimit) {
+            return text;
+        }
+        return text.slice(0, strLimit) + "...[truncated " + (text.length - strLimit) + " chars]";
+    }
+
+    function walk(val, depth) {
+        if (val === null || typeof val === "undefined") {
+            return val;
+        }
+        var t = typeof val;
+        if (t === "boolean" || t === "number") {
+            return val;
+        }
+        if (t === "string") {
+            return truncate(val);
+        }
+        if (t === "function") {
+            return "[Function" + (val.name ? ": " + val.name : "") + "]";
+        }
+        if (t === "symbol") {
+            return String(val);
+        }
+        if (val instanceof Error) {
+            return {
+                name: val.name || "Error",
+                message: truncate(String(val.message || "")),
+                stack: val.stack ? truncate(String(val.stack)) : "",
+            };
+        }
+        if (val instanceof Date) {
+            return isNaN(val.getTime()) ? "Invalid Date" : val.toISOString();
+        }
+        if (typeof Element !== "undefined" && val instanceof Element) {
+            return "[DOMElement <" + String(val.tagName || "").toLowerCase() + ">]";
+        }
+        if (val._isVue === true) {
+            var tag = val.$vnode && val.$vnode.tag ? val.$vnode.tag : (val.$options && val.$options.name ? val.$options.name : "VueComponent");
+            return "[VueComponent " + tag + "]";
+        }
+        if (seen.indexOf(val) !== -1) {
+            return "[Circular]";
+        }
+        if (depth >= depthLimit) {
+            if (Array.isArray(val)) {
+                return "[Array(" + val.length + ")]";
+            }
+            return "[Object]";
+        }
+        seen.push(val);
+        try {
+            if (Array.isArray(val)) {
+                var arrMax = Math.min(val.length, 50);
+                var arrOut = [];
+                for (var i = 0; i < arrMax; i++) {
+                    arrOut.push(walk(val[i], depth + 1));
+                }
+                if (val.length > arrMax) {
+                    arrOut.push("...[" + (val.length - arrMax) + " more items]");
+                }
+                return arrOut;
+            }
+            var keys = Object.keys(val);
+            var keyMax = Math.min(keys.length, 50);
+            var objOut = {};
+            for (var k = 0; k < keyMax; k++) {
+                var key = keys[k];
+                try {
+                    objOut[key] = walk(val[key], depth + 1);
+                } catch (err) {
+                    objOut[key] = "[Unreadable]";
+                }
+            }
+            if (keys.length > keyMax) {
+                objOut.__truncatedKeys = keys.length - keyMax;
+            }
+            return objOut;
+        } catch (e) {
+            return "[Unserializable]";
+        } finally {
+            var idx = seen.indexOf(val);
+            if (idx !== -1) {
+                seen.splice(idx, 1);
+            }
+        }
+    }
+
+    return walk(value, 0);
 }
 
 /** Created MD5 Hash from ID values contained in array
@@ -255,25 +382,19 @@ export function debounce(func, wait, immediate) {
 
 /**
  * [tableSorting description]
+ * Non-mutating numeric comparator for nested table metric cells.
  * @param  {[type]} v1        [description]
  * @param  {[type]} v2        [description]
  * @param  {[type]} columnIds [description]
  * @return {[type]}           [description]
  */
 export function tableSorting(v1, v2, columnIds) {
-    if (typeof v1[columnIds[0]] === "undefined") {
-        v1[columnIds[0]] = {};
-        v1[columnIds[0]][columnIds[1]] = 0;
-    } else if (typeof v1[columnIds[0]][columnIds[1]] === "undefined") {
-        v1[columnIds[0]][columnIds[1]] = 0;
+    var raw1 = v1 && v1[columnIds[0]] && typeof v1[columnIds[0]][columnIds[1]] !== "undefined" ? v1[columnIds[0]][columnIds[1]] : null;
+    var raw2 = v2 && v2[columnIds[0]] && typeof v2[columnIds[0]][columnIds[1]] !== "undefined" ? v2[columnIds[0]][columnIds[1]] : null;
+    var n1 = raw1 !== null && raw1 !== "" && isNumeric(raw1) ? parseFloat(raw1) : -Infinity;
+    var n2 = raw2 !== null && raw2 !== "" && isNumeric(raw2) ? parseFloat(raw2) : -Infinity;
+    if (n1 === n2) {
+        return 0;
     }
-
-    if (typeof v2[columnIds[0]] === "undefined") {
-        v2[columnIds[0]] = {};
-        v2[columnIds[0]][columnIds[1]] = 0;
-    } else if (typeof v2[columnIds[0]][columnIds[1]] === "undefined") {
-        v2[columnIds[0]][columnIds[1]] = 0;
-    }
-
-    return v1[columnIds[0]][columnIds[1]] - v2[columnIds[0]][columnIds[1]];
+    return n1 < n2 ? -1 : 1;
 }

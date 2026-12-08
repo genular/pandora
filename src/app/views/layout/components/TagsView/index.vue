@@ -3,23 +3,30 @@
         <scroll-pane class="tags-view-wrapper" ref="scrollPane">
             <router-link
                 ref="tag"
-                class="tags-view-item animated flipInX"
+                class="tags-view-item"
                 :class="isActive(tag) ? 'active' : ''"
-                v-for="tag in Array.from(visitedViews)"
+                v-for="tag in visitedViews"
                 :to="tag.path"
                 :key="tag.path"
                 @contextmenu.prevent.native="openMenu(tag, $event)"
             >
-                {{ generateRouteTitle(tag.title) }}
-                <span v-if="visitedViews.length > 1" class="el-icon-close" @click.prevent.stop="closeSelectedTag(tag)"></span>
+                <span class="tag-title">{{ formatTagTitle(tag.title) }}</span>
+                <button
+                    v-if="visitedViews.length > 1"
+                    type="button"
+                    class="tag-close-btn el-icon-close"
+                    :title="closeTabLabel"
+                    :aria-label="closeTabLabel + ': ' + formatTagTitle(tag.title)"
+                    @click.prevent.stop="closeSelectedTag(tag)"
+                ></button>
             </router-link>
         </scroll-pane>
 
-        <div class="context-menu" v-show="visible" :style="{ left: left + 'px', top: top + 'px' }">
+        <div class="context-menu" v-show="visible" :style="{ left: left + 'px', top: top + 'px' }" role="menu">
             <ul class="menu-options">
-                <li class="menu-option" @click="closeSelectedTag(selectedTag)">{{ $t('views.layout.components.TagsView.context_menu.close') }}</li>
-                <li class="menu-option" @click="closeOthersTags">{{ $t('views.layout.components.TagsView.context_menu.close_others') }}</li>
-                <li class="menu-option" @click="closeAllTags">{{ $t('views.layout.components.TagsView.context_menu.close_all') }}</li>
+                <li class="menu-option" role="menuitem" @click="closeSelectedTag(selectedTag)">{{ $t('views.layout.components.TagsView.context_menu.close') }}</li>
+                <li class="menu-option" role="menuitem" @click="closeOthersTags">{{ $t('views.layout.components.TagsView.context_menu.close_others') }}</li>
+                <li class="menu-option" role="menuitem" @click="closeAllTags">{{ $t('views.layout.components.TagsView.context_menu.close_all') }}</li>
             </ul>
         </div>
     </div>
@@ -27,6 +34,11 @@
 <script>
 import ScrollPane from "@/components/ScrollPane";
 import { generateRouteTitle } from "@/utils/i18n";
+
+const ROUTE_TITLE_FALLBACKS = {
+    newAnalysis: "New Analysis",
+    dataDiscovery: "Data Discovery",
+};
 
 export default {
     components: {
@@ -43,6 +55,11 @@ export default {
     computed: {
         visitedViews() {
             return this.$store.state.tagsView.visitedViews;
+        },
+        closeTabLabel() {
+            return this.$te("views.layout.components.TagsView.close_tab")
+                ? this.$t("views.layout.components.TagsView.close_tab")
+                : "Close tab";
         }
     },
     watch: {
@@ -66,6 +83,21 @@ export default {
     },
     methods: {
         generateRouteTitle,
+        formatTagTitle(title) {
+            if (!title) {
+                return "";
+            }
+            if (this.$te("route." + title)) {
+                return this.$t("route." + title);
+            }
+            if (this.$te("sidebar." + title)) {
+                return this.$t("sidebar." + title);
+            }
+            if (ROUTE_TITLE_FALLBACKS[title]) {
+                return ROUTE_TITLE_FALLBACKS[title];
+            }
+            return title;
+        },
         generateRoute() {
             if (this.$route.name) {
                 return this.$route;
@@ -102,21 +134,31 @@ export default {
                     const latestView = views.slice(-1)[0];
                     if (latestView) {
                         this.$router.push(latestView.path);
+                    } else if (this.$route.path === "/dashboard") {
+                        this.addViewTags();
                     } else {
-                        this.$router.push("/");
+                        this.$router.push("/dashboard");
                     }
                 }
             });
         },
         closeOthersTags() {
-            this.$router.push(this.selectedTag.path);
+            if (this.selectedTag && this.selectedTag.path && this.selectedTag.path !== this.$route.path) {
+                this.$router.push(this.selectedTag.path);
+            }
             this.$store.dispatch("delOthersViews", this.selectedTag).then(() => {
                 this.moveToCurrentTag();
             });
         },
         closeAllTags() {
-            this.$store.dispatch("delAllViews");
-            this.$router.push("/");
+            this.$store.dispatch("delAllViews").then(() => {
+                if (this.$route.path === "/dashboard") {
+                    this.addViewTags();
+                    this.moveToCurrentTag();
+                } else {
+                    this.$router.push("/dashboard");
+                }
+            });
         },
         openMenu(tag, e) {
             if (this.$store.state.tagsView.visitedViews.length > 1) {
@@ -223,18 +265,31 @@ export default {
 .tags-view-wrapper {
     .tags-view-item {
         .el-icon-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            padding: 0;
+            cursor: pointer;
             margin-left: 6px;
             width: 18px;
             height: 18px;
             line-height: 18px;
             border-radius: 50%;
             text-align: center;
-            transition: all 0.3s cubic-bezier(0.645, 0.045, 0.355, 1);
+            transition: background-color 0.2s ease, color 0.2s ease;
             font-weight: bold;
             font-size: 11px;
-            &:hover {
+            &:hover,
+            &:focus {
                 background-color: #e3006e;
                 color: #FFFFFF;
+                outline: none;
+            }
+            &:focus-visible {
+                box-shadow: 0 0 0 2px rgba(227, 0, 110, 0.45);
             }
         }
     }

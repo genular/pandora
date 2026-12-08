@@ -81,6 +81,23 @@ a:hover {
     text-decoration: none;
 }
 
+/* Keep prose and reference hyperlinks clearly visible and accessible */
+.tab_intro_text a,
+.markdown-body a,
+.pandora-prose a,
+.pca-prose a,
+a.el-link.el-link--primary {
+    color: #2563eb;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-weight: 500;
+    &:hover,
+    &:focus {
+        color: #1d4ed8;
+        text-decoration: underline;
+    }
+}
+
 div:focus {
     outline: none;
 }

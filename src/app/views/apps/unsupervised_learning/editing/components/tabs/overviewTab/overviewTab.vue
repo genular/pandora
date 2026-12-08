@@ -1,250 +1,276 @@
 <template>
-    <div class="editing-overview-tab" v-loading.fullscreen.lock="loadingPlot" :element-loading-text="$t('globals.page_loading')">
+    <div class="editing-overview-tab">
         <el-row type="flex" align="top" v-if="tabEnabled === false">
             <el-col :span="24">
                 <el-alert
                     :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
                     description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
-                    type="danger"
-                    style="margin-top: 20px"
+                    type="warning"
+                    style="margin-top: 12px"
                     show-icon
                     :closable="false"
                 ></el-alert>
-
-                <!-- <pre>{{ JSON.stringify(selectedFileDetails, null, "\t") }}</pre> -->
             </el-col>
         </el-row>
         <el-row v-else :gutter="16" class="editing-split-row">
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
-                <el-row>
-                    <el-form ref="settingsForm" :model="settingsForm" class="pandora-settings-form">
-                        <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
-                            <el-collapse-item title="Column Selection" name="columnSelection">
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.title')">
+                <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
+                    <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
+                        <el-collapse-item title="Column Selection" name="columnSelection">
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.title") }}</span>
+                                    <span class="field-label-actions">
+                                        <el-tooltip placement="top">
+                                            <div slot="content">
+                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.description") }}
+                                            </div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                        <el-button
+                                            size="mini"
+                                            type="success"
+                                            plain
+                                            circle
+                                            icon="el-icon-download"
+                                            title="Export column metadata (Excel)"
+                                            v-waves
+                                            @click="downloadTable"
+                                        ></el-button>
+                                        <el-button
+                                            v-if="reverseSelectedColumns.length > 0"
+                                            size="mini"
+                                            type="info"
+                                            plain
+                                            round
+                                            :icon="bottomBarOpen ? 'el-icon-arrow-down' : 'el-icon-info'"
+                                            :title="bottomBarOpen ? 'Hide selected column details' : 'Inspect selected column details'"
+                                            v-waves
+                                            @click="toggleBottomBar"
+                                        >
+                                            {{ reverseSelectedColumns.length }}
+                                        </el-button>
+                                    </span>
+                                </div>
+                                <column-select
+                                    v-model="settingsForm.selectedColumns"
+                                    :columns="availableColumns"
+                                    :multiple="true"
+                                    :emit-object="true"
+                                    value-key="remapped"
+                                    size="small"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.placeholder')"
+                                />
+                            </el-form-item>
 
-                                    <el-button size="medium" class="filter-item" type="success" style="padding: 0" v-waves icon="el-icon-download" @click="downloadTable" round></el-button>
-                                    <el-tooltip placement="top" style="padding-left: 5px">
-                                        <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.description") }}</div>
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">Grouping variable</span>
+                                    <el-tooltip placement="top">
+                                        <div slot="content">
+                                            Optional categorical column (2–15 unique levels) used to color the pairwise distribution matrix. Excluded automatically from preprocessing.
+                                        </div>
                                         <i class="el-icon-question"></i>
                                     </el-tooltip>
-                                    <el-button 
-                                        v-if="reverseSelectedColumns.length > 0" 
-                                        :title="bottomBarOpen ? 'Hide Details' : 'Show Details'" 
-                                        size="medium" 
-                                        class="filter-item" 
-                                        type="info" 
-                                        style="padding: 0; float: right" 
-                                        v-waves 
-                                        :icon="bottomBarOpen ? 'el-icon-arrow-down' : 'el-icon-arrow-up'" 
-                                        @click="toggleBottomBar">
-                                    </el-button>
-                                    <br />
-                                    <el-select
-                                        style="float: left;width: 100%;"
-                                        v-model="settingsForm.selectedColumns"
-                                        multiple
-                                        filterable
-                                        remote
-                                        default-first-option
-                                        reserve-keyword
-                                        value-key="remapped"
-                                        clearable
-                                        collapse-tags
-                                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.placeholder')"
-                                        :remote-method="
-                                            (userInput) => {
-                                                querySearch(userInput);
-                                            }
-                                        "
-                                    >
-                                        <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item">
-                                            <el-row>
-                                                <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
-                                                    {{ item.original }}
-                                                </el-col>
-                                                <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
-                                                    {{ item.valid_10p === 1 ? "*" : "" }}
-                                                    {{ item.unique_count }}
-                                                    {{ item.na_percentage > 0 ? "NA" : "" }}
-                                                </el-col>
-                                            </el-row>
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
+                                </div>
+                                <column-select
+                                    v-model="settingsForm.groupingVariable"
+                                    :columns="availableColumns"
+                                    :multiple="false"
+                                    :emit-object="true"
+                                    :collapse-tags="false"
+                                    value-key="remapped"
+                                    size="small"
+                                    :option-disabled-fn="isGroupingOptionDisabled"
+                                    placeholder="Optional grouping column..."
+                                />
+                            </el-form-item>
 
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.first_n_columns.title')">
-                                    <el-input-number style="float: right" v-model="settingsForm.cutOffColumnSize" :step="10" :min="10" :max="50000"></el-input-number>
-                                    <el-tooltip placement="top" style="padding-left: 5px">
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.first_n_columns.title") }}</span>
+                                    <el-tooltip placement="top">
                                         <div slot="content">
                                             {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.first_n_columns.description") }}
                                         </div>
                                         <i class="el-icon-question"></i>
                                     </el-tooltip>
-                                </el-form-item>
+                                </div>
+                                <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
+                            </el-form-item>
 
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.preprocess.title')">
-                                    <el-switch style="float: right; padding-top: 10px" v-model="settingsForm.preProcessedData"></el-switch>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.preprocess.description") }}</div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
-                                </el-form-item>
-                            </el-collapse-item>
+                            <el-form-item>
+                                <div class="switch-row">
+                                    <span class="field-label-text">
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.preprocess.title") }}
+                                        <el-tooltip placement="top">
+                                            <div slot="content">
+                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.preprocess.description") }}
+                                            </div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                    </span>
+                                    <el-switch v-model="settingsForm.preProcessedData"></el-switch>
+                                </div>
+                            </el-form-item>
+                        </el-collapse-item>
 
-                            <el-collapse-item title="Theme Settings" name="themeSettings">
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.theme.title')">
-                                    <el-select v-model="settingsForm.theme" size="medium" placeholder="Select" style="float: right">
-                                        <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                            <span style="float: left">{{ item.name }}</span>
-                                            <span style="float: right; color: #8492a6; font-size: 13px">
-                                                <el-tooltip placement="top">
-                                                    <div slot="content" style="text-align: center">
-                                                        <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
-                                                        <br />
-                                                        <span style="max-width: 150px; display: block">{{ item.description }}</span>
-                                                    </div>
-                                                    <span class="el-icon-info"></span>
-                                                </el-tooltip>
-                                            </span>
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
+                        <el-collapse-item title="Theme & Layout" name="themeSettings">
+                            <el-row class="settings-mini-grid">
+                                <el-col :span="12">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.theme.title')">
+                                        <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                                            <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
+                                                <span style="float: left">{{ item.name }}</span>
+                                                <span style="float: right; color: #8492a6; font-size: 13px">
+                                                    <el-tooltip placement="top">
+                                                        <div slot="content" style="text-align: center">
+                                                            <img
+                                                                loading="lazy"
+                                                                :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'"
+                                                                style="height: 125px"
+                                                            />
+                                                            <br />
+                                                            <span style="max-width: 150px; display: block">{{ item.description }}</span>
+                                                        </div>
+                                                        <span class="el-icon-info"></span>
+                                                    </el-tooltip>
+                                                </span>
+                                            </el-option>
+                                        </el-select>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.color.title')">
+                                        <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                                            <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
+                                                <span style="float: left">{{ item.value }}</span>
+                                                <span style="float: right; color: #8492a6; font-size: 13px">
+                                                    <el-tooltip placement="top">
+                                                        <div slot="content" style="text-align: center">
+                                                            <img
+                                                                loading="lazy"
+                                                                :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'"
+                                                                style="height: 125px"
+                                                            />
+                                                            <br />
+                                                            <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                        </div>
+                                                        <span class="el-icon-info"></span>
+                                                    </el-tooltip>
+                                                </span>
+                                            </el-option>
+                                        </el-select>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.font_size.title')">
+                                        <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.ratio.title')">
+                                        <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
+                                    </el-form-item>
+                                </el-col>
+                            </el-row>
+                        </el-collapse-item>
+                    </el-collapse>
 
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.color.title')">
-                                    <el-select v-model="settingsForm.colorPalette" size="medium" placeholder="Select" style="float: right">
-                                        <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                            <span style="float: left">{{ item.value }}</span>
-                                            <span style="float: right; color: #8492a6; font-size: 13px">
-                                                <el-tooltip placement="top">
-                                                    <div slot="content" style="text-align: center">
-                                                        <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
-                                                        <br />
-                                                        <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
-                                                    </div>
-                                                    <span class="el-icon-info"></span>
-                                                </el-tooltip>
-                                            </span>
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
-
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.font_size.title')">
-                                    <el-input-number style="float: right" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
-                                </el-form-item>
-
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.ratio.title')">
-                                    <el-input-number style="float: right" size="medium" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
-                                </el-form-item>
-                            </el-collapse-item>
-                        </el-collapse>
-                        <div class="pandora-action-buttons">
-                            <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
-                                <div slot="content" v-html="$t('views.apps.unsupervised_learning.editing.index.button.download_r_data.description')"></div>
-                                <el-button type="danger" size="small" round @click="downloadRawData">
-                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                    <i class="el-icon-download el-icon-right"></i>
-                                </el-button>
-                            </el-tooltip>
-
-                            <el-button type="primary" size="small" round @click="redrawImage">
-                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                    <div class="pandora-action-buttons">
+                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
+                            Reset defaults
+                        </el-button>
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content" v-html="$t('views.apps.unsupervised_learning.editing.index.button.download_r_data.description')"></div>
+                            <el-button type="danger" size="small" plain round @click="downloadRawData">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
                             </el-button>
-                        </div>
-                    </el-form>
-                </el-row>
+                        </el-tooltip>
+                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
+                            Cancel
+                        </el-button>
+                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
+                </el-form>
             </el-col>
-            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="data-overview-container" style="text-align: center">
+
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="data-overview-container">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
                     <el-tab-pane
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
                         name="table_plot"
-                        :disabled="isTabDisabled('table_plot')"
+                        :disabled="activeTab !== 'table_plot' && isTabDisabled('table_plot')"
                     >
-                        <el-row
-                            v-bind:class="{
-                                is_tab_active: isTabDisabled('table_plot'),
-                            }"
-                        >
-                            <el-col v-if="plot_data.table_plot_png !== false">
-                                <el-row>
-                                    <el-col :span="24">
-                                        <span>
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description") }}
-                                        </span>
-                                    </el-col>
-                                    <el-col :span="24">
-                                        <div class="plot-action-bar">
-                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('table_plot')">
-                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                            </el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <img
-                                                id="analysis_images_table_plot"
-                                                class="animated fadeIn analysis_images"
-                                                :src="'data:image/png;base64,' + plot_data.table_plot_png"
-                                            />
-                                        </div>
-                                    </el-col>
-                                </el-row>
-                            </el-col>
-                            <el-col v-else class="plot-placeholder">
-                                <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                            </el-col>
-                        </el-row>
+                        <plot-viewer
+                            :src="plot_data.table_plot_url"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
+                            :caption="plot_data.table_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description') : ''"
+                            :filename="getBaseFilename() + '_overview_table_plot'"
+                            :loading="loadingPlot"
+                            loading-text="Rendering overview tableplot..."
+                            :error-message="plotError"
+                            :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
+                            empty-icon="el-icon-s-data"
+                            empty-title="No tableplot generated yet"
+                            empty-description="Summarizes sorted variable distributions and missingness across rows simultaneously."
+                            empty-hint="Select 2 or more columns (or rely on First N columns) and click Plot image."
+                            :show-empty-action="true"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            @generate="redrawImage"
+                            @cancel="cancelActiveRequest(false)"
+                            @download-svg="downloadSvgKey('table_plot', getBaseFilename() + '_overview_table_plot')"
+                        />
                     </el-tab-pane>
                     <el-tab-pane
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.title')"
                         name="distribution_plot"
-                        :disabled="isTabDisabled('distribution_plot')"
+                        :lazy="true"
+                        :disabled="activeTab !== 'distribution_plot' && isTabDisabled('distribution_plot')"
                     >
-                        <el-row
-                            v-bind:class="{
-                                is_tab_active: isTabDisabled('distribution_plot'),
-                            }"
-                        >
-                            <el-col v-if="plot_data.distribution_plot_png !== false">
-                                <el-row>
-                                    <el-col :span="24">
-                                        <span>
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description") }}
-                                        </span>
-                                    </el-col>
-                                    <el-col :span="24">
-                                        <div class="plot-action-bar">
-                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('distribution_plot')">
-                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                            </el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <img
-                                                id="analysis_images_distribution_plot"
-                                                class="animated fadeIn analysis_images"
-                                                :src="'data:image/png;base64,' + plot_data.distribution_plot_png"
-                                            />
-                                        </div>
-                                    </el-col>
-                                </el-row>
-                            </el-col>
-                            <el-col v-else class="plot-placeholder">
-                                <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                            </el-col>
-                        </el-row>
+                        <plot-viewer
+                            :src="plot_data.distribution_plot_url"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.title')"
+                            :caption="plot_data.distribution_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description') : ''"
+                            :filename="getBaseFilename() + '_overview_distribution_plot'"
+                            :loading="loadingPlot"
+                            loading-text="Rendering distribution matrix..."
+                            :error-message="plotError"
+                            :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
+                            empty-icon="el-icon-data-analysis"
+                            empty-title="No distribution matrix generated yet"
+                            empty-description="Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable)."
+                            empty-hint="When more than 5 columns are selected, the last 5 are plotted in the matrix."
+                            :show-empty-action="true"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            @generate="redrawImage"
+                            @cancel="cancelActiveRequest(false)"
+                            @download-svg="downloadSvgKey('distribution_plot', getBaseFilename() + '_overview_distribution_plot')"
+                        />
                     </el-tab-pane>
                 </el-tabs>
             </el-col>
         </el-row>
 
-        <el-aside class="bottom-column-details-bar" :class="{ open: bottomBarOpen }">
-            <div class="bottom-column-details-header">
-                <span class="bottom-column-details-title">Selected Column Details ({{ reverseSelectedColumns.length }})</span>
-                <el-button size="mini" type="info" plain icon="el-icon-close" @click="bottomBarOpen = false">
-                    Close
-                </el-button>
-            </div>
-            <el-row v-for="(item, index) in reverseSelectedColumns" :key="item.remapped">
-                <el-card class="box-card box-column-item animated fadeIn" shadow="never">
-                    <div slot="header" class="clearfix">
+        <el-drawer
+            :title="'Selected Column Details (' + reverseSelectedColumns.length + ')'"
+            :visible.sync="bottomBarOpen"
+            direction="btt"
+            size="65%"
+            :append-to-body="true"
+            custom-class="pandora-column-details-drawer"
+        >
+            <div class="drawer-cards-grid">
+                <el-card
+                    v-for="item in reverseSelectedColumns"
+                    :key="item.remapped"
+                    class="box-card box-column-item"
+                    shadow="never"
+                >
+                    <div slot="header" class="clearfix drawer-card-header" :title="item.original">
                         <span>{{ item.original }}</span>
                     </div>
                     <div class="box-column-item-text">
@@ -252,7 +278,7 @@
                             <div slot="content">Total unique/distinct values in this column.</div>
                             <i class="el-icon-question"></i>
                         </el-tooltip>
-                        Unique values:
+                        <span>Unique values:</span>
                         <div class="box-column-item-details">{{ item.unique_count }}</div>
                     </div>
                     <div class="box-column-item-text">
@@ -262,7 +288,7 @@
                             </div>
                             <i class="el-icon-question"></i>
                         </el-tooltip>
-                        Valid numeric:
+                        <span>Valid numeric:</span>
                         <div class="box-column-item-details">{{ item.valid_numeric === 1 ? "Yes" : "No" }}</div>
                     </div>
                     <div class="box-column-item-text">
@@ -270,8 +296,8 @@
                             <div slot="content">Indicates if the column has zero variance. Columns with zero variance will be excluded from analyses.</div>
                             <i class="el-icon-question"></i>
                         </el-tooltip>
-                        Zero variance:
-                        <div class="box-column-item-details">{{ item.valid_zv === 1 ? "Yes" : "No" }}</div>
+                        <span>Zero variance:</span>
+                        <div class="box-column-item-details">{{ item.valid_zv === 1 ? "No" : "Yes" }}</div>
                     </div>
                     <div class="box-column-item-text">
                         <el-tooltip placement="top">
@@ -280,7 +306,7 @@
                             </div>
                             <i class="el-icon-question"></i>
                         </el-tooltip>
-                        Unique &lt; 10%:
+                        <span>Unique &lt; 10%:</span>
                         <div class="box-column-item-details">{{ item.valid_10p === 1 ? "Yes" : "No" }}</div>
                     </div>
                     <div class="box-column-item-text">
@@ -288,17 +314,20 @@
                             <div slot="content">Percentage of missing (NA) values in this column.</div>
                             <i class="el-icon-question"></i>
                         </el-tooltip>
-                        NA values (%):
-                        <div class="box-column-item-details">{{ item.na_percentage }}</div>
+                        <span>NA values:</span>
+                        <div class="box-column-item-details">{{ formatNaPercent(item.na_percentage) }}</div>
                     </div>
                 </el-card>
-            </el-row>
-        </el-aside>
+            </div>
+        </el-drawer>
     </div>
 </template>
 <script>
+import axios from "axios";
 import { fetchOverViewPlot } from "@/api/plots";
-import Fuse from "fuse.js";
+import PlotViewer from "@/components/PlotViewer";
+import ColumnSelect from "@/components/ColumnSelect";
+import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -306,49 +335,58 @@ import plotThemes from "@/assets/plots/themes.json";
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
+const CANCEL_NOTICE =
+    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+
+function createDefaultSettings() {
+    return {
+        selectedColumns: [],
+        cutOffColumnSize: 10,
+        groupingVariable: null,
+        preProcessedData: true,
+        fontSize: 12,
+        theme: "theme_bw",
+        colorPalette: "Set1",
+        aspect_ratio: 1,
+    };
+}
+
+function createEmptyPlotData() {
+    return Object.freeze({
+        table_plot_url: "",
+        table_plot_has_svg: false,
+        distribution_plot_url: "",
+        distribution_plot_has_svg: false,
+        saveObjectHash: false,
+    });
+}
+
 export default {
     name: "overviewTab",
     mixins: [responsiveMixin],
+    components: {
+        PlotViewer,
+        ColumnSelect,
+    },
     directives: {
         waves,
     },
     data() {
         return {
-            activeSections: [],
+            activeSections: ["columnSelection"],
             bottomBarOpen: false,
-            // This tab is disabled and we will enable it on initialization if there is no too much data
             tabEnabled: false,
-            fuseIndex: null,
-
             loadingPlot: false,
+            plotError: "",
             activeTab: "table_plot",
-
-            selectedFileDetailsDisplay: [],
 
             settingsOptions: {
                 theme: plotThemes,
                 colorPalette: plotColorPalettes,
             },
 
-            settingsForm: {
-                selectedColumns: [],
-                cutOffColumnSize: 10,
-                groupingVariable: [],
-                preProcessedData: true,
-                fontSize: 12,
-                theme: "theme_bw",
-                colorPalette: "Set1",
-                aspect_ratio: 1,
-            },
-            plot_data: {
-                table_plot: false,
-                table_plot_png: false,
-
-                distribution_plot: false,
-                distribution_plot_png: false,
-
-                saveObjectHash: false,
-            },
+            settingsForm: createDefaultSettings(),
+            plot_data: createEmptyPlotData(),
         };
     },
     computed: {
@@ -369,6 +407,11 @@ export default {
                 this.$store.dispatch("setSelectedFiles", value);
             },
         },
+        primaryFileId() {
+            return Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]
+                ? this.selectedFiles[0].id
+                : null;
+        },
         selectedFileDetails: {
             get() {
                 return this.$store.getters.selectedFileDetails;
@@ -377,74 +420,161 @@ export default {
                 this.$store.dispatch("setSelectedFileDetails", value);
             },
         },
-        reverseSelectedColumns() {
-            return this.settingsForm.selectedColumns.slice().reverse();
+        selectedFileId() {
+            return this.selectedFileDetails && typeof this.selectedFileDetails.id !== "undefined"
+                ? this.selectedFileDetails.id
+                : null;
         },
+        availableColumns() {
+            return this.selectedFileDetails && Array.isArray(this.selectedFileDetails.columns)
+                ? this.selectedFileDetails.columns
+                : [];
+        },
+        reverseSelectedColumns() {
+            return Array.isArray(this.settingsForm.selectedColumns) ? this.settingsForm.selectedColumns.slice().reverse() : [];
+        },
+    },
+    created() {
+        this._blobRegistry = createBlobRegistry();
+        this._svgStore = Object.create(null);
+        this._cancelSource = null;
+        this._reqSeq = 0;
+        this._isActive = true;
+        this._fileDirty = false;
+        this._lastFileId = this.selectedFileId;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
+        this._isActive = true;
         this.isTabEnabled();
     },
     activated() {
         console.log("activated: " + this.$options.name);
+        this._isActive = true;
+        if (this._fileDirty || this._lastFileId !== this.selectedFileId) {
+            this._fileDirty = false;
+            this._lastFileId = this.selectedFileId;
+            this.cancelActiveRequest(true);
+            this.resetVariables();
+        }
         this.isTabEnabled();
     },
+    deactivated() {
+        this._isActive = false;
+    },
+    beforeDestroy() {
+        this.cancelActiveRequest(true);
+        if (this._blobRegistry) {
+            this._blobRegistry.revokeAll();
+        }
+        this._svgStore = Object.create(null);
+    },
     methods: {
+        getBaseFilename() {
+            var base =
+                Array.isArray(this.selectedFiles) && this.selectedFiles[0] && this.selectedFiles[0].basename
+                    ? this.selectedFiles[0].basename
+                    : "dataset";
+            return String(base).replace(/\.[^/.]+$/, "");
+        },
+        formatNaPercent(raw) {
+            if (typeof raw === "undefined" || raw === null || raw === "") {
+                return "0%";
+            }
+            var num = Number(raw);
+            if (!isFinite(num) || num <= 0) {
+                return "0%";
+            }
+            // overview/api/index.R returns 0..1 fraction (e.g. 0.25 = 25%)
+            var pct = num <= 1 ? Math.round(num * 100) : Math.round(num);
+            if (pct === 0 && num > 0) {
+                return "<1%";
+            }
+            return pct + "%";
+        },
+        isGroupingOptionDisabled(item) {
+            if (!item) {
+                return true;
+            }
+            var u = Number(item.unique_count);
+            return !isFinite(u) || u < 2 || u > 15;
+        },
         toggleBottomBar() {
             if (!this.bottomBarOpen && typeof document !== "undefined") {
                 if (document.activeElement && typeof document.activeElement.blur === "function") {
                     document.activeElement.blur();
                 }
-                document.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-                document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
             }
             this.bottomBarOpen = !this.bottomBarOpen;
         },
         downloadTable() {
-            const exportData = this.selectedFileDetails.columns;
-            import("@/vendor/Export2Excel").then((excel) => {
-                const tHeader = [
-                    "Feature",
-                    "Remapped",
-                    this.$t("views.apps.unsupervised_learning.editing.index.validation.unique_count.title"),
-                    this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_numeric.title"),
-                    this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_zv.title"),
-                    this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_10p.title"),
-                    this.$t("views.apps.unsupervised_learning.editing.index.validation.na_percentage.title"),
-                ];
-
-                const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
-                excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), "column_info");
-            });
+            const exportData = this.availableColumns;
+            if (!exportData.length) {
+                return;
+            }
+            import("@/vendor/Export2Excel")
+                .then((excel) => {
+                    const tHeader = [
+                        "Feature",
+                        "Remapped",
+                        this.$t("views.apps.unsupervised_learning.editing.index.validation.unique_count.title"),
+                        this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_numeric.title"),
+                        this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_zv.title"),
+                        this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_10p.title"),
+                        this.$t("views.apps.unsupervised_learning.editing.index.validation.na_percentage.title"),
+                    ];
+                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
+                })
+                .catch((err) => {
+                    console.error("Failed to export column table:", err);
+                    this.$message.error("Unable to export column metadata.");
+                });
         },
         formatJson(filterVal, jsonData) {
-            return jsonData.map((v) =>
-                filterVal.map((j) => {
-                    if (j === "submitted") {
-                        return parseTime(v[j]);
-                    } else {
-                        return v[j];
-                    }
-                })
-            );
+            return jsonData.map((v) => filterVal.map((j) => (v ? v[j] : "")));
         },
         isTabEnabled() {
-            if (this.selectedFileDetails.columns.length >= 1 && this.selectedFileDetails.id === this.selectedFiles.map((x) => x.id)[0]) {
+            if (this.availableColumns.length >= 1 && this.selectedFileId !== null && this.selectedFileId === this.primaryFileId) {
                 this.tabEnabled = true;
             } else {
                 this.tabEnabled = false;
             }
-
-            if (this.tabEnabled === true && this.fuseIndex === null) {
-                this.initFuse(this.selectedFileDetails.columns);
-            }
+            return this.tabEnabled;
         },
         isTabDisabled(tabName) {
-            if (this.plot_data[tabName] !== false) {
-                return false;
-            } else {
+            if (!this.plot_data || !tabName) {
                 return true;
             }
+            return !this.plot_data[tabName + "_url"];
+        },
+        cancelActiveRequest(silent) {
+            if (this._cancelSource) {
+                var source = this._cancelSource;
+                this._cancelSource = null;
+                try {
+                    source.cancel("USER_CANCELED");
+                } catch (e) {
+                    // Ignore cancellation errors
+                }
+                this._reqSeq += 1;
+                this.loadingPlot = false;
+                if (!silent) {
+                    this.$message({
+                        message: CANCEL_NOTICE,
+                        type: "info",
+                        duration: 5000,
+                        showClose: true,
+                    });
+                }
+            }
+        },
+        clearPlots() {
+            if (this._blobRegistry) {
+                this._blobRegistry.revokeAll();
+            }
+            this._svgStore = Object.create(null);
+            this.plot_data = createEmptyPlotData();
         },
         redrawImage() {
             if (this.tabEnabled === true) {
@@ -452,230 +582,305 @@ export default {
             }
         },
         downloadRawData() {
-            const downloadLink = this.$store.getters.user_settings_server_address_plots + "/plots/general/download-saved-object?objectHash=" + this.plot_data.saveObjectHash;
-            window.open(downloadLink, "_blank");
+            if (!this.plot_data.saveObjectHash) {
+                return;
+            }
+            const downloadFilename = this.getBaseFilename() + "_overview";
+            const downloadLink =
+                this.$store.getters.user_settings_server_address_plots +
+                "/plots/general/download-saved-object?objectHash=" +
+                encodeURIComponent(this.plot_data.saveObjectHash) +
+                "&downloadFilename=" +
+                encodeURIComponent(downloadFilename);
+            window.open(downloadLink, "_blank", "noopener,noreferrer");
+        },
+        downloadSvgKey(key, filename) {
+            var rawSvg = this._svgStore && this._svgStore[key];
+            if (!rawSvg) {
+                return;
+            }
+            var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
+            if (!ok) {
+                this.$message.error("Unable to export SVG file.");
+            }
         },
         fetchRemoteAnalysis() {
-            this.loadingPlot = true;
-            // Clone objects as an simple object
-            const settingsForm = JSON.parse(JSON.stringify(this.settingsForm));
-
-            // If any columns are selected make remapping
-            if (settingsForm.selectedColumns.length > 0) {
-                settingsForm.selectedColumns = this.settingsForm.selectedColumns.map((x) => x.remapped);
+            if (this.primaryFileId === null) {
+                return;
             }
 
-            // Remove any grouping variable from selected columns
-            if (settingsForm.groupingVariable.length > 0) {
-                settingsForm.selectedColumns = settingsForm.selectedColumns.filter((x) => !settingsForm.groupingVariable.includes(x));
+            // Build clean plain payload without mutating form objects
+            const selectedRemapped = Array.isArray(this.settingsForm.selectedColumns)
+                ? this.settingsForm.selectedColumns.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
+                : [];
+
+            var groupingRemapped = [];
+            if (Array.isArray(this.settingsForm.groupingVariable)) {
+                groupingRemapped = this.settingsForm.groupingVariable.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean);
+            } else if (this.settingsForm.groupingVariable && typeof this.settingsForm.groupingVariable === "object" && this.settingsForm.groupingVariable.remapped) {
+                groupingRemapped = [this.settingsForm.groupingVariable.remapped];
+            } else if (typeof this.settingsForm.groupingVariable === "string" && this.settingsForm.groupingVariable) {
+                groupingRemapped = [this.settingsForm.groupingVariable];
             }
+
+            const filteredSelected = groupingRemapped.length > 0
+                ? selectedRemapped.filter((x) => groupingRemapped.indexOf(x) === -1)
+                : selectedRemapped;
 
             // Check if selected columns are more than 0 but less than 2
-            if (settingsForm.selectedColumns.length > 0 && settingsForm.selectedColumns.length < 2) {
+            if (filteredSelected.length > 0 && filteredSelected.length < 2) {
                 this.$message({
                     message: "Please select at least two columns for analysis.",
                     type: "error",
                 });
-                this.loadingPlot = false; // Stop loading spinner
-                return; // Abort further execution
+                return;
             }
 
-            // Send preProcessDataset alongside legacy preProcessedData to match updated overview API
-            settingsForm.preProcessDataset = settingsForm.preProcessedData;
+            // IMPORTANT: Send BOTH preProcessedData AND preProcessDataset for overview API contract compatibility
+            const settingsPayload = {
+                selectedColumns: filteredSelected,
+                cutOffColumnSize: this.settingsForm.cutOffColumnSize,
+                groupingVariable: groupingRemapped,
+                preProcessedData: Boolean(this.settingsForm.preProcessedData),
+                preProcessDataset: Boolean(this.settingsForm.preProcessedData),
+                fontSize: this.settingsForm.fontSize,
+                theme: this.settingsForm.theme,
+                colorPalette: this.settingsForm.colorPalette,
+                aspect_ratio: this.settingsForm.aspect_ratio,
+            };
 
-            fetchOverViewPlot({
-                selectedFileID: this.selectedFiles[0].id,
-                settings: settingsForm,
-            })
+            this.cancelActiveRequest(true);
+            const reqSeq = ++this._reqSeq;
+            const source = axios.CancelToken.source();
+            this._cancelSource = source;
+
+            this.loadingPlot = true;
+            this.plotError = "";
+
+            fetchOverViewPlot(
+                {
+                    selectedFileID: this.primaryFileId,
+                    settings: settingsPayload,
+                },
+                { cancelToken: source.token }
+            )
                 .then((response) => {
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+
+                    if (
+                        !response ||
+                        !response.data ||
+                        response.data.success !== true ||
+                        !response.data.message ||
+                        typeof response.data.message !== "object"
+                    ) {
+                        this.clearPlots();
+                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        this.$message({
+                            message: this.plotError,
+                            type: "error",
+                        });
+                        this.loadingPlot = false;
+                        return;
+                    }
+
                     const respData = response.data.message;
-                    let lastValid = "table_plot"; // Default fallback to a valid tab
+                    this._blobRegistry.revokeAll();
+                    this._svgStore = Object.create(null);
 
-                    for (const respIndex in respData) {
-                        if (typeof this.plot_data[respIndex] !== "undefined") {
-                            const respItem = respData[respIndex];
+                    const tablePngUrl = isValidPlotPayload(respData.table_plot_png) && typeof respData.table_plot_png === "string"
+                        ? this._blobRegistry.fromBase64(respData.table_plot_png, "image/png")
+                        : "";
+                    const tableHasSvg = isValidPlotPayload(respData.table_plot) && typeof respData.table_plot === "string";
+                    if (tableHasSvg) {
+                        this._svgStore.table_plot = respData.table_plot;
+                    }
 
-                            // Check if response item is empty object or undefined
-                            const isEmptyObject = respItem !== null && typeof respItem === "object" && Object.keys(respItem).length === 0;
+                    const distPngUrl = isValidPlotPayload(respData.distribution_plot_png) && typeof respData.distribution_plot_png === "string"
+                        ? this._blobRegistry.fromBase64(respData.distribution_plot_png, "image/png")
+                        : "";
+                    const distHasSvg = isValidPlotPayload(respData.distribution_plot) && typeof respData.distribution_plot === "string";
+                    if (distHasSvg) {
+                        this._svgStore.distribution_plot = respData.distribution_plot;
+                    }
 
-                            // Only set data if it's non-empty and encode if it's a string (e.g., base64 image data)
-                            if (!isEmptyObject && respItem !== undefined && respItem !== null && respItem !== false) {
-                                this.plot_data[respIndex] = typeof respItem === "string" ? encodeURIComponent(respItem) : respItem;
-                                
-                                // Update lastValid if the item is a plot type and not PNG or saveObjectHash
-                                if (!respIndex.endsWith("_png") && respIndex !== "saveObjectHash") {
-                                    lastValid = respIndex;
-                                }
-                            } else {
-                                // If the item is empty and not a PNG or saveObjectHash, show error message
-                                if (respItem !== false && !respIndex.endsWith("_png") && respIndex !== "saveObjectHash") {
-                                    this.$message({
-                                        message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
-                                        type: "error",
-                                    });
-                                }
-                                // Ensure empty plots are set to false
-                                this.plot_data[respIndex] = false;
-                            }
+                    const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                        ? respData.saveObjectHash
+                        : false;
+
+                    this.plot_data = Object.freeze({
+                        table_plot_url: tablePngUrl,
+                        table_plot_has_svg: tableHasSvg,
+                        distribution_plot_url: distPngUrl,
+                        distribution_plot_has_svg: distHasSvg,
+                        saveObjectHash: saveHash,
+                    });
+
+                    if (!tablePngUrl && !distPngUrl) {
+                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        this.$message({
+                            message: this.plotError,
+                            type: "error",
+                        });
+                    } else {
+                        // Preserve user's chosen sub-tab if it has a valid plot; otherwise fall back to the available one
+                        const currentHasPlot =
+                            (this.activeTab === "table_plot" && Boolean(tablePngUrl)) ||
+                            (this.activeTab === "distribution_plot" && Boolean(distPngUrl));
+                        if (!currentHasPlot) {
+                            this.$nextTick(() => {
+                                this.activeTab = tablePngUrl ? "table_plot" : "distribution_plot";
+                            });
                         }
                     }
 
                     this.loadingPlot = false;
-
-                    // Set active tab to lastValid, which defaults to "table_plot" if no valid data was found
-                    this.$nextTick(() => {
-                        console.log("Setting active tab: " + lastValid);
-                        this.activeTab = lastValid;
-                    });
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        if (reqSeq === this._reqSeq) {
+                            this._cancelSource = null;
+                            this.loadingPlot = false;
+                        }
+                        return;
+                    }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    this.clearPlots();
+                    this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
                         type: "error",
                     });
                     console.error(error);
                     this.loadingPlot = false;
-
-                    // Set all plot data to false on error
-                    for (const plotIndex in this.plot_data) {
-                        this.plot_data[plotIndex] = false;
-                    }
                 });
-
         },
-
-        initFuse(searchItems) {
-            this.selectedFileDetailsDisplay = searchItems;
-
-            this.fuseIndex = new Fuse(searchItems, {
-                shouldSort: true,
-                threshold: 0.4,
-                location: 0,
-                distance: 100,
-                maxPatternLength: 32,
-                minMatchCharLength: 0,
-                includeScore: false,
-                includeMatches: true,
-                keys: [
-                    {
-                        name: "original",
-                        weight: 0.7,
-                    },
-                    {
-                        name: "remapped",
-                        weight: 0.3,
-                    },
-                ],
-            });
-        },
-        querySearch(query) {
-            if (!query || query.trim() === "") {
-                this.selectedFileDetailsDisplay = this.selectedFileDetails.columns || [];
-                return;
-            }
-            if (!this.fuseIndex) {
-                return;
-            }
-            const items_found = this.fuseIndex.search(query);
-            this.selectedFileDetailsDisplay = items_found.map((x) => x.item);
-        },
-        downloadPlotImage(imageType) {
-            if (typeof this.plot_data[imageType] === "undefined" || !this.plot_data[imageType]) {
-                return;
-            }
-
-            const svgImage = "data:image/svg+xml;base64," + this.plot_data[imageType];
-
-            const svgBlob = new Blob([window.atob(decodeURIComponent(svgImage.substring(26))) + "<!-- created by PANDORA: https://atomic-lab.org -->"], {
-                type: "image/svg+xml;charset=utf-8",
-            });
-
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement("a");
-            downloadLink.href = svgUrl;
-            downloadLink.download = this.$options.name + "_" + imageType + ".svg";
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
+        resetSettings() {
+            this.settingsForm = createDefaultSettings();
+            this.bottomBarOpen = false;
         },
         resetVariables() {
-            this.fuseIndex = null;
             this.bottomBarOpen = false;
             this.activeTab = "table_plot";
-            this.selectedFileDetailsDisplay = [];
-
-            this.settingsForm = {
-                selectedColumns: [],
-                cutOffColumnSize: 10,
-                groupingVariable: [],
-                preProcessedData: true,
-                fontSize: 12,
-                theme: "theme_bw",
-                colorPalette: "Set1",
-                aspect_ratio: 1,
-            };
-
-            this.plot_data = {
-                table_plot: false,
-                table_plot_png: false,
-
-                distribution_plot: false,
-                distribution_plot_png: false,
-
-                saveObjectHash: false,
-            };
+            this.plotError = "";
+            this.settingsForm = createDefaultSettings();
+            this.clearPlots();
         },
     },
-
     watch: {
-        selectedFileDetails: {
-            handler(newVal) {
-                console.log("File selected change detected " + this.$options.name);
-
-                if (newVal && newVal.columns && newVal.columns.length >= 1) {
-                    this.tabEnabled = true;
-                } else {
-                    this.tabEnabled = false;
-                }
-
-                this.resetVariables();
-
-                if (this.tabEnabled === true) {
-                    this.initFuse(newVal.columns);
-                }
-            },
-            deep: true,
+        selectedFileId(newId) {
+            if (newId === this._lastFileId) {
+                return;
+            }
+            if (!this._isActive) {
+                this._fileDirty = true;
+                return;
+            }
+            this._lastFileId = newId;
+            this._fileDirty = false;
+            this.cancelActiveRequest(true);
+            this.resetVariables();
+            this.isTabEnabled();
+        },
+        primaryFileId() {
+            if (this._isActive) {
+                this.isTabEnabled();
+            } else {
+                this._fileDirty = true;
+            }
         },
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    margin-bottom: 3px;
+}
+
+.field-label-text {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #303133;
+    line-height: 1.3;
+}
+
+.field-label-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    .el-button {
+        margin-left: 0;
+        padding: 3px 6px;
+    }
+
+    .el-button.is-circle {
+        padding: 4px;
+    }
+}
+
+.switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+}
+
+.data-overview-container {
+    /deep/ .el-tabs__header {
+        padding-left: 12px;
+        border-top-left-radius: 5px;
+        border-top-right-radius: 5px;
+    }
+}
+
+.drawer-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    padding: 0 16px 20px;
+}
+
+.drawer-card-header {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media only screen and (max-width: 1023px) {
     .data-overview-container {
         /deep/ .el-tabs__header {
-            padding-left: 20px;
-            border-top-left-radius: 5px;
-            border-top-right-radius: 5px;
+            padding-left: 8px;
         }
     }
-
-    .analysis_images {
-        max-width: 80%;
-        width: auto;
-        height: auto;
+}
+</style>
+<style rel="stylesheet/scss" lang="scss">
+.pandora-column-details-drawer {
+    .el-drawer__header {
+        margin-bottom: 12px;
+        padding: 14px 16px 10px;
+        border-bottom: 1px solid #ebeef5;
+        font-size: 15px;
+        font-weight: 600;
+        color: #2c2e3e;
     }
 
-    @media only screen and (max-width: 1023px) {
-        .data-overview-container {
-            /deep/ .el-tabs__header {
-                padding-left: 8px;
-            }
-        }
-
-        .analysis_images {
-            width: 100%;
-            max-width: 100%;
-            height: auto;
-        }
+    .el-drawer__body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
     }
+}
 </style>

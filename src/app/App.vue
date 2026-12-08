@@ -25,6 +25,10 @@ export default {
         if (this._handleViewportResize) {
             window.removeEventListener("resize", this._handleViewportResize);
             window.removeEventListener("orientationchange", this._handleViewportResize);
+            if (typeof this._handleViewportResize.clear === "function") {
+                this._handleViewportResize.clear();
+            }
+            this._handleViewportResize = null;
         }
     },
 };

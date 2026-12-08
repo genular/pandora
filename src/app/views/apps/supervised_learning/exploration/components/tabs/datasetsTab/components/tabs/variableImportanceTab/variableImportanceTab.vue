@@ -8,7 +8,7 @@
                             <!-- Inline Form for filters -->
                             <el-form :inline="true" size="small" class="filter-form">
                                 <el-form-item label="Class" class="filter-select-item">
-                                    <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="small" multiple placeholder="Outcome class" @change="handleFetchVariableImp">
+                                    <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="small" multiple placeholder="Outcome class" @change="handleOutcomeFilterChange">
                                         <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
                                         </el-option>
                                     </el-select>
@@ -30,39 +30,48 @@
                     <el-row style="padding-top: 10px;">
                         <!-- Feature Tags Container -->
                         <div class="feature-tag-container" v-if="selectedVariableImp.length > 0">
-                            <el-tag size="mini" :key="feature.id" v-for="feature in selectedVariableImp" :disable-transitions="false" type="success" closable @close="deselectVariableImp(feature)">
-                                {{ feature.original | truncateString(15) }}
+                            <el-tag
+                                size="mini"
+                                :key="feature.id"
+                                v-for="feature in selectedVariableImp"
+                                :disable-transitions="true"
+                                type="success"
+                                closable
+                                :title="feature.original"
+                                @close="deselectVariableImp(feature)"
+                            >
+                                {{ feature.original | truncateString(18) }}
                             </el-tag>
                         </div>
                     </el-row>
                     <el-row style="padding-top: 15px;">
                         <el-table ref="variableImpTable" class="var-imp-table" :data="displayVariableImportance" :row-class-name="tableVariableImpClass" row-key="id" @select-all="handleVarImpSelection" @select="handleVarImpSelection" style="width: 100%" size="small" border>
                             <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="95" label="Model">
+                            <el-table-column :fixed="isMobile ? false : true" min-width="90" label="Model" prop="model_internal_id" show-overflow-tooltip>
                                 <template slot-scope="scope">
                                     <span>{{ scope.row.model_internal_id }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="95" label="Outcome">
+                            <el-table-column :fixed="isMobile ? false : true" min-width="90" label="Outcome" show-overflow-tooltip>
                                 <template slot-scope="scope">
-                                    <span>{{ scope.row.class_original ? scope.row.class_original : 'Overall' }}</span>
+                                    <span>{{ scope.row.class_original ? scope.row.class_original : "Overall" }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="115" label="Feature">
+                            <el-table-column :fixed="isMobile ? false : true" min-width="140" label="Feature" prop="original" show-overflow-tooltip>
                                 <template slot-scope="scope">
-                                    <el-tooltip class="item" effect="dark" placement="top-start">
-                                        <div slot="content">{{ scope.row.original }} accounts for {{ scope.row.score_perc }}% of this model's variance, for selected class</div>
-                                        <span>{{ scope.row.original | truncateString(10)}} </span>
-                                    </el-tooltip>
+                                    <span
+                                        class="feature-name-ellipsis"
+                                        :title="scope.row.original + ' (' + scope.row.score_perc + '% variance for selected class)'"
+                                    >{{ scope.row.original }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column min-width="100" align="center" label="Rank" prop="rank">
+                            <el-table-column min-width="80" align="center" label="Rank" prop="rank">
                                 <template slot-scope="scope">
                                     <span v-if="scope.row.rank !== undefined && scope.row.rank !== null && scope.row.rank !== ''">{{ scope.row.rank }}</span>
                                     <span v-else>N/A</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column min-width="100" align="center" label="Score" prop="score_perc">
+                            <el-table-column min-width="85" align="center" label="Score" prop="score_perc">
                                 <template slot-scope="scope">
                                     <span v-if="scope.row.score_perc !== undefined && scope.row.score_perc !== null && scope.row.score_perc !== ''">{{ scope.row.score_perc }}</span>
                                     <span v-else>N/A</span>
@@ -70,7 +79,18 @@
                             </el-table-column>
                         </el-table>
                         <div class="pagination-container">
-                            <el-pagination v-if="paginateVariableImpData.total_items > 20" background :small="isMobile" @size-change="handlePaginationPageSizeChange" @current-change="handlePaginationPageChange" :current-page.sync="paginateVariableImpData.page" :page-sizes="[10, 20, 30, 50]" :page-size="paginateVariableImpData.page_size" :layout="compactPaginationLayout" :total="paginateVariableImpData.total_items"></el-pagination>
+                            <el-pagination
+                                v-if="paginateVariableImpData.total_items > paginateVariableImpData.page_size"
+                                background
+                                :small="isMobile"
+                                @size-change="handlePaginationPageSizeChange"
+                                @current-change="handlePaginationPageChange"
+                                :current-page.sync="paginateVariableImpData.page"
+                                :page-sizes="[10, 20, 30, 50]"
+                                :page-size="paginateVariableImpData.page_size"
+                                :layout="compactPaginationLayout"
+                                :total="paginateVariableImpData.total_items"
+                            ></el-pagination>
                         </div>
                     </el-row>
                 </el-col>
@@ -82,12 +102,49 @@
                                     <var-imp-chart :selectedVariableImp="selectedVariableImp" :selectedOutcomeOptionsIDs="paginateVariableImpData.selectedOutcomeOptionsIDs"></var-imp-chart>
                                 </div>
                                 <div v-else>
-                                    <el-alert title="Notification:" description="Please select at least one Feature to display Graphs.. You can select maximum of 25 Features." type="warning" show-icon :closable="false"></el-alert>
+                                    <el-alert title="Notification:" description="Select at least one feature to display graphs (up to 25)." type="warning" show-icon :closable="false"></el-alert>
                                 </div>
                             </el-tab-pane>
                             <el-tab-pane label="Variable Importance" name="variable_importance_chart">
-                                <category-stack v-if="activeChartTab === 'variable_importance_chart'" className="variable-importance-features-chart" :categoryStackData="categoryStackData" :width="'100%'" :height="isMobile ? '360px' : '560px'">
-                                </category-stack>
+                                <div class="varimp-chart-toolbar">
+                                    <div class="toolbar-control">
+                                        <span class="toolbar-label">{{ $te("views.apps.supervised_learning.exploration.varimp.top_n") ? $t("views.apps.supervised_learning.exploration.varimp.top_n") : "Top features" }}:</span>
+                                        <el-radio-group v-model="chartTopN" size="mini" @change="rebuildChartFromCache">
+                                            <el-radio-button :label="10">10</el-radio-button>
+                                            <el-radio-button :label="20">20</el-radio-button>
+                                            <el-radio-button :label="25">25</el-radio-button>
+                                            <el-radio-button :label="0">All</el-radio-button>
+                                        </el-radio-group>
+                                    </div>
+                                    <div v-if="selectedModelsIDs.length > 1 || distinctChartModelCount > 1" class="toolbar-control">
+                                        <span class="toolbar-label">{{ $te("views.apps.supervised_learning.exploration.varimp.group_by") ? $t("views.apps.supervised_learning.exploration.varimp.group_by") : "Group by" }}:</span>
+                                        <el-radio-group v-model="chartGroupBy" size="mini" @change="rebuildChartFromCache">
+                                            <el-radio-button label="class">Class</el-radio-button>
+                                            <el-radio-button label="model">Model</el-radio-button>
+                                        </el-radio-group>
+                                    </div>
+                                    <span v-if="totalChartFeatureCount > 0" class="toolbar-note">
+                                        {{ visibleChartFeatureCount }} / {{ totalChartFeatureCount }} features
+                                        <template v-if="selectedModelsIDs.length > 1 && chartGroupBy === 'class'">(mean across models)</template>
+                                    </span>
+                                </div>
+                                <div v-loading="chartLoading" element-loading-text="Loading chart data..." class="varimp-chart-surface">
+                                    <category-stack
+                                        v-if="activeChartTab === 'variable_importance_chart' && visibleChartFeatureCount > 0"
+                                        className="variable-importance-features-chart"
+                                        :categoryStackData="categoryStackData"
+                                        :exportFilename="'varImp_resample_' + selectedFeatureSetId"
+                                        width="100%"
+                                        :height="dynamicChartHeight"
+                                    ></category-stack>
+                                    <el-alert
+                                        v-else-if="!chartLoading"
+                                        title="No variable importance scores available for this selection."
+                                        type="info"
+                                        show-icon
+                                        :closable="false"
+                                    ></el-alert>
+                                </div>
                             </el-tab-pane>
                         </el-tabs>
                     </div>
@@ -101,15 +158,23 @@
     </div>
 </template>
 <script>
+import axios from "axios";
 import { getVariableImportance } from "@/api/backend";
 
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
-import { md5String } from "@/utils";
+import { debounce } from "@/utils/helpers";
 import { parseTime } from "@/filters";
 
 import varImpChart from "./charts/varImpChart";
 import categoryStack from "@/components/Charts/categoryStack";
+
+var EMPTY_CHART_DATA = Object.freeze({
+    yAxis: { type: "category", data: [] },
+    series: [],
+    breakdownByFeature: {},
+    groupBy: "class",
+});
 
 export default {
     name: "variableImportanceTab",
@@ -127,28 +192,35 @@ export default {
             type: Boolean,
             default: true,
         },
+        isActive: {
+            type: Boolean,
+            default: true,
+        },
     },
     data() {
         return {
             activeChartTab: "features_across_dataset",
             listLoading: false,
+            chartLoading: false,
             selectedVariableImp: [],
 
-            categoryStackData: {
-                yAxis: { type: 'category', data: [] },
-                series: [],
-            },
+            chartTopN: 20,
+            chartGroupBy: "class",
+            totalChartFeatureCount: 0,
+            visibleChartFeatureCount: 0,
+            distinctChartModelCount: 0,
+            categoryStackData: EMPTY_CHART_DATA,
 
             paginateVariableImpData: {
                 page: 1,
                 page_size: 20,
                 sort: false,
                 sort_by: "score_perc",
-                total_items: null,
+                total_items: 0,
                 selectedOutcomeOptionsIDs: [],
-
             },
-            tableSortOptions: [{
+            tableSortOptions: [
+                {
                     label: "Feature name",
                     key: "feature_name",
                 },
@@ -167,12 +239,17 @@ export default {
                 {
                     label: "Outcome",
                     key: "class_original",
-                }
+                },
             ],
             downloadLoading: false,
         };
     },
     computed: {
+        dynamicChartHeight() {
+            var count = this.visibleChartFeatureCount || 0;
+            var px = Math.max(260, Math.min(860, count * 30 + 100));
+            return px + "px";
+        },
         selectedQueueID: {
             get() {
                 return this.$store.getters.pandoraExplorationSelectedQueueID;
@@ -211,7 +288,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedOutcomeOptionsIDs", value);
-            }
+            },
         },
         displayVariableImportance: {
             get() {
@@ -219,82 +296,196 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationDisplayVariableImportance", value);
-            }
+            },
         },
     },
+    created() {
+        this._isViewActive = Boolean(this.isActive);
+        this._isDirty = false;
+        this._tableCancelSource = null;
+        this._chartCancelSource = null;
+        this._tableSeq = 0;
+        this._chartSeq = 0;
+        this._chartCacheKey = "";
+        this._rawChartRows = null;
+        this._debouncedRefresh = debounce(() => {
+            if (!this._isViewActive || this.isTabDisabled) {
+                this._isDirty = true;
+                return;
+            }
+            this._isDirty = false;
+            this.handleFetchVariableImp(true);
+        }, 250);
+    },
     mounted() {
-        console.log("mounted: variableImportanceTab: " + this.isTabDisabled);
-
+        this._isViewActive = Boolean(this.isActive);
         if (this.paginateVariableImpData.selectedOutcomeOptionsIDs.length === 0 && this.selectedOutcomeOptionsIDs.length > 0) {
-            this.paginateVariableImpData.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs;
+            this.paginateVariableImpData.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs.slice();
         }
-
-        if (this.listLoading === false) {
-            this.handleFetchVariableImp();
+        if (!this.isTabDisabled && this._isViewActive) {
+            this.handleFetchVariableImp(true);
+        } else if (!this.isTabDisabled) {
+            this._isDirty = true;
         }
     },
+    activated() {
+        this._isViewActive = true;
+        if (this._isDirty && !this.isTabDisabled) {
+            this._isDirty = false;
+            this.handleFetchVariableImp(true);
+        } else if (this.activeChartTab === "variable_importance_chart" && !this.isTabDisabled) {
+            this.ensureChartDataLoaded();
+        }
+    },
+    deactivated() {
+        this._isViewActive = false;
+    },
+    beforeDestroy() {
+        if (this._debouncedRefresh && typeof this._debouncedRefresh.clear === "function") {
+            this._debouncedRefresh.clear();
+        }
+        this.cancelTableRequest();
+        this.cancelChartRequest();
+        this._rawChartRows = null;
+    },
     methods: {
-        deselectVariableImp(feature) {
-            console.log("deselectVariableImp");
-            console.log(feature);
+        cancelTableRequest() {
+            this._tableSeq += 1;
+            if (this._tableCancelSource) {
+                this._tableCancelSource.cancel("Variable importance table request cancelled");
+                this._tableCancelSource = null;
+            }
+        },
+        cancelChartRequest() {
+            this._chartSeq += 1;
+            if (this._chartCancelSource) {
+                this._chartCancelSource.cancel("Variable importance chart request cancelled");
+                this._chartCancelSource = null;
+            }
+        },
+        buildChartCacheKey() {
+            var models = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs.join(",") : "";
+            var outcomes = Array.isArray(this.paginateVariableImpData.selectedOutcomeOptionsIDs)
+                ? this.paginateVariableImpData.selectedOutcomeOptionsIDs.join(",")
+                : "";
+            return String(this.selectedQueueID) + "|" + String(this.selectedFeatureSetId) + "|" + models + "|" + outcomes;
+        },
+        scheduleDirtyOrRefresh() {
+            this.selectedVariableImp = [];
+            this._chartCacheKey = "";
+            this._rawChartRows = null;
+            this.categoryStackData = EMPTY_CHART_DATA;
+            this.totalChartFeatureCount = 0;
+            this.visibleChartFeatureCount = 0;
+            this.distinctChartModelCount = 0;
+            this.paginateVariableImpData.page = 1;
 
-            // Remove deselected TAG feature from selected features
+            if (this.$refs.variableImpTable) {
+                this.$refs.variableImpTable.clearSelection();
+            }
+
+            if (this.isTabDisabled) {
+                return;
+            }
+            if (!this._isViewActive) {
+                this._isDirty = true;
+                this.cancelTableRequest();
+                this.cancelChartRequest();
+                return;
+            }
+            this._debouncedRefresh();
+        },
+        deselectVariableImp(feature) {
             this.selectedVariableImp = this.selectedVariableImp.filter((item) => {
                 return item.feature_name !== feature.feature_name;
             });
-            // Uncheck table check-box
             if (this.$refs.variableImpTable) {
                 this.$refs.variableImpTable.toggleRowSelection(feature, false);
             }
         },
-        handleVarImpSelection(selection, row) {
-            console.log("handleVarImpSelection");
-            // select unique objects by key value
-            const selectionCheck = new Set();
-            const uniqueSelection = selection.filter((entry) => {
-                if (selectionCheck.has(entry.feature_name)) {
-                    return false;
+        handleVarImpSelection(selection) {
+            const seen = Object.create(null);
+            const uniqueSelection = [];
+            for (var i = 0; i < selection.length; i++) {
+                var entry = selection[i];
+                if (!entry || seen[entry.feature_name]) {
+                    continue;
                 }
-                selectionCheck.add(entry.feature_name);
-                return true;
-            });
-
+                seen[entry.feature_name] = true;
+                uniqueSelection.push(entry);
+            }
             this.selectedVariableImp = uniqueSelection;
+        },
+        handleOutcomeFilterChange() {
+            this.paginateVariableImpData.page = 1;
+            this._chartCacheKey = "";
+            this._rawChartRows = null;
+            this.handleFetchVariableImp(true);
         },
         handleTableFilter() {
             this.paginateVariableImpData.page = 1;
-            this.handleFetchVariableImp();
+            // Table sorting/filtering does NOT refetch the 100k chart dataset
+            this.handleFetchVariableImp(false);
         },
         handlePaginationPageSizeChange(val) {
             this.paginateVariableImpData.page_size = val;
-            this.handleFetchVariableImp();
+            this.paginateVariableImpData.page = 1;
+            this.handleFetchVariableImp(false);
         },
         handlePaginationPageChange(val) {
             this.paginateVariableImpData.page = val;
-            this.handleFetchVariableImp();
+            this.handleFetchVariableImp(false);
         },
-        handleFetchVariableImp() {
-            this.listLoading = true;
+        handleFetchVariableImp(allowChartRefresh) {
+            if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
+                this.displayVariableImportance = [];
+                this.paginateVariableImpData.total_items = 0;
+                this.listLoading = false;
+                return;
+            }
 
-            getVariableImportance({
+            this.cancelTableRequest();
+            var source = axios.CancelToken.source();
+            this._tableCancelSource = source;
+            var reqSeq = this._tableSeq;
+
+            this.listLoading = true;
+            var query = Object.assign(
+                {
                     pqid: this.selectedQueueID,
                     resampleID: this.selectedFeatureSetId,
                     modelsID: this.selectedModelsIDs,
-                    ...this.paginateVariableImpData,
-                })
+                },
+                this.paginateVariableImpData
+            );
+
+            getVariableImportance(query, { cancelToken: source.token })
                 .then((response) => {
-                    if (response.data.success === true) {
-                        this.displayVariableImportance = response.data.data;
-                        this.paginateVariableImpData.total_items = response.data.total;
+                    if (reqSeq !== this._tableSeq) {
+                        return;
+                    }
+                    this._tableCancelSource = null;
+                    if (response && response.data && response.data.success === true) {
+                        this.displayVariableImportance = Array.isArray(response.data.data) ? response.data.data : [];
+                        this.paginateVariableImpData.total_items = Number(response.data.total) || 0;
 
-                        this.prepareDataForChart();
-
+                        // Only load the full 100k chart dataset when the user is actually on the chart tab
+                        if (allowChartRefresh !== false && this.activeChartTab === "variable_importance_chart") {
+                            this.ensureChartDataLoaded();
+                        }
                     } else {
-                        console.log(response.data);
+                        console.log(response ? response.data : null);
                     }
                     this.listLoading = false;
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (reqSeq !== this._tableSeq) {
+                        return;
+                    }
+                    this._tableCancelSource = null;
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
                         type: "error",
@@ -303,122 +494,220 @@ export default {
                     this.listLoading = false;
                 });
         },
-        prepareDataForChart() {
-            getVariableImportance({
-                pqid: this.selectedQueueID,
-                resampleID: this.selectedFeatureSetId,
-                modelsID: this.selectedModelsIDs,
-                selectedOutcomeOptionsIDs: this.paginateVariableImpData.selectedOutcomeOptionsIDs,
-                page: 1,
-                page_size: 100000,
-                sort: true,
-                sort_by: "score_perc",
-                total_items: 100000,
-            }).then((response) => {
-                if (response.data.success === true) {
-                    // Step 1: Aggregate the data
-                    const featureScoresByDrmId = response.data.data.reduce((acc, curr) => {
-                        const feature = curr.original;
-                        const drmId = curr.drm_id;
-                        const score = curr.score_perc;
+        ensureChartDataLoaded() {
+            var nextKey = this.buildChartCacheKey();
+            if (this._chartCacheKey === nextKey && Array.isArray(this._rawChartRows)) {
+                this.rebuildChartFromCache();
+                return;
+            }
+            this.prepareDataForChart(nextKey);
+        },
+        prepareDataForChart(cacheKey) {
+            var targetKey = cacheKey || this.buildChartCacheKey();
+            this.cancelChartRequest();
+            var source = axios.CancelToken.source();
+            this._chartCancelSource = source;
+            var reqSeq = this._chartSeq;
 
-                        if (!acc[feature]) {
-                            acc[feature] = {};
-                        }
-                        acc[feature][drmId] = score;
-                        return acc;
-                    }, {});
-
-                    // Step 2: Calculate sums of scores for each feature across all drm_id
-                    const featureSums = {};
-                    Object.keys(featureScoresByDrmId).forEach(feature => {
-                        const scores = featureScoresByDrmId[feature];
-                        const sum = Object.values(scores).reduce((sum, score) => sum + score, 0);
-                        featureSums[feature] = sum;
+            this.chartLoading = true;
+            getVariableImportance(
+                {
+                    pqid: this.selectedQueueID,
+                    resampleID: this.selectedFeatureSetId,
+                    modelsID: this.selectedModelsIDs,
+                    selectedOutcomeOptionsIDs: this.paginateVariableImpData.selectedOutcomeOptionsIDs,
+                    page: 1,
+                    page_size: 100000,
+                    sort: false,
+                    sort_by: "score_perc",
+                    total_items: 100000,
+                },
+                { cancelToken: source.token }
+            )
+                .then((response) => {
+                    if (reqSeq !== this._chartSeq) {
+                        return;
+                    }
+                    this._chartCancelSource = null;
+                    if (response && response.data && response.data.success === true) {
+                        var rows = Array.isArray(response.data.data) ? response.data.data : [];
+                        this._rawChartRows = Object.freeze(rows);
+                        this._chartCacheKey = targetKey;
+                        this.rebuildChartFromCache();
+                    }
+                    this.chartLoading = false;
+                })
+                .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (reqSeq !== this._chartSeq) {
+                        return;
+                    }
+                    this._chartCancelSource = null;
+                    console.error("Error fetching variable importance:", error);
+                    this.$message({
+                        message: "Error fetching variable importance data.",
+                        type: "error",
                     });
-
-                    // Step 3: Sort features based on their sums (Descending order)
-                    const sortedFeatures = Object.entries(featureSums)
-                        .sort(([, sumA], [, sumB]) => sumB - sumA) // Descending order
-                        .map(([feature]) => feature);
-
-                    // yAxisData is the sorted features
-                    const yAxisData = sortedFeatures;
-
-                    // Step 4: Collect all unique seriesNames (drm_id mapped to class_original)
-                    const seriesNamesSet = new Set();
-                    response.data.data.forEach(item => {
-                        const drmId = item.drm_id;
-                        const matchingOutcomeOption = this.selectedOutcomeOptions.find(option => option.id === parseInt(drmId));
-                        const seriesName = matchingOutcomeOption ? matchingOutcomeOption.class_original : `DRM ID ${drmId}`;
-                        seriesNamesSet.add(seriesName);
-                    });
-
-                    // Convert seriesNamesSet to an array
-                    const seriesNames = Array.from(seriesNamesSet);
-
-                    // Step 5: Initialize seriesData for each seriesName
-                    const seriesData = {};
-                    seriesNames.forEach(seriesName => {
-                        seriesData[seriesName] = {
-                            name: seriesName,
-                            type: 'bar',
-                            stack: 'total',
-                            data: new Array(yAxisData.length).fill(0)
-                        };
-                    });
-
-                    // Step 6: Fill in the data arrays
-                    response.data.data.forEach(item => {
-                        const drmId = item.drm_id;
-                        const matchingOutcomeOption = this.selectedOutcomeOptions.find(option => option.id === parseInt(drmId));
-                        const seriesName = matchingOutcomeOption ? matchingOutcomeOption.class_original : `DRM ID ${drmId}`;
-                        const featureName = item.original;
-                        const featureIndex = yAxisData.indexOf(featureName);
-
-                        if (featureIndex === -1) {
-                            console.warn(`Feature ${featureName} not found in yAxisData`);
-                            return;
-                        }
-
-                        if (seriesData[seriesName]) {
-                            seriesData[seriesName].data[featureIndex] = item.score_perc;
-                        } else {
-                            console.warn(`Series name '${seriesName}' not found in seriesData.`);
-                        }
-                    });
-
-                    // Step 7: Convert seriesData from object to array
-                    const series = Object.values(seriesData);
-
-                    // Add labels to series data
-                    series.forEach(seriesItem => {
-                        seriesItem.label = { show: true };
-                        seriesItem.emphasis = { focus: 'series' };
-                    });
-
-                    // Step 8: Prepare data for chart
-                    this.categoryStackData = {
-                        yAxis: {
-                            type: 'category',
-                            data: yAxisData, // sorted feature names
-                            axisLabel: {
-                                color: 'black', // Set y-axis label color to black
-                            }
-                        },
-                        series: series,
-                    };
-                }
-            }).catch((error) => {
-                console.error('Error fetching variable importance:', error);
-                this.$message({
-                    message: 'Error fetching variable importance data.',
-                    type: 'error',
+                    this.chartLoading = false;
                 });
+        },
+        /**
+         * O(N) mean-aggregated builder using Object.create(null) maps.
+         * Fixes multi-model overwrite bug where later models clobbered earlier model scores.
+         */
+        rebuildChartFromCache() {
+            var rows = Array.isArray(this._rawChartRows) ? this._rawChartRows : [];
+            if (rows.length === 0) {
+                this.totalChartFeatureCount = 0;
+                this.visibleChartFeatureCount = 0;
+                this.distinctChartModelCount = 0;
+                this.categoryStackData = EMPTY_CHART_DATA;
+                return;
+            }
+
+            // O(1) lookup map from drm_id -> class_original
+            var outcomeLabelMap = Object.create(null);
+            var opts = Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : [];
+            for (var o = 0; o < opts.length; o++) {
+                if (opts[o] && typeof opts[o].id !== "undefined") {
+                    outcomeLabelMap[String(opts[o].id)] = opts[o].class_original || "Overall";
+                }
+            }
+
+            var distinctModels = Object.create(null);
+            var distinctModelCount = 0;
+            for (var m = 0; m < rows.length; m++) {
+                var r0 = rows[m];
+                if (!r0) {
+                    continue;
+                }
+                var mKey = String(r0.model_id || r0.model_internal_id || "model");
+                if (!distinctModels[mKey]) {
+                    distinctModels[mKey] = true;
+                    distinctModelCount += 1;
+                }
+            }
+            this.distinctChartModelCount = distinctModelCount;
+
+            var groupBy = distinctModelCount <= 1 && this.chartGroupBy === "model" ? "class" : this.chartGroupBy;
+
+            // Accumulate sum & count per (feature, seriesName) so multi-model values compute MEAN instead of overwriting
+            var aggMap = Object.create(null);
+            var seriesOrder = [];
+            var seriesSeen = Object.create(null);
+            var breakdownMap = Object.create(null);
+
+            for (var i = 0; i < rows.length; i++) {
+                var item = rows[i];
+                if (!item) {
+                    continue;
+                }
+                var feature = item.original || item.feature_name || "Unknown";
+                var score = parseFloat(item.score_perc);
+                if (!isFinite(score)) {
+                    score = 0;
+                }
+
+                var drmKey = String(item.drm_id);
+                var className = item.class_original || outcomeLabelMap[drmKey] || (item.drm_id === 0 || drmKey === "0" ? "Overall" : "Class " + drmKey);
+                var modelLabel = item.model_internal_id
+                    ? (item.model_id ? item.model_internal_id + " (#" + item.model_id + ")" : String(item.model_internal_id))
+                    : "Model #" + String(item.model_id || "");
+
+                var seriesName = groupBy === "model" ? modelLabel : className;
+
+                if (!seriesSeen[seriesName]) {
+                    seriesSeen[seriesName] = true;
+                    seriesOrder.push(seriesName);
+                }
+
+                if (!aggMap[feature]) {
+                    aggMap[feature] = Object.create(null);
+                }
+                if (!aggMap[feature][seriesName]) {
+                    aggMap[feature][seriesName] = { sum: 0, count: 0 };
+                }
+                aggMap[feature][seriesName].sum += score;
+                aggMap[feature][seriesName].count += 1;
+
+                if (!breakdownMap[feature]) {
+                    breakdownMap[feature] = [];
+                }
+                breakdownMap[feature].push({
+                    label: modelLabel + " · " + className,
+                    score: score,
+                });
+            }
+
+            // Compute total mean score per feature and sort descending (highest importance at top with yAxis.inverse = true)
+            var featureNames = Object.keys(aggMap);
+            var featureTotals = Object.create(null);
+            for (var f = 0; f < featureNames.length; f++) {
+                var fname = featureNames[f];
+                var bySeries = aggMap[fname];
+                var totalMean = 0;
+                var sKeys = Object.keys(bySeries);
+                for (var sk = 0; sk < sKeys.length; sk++) {
+                    var bucket = bySeries[sKeys[sk]];
+                    totalMean += bucket.count > 0 ? bucket.sum / bucket.count : 0;
+                }
+                featureTotals[fname] = totalMean;
+            }
+
+            featureNames.sort(function (a, b) {
+                var diff = featureTotals[b] - featureTotals[a];
+                if (diff !== 0) {
+                    return diff;
+                }
+                return a < b ? -1 : a > b ? 1 : 0;
+            });
+
+            this.totalChartFeatureCount = featureNames.length;
+            var limit = this.chartTopN > 0 ? Math.min(this.chartTopN, featureNames.length) : featureNames.length;
+            var yAxisData = featureNames.slice(0, limit);
+            this.visibleChartFeatureCount = yAxisData.length;
+
+            // O(1) feature index map
+            var visibleBreakdown = Object.create(null);
+            for (var v = 0; v < yAxisData.length; v++) {
+                var vf = yAxisData[v];
+                var entries = breakdownMap[vf] ? breakdownMap[vf].slice() : [];
+                entries.sort(function (a, b) {
+                    return b.score - a.score;
+                });
+                visibleBreakdown[vf] = entries;
+            }
+
+            var series = seriesOrder.map(function (sName) {
+                var dataArr = new Array(yAxisData.length);
+                for (var idx = 0; idx < yAxisData.length; idx++) {
+                    var feat = yAxisData[idx];
+                    var b = aggMap[feat] && aggMap[feat][sName];
+                    var meanVal = b && b.count > 0 ? Math.round((b.sum / b.count) * 100) / 100 : 0;
+                    dataArr[idx] = meanVal;
+                }
+                return {
+                    name: sName,
+                    type: "bar",
+                    stack: "total",
+                    data: dataArr,
+                };
+            });
+
+            this.categoryStackData = Object.freeze({
+                yAxis: {
+                    type: "category",
+                    inverse: true,
+                    data: yAxisData,
+                },
+                series: series,
+                breakdownByFeature: visibleBreakdown,
+                groupBy: groupBy,
             });
         },
-
-        tableVariableImpClass({ row, rowIndex }) {
+        tableVariableImpClass({ row }) {
             if (row.score_perc > 50) {
                 return "success-row";
             } else if (row.t_auc < 0.2) {
@@ -431,34 +720,40 @@ export default {
             this.downloadLoading = true;
 
             getVariableImportance({
-                    pqid: this.selectedQueueID,
-                    resampleID: this.selectedFeatureSetId,
-                    modelsID: this.selectedModelsIDs,
-                    selectedOutcomeOptionsIDs: this.selectedOutcomeOptions.map((item) => item.id),
-                    page: 1,
-                    page_size: 100000,
-                    sort: true,
-                    sort_by: "score_perc",
-                    total_items: 100000,
-                })
+                pqid: this.selectedQueueID,
+                resampleID: this.selectedFeatureSetId,
+                modelsID: this.selectedModelsIDs,
+                selectedOutcomeOptionsIDs: this.selectedOutcomeOptions.map((item) => item.id),
+                page: 1,
+                page_size: 100000,
+                sort: false,
+                sort_by: "score_perc",
+                total_items: 100000,
+            })
                 .then((response) => {
-                    if (response.data.success === true) {
-                        import("@/vendor/Export2Excel").then((excel) => {
+                    if (response && response.data && response.data.success === true) {
+                        var rows = Array.isArray(response.data.data) ? response.data.data : [];
+                        return import("@/vendor/Export2Excel").then((excel) => {
                             const filterVal = ["model_id", "model_internal_id", "original", "score_perc", "score_no"];
                             const tHeader = ["model_id", "model_name", "feature", "score_percentage", "score_numeric"];
 
-                            const modelsValues = response.data.data.map((item) => item.model_internal_id);
-                            // Get unique models and format for display
-                            let models = modelsValues.filter((value, index, self) => {
-                                return self.indexOf(value) === index;
-                            });
-                            models = models.join("_");
+                            const seenModels = Object.create(null);
+                            const uniqueModels = [];
+                            for (var i = 0; i < rows.length; i++) {
+                                var mName = rows[i] && rows[i].model_internal_id;
+                                if (mName && !seenModels[mName]) {
+                                    seenModels[mName] = true;
+                                    uniqueModels.push(mName);
+                                }
+                            }
 
-                            excel.export_json_to_excel(tHeader, this.formatJson(filterVal, response.data.data), "varImp_resampleID_" + this.selectedFeatureSetId + "_" + models);
+                            excel.export_json_to_excel(
+                                tHeader,
+                                this.formatJson(filterVal, rows),
+                                "varImp_resampleID_" + this.selectedFeatureSetId + "_" + uniqueModels.join("_")
+                            );
                             this.downloadLoading = false;
                         });
-                    } else {
-                        console.log(response.data);
                     }
                     this.downloadLoading = false;
                 })
@@ -476,14 +771,25 @@ export default {
                 filterVal.map((j) => {
                     if (j === "submitted") {
                         return parseTime(v[j]);
-                    } else {
-                        return v[j];
                     }
+                    return v[j];
                 })
             );
         },
     },
     watch: {
+        isActive(active) {
+            this._isViewActive = Boolean(active);
+            if (active && this._isDirty && !this.isTabDisabled) {
+                this._isDirty = false;
+                this.handleFetchVariableImp(true);
+            }
+        },
+        activeChartTab(nextTab) {
+            if (nextTab === "variable_importance_chart" && !this.isTabDisabled) {
+                this.ensureChartDataLoaded();
+            }
+        },
         isMobile() {
             this.$nextTick(() => {
                 if (this.$refs.variableImpTable) {
@@ -491,37 +797,21 @@ export default {
                 }
             });
         },
-        /**
-         * Watch for model selection change
-         * @param  {[type]} newVal [description]
-         * @param  {[type]} oldVal [description]
-         * @return {[type]}        [description]
-         */
-        selectedModelsIDs: function(newVal, oldVal) {
-            console.log("variableImportanceTab getting new variables based on model change");
-            if (this.isTabDisabled === false) {
-                // Remove any previously selected variables
-                this.selectedVariableImp = [];
-                this.handleFetchVariableImp();
-            }
+        /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
+        selectedModelsIDs() {
+            this.scheduleDirtyOrRefresh();
         },
-        /**
-         * Once tab is enabled lets load the data
-         * @param  boolean  newVal New item value
-         * @param  boolean  oldVal Old item value
-         * @return null
-         */
-        isTabDisabled: function(newVal, oldVal) {
-            console.log("variableImportanceTab isTabDisabled: " + newVal);
+        selectedFeatureSetId() {
+            this.scheduleDirtyOrRefresh();
+        },
+        /** Once tab is enabled lets load the data */
+        isTabDisabled(newVal) {
             if (newVal === false) {
-                // Remove any previously selected variables
-                this.selectedVariableImp = [];
-                this.handleFetchVariableImp();
+                this.scheduleDirtyOrRefresh();
             }
         },
     },
 };
-
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 .filter-and-tags-container {
@@ -561,9 +851,59 @@ export default {
     min-height: 400px;
 }
 
+.feature-name-ellipsis {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.varimp-chart-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e6e8f0;
+    border-radius: 6px;
+
+    .toolbar-control {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .toolbar-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+    }
+
+    .toolbar-note {
+        margin-left: auto;
+        font-size: 11.5px;
+        color: #64748b;
+    }
+}
+
+.varimp-chart-surface {
+    min-height: 260px;
+    background: #ffffff;
+    border: 1px solid #e6e8f0;
+    border-radius: 6px;
+    padding: 8px;
+    box-sizing: border-box;
+}
+
 @media only screen and (max-width: 767px) {
     .var-imp-table {
         min-height: 220px;
+    }
+    .varimp-chart-toolbar .toolbar-note {
+        margin-left: 0;
+        width: 100%;
     }
     .filter-form {
         gap: 6px;

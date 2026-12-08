@@ -2,13 +2,13 @@
     <div class="menu-wrapper">
         <div v-for="item in visibleRoutes" :key="item.name || item.path">
             <el-menu-item
-                v-if="item.children.length === 1 && !item.children[0].children"
-                :index="resolvePath(item.path, item.children[0].path)"
+                v-if="hasOneShowingChild(item) && !(item.meta && item.meta.alwaysShow)"
+                :index="resolvePath(item.path, getOnlyShowingChild(item).path)"
                 :class="{ 'submenu-title-noDropdown': !isNest }"
-                @click="checkRouteAction($event, { name: item.children[0].name, meta: item.children[0].meta, path: resolvePath(item.path, item.children[0].path) })"
+                @click="checkRouteAction($event, { name: getOnlyShowingChild(item).name, meta: getOnlyShowingChild(item).meta, path: resolvePath(item.path, getOnlyShowingChild(item).path) })"
             >
-                <i v-if="item.children[0].meta && item.children[0].meta.icon" :class="item.children[0].meta.icon" aria-hidden="true"></i>
-                <span slot="title" v-if="item.children[0].meta && item.children[0].meta.title">{{ generateRouteTitle(item.children[0].meta.title) }}</span>
+                <i v-if="getOnlyShowingChild(item).meta && getOnlyShowingChild(item).meta.icon" :class="getOnlyShowingChild(item).meta.icon" aria-hidden="true"></i>
+                <span slot="title" v-if="getOnlyShowingChild(item).meta && getOnlyShowingChild(item).meta.title">{{ generateRouteTitle(getOnlyShowingChild(item).meta.title) }}</span>
             </el-menu-item>
 
             <el-submenu v-else :index="item.name || item.path">
@@ -63,8 +63,22 @@ export default {
                 this.$store.dispatch("setSelectedFiles", value);
             },
         },
+        selectedQueueID() {
+            return this.$store.getters.pandoraExplorationSelectedQueueID;
+        },
         currentRouteName() {
             return this.$route.path;
+        },
+    },
+    watch: {
+        selectedFiles() {
+            this.enforceCurrentRouteRestrictions();
+        },
+        selectedQueueID() {
+            this.enforceCurrentRouteRestrictions();
+        },
+        $route() {
+            this.enforceCurrentRouteRestrictions();
         },
     },
     props: {
@@ -78,6 +92,7 @@ export default {
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
+        this.enforceCurrentRouteRestrictions();
     },
     methods: {
         generateRouteTitle,
@@ -94,44 +109,100 @@ export default {
                 return !child.hidden;
             });
         },
-        // Some menu Items must have disabled class because they can only be used if some specific file is selected
-
-        generateMenuClass: function (childItem) {
-            let cssClass = "ready";
-
-            // Check if there is any meta set for given route
-            if (childItem && childItem.meta && childItem.meta.restrictions) {
-                // Check if given meta contains any specific file restrictions
-                if (childItem.meta.restrictions.file === true) {
-                    cssClass = "notready";
-
-                    if (this.selectedFiles.length > 0) {
-                        if (childItem.meta.restrictions.extension.includes(this.selectedFiles[0].extension)) {
-                            cssClass = "ready";
-                        }
-                    }
-                }
-
-                // Check if given meta contains any specific file restrictions
-                if (childItem.meta.restrictions.action === true) {
-                    cssClass = "notready";
-                    if (this.$store.getters.hasOwnProperty(childItem.meta.restrictions.actionType)) {
-                        if (childItem.meta.restrictions.checkType === "string") {
-                            if (this.$store.getters[childItem.meta.restrictions.actionType] !== "") {
-                                cssClass = "ready";
-                            }
-                        }
-                    }
+        hasOneShowingChild(item) {
+            const showing = this.getVisibleChildren(item);
+            return showing.length === 1 && (!showing[0].children || showing[0].children.length === 0);
+        },
+        getOnlyShowingChild(item) {
+            const showing = this.getVisibleChildren(item);
+            return showing[0] || {};
+        },
+        matchesAllowedExtension(file, allowedExtensions) {
+            if (!file || !Array.isArray(allowedExtensions) || allowedExtensions.length === 0) {
+                return false;
+            }
+            const normalizedAllowed = allowedExtensions.map(function (ext) {
+                return String(ext || "").replace(/^\./, "").toLowerCase();
+            });
+            let fileExt = "";
+            if (file.extension) {
+                fileExt = String(file.extension).replace(/^\./, "").toLowerCase();
+            } else if (file.basename) {
+                const extMatch = String(file.basename).match(/\.([^.]+)$/);
+                fileExt = extMatch ? extMatch[1].toLowerCase() : "";
+            }
+            if (fileExt && normalizedAllowed.indexOf(fileExt) !== -1) {
+                return true;
+            }
+            if (normalizedAllowed.indexOf("csv") !== -1 && file.basename) {
+                return /\.csv$/i.test(String(file.basename));
+            }
+            return false;
+        },
+        getRestrictionFailure(childItem) {
+            if (!childItem || !childItem.meta || !childItem.meta.restrictions) {
+                return null;
+            }
+            const restrictions = childItem.meta.restrictions;
+            // Check file restrictions (case-insensitive extension check)
+            if (restrictions.file === true) {
+                const hasValidFile =
+                    Array.isArray(this.selectedFiles) &&
+                    this.selectedFiles.length > 0 &&
+                    this.matchesAllowedExtension(this.selectedFiles[0], restrictions.extension);
+                if (!hasValidFile) {
+                    return "file";
                 }
             }
-            // If we are browsing current path but that path is not valid anymore lets redirect user to main page
-            if (cssClass === "notready" && childItem && childItem.name && this.$router.currentRoute.name === childItem.name) {
+            // Check Vuex action/selection restrictions
+            if (restrictions.action === true) {
+                const getterKey = restrictions.actionType;
+                let actionSatisfied = false;
+                if (getterKey && Object.prototype.hasOwnProperty.call(this.$store.getters, getterKey)) {
+                    const getterVal = this.$store.getters[getterKey];
+                    if (restrictions.checkType === "string") {
+                        actionSatisfied =
+                            (typeof getterVal === "string" && getterVal.trim() !== "") ||
+                            (typeof getterVal === "number" && isFinite(getterVal) && getterVal > 0);
+                    }
+                }
+                if (!actionSatisfied) {
+                    return "action";
+                }
+            }
+            return null;
+        },
+        // Pure helper: some menu items have disabled styling until prerequisites are met
+        generateMenuClass: function (childItem) {
+            return this.getRestrictionFailure(childItem) === null ? "ready" : "notready";
+        },
+        enforceCurrentRouteRestrictions() {
+            if (this.isNest || !this.$route || !this.$route.meta || !this.$route.meta.restrictions) {
+                return;
+            }
+            if (this.$route.path === "/" || this.$route.path === "/dashboard") {
+                return;
+            }
+            if (this.getRestrictionFailure(this.$route) !== null) {
                 this.$router.push({
                     path: "/",
                 });
             }
-
-            return cssClass;
+        },
+        getRestrictionHintMessage(data, reason) {
+            if (reason === "file") {
+                if (this.$te("views.layout.components.Sidebar.select_csv_first")) {
+                    return this.$t("views.layout.components.Sidebar.select_csv_first");
+                }
+                return "Select a CSV file in Workspace first";
+            }
+            if (reason === "action") {
+                if (this.$te("views.layout.components.Sidebar.select_completed_task_first")) {
+                    return this.$t("views.layout.components.Sidebar.select_completed_task_first");
+                }
+                return "Select a completed task on Dashboard first";
+            }
+            return this.$t("views.layout.components.Sidebar.action_not_allowed");
         },
         checkRouteAction: function (event, data) {
             // If we are already on that page close compact drawer and do nothing else
@@ -142,13 +213,9 @@ export default {
                 return;
             }
 
-            let pass = false;
+            const failureReason = this.getRestrictionFailure(data);
 
-            if (this.generateMenuClass(data) === "ready") {
-                pass = true;
-            }
-
-            if (pass === true) {
+            if (failureReason === null) {
                 this.$router.push({
                     path: data.path,
                 });
@@ -157,7 +224,7 @@ export default {
                 }
             } else {
                 this.$message({
-                    message: this.$t("views.layout.components.Sidebar.action_not_allowed"),
+                    message: this.getRestrictionHintMessage(data, failureReason),
                     type: "warning",
                 });
             }

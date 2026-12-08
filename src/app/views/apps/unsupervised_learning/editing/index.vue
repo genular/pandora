@@ -1,9 +1,24 @@
 <template>
     <div class="app-container" v-loading="pageLoading" :element-loading-text="$t('globals.page_loading')">
+        <el-alert
+            v-if="primarySelectedFileId === null && !pageLoading"
+            :title="$te('globals.errors.no_file_selected') ? $t('globals.errors.no_file_selected') : 'No dataset selected'"
+            description="Please select a CSV file from Workspace to start Data Discovery."
+            type="warning"
+            show-icon
+            :closable="false"
+            style="margin-bottom: 12px"
+        ></el-alert>
         <el-tabs v-model="activeEditingTabName" type="border-card" class="tab-container-first">
-            <el-tab-pane v-for="item in tabMapOptions" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item) || !selectedFileDetails.columns || selectedFileDetails.columns.length < 1">
+            <el-tab-pane
+                v-for="item in tabMapOptions"
+                :label="item.label"
+                :key="item.key"
+                :name="item.key"
+                :disabled="isTabDisabled(item) || !hasAvailableColumns"
+            >
                 <span slot="label">
-                    <i :class="item.icon" style="color: #8492a6; font-size: 16px; margin-right: 4px;"></i> <!-- Adjust color and size here -->
+                    <i :class="item.icon" style="color: #8492a6; font-size: 16px; margin-right: 4px;"></i>
                     {{ item.label }}
                 </span>
                 <keep-alive>
@@ -15,20 +30,25 @@
     </div>
 </template>
 <script>
+import axios from "axios";
 import clipboard from "@/utils/clipboard";
 
-import { fetchSelectedFilesDetails as ApiFetchSelectedFilesDetails } from "@/api/backend";
 import { getOverViewAavailableColumns } from "@/api/plots";
 
 import tabPane from "./components/tabPane";
 
 export default {
-    name: "editing",
+    name: "unsupervised_learning_exploration",
     components: { tabPane },
     data() {
         return {
-            pageLoading: true,
-            tabMapOptions: [{
+            pageLoading: false,
+        };
+    },
+    computed: {
+        tabMapOptions() {
+            return [
+                {
                     label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.title"),
                     key: "overviewTab",
                     icon: "el-icon-s-data",
@@ -68,10 +88,8 @@ export default {
                     restriction: "selectedFileDetails",
                     restriction_details: -1,
                 },
-            ],
-        };
-    },
-    computed: {
+            ];
+        },
         activeEditingTabName: {
             get() {
                 return this.$store.getters.pandoraEditingActiveTabName;
@@ -89,6 +107,12 @@ export default {
                 this.$store.dispatch("setSelectedFiles", value);
             },
         },
+        primarySelectedFileId() {
+            if (Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]) {
+                return typeof this.selectedFiles[0].id !== "undefined" ? this.selectedFiles[0].id : null;
+            }
+            return null;
+        },
         selectedFileDetails: {
             get() {
                 return this.$store.getters.selectedFileDetails;
@@ -97,17 +121,31 @@ export default {
                 this.$store.dispatch("setSelectedFileDetails", value);
             },
         },
+        hasAvailableColumns() {
+            return Boolean(
+                this.selectedFileDetails &&
+                    Array.isArray(this.selectedFileDetails.columns) &&
+                    this.selectedFileDetails.columns.length >= 1
+            );
+        },
     },
     watch: {
         activeEditingTabName() {
-            if (typeof document !== "undefined") {
-                if (document.activeElement && typeof document.activeElement.blur === "function") {
-                    document.activeElement.blur();
-                }
-                document.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-                document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+            if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
+                document.activeElement.blur();
             }
         },
+        primarySelectedFileId(newId, oldId) {
+            if (newId === oldId) {
+                return;
+            }
+            this.getFileDetails();
+        },
+    },
+    created() {
+        this._cancelSource = null;
+        this._reqSeq = 0;
+        this._skipNextActivate = false;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
@@ -125,11 +163,31 @@ export default {
     deactivated() {
         this._skipNextActivate = false;
     },
+    beforeDestroy() {
+        this.cancelActiveRequest();
+    },
     methods: {
+        cancelActiveRequest() {
+            if (this._cancelSource) {
+                var source = this._cancelSource;
+                this._cancelSource = null;
+                try {
+                    source.cancel("FILE_DETAILS_CANCELED");
+                } catch (e) {
+                    // Ignore cancellation errors
+                }
+                this._reqSeq += 1;
+            }
+        },
         getFileDetails() {
-            const selectedFilesIDs = this.selectedFiles.map((x) => x.id);
-            if (selectedFilesIDs.length === 0) {
+            const targetFileId = this.primarySelectedFileId;
+            if (targetFileId === null) {
+                this.cancelActiveRequest();
                 this.pageLoading = false;
+                if (this.selectedFileDetails && (this.selectedFileDetails.id !== null || this.hasAvailableColumns)) {
+                    this.selectedFileDetails = { id: null, columns: [], summary: [] };
+                }
+                this.activeEditingTabName = "overviewTab";
                 this.$message({
                     message: this.$te("globals.errors.no_file_selected")
                         ? this.$t("globals.errors.no_file_selected")
@@ -141,23 +199,43 @@ export default {
                 return; // Exit if no file is selected
             }
 
-            // Reset selectedFileDetails when a new file is selected
-            if (this.selectedFileDetails.id !== selectedFilesIDs[0]) {
-                this.selectedFileDetails = { id: null, columns: [], summary: [] };
-                this.activeEditingTabName = "overviewTab";
-            } else {
+            const currentLoadedId = this.selectedFileDetails ? this.selectedFileDetails.id : null;
+            // Skip refetch when the same file's columns are already loaded
+            if (currentLoadedId === targetFileId && this.hasAvailableColumns) {
                 this.pageLoading = false;
-                return; // No need to proceed if the selected file has not changed
+                return;
             }
 
+            // Reset selectedFileDetails when a new file is selected
+            if (currentLoadedId !== targetFileId) {
+                this.selectedFileDetails = { id: null, columns: [], summary: [] };
+                this.activeEditingTabName = "overviewTab";
+            }
+
+            this.cancelActiveRequest();
+            const reqSeq = ++this._reqSeq;
+            const source = axios.CancelToken.source();
+            this._cancelSource = source;
+
             this.pageLoading = true;
-            getOverViewAavailableColumns({ selectedFileID: selectedFilesIDs[0] })
+            getOverViewAavailableColumns({ selectedFileID: targetFileId }, { cancelToken: source.token })
                 .then((response) => {
-                    if (response.data.success && response.data.message && response.data.message.columns) {
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    if (
+                        response &&
+                        response.data &&
+                        response.data.success === true &&
+                        response.data.message &&
+                        Array.isArray(response.data.message.columns)
+                    ) {
+                        // Store full column metadata in Vuex (frozen in store/modules/main.js); ColumnSelect caps visible DOM items to 60
                         this.selectedFileDetails = {
-                            id: selectedFilesIDs[0],
-                            columns: response.data.message.columns.slice(0, 500), // Limit initial columns to 500
-                            summary: response.data.message.summary || [], // Use summary from response if available
+                            id: targetFileId,
+                            columns: response.data.message.columns,
+                            summary: response.data.message.summary || [],
                             saveObjectHash: response.data.message.saveObjectHash,
                         };
                     } else {
@@ -172,8 +250,19 @@ export default {
                     this.pageLoading = false;
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        if (reqSeq === this._reqSeq) {
+                            this._cancelSource = null;
+                            this.pageLoading = false;
+                        }
+                        return;
+                    }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
                     this.$message({
-                        message: this.$t("globals.errors.request_general") + `: ${error.message}`,
+                        message: this.$t("globals.errors.request_general") + (error && error.message ? `: ${error.message}` : ""),
                         type: "error",
                         duration: 10000,
                         showClose: true,
@@ -184,11 +273,10 @@ export default {
         },
         isTabDisabled(item) {
             let check = false;
-            if (item.restriction !== undefined) {
+            if (item && item.restriction !== undefined) {
                 let restrictionVariable = false;
 
                 if (Array.isArray(item.restriction)) {
-                    //console.log("== restriction - step 1");
                     let varCount = 0;
                     item.restriction.forEach((element) => {
                         if (varCount === 0) {
@@ -203,38 +291,31 @@ export default {
                         varCount++;
                     });
                 } else if (this[item.restriction] !== undefined) {
-                    //console.log("== restriction - step 2");
                     restrictionVariable = this[item.restriction];
                 }
 
-                if (restrictionVariable !== false) {
-                    //console.log("== restriction - step 3");
+                if (restrictionVariable !== false && restrictionVariable !== null) {
                     if (Number.isInteger(restrictionVariable)) {
-                        //console.log("== restriction - step 4");
                         if (restrictionVariable < 1) {
                             check = true;
                         }
                     } else if (Array.isArray(restrictionVariable)) {
-                        //console.log("== restriction - step 5");
-                        let more_or_eq = 0;
                         // If there is nothing in array TAB is always disabled
                         if (restrictionVariable.length < 1) {
-                            //console.log("== restriction - step 6");
                             check = true;
                             return check;
                         }
                         if (item.restriction_details !== undefined) {
-                            //console.log("== restriction - step 7");
                             if (restrictionVariable.length < item.restriction_details) {
-                                //console.log("== restriction - step 8");
                                 check = true;
                                 return check;
                             }
                         }
                     } else {
-                        //console.log("== restriction - step 9");
                         check = restrictionVariable === 0;
                     }
+                } else if (restrictionVariable === null) {
+                    check = true;
                 }
             }
             return check;
@@ -244,14 +325,13 @@ export default {
         },
     },
 };
-
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 @import "~scss_vars";
 
 .app-container {
     /deep/ .is-disabled {
-        opacity: 0.25;
+        opacity: 0.4;
         cursor: no-drop !important;
     }
 
@@ -280,16 +360,12 @@ export default {
         opacity: 0.4;
     }
 
-    /deep/ .is_tab_active {
-        opacity: 0.1;
-    }
-
     /deep/ .code-output {
         max-height: 70vh;
         overflow: auto;
         -webkit-overflow-scrolling: touch;
         font-size: 12px;
-        margin-top: 15px;
+        margin-top: 12px;
         text-align: left;
 
         .highlight_code {
@@ -297,16 +373,18 @@ export default {
             white-space: pre;
             background-color: #20262e;
             color: #afff00;
-            border-radius: 15px;
-            padding: 10px;
-            font-size: 14px;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 13px;
             overflow: auto;
             -webkit-overflow-scrolling: touch;
         }
 
         .code-header {
-            font-size: 16px;
-            padding-bottom: 15px;
+            font-size: 13.5px;
+            line-height: 1.5;
+            color: #303133;
+            padding-bottom: 10px;
             word-break: break-word;
         }
     }
@@ -320,7 +398,7 @@ export default {
             align-items: center;
             justify-content: flex-start;
             gap: 6px;
-            font-size: 14px;
+            font-size: 13px;
             padding-top: 5px;
             word-break: break-word;
 

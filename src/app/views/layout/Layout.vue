@@ -19,12 +19,13 @@
                 <span>System update in progress. Please wait!</span>
             </div>
         </div>
-        <TerminalComponent
-            v-if="terminalIsOpen"
-            @close="closeTerminal"
-            :isTerminalOpen="terminalIsOpen"
-            :key="terminalIsOpen ? 'open' : 'closed'"
-        ></TerminalComponent>
+        <transition name="slide-up">
+            <TerminalComponent
+                v-if="terminalIsOpen"
+                @close="closeTerminal"
+                :isTerminalOpen="terminalIsOpen"
+            ></TerminalComponent>
+        </transition>
     </div>
 </template>
 <script>
@@ -73,12 +74,10 @@ export default {
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
-        this.$nextTick(function () {
-            window.addEventListener("online", this.changeOnlineStatus);
-            window.addEventListener("offline", this.changeOnlineStatus);
-            window.addEventListener("keydown", this.handleKeydown);
-            this.changeOnlineStatus();
-        });
+        window.addEventListener("online", this.changeOnlineStatus);
+        window.addEventListener("offline", this.changeOnlineStatus);
+        window.addEventListener("keydown", this.handleKeydown);
+        this.changeOnlineStatus();
     },
     methods: {
         ...mapMutations({
@@ -94,6 +93,13 @@ export default {
             this.$store.dispatch("closeSideBar", { withoutAnimation: false });
         },
         handleKeydown(event) {
+            const target = event && event.target ? event.target : null;
+            if (target) {
+                const tag = target.tagName ? String(target.tagName).toLowerCase() : "";
+                if (tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable) {
+                    return;
+                }
+            }
             if (event.key === "Escape" && this.isCompact && this.sidebar.opened) {
                 this.$store.dispatch("closeSideBar", { withoutAnimation: false });
             }
@@ -183,6 +189,24 @@ export default {
     .system_update {
         padding: 15px 24px;
         font-size: 14px;
+    }
+}
+
+/* Slide-up transition for TerminalComponent drawer */
+.slide-up-enter-active,
+.slide-up-leave-active {
+    transition: transform 0.28s ease;
+}
+
+.slide-up-enter,
+.slide-up-leave-to {
+    transform: translateY(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slide-up-enter-active,
+    .slide-up-leave-active {
+        transition: none;
     }
 }
 </style>

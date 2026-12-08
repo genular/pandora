@@ -4,7 +4,14 @@
             <el-col>
                 <el-form class="login-tab-form" autoComplete="on" :model="loginForm" :rules="loginRules" ref="loginForm" label-position="left">
                     <el-form-item prop="username">
-                        <el-input name="username" type="text" v-model="loginForm.username" autoComplete="on" :placeholder="$t('views.authenticate.components.Login.username')" />
+                        <el-input
+                            name="username"
+                            type="text"
+                            @keyup.enter.native="handleLogin"
+                            v-model="loginForm.username"
+                            autoComplete="on"
+                            :placeholder="$t('views.authenticate.components.Login.username')"
+                        />
                     </el-form-item>
                     <el-form-item prop="password">
                         <div class="password-input-wrap">
@@ -16,15 +23,21 @@
                                 autoComplete="on"
                                 :placeholder="$t('views.authenticate.components.Login.password')"
                             />
-                            <span class="show-pwd" @click="showPassword">
-                                <i class="fa fa-icon fa-eye"></i>
-                            </span>
+                            <button
+                                type="button"
+                                class="show-pwd"
+                                :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
+                                :aria-pressed="passwordType === 'text'"
+                                @click="showPassword"
+                            >
+                                <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
+                            </button>
                         </div>
                     </el-form-item>
                     
                     <el-row>
                         <el-col :span="24">
-                            <el-button size="large" style="float: right" round @click.prevent.stop="navigateTo('reset')">
+                            <el-button style="float: right" round @click.prevent.stop="navigateTo('reset')">
                                 {{ $t("views.authenticate.components.Login.reset_password") }}
                             </el-button>
                         </el-col>
@@ -40,7 +53,7 @@
                 </el-form>
                 <el-row class="bottom-info">
                     <el-col :span="24" class="info-button">
-                        <el-button size="large" plain round @click.prevent.stop="navigateTo('register&usertype=private&step=0')">
+                        <el-button plain round @click.prevent.stop="navigateTo('register&usertype=private&step=0')">
                             {{ $t("views.authenticate.components.Login.sign_up") }}
                         </el-button>
                     </el-col>
@@ -109,11 +122,7 @@ export default {
             }
         },
         showPassword() {
-            if (this.passwordType === "password") {
-                this.passwordType = "";
-            } else {
-                this.passwordType = "password";
-            }
+            this.passwordType = this.passwordType === "password" ? "text" : "password";
         },
 
         handleLogin() {
@@ -207,14 +216,29 @@ export default {
 
     .show-pwd {
         position: absolute;
-        right: 10px;
+        right: 8px;
         top: 50%;
         transform: translateY(-50%);
         font-size: 16px;
-        color: #333;
+        color: #606266;
+        background: transparent;
+        border: 0;
         cursor: pointer;
         line-height: 1;
-        padding: 6px 4px;
+        padding: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 4px;
+
+        &:hover {
+            color: #303133;
+        }
+
+        &:focus {
+            outline: 2px solid #409eff;
+            outline-offset: 1px;
+        }
     }
 
     @media only screen and (max-width: 767px) {

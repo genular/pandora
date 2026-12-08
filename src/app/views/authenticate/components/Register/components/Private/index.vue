@@ -8,7 +8,7 @@
             <div v-if="currentStep == 0" class="form-step step-0">
                 <el-row>
                     <el-col :span="24">
-                        <el-form class="form" size="large" autoComplete="on" ref="userForm" label-position="top">
+                        <el-form class="form" autoComplete="on" ref="userForm" label-position="top">
                             <el-row :gutter="16">
                                 <el-col :xs="24" :sm="12">
                                     <el-form-item label="Username*">
@@ -16,28 +16,32 @@
                                             name="username"
                                             type="text"
                                             v-model="userForm.username"
-                                            @input.native="checkFieldAvailability('users', 'username', $event, 'userForm')"
+                                            @input.native="scheduleFieldValidation('users', 'username', $event.target.value, 'userForm')"
+                                            @blur="handleFieldBlur('users', 'username', 'userForm')"
                                             autoComplete="on"
                                             placeholder="username"
                                         >
-                                            <i slot="suffix" :class="validation['userForm'].username"></i>
+                                            <i v-if="fieldIcon('userForm', 'username')" slot="suffix" :class="fieldIcon('userForm', 'username')"></i>
                                         </el-input>
-                                        <p class="note">This will be your username.</p>
+                                        <p v-if="touched.username && validationErrors.username" class="field-error">{{ validationErrors.username }}</p>
+                                        <p v-else class="note">This will be your username.</p>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :xs="24" :sm="12">
                                     <el-form-item label="Institutional email*">
                                         <el-input
                                             name="email"
-                                            type="text"
+                                            type="email"
                                             v-model="userForm.email"
-                                            @input.native="checkFieldAvailability('users_details', 'email', $event, 'userForm')"
+                                            @input.native="scheduleFieldValidation('users_details', 'email', $event.target.value, 'userForm')"
+                                            @blur="handleFieldBlur('users_details', 'email', 'userForm')"
                                             autoComplete="on"
                                             placeholder="Email address"
                                         >
-                                            <i slot="suffix" :class="validation['userForm'].email"></i>
+                                            <i v-if="fieldIcon('userForm', 'email')" slot="suffix" :class="fieldIcon('userForm', 'email')"></i>
                                         </el-input>
-                                        <p class="note">Please use university / company email address.</p>
+                                        <p v-if="touched.email && validationErrors.email" class="field-error">{{ validationErrors.email }}</p>
+                                        <p v-else class="note">Please use university / company email address.</p>
                                         <!-- <p class="note">We'll occasionally send updates about your account to this inbox. We'll never share your email address with anyone.</p> -->
                                     </el-form-item>
                                 </el-col>
@@ -48,15 +52,25 @@
                                         name="password"
                                         :type="passwordType"
                                         v-model="userForm.password"
-                                        autoComplete="off"
+                                        autoComplete="new-password"
                                         placeholder="password"
-                                        @input.native="checkFieldAvailability('users', 'password', $event, 'userForm')"
+                                        @input.native="scheduleFieldValidation('users', 'password', $event.target.value, 'userForm')"
+                                        @blur="handleFieldBlur('users', 'password', 'userForm')"
                                     >
-                                        <i slot="prefix" :class="validation['userForm'].password"></i>
+                                        <i v-if="fieldIcon('userForm', 'password')" slot="prefix" :class="fieldIcon('userForm', 'password')"></i>
                                     </el-input>
-                                    <span class="show-pwd" @click="showPassword"><i class="fa fa-icon fa-eye"></i></span>
+                                    <button
+                                        type="button"
+                                        class="show-pwd"
+                                        :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
+                                        :aria-pressed="passwordType === 'text'"
+                                        @click="showPassword"
+                                    >
+                                        <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
+                                    </button>
                                 </div>
-                                <p class="note">Please use strong password, of at least 8 characters.</p>
+                                <p v-if="touched.password && validationErrors.password" class="field-error">{{ validationErrors.password }}</p>
+                                <p v-else class="note">Please use strong password, of at least 8 characters.</p>
                             </el-form-item>
                             <el-row :gutter="16">
                                 <el-col :xs="24" :sm="12">
@@ -66,10 +80,12 @@
                                             v-model="userForm.firstName"
                                             type="text"
                                             placeholder="John"
-                                            @input.native="checkFieldAvailability('users_details', 'firstName', $event, 'userForm')"
+                                            @input.native="scheduleFieldValidation('users_details', 'firstName', $event.target.value, 'userForm')"
+                                            @blur="handleFieldBlur('users_details', 'firstName', 'userForm')"
                                         >
-                                            <i slot="suffix" :class="validation['userForm'].firstName"></i>
+                                            <i v-if="fieldIcon('userForm', 'firstName')" slot="suffix" :class="fieldIcon('userForm', 'firstName')"></i>
                                         </el-input>
+                                        <p v-if="touched.firstName && validationErrors.firstName" class="field-error">{{ validationErrors.firstName }}</p>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :xs="24" :sm="12">
@@ -79,10 +95,12 @@
                                             v-model="userForm.lastName"
                                             type="text"
                                             placeholder="Doe"
-                                            @input.native="checkFieldAvailability('users_details', 'lastName', $event, 'userForm')"
+                                            @input.native="scheduleFieldValidation('users_details', 'lastName', $event.target.value, 'userForm')"
+                                            @blur="handleFieldBlur('users_details', 'lastName', 'userForm')"
                                         >
-                                            <i slot="suffix" :class="validation['userForm'].lastName"></i>
+                                            <i v-if="fieldIcon('userForm', 'lastName')" slot="suffix" :class="fieldIcon('userForm', 'lastName')"></i>
                                         </el-input>
+                                        <p v-if="touched.lastName && validationErrors.lastName" class="field-error">{{ validationErrors.lastName }}</p>
                                     </el-form-item>
                                 </el-col>
                             </el-row>
@@ -94,7 +112,7 @@
                                             v-model="userForm.phoneNumber"
                                             type="text"
                                             placeholder="+44750000000"
-                                            @input.native="checkFieldAvailability('users_details', 'phoneNumber', $event, 'userForm')"
+                                            @input.native="scheduleFieldValidation('users_details', 'phoneNumber', $event.target.value, 'userForm')"
                                         ></el-input>
                                     </el-form-item>
                                 </el-col>
@@ -105,14 +123,16 @@
                                             v-model="userForm.registration_key"
                                             type="text"
                                             placeholder=""
-                                            @input.native="checkFieldAvailability('users_details', 'registration_key', $event, 'userForm')"
+                                            @input.native="scheduleFieldValidation('users_details', 'registration_key', $event.target.value, 'userForm')"
+                                            @blur="handleFieldBlur('users_details', 'registration_key', 'userForm')"
                                         >
-                                            <i slot="suffix" :class="validation['userForm'].registration_key"></i>
+                                            <i v-if="fieldIcon('userForm', 'registration_key')" slot="suffix" :class="fieldIcon('userForm', 'registration_key')"></i>
                                         </el-input>
+                                        <p v-if="touched.registration_key && validationErrors.registration_key" class="field-error">{{ validationErrors.registration_key }}</p>
                                         <!-- Info Text and Link for Registration Code Request -->
                                         <div class="reg-code-help">
                                             <span>Don't have a registration code? </span>
-                                            <el-link href="https://pandora.atomic-lab.org/request-api-key/" target="_blank" type="primary">Request one here</el-link>
+                                            <el-link href="https://pandora.atomic-lab.org/request-api-key/" target="_blank" rel="noopener noreferrer" type="primary">Request one here</el-link>
                                         </div>
                                     </el-form-item>
                                 </el-col>
@@ -122,7 +142,7 @@
                 </el-row>
 
                 <div class="form-actions">
-                    <el-button type="primary" size="large" :loading="loading.account" @click="registerAccount" :disabled="!isFormValid">
+                    <el-button type="primary" :loading="loading.account" @click="registerAccount" :disabled="!isFormValid">
                         Create account
                         <i class="el-icon-arrow-right el-icon-right"></i>
                     </el-button>
@@ -142,7 +162,7 @@
                     </el-col>
                 </el-row>
                 <div class="form-actions" style="margin-top: 25px">
-                    <el-button type="primary" size="large" @click="userLogin">
+                    <el-button type="primary" :loading="loading.account" @click="userLogin">
                         LOGIN
                         <i class="el-icon-arrow-right el-icon-right"></i>
                     </el-button>
@@ -152,12 +172,19 @@
     </div>
 </template>
 <script>
+import axios from "axios";
 import { validateUsername, validateEmail, validatePassword } from "@/utils/validate";
 import { userRegister, checkDatabaseAvailability } from "@/api/backend";
-import { debounce } from "@/utils/helpers";
 import { mapGetters } from "vuex";
 
 import freeEmailDomains from "free-email-domains";
+
+// Module-level Set: O(1) lookup and zero Vue reactive observation overhead
+const FREE_EMAIL_DOMAINS = new Set(
+    (Array.isArray(freeEmailDomains) ? freeEmailDomains : []).map(function (domain) {
+        return String(domain).toLowerCase();
+    })
+);
 
 const REQUIRED_FIELDS = ["username", "email", "password", "firstName", "lastName", "registration_key"];
 
@@ -174,24 +201,41 @@ export default {
         isFormValid() {
             const formValidation = this.validation.userForm;
             return REQUIRED_FIELDS.every(function (field) {
-                return formValidation[field] === "el-input__icon el-icon-success";
+                return formValidation[field] === "valid";
             });
         }
     },
     data() {
         return {
             currentStep: 0,
-            freeEmailDomains: freeEmailDomains,
             validation: {
                 userForm: {
-                    username: "el-input__icon el-icon-error",
-                    email: "el-input__icon el-icon-error",
-                    password: "el-input__icon el-icon-error",
-                    firstName: "el-input__icon el-icon-error",
-                    lastName: "el-input__icon el-icon-error",
+                    username: "",
+                    email: "",
+                    password: "",
+                    firstName: "",
+                    lastName: "",
                     phoneNumber: "",
-                    registration_key: "el-input__icon el-icon-error",
+                    registration_key: "",
                 },
+            },
+            touched: {
+                username: false,
+                email: false,
+                password: false,
+                firstName: false,
+                lastName: false,
+                phoneNumber: false,
+                registration_key: false,
+            },
+            validationErrors: {
+                username: "",
+                email: "",
+                password: "",
+                firstName: "",
+                lastName: "",
+                phoneNumber: "",
+                registration_key: "",
             },
             // Loading progress
             loading: {
@@ -219,6 +263,10 @@ export default {
         };
     },
     created() {
+        this._fieldTimers = {};
+        this._fieldSeq = {};
+        this._fieldCancelSources = {};
+
         this.userForm.packageVersion = this.packageVersion;
         this.userForm.packageEnviroment = this.packageEnviroment;
         if (this.step !== 0) {
@@ -230,7 +278,70 @@ export default {
     mounted() {
         console.log("mounted: register - Private");
     },
+    beforeDestroy() {
+        if (this._fieldTimers) {
+            const timerKeys = Object.keys(this._fieldTimers);
+            for (let i = 0; i < timerKeys.length; i++) {
+                clearTimeout(this._fieldTimers[timerKeys[i]]);
+            }
+            this._fieldTimers = {};
+        }
+        if (this._fieldCancelSources) {
+            const cancelKeys = Object.keys(this._fieldCancelSources);
+            for (let i = 0; i < cancelKeys.length; i++) {
+                const src = this._fieldCancelSources[cancelKeys[i]];
+                if (src && typeof src.cancel === "function") {
+                    src.cancel("Component destroyed");
+                }
+            }
+            this._fieldCancelSources = {};
+        }
+    },
     methods: {
+        fieldIcon(formName, field) {
+            const state = this.validation[formName] ? this.validation[formName][field] : "";
+            if (state === "validating") {
+                return "el-input__icon el-icon-loading";
+            }
+            if (state === "valid") {
+                return "el-input__icon el-icon-success";
+            }
+            if (state === "invalid" && this.touched[field]) {
+                return "el-input__icon el-icon-error";
+            }
+            return "";
+        },
+        setFieldState(formName, field, state, errorMsg) {
+            this.validation[formName][field] = state;
+            this.validationErrors[field] = errorMsg || "";
+        },
+        cancelFieldRequest(field) {
+            if (this._fieldCancelSources && this._fieldCancelSources[field]) {
+                this._fieldCancelSources[field].cancel("Superseded by newer input");
+                delete this._fieldCancelSources[field];
+            }
+        },
+        handleFieldBlur(validationTable, validationField, formName) {
+            this.touched[validationField] = true;
+            if (this._fieldTimers && this._fieldTimers[validationField]) {
+                clearTimeout(this._fieldTimers[validationField]);
+                delete this._fieldTimers[validationField];
+                this.checkFieldAvailability(validationTable, validationField, this.userForm[validationField], formName);
+            } else if (this.validation[formName][validationField] === "") {
+                this.checkFieldAvailability(validationTable, validationField, this.userForm[validationField], formName);
+            }
+        },
+        scheduleFieldValidation(validationTable, validationField, rawValue, formName) {
+            this.touched[validationField] = true;
+            if (this._fieldTimers && this._fieldTimers[validationField]) {
+                clearTimeout(this._fieldTimers[validationField]);
+            }
+            const delay = validationField === "registration_key" ? 400 : 250;
+            this._fieldTimers[validationField] = setTimeout(() => {
+                delete this._fieldTimers[validationField];
+                this.checkFieldAvailability(validationTable, validationField, rawValue, formName);
+            }, delay);
+        },
         navigateToStep(step) {
             console.log("navigateToStep :" + step);
             if (step > 0) {
@@ -250,11 +361,7 @@ export default {
             }
         },
         showPassword() {
-            if (this.passwordType === "password") {
-                this.passwordType = "";
-            } else {
-                this.passwordType = "password";
-            }
+            this.passwordType = this.passwordType === "password" ? "text" : "password";
         },
         registerAccount() {
             this.loading.account = true;
@@ -262,7 +369,7 @@ export default {
                 .then((response) => {
                     console.log("registerAccount");
                     console.log(response);
-                    if (response.data.success === true) {
+                    if (response && response.data && response.data.success === true) {
                         this.navigateToStep(1);
                     } else {
                         this.$message({
@@ -271,7 +378,7 @@ export default {
                             duration: 5000,
                             showClose: true,
                         });
-                        console.log(response.data);
+                        console.log(response && response.data);
                     }
                     this.loading.account = false;
                 })
@@ -287,94 +394,157 @@ export default {
                 });
         },
         userLogin() {
-            this.loading.account = false;
+            this.loading.account = true;
             this.$store
                 .dispatch("userLogin", this.userForm)
-                .then(() => {
-                    this.$router.push({
-                        path: "/",
-                    });
+                .then((status) => {
+                    this.loading.account = false;
+                    if (status === true) {
+                        this.$router.push({
+                            path: "/",
+                        });
+                    } else {
+                        this.$message({
+                            message: this.$te("views.authenticate.components.Login.login_error")
+                                ? this.$t("views.authenticate.components.Login.login_error")
+                                : "Unable to sign in automatically. Please sign in from the login page.",
+                            type: "error",
+                            duration: 3500,
+                            showClose: true,
+                        });
+                    }
                 })
                 .catch((error) => {
                     console.log(error);
+                    this.loading.account = false;
+                    this.$message({
+                        message: this.$te("views.authenticate.components.Login.login_error")
+                            ? this.$t("views.authenticate.components.Login.login_error")
+                            : "Unable to sign in automatically. Please sign in from the login page.",
+                        type: "error",
+                        duration: 3500,
+                        showClose: true,
+                    });
                 });
-            this.loading.account = false;
         },
-        /** On user Input search available Features and suggest some results */
-        checkFieldAvailability: debounce(function (validationTable, validationField, event, formName) {
-            const validationValue = event.target.value;
-            // Checking if a string is blank, null, undefined or shorter than 2 characters:
-            if (!validationValue || /^\s*$/.test(validationValue) || validationValue.length < 2) {
-                if (this.validation[formName][validationField] !== "el-input__icon el-icon-error") {
-                    this.validation[formName][validationField] = "el-input__icon el-icon-error";
-                }
+        /** Per-field validation and backend availability check (fail-closed) */
+        checkFieldAvailability(validationTable, validationField, rawValue, formName) {
+            const validationValue = typeof rawValue === "string" ? rawValue : "";
+            const trimmedValue = validationValue.trim();
+
+            this.cancelFieldRequest(validationField);
+
+            // Optional phone field
+            if (validationField === "phoneNumber") {
+                this.setFieldState(formName, validationField, trimmedValue.length >= 2 ? "valid" : "", "");
                 return;
             }
-            // Validate some fields separatly
+
+            // Checking if a required string is blank, null, undefined or shorter than 2 characters:
+            if (!trimmedValue || trimmedValue.length < 2) {
+                this.setFieldState(formName, validationField, "invalid", "Must be at least 2 characters.");
+                return;
+            }
+
+            // Validate some fields separately
             if (validationField === "username") {
                 if (validateUsername(validationValue) === false) {
-                    if (this.validation[formName][validationField] !== "el-input__icon el-icon-error") {
-                        this.validation[formName][validationField] = "el-input__icon el-icon-error";
-                    }
+                    this.setFieldState(
+                        formName,
+                        validationField,
+                        "invalid",
+                        "Only letters, numbers, '_', '.', and '-' are allowed."
+                    );
                     return;
                 }
             } else if (validationField === "email") {
-                let emailDomain = validationValue.substring(validationValue.indexOf("@") + 1);
+                const atIndex = trimmedValue.indexOf("@");
+                const emailDomain = atIndex !== -1 ? trimmedValue.substring(atIndex + 1).toLowerCase() : "";
 
-                if (validateEmail(validationValue) === false || this.freeEmailDomains.includes(emailDomain) === true) {
-                    console.log("Cannot validate email: " + validationValue);
-                    if (this.validation[formName][validationField] !== "el-input__icon el-icon-error") {
-                        this.validation[formName][validationField] = "el-input__icon el-icon-error";
-                    }
+                if (validateEmail(trimmedValue) === false) {
+                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid email address.");
+                    return;
+                }
+                if (FREE_EMAIL_DOMAINS.has(emailDomain)) {
+                    this.setFieldState(
+                        formName,
+                        validationField,
+                        "invalid",
+                        "Please use an institutional or company email address."
+                    );
                     return;
                 }
             } else if (validationField === "password") {
                 if (validatePassword(validationValue) === false) {
-                    if (this.validation[formName][validationField] !== "el-input__icon el-icon-error") {
-                        this.validation[formName][validationField] = "el-input__icon el-icon-error";
-                    }
+                    this.setFieldState(formName, validationField, "invalid", "Password must be at least 8 characters.");
                 } else {
-                    if (this.validation[formName][validationField] !== "el-input__icon el-icon-success") {
-                        this.validation[formName][validationField] = "el-input__icon el-icon-success";
-                    }
+                    this.setFieldState(formName, validationField, "valid", "");
                 }
                 return;
-            } else if (validationField === "firstName" || validationField === "lastName" || validationField === "phoneNumber") {
-                if (this.validation[formName][validationField] !== "el-input__icon el-icon-success") {
-                    this.validation[formName][validationField] = "el-input__icon el-icon-success";
-                }
+            } else if (validationField === "firstName" || validationField === "lastName") {
+                this.setFieldState(formName, validationField, "valid", "");
                 return;
-
             } else if (validationField === "registration_key") {
-                const isMD5 = /^[a-f0-9]{32}$/i.test(validationValue);
-
-                if(validationValue.toLowerCase() !== atob("YXRvbWljbGFi")){
-                    if (!isMD5) {
-                        // If not MD5, show error
-                        if (this.validation[formName][validationField] !== "el-input__icon el-icon-error") {
-                            this.validation[formName][validationField] = "el-input__icon el-icon-error";
-                        }
-                        return;
-                    }
+                // Backend System::checkRegistrationKey validates both invite codes (incl. "atomiclab")
+                // and 32-char MD5 API keys against pandora.atomic-lab.org
+                if (trimmedValue.length < 6 || /\s/.test(trimmedValue)) {
+                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid registration code.");
+                    return;
                 }
             }
 
-            checkDatabaseAvailability(validationTable, validationField, validationValue)
-                .then((response) => {
-                    if (response.data.success === true && response.data.message === false) {
-                        this.validation[formName][validationField] = "el-input__icon el-icon-error";
-                    } else {
-                        console.log(this.validation[formName][validationField]);
+            const valueToCheck = validationField === "email" || validationField === "registration_key" ? trimmedValue : validationValue;
+            const nextSeq = (this._fieldSeq[validationField] || 0) + 1;
+            this._fieldSeq[validationField] = nextSeq;
+            const cancelSource = axios.CancelToken.source();
+            this._fieldCancelSources[validationField] = cancelSource;
 
-                        if (this.validation[formName][validationField] !== "el-input__icon el-icon-success") {
-                            this.validation[formName][validationField] = "el-input__icon el-icon-success";
+            this.setFieldState(formName, validationField, "validating", "");
+
+            checkDatabaseAvailability(validationTable, validationField, valueToCheck, {
+                cancelToken: cancelSource.token,
+                silentError: true,
+            })
+                .then((response) => {
+                    if (this._fieldSeq[validationField] !== nextSeq) {
+                        return;
+                    }
+                    const data = response && response.data ? response.data : null;
+                    // Fail-closed: only mark valid when API explicitly returns success === true && message === true
+                    if (data && data.success === true && data.message === true) {
+                        this.setFieldState(formName, validationField, "valid", "");
+                    } else if (data && data.success === true && data.message === false) {
+                        let takenMsg = "This value is not available.";
+                        if (validationField === "username") {
+                            takenMsg = "This username is already taken.";
+                        } else if (validationField === "email") {
+                            takenMsg = "This email address is already registered.";
+                        } else if (validationField === "registration_key") {
+                            takenMsg = "Invalid registration code.";
                         }
+                        this.setFieldState(formName, validationField, "invalid", takenMsg);
+                    } else {
+                        this.setFieldState(
+                            formName,
+                            validationField,
+                            "invalid",
+                            "Unable to verify availability. Please try again."
+                        );
                     }
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error) || this._fieldSeq[validationField] !== nextSeq) {
+                        return;
+                    }
                     console.log(error);
+                    this.setFieldState(
+                        formName,
+                        validationField,
+                        "invalid",
+                        "Unable to verify availability. Please try again."
+                    );
                 });
-        }, 200),
+        },
     },
 };
 </script>
@@ -436,14 +606,29 @@ export default {
 
         .show-pwd {
             position: absolute;
-            right: 10px;
+            right: 8px;
             top: 50%;
             transform: translateY(-50%);
             font-size: 16px;
-            color: #333;
+            color: #606266;
+            background: transparent;
+            border: 0;
             cursor: pointer;
             line-height: 1;
-            padding: 6px 4px;
+            padding: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+
+            &:hover {
+                color: #303133;
+            }
+
+            &:focus {
+                outline: 2px solid #409eff;
+                outline-offset: 1px;
+            }
         }
 
         .reg-code-help {
@@ -488,6 +673,15 @@ export default {
             line-height: 18px;
             margin-top: 4px;
             color: #606266;
+            font-size: 12px;
+        }
+
+        .field-error {
+            padding: 0;
+            margin-bottom: 0;
+            line-height: 18px;
+            margin-top: 4px;
+            color: #f56c6c;
             font-size: 12px;
         }
     }

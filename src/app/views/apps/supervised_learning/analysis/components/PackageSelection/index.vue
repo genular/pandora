@@ -7,144 +7,230 @@
             </el-col>
         </el-row>
         -->
-        <el-row>
-            <el-col :span="24">
-                <el-checkbox-group v-model="filter.checkBoxSelected" class="checkbox-filters" @change="filterPackages">
-                    <el-checkbox v-for="item in filter.checkBoxAvaliable" :label="item.key" :key="item.key" :disabled="item.disabled">
-                        {{ item.label }}
-                    </el-checkbox>
-                </el-checkbox-group>
-            </el-col>
-        </el-row>
+        <div class="pkg-toolbar-strip">
+            <div class="pkg-chip-group" role="group" aria-label="Filter models">
+                <span class="chip-group-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") : "Show" }}:</span>
+                <button
+                    type="button"
+                    class="pkg-chip"
+                    :class="{ 'is-active': filter.classification }"
+                    @click="toggleTypeFilter('classification')"
+                >
+                    Classification
+                </button>
+                <button
+                    type="button"
+                    class="pkg-chip"
+                    :class="{ 'is-active': filter.regression }"
+                    @click="toggleTypeFilter('regression')"
+                >
+                    Regression
+                </button>
+                <button
+                    type="button"
+                    class="pkg-chip"
+                    :class="{ 'is-active': filter.hideUnavailable }"
+                    @click="toggleHideUnavailable"
+                >
+                    {{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.filters.hide_unavailable") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.hide_unavailable") : "Hide unavailable" }}
+                </button>
+            </div>
+            <div class="pkg-chip-group pkg-presets-group" role="group" aria-label="Quick presets">
+                <span class="chip-group-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.presets.title") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets.title") : "Presets" }}:</span>
+                <button
+                    v-for="preset in quickPresets"
+                    :key="preset.key"
+                    type="button"
+                    class="pkg-chip is-preset"
+                    :title="preset.tooltip"
+                    @click="applyPreset(preset)"
+                >
+                    <i class="el-icon-magic-stick"></i>
+                    {{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.presets." + preset.key) ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets." + preset.key) : preset.label }}
+                </button>
+            </div>
+        </div>
+
         <el-row :gutter="16" class="package-columns-row">
             <el-col :xs="24" :sm="24" :md="12" class="package-column">
                 <el-card class="box-card">
                     <div slot="header" class="card-header-flex">
                         <span class="header-title-wrap">
                             {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.title") }}
-                            <span class="track-count">{{ enabledPackagesTotal - enabledPackagesSelected }}/{{ allPackagesTotal }}</span>
+                            <span class="track-count">{{ enabledPackagesAvaliable }}/{{ allPackagesTotal }}</span>
                         </span>
-                        <el-switch v-model="filter.allPackages"></el-switch>
+                        <el-tooltip
+                            placement="top"
+                            :content="$te('views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all_tooltip') ? $t('views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all_tooltip') : 'Toggle all enabled models between available and selected'"
+                        >
+                            <span class="select-all-wrap">
+                                <span class="select-all-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all") : "Select all" }}</span>
+                                <el-switch
+                                    :value="allEnabledSelected"
+                                    :disabled="enabledPackagesTotal === 0"
+                                    @change="handleToggleAllPackages"
+                                ></el-switch>
+                            </span>
+                        </el-tooltip>
                     </div>
                     <div class="box-item">
-                        <el-row :gutter="10" class="search-filter-row">
-                            <el-col :xs="24" :sm="14" class="search-filter-col">
-                                <div class="search-packages">
-                                    <el-select
-                                        class="flud-selects"
-                                        v-model="packagesSearch.input"
-                                        value-key="internal_id"
-                                        :clearable="true"
-                                        placeholder="type to search"
-                                        filterable
-                                        remote
-                                        :remote-method="querySearchAvaliable"
-                                        :default-first-option="true"
-                                        popper-class="packages-autocomplete"
-                                        @change="selectPackage"
-                                        :loading="packagesSearch.loading"
-                                    >
-                                        <el-option v-for="item in packagesSearch.results" :key="item.internal_id" :label="item.label" :value="item">
-                                            <div class="name" style="float: left">{{ item.label }}</div>
-                                            <span class="label" style="float: right">{{ item.internal_id }}</span>
-                                        </el-option>
-                                    </el-select>
-                                </div>
+                        <el-row :gutter="8" class="search-filter-row">
+                            <el-col :xs="24" :sm="13" class="search-filter-col">
+                                <el-input
+                                    v-model="searchInput"
+                                    size="small"
+                                    clearable
+                                    prefix-icon="el-icon-search"
+                                    :placeholder="$te('views.apps.supervised_learning.analysis.components.PackageSelection.filters.search_placeholder') ? $t('views.apps.supervised_learning.analysis.components.PackageSelection.filters.search_placeholder') : 'Search by name, id, or tag...'"
+                                    @input="onSearchInput"
+                                    @clear="onSearchClear"
+                                ></el-input>
                             </el-col>
-                            <el-col :xs="24" :sm="10" class="search-filter-col">
+                            <el-col :xs="24" :sm="11" class="search-filter-col">
                                 <el-select
                                     class="flud-selects"
+                                    size="small"
                                     v-model="filter.packagesFeatures"
                                     clearable
                                     multiple
+                                    collapse-tags
+                                    filterable
                                     placeholder="Filter by model features"
                                 >
                                     <el-option v-for="item in packagesFeatures" :key="item" :label="item" :value="item"></el-option>
                                 </el-select>
                             </el-col>
                         </el-row>
+
+                        <div class="filtered-actions-bar">
+                            <span class="filtered-summary">
+                                Showing {{ visibleAvailablePackages.length }} of {{ filteredAvailablePackages.length }}
+                                <span v-if="hasActiveFilter"> (filtered from {{ avaliablePackages.length }})</span>
+                            </span>
+                            <div class="filtered-bar-btns">
+                                <el-button
+                                    v-if="hasActiveFilter"
+                                    size="mini"
+                                    type="text"
+                                    @click="resetFilters"
+                                >
+                                    Reset filters
+                                </el-button>
+                                <el-button
+                                    v-if="filteredEnabledAvailable.length > 0 && (hasActiveFilter || filter.packagesFeatures.length > 0)"
+                                    size="mini"
+                                    type="success"
+                                    plain
+                                    icon="el-icon-plus"
+                                    @click="addAllFiltered"
+                                >
+                                    Add all {{ filteredEnabledAvailable.length }} filtered
+                                </el-button>
+                            </div>
+                        </div>
+
                         <div class="draggable-containers">
                             <draggable
                                 class="draggable-items"
-                                tag="el-collapse"
-                                :component-data="getComponentData('handleAvaliableChange')"
-                                v-model="avaliablePackages"
+                                tag="div"
+                                :value="visibleAvailablePackages"
                                 v-bind="dragOptions"
                                 :move="onMove"
+                                @change="onAvailableDragChange"
                                 @start="isDragging = true"
                                 @end="isDragging = false"
                             >
-                                <el-collapse-item
-                                    :class="item.disabled ? 'draggable-item disabled' : 'draggable-item animated flipInX'"
-                                    v-for="(item, index) in avaliablePackages"
-                                    :name="index"
+                                <div
+                                    v-for="item in visibleAvailablePackages"
                                     :key="item.id"
+                                    class="pkg-row draggable-item"
+                                    :class="{ 'is-disabled': item.disabled, 'is-expanded': Boolean(expandedIds[item.id]) }"
                                 >
-                                    <template slot="title">
-                                        <span :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'" aria-hidden="true"></span>
+                                    <div class="pkg-row-header" @click="toggleExpand(item.id)">
+                                        <span
+                                            v-if="!item.disabled"
+                                            class="drag-handle"
+                                            title="Drag to move"
+                                            @click.stop
+                                        >&#8942;&#8942;</span>
+                                        <span
+                                            v-else
+                                            class="drag-handle is-hidden"
+                                            aria-hidden="true"
+                                        ></span>
+                                        <span
+                                            :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'"
+                                            aria-hidden="true"
+                                        ></span>
                                         <span class="item-title" :title="item.label">{{ item.label }}</span>
                                         <span class="item-library">{{ item.internal_id }}</span>
-                                        <el-button
-                                            class="item-action-btn"
-                                            type="success"
-                                            icon="el-icon-plus"
-                                            size="mini"
-                                            circle
-                                            plain
+                                        <i
+                                            class="pkg-chevron"
+                                            :class="expandedIds[item.id] ? 'el-icon-arrow-down' : 'el-icon-arrow-right'"
+                                            aria-hidden="true"
+                                        ></i>
+                                        <button
+                                            type="button"
+                                            class="pkg-action-btn is-add"
                                             :disabled="item.disabled"
-                                            :title="'Add ' + item.label"
+                                            :title="item.disabled ? 'Unavailable for current outcome' : 'Add ' + item.label"
+                                            :aria-label="'Add ' + item.label"
                                             @click.stop="selectPackage(item)"
-                                        ></el-button>
-                                    </template>
-                                    <div class="draggable-item-content-wrap">
-                                        <ul class="general_info">
-                                            <li>
-                                                <span class="title">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.title") }}:</span>
-                                                <span class="desc">
-                                                    <span v-if="item.classification == 1">
-                                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.classification") }}
-                                                    </span>
-                                                    <span v-if="item.regression == 1">
-                                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression") }}
-                                                    </span>
+                                        >
+                                            <i class="el-icon-plus"></i>
+                                        </button>
+                                    </div>
+                                    <div v-if="expandedIds[item.id]" class="pkg-row-details">
+                                        <div class="pkg-meta-line">
+                                            <span class="meta-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.title") }}:</span>
+                                            <span class="meta-desc">
+                                                <span v-if="isClassificationPkg(item)">
+                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.classification") }}
                                                 </span>
-                                                <el-tooltip placement="top">
-                                                    <div slot="content">
-                                                        <span v-for="(value, key) in item.citations" :key="key" class="item">
-                                                            <span>{{ key }} - {{ value }}</span>
-                                                            <br />
-                                                            <br />
-                                                        </span>
+                                                <span v-if="isClassificationPkg(item) && isRegressionPkg(item)"> / </span>
+                                                <span v-if="isRegressionPkg(item)">
+                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression") }}
+                                                </span>
+                                            </span>
+                                            <el-tooltip v-if="hasCitations(item)" placement="top">
+                                                <div slot="content" class="pkg-citation-tooltip">
+                                                    <div v-for="(value, key) in item.citations" :key="key" class="citation-entry">
+                                                        <strong>{{ key }}</strong> - {{ value }}
                                                     </div>
-                                                    <el-button style="float: right; padding: 0" type="info" icon="el-icon-info" circle></el-button>
-                                                </el-tooltip>
-                                            </li>
-                                            <!--
-                                            <li v-if="item.tuning_parameters.length > 0">
-                                                <span class="title">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.tuning_parameters.title") }}:</span>
-                                            </li>
-                                            -->
-                                        </ul>
-                                        <!--
-                                        <ul class="tuning_parameters" v-if="item.tuning_parameters.length > 0">
-                                            <li v-for="(tun_parm, index) in item.tuning_parameters" :key="index">
-                                                <span class="title">{{ tun_parm.label }}</span>
-                                                <span class="desc">
-                                                    <el-input placeholder="N/A" size="mini" disabled></el-input>
-                                                </span>
-                                            </li>
-                                        </ul>
-                                        -->
-                                        <div class="tag-container">
-                                            <el-tag :key="index" v-for="(tag, index) in item.tags" :disable-transitions="false" type="info">{{ tag }}</el-tag>
+                                                </div>
+                                                <i class="el-icon-info pkg-info-icon" title="Citations"></i>
+                                            </el-tooltip>
+                                        </div>
+                                        <div v-if="nonEmptyTags(item).length > 0" class="tag-container">
+                                            <el-tag
+                                                v-for="tag in nonEmptyTags(item)"
+                                                :key="item.id + '_' + tag"
+                                                size="mini"
+                                                :disable-transitions="true"
+                                                type="info"
+                                            >{{ tag }}</el-tag>
                                         </div>
                                     </div>
-                                </el-collapse-item>
+                                </div>
                             </draggable>
+
+                            <div v-if="filteredAvailablePackages.length === 0" class="pkg-empty-state">
+                                {{ hasActiveFilter ? "No models match the current filter." : "No available models remaining." }}
+                            </div>
+
+                            <div v-if="remainingAvailableCount > 0" class="pkg-pagination-footer">
+                                <el-button size="mini" plain round @click="showMoreAvailable">
+                                    Show more ({{ remainingAvailableCount }} remaining)
+                                </el-button>
+                                <el-button size="mini" type="text" @click="showAllAvailable">
+                                    Show all
+                                </el-button>
+                            </div>
                         </div>
                     </div>
                 </el-card>
             </el-col>
+
             <el-col :xs="24" :sm="24" :md="12" class="package-column">
                 <el-card class="box-card">
                     <div slot="header" class="card-header-flex">
@@ -152,14 +238,27 @@
                             {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.title") }}
                             <span class="track-count">{{ selectedPackages.length }}</span>
                         </span>
-                        <span class="timeout-control">
-                            Timeout:
-                            <el-input-number size="mini" v-model="modelProcessingTimeLimit" :step="1" :min="1" :max="1000" :precision="0"></el-input-number>
-                            <el-tooltip placement="top" style="padding-left: 5px">
-                                <div slot="content">Model processing timeout in minutes. If model is not finished in this time period it will be terminated.</div>
-                                <i class="el-icon-question"></i>
-                            </el-tooltip>
-                        </span>
+                        <div class="selected-header-controls">
+                            <el-button
+                                size="mini"
+                                type="danger"
+                                plain
+                                round
+                                icon="el-icon-delete"
+                                :disabled="selectedPackages.length === 0"
+                                @click="clearSelectedPackages"
+                            >
+                                {{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.clear_selected") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.clear_selected") : "Clear selected" }}
+                            </el-button>
+                            <span class="timeout-control">
+                                Timeout:
+                                <el-input-number size="mini" v-model="modelProcessingTimeLimit" :step="1" :min="1" :max="1000" :precision="0"></el-input-number>
+                                <el-tooltip placement="top" style="padding-left: 3px">
+                                    <div slot="content">Model processing timeout in minutes. If model is not finished in this time period it will be terminated.</div>
+                                    <i class="el-icon-question"></i>
+                                </el-tooltip>
+                            </span>
+                        </div>
                     </div>
                     <div class="box-item">
                         <div class="selected-switches-row">
@@ -185,80 +284,84 @@
                         <div class="draggable-containers">
                             <draggable
                                 class="draggable-items"
-                                tag="el-collapse"
-                                :component-data="getComponentData('handleSelectedChange')"
-                                v-model="selectedPackages"
+                                tag="div"
+                                :value="selectedPackages"
                                 v-bind="dragOptions"
                                 :move="onMove"
+                                @change="onSelectedDragChange"
                                 @start="isDragging = true"
                                 @end="isDragging = false"
                             >
-                                <el-collapse-item
-                                    :class="item.disabled ? 'draggable-item disabled' : 'draggable-item'"
-                                    v-for="(item, index) in selectedPackages"
-                                    :name="index"
+                                <div
+                                    v-for="item in selectedPackages"
                                     :key="item.id"
+                                    class="pkg-row draggable-item"
+                                    :class="{ 'is-disabled': item.disabled, 'is-expanded': Boolean(expandedIds[item.id]) }"
                                 >
-                                    <template slot="title">
-                                        <span :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'" aria-hidden="true"></span>
+                                    <div class="pkg-row-header" @click="toggleExpand(item.id)">
+                                        <span
+                                            class="drag-handle"
+                                            title="Drag to reorder or remove"
+                                            @click.stop
+                                        >&#8942;&#8942;</span>
+                                        <span
+                                            :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'"
+                                            aria-hidden="true"
+                                        ></span>
                                         <span class="item-title" :title="item.label">{{ item.label }}</span>
                                         <span class="item-library">{{ item.internal_id }}</span>
-                                        <el-button
-                                            class="item-action-btn"
-                                            type="danger"
-                                            icon="el-icon-close"
-                                            size="mini"
-                                            circle
-                                            plain
+                                        <i
+                                            class="pkg-chevron"
+                                            :class="expandedIds[item.id] ? 'el-icon-arrow-down' : 'el-icon-arrow-right'"
+                                            aria-hidden="true"
+                                        ></i>
+                                        <button
+                                            type="button"
+                                            class="pkg-action-btn is-remove"
                                             :title="'Remove ' + item.label"
+                                            :aria-label="'Remove ' + item.label"
                                             @click.stop="deSelectPackage(item)"
-                                        ></el-button>
-                                    </template>
-                                    <div class="draggable-item-content-wrap">
-                                        <ul class="general_info">
-                                            <li>
-                                                <span class="title">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.title") }}:</span>
-                                                <span class="desc">
-                                                    <span v-if="item.classification == 1">
-                                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.classification") }}
-                                                    </span>
-                                                    <span v-if="item.regression == 1">
-                                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression") }}
-                                                    </span>
+                                        >
+                                            <i class="el-icon-close"></i>
+                                        </button>
+                                    </div>
+                                    <div v-if="expandedIds[item.id]" class="pkg-row-details">
+                                        <div class="pkg-meta-line">
+                                            <span class="meta-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.title") }}:</span>
+                                            <span class="meta-desc">
+                                                <span v-if="isClassificationPkg(item)">
+                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.classification") }}
                                                 </span>
-                                                <el-tooltip placement="top">
-                                                    <div slot="content">
-                                                        <span v-for="(value, key) in item.citations" :key="key" class="item">
-                                                            <span>{{ key }} - {{ value }}</span>
-                                                            <br />
-                                                            <br />
-                                                        </span>
+                                                <span v-if="isClassificationPkg(item) && isRegressionPkg(item)"> / </span>
+                                                <span v-if="isRegressionPkg(item)">
+                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression") }}
+                                                </span>
+                                            </span>
+                                            <el-tooltip v-if="hasCitations(item)" placement="top">
+                                                <div slot="content" class="pkg-citation-tooltip">
+                                                    <div v-for="(value, key) in item.citations" :key="key" class="citation-entry">
+                                                        <strong>{{ key }}</strong> - {{ value }}
                                                     </div>
-                                                    <el-button style="float: right; padding: 0" type="info" icon="el-icon-info" circle></el-button>
-                                                </el-tooltip>
-                                            </li>
-                                            <!--
-                                            <li v-if="typeof item.tuning_parameters !== 'undefined' && item.tuning_parameters.length > 0">
-                                                <span class="title">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.tuning_parameters.title") }}:</span>
-                                            </li>
-                                            -->
-                                        </ul>
-                                        <!--
-                                        <ul class="tuning_parameters" v-if="typeof item.tuning_parameters !== 'undefined' && item.tuning_parameters.length > 0">
-                                            <li v-for="(tun_parm, index) in item.tuning_parameters" :key="index">
-                                                <span class="title">{{ tun_parm.label }}</span>
-                                                <span class="desc">
-                                                    <el-input placeholder="N/A" size="mini" disabled></el-input>
-                                                </span>
-                                            </li>
-                                        </ul>
-                                        -->
-                                        <div class="tag-container">
-                                            <el-tag :key="index" v-for="(tag, index) in item.tags" :disable-transitions="false" type="info">{{ tag }}</el-tag>
+                                                </div>
+                                                <i class="el-icon-info pkg-info-icon" title="Citations"></i>
+                                            </el-tooltip>
+                                        </div>
+                                        <div v-if="nonEmptyTags(item).length > 0" class="tag-container">
+                                            <el-tag
+                                                v-for="tag in nonEmptyTags(item)"
+                                                :key="item.id + '_' + tag"
+                                                size="mini"
+                                                :disable-transitions="true"
+                                                type="info"
+                                            >{{ tag }}</el-tag>
                                         </div>
                                     </div>
-                                </el-collapse-item>
+                                </div>
                             </draggable>
+
+                            <div v-if="selectedPackages.length === 0" class="pkg-empty-state">
+                                Use a preset chip above, click + on a model, or drag models here using the handle.
+                            </div>
                         </div>
                     </div>
                 </el-card>
@@ -270,6 +373,62 @@
 import draggable from "vuedraggable";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { findObjectIndexByKey, removeDuplicateObjectsByKey, orderBy, debounce } from "@/utils/helpers";
+
+var PAGE_STEP = 40;
+
+var QUICK_PRESETS = [
+    {
+        key: "fast_baseline",
+        label: "Fast Baseline",
+        ids: ["rpart", "lda", "glmnet", "nb", "rf"],
+        tooltip: "rpart, lda, glmnet, nb, rf",
+    },
+    {
+        key: "interpretable",
+        label: "Interpretable",
+        ids: ["glm", "glmnet", "bayesglm", "lda", "rpart", "C5.0"],
+        tooltip: "glm, glmnet, bayesglm, lda, rpart, C5.0",
+    },
+    {
+        key: "tree_boosting",
+        label: "Tree / Boosting",
+        ids: ["rf", "ranger", "xgbTree", "gbm", "C5.0", "rpart"],
+        tooltip: "rf, ranger, xgbTree, gbm, C5.0, rpart",
+    },
+];
+
+function checkBoolFlag(val) {
+    return val === true || val === 1 || val === "1";
+}
+
+function buildSearchText(item) {
+    if (!item || typeof item !== "object") {
+        return "";
+    }
+    var parts = [];
+    if (item.internal_id) {
+        parts.push(String(item.internal_id));
+    }
+    if (item.method) {
+        parts.push(String(item.method));
+    }
+    if (item.label) {
+        parts.push(String(item.label));
+    }
+    if (Array.isArray(item.tags) && item.tags.length > 0) {
+        parts.push(item.tags.join(" "));
+    }
+    if (item.citations && typeof item.citations === "object") {
+        var keys = Object.keys(item.citations);
+        for (var i = 0; i < keys.length; i++) {
+            parts.push(keys[i]);
+            if (item.citations[keys[i]]) {
+                parts.push(String(item.citations[keys[i]]));
+            }
+        }
+    }
+    return parts.join(" ").toLowerCase();
+}
 
 export default {
     name: "PackageSelection",
@@ -287,51 +446,33 @@ export default {
             /** Dragging Start Marker True if is dragging */
             isDragging: false,
             delayedDragging: false,
+            /** Lazy-mounted detail drawers keyed by package id */
+            expandedIds: {},
+            /** Available list paging limit */
+            availableLimit: PAGE_STEP,
+            /** Instant search input & debounced query */
+            searchInput: "",
+            debouncedQuery: "",
+            /** Preset metadata */
+            quickPresets: QUICK_PRESETS,
             /** Models for HTML filters */
             filter: {
-                allPackages: false,
                 packagesFeatures: [],
-                checkBoxAvaliable: [
-                    {
-                        label: "Classification",
-                        key: "classification",
-                        disabled: true,
-                    },
-                    {
-                        label: "Regression",
-                        key: "regression",
-                        disabled: true,
-                    },
-                    {
-                        label: "Time-series",
-                        key: "timeseries",
-                        disabled: true,
-                    },
-                    {
-                        label: "Multiple outcomes",
-                        key: "multipleoutcomes",
-                        disabled: true,
-                    },
-                ],
-                checkBoxSelected: ["classification", "regression", "timeseries", "multipleoutcomes"],
-            },
-            /** Search for available packages */
-            packagesSearch: {
-                input: "",
-                loading: false,
-                results: [],
+                classification: false,
+                regression: false,
+                hideUnavailable: false,
             },
         };
     },
-
     computed: {
-        /** Dragging options for both dragging instances */
+        /** Dragging options for both dragging instances (desktop handle avoids mobile touch-scroll hijack) */
         dragOptions() {
             return {
                 animation: 150,
                 group: "description",
                 disabled: !this.editable,
                 ghostClass: "ghost",
+                handle: ".drag-handle",
             };
         },
         /** Array of all available analysis packages */
@@ -370,7 +511,7 @@ export default {
                 this.$store.dispatch("setSimonAnalysisBackwardSelection", value);
             },
         },
-        /** Time limit in seconds before we terminate model building */
+        /** Time limit in minutes before we terminate model building */
         modelProcessingTimeLimit: {
             get() {
                 return this.$store.getters.pandoraAnalysisModelProcessingTimeLimit;
@@ -379,114 +520,392 @@ export default {
                 this.$store.dispatch("setSimonAnalysisModelProcessingTimeLimit", value);
             },
         },
-        enabledPackagesAvaliable: function () {
-            const count = this.avaliablePackages.filter((obj) => obj.disabled === false).length;
+        enabledPackagesAvaliable() {
+            var count = 0;
+            var list = this.avaliablePackages || [];
+            for (var i = 0; i < list.length; i++) {
+                if (list[i] && list[i].disabled === false) {
+                    count += 1;
+                }
+            }
             return count;
         },
-        enabledPackagesSelected: function () {
-            const count = this.selectedPackages.filter((obj) => obj.disabled === false).length;
+        enabledPackagesSelected() {
+            var count = 0;
+            var list = this.selectedPackages || [];
+            for (var i = 0; i < list.length; i++) {
+                if (list[i] && list[i].disabled === false) {
+                    count += 1;
+                }
+            }
             return count;
         },
-        enabledPackagesTotal: function () {
-            const count = this.enabledPackagesAvaliable + this.enabledPackagesSelected;
-            return count;
+        enabledPackagesTotal() {
+            return this.enabledPackagesAvaliable + this.enabledPackagesSelected;
         },
-        allPackagesTotal: function () {
-            const count = this.avaliablePackages.length + this.selectedPackages.length;
-            return count;
+        allEnabledSelected() {
+            return this.enabledPackagesTotal > 0 && this.enabledPackagesAvaliable === 0;
         },
-        packagesFeatures: function () {
-            const result = [];
-            const map = new Map();
-            for (const item of this.avaliablePackages) {
-                if (!Array.isArray(item.tags) || item.disabled === true) {
+        allPackagesTotal() {
+            return this.avaliablePackages.length + this.selectedPackages.length;
+        },
+        packagesFeatures() {
+            var result = [];
+            var seen = Object.create(null);
+            var list = this.avaliablePackages || [];
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (!item || !Array.isArray(item.tags)) {
                     continue;
                 }
-                for (const tag of item.tags) {
-                    if (tag === "") {
+                for (var j = 0; j < item.tags.length; j++) {
+                    var tag = item.tags[j];
+                    if (!tag || seen[tag]) {
                         continue;
                     }
-                    if (!map.has(tag)) {
-                        map.set(tag, true); // set any value to Map
-                        result.push(tag);
-                    }
+                    seen[tag] = true;
+                    result.push(tag);
                 }
             }
             return result.sort();
         },
+        hasActiveFilter() {
+            return Boolean(
+                (this.debouncedQuery && this.debouncedQuery.trim().length > 0) ||
+                this.filter.packagesFeatures.length > 0 ||
+                this.filter.classification ||
+                this.filter.regression ||
+                this.filter.hideUnavailable
+            );
+        },
+        filteredAvailablePackages() {
+            var list = this.avaliablePackages || [];
+            var query = (this.debouncedQuery || "").trim().toLowerCase();
+            var tokens = query ? query.split(/\s+/) : [];
+            var selectedTags = this.filter.packagesFeatures || [];
+            var filterClass = this.filter.classification;
+            var filterReg = this.filter.regression;
+            var hideUnavail = this.filter.hideUnavailable;
+
+            if (tokens.length === 0 && selectedTags.length === 0 && !filterClass && !filterReg && !hideUnavail) {
+                return list;
+            }
+
+            var self = this;
+            var out = [];
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (!item) {
+                    continue;
+                }
+                if (hideUnavail && item.disabled === true) {
+                    continue;
+                }
+                if (filterClass || filterReg) {
+                    var matchesType =
+                        (filterClass && checkBoolFlag(item.classification)) ||
+                        (filterReg && checkBoolFlag(item.regression));
+                    if (!matchesType) {
+                        continue;
+                    }
+                }
+                if (selectedTags.length > 0) {
+                    if (!Array.isArray(item.tags)) {
+                        continue;
+                    }
+                    var allTagsMatch = true;
+                    for (var t = 0; t < selectedTags.length; t++) {
+                        if (item.tags.indexOf(selectedTags[t]) === -1) {
+                            allTagsMatch = false;
+                            break;
+                        }
+                    }
+                    if (!allTagsMatch) {
+                        continue;
+                    }
+                }
+                if (tokens.length > 0) {
+                    var hay = self.getSearchIndex(item);
+                    var allTokensMatch = true;
+                    for (var q = 0; q < tokens.length; q++) {
+                        if (hay.indexOf(tokens[q]) === -1) {
+                            allTokensMatch = false;
+                            break;
+                        }
+                    }
+                    if (!allTokensMatch) {
+                        continue;
+                    }
+                }
+                out.push(item);
+            }
+            return out;
+        },
+        filteredEnabledAvailable() {
+            return this.filteredAvailablePackages.filter(function (item) {
+                return item && item.disabled === false;
+            });
+        },
+        visibleAvailablePackages() {
+            var list = this.filteredAvailablePackages;
+            if (list.length <= this.availableLimit) {
+                return list;
+            }
+            return list.slice(0, this.availableLimit);
+        },
+        remainingAvailableCount() {
+            return Math.max(0, this.filteredAvailablePackages.length - this.visibleAvailablePackages.length);
+        },
+    },
+    created() {
+        // Non-reactive cache so frozen package objects are never mutated
+        this._searchIndexMap = Object.create(null);
+        this._debouncedUpdateSearch = debounce((val) => {
+            this.debouncedQuery = typeof val === "string" ? val : "";
+            this.availableLimit = PAGE_STEP;
+        }, 100);
+        this.indexPackageList(this.avaliablePackages);
+        this.indexPackageList(this.selectedPackages);
+    },
+    beforeDestroy() {
+        if (this._debouncedUpdateSearch && typeof this._debouncedUpdateSearch.clear === "function") {
+            this._debouncedUpdateSearch.clear();
+        }
+        this._searchIndexMap = null;
     },
     methods: {
-        getComponentData(changeType) {
-            return {
-                on: {
-                    change: this[changeType],
-                },
-            };
+        isClassificationPkg(item) {
+            return Boolean(item && checkBoolFlag(item.classification));
         },
-        handleAvaliableChange(activeTabs) {
-            console.log("===== handleAvaliableChange =====");
-            if (activeTabs.length > 0 && this.avaliablePackages[activeTabs[0]]) {
-                console.log(activeTabs);
-                console.log(this.avaliablePackages[activeTabs[0]].label);
+        isRegressionPkg(item) {
+            return Boolean(item && checkBoolFlag(item.regression));
+        },
+        hasCitations(item) {
+            return Boolean(item && item.citations && typeof item.citations === "object" && Object.keys(item.citations).length > 0);
+        },
+        nonEmptyTags(item) {
+            if (!item || !Array.isArray(item.tags)) {
+                return [];
             }
+            return item.tags.filter(function (tag) {
+                return Boolean(tag);
+            });
         },
-        handleSelectedChange(activeTabs) {
-            console.log("===== handleSelectedChange =====");
-            if (activeTabs.length > 0 && this.selectedPackages[activeTabs[0]]) {
-                console.log(this.selectedPackages[activeTabs[0]].label);
+        indexPackageList(list) {
+            if (!Array.isArray(list) || !this._searchIndexMap) {
+                return;
             }
-        },
-        querySearchAvaliable: debounce(function (queryString) {
-            this.packagesSearch.loading = true;
-            let results = [];
-
-            if (typeof queryString === "undefined" || queryString.length < 1) {
-                results = this.avaliablePackages.slice(0, 25);
-            } else {
-                if (this.avaliablePackages.length > 0) {
-                    queryString = queryString.toLowerCase().split(" ");
-                    results = this.avaliablePackages.filter(function (item) {
-                        if (item.disabled === true) {
-                            return false;
-                        } else {
-                            return queryString.every(function (el) {
-                                const searchText = item.internal_id + item.label + JSON.stringify(item.tags) + JSON.stringify(item.citations);
-                                return searchText.toLowerCase().indexOf(el) > -1;
-                            });
-                        }
-                    });
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (item && typeof item.id !== "undefined" && typeof this._searchIndexMap[item.id] === "undefined") {
+                    this._searchIndexMap[item.id] = buildSearchText(item);
                 }
             }
-            this.packagesSearch.results = results;
-            this.packagesSearch.loading = false;
-        }, 500),
-        filterPackages(currentSelection) {
-            // Loop this.avaliablePackages and set disabled flag!
         },
-        // Select a package on user click
-        selectPackage(item, selectedNotify = true) {
+        getSearchIndex(item) {
+            if (!item || typeof item.id === "undefined") {
+                return buildSearchText(item);
+            }
+            if (!this._searchIndexMap) {
+                this._searchIndexMap = Object.create(null);
+            }
+            if (typeof this._searchIndexMap[item.id] === "undefined") {
+                this._searchIndexMap[item.id] = buildSearchText(item);
+            }
+            return this._searchIndexMap[item.id];
+        },
+        toggleExpand(id) {
+            if (this.expandedIds[id]) {
+                this.$delete(this.expandedIds, id);
+            } else {
+                this.$set(this.expandedIds, id, true);
+            }
+        },
+        onSearchInput(val) {
+            this._debouncedUpdateSearch(val);
+        },
+        onSearchClear() {
+            if (this._debouncedUpdateSearch && typeof this._debouncedUpdateSearch.clear === "function") {
+                this._debouncedUpdateSearch.clear();
+            }
+            this.searchInput = "";
+            this.debouncedQuery = "";
+            this.availableLimit = PAGE_STEP;
+        },
+        toggleTypeFilter(key) {
+            this.filter[key] = !this.filter[key];
+            this.availableLimit = PAGE_STEP;
+        },
+        toggleHideUnavailable() {
+            this.filter.hideUnavailable = !this.filter.hideUnavailable;
+            this.availableLimit = PAGE_STEP;
+        },
+        resetFilters() {
+            this.onSearchClear();
+            this.filter.packagesFeatures = [];
+            this.filter.classification = false;
+            this.filter.regression = false;
+            this.filter.hideUnavailable = false;
+            this.availableLimit = PAGE_STEP;
+        },
+        showMoreAvailable() {
+            this.availableLimit += PAGE_STEP;
+        },
+        showAllAvailable() {
+            this.availableLimit = this.filteredAvailablePackages.length;
+        },
+        handleToggleAllPackages(newVal) {
+            var allPackages = this.avaliablePackages.concat(this.selectedPackages);
+            var allPackagesUnique = removeDuplicateObjectsByKey(allPackages, "internal_id");
+
+            if (newVal === true) {
+                this.selectedPackages = orderBy(allPackagesUnique.slice(), "internal_id").filter(function (item) {
+                    return !item.disabled;
+                });
+                this.avaliablePackages = allPackagesUnique.filter(function (item) {
+                    return item.disabled;
+                });
+            } else {
+                this.avaliablePackages = orderBy(allPackagesUnique.slice(), "internal_id");
+                this.selectedPackages = [];
+            }
+        },
+        clearSelectedPackages() {
+            if (this.selectedPackages.length === 0) {
+                return;
+            }
+            var allPackages = this.avaliablePackages.concat(this.selectedPackages);
+            var unique = removeDuplicateObjectsByKey(allPackages, "id");
+            this.avaliablePackages = orderBy(unique.slice(), "internal_id");
+            this.selectedPackages = [];
+            this.$message({
+                message: "Selected models cleared.",
+                type: "info",
+            });
+        },
+        addAllFiltered() {
+            var toAdd = this.filteredEnabledAvailable;
+            if (toAdd.length === 0) {
+                return;
+            }
+            var addIds = Object.create(null);
+            for (var i = 0; i < toAdd.length; i++) {
+                addIds[String(toAdd[i].id)] = true;
+            }
+            var nextAvailable = this.avaliablePackages.filter(function (item) {
+                return !item || !addIds[String(item.id)];
+            });
+            var nextSelected = removeDuplicateObjectsByKey(toAdd.concat(this.selectedPackages), "id");
+            this.avaliablePackages = nextAvailable;
+            this.selectedPackages = nextSelected;
+            this.$message({
+                message: "Added " + toAdd.length + " filtered model" + (toAdd.length === 1 ? "" : "s") + ".",
+                type: "success",
+            });
+        },
+        applyPreset(preset) {
+            if (!preset || !Array.isArray(preset.ids)) {
+                return;
+            }
+            var targetLower = Object.create(null);
+            for (var i = 0; i < preset.ids.length; i++) {
+                targetLower[String(preset.ids[i]).toLowerCase()] = true;
+            }
+            var matches = [];
+            var disabledMatchCount = 0;
+            var alreadySelectedCount = 0;
+
+            var selList = this.selectedPackages || [];
+            for (var s = 0; s < selList.length; s++) {
+                var selPkg = selList[s];
+                if (this.matchesPresetKey(selPkg, targetLower)) {
+                    alreadySelectedCount += 1;
+                }
+            }
+
+            var availList = this.avaliablePackages || [];
+            for (var a = 0; a < availList.length; a++) {
+                var pkg = availList[a];
+                if (!this.matchesPresetKey(pkg, targetLower)) {
+                    continue;
+                }
+                if (pkg.disabled) {
+                    disabledMatchCount += 1;
+                } else {
+                    matches.push(pkg);
+                }
+            }
+
+            if (matches.length === 0) {
+                if (alreadySelectedCount > 0) {
+                    this.$message({
+                        message: preset.label + " models are already selected.",
+                        type: "info",
+                    });
+                } else if (disabledMatchCount > 0) {
+                    this.$message({
+                        message: "Select a valid response outcome first to enable " + preset.label + " models.",
+                        type: "warning",
+                    });
+                } else {
+                    this.$message({
+                        message: "No matching installed models found for " + preset.label + ".",
+                        type: "warning",
+                    });
+                }
+                return;
+            }
+
+            var matchIdMap = Object.create(null);
+            for (var m = 0; m < matches.length; m++) {
+                matchIdMap[String(matches[m].id)] = true;
+            }
+            this.avaliablePackages = availList.filter(function (item) {
+                return !item || !matchIdMap[String(item.id)];
+            });
+            this.selectedPackages = removeDuplicateObjectsByKey(matches.concat(selList), "id");
+            this.$message({
+                message: "Added " + matches.length + " model" + (matches.length === 1 ? "" : "s") + " from " + preset.label + " preset.",
+                type: "success",
+            });
+        },
+        matchesPresetKey(pkg, targetLowerMap) {
+            if (!pkg || typeof pkg !== "object") {
+                return false;
+            }
+            var idStr = pkg.internal_id ? String(pkg.internal_id).toLowerCase() : "";
+            var methodStr = pkg.method ? String(pkg.method).toLowerCase() : "";
+            var nameStr = pkg.label ? String(pkg.label).toLowerCase() : "";
+            return Boolean(
+                (idStr && targetLowerMap[idStr]) ||
+                (methodStr && targetLowerMap[methodStr]) ||
+                (nameStr && targetLowerMap[nameStr])
+            );
+        },
+        // Select a package on user click (immutable dispatch so selectedPackageIds persists)
+        selectPackage(item, selectedNotify, insertIndex) {
+            var shouldNotify = typeof selectedNotify === "undefined" ? true : selectedNotify;
             if (item !== null && typeof item === "object") {
                 if (item.disabled === true) {
                     return;
                 }
-                this.packagesSearch.input = "";
 
-                const itemIndexAvaliable = findObjectIndexByKey(this.avaliablePackages, "id", item.id);
-                const itemIndexSearch = findObjectIndexByKey(this.packagesSearch.results, "id", item.id);
-                const itemIndexSelected = findObjectIndexByKey(this.selectedPackages, "id", item.id);
-
-                if (itemIndexSearch > -1) {
-                    this.packagesSearch.results.splice(itemIndexSearch, 1);
+                var nextAvailable = this.avaliablePackages.filter(function (pkg) {
+                    return pkg && pkg.id !== item.id;
+                });
+                var nextSelected = this.selectedPackages.slice();
+                if (findObjectIndexByKey(nextSelected, "id", item.id) === -1) {
+                    if (typeof insertIndex === "number" && insertIndex >= 0 && insertIndex <= nextSelected.length) {
+                        nextSelected.splice(insertIndex, 0, item);
+                    } else {
+                        nextSelected.unshift(item);
+                    }
                 }
 
-                if (itemIndexAvaliable > -1) {
-                    this.avaliablePackages.splice(itemIndexAvaliable, 1);
-                }
+                this.avaliablePackages = nextAvailable;
+                this.selectedPackages = nextSelected;
 
-                if (itemIndexSelected === -1) {
-                    this.selectedPackages.unshift(item);
-                }
-                if (selectedNotify === true) {
+                if (shouldNotify === true) {
                     this.$message({
                         message: item.label + " selected!",
                         type: "success",
@@ -494,32 +913,60 @@ export default {
                 }
             }
         },
-        // deSelect a package on user click
-        deSelectPackage(item, selectedNotify = true) {
-            console.log("==> deSelectPackage");
-
+        // deSelect a package on user click (immutable dispatch)
+        deSelectPackage(item, selectedNotify, insertIndex) {
+            var shouldNotify = typeof selectedNotify === "undefined" ? true : selectedNotify;
             if (item !== null && typeof item === "object") {
-                //this.packagesSearch.input = "";
-
-                const itemSelected = findObjectIndexByKey(this.selectedPackages, "id", item.id);
-                const itemIndexAvaliable = findObjectIndexByKey(this.avaliablePackages, "id", item.id);
-
-                if (itemSelected > -1) {
-                    this.selectedPackages.splice(itemSelected, 1);
+                var nextSelected = this.selectedPackages.filter(function (pkg) {
+                    return pkg && pkg.id !== item.id;
+                });
+                var nextAvailable = this.avaliablePackages.slice();
+                if (findObjectIndexByKey(nextAvailable, "id", item.id) === -1) {
+                    if (typeof insertIndex === "number" && insertIndex >= 0 && insertIndex <= nextAvailable.length && !this.hasActiveFilter) {
+                        nextAvailable.splice(insertIndex, 0, item);
+                    } else {
+                        nextAvailable.unshift(item);
+                    }
                 }
 
-                if (findObjectIndexByKey(this.packagesSearch.results, "id", item.id) === -1) {
-                    this.packagesSearch.results.unshift(item);
-                }
-                if (itemIndexAvaliable === -1) {
-                    this.avaliablePackages.unshift(item);
-                }
+                this.selectedPackages = nextSelected;
+                this.avaliablePackages = nextAvailable;
 
-                if (selectedNotify === true) {
+                if (shouldNotify === true) {
                     this.$message({
                         message: item.label + " de-selected!",
                         type: "warning",
                     });
+                }
+            }
+        },
+        onAvailableDragChange(evt) {
+            if (!evt) {
+                return;
+            }
+            if (evt.added && evt.added.element) {
+                this.deSelectPackage(evt.added.element, false, evt.added.newIndex);
+            } else if (evt.moved && !this.hasActiveFilter) {
+                var next = this.avaliablePackages.slice();
+                var moved = next.splice(evt.moved.oldIndex, 1)[0];
+                if (moved) {
+                    next.splice(evt.moved.newIndex, 0, moved);
+                    this.avaliablePackages = next;
+                }
+            }
+        },
+        onSelectedDragChange(evt) {
+            if (!evt) {
+                return;
+            }
+            if (evt.added && evt.added.element) {
+                this.selectPackage(evt.added.element, false, evt.added.newIndex);
+            } else if (evt.moved) {
+                var next = this.selectedPackages.slice();
+                var moved = next.splice(evt.moved.oldIndex, 1)[0];
+                if (moved) {
+                    next.splice(evt.moved.newIndex, 0, moved);
+                    this.selectedPackages = next;
                 }
             }
         },
@@ -537,83 +984,18 @@ export default {
             }
              */
 
-            return (!relatedElement || !relatedElement.disabled) && !draggedElement.disabled;
+            return (!relatedElement || !relatedElement.disabled) && Boolean(draggedElement && !draggedElement.disabled);
         },
     },
     watch: {
-        "filter.allPackages": function (newVal, oldVal) {
-            console.log("==> filter.allPackages");
-
-            const allPackages = [...this.avaliablePackages, ...this.selectedPackages];
-
-            const allPackagesUnique = removeDuplicateObjectsByKey(allPackages, "internal_id");
-
-            if (newVal === true) {
-                this.selectedPackages = orderBy(allPackagesUnique, "internal_id").filter(function (item) {
-                    return !item.disabled;
-                });
-                this.avaliablePackages = allPackagesUnique.filter(function (item) {
-                    return item.disabled;
-                });
-            } else {
-                this.avaliablePackages = orderBy(allPackagesUnique, "internal_id");
-                this.selectedPackages = [];
-            }
+        avaliablePackages(newList) {
+            this.indexPackageList(newList);
         },
-        "filter.packagesFeatures": function (newVal, oldVal) {
-            console.log("==> filter.packagesFeatures");
-            let deselectedTags = oldVal.filter((x) => !newVal.includes(x));
-
-            // 1st select all packages based on tags given
-            let selectedPackages = [];
-            newVal.forEach((packageFilter) => {
-                let filteredPackages = this.avaliablePackages.filter(function (item) {
-                    return !Array.isArray(item.tags) || item.disabled === true ? false : item.tags.includes(packageFilter);
-                });
-
-                selectedPackages = [...selectedPackages, ...filteredPackages];
-            });
-
-            selectedPackages = removeDuplicateObjectsByKey(selectedPackages, "id");
-
-            for (let i = 0; i < selectedPackages.length; i++) {
-                if (selectedPackages[i] && typeof selectedPackages[i].internal_id !== "undefined") {
-                    this.selectPackage(selectedPackages[i], false);
-                }
-            }
-
-            if (selectedPackages.length > 0) {
-                this.$message({
-                    message: newVal.join(", ") + " selected!",
-                    type: "success",
-                });
-            }
-            if (deselectedTags.length > 0) {
-                // 2nd deselect all selected packages based on tags given
-                let deselectedPackages = [];
-                deselectedTags.forEach((packageFilter) => {
-                    let filteredPackages = this.selectedPackages.filter(function (item) {
-                        return !Array.isArray(item.tags) || item.disabled === true ? false : item.tags.includes(packageFilter);
-                    });
-
-                    deselectedPackages = [...deselectedPackages, ...filteredPackages];
-                });
-
-                deselectedPackages = removeDuplicateObjectsByKey(deselectedPackages, "id");
-
-                for (let i = 0; i < deselectedPackages.length; i++) {
-                    if (deselectedPackages[i] && typeof deselectedPackages[i].internal_id !== "undefined") {
-                        this.deSelectPackage(deselectedPackages[i], false);
-                    }
-                }
-
-                if (deselectedPackages.length > 0) {
-                    this.$message({
-                        message: deselectedTags.join(", ") + " de-selected!",
-                        type: "warning",
-                    });
-                }
-            }
+        selectedPackages(newList) {
+            this.indexPackageList(newList);
+        },
+        "filter.packagesFeatures": function () {
+            this.availableLimit = PAGE_STEP;
         },
         isDragging(newValue) {
             if (newValue) {
@@ -626,24 +1008,22 @@ export default {
         },
         preselectPackages(preselectedPackages) {
             if (Array.isArray(preselectedPackages) && preselectedPackages.length > 0) {
-                for (let i = 0; i < preselectedPackages.length; i++) {
-                    this.selectPackage(preselectedPackages[i]);
+                var valid = preselectedPackages.filter(function (p) {
+                    return p && !p.disabled;
+                });
+                if (valid.length === 0) {
+                    return;
                 }
+                var addMap = Object.create(null);
+                for (var i = 0; i < valid.length; i++) {
+                    addMap[String(valid[i].id)] = true;
+                }
+                this.avaliablePackages = this.avaliablePackages.filter(function (pkg) {
+                    return !pkg || !addMap[String(pkg.id)];
+                });
+                this.selectedPackages = removeDuplicateObjectsByKey(valid.concat(this.selectedPackages), "id");
             } else {
-                const toDeselect = this.selectedPackages.slice();
-                for (let i = 0; i < toDeselect.length; i++) {
-                    this.deSelectPackage(toDeselect[i]);
-                }
-            }
-        },
-        filterExtraction(newValue) {
-            if (newValue === true) {
-                //this.backwardSelection = false;
-            }
-        },
-        backwardSelection(newValue) {
-            if (newValue === true) {
-                //this.filterExtraction = false;
+                this.clearSelectedPackages();
             }
         },
     },
@@ -653,23 +1033,76 @@ export default {
 @import "~scss_vars";
 
 .pandora-package-selection {
-    .checkbox-filters {
-        min-height: 40px;
-        padding: 8px 0;
+    .pkg-toolbar-strip {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px 16px;
         align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding: 10px 0 12px;
+    }
 
-        /deep/ .el-checkbox {
-            margin-right: 0;
+    .pkg-chip-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+
+        .chip-group-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #606266;
+            margin-right: 2px;
         }
     }
+
+    .pkg-chip {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        font-size: 12px;
+        line-height: 1.3;
+        border-radius: 14px;
+        border: 1px solid #d5dbe6;
+        background-color: #ffffff;
+        color: #4b5563;
+        cursor: pointer;
+        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+
+        &:hover {
+            border-color: #409eff;
+            color: #409eff;
+            background-color: #f0f7ff;
+        }
+
+        &.is-active {
+            border-color: #2563eb;
+            background-color: #2563eb;
+            color: #ffffff;
+        }
+
+        &.is-preset {
+            border-color: #cbd5e1;
+            background-color: #f8fafc;
+            color: #1e293b;
+            font-weight: 500;
+
+            &:hover {
+                border-color: #0d9488;
+                background-color: #f0fdfa;
+                color: #0f766e;
+            }
+        }
+    }
+
     .package-columns-row {
         .package-column {
             margin-bottom: 16px;
         }
     }
+
     .card-header-flex {
         display: flex;
         flex-wrap: wrap;
@@ -681,7 +1114,25 @@ export default {
             display: inline-flex;
             align-items: center;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px;
+        }
+
+        .select-all-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+
+            .select-all-label {
+                font-size: 12px;
+                color: #606266;
+            }
+        }
+
+        .selected-header-controls {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 12px;
         }
 
         .timeout-control {
@@ -689,15 +1140,18 @@ export default {
             align-items: center;
             flex-wrap: wrap;
             gap: 6px;
+            font-size: 12.5px;
         }
     }
+
     /deep/ .el-card__header {
         .track-count {
             color: #97a8be;
             font-size: 13px;
-            margin-left: 8px;
+            margin-left: 4px;
         }
     }
+
     .search-filter-row {
         .search-filter-col {
             margin-bottom: 8px;
@@ -707,6 +1161,28 @@ export default {
             overflow: hidden;
         }
     }
+
+    .filtered-actions-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+        min-height: 26px;
+        margin-bottom: 6px;
+
+        .filtered-summary {
+            font-size: 11.5px;
+            color: #6b7280;
+        }
+
+        .filtered-bar-btns {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+    }
+
     .selected-switches-row {
         display: flex;
         flex-wrap: wrap;
@@ -721,118 +1197,231 @@ export default {
             gap: 8px;
         }
     }
-    .search-packages {
-        clear: both;
 
-        .flud-selects {
-            width: 100%;
-            overflow: hidden;
-        }
-    }
     .draggable-containers {
         overflow-y: auto;
         overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
         max-height: 490px;
-        margin-top: 12px;
+        margin-top: 8px;
         width: 100%;
-        .draggable-items {
-            overflow: visible;
-            box-sizing: border-box;
-            .disabled {
-                opacity: 0.5;
-            }
-            &:empty {
-                height: 48px;
-                background-color: #eff0f9;
-                margin-bottom: 15px;
-                &:after {
-                    content: "nothing to show";
-                    text-align: center;
-                    width: 100%;
-                    display: block;
-                    line-height: 48px;
-                    color: #97a8be;
-                    font-size: 12px;
-                    font-style: italic;
-                }
-            }
-            .draggable-item {
-                &:not(:first-child) {
-                    margin-top: 5px;
-                }
-                .draggable-item-content-wrap {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    .general_info {
-                        padding: 0;
-                        padding-left: 10px;
-                        .title {
-                            width: 65px;
-                            text-align: left;
-                        }
-                        .desc {
-                            font-style: italic;
-                        }
-                    }
-                    .tuning_parameters {
-                        padding: 0;
-                        padding-left: 10px;
-                        list-style-type: none;
-                        float: left;
-                        width: 100%;
-                        > li {
-                            float: left;
-                            width: 50%;
-                            &:not(:last-child) {
-                                padding-right: 10px;
-                            }
-                        }
-                        .title {
-                            width: 65px;
-                            text-align: left;
-                        }
-                        .desc {
-                            max-width: 100px;
-                        }
-                    }
-                }
+        border: 1px solid #e6e8f0;
+        border-radius: 6px;
+        background-color: #fafbfe;
+        padding: 6px;
+        box-sizing: border-box;
 
-                /deep/ .el-collapse-item__header {
-                    overflow: hidden;
-                    display: flex;
-                    align-items: center;
-                    padding-right: 4px;
-                }
-                .tag-container {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 5px;
-                    padding-top: 4px;
-                }
-                .item-icon {
-                    flex-shrink: 0;
-                    margin-right: 6px;
-                }
-                .item-title {
-                    flex: 1;
-                    min-width: 0;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .item-library {
-                    color: $ui-background;
-                    font-size: 12px;
-                    text-align: right;
-                    flex-shrink: 0;
-                    margin: 0 8px;
-                }
-                .item-action-btn {
-                    flex-shrink: 0;
-                    margin-right: 6px;
-                    padding: 5px;
-                }
+        .draggable-items {
+            min-height: 12px;
+            box-sizing: border-box;
+        }
+    }
+
+    .pkg-row {
+        background-color: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 5px;
+        margin-bottom: 4px;
+        transition: border-color 0.12s ease;
+
+        &:last-child {
+            margin-bottom: 0;
+        }
+
+        &:hover:not(.is-disabled) {
+            border-color: #c7d2fe;
+        }
+
+        &.is-disabled {
+            opacity: 0.5;
+            background-color: #f9fafb;
+        }
+
+        &.ghost {
+            opacity: 0.4;
+            border: 1px dashed #2563eb;
+            background-color: #eff6ff;
+        }
+    }
+
+    .pkg-row-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 4px 8px;
+        cursor: pointer;
+        user-select: none;
+        box-sizing: border-box;
+    }
+
+    .drag-handle {
+        flex-shrink: 0;
+        width: 14px;
+        text-align: center;
+        color: #9ca3af;
+        font-size: 13px;
+        line-height: 1;
+        cursor: grab;
+        letter-spacing: -1px;
+
+        &:active {
+            cursor: grabbing;
+        }
+
+        &.is-hidden {
+            visibility: hidden;
+            cursor: default;
+        }
+    }
+
+    .item-icon {
+        flex-shrink: 0;
+        font-size: 11px;
+        color: #6b7280;
+    }
+
+    .item-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #1f2937;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .item-library {
+        flex-shrink: 0;
+        font-size: 11.5px;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        color: $ui-background;
+        background-color: #f1f5f9;
+        padding: 1px 6px;
+        border-radius: 3px;
+        max-width: 110px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .pkg-chevron {
+        flex-shrink: 0;
+        font-size: 11px;
+        color: #9ca3af;
+    }
+
+    .pkg-action-btn {
+        appearance: none;
+        flex-shrink: 0;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 1px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        font-size: 12px;
+        cursor: pointer;
+        background-color: transparent;
+        transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+
+        &.is-add {
+            color: #16a34a;
+            border-color: #bbf7d0;
+            background-color: #f0fdf4;
+
+            &:hover:not(:disabled) {
+                background-color: #16a34a;
+                border-color: #16a34a;
+                color: #ffffff;
             }
+        }
+
+        &.is-remove {
+            color: #dc2626;
+            border-color: #fecaca;
+            background-color: #fef2f2;
+
+            &:hover {
+                background-color: #dc2626;
+                border-color: #dc2626;
+                color: #ffffff;
+            }
+        }
+
+        &:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    }
+
+    .pkg-row-details {
+        padding: 8px 12px 10px 28px;
+        border-top: 1px solid #f1f5f9;
+        background-color: #fbfcfe;
+        font-size: 12px;
+
+        .pkg-meta-line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 6px;
+
+            .meta-label {
+                font-weight: 600;
+                color: #374151;
+            }
+
+            .meta-desc {
+                font-style: italic;
+                color: #4b5563;
+            }
+
+            .pkg-info-icon {
+                margin-left: auto;
+                color: #6b7280;
+                font-size: 14px;
+                cursor: help;
+            }
+        }
+
+        .tag-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+    }
+
+    .pkg-empty-state {
+        text-align: center;
+        padding: 20px 12px;
+        color: #8c95a6;
+        font-size: 12px;
+        font-style: italic;
+    }
+
+    .pkg-pagination-footer {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 0 4px;
+    }
+}
+
+.pkg-citation-tooltip {
+    max-width: 340px;
+
+    .citation-entry {
+        margin-bottom: 6px;
+        line-height: 1.4;
+
+        &:last-child {
+            margin-bottom: 0;
         }
     }
 }
@@ -842,34 +1431,18 @@ export default {
         .draggable-containers {
             max-height: 360px;
         }
-    }
-}
-</style>
-<style rel="stylesheet/scss" lang="scss">
-.packages-autocomplete {
-    li {
-        line-height: normal;
-        padding: 7px;
-        .name {
-            text-overflow: ellipsis;
-            overflow: hidden;
-            margin-left: 15px;
-        }
-        .label {
-            font-size: 12px;
-            color: #b4b4b4;
-            margin-right: 15px;
-        }
-    }
-    .el-select-dropdown__wrap {
-        max-height: 471px;
-    }
-}
 
-@media only screen and (max-width: 767px) {
-    .packages-autocomplete {
-        .el-select-dropdown__wrap {
-            max-height: 55vh;
+        .drag-handle {
+            display: none;
+        }
+
+        .pkg-action-btn {
+            width: 28px;
+            height: 28px;
+        }
+
+        .pkg-row-details {
+            padding-left: 12px;
         }
     }
 }

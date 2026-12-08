@@ -6,11 +6,134 @@ import {
 
 import estore from "@/utils/storage/settings";
 
+function freezePackageItems(list) {
+    if (!Array.isArray(list)) {
+        return [];
+    }
+    return list.map(function (pkg) {
+        if (pkg && typeof pkg === "object" && !Object.isFrozen(pkg)) {
+            return Object.freeze(pkg);
+        }
+        return pkg;
+    });
+}
+
+function getPackageKey(pkg) {
+    if (!pkg || typeof pkg !== "object") {
+        return null;
+    }
+    if (typeof pkg.id !== "undefined" && pkg.id !== null) {
+        return String(pkg.id);
+    }
+    if (typeof pkg.internal_id !== "undefined" && pkg.internal_id !== null) {
+        return String(pkg.internal_id);
+    }
+    return null;
+}
+
+function sanitizeMlSettingsForStorage(settingsForm) {
+    if (!settingsForm || typeof settingsForm !== "object") {
+        return { selectedColumns: [], excludedColumns: [], dataset: null };
+    }
+    return {
+        selectedColumns: Array.isArray(settingsForm.selectedColumns) ? settingsForm.selectedColumns : [],
+        excludedColumns: Array.isArray(settingsForm.excludedColumns) ? settingsForm.excludedColumns : [],
+        dataset: null,
+    };
+}
+
+function sanitizeTsneSettingsForStorage(settingsForm) {
+    if (!settingsForm || typeof settingsForm !== "object") {
+        return {};
+    }
+    var copy = {};
+    var keys = Object.keys(settingsForm);
+    for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var v = settingsForm[k];
+        if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+            copy[k] = v;
+        } else if (Array.isArray(v)) {
+            // Persist compact scalar arrays (skip bloated column metadata arrays)
+            if (v.length <= 50 && v.every(function (x) { return typeof x === "string" || typeof x === "number" || typeof x === "boolean"; })) {
+                copy[k] = v.slice();
+            } else {
+                copy[k] = [];
+            }
+        } else if (k === "weights" && v && typeof v === "object") {
+            copy[k] = {
+                AUROC: Number(v.AUROC) || 0,
+                modularity: Number(v.modularity) || 0,
+                silhouette: Number(v.silhouette) || 0,
+            };
+        }
+    }
+    return copy;
+}
+
+var DEFAULT_TSNE_SETTINGS = {
+    excludedColumns: [],
+    groupingVariables: [],
+    colorVariables: [],
+    preProcessDataset: [],
+
+    fontSize: 12,
+    pointSize: 2.5,
+    theme: "theme_bw",
+    colorPalette: "Dark2",
+    aspect_ratio: 1,
+    plot_size: 12,
+
+    clusterType: "Louvain",
+    epsQuantile: 0.9,
+    excludeOutliers: true,
+
+    // Immunaut Specific parameters for Louvain clustering
+    resolution_increments: [0.05, 0.1, 0.2, 0.4],
+    min_modularities: [0.4, 0.6, 0.8],
+    target_clusters_range: [3, 6],
+    pickBestClusterMethod: "Modularity",
+    selectedColumnsSIMON: [],
+    weights: { AUROC: 1, modularity: 0, silhouette: 0 },
+
+    cutOffColumnSize: 50000,
+    removeNA: true,
+
+    autoTune: true,
+    perplexity: 0,
+    exaggeration_factor: 0,
+    max_iter: 1500,
+    theta: 0.5,
+    eta: 0,
+
+    knn_clusters: 25,
+    clustLinkage: "ward.D2",
+
+    clustGroups: 3,
+    legendPosition: "right",
+
+    datasetAnalysisClustLinkage: "ward.D2",
+    datasetAnalysisType: "heatmap",
+    datasetAnalysisGrouped: true,
+    datasetAnalysisRemoveOutliersDownstream: true,
+
+    datasetAnalysisSortColumn: "pandora_cluster",
+    datasetAnalysisClustOrdering: 1,
+    anyNAValues: false,
+    categoricalVariables: false,
+};
+
+var savedSelectedPackageIds = estore.get("apps-pandora-selectedPackageIds");
+var savedTsneSettings = estore.get("apps-pandora-editing-tsne-settingsForm");
+var savedMlSettings = estore.get("apps-pandora-editing-mlSettingsForm");
+
 const apps = {
     state: {
         pandora: {
-            avaliablePackages: estore.get("apps-pandora-avaliablePackages") || [],
-            selectedPackages: estore.get("apps-pandora-selectedPackages") || [],
+            // Kept in memory only (avoid serializing 239-package metadata arrays to localStorage)
+            avaliablePackages: [],
+            selectedPackages: [],
+            selectedPackageIds: Array.isArray(savedSelectedPackageIds) ? savedSelectedPackageIds : null,
             analysis: {
                 job_id: estore.get("apps-pandora-analysis-job_id") || "",
                 selectedFilesHash: estore.get("apps-pandora-analysis-selectedFilesHash") || "",
@@ -25,7 +148,7 @@ const apps = {
                 selectedPreProcess: estore.get("apps-pandora-analysis-selectedPreProcess") || ["center", "scale"],
                 selectedPartitionSplit: estore.get("apps-pandora-analysis-selectedPartitionSplit") || 75,
 
-                modelProcessingTimeLimit: estore.get("apps-pandora-analysis-modelProcessingTimeLimit") || 10,
+                modelProcessingTimeLimit: estore.get("apps-pandora-analysis-modelProcessingTimeLimit") || 5,
 
                 total_samples: estore.get("apps-pandora-analysis-total_samples") || 0,
                 invalid_samples: estore.get("apps-pandora-analysis-invalid_samples") || [],
@@ -67,61 +190,12 @@ const apps = {
 
                 tabs: {
                     tsne: {
-                        mlSettingsForm: estore.get("apps-pandora-editing-mlSettingsForm") || {
-                            selectedColumns: [],
-                            excludedColumns: [],
-                            dataset: null
-                        },
-                        settingsForm: estore.get("apps-pandora-editing-tsne-settingsForm") || {
-                            excludedColumns: [],
-                            groupingVariables: [],
-                            colorVariables: [],
-                            preProcessDataset: [],
-
-                            fontSize: 12,
-                            pointSize: 8,
-                            theme: "theme_bw",
-                            colorPalette: "Dark2",
-                            aspect_ratio: 1,
-                            plot_size: 12,
-
-                            clusterType: "Louvain",
-                            epsQuantile: 0.9,
-                            excludeOutliers: true,
-
-                            // Immunaut Specific parameters for Louvain clustering
-                            resolution_increments: [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5],
-                            min_modularities: [0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9],
-                            target_clusters_range: [3, 6],
-                            pickBestClusterMethod: "Modularity",
-                            selectedColumnsSIMON: [],
-                            weights: { AUROC: 1, modularity: 0, silhouette: 0 },
-
-                            cutOffColumnSize: 50000,
-                            removeNA: true,
-
-                            perplexity: 0,
-                            exaggeration_factor: 0,
-                            max_iter: 0,
-                            theta: 0,
-                            eta: 0,
-
-                            knn_clusters: 25,
-                            clustLinkage: "ward.D2",
-
-                            clustGroups: 3,
-                            legendPosition: "right",
-
-                            datasetAnalysisClustLinkage: "ward.D2",
-                            datasetAnalysisType: "heatmap",
-                            datasetAnalysisGrouped: true,
-                            datasetAnalysisRemoveOutliersDownstream: true,
-
-                            datasetAnalysisSortColumn: "pandora_cluster",
-                            datasetAnalysisClustOrdering: 1,
-                            anyNAValues: false,
-                            categoricalVariables: false,
-                        }
+                        mlSettingsForm: sanitizeMlSettingsForStorage(savedMlSettings),
+                        settingsForm: Object.assign(
+                            {},
+                            DEFAULT_TSNE_SETTINGS,
+                            savedTsneSettings && typeof savedTsneSettings === "object" ? savedTsneSettings : {}
+                        )
                     }
                 }
             },
@@ -130,12 +204,20 @@ const apps = {
 
     mutations: {
         SET_PANDORA_AVALIABLE_PACKAGES: (state, avaliablePackages) => {
-            state.pandora.avaliablePackages = avaliablePackages;
-            estore.set("apps-pandora-avaliablePackages", avaliablePackages);
+            state.pandora.avaliablePackages = freezePackageItems(avaliablePackages);
         },
         SET_PANDORA_SELECTED_PACKAGES: (state, selectedPackages) => {
-            state.pandora.selectedPackages = selectedPackages;
-            estore.set("apps-pandora-selectedPackages", selectedPackages);
+            var frozen = freezePackageItems(selectedPackages);
+            state.pandora.selectedPackages = frozen;
+            var ids = [];
+            for (var i = 0; i < frozen.length; i++) {
+                var key = getPackageKey(frozen[i]);
+                if (key !== null) {
+                    ids.push(key);
+                }
+            }
+            state.pandora.selectedPackageIds = ids;
+            estore.set("apps-pandora-selectedPackageIds", ids);
         },
 
         // exploration
@@ -187,11 +269,11 @@ const apps = {
         },
         SET_PANDORA_EDITING_ML_SETTINGS_FORM: (state, settingsForm) => {
             state.pandora.editing.tabs.tsne.mlSettingsForm = settingsForm;
-            estore.set("apps-pandora-editing-mlSettingsForm", settingsForm);
+            estore.set("apps-pandora-editing-mlSettingsForm", sanitizeMlSettingsForStorage(settingsForm));
         },
         SET_PANDORA_EDITING_TSNE_SETTINGS_FORM: (state, settingsForm) => {
             state.pandora.editing.tabs.tsne.settingsForm = settingsForm;
-            estore.set("apps-pandora-editing-tsne-settingsForm", settingsForm);
+            estore.set("apps-pandora-editing-tsne-settingsForm", sanitizeTsneSettingsForStorage(settingsForm));
         },
         SET_PANDORA_EDITING_SELECTED_COLUMNS: (state, selectedColumns) => {
             state.pandora.editing.selectedColumns = selectedColumns;
@@ -319,18 +401,38 @@ const apps = {
             return new Promise((resolve, reject) => {
                 ApiFetchSimonAvailablePackages(selectedFiles)
                     .then((response) => {
-                        if (response.data.success === true) {
-                            commit(
-                                "SET_PANDORA_AVALIABLE_PACKAGES",
-                                response.data.message.filter((obj) => obj.preselected === 0)
-                            );
-                            commit(
-                                "SET_PANDORA_SELECTED_PACKAGES",
-                                response.data.message.filter((obj) => obj.preselected === 1)
-                            );
+                        if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
+                            var allPkgs = response.data.message;
+                            var savedIds = state.pandora.selectedPackageIds;
+                            var hasSaved = Array.isArray(savedIds) && savedIds.length > 0;
+                            var savedMap = Object.create(null);
+                            if (hasSaved) {
+                                for (var i = 0; i < savedIds.length; i++) {
+                                    savedMap[String(savedIds[i])] = true;
+                                }
+                            }
+                            var available = [];
+                            var selected = [];
+                            for (var j = 0; j < allPkgs.length; j++) {
+                                var pkg = allPkgs[j];
+                                var pkgKey = getPackageKey(pkg);
+                                var isSel = hasSaved ? Boolean(pkgKey !== null && savedMap[pkgKey]) : pkg.preselected === 1;
+                                if (isSel) {
+                                    selected.push(pkg);
+                                } else {
+                                    available.push(pkg);
+                                }
+                            }
+                            if (hasSaved && selected.length === 0) {
+                                // Fallback to preselected defaults if persisted IDs no longer exist
+                                available = allPkgs.filter(function (obj) { return obj.preselected === 0; });
+                                selected = allPkgs.filter(function (obj) { return obj.preselected === 1; });
+                            }
+                            commit("SET_PANDORA_AVALIABLE_PACKAGES", available);
+                            commit("SET_PANDORA_SELECTED_PACKAGES", selected);
                             resolve(true);
                         } else {
-                            reject(response.data);
+                            reject(response ? response.data : null);
                         }
                     })
                     .catch((error) => {

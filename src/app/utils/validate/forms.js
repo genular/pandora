@@ -16,7 +16,7 @@ export function isValidUsername(rule, value, cb) {
 
 export function isValidPassword(rule, value, cb) {
     if (!validatePassword(value)) {
-        cb(new Error("The password can not be less than 8 digits and must contain at least one number, one lowercase and one uppercase letter."));
+        cb(new Error("The password cannot be less than 8 characters."));
     } else {
         cb();
     }

@@ -1,16 +1,21 @@
 <template>
     <el-breadcrumb class="app-breadcrumb" separator="/">
         <el-breadcrumb-item v-for="(item, index) in visibleLevelList" :key="item.path + '_' + index">
-            <span v-if="item.redirect === 'noredirect' || index === visibleLevelList.length - 1" class="no-redirect" :title="generateRouteTitle(item.meta.title)">
-                {{ generateRouteTitle(item.meta.title) }}
+            <span v-if="item.redirect === 'noredirect' || index === visibleLevelList.length - 1" class="no-redirect" :title="formatBreadcrumbTitle(item)">
+                {{ formatBreadcrumbTitle(item) }}
             </span>
-            <router-link v-else :to="item.redirect || item.path">{{ generateRouteTitle(item.meta.title) }}</router-link>
+            <router-link v-else :to="item.redirect || item.path">{{ formatBreadcrumbTitle(item) }}</router-link>
         </el-breadcrumb-item>
     </el-breadcrumb>
 </template>
 <script>
 import { generateRouteTitle } from "@/utils/i18n";
 import responsiveMixin from "@/utils/responsiveMixin";
+
+const ROUTE_TITLE_FALLBACKS = {
+    newAnalysis: "New Analysis",
+    dataDiscovery: "Data Discovery",
+};
 
 export default {
     mixins: [responsiveMixin],
@@ -24,7 +29,7 @@ export default {
     },
     computed: {
         titledLevelList() {
-            return (this.levelList || []).filter((item) => item.meta && item.meta.title);
+            return (this.levelList || []).filter((item) => item.meta && (item.meta.title || item.meta.tabTitle));
         },
         visibleLevelList() {
             const items = this.titledLevelList;
@@ -41,6 +46,23 @@ export default {
     },
     methods: {
         generateRouteTitle,
+        formatBreadcrumbTitle(item) {
+            const meta = item && item.meta ? item.meta : {};
+            const key = this.isMobile && meta.tabTitle ? meta.tabTitle : (meta.title || meta.tabTitle || "");
+            if (!key) {
+                return "";
+            }
+            if (this.$te("route." + key)) {
+                return this.$t("route." + key);
+            }
+            if (this.$te("sidebar." + key)) {
+                return this.$t("sidebar." + key);
+            }
+            if (ROUTE_TITLE_FALLBACKS[key]) {
+                return ROUTE_TITLE_FALLBACKS[key];
+            }
+            return key;
+        },
         getBreadcrumb() {
             let matched = this.$route.matched.filter((item) => item.name);
             const first = matched[0];

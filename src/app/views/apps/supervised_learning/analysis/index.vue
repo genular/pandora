@@ -1,6 +1,11 @@
 <template>
     <div class="app-container">
-        <div v-if="selectedFiles.length > 0">
+        <div
+            v-if="selectedFiles.length > 0"
+            class="analysis-content-wrap"
+            v-loading="isLoading"
+            :element-loading-text="$t('globals.page_loading')"
+        >
             <file-details></file-details>
             <package-selection :preselectPackages="preselectPackages"></package-selection>
             <start-button></start-button>
@@ -33,8 +38,45 @@ import { createHashFromArrayID } from "@/utils/helpers";
 import { FileDetails, PackageSelection, StartButton } from "./components";
 import htmlentities from "@/utils/3rdparty/htmlentities";
 
+function computePackageDisabled(pkg, uniqueCount) {
+    if (!pkg || typeof pkg !== "object") {
+        return true;
+    }
+    var isClassification = pkg.classification === true || pkg.classification === 1 || pkg.classification === "1";
+    if (uniqueCount < 2) {
+        return true;
+    }
+    if (uniqueCount === 2) {
+        return isClassification ? false : true;
+    }
+    // Disable Two class models when multiclass outcome selected
+    if (uniqueCount > 2 && uniqueCount <= 702) {
+        if (isClassification) {
+            return Array.isArray(pkg.tags) && pkg.tags.indexOf("Two Class Only") !== -1;
+        }
+        return true;
+    }
+    return true;
+}
+
+function mapPackagesDisabledImmutably(list, uniqueCount) {
+    if (!Array.isArray(list) || list.length === 0) {
+        return { changed: false, next: [] };
+    }
+    var changed = false;
+    var next = list.map(function (pkg) {
+        var nextDisabled = computePackageDisabled(pkg, uniqueCount);
+        if (pkg && pkg.disabled !== nextDisabled) {
+            changed = true;
+            return Object.assign({}, pkg, { disabled: nextDisabled });
+        }
+        return pkg;
+    });
+    return { changed: changed, next: next };
+}
+
 export default {
-    name: "supervised-analysis",
+    name: "analysis",
     components: {
         FileDetails,
         PackageSelection,
@@ -42,7 +84,6 @@ export default {
     },
     data() {
         return {
-            loadingInstance: null,
             loadingCount: 0,
             errorDialogVisible: false,
             errorDialogMessage: "",
@@ -51,6 +92,9 @@ export default {
         };
     },
     computed: {
+        isLoading() {
+            return this.loadingCount > 0;
+        },
         avaliablePackages: {
             get() {
                 return this.$store.getters.pandoraAvaliablePackages;
@@ -95,35 +139,35 @@ export default {
     },
     mounted() {
         console.log("mounted: analysis");
+        this._hasMounted = true;
         this.initFeatures();
+    },
+    activated() {
+        if (this._hasMounted) {
+            this._hasMounted = false;
+            return;
+        }
+        if (this.selectedFiles.length === 0) {
+            return;
+        }
+        var currentHash = createHashFromArrayID(this.selectedFiles);
+        var hasPackages = this.avaliablePackages.length > 0 || this.selectedPackages.length > 0;
+        if (!hasPackages || this.selectedFilesHash !== currentHash) {
+            this.initFeatures(!hasPackages);
+        }
+    },
+    deactivated() {
+        this._hasMounted = false;
     },
     beforeDestroy() {
         this.loadingCount = 0;
-        if (this.loadingInstance !== null) {
-            this.loadingInstance.close();
-            this.loadingInstance = null;
-        }
     },
     methods: {
         loadingStart() {
             this.loadingCount += 1;
-            if (this.loadingInstance === null) {
-                this.loadingInstance = this.$loading({
-                    lock: true,
-                    text: "Loading...",
-                    spinner: "el-icon-loading",
-                    fullscreen: true,
-                    customClass: "loading-api",
-                    background: "rgba(0, 0, 0, 0.7)",
-                });
-            }
         },
         loadingEnd() {
             this.loadingCount = Math.max(0, this.loadingCount - 1);
-            if (this.loadingCount === 0 && this.loadingInstance !== null) {
-                this.loadingInstance.close();
-                this.loadingInstance = null;
-            }
         },
         cancelInitFeatures() {
             this.errorDialogVisible = false;
@@ -135,18 +179,17 @@ export default {
         reinitializeInitFeatures() {
             this.errorDialogVisible = false;
             this.errorDialogMessage = "";
-            this.initFeatures();
+            this.initFeatures(true);
         },
         initPackages() {
-            /** Get packages needed in PackageSelection sub-component but only if we didn't got them already */
-            // if (this.avaliablePackages.length === 0 && this.selectedPackages.length === 0) {
+            /** Get packages needed in PackageSelection sub-component; apps.js preserves saved selectedPackageIds */
             this.loadingStart();
             this.$store.dispatch("setSimonAvailablePackages", this.selectedFiles).then(
-                (response) => {
+                () => {
                     this.loadingEnd();
 
                     // Check if we have any packages loaded / returned from R backend
-                    if (this.avaliablePackages.length < 1) {
+                    if (this.avaliablePackages.length < 1 && this.selectedPackages.length < 1) {
                         this.errorDialogVisible = true;
                         this.errorDialogMessage = this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_server");
                         this.errorDialogType = "server_error";
@@ -162,10 +205,12 @@ export default {
                     this.errorDialogType = "server_error";
                 }
             );
-            // }
         },
-        initFeatures() {
-            this.initPackages();
+        initFeatures(forcePackages) {
+            var shouldReloadPackages = forcePackages !== false || (this.avaliablePackages.length === 0 && this.selectedPackages.length === 0);
+            if (shouldReloadPackages) {
+                this.initPackages();
+            }
 
             const selectedFilesHash = createHashFromArrayID(this.selectedFiles);
             /** Get selected CSV file Details needed in FileDetails sub-component */
@@ -203,32 +248,33 @@ export default {
             }
         },
         checkIsValidOutcome(selectedOutcomes) {
-            console.log("checkIsValidOutcome:");
-            console.log(selectedOutcomes);
-
             let unique_count = 0;
-            if (selectedOutcomes.length > 0) {
-                for (let i in selectedOutcomes) {
-                    if ("unique_count" in selectedOutcomes[i] && typeof selectedOutcomes[i].unique_count !== "undefined") {
-                        if (selectedOutcomes[i].unique_count !== false) {
-                            unique_count = selectedOutcomes[i].unique_count;
+            if (Array.isArray(selectedOutcomes) && selectedOutcomes.length > 0) {
+                for (let i = 0; i < selectedOutcomes.length; i++) {
+                    var outcome = selectedOutcomes[i];
+                    var outcomeUnique = 2;
+                    if (outcome && "unique_count" in outcome && typeof outcome.unique_count !== "undefined") {
+                        if (outcome.unique_count !== false) {
+                            outcomeUnique = outcome.unique_count;
                         } else {
                             // Fall-back for old versions where this is not calculated
-                            unique_count = 2;
+                            outcomeUnique = 2;
                         }
                     } else {
                         // Fall-back for old versions where this is not calculated
-                        unique_count = 2;
+                        outcomeUnique = 2;
                     }
 
-                    console.log("Total unique outcome variables: " + unique_count);
-
-                    if (unique_count < 2) {
+                    if (outcomeUnique < 2) {
+                        unique_count = outcomeUnique;
                         this.errorDialogVisible = true;
                         this.errorDialogMessage = this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_classification");
                         this.errorDialogType = "general_error";
                         this.selectedOutcome = [];
                         break;
+                    }
+                    if (outcomeUnique > unique_count) {
+                        unique_count = outcomeUnique;
                     }
                 }
             }
@@ -236,49 +282,16 @@ export default {
             this.filterPackages(unique_count);
         },
         filterPackages(unique_count) {
-            console.log("Enabling packages based on selection: " + unique_count);
-
-            // Enable custom packages based on unique outcome values
-            for (let i in this.avaliablePackages) {
-                if (unique_count < 2) {
-                    this.avaliablePackages[i].disabled = true;
-                }
-
-                if (unique_count === 2) {
-                    if (this.avaliablePackages[i].classification === true) {
-                        this.avaliablePackages[i].disabled = false;
-                    }
-                }
-                // Disable Two class models
-                if (unique_count > 2 && unique_count <= 702) {
-                    if (this.avaliablePackages[i].classification === true) {
-                        if (Array.isArray(this.avaliablePackages[i].tags) && this.avaliablePackages[i].tags.includes("Two Class Only") === true) {
-                            this.avaliablePackages[i].disabled = true;
-                        } else {
-                            this.avaliablePackages[i].disabled = false;
-                        }
-                    }
-                }
+            // Enable custom packages based on unique outcome values without mutating frozen Vuex entries
+            var availRes = mapPackagesDisabledImmutably(this.avaliablePackages, unique_count);
+            if (availRes.changed) {
+                this.$store.dispatch("setSimonAvaliablePackages", availRes.next);
             }
 
-            // Preselect packages
-            // if(unique_count > 0 && this.selectedPackages.length < 1){
-            //     const classificationDefaults = ["nb", "sda", "svmLinear2"];
-            //     // Add packages to selection
-            //     this.preselectPackages = this.avaliablePackages.filter(function(item) {
-            //             if (item.disabled === true) {
-            //                 return false;
-            //             } else {
-            //                 if(classificationDefaults.includes(item.internal_id)){
-            //                     return true;
-            //                 }else{
-            //                     return false;
-            //                 }
-            //             }
-            //         });;
-            // }else if(unique_count < 1 && this.selectedPackages.length > 0){
-            //     this.preselectPackages = [];
-            // }
+            var selRes = mapPackagesDisabledImmutably(this.selectedPackages, unique_count);
+            if (selRes.changed) {
+                this.$store.dispatch("setSimonSelectedPackages", selRes.next);
+            }
         },
     },
     watch: {
@@ -288,3 +301,8 @@ export default {
     },
 };
 </script>
+<style rel="stylesheet/scss" lang="scss" scoped>
+.analysis-content-wrap {
+    min-height: 240px;
+}
+</style>

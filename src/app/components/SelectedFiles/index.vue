@@ -5,11 +5,23 @@
         </router-link>
         <div v-for="file in selectedFiles" :key="file.id" class="files-view-item active" :title="file.basename">
             <span class="file-label">{{ file.basename }}</span>
-            <span class="close-container" @click="closeSelectedFile(file.id)" aria-label="Remove file">&times;</span>
+            <button
+                type="button"
+                class="close-container"
+                @click="closeSelectedFile(file.id)"
+                :aria-label="'Remove file ' + file.basename"
+                :title="'Remove file ' + file.basename"
+            >&times;</button>
         </div>
-        <div v-if="selectedQueueID != ''" class="files-view-item selectedQueueID">
+        <div v-if="selectedQueueID && selectedQueueID !== ''" class="files-view-item selectedQueueID">
             <span class="file-label">Queue ID: <strong>{{ selectedQueueID }}</strong></span>
-            <span class="close-container" @click.prevent.stop="closeSelectedQueue()" aria-label="Clear queue">&times;</span>
+            <button
+                type="button"
+                class="close-container"
+                @click.prevent.stop="closeSelectedQueue()"
+                aria-label="Clear queue selection"
+                title="Clear queue selection"
+            >&times;</button>
         </div>
     </div>
 </template>
@@ -91,7 +103,7 @@ export default {
         line-height: 32px;
         border-radius: 3px;
         font-size: 13px;
-        cursor: pointer;
+        cursor: default;
         max-width: 240px;
         white-space: nowrap;
         overflow: hidden;
@@ -99,6 +111,7 @@ export default {
 
         &.empty-selection {
             display: inline-block;
+            cursor: pointer;
             max-width: 390px;
         }
 
@@ -111,6 +124,14 @@ export default {
 
         .close-container {
             flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            padding: 0;
+            cursor: pointer;
             width: 20px;
             height: 20px;
             border-radius: 50%;
@@ -120,9 +141,15 @@ export default {
             line-height: 19px;
             margin-left: 6px;
 
-            &:hover {
+            &:hover,
+            &:focus {
                 background-color: $ui-background;
                 color: #fff;
+                outline: none;
+            }
+
+            &:focus-visible {
+                box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75);
             }
         }
     }

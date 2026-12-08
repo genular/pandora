@@ -1,12 +1,15 @@
 export function validateUsername(str) {
+    if (typeof str !== "string") {
+        return false;
+    }
     var validcharacters = "1234567890-_.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
     for (var i = 0, l = str.length; i < l; ++i) {
         if (validcharacters.indexOf(str.substr(i, 1)) == -1) {
             return false;
         }
-        return true;
     }
+    return str.length > 0;
 }
 export function validateEmail(str) {
     const re = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
@@ -14,7 +17,7 @@ export function validateEmail(str) {
 }
 
 export function validatePassword(str) {
-    if (str.length < 8) {
+    if (typeof str !== "string" || str.length < 8) {
         return false;
     } else {
         return true;
@@ -45,6 +48,9 @@ export function validatAlphabets(str) {
  *
  */
 export function isAlphaNumeric(str) {
+    if (typeof str !== "string") {
+        return false;
+    }
     let code, i, len;
 
     for (i = 0, len = str.length; i < len; i++) {
@@ -53,7 +59,8 @@ export function isAlphaNumeric(str) {
         if (
             !(code > 47 && code < 58) && // numeric (0-9)
             !(code > 64 && code < 91) && // upper alpha (A-Z)
-            !(code >= 95 && code < 123) && // underscore and lower alpha (a-z)
+            !(code === 95) && // underscore (_)
+            !(code > 96 && code < 123) && // lower alpha (a-z), excludes ASCII 96 (`)
             !(code >= 45 && code <= 46) // - and .
         ) {
             return false;

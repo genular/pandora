@@ -5,113 +5,165 @@
  * @Last Modified time: 2021-02-04 15:01:13
  */
 import request from "@/utils/request";
+import { encodeJsonBase64, encodeStringBase64 } from "@/utils/helpers";
 
 const baseUrlPath = "/backend";
 
 /**
  * Updates user profile information including first name, last name, phone, and OpenAI API key.
- * 
+ *
  * @param {string} first_name - First name of the user
  * @param {string} last_name - Last name of the user
  * @param {string} phone - Phone number of the user
  * @param {string} openai_api - OpenAI API key for the user
  * @returns {Promise} A Promise that resolves to the response of the update profile request.
  */
-export function updateUserProfile(data) {
-    return request({
-        url: baseUrlPath + "/user/update-profile",
-        method: "POST",
-        data,
-    });
+export function updateUserProfile(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/update-profile",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
-
 
 /**
  * Login user to back-end and create Auth Token in the database
  * @param {string} username - Username of the current user
  * @param {string} password - Password of the current user
  */
-export function userLogin(username, password) {
+export function userLogin(username, password, extraConfig) {
     const data = {
         username,
         password,
     };
-    return request({
-        url: baseUrlPath + "/user/login",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/login",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function userPasswordReset(email, password, registration_key) {
+export function userPasswordReset(email, password, registration_key, extraConfig) {
     const data = {
         email,
         password,
         registration_key,
     };
-    return request({
-        url: baseUrlPath + "/user/password-reset",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/password-reset",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * @return {[type]}
  */
-export function userLogout() {
-    return request({
-        url: baseUrlPath + "/user/logout",
-        method: "POST",
-    });
+export function userLogout(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/logout",
+                method: "POST",
+            },
+            extraConfig && typeof extraConfig === "object" ? extraConfig : undefined
+        )
+    );
 }
 
-export function userRegister(userForm, planForm) {
+export function userRegister(userForm, planForm, extraConfig) {
     const data = {
         user: userForm,
         plan: planForm,
     };
-    return request({
-        url: baseUrlPath + "/user/register",
-        method: "POST",
-        data,
-    });
-}
-export function userDetials() {
-    return request({
-        url: baseUrlPath + "/user/details",
-        method: "GET",
-    });
-}
-
-export function checkUpdates() {
-    return request({
-        url: baseUrlPath + "/system/check-updates",
-        method: "GET",
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/register",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function checkRegistration() {
-    return request({
-        url: baseUrlPath + "/system/check-registration",
-        method: "GET",
-    });
+export function userDetials(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/details",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function fetchServerLoad() {
-    return request({
-        url: baseUrlPath + "/system/serverload",
-        method: "GET",
-    });
+export function checkUpdates(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/check-updates",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function fetchLiveLogs(offset) {
-    return request({
-        url: "/backend/system/live-logs",
-        method: "GET",
-        params: {
-            offset: offset,
-        },
-    });
+export function checkRegistration(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/check-registration",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function fetchServerLoad(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/serverload",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function fetchLiveLogs(offset, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: "/backend/system/live-logs",
+                method: "GET",
+                params: {
+                    offset: offset,
+                },
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -123,74 +175,111 @@ export function fetchLiveLogs(offset) {
  * @param  {[string]} validationValue
  * @return {[type]}
  */
-export function checkDatabaseAvailability(validationTable, validationField, validationValue) {
-    return request({
-        url:
-            baseUrlPath +
-            "/system/validation/database/" +
-            encodeURIComponent(window.btoa(validationTable)) +
-            "/" +
-            encodeURIComponent(window.btoa(validationField)) +
-            "/" +
-            encodeURIComponent(window.btoa(validationValue)),
-        method: "GET",
-    });
+export function checkDatabaseAvailability(validationTable, validationField, validationValue, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url:
+                    baseUrlPath +
+                    "/system/validation/database/" +
+                    encodeStringBase64(validationTable) +
+                    "/" +
+                    encodeStringBase64(validationField) +
+                    "/" +
+                    encodeStringBase64(validationValue),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * Retrieves all plans for specific customer group with all details
  *
  */
-export function retrieveAllActivePlans(customerType) {
-    return request({
-        url: baseUrlPath + "/system/plans/list/" + encodeURIComponent(window.btoa(customerType)),
-        method: "GET",
-    });
+export function retrieveAllActivePlans(customerType, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/plans/list/" + encodeStringBase64(customerType),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
+
 /**
  * @return {[type]}
  */
-export function fetchServerStats() {
-    return request({
-        url: baseUrlPath + "/dashboard/stats",
-        method: "GET",
-    });
+export function fetchServerStats(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/dashboard/stats",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function systemConfigure(newBaseURL) {
-    return request({
-        url: baseUrlPath + "/system/status/bb5dc8842ca31d4603d6aa11448d1654",
-        method: "GET",
-        baseURL: newBaseURL,
-    });
+export function systemConfigure(newBaseURL, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/status/bb5dc8842ca31d4603d6aa11448d1654",
+                method: "GET",
+                baseURL: newBaseURL,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function searchCountry(input) {
-    return request({
-        url: "https://restcountries.eu/rest/v2/name/" + encodeURIComponent(input) + "?fields=name;alpha2Code",
-        method: "GET",
-    });
+export function searchCountry(input, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: "https://restcountries.eu/rest/v2/name/" + encodeURIComponent(input) + "?fields=name;alpha2Code",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function searchAddressSuggest(input, app_code, app_id) {
-    return request({
-        url: "http://places.cit.api.here.com/places/v1/suggest?app_code=" + app_code + "&app_id=" + app_id + "&pretty=true&q=" + encodeURIComponent(input),
-        method: "GET",
-        headers: { "X-Map-Viewport": "13.3704,52.5122,13.4194,52.5262" },
-    });
+export function searchAddressSuggest(input, app_code, app_id, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: "http://places.cit.api.here.com/places/v1/suggest?app_code=" + app_code + "&app_id=" + app_id + "&pretty=true&q=" + encodeURIComponent(input),
+                method: "GET",
+                headers: { "X-Map-Viewport": "13.3704,52.5122,13.4194,52.5262" },
+            },
+            extraConfig
+        )
+    );
 }
 
-export function searchAddressDetails(input, app_code, app_id) {
-    return request({
-        url:
-            "https://geocoder.cit.api.here.com/6.2/geocode.json?searchtext=" +
-            encodeURIComponent(input) +
-            "&app_id=" +
-            app_id +
-            "&app_code=" +
-            app_code +
-            "&gen=9&jsonattributes=1&locationattributes=address&maxresults=1&addressattributes=country,city,postalCode,addressLines&language=en-US",
-        method: "GET",
-    });
+export function searchAddressDetails(input, app_code, app_id, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url:
+                    "https://geocoder.cit.api.here.com/6.2/geocode.json?searchtext=" +
+                    encodeURIComponent(input) +
+                    "&app_id=" +
+                    app_id +
+                    "&app_code=" +
+                    app_code +
+                    "&gen=9&jsonattributes=1&locationattributes=address&maxresults=1&addressattributes=country,city,postalCode,addressLines&language=en-US",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -198,12 +287,17 @@ export function searchAddressDetails(input, app_code, app_id) {
  * @param  {[type]} query [description]
  * @return {[type]}       [description]
  */
-export function fetchQueueList(query) {
-    return request({
-        url: baseUrlPath + "/queue/list",
-        method: "GET",
-        params: query,
-    });
+export function fetchQueueList(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/list",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -211,41 +305,61 @@ export function fetchQueueList(query) {
  * @param  {[type]} submitData [description]
  * @return {[type]}            [description]
  */
-export function updateQueueName(submitData) {
+export function updateQueueName(submitData, extraConfig) {
     const data = {
-        submitData: encodeURIComponent(window.btoa(JSON.stringify(submitData))),
+        submitData: encodeJsonBase64(submitData),
     };
-    return request({
-        url: baseUrlPath + "/queue/update",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/update",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
 // Exploration => details
-export function fetchQueueExplorationDetails(query) {
-    return request({
-        url: baseUrlPath + "/queue/exploration/list",
-        method: "GET",
-        params: query,
-    });
+export function fetchQueueExplorationDetails(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/exploration/list",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 // Dashboard => details
-export function fetchQueueResamples(query) {
-    return request({
-        url: baseUrlPath + "/queue/details",
-        method: "GET",
-        params: query,
-    });
+export function fetchQueueResamples(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/details",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function fetchResampleModels(query) {
-    return request({
-        url: baseUrlPath + "/queue/resamples/details",
-        method: "GET",
-        params: query,
-    });
+export function fetchResampleModels(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/resamples/details",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -253,46 +367,64 @@ export function fetchResampleModels(query) {
  * @param  {object} submitData Object containing one string variable: selectedDirectory that corresponds to upload_directory column in users_files table
  * @return {object}            JSON decoded API response object
  */
-export function readFilesInUserDirectory(submitData) {
-    return request({
-        url: baseUrlPath + "/system/filesystem/list/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function readFilesInUserDirectory(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/filesystem/list/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function filePreview(submitData) {
-    return request({
-        url: baseUrlPath + "/system/filesystem/preview-file/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function filePreview(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/filesystem/preview-file/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
-
 
 /**
  * Creates new directory in users upload directory
  * @param  {object} submitData Object containing one string variable: selectedDirectory that corresponds to upload_directory column in users_files table
  * @return {object}            JSON decoded API response object
  */
-export function createDirectory(submitData) {
-    return request({
-        url: baseUrlPath + "/system/filesystem/directory-create/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function createDirectory(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/filesystem/directory-create/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
  * Moves file from temporary directory to users upload directory
  * @return {object}            JSON decoded API response object
  */
-export function uploadTempToWorkspace(local_file_path, new_file_name) {
-    const encodedFilePath = encodeURIComponent(window.btoa(local_file_path));
-    const encodedFileName = encodeURIComponent(window.btoa(new_file_name));
+export function uploadTempToWorkspace(local_file_path, new_file_name, extraConfig) {
+    const encodedFilePath = encodeStringBase64(local_file_path);
+    const encodedFileName = encodeStringBase64(new_file_name);
 
-    
-    return request({
-        url: `${baseUrlPath}/system/filesystem/local-upload/${encodedFilePath}/${encodedFileName}`,
-        method: "GET",
-    });
+    return request(
+        Object.assign(
+            {
+                url: `${baseUrlPath}/system/filesystem/local-upload/${encodedFilePath}/${encodedFileName}`,
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -300,35 +432,56 @@ export function uploadTempToWorkspace(local_file_path, new_file_name) {
  * @param  {int} fileID ID of the desired file to be deleted from users_files database table
  * @return {object}            JSON decoded API response object
  */
-export function deleteFile(submitData) {
-    return request({
-        url: baseUrlPath + "/system/filesystem/delete/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function deleteFile(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/filesystem/delete/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function fetchSimonAvailablePackages(selectedFiles) {
+export function fetchSimonAvailablePackages(selectedFiles, extraConfig) {
     const data = {
-        selectedFiles: encodeURIComponent(window.btoa(JSON.stringify(selectedFiles))),
+        selectedFiles: encodeJsonBase64(selectedFiles),
     };
-    return request({
-        url: baseUrlPath + "/system/pandora/available-packages",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/available-packages",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function pandoraHeaderVerify(selectedFiles) {
-    return request({
-        url: baseUrlPath + "/system/pandora/header/" + encodeURIComponent(window.btoa(JSON.stringify(selectedFiles))) + "/verify",
-        method: "GET",
-    });
+export function pandoraHeaderVerify(selectedFiles, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/header/" + encodeJsonBase64(selectedFiles) + "/verify",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
-export function getSimonHeaderSuggest(selectedFiles, input) {
-    return request({
-        url: baseUrlPath + "/system/pandora/header/" + encodeURIComponent(window.btoa(JSON.stringify(selectedFiles))) + "/suggest/" + encodeURIComponent(window.btoa(input)),
-        method: "GET",
-    });
+
+export function getSimonHeaderSuggest(selectedFiles, input, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/header/" + encodeJsonBase64(selectedFiles) + "/suggest/" + encodeStringBase64(input),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -337,51 +490,99 @@ export function getSimonHeaderSuggest(selectedFiles, input) {
  * resampleID: database ID of the resample, userInput: user inputed string, inputType: features, outcome, classes
  * @return {object}            JSON decoded API response object
  */
-export function resamplesFeaturesSuggest(submitData) {
-    return request({
-        url: baseUrlPath + "/queue/resamples/features/suggest/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function resamplesFeaturesSuggest(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/resamples/features/suggest/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function getSimonPreAnalysisDetails(submitData) {
-    // URL Encode two times, since sometimes utf8 characters from column names are issue for JS btoa
+export function getSimonPreAnalysisDetails(submitData, extraConfig) {
+    // URL Encode two times, since PHP pre-analysis endpoint explicitly double-decodes urldecode()
     const data = {
         submitData: encodeURIComponent(window.btoa(encodeURIComponent(JSON.stringify(submitData)))),
     };
 
-    return request({
-        url: baseUrlPath + "/system/pandora/pre-analysis",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/pre-analysis",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function submitDatasetQueueTask(submitData) {
-    console.log("submitDatasetQueueTask encoding start:");
-    // console.log(submitData);
-
+export function submitDatasetQueueTask(submitData, extraConfig) {
     const data = {
-        submitData: encodeURIComponent(window.btoa(JSON.stringify(submitData))),
+        submitData: encodeJsonBase64(submitData),
     };
 
-    console.log("submitDatasetQueueTask request start:");
-    return request({
-        url: baseUrlPath + "/system/pandora/dataset-queue",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/dataset-queue",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function cancelDatasetQueueTask(submitData) {
+export function cancelDatasetQueueTask(submitData, extraConfig) {
     const data = {
-        submitData: encodeURIComponent(window.btoa(JSON.stringify(submitData))),
+        submitData: encodeJsonBase64(submitData),
     };
-    return request({
-        url: baseUrlPath + "/system/pandora/dataset-queue/cancel",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/dataset-queue/cancel",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
+}
+
+export function pauseDatasetQueueTask(submitData, extraConfig) {
+    const data = {
+        submitData: encodeJsonBase64(submitData),
+    };
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/dataset-queue/pause",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
+}
+
+export function resumeDatasetQueueTask(submitData, extraConfig) {
+    const data = {
+        submitData: encodeJsonBase64(submitData),
+    };
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/dataset-queue/resume",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -389,15 +590,20 @@ export function cancelDatasetQueueTask(submitData) {
  * @param  {[type]} submitData [description]
  * @return {[type]}            [description]
  */
-export function deleteDatasetQueueTask(submitData) {
+export function deleteDatasetQueueTask(submitData, extraConfig) {
     const data = {
-        submitData: encodeURIComponent(window.btoa(JSON.stringify(submitData))),
+        submitData: encodeJsonBase64(submitData),
     };
-    return request({
-        url: baseUrlPath + "/system/pandora/dataset-queue/delete",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/dataset-queue/delete",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -405,11 +611,16 @@ export function deleteDatasetQueueTask(submitData) {
  * @param  {[type]} submitData [description]
  * @return {[type]}            [description]
  */
-export function deleteDatasetResampleTask(submitData) {
-    return request({
-        url: baseUrlPath + "/system/pandora/dataset-resample/delete/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function deleteDatasetResampleTask(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/dataset-resample/delete/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -419,33 +630,53 @@ export function deleteDatasetResampleTask(submitData) {
  * recordID: main ID of the queue or resample
  * @return {object}            JSON decoded API response object
  */
-export function genarateFileDownloadLink(submitData) {
-    return request({
-        url: baseUrlPath + "/system/filesystem/download/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function genarateFileDownloadLink(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/filesystem/download/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function getVariableImportance(query) {
-    return request({
-        url: baseUrlPath + "/queue/exploration/variableImportance",
-        method: "GET",
-        params: query,
-    });
+export function getVariableImportance(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/exploration/variableImportance",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
 }
 
-export function getPublicDatasets(submitData) {
-    return request({
-        url: baseUrlPath + "/dataset/import/public/list/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function getPublicDatasets(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/dataset/import/public/list/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
-export function importPublicDatasets(submitData) {
-    return request({
-        url: baseUrlPath + "/dataset/import/public/import/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function importPublicDatasets(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/dataset/import/public/import/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -455,38 +686,52 @@ export function importPublicDatasets(submitData) {
  * recordID: main ID of the queue or resample
  * @return {object}            JSON decoded API response object
  */
-export function generateSystemLogFileDownloadLink(submitData) {
-    return request({
-        url: baseUrlPath + "/system/pandora/generate-log-file/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+export function generateSystemLogFileDownloadLink(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/pandora/generate-log-file/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
-
-*/
-export function fetchSelectedFilesDetails(submitData) {
-    return request({
-        url: baseUrlPath + "/system/filesystem/file-details/" + encodeURIComponent(window.btoa(JSON.stringify(submitData))),
-        method: "GET",
-    });
+ * Fetch detailed file metadata for selected workspace files
+ */
+export function fetchSelectedFilesDetails(submitData, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/filesystem/file-details/" + encodeJsonBase64(submitData),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }
-
 
 /**
  * Calls openai API with input text as a parameter
  * @param  {[type]} submitData [description]
  * @return {[type]}            [description]
  */
-export function openaiApi(submitData) {
+export function openaiApi(submitData, extraConfig) {
     const data = {
-        submitData: encodeURIComponent(window.btoa(JSON.stringify(submitData))),
+        submitData: encodeJsonBase64(submitData),
     };
-    return request({
-        url: baseUrlPath + "/system/describe_ai",
-        method: "POST",
-        data,
-    });
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/describe_ai",
+                method: "POST",
+                data,
+            },
+            extraConfig
+        )
+    );
 }
 
 /**
@@ -494,12 +739,17 @@ export function openaiApi(submitData) {
  * This function calls the backend API to perform operations such as pulling the latest
  * changes for the project's frontend and backend from their respective git repositories
  * and rebuilding the frontend if necessary.
- * 
+ *
  * @returns {Promise} A Promise that resolves to the response of the system update request.
  */
-export function systemUpdate() {
-    return request({
-        url: baseUrlPath + "/system/update",
-        method: "GET",
-    });
+export function systemUpdate(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/system/update",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
 }

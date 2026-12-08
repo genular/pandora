@@ -13,6 +13,7 @@ export default {
     data() {
         return {
             isDestroyEvent: false,
+            isSilentClear: false,
             dropzone: null,
             initOnce: true
         };
@@ -169,6 +170,23 @@ export default {
                 this.dropzone.emit("thumbnail", item, "/static/icons/file_type.png");
             }
 
+            item.previewElement.addEventListener(
+                "click",
+                e => {
+                    if (e.target && e.target.classList && e.target.classList.contains("dz-remove")) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        if (item._uploadFailed || !item.fileId) {
+                            vm.removeSinglePreviewSilently(item);
+                        } else {
+                            vm.$emit("fileRemoveRequested", item);
+                        }
+                        return;
+                    }
+                },
+                true
+            );
+
             item.previewElement.addEventListener("click", e => {
                 vm.$emit("actionListener", { action: "click", file: item, event: e });
             });
@@ -177,11 +195,10 @@ export default {
                 vm.$emit("actionListener", { action: "contextmenu", file: item, event: e });
             });
 
-            document.querySelectorAll('.dz-size').forEach(el => {
-                if (el.textContent.trim() === "0 b") {
-                    el.style.display = 'none';
-                }
-            });
+            const sizeEl = item.previewElement.querySelector(".dz-size");
+            if (sizeEl && sizeEl.textContent.trim() === "0 b") {
+                sizeEl.style.display = "none";
+            }
         });
 
         this.dropzone.on("removedfile", file => {
@@ -191,10 +208,13 @@ export default {
                 if (file.manuallyAdded) {
                     vm.dropzone.options.maxFiles++;
                 }
+                if (this.isSilentClear === true) {
+                    return;
+                }
                 // Remove file from dropzone if there was error in upload
-                if (typeof file.remote_message === "undefined") {
+                if (typeof file.remote_message === "undefined" && !file._uploadFailed && file.fileId) {
                     vm.$emit("fileRemoved", file);
-                } else {
+                } else if (typeof file.remote_message !== "undefined") {
                     vm.dropzone.options.maxFiles--;
                 }
             }
@@ -203,6 +223,9 @@ export default {
 
         this.dropzone.on("error", (file, error, xhr) => {
             console.log("==> Error: ", error);
+            if (file) {
+                file._uploadFailed = true;
+            }
             vm.$emit("dropzone-error", file, error, xhr);
         });
 
@@ -210,58 +233,114 @@ export default {
             vm.$emit("dropzone-successmultiple", file, error, xhr);
         });
 
-        this.dropzone.on("sending", (file, error, xhr) => {
+        this.dropzone.on("sending", (file, xhr) => {
             /*Called just before each file is sent*/
-            xhr.ontimeout = (() => {
-                /*Execute on case of timeout only*/
-                console.log('==> Server Timeout')
-            });
+            if (xhr) {
+                xhr.ontimeout = () => {
+                    /*Execute on case of timeout only*/
+                    console.log("==> Server Timeout");
+                    if (file) {
+                        file._uploadFailed = true;
+                    }
+                    vm.$emit("dropzone-error", file, "Upload timed out. Please check your connection and try again.", xhr);
+                };
+            }
         });
     },
     methods: {
         filesAvaliable() {
-            return this.dropzone.files.length;
+            return this.dropzone ? this.dropzone.files.length : 0;
+        },
+        getFiles() {
+            if (!this.dropzone || !Array.isArray(this.dropzone.files)) {
+                return [];
+            }
+            return this.dropzone.files
+                .filter(f => f && f.fileId && !f._uploadFailed && typeof f.remote_message === "undefined")
+                .map(f => ({
+                    fileId: parseInt(f.fileId, 10),
+                    item_type: parseInt(f.item_type, 10) || 1,
+                    name: f.name || ""
+                }));
+        },
+        removeSinglePreviewSilently(file) {
+            if (!this.dropzone || !file) {
+                return;
+            }
+            this.isSilentClear = true;
+            try {
+                this.dropzone.removeFile(file);
+            } finally {
+                this.isSilentClear = false;
+            }
+        },
+        clearPreviewsSilently() {
+            if (!this.dropzone) {
+                return;
+            }
+            this.isSilentClear = true;
+            try {
+                this.dropzone.removeAllFiles(false);
+            } finally {
+                this.isSilentClear = false;
+            }
         },
         removeAllFiles(bool) {
             console.log("Removing all files from workspace");
-            this.dropzone.removeAllFiles(bool);
+            if (this.dropzone) {
+                this.dropzone.removeAllFiles(bool);
+            }
         },
         processQueue() {
-            this.dropzone.processQueue();
+            if (this.dropzone) {
+                this.dropzone.processQueue();
+            }
         },
         pasteImg(event) {
             const items = (event.clipboardData || event.originalEvent.clipboardData).items;
-            if (items[0].kind === "file") {
+            if (items && items[0] && items[0].kind === "file") {
                 this.dropzone.addFile(items[0].getAsFile());
             }
         },
         manuallyAddFile(file) {
-            console.log("Manually adding file to dropzone");
-
             file.manuallyAdded = true;
             this.dropzone.emit("addedfile", file);
+            if (file.previewElement) {
+                file.previewElement.classList.add("dz-complete");
+            }
             this.dropzone.files.push(file);
             if (this.dropzone.options.maxFiles) this.dropzone.options.maxFiles--;
         },
         preselectFilesByID(selectedFiles) {
+            if (!this.dropzone) {
+                return;
+            }
             this.dropzone.files.forEach((item, itemIndex) => {
                 const isAlreadySelected = selectedFiles.some(file => file.id === item.fileId);
 
-                if (isAlreadySelected) {
+                if (isAlreadySelected && this.dropzone.files[itemIndex].previewElement) {
                     this.dropzone.files[itemIndex].previewElement.classList.add("dz-selected");
                 }
             });
         },
         deselectAllFiles() {
+            if (!this.dropzone) {
+                return;
+            }
             this.dropzone.files.forEach((item, itemIndex) => {
-                this.dropzone.files[itemIndex].previewElement.classList.remove("dz-selected");
+                if (this.dropzone.files[itemIndex].previewElement) {
+                    this.dropzone.files[itemIndex].previewElement.classList.remove("dz-selected");
+                }
             });
         }
     },
     destroyed() {
         this.isDestroyEvent = true;
         document.removeEventListener("paste", this.pasteImg);
-        this.dropzone.destroy();
+        if (this.dropzone) {
+            this.dropzone.destroy();
+            this.dropzone = null;
+        }
         this.isDestroyEvent = false;
     },
     watch: {
@@ -448,8 +527,42 @@ export default {
                 border: none;
             }
         }
-        .dz-progress .dz-upload {
-            background: #cccccc;
+        .dz-progress {
+            opacity: 0;
+            z-index: 1000;
+            pointer-events: none;
+            position: absolute;
+            height: 7px;
+            left: 10px;
+            right: 10px;
+            top: 50%;
+            width: auto;
+            margin-top: -3px;
+            margin-left: 0;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(53, 34, 74, 0.25);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+            border-radius: 4px;
+            overflow: hidden;
+            transition: opacity 0.25s ease;
+
+            .dz-upload {
+                display: block;
+                position: absolute;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                width: 0;
+                background: linear-gradient(90deg, $ui-background 0%, #409eff 100%);
+                border-radius: 4px;
+                transition: width 0.2s ease-out;
+            }
+        }
+        &.dz-processing:not(.dz-complete) .dz-progress {
+            opacity: 1;
+        }
+        &.dz-complete .dz-progress {
+            opacity: 0;
         }
         .dz-remove {
             position: absolute;
@@ -469,21 +582,6 @@ export default {
             background-color: rgba(227, 0, 110, 0.85);
             transform: translateX(-50%);
             transition: opacity 0.18s ease;
-        }
-        .dz-progress {
-            opacity: 0;
-            z-index: 1000;
-            pointer-events: none;
-            position: absolute;
-            height: 16px;
-            left: 50%;
-            margin-top: -15px;
-            width: 80px;
-            margin-left: -40px;
-            background: rgba(255, 255, 255, 0.9);
-            -webkit-transform: scale(1);
-            border-radius: 0;
-            overflow: hidden;
         }
         &:hover {
             .dz-remove {

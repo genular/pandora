@@ -8,6 +8,8 @@
             <div class="filter-container">
                 <el-input
                     class="filter-item public-import-search"
+                    clearable
+                    @clear="filterUpdate(1, 'page')"
                     @keyup.enter.native="filterUpdate(1, 'page')"
                     :placeholder="$t('views.workspace.components.importers.public_import.dialog.filters.full_text.placeholder')"
                     v-model="filterQuery.custom"
@@ -67,6 +69,7 @@
                 >
                 </el-table-column>
                 <el-table-column
+                    prop="title"
                     sortable="custom"
                     :sort-orders="['ascending', 'descending']"
                     :label="$t('views.workspace.components.importers.public_import.dialog.table.header.title')"
@@ -141,7 +144,7 @@
                             trigger="click"
                         >
                             <div class="preview_container">
-                                <div v-if="scope.row.example.length > 2">
+                                <div v-if="Array.isArray(scope.row.example) && scope.row.example.length > 2 && scope.row.example[0]">
                                     <el-table :data="scope.row.example" size="medium">
                                         <el-table-column
                                             v-for="(colItem, colIndex) in Object.keys(scope.row.example[0])"
@@ -154,7 +157,7 @@
                                 </div>
                                 <div v-else>
                                     {{ $t("views.workspace.components.importers.public_import.dialog.table.operations.preview.dialog.error") }}
-                                    <a :href="scope.row.downloadLink" target="_blank">
+                                    <a :href="scope.row.downloadLink" target="_blank" rel="noopener noreferrer">
                                         {{ $t("views.workspace.components.importers.public_import.dialog.table.operations.preview.dialog.download_link") }} </a
                                     >.
                                 </div>
@@ -327,9 +330,13 @@ export default {
             this.datasetsLoading = true;
             ApiGetPublicDatasets(this.filterQuery)
                 .then(response => {
-                    if (response.data.success === true) {
-                        this.datasetsData = response.data.message.itemsList;
-                        this.itemsTotal = response.data.message.itemsTotal;
+                    if (response && response.data && response.data.success === true && response.data.message) {
+                        this.datasetsData = Array.isArray(response.data.message.itemsList) ? response.data.message.itemsList : [];
+                        this.itemsTotal = Number(response.data.message.itemsTotal) || 0;
+                        this.datasetsDialog = true;
+                    } else {
+                        this.datasetsData = [];
+                        this.itemsTotal = 0;
                         this.datasetsDialog = true;
                     }
                     this.datasetsLoading = false;
@@ -377,12 +384,20 @@ export default {
             }
         },
         exportData() {
-            import("@/vendor/Export2Excel").then(excel => {
-                const tHeader = ["datasetID", "title", "rows", "columns", "sparsity", "updated", "downloadLink"];
-                const filterVal = ["datasetID", "title", "rows", "columns", "sparsity", "updated", "downloadLink"];
-                const data = this.formatJson(filterVal, this.datasetsData);
-                excel.export_json_to_excel(tHeader, data, "table-list");
-            });
+            import("@/vendor/Export2Excel")
+                .then(excel => {
+                    const tHeader = ["datasetID", "title", "rows", "columns", "sparsity", "updated", "downloadLink"];
+                    const filterVal = ["datasetID", "title", "rows", "columns", "sparsity", "updated", "downloadLink"];
+                    const data = this.formatJson(filterVal, this.datasetsData);
+                    excel.export_json_to_excel(tHeader, data, "table-list");
+                })
+                .catch(error => {
+                    console.error("Failed to export public datasets:", error);
+                    this.$message({
+                        message: this.$t("globals.errors.request_general"),
+                        type: "error"
+                    });
+                });
         },
         formatJson(filterVal, jsonData) {
             return jsonData.map(v =>

@@ -3,20 +3,44 @@ import { Notification } from "element-ui";
 
 import { store } from "@/store";
 import { IsJsonString } from "@/utils/helpers";
+import { decodeBase64Utf8 } from "@/utils/plotMedia";
 
 import * as dataReceiver from "crypto-js";
 
+var DEFAULT_TIMEOUT_MS = 45000;
+var LONG_TASK_TIMEOUT_MS = 300000;
+var NOTIFY_COOLDOWN_MS = 5000;
+
+var recentNotifications = Object.create(null);
+var isRedirecting401 = false;
+
+function showDedupedNotification(key, options) {
+    var now = Date.now();
+    var last = recentNotifications[key] || 0;
+    if (now - last < NOTIFY_COOLDOWN_MS) {
+        return;
+    }
+    recentNotifications[key] = now;
+    // Prune stale keys occasionally
+    var keys = Object.keys(recentNotifications);
+    if (keys.length > 40) {
+        for (var i = 0; i < keys.length; i++) {
+            if (now - recentNotifications[keys[i]] > NOTIFY_COOLDOWN_MS * 2) {
+                delete recentNotifications[keys[i]];
+            }
+        }
+    }
+    Notification(options);
+}
+
 // Create new axios instance
 const service = axios.create({
-    crossDomain: true,
-    // 7 days request timeout
-    timeout: 604800000,
+    timeout: DEFAULT_TIMEOUT_MS,
 });
 
 // Request interceptor
 service.interceptors.request.use(
     function (config) {
-        // TODO: add loading in Browser TAB
         if (store.getters.auth_token) {
             config.headers["X-Token"] = store.getters.auth_token;
         }
@@ -25,84 +49,132 @@ service.interceptors.request.use(
             config.headers["Accept-Language"] = store.getters.language;
         }
 
-        if (config.url.startsWith("/analysis")) {
+        var url = typeof config.url === "string" ? config.url : "";
+        var hasCustomTimeout = typeof config.timeout === "number" && config.timeout !== DEFAULT_TIMEOUT_MS;
+
+        if (url.indexOf("/analysis") === 0) {
             config.baseURL = store.getters.user_settings_server_address_analysis;
-        } else if (config.url.startsWith("/plots")) {
+            if (!hasCustomTimeout) {
+                config.timeout = LONG_TASK_TIMEOUT_MS;
+            }
+        } else if (url.indexOf("/plots") === 0) {
             config.baseURL = store.getters.user_settings_server_address_plots;
-        } else if (config.url.startsWith("/backend")) {
+            if (!hasCustomTimeout) {
+                config.timeout = LONG_TASK_TIMEOUT_MS;
+            }
+        } else if (url.indexOf("/backend") === 0) {
             if (store.getters.user_settings_server_address_backend !== "") {
                 config.baseURL = store.getters.user_settings_server_address_backend;
             }
         }
-        // For all other requests keep original request URL
-        //
-        // else if (store.getters.user_settings_server_address_backend !== "") {
-        //     config.baseURL = store.getters.user_settings_server_address_backend;
-        // }
 
         return config;
     },
     function (error) {
-        // Do something with request error
-        console.log(error);
-        Promise.reject(error);
+        return Promise.reject(error);
     }
 );
 
 // Request response interceptor
 service.interceptors.response.use(
     function (response) {
-        // TODO: remove loading from Browser TAB
+        if (isRedirecting401 && store.getters.auth_token) {
+            isRedirecting401 = false;
+        }
 
         /** Decrypt server return data */
-        if (typeof response.data !== "undefined" && IsJsonString(response.data) === true) {
-            const data = dataReceiver.AES.decrypt(response.data, "1337", {
-                format: {
-                    stringify(cipherParams) {
-                        const j = { ct: cipherParams.ciphertext.toString(dataReceiver.enc.Base64) };
-                        if (cipherParams.iv) j.iv = cipherParams.iv.toString();
-                        if (cipherParams.salt) j.s = cipherParams.salt.toString();
-                        return JSON.stringify(j).replace(/\s/g, "");
+        if (typeof response.data === "string" && IsJsonString(response.data) === true) {
+            var parsedEnvelope = null;
+            try {
+                parsedEnvelope = JSON.parse(response.data);
+            } catch (e) {
+                parsedEnvelope = null;
+            }
+            if (parsedEnvelope && typeof parsedEnvelope === "object" && typeof parsedEnvelope.ct === "string") {
+                const data = dataReceiver.AES.decrypt(response.data, "1337", {
+                    format: {
+                        stringify(cipherParams) {
+                            const j = { ct: cipherParams.ciphertext.toString(dataReceiver.enc.Base64) };
+                            if (cipherParams.iv) j.iv = cipherParams.iv.toString();
+                            if (cipherParams.salt) j.s = cipherParams.salt.toString();
+                            return JSON.stringify(j).replace(/\s/g, "");
+                        },
+                        parse(jsonStr) {
+                            const j = JSON.parse(jsonStr);
+                            const cipherParams = dataReceiver.lib.CipherParams.create({
+                                ciphertext: dataReceiver.enc.Base64.parse(j.ct),
+                            });
+                            if (j.iv) cipherParams.iv = dataReceiver.enc.Hex.parse(j.iv);
+                            if (j.s) cipherParams.salt = dataReceiver.enc.Hex.parse(j.s);
+                            return cipherParams;
+                        },
                     },
-                    parse(jsonStr) {
-                        const j = JSON.parse(jsonStr);
-                        const cipherParams = dataReceiver.lib.CipherParams.create({
-                            ciphertext: dataReceiver.enc.Base64.parse(j.ct),
-                        });
-                        if (j.iv) cipherParams.iv = dataReceiver.enc.Hex.parse(j.iv);
-                        if (j.s) cipherParams.salt = dataReceiver.enc.Hex.parse(j.s);
-                        return cipherParams;
-                    },
-                },
-            }).toString(dataReceiver.enc.Utf8);
-            if (data !== "") {
-                response.data = JSON.parse(new Buffer(data, "base64").toString("utf8"));
+                }).toString(dataReceiver.enc.Utf8);
+                if (data !== "") {
+                    var decoded = decodeBase64Utf8(data);
+                    if (decoded) {
+                        response.data = JSON.parse(decoded);
+                    }
+                }
             }
         }
         return response;
     },
     function (error) {
-        // Error message displayed to user
-        let errorMessage = "";
-
-        // The request was made and the server responded with a status code
-        if (typeof error.response !== "undefined") {
-            if (error.response.status === 401) {
-                errorMessage = "You are logged out. Please login again using Settings panel.";
-                setTimeout(function () {
-                    window.location.href = [location.protocol, "//", location.host, location.pathname].join("") + "#/authenticate/?action=login";
-                }, 5000);
-            }
-            // The request was made but no response was received
-        } else if (error.request) {
-            errorMessage = "Request failed, cannot communicate with backend server. Make sure Docker container is running.";
-        } else {
-            // Something happened in setting up the request that triggered an Error
-            errorMessage = "Request failed, cannot set up request. Please try again latter.";
+        // Silently pass through intentional request cancellations (zero bogus toast)
+        if (axios.isCancel(error)) {
+            return Promise.reject(error);
         }
 
-        if (errorMessage !== "") {
-            Notification({
+        var cfg = error && error.config ? error.config : null;
+        var silent = Boolean(cfg && cfg.silentError === true);
+
+        // Error message displayed to user
+        let errorMessage = "";
+        let statusKey = "net";
+
+        // The request was made and the server responded with a status code
+        if (error && typeof error.response !== "undefined") {
+            statusKey = String(error.response.status);
+            if (error.response.status === 401) {
+                if (!isRedirecting401) {
+                    isRedirecting401 = true;
+                    // Clear auth session while preserving configured server URLs and language
+                    store.commit("SET_AUTH_TOKEN", "");
+                    store.commit("SET_ROLE", 0);
+                    store.commit("SET_USERID", 0);
+                    store.commit("SET_USERNAME", "");
+
+                    showDedupedNotification("401:session_expired", {
+                        title: "Session expired",
+                        message: "Your session has expired. Please sign in again.",
+                        type: "warning",
+                        duration: 5000,
+                    });
+
+                    var currentHash = window.location.hash || "";
+                    if (currentHash.indexOf("#/authenticate") !== 0) {
+                        window.location.hash = "#/authenticate/?action=login";
+                    }
+                    setTimeout(function () {
+                        isRedirecting401 = false;
+                    }, 3000);
+                }
+                return Promise.reject(error);
+            }
+        } else if (error && error.code === "ECONNABORTED") {
+            statusKey = "timeout";
+            errorMessage = "Request timed out while waiting for the server. Please try again.";
+        } else if (error && error.request) {
+            statusKey = "unreachable";
+            errorMessage = "Unable to reach the server. Please check your connection and try again.";
+        } else {
+            statusKey = "setup";
+            errorMessage = "Request failed and could not be prepared. Please try again later.";
+        }
+
+        if (!silent && errorMessage !== "") {
+            showDedupedNotification(statusKey + ":" + errorMessage, {
                 title: "Remote request failed",
                 message: errorMessage,
                 type: "error",

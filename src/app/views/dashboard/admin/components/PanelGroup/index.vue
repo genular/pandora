@@ -7,7 +7,7 @@
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="0" :endVal="parseInt(statistics.total_queue || 0)" :duration="1500"></count-to>
+                    <count-to class="card-panel-num" :startVal="prevStatistics.total_queue" :endVal="statistics.total_queue" :duration="800"></count-to>
                 </div>
             </div>
         </el-col>
@@ -18,7 +18,7 @@
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="0" :endVal="parseInt(statistics.total_resamples || 0)" :duration="2000"></count-to>
+                    <count-to class="card-panel-num" :startVal="prevStatistics.total_resamples" :endVal="statistics.total_resamples" :duration="800"></count-to>
                 </div>
             </div>
         </el-col>
@@ -29,7 +29,7 @@
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.models.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="0" :endVal="parseInt(statistics.total_models || 0)" :duration="2500"></count-to>
+                    <count-to class="card-panel-num" :startVal="prevStatistics.total_models" :endVal="statistics.total_models" :duration="800"></count-to>
                 </div>
             </div>
         </el-col>
@@ -40,17 +40,29 @@
                 </div>
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.features.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="0" :endVal="parseInt(statistics.total_features || 0)" :duration="3000"></count-to>
+                    <count-to class="card-panel-num" :startVal="prevStatistics.total_features" :endVal="statistics.total_features" :duration="800"></count-to>
                 </div>
             </div>
         </el-col>
     </el-row>
 </template>
 <script>
+import axios from "axios";
 import CountTo from "vue-count-to";
 import { fetchServerStats } from "@/api/backend";
+import { createVisibilityPoller } from "@/utils/visibilityPoll";
 
 import { md5String } from "@/utils";
+
+function normalizeStats(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    return {
+        total_queue: parseInt(src.total_queue, 10) || 0,
+        total_resamples: parseInt(src.total_resamples, 10) || 0,
+        total_models: parseInt(src.total_models, 10) || 0,
+        total_features: parseInt(src.total_features, 10) || 0
+    };
+}
 
 export default {
     components: {
@@ -59,7 +71,12 @@ export default {
     data() {
         return {
             listLoading: true,
-            updateInterval: null,
+            prevStatistics: {
+                total_queue: 0,
+                total_resamples: 0,
+                total_models: 0,
+                total_features: 0
+            },
             statistics: {
                 total_queue: 0,
                 total_resamples: 0,
@@ -74,19 +91,21 @@ export default {
         if (this.statsHash === "") {
             this.getServerStats();
         }
-        // Set the timer to get new data each 60 seconds
-        if (this.updateInterval === null) {
-            this.updateInterval = setInterval(
-                function() {
-                    this.getServerStats();
-                }.bind(this),
-                30000
-            );
-        }
+        this._statsPoller = createVisibilityPoller({
+            fn: () => this.getServerStats(),
+            interval: 30000,
+            immediate: false
+        });
     },
     beforeDestroy: function() {
-        clearInterval(this.updateInterval);
-        this.updateInterval = null;
+        if (this._statsPoller) {
+            this._statsPoller.stop();
+            this._statsPoller = null;
+        }
+        if (this._statsCancelSource) {
+            this._statsCancelSource.cancel("Component destroyed");
+            this._statsCancelSource = null;
+        }
     },
     methods: {
         getServerStats() {
@@ -94,19 +113,37 @@ export default {
             if (this.statsHash === "") {
                 this.listLoading = true;
             }
-            fetchServerStats()
+            if (this._statsCancelSource) {
+                this._statsCancelSource.cancel("Superseded stats request");
+            }
+            const source = axios.CancelToken.source();
+            this._statsCancelSource = source;
+
+            return fetchServerStats({ silentError: true, cancelToken: source.token })
                 .then(response => {
-                    const statistics = response.data.message;
-                    const statsHash = md5String(JSON.stringify(statistics));
-                    if (this.statsHash !== statsHash) {
-                        this.statsHash = statsHash;
-                        this.statistics = statistics;
+                    const rawStats = response && response.data ? response.data.message : undefined;
+                    if (rawStats && typeof rawStats === "object") {
+                        const normalized = normalizeStats(rawStats);
+                        const statsHash = md5String(JSON.stringify(normalized));
+                        if (this.statsHash !== statsHash) {
+                            this.prevStatistics = {
+                                total_queue: this.statistics.total_queue,
+                                total_resamples: this.statistics.total_resamples,
+                                total_models: this.statistics.total_models,
+                                total_features: this.statistics.total_features
+                            };
+                            this.statsHash = statsHash;
+                            this.statistics = normalized;
+                        }
                     }
                     if (this.listLoading === true) {
                         this.listLoading = false;
                     }
                 })
                 .catch(error => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
                     console.log("==> Cannot get server stats: " + error);
                     this.listLoading = false;
                 });
@@ -126,7 +163,7 @@ export default {
 
     .card-panel {
         min-height: 70px;
-        cursor: pointer;
+        cursor: default;
         font-size: 12px;
         position: relative;
         overflow: hidden;

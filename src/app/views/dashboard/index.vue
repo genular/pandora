@@ -7,13 +7,11 @@
 import { mapGetters } from "vuex";
 
 import adminDashboard from "./admin";
-import editorDashboard from "./editor";
 
 export default {
     name: "dashboard",
     components: {
-        adminDashboard,
-        editorDashboard
+        adminDashboard
     },
     data() {
         return {
@@ -21,10 +19,10 @@ export default {
         };
     },
     computed: {
-        ...mapGetters(["user_roles"])
+        ...mapGetters(["user_role"])
     },
     created() {
-        // if (!this.user_roles.includes(2)) {
+        // if (!this.user_role || this.user_role !== 2) {
         this.currentRole = "adminDashboard";
         // }
     }

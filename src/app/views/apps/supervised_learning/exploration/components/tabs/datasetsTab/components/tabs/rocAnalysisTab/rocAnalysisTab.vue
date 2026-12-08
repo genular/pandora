@@ -1,8 +1,15 @@
 <template>
-    <div class="rocAnalysisTab-container" v-loading.fullscreen.lock="loadingPlot" :element-loading-text="$t('globals.page_loading')">
+    <div class="rocAnalysisTab-container">
         <el-row type="flex" align="top" v-if="isTabDisabled === true">
             <el-col :span="24">
-                <el-alert :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')" description="Tab is currently disabled. Please try to select another models to get overview." type="warning" style="margin-top: 20px" show-icon :closable="false"></el-alert>
+                <el-alert
+                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
+                    description="Tab is currently disabled. Please try to select another models to get overview."
+                    type="warning"
+                    style="margin-top: 20px"
+                    show-icon
+                    :closable="false"
+                ></el-alert>
             </el-col>
         </el-row>
         <el-row v-else :gutter="16" class="editing-split-row">
@@ -80,7 +87,7 @@
                         </el-col>
                     </el-row>
                     <div class="pandora-action-buttons">
-                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                        <el-tooltip v-if="saveObjectHash" placement="top">
                             <div slot="content">
                                 {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
                             </div>
@@ -89,150 +96,212 @@
                                 <i class="el-icon-download el-icon-right"></i>
                             </el-button>
                         </el-tooltip>
-                        <el-button type="primary" size="small" round @click="redrawImage">
+                        <el-button type="primary" size="small" round :loading="loadingPlot" @click="redrawImage">
                             {{ $t("views.apps.supervised_learning.exploration.components.tabs.correlationTab.buttons.plot_image") }}
                         </el-button>
                     </div>
                 </el-form>
             </el-col>
-            <el-col :xs="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container" style="text-align: center">
-                <el-row :gutter="12" class="roc-eval-row">
-                    <el-col :xs="24" :lg="12" v-if="plot_data['training'] && typeof plot_data['training'] === 'object' && Object.keys(plot_data['training']).length > 0">
-                        <el-row class="roc-section-title">Training Evaluation: ROC Curve Analysis</el-row>
-                        
-                        <el-tabs v-model="activeTabTraining">
-                            <el-tab-pane v-for="(plotItem, respItemIndex) in plot_data['training']['auc_roc_png']" :key="respItemIndex" :label="respItemIndex" :name="respItemIndex">
-                                <el-tabs v-model="trainingTabsInner" :tab-position="responsiveTabPosition('right', 1200)">
-                                    <el-tab-pane :disabled="!plot_data['training']['auc_roc_png'] || plot_data['training']['auc_roc_png'][respItemIndex] === false" name="single">
-                                        <span slot="label" class="tab-label-inline"><i class="el-icon-date"></i> One-vs-All</span>
-                                        <div v-if="plot_data['training']['auc_roc_png'] && plot_data['training']['auc_roc_png'][respItemIndex]" class="plot-action-bar">
-                                            <el-button type="success" size="mini" icon="el-icon-download" round @click="downloadPlotImage('training', 'auc_roc', respItemIndex)">Download</el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <image-zoom 
-                                                v-if="plot_data['training']['auc_roc_png'] && plot_data['training']['auc_roc_png'][respItemIndex]" 
-                                                img-class="animated fadeIn analysis_images_roc" 
-                                                :regular="'data:image/png;base64,' + plot_data['training']['auc_roc_png'][respItemIndex]" 
-                                                :click-zoom="true"                
-                                                :zoom-amount="2"                 
-                                                click-message="Click to zoom"    
-                                                :lazyload="true"                  
-                                            />
-                                        </div>
-                                    </el-tab-pane>
-                                    <el-tab-pane :disabled="selectedOutcomeOptions.length === 3 || !plot_data['training']['auc_roc_multiclass_png'] || plot_data['training']['auc_roc_multiclass_png'][respItemIndex] === false" name="multi">
-                                        <span slot="label" class="tab-label-inline"><i class="el-icon-date"></i> One-vs-One</span>
-                                        <div v-if="plot_data['training']['auc_roc_multiclass_png'] && plot_data['training']['auc_roc_multiclass_png'][respItemIndex]" class="plot-action-bar">
-                                            <el-button type="success" size="mini" icon="el-icon-download" round @click="downloadPlotImage('training', 'auc_roc_multiclass', respItemIndex)">Download</el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <image-zoom 
-                                                v-if="plot_data['training']['auc_roc_multiclass_png'] && plot_data['training']['auc_roc_multiclass_png'][respItemIndex]" 
-                                                img-class="animated fadeIn analysis_images_roc" 
-                                                :regular="'data:image/png;base64,' + plot_data['training']['auc_roc_multiclass_png'][respItemIndex]" 
-                                                :click-zoom="true"                  
-                                                :zoom-amount="2"                   
-                                                click-message="Click to zoom"      
-                                                :lazyload="true"                    
-                                            />
-                                        </div>
-                                    </el-tab-pane>
-                                    <el-tab-pane :disabled="!plot_data['training']['comparison_png'] || plot_data['training']['comparison_png']['comparison'] === false" name="comparison">
-                                        <span slot="label" class="tab-label-inline"><i class="el-icon-date"></i> Comparison</span>
-                                        <div v-if="plot_data['training']['comparison_png'] && plot_data['training']['comparison_png']['comparison']" class="plot-action-bar">
-                                            <el-button type="success" size="mini" icon="el-icon-download" round @click="downloadPlotImage('training', 'comparison', 'comparison')">Download</el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <image-zoom 
-                                                v-if="plot_data['training']['comparison_png'] && plot_data['training']['comparison_png']['comparison']" 
-                                                img-class="animated fadeIn analysis_images_roc" 
-                                                :regular="'data:image/png;base64,' + plot_data['training']['comparison_png']['comparison']" 
-                                                :click-zoom="true"                  
-                                                :zoom-amount="2"                   
-                                                click-message="Click to zoom"      
-                                                :lazyload="true"                    
-                                            />
-                                        </div>
-                                    </el-tab-pane>
-                                </el-tabs>
-                            </el-tab-pane>
-                        </el-tabs>
-                    </el-col>
-                    <el-col v-else class="plot-placeholder" :xs="24" :lg="12">
-                        <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                    </el-col>
-                    <el-col :xs="24" :lg="12" v-if="plot_data['testing'] && typeof plot_data['testing'] === 'object' && Object.keys(plot_data['testing']).length > 0">
-                        <el-row class="roc-section-title">Testing Evaluation: ROC Curve Analysis</el-row>
-                        <el-tabs v-model="activeTabTesting">
-                            <el-tab-pane v-for="(plotItem, respItemIndex) in plot_data['testing']['auc_roc_png']" :key="respItemIndex" :label="respItemIndex" :name="respItemIndex">
-                                <el-tabs v-model="testingTabsInner" :tab-position="responsiveTabPosition('right', 1200)">
-                                    <el-tab-pane :disabled="!plot_data['testing']['auc_roc_png'] || plot_data['testing']['auc_roc_png'][respItemIndex] === false" name="single">
-                                        <span slot="label" class="tab-label-inline"><i class="el-icon-date"></i> One-vs-All</span>
-                                        <div v-if="plot_data['testing']['auc_roc_png'] && plot_data['testing']['auc_roc_png'][respItemIndex]" class="plot-action-bar">
-                                            <el-button type="success" size="mini" icon="el-icon-download" round @click="downloadPlotImage('testing', 'auc_roc', respItemIndex)">Download</el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <image-zoom 
-                                                v-if="plot_data['testing']['auc_roc_png'] && plot_data['testing']['auc_roc_png'][respItemIndex]" 
-                                                img-class="animated fadeIn analysis_images_roc" 
-                                                :regular="'data:image/png;base64,' + plot_data['testing']['auc_roc_png'][respItemIndex]" 
-                                                :click-zoom="true"                     
-                                                :zoom-amount="2"                      
-                                                click-message="Click to zoom"         
-                                                :lazyload="true"                       
-                                            />
-                                        </div>
-                                    </el-tab-pane>
-                                    <el-tab-pane :disabled="!plot_data['testing']['auc_roc_multiclass_png'] || plot_data['testing']['auc_roc_multiclass_png'][respItemIndex] === false" name="multi">
-                                        <span slot="label" class="tab-label-inline"><i class="el-icon-date"></i> One-vs-One</span>
-                                        <div v-if="plot_data['testing']['auc_roc_multiclass_png'] && plot_data['testing']['auc_roc_multiclass_png'][respItemIndex]" class="plot-action-bar">
-                                            <el-button type="success" size="mini" icon="el-icon-download" round @click="downloadPlotImage('testing', 'auc_roc_multiclass', respItemIndex)">Download</el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <image-zoom
-                                                v-if="plot_data['testing']['auc_roc_multiclass_png'] && plot_data['testing']['auc_roc_multiclass_png'][respItemIndex]"
-                                                img-class="animated fadeIn analysis_images_roc"
-                                                :regular="'data:image/png;base64,' + plot_data['testing']['auc_roc_multiclass_png'][respItemIndex]"
-                                                :click-zoom="true"                
-                                                :zoom-amount="1.5"               
-                                                hover-message="Hover to zoom"     
-                                                click-message="Click to zoom"     
-                                                :lazyload="true"                   
-                                            />
-                                        </div>
-                                    </el-tab-pane>
-                                    <el-tab-pane :disabled="!plot_data['testing']['comparison_png'] || plot_data['testing']['comparison_png']['comparison'] === false" name="comparison">
-                                        <span slot="label" class="tab-label-inline"><i class="el-icon-date"></i> Comparison</span>
-                                        <div v-if="plot_data['testing']['comparison_png'] && plot_data['testing']['comparison_png']['comparison']" class="plot-action-bar">
-                                            <el-button type="success" size="mini" icon="el-icon-download" round @click="downloadPlotImage('testing', 'comparison', 'comparison')">Download</el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <image-zoom
-                                                v-if="plot_data['testing']['comparison_png'] && plot_data['testing']['comparison_png']['comparison']"
-                                                img-class="animated fadeIn analysis_images_roc"
-                                                :regular="'data:image/png;base64,' + plot_data['testing']['comparison_png']['comparison']"
-                                                :zoom-amount="1.5"           
-                                                :click-zoom="true"             
-                                                hover-message="Hover to zoom" 
-                                                click-message="Click to zoom" 
-                                                :lazyload="true"               
-                                            />
-                                        </div>
+
+            <el-col :xs="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
+                <div class="roc-toolbar">
+                    <div class="roc-view-switcher">
+                        <span class="toolbar-label">{{ $te("views.apps.supervised_learning.exploration.roc.view_mode") ? $t("views.apps.supervised_learning.exploration.roc.view_mode") : "Evaluation view" }}:</span>
+                        <el-radio-group v-model="evalViewMode" size="mini">
+                            <el-radio-button label="training">Training</el-radio-button>
+                            <el-radio-button label="testing">Testing</el-radio-button>
+                            <el-radio-button label="side-by-side">Side-by-Side</el-radio-button>
+                        </el-radio-group>
+                    </div>
+                    <div class="roc-toolbar-actions">
+                        <el-button size="mini" plain round icon="el-icon-question" @click="showHelpDialog = true">Help</el-button>
+                        <el-tooltip
+                            :disabled="hasAnyRenderedPlot && !loadingPlot"
+                            content="Generate ROC plots first to request an AI description for the active model."
+                            placement="top"
+                        >
+                            <span>
+                                <el-button
+                                    size="mini"
+                                    type="primary"
+                                    plain
+                                    round
+                                    icon="el-icon-document"
+                                    :disabled="!hasAnyRenderedPlot || loadingPlot"
+                                    @click="openDescribeDialog"
+                                >
+                                    Describe
+                                </el-button>
+                            </span>
+                        </el-tooltip>
+                    </div>
+                </div>
+
+                <!-- Initial / Empty / Loading full-width PlotViewer when no plots are loaded yet -->
+                <div v-if="!hasAnyRenderedPlot">
+                    <plot-viewer
+                        src=""
+                        title="ROC Curve Analysis"
+                        :loading="loadingPlot"
+                        loading-text="Rendering ROC evaluation curves..."
+                        :error-message="plotErrorMessage"
+                        empty-title="No ROC curves generated yet"
+                        empty-description="Select one or more models and click Plot image to render Training & Testing ROC curves."
+                        :show-empty-action="true"
+                        empty-action-text="Plot image"
+                        @cancel="cancelPlotRequest"
+                        @generate="redrawImage"
+                    ></plot-viewer>
+                </div>
+
+                <el-row v-else :gutter="16" class="roc-eval-row">
+                    <!-- Training Panel -->
+                    <el-col
+                        v-if="showTrainingPanel"
+                        :xs="24"
+                        :lg="evalViewMode === 'side-by-side' ? 12 : 24"
+                    >
+                        <div class="roc-panel-card">
+                            <div class="roc-section-title">Training Evaluation: ROC Curve Analysis</div>
+                            <template v-if="trainingModelKeys.length > 0">
+                                <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
+                                    <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'tr_' + modelKey" :label="modelKey" :name="modelKey">
+                                        <el-tabs v-model="trainingTabsInner" tab-position="top" class="roc-inner-tabs">
+                                            <el-tab-pane :disabled="!getPlotUrl('training', 'auc_roc', modelKey)" name="single">
+                                                <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
+                                                <plot-viewer
+                                                    :src="getPlotUrl('training', 'auc_roc', modelKey)"
+                                                    :title="'Training · ' + modelKey + ' (One-vs-All)'"
+                                                    :filename="'roc_training_auc_roc_' + modelKey"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Updating ROC curves..."
+                                                    :show-svg-download="hasSvgAsset('training', 'auc_roc', modelKey)"
+                                                    compact
+                                                    @cancel="cancelPlotRequest"
+                                                    @download-svg="downloadPlotImage('training', 'auc_roc', modelKey)"
+                                                ></plot-viewer>
+                                            </el-tab-pane>
+                                            <el-tab-pane :disabled="isOneVsOneDisabled('training', modelKey)" name="multi">
+                                                <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
+                                                <plot-viewer
+                                                    :src="getPlotUrl('training', 'auc_roc_multiclass', modelKey)"
+                                                    :title="'Training · ' + modelKey + ' (One-vs-One)'"
+                                                    :filename="'roc_training_auc_roc_multiclass_' + modelKey"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Updating ROC curves..."
+                                                    :show-svg-download="hasSvgAsset('training', 'auc_roc_multiclass', modelKey)"
+                                                    empty-title="One-vs-One unavailable"
+                                                    empty-description="Available for multiclass outcomes with 3 or more classes."
+                                                    compact
+                                                    @cancel="cancelPlotRequest"
+                                                    @download-svg="downloadPlotImage('training', 'auc_roc_multiclass', modelKey)"
+                                                ></plot-viewer>
+                                            </el-tab-pane>
+                                            <el-tab-pane :disabled="!getPlotUrl('training', 'comparison', 'comparison')" name="comparison">
+                                                <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
+                                                <plot-viewer
+                                                    :src="getPlotUrl('training', 'comparison', 'comparison')"
+                                                    title="Training · Model Comparison"
+                                                    filename="roc_training_comparison"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Updating ROC curves..."
+                                                    :show-svg-download="hasSvgAsset('training', 'comparison', 'comparison')"
+                                                    compact
+                                                    @cancel="cancelPlotRequest"
+                                                    @download-svg="downloadPlotImage('training', 'comparison', 'comparison')"
+                                                ></plot-viewer>
+                                            </el-tab-pane>
+                                        </el-tabs>
                                     </el-tab-pane>
                                 </el-tabs>
-                            </el-tab-pane>
-                        </el-tabs>
+                            </template>
+                            <plot-viewer
+                                v-else
+                                src=""
+                                :loading="loadingPlot"
+                                loading-text="Rendering training ROC..."
+                                empty-title="No training ROC plot available"
+                                empty-description="Training ROC curve could not be generated for the current selection."
+                                compact
+                                @cancel="cancelPlotRequest"
+                            ></plot-viewer>
+                        </div>
                     </el-col>
-                    <el-col v-else class="plot-placeholder" :xs="24" :lg="12">
-                        <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
+
+                    <!-- Testing Panel -->
+                    <el-col
+                        v-if="showTestingPanel"
+                        :xs="24"
+                        :lg="evalViewMode === 'side-by-side' ? 12 : 24"
+                    >
+                        <div class="roc-panel-card">
+                            <div class="roc-section-title">Testing Evaluation: ROC Curve Analysis</div>
+                            <template v-if="testingModelKeys.length > 0">
+                                <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
+                                    <el-tab-pane v-for="modelKey in testingModelKeys" :key="'te_' + modelKey" :label="modelKey" :name="modelKey">
+                                        <el-tabs v-model="testingTabsInner" tab-position="top" class="roc-inner-tabs">
+                                            <el-tab-pane :disabled="!getPlotUrl('testing', 'auc_roc', modelKey)" name="single">
+                                                <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
+                                                <plot-viewer
+                                                    :src="getPlotUrl('testing', 'auc_roc', modelKey)"
+                                                    :title="'Testing · ' + modelKey + ' (One-vs-All)'"
+                                                    :filename="'roc_testing_auc_roc_' + modelKey"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Updating ROC curves..."
+                                                    :show-svg-download="hasSvgAsset('testing', 'auc_roc', modelKey)"
+                                                    compact
+                                                    @cancel="cancelPlotRequest"
+                                                    @download-svg="downloadPlotImage('testing', 'auc_roc', modelKey)"
+                                                ></plot-viewer>
+                                            </el-tab-pane>
+                                            <el-tab-pane :disabled="isOneVsOneDisabled('testing', modelKey)" name="multi">
+                                                <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
+                                                <plot-viewer
+                                                    :src="getPlotUrl('testing', 'auc_roc_multiclass', modelKey)"
+                                                    :title="'Testing · ' + modelKey + ' (One-vs-One)'"
+                                                    :filename="'roc_testing_auc_roc_multiclass_' + modelKey"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Updating ROC curves..."
+                                                    :show-svg-download="hasSvgAsset('testing', 'auc_roc_multiclass', modelKey)"
+                                                    empty-title="One-vs-One unavailable"
+                                                    empty-description="Available for multiclass outcomes with 3 or more classes."
+                                                    compact
+                                                    @cancel="cancelPlotRequest"
+                                                    @download-svg="downloadPlotImage('testing', 'auc_roc_multiclass', modelKey)"
+                                                ></plot-viewer>
+                                            </el-tab-pane>
+                                            <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison')" name="comparison">
+                                                <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
+                                                <plot-viewer
+                                                    :src="getPlotUrl('testing', 'comparison', 'comparison')"
+                                                    title="Testing · Model Comparison"
+                                                    filename="roc_testing_comparison"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Updating ROC curves..."
+                                                    :show-svg-download="hasSvgAsset('testing', 'comparison', 'comparison')"
+                                                    compact
+                                                    @cancel="cancelPlotRequest"
+                                                    @download-svg="downloadPlotImage('testing', 'comparison', 'comparison')"
+                                                ></plot-viewer>
+                                            </el-tab-pane>
+                                        </el-tabs>
+                                    </el-tab-pane>
+                                </el-tabs>
+                            </template>
+                            <plot-viewer
+                                v-else
+                                src=""
+                                :loading="loadingPlot"
+                                loading-text="Rendering testing ROC..."
+                                empty-title="No testing ROC plot available"
+                                empty-description="Testing ROC curve could not be generated for the current selection."
+                                compact
+                                @cancel="cancelPlotRequest"
+                            ></plot-viewer>
+                        </div>
                     </el-col>
                 </el-row>
-                
-                <div class="roc-footer-actions">
-                    <el-button type="primary" @click="showHelpDialog = true">Help</el-button>
-                    <el-button type="primary" @click="openDescribeDialog">Describe</el-button>
-                </div>
-                
+
                 <el-dialog title="ROC Curve Analysis" :visible.sync="showHelpDialog" width="600px">
                     <div class="help-dialog-content">
                         <p>
@@ -255,19 +324,33 @@
                         <el-button @click="showHelpDialog = false">Close</el-button>
                     </span>
                 </el-dialog>
-                
-                <el-dialog :visible.sync="showDescribeDialog" fullscreen modal-append-to-body lock-scroll custom-class="full-dialog roc-full-dialog">
-                    <template #title>
+
+                <el-dialog
+                    :visible.sync="showDescribeDialog"
+                    fullscreen
+                    modal-append-to-body
+                    lock-scroll
+                    custom-class="full-dialog roc-full-dialog"
+                    @close="cancelDescribeRequest"
+                >
+                    <template slot="title">
                         <span>Detailed Description (LLM Generated / Can hallucinate)</span>
                     </template>
-                    <div v-if="describeResult">
-                        <div class="description-content" v-html="renderedDescribeResult"></div>
-                    </div>
-                    <div v-else class="loading-message">
-                        <p>Loading description...</p>
+                    <div
+                        class="describe-dialog-body"
+                        v-loading="describeLoading"
+                        element-loading-text="Generating AI description for the active model..."
+                    >
+                        <div v-if="describeResult" class="description-content" v-html="renderedDescribeResult"></div>
+                        <div v-else-if="describeError" class="loading-message">
+                            <el-alert :title="describeError" type="error" show-icon :closable="false"></el-alert>
+                        </div>
+                        <div v-else class="loading-message">
+                            <p>Analyzing active model ROC curves...</p>
+                        </div>
                     </div>
                     <span slot="footer" class="dialog-footer">
-                        <el-button @click="copyToClipboard($event)">Copy</el-button>
+                        <el-button :disabled="!describeResult" @click="copyToClipboard($event)">Copy</el-button>
                         <el-button @click="showDescribeDialog = false">Close</el-button>
                     </span>
                 </el-dialog>
@@ -276,27 +359,46 @@
     </div>
 </template>
 <script>
-import { fetchGraphModelSummaryTwoClass, fetchGraphModelSummaryMultiClass } from "@/api/plots";
+import axios from "axios";
+import { fetchGraphModelSummaryMultiClass } from "@/api/plots";
 import { openaiApi } from "@/api/backend";
 
-import { md5String } from "@/utils";
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
-
-import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
+import { debounce } from "@/utils/helpers";
+import PlotViewer from "@/components/PlotViewer";
+import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload, stripBase64Prefix } from "@/utils/plotMedia";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
 
-import MarkdownIt from 'markdown-it';
-import markdownItAnchor from 'markdown-it-anchor';
+import MarkdownIt from "markdown-it";
+import markdownItAnchor from "markdown-it-anchor";
 
+// Module-scope Markdown parser with html: false to prevent XSS injection from LLM output
+var MD_PARSER = new MarkdownIt({
+    html: false,
+    linkify: true,
+    typographer: true,
+}).use(markdownItAnchor, {
+    permalink: markdownItAnchor.permalink.headerLink(),
+});
 
-import imageZoom from 'vue-image-zoomer';
+var EMPTY_PLOT_URLS = Object.freeze({
+    training: {},
+    testing: {},
+});
+
+function buildAssetKey(section, kind, modelKey) {
+    return section + "|" + kind + "|" + modelKey;
+}
 
 export default {
     name: "rocAnalysisTab",
     mixins: [responsiveMixin],
+    components: {
+        PlotViewer,
+    },
     props: {
         columnName: {
             type: String,
@@ -306,40 +408,35 @@ export default {
             type: Boolean,
             default: true,
         },
+        isActive: {
+            type: Boolean,
+            default: true,
+        },
         jobDetailsData: {
             type: Object,
-            default: function() {
+            default: function () {
                 return {};
             },
-        }
-    },
-    components: {
-        imageZoom
+        },
     },
     data() {
         return {
-            mdParser: new MarkdownIt({
-                html: true,
-                linkify: true,
-                typographer: true,
-            }).use(markdownItAnchor, {
-                permalink: markdownItAnchor.permalink.headerLink(),
-            }),
-
             loadingPlot: false,
+            plotErrorMessage: "",
+            evalViewMode: "side-by-side",
 
-            activeTabTraining: null,
-            activeTabTesting: null,
+            activeTabTraining: "",
+            activeTabTesting: "",
 
             testingTabsInner: "single",
             trainingTabsInner: "single",
 
-            plot_data: {
-                training: {},
-                testing: {},
+            plotUrls: EMPTY_PLOT_URLS,
+            svgAvailability: Object.freeze({}),
+            trainingModelKeys: [],
+            testingModelKeys: [],
+            saveObjectHash: "",
 
-                saveObjectHash: false,
-            },
             selectedOptions: {
                 theme: plotThemes,
                 colorPalette: plotColorPalettes,
@@ -348,20 +445,31 @@ export default {
                 theme: "theme_bw",
                 colorPalette: "Set1",
                 aspect_ratio: 1,
-                plot_size: 12,
-                fontSize: 12,
+                plot_size: 8,
+                fontSize: 15,
                 pointSize: 0.5,
                 labelSize: 3.88,
                 selectedOutcomeOptionsIDs: [],
             },
             showHelpDialog: false,
             showDescribeDialog: false,
-            describeResult: null, // Initialize describeResult here
+            describeLoading: false,
+            describeError: "",
+            describeResult: null,
         };
     },
     computed: {
+        showTrainingPanel() {
+            return this.evalViewMode === "training" || this.evalViewMode === "side-by-side";
+        },
+        showTestingPanel() {
+            return this.evalViewMode === "testing" || this.evalViewMode === "side-by-side";
+        },
+        hasAnyRenderedPlot() {
+            return this.trainingModelKeys.length > 0 || this.testingModelKeys.length > 0;
+        },
         renderedDescribeResult() {
-            return this.describeResult ? this.mdParser.render(this.describeResult) : "";
+            return this.describeResult ? MD_PARSER.render(String(this.describeResult)) : "";
         },
         selectedFeatureSetId: {
             get() {
@@ -395,59 +503,139 @@ export default {
                 this.$store.dispatch("setSimonExplorationSelectedOutcomeOptionsIDs", value);
             },
         },
-        /** Array of all available analysis packages */
-        avaliablePackages: {
-            get() {
-                return this.$store.getters.pandoraAvaliablePackages;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonAvaliablePackages", value);
-            },
-        },
         displayVariableImportance: {
             get() {
                 return this.$store.getters.pandoraExplorationDisplayVariableImportance;
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationDisplayVariableImportance", value);
+            },
+        },
+    },
+    created() {
+        this._blobRegistry = createBlobRegistry();
+        this._svgStore = Object.create(null);
+        this._pngStore = Object.create(null);
+        this._cancelSource = null;
+        this._describeCancelSource = null;
+        this._reqSeq = 0;
+        this._isViewActive = Boolean(this.isActive);
+        this._isDirty = false;
+        this.evalViewMode = this.isNarrowDesktop ? "testing" : "side-by-side";
+
+        this._debouncedFetch = debounce(() => {
+            if (!this._isViewActive || this.isTabDisabled || this.selectedModelsIDs.length === 0) {
+                this._isDirty = true;
+                return;
             }
-        },
-        selectedPreProcess: {
-            get() {
-                return this.$store.getters.pandoraAnalysisSelectedPreProcess;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonAnalysisSelectedPreProcess", value);
-            },
-        },
-        selectedPartitionSplit: {
-            get() {
-                return this.$store.getters.pandoraAnalysisSelectedPartitionSplit;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonAnalysisSelectedPartitionSplit", value);
-            },
-        },
-        /** Current Selected Outcome */
-        selectedOutcome: {
-            get() {
-                return this.$store.getters.pandoraAnalysisSelectedOutcome;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonAnalysisSelectedOutcome", value);
-            },
-        }
+            this._isDirty = false;
+            this.handleFetchSummaryPlots();
+        }, 250);
     },
     mounted() {
-        console.log("mounted: rocAnalysisTab");
-        if (this.isTabDisabled === false) {
-            if (this.settingsForm.selectedOutcomeOptionsIDs.length === 0 && this.selectedOutcomeOptionsIDs.length > 0) {
-                this.settingsForm.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs;
+        this._isViewActive = Boolean(this.isActive);
+        if (this.settingsForm.selectedOutcomeOptionsIDs.length === 0 && this.selectedOutcomeOptionsIDs.length > 0) {
+            this.settingsForm.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs.slice();
+        }
+        if (this.isTabDisabled === false && this.selectedModelsIDs.length > 0) {
+            if (this._isViewActive) {
+                this.handleFetchSummaryPlots();
+            } else {
+                this._isDirty = true;
             }
+        }
+    },
+    activated() {
+        this._isViewActive = true;
+        if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
+            this._isDirty = false;
             this.handleFetchSummaryPlots();
         }
     },
+    deactivated() {
+        this._isViewActive = false;
+    },
+    beforeDestroy() {
+        if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
+            this._debouncedFetch.clear();
+        }
+        this._reqSeq += 1;
+        if (this._cancelSource) {
+            this._cancelSource.cancel("Component destroyed");
+            this._cancelSource = null;
+        }
+        this.cancelDescribeRequest();
+        if (this._blobRegistry) {
+            this._blobRegistry.revokeAll();
+            this._blobRegistry = null;
+        }
+        this._svgStore = null;
+        this._pngStore = null;
+    },
     methods: {
+        getPlotUrl(section, kind, modelKey) {
+            var secObj = this.plotUrls && this.plotUrls[section];
+            var kindObj = secObj && secObj[kind];
+            return kindObj && kindObj[modelKey] ? kindObj[modelKey] : "";
+        },
+        hasSvgAsset(section, kind, modelKey) {
+            return Boolean(this.svgAvailability && this.svgAvailability[buildAssetKey(section, kind, modelKey)]);
+        },
+        /** Aligned One-vs-One disable rule across both Training and Testing panels */
+        isOneVsOneDisabled(section, modelKey) {
+            // selectedOutcomeOptions includes "Overall" + class entries -> length <= 3 means binary outcome
+            return this.selectedOutcomeOptions.length <= 3 || !this.getPlotUrl(section, "auc_roc_multiclass", modelKey);
+        },
+        clearPlotAssets() {
+            if (this._blobRegistry) {
+                this._blobRegistry.revokeAll();
+            }
+            this._svgStore = Object.create(null);
+            this._pngStore = Object.create(null);
+            this.plotUrls = EMPTY_PLOT_URLS;
+            this.svgAvailability = Object.freeze({});
+            this.trainingModelKeys = [];
+            this.testingModelKeys = [];
+            this.saveObjectHash = "";
+        },
+        cancelPlotRequest() {
+            this._reqSeq += 1;
+            if (this._cancelSource) {
+                this._cancelSource.cancel("Cancelled by user");
+                this._cancelSource = null;
+            }
+            this.loadingPlot = false;
+            this.$message({
+                type: "info",
+                message: "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
+                duration: 5000,
+            });
+        },
+        cancelDescribeRequest() {
+            if (this._describeCancelSource) {
+                this._describeCancelSource.cancel("Describe dialog closed");
+                this._describeCancelSource = null;
+            }
+            this.describeLoading = false;
+        },
+        scheduleDirtyOrRefresh() {
+            if (this.isTabDisabled || this.selectedModelsIDs.length === 0) {
+                this._isDirty = false;
+                this.clearPlotAssets();
+                return;
+            }
+            if (!this._isViewActive) {
+                this._isDirty = true;
+                this._reqSeq += 1;
+                if (this._cancelSource) {
+                    this._cancelSource.cancel("Tab inactive");
+                    this._cancelSource = null;
+                }
+                this.loadingPlot = false;
+                return;
+            }
+            this._debouncedFetch();
+        },
         copyToClipboard(event) {
             const textToCopy = this.describeResult || "";
             if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
@@ -468,118 +656,153 @@ export default {
             }
         },
         openDescribeDialog() {
-            // Reset the describe result and show the dialog
+            if (!this.hasAnyRenderedPlot || this.loadingPlot) {
+                return;
+            }
             this.describeResult = null;
-            // Fetch description from OpenAI API
+            this.describeError = "";
+            this.showDescribeDialog = true;
             this.describeOpenAI();
         },
-        describeOpenAI() {
-            const images = [];
-
-            // Function to recursively search for base64-encoded image strings in `plot_data`
-            const findBase64Images = (obj) => {
-                for (const key in obj) {
-                    if (obj[key] && typeof obj[key] === "object") {
-                        // Recursively search if the key contains an object
-                        findBase64Images(obj[key]);
-                    } else if (typeof obj[key] === "string" && obj[key].startsWith("iVBOR")) {
-                        // Check if the value looks like a base64 string (e.g., starts with iVBOR for PNGs)
-                        images.push(obj[key]);
+        /** Collect ONLY the currently active model's PNG images from off-reactive _pngStore */
+        collectActiveModelImages() {
+            var images = [];
+            var seen = Object.create(null);
+            var addIfPresent = (section, kind, modelKey) => {
+                if (!modelKey || !this._pngStore) {
+                    return;
+                }
+                var k = buildAssetKey(section, kind, modelKey);
+                var raw = this._pngStore[k];
+                if (typeof raw === "string" && raw.length > 0 && !seen[k]) {
+                    var clean = stripBase64Prefix(raw);
+                    if (clean) {
+                        seen[k] = true;
+                        images.push(clean);
                     }
                 }
             };
 
-            // Search for images in both training and testing sections of plot_data
-            ["training", "testing"].forEach(section => {
-                if (this.plot_data[section]) {
-                    findBase64Images(this.plot_data[section]);
-                }
-            });
+            var trKey = this.activeTabTraining;
+            var teKey = this.activeTabTesting;
 
+            if (trKey) {
+                var trKind = this.trainingTabsInner === "multi" ? "auc_roc_multiclass" : this.trainingTabsInner === "comparison" ? "comparison" : "auc_roc";
+                addIfPresent("training", trKind, trKind === "comparison" ? "comparison" : trKey);
+                if (trKind !== "auc_roc") {
+                    addIfPresent("training", "auc_roc", trKey);
+                }
+            }
+            if (teKey) {
+                var teKind = this.testingTabsInner === "multi" ? "auc_roc_multiclass" : this.testingTabsInner === "comparison" ? "comparison" : "auc_roc";
+                addIfPresent("testing", teKind, teKind === "comparison" ? "comparison" : teKey);
+                if (teKind !== "auc_roc") {
+                    addIfPresent("testing", "auc_roc", teKey);
+                }
+            }
+            return images;
+        },
+        describeOpenAI() {
+            this.cancelDescribeRequest();
+            var images = this.collectActiveModelImages();
             if (images.length === 0) {
-                console.warn("No base64 images found in plot_data.");
+                this.describeError = "No active ROC plot images are available to describe.";
+                return;
             }
 
-            // Filter the models from jobDetailsData based on selectedModelsIDs
-            let selectedModels = this.jobDetailsData.modelsList.filter((item) =>
-                this.selectedModelsIDs.includes(item.modelID)
-            );
+            var modelsList = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
+            var activeModelName = this.activeTabTesting || this.activeTabTraining || "";
+            var selectedModels = modelsList.filter((item) => this.selectedModelsIDs.indexOf(item.modelID) !== -1);
+            var activeOnly = selectedModels.filter(function (item) {
+                return item && item.modelName === activeModelName;
+            });
+            var targetModels = activeOnly.length > 0 ? activeOnly : selectedModels;
 
-            let selectedModelsText = "";
+            var selOpts =
+                this.jobDetailsData && this.jobDetailsData.queueDetails && this.jobDetailsData.queueDetails.selectedOptions
+                    ? this.jobDetailsData.queueDetails.selectedOptions
+                    : {};
 
-            // Add Model Building Details
-            selectedModelsText += `Model Building Details:\n`;
-            // Join preprocessing steps if it's an array, otherwise display directly
-            const preProcess = Array.isArray(this.jobDetailsData.queueDetails.selectedOptions.preProcess) ?
-                this.jobDetailsData.queueDetails.selectedOptions.preProcess.join(", ") :
-                this.jobDetailsData.queueDetails.selectedOptions.preProcess;
-            selectedModelsText += `- Preprocessing: ${preProcess}\n`;
+            var selectedModelsText = "Model Building Details:\n";
+            var preProcess = Array.isArray(selOpts.preProcess) ? selOpts.preProcess.join(", ") : selOpts.preProcess || "N/A";
+            selectedModelsText += "- Preprocessing: " + preProcess + "\n";
 
-            // Display partition split
-            const partitionSplit = this.jobDetailsData.queueDetails.selectedOptions.partitionSplit || 'N/A';
-            selectedModelsText += `- Partition Split (Training/Testing): ${partitionSplit}%\n`;
-            // Display outcome column, handling if `outcome` is an array of objects
-            const outcome = Array.isArray(this.jobDetailsData.queueDetails.selectedOptions.outcome) ?
-                this.jobDetailsData.queueDetails.selectedOptions.outcome.map(item => item.original).join(", ") :
-                this.jobDetailsData.queueDetails.selectedOptions.outcome || 'N/A';
-            selectedModelsText += `- Outcome Column: ${outcome}\n`;
-            // Separator
+            var partitionSplit = selOpts.partitionSplit || "N/A";
+            selectedModelsText += "- Partition Split (Training/Testing): " + partitionSplit + "%\n";
+
+            var outcome = Array.isArray(selOpts.outcome)
+                ? selOpts.outcome
+                      .map(function (item) {
+                          return item.original;
+                      })
+                      .join(", ")
+                : selOpts.outcome || "N/A";
+            selectedModelsText += "- Outcome Column: " + outcome + "\n";
+            if (activeModelName) {
+                selectedModelsText += "- Active ROC Model Tab: " + activeModelName + "\n";
+            }
             selectedModelsText += "\n---\n";
 
+            var varImpList = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
+            targetModels.forEach(function (model) {
+                selectedModelsText += "Model ID: " + model.modelName + "\n";
+                selectedModelsText += "Processing Time: " + (model.processing_time || "N/A") + " ms\n";
+                selectedModelsText += "Training Time: " + (model.training_time || "N/A") + " ms\n";
 
-            selectedModels.forEach(model => {
-                // Basic model information
-                selectedModelsText += `Model ID: ${model.modelName}\n`;
-                selectedModelsText += `Processing Time: ${model.processing_time || 'N/A'} ms\n`;
-                selectedModelsText += `Training Time: ${model.training_time || 'N/A'} ms\n`;
-
-                // Include citations if available in packageDetails
                 if (model.packageDetails && model.packageDetails.citations) {
-                    selectedModelsText += "Citations:\n";
-                    selectedModelsText += `- ${model.packageDetails.citations}\n`;
+                    selectedModelsText += "Citations:\n- " + model.packageDetails.citations + "\n";
                 }
 
-                // Include performance metrics if available
                 if (model.performance && Object.keys(model.performance).length > 0) {
                     selectedModelsText += "Performance Metrics:\n";
-                    for (let [metricKey, metricValue] of Object.entries(model.performance)) {
-                        selectedModelsText += `- ${metricKey}: ${metricValue}\n`;
-                    }
-                }
-                // Get top 10 variable importance, if available
-                const varImpList = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
-                const topVariables = varImpList
-                    .filter(variable => variable.model_id === model.modelID)
-                    .sort((a, b) => a.rank - b.rank)
-                    .slice(0, 10);
-
-                if (topVariables.length > 0) {
-                    selectedModelsText += `Top 10 Variable Importance for ${model.modelName}:\n`;
-                    topVariables.forEach(variable => {
-                        selectedModelsText += `- Feature: ${variable.original}, Rank: ${variable.rank}, Score: ${variable.score_perc}%\n`;
+                    Object.keys(model.performance).forEach(function (metricKey) {
+                        selectedModelsText += "- " + metricKey + ": " + model.performance[metricKey] + "\n";
                     });
                 }
 
-                // Separator for each model
+                var topVariables = varImpList
+                    .filter(function (variable) {
+                        return variable.model_id === model.modelID;
+                    })
+                    .slice()
+                    .sort(function (a, b) {
+                        return a.rank - b.rank;
+                    })
+                    .slice(0, 10);
+
+                if (topVariables.length > 0) {
+                    selectedModelsText += "Top 10 Variable Importance for " + model.modelName + ":\n";
+                    topVariables.forEach(function (variable) {
+                        selectedModelsText += "- Feature: " + variable.original + ", Rank: " + variable.rank + ", Score: " + variable.score_perc + "%\n";
+                    });
+                }
+
                 selectedModelsText += "\n---\n";
             });
 
+            var source = axios.CancelToken.source();
+            this._describeCancelSource = source;
+            this.describeLoading = true;
+            this.describeError = "";
 
-            this.loadingPlot = true;
-            openaiApi({ type: "AUCROC", value: selectedModelsText, images: images })
+            openaiApi({ type: "AUCROC", value: selectedModelsText, images: images }, { cancelToken: source.token })
                 .then((response) => {
-                    this.loadingPlot = false;
-                    this.describeResult = response.data.message;
-                    this.showDescribeDialog = true;
+                    this._describeCancelSource = null;
+                    this.describeLoading = false;
+                    this.describeResult = response && response.data ? response.data.message : "";
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    this._describeCancelSource = null;
+                    this.describeLoading = false;
+                    this.describeError = this.$t("globals.errors.request_general");
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
                         type: "error",
                     });
                     console.error(error);
-                    this.showDescribeDialog = false;
-                    this.loadingPlot = false;
                 });
         },
         redrawImage() {
@@ -588,86 +811,173 @@ export default {
             }
         },
         downloadRawData() {
-            const downloadLink = this.$store.getters.user_settings_server_address_plots + "/plots/general/download-saved-object?objectHash=" + this.plot_data.saveObjectHash;
+            if (!this.saveObjectHash) {
+                return;
+            }
+            const downloadLink =
+                this.$store.getters.user_settings_server_address_plots +
+                "/plots/general/download-saved-object?objectHash=" +
+                encodeURIComponent(this.saveObjectHash);
             window.open(downloadLink, "_blank");
         },
-        handleFetchSummaryPlots() {
-
-            this.loadingPlot = true;
-
-            let remotePlotCall;
-
-            if (this.selectedOutcomeOptions.length > 3) {
-                remotePlotCall = fetchGraphModelSummaryMultiClass;
-            } else {
-                remotePlotCall = fetchGraphModelSummaryMultiClass; //fetchGraphModelSummaryTwoClass;
+        parseSectionPlots(sectionName, sectionObj, svgAvailMap) {
+            var kindUrls = {
+                auc_roc: {},
+                auc_roc_multiclass: {},
+                comparison: {},
+            };
+            if (!sectionObj || typeof sectionObj !== "object") {
+                return { urls: kindUrls, modelKeys: [] };
             }
 
-            remotePlotCall({
+            var kindNames = ["auc_roc", "auc_roc_multiclass", "comparison"];
+            for (var k = 0; k < kindNames.length; k++) {
+                var baseKind = kindNames[k];
+                var svgGroup = sectionObj[baseKind];
+                var pngGroup = sectionObj[baseKind + "_png"];
+
+                if (svgGroup && typeof svgGroup === "object") {
+                    var svgKeys = Object.keys(svgGroup);
+                    for (var s = 0; s < svgKeys.length; s++) {
+                        var sk = svgKeys[s];
+                        var svgVal = svgGroup[sk];
+                        if (typeof svgVal === "string" && isValidPlotPayload(svgVal)) {
+                            var aKey = buildAssetKey(sectionName, baseKind, sk);
+                            this._svgStore[aKey] = svgVal;
+                            svgAvailMap[aKey] = true;
+                        }
+                    }
+                }
+
+                if (pngGroup && typeof pngGroup === "object") {
+                    var pngKeys = Object.keys(pngGroup);
+                    for (var p = 0; p < pngKeys.length; p++) {
+                        var pk = pngKeys[p];
+                        var pngVal = pngGroup[pk];
+                        if (typeof pngVal === "string" && isValidPlotPayload(pngVal)) {
+                            var pKey = buildAssetKey(sectionName, baseKind, pk);
+                            this._pngStore[pKey] = pngVal;
+                            kindUrls[baseKind][pk] = this._blobRegistry.fromBase64(pngVal, "image/png");
+                        }
+                    }
+                }
+
+                // Fallback to SVG Blob URL if PNG is absent but SVG is valid
+                if (svgGroup && typeof svgGroup === "object") {
+                    var fallbackKeys = Object.keys(svgGroup);
+                    for (var f = 0; f < fallbackKeys.length; f++) {
+                        var fk = fallbackKeys[f];
+                        if (!kindUrls[baseKind][fk] && this._svgStore[buildAssetKey(sectionName, baseKind, fk)]) {
+                            kindUrls[baseKind][fk] = this._blobRegistry.fromBase64(this._svgStore[buildAssetKey(sectionName, baseKind, fk)], "image/svg+xml");
+                        }
+                    }
+                }
+            }
+
+            var modelKeySet = Object.create(null);
+            var modelKeys = [];
+            var pushKeys = function (obj) {
+                if (!obj || typeof obj !== "object") {
+                    return;
+                }
+                var ks = Object.keys(obj);
+                for (var i = 0; i < ks.length; i++) {
+                    if (!modelKeySet[ks[i]]) {
+                        modelKeySet[ks[i]] = true;
+                        modelKeys.push(ks[i]);
+                    }
+                }
+            };
+            pushKeys(kindUrls.auc_roc);
+            pushKeys(kindUrls.auc_roc_multiclass);
+            if (modelKeys.length === 0 && kindUrls.comparison.comparison) {
+                modelKeys.push("comparison");
+            }
+
+            return { urls: kindUrls, modelKeys: modelKeys };
+        },
+        handleFetchSummaryPlots() {
+            if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
+                return;
+            }
+            if (this._cancelSource) {
+                this._cancelSource.cancel("Superseded ROC plot request");
+            }
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            var reqSeq = this._reqSeq + 1;
+            this._reqSeq = reqSeq;
+
+            this.loadingPlot = true;
+            this.plotErrorMessage = "";
+
+            fetchGraphModelSummaryMultiClass(
+                {
                     resampleID: this.selectedFeatureSetId,
                     modelsIDs: JSON.stringify(this.selectedModelsIDs),
                     settings: this.settingsForm,
-                })
+                },
+                { cancelToken: source.token }
+            )
                 .then((response) => {
-                    const respData = response.data.message;
-                    const details = response.data.details;
-
-                    let activeTab = null;
-
-                    if (respData && typeof respData === "object") {
-                        for (const [respIndex, respItem] of Object.entries(respData)) {
-                            if (!Object.prototype.hasOwnProperty.call(this.plot_data, respIndex)) {
-                                this.$set(this.plot_data, respIndex, {});
-                            }
-
-                            if (respItem !== null && typeof respItem === "object" && Object.keys(respItem).length !== 0) {
-                                let resetPlotData = false; // Flag to determine if plot_data needs to be reset
-
-                                for (const [respItemIndex, item] of Object.entries(respItem)) {
-                                    if (item === false) {
-                                        resetPlotData = true; // Set flag if any item is false
-                                        break; // No need to process further if we're going to reset this entry
-                                    }
-
-                                    if (typeof this.plot_data[respIndex] !== "object" || this.plot_data[respIndex] === null) {
-                                        this.$set(this.plot_data, respIndex, {});
-                                    }
-                                    if (typeof this.plot_data[respIndex][respItemIndex] !== "object" || this.plot_data[respIndex][respItemIndex] === null) {
-                                        this.$set(this.plot_data[respIndex], respItemIndex, {});
-                                    }
-
-                                    if (item !== null && typeof item === "object") {
-                                        for (const [index2, value] of Object.entries(item)) {
-                                            if (activeTab === null && respItemIndex === "auc_roc_png") {
-                                                activeTab = index2;
-                                            }
-                                            this.$set(this.plot_data[respIndex][respItemIndex], index2, value);
-                                        }
-                                    } else {
-                                        this.$set(this.plot_data[respIndex], respItemIndex, item);
-                                    }
-                                }
-
-                                if (resetPlotData) {
-                                    this.$set(this.plot_data, respIndex, false); // Reset the entire plot_data index if the flag is true
-                                }
-                            } else {
-                                const isEmpty =
-                                    respItem === null ||
-                                    respItem === undefined ||
-                                    respItem === false ||
-                                    (typeof respItem === "object" && Object.keys(respItem).length === 0);
-                                this.$set(this.plot_data, respIndex, isEmpty ? false : encodeURIComponent(respItem));
-                            }
-                        }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
                     }
+                    this._cancelSource = null;
+                    var respData = response && response.data ? response.data.message : null;
 
-                    this.activeTabTraining = activeTab;
-                    this.activeTabTesting = activeTab;
+                    // Clear stale model keys & revoke old Blob URLs before populating new response
+                    this.clearPlotAssets();
+
+                    var svgAvailMap = {};
+                    if (respData && typeof respData === "object") {
+                        var trParsed = this.parseSectionPlots("training", respData.training, svgAvailMap);
+                        var teParsed = this.parseSectionPlots("testing", respData.testing, svgAvailMap);
+
+                        this.plotUrls = Object.freeze({
+                            training: Object.freeze(trParsed.urls),
+                            testing: Object.freeze(teParsed.urls),
+                        });
+                        this.svgAvailability = Object.freeze(svgAvailMap);
+                        this.trainingModelKeys = trParsed.modelKeys;
+                        this.testingModelKeys = teParsed.modelKeys;
+                        this.saveObjectHash =
+                            typeof respData.saveObjectHash === "string" && respData.saveObjectHash.length > 0 ? respData.saveObjectHash : "";
+
+                        this.activeTabTraining =
+                            trParsed.modelKeys.indexOf(this.activeTabTraining) !== -1
+                                ? this.activeTabTraining
+                                : trParsed.modelKeys[0] || "";
+                        this.activeTabTesting =
+                            teParsed.modelKeys.indexOf(this.activeTabTesting) !== -1
+                                ? this.activeTabTesting
+                                : teParsed.modelKeys[0] || "";
+
+                        // Ensure active inner sub-tab isn't stuck on a disabled pane
+                        if (this.activeTabTraining && this.trainingTabsInner === "multi" && this.isOneVsOneDisabled("training", this.activeTabTraining)) {
+                            this.trainingTabsInner = "single";
+                        }
+                        if (this.activeTabTesting && this.testingTabsInner === "multi" && this.isOneVsOneDisabled("testing", this.activeTabTesting)) {
+                            this.testingTabsInner = "single";
+                        }
+                        if (trParsed.modelKeys.length === 0 && teParsed.modelKeys.length === 0) {
+                            this.plotErrorMessage = "No ROC plots could be generated for the selected models.";
+                        }
+                    } else {
+                        this.plotErrorMessage = "No ROC plot data returned by the server.";
+                    }
 
                     this.loadingPlot = false;
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    this.plotErrorMessage = this.$t("globals.errors.request_general");
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
                         type: "error",
@@ -676,114 +986,119 @@ export default {
                     this.loadingPlot = false;
                 });
         },
-        downloadPlotImage(imageType, itemIndex = null, modelIndex = null) {
-            // Check if imageType exists in plot_data
-            if (!this.plot_data[imageType]) {
-                console.error("Image type is undefined.");
+        downloadPlotImage(section, kind, modelKey) {
+            if (!this._svgStore) {
                 return;
             }
-
-            let svgString = "";
-            let downloadName = `${this.$options.name}_${imageType}`;
-
-            // Process download based on itemIndex and modelIndex
-            if (itemIndex !== null) {
-                const itemData = this.plot_data[imageType][itemIndex];
-                if (!itemData) {
-                    console.error("Item index data is undefined.");
-                    return;
-                }
-
-                if (modelIndex !== null && itemData[modelIndex]) {
-                    svgString = itemData[modelIndex];
-                    downloadName += `_${itemIndex}_${modelIndex}`;
-                } else {
-                    console.error("Model index data is undefined.");
-                    return;
-                }
-            } else {
-                svgString = this.plot_data[imageType];
-            }
-
-            // Check if svgString is empty
-            if (!svgString) {
-                console.error("SVG data is empty.");
+            var svgB64 = this._svgStore[buildAssetKey(section, kind, modelKey)];
+            if (!svgB64) {
                 return;
             }
-
-            downloadName += ".svg";
-
-            // Create and download the SVG file
-            this.createAndDownloadBlob(svgString, downloadName);
-        },
-
-        createAndDownloadBlob(svgData, fileName) {
-            const svgBlob = new Blob([atob(svgData)], { type: "image/svg+xml;charset=utf-8" });
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement("a");
-
-            downloadLink.href = svgUrl;
-            downloadLink.download = fileName;
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
+            var fileName = this.$options.name + "_" + section + "_" + kind + "_" + modelKey + ".svg";
+            var ok = downloadBase64Svg(svgB64, fileName);
+            if (!ok) {
+                this.$message.error("Unable to export SVG file.");
+            }
         },
     },
     watch: {
-        /**
-         * Watch for model selection change
-         * @param  {[type]} newVal [description]
-         * @param  {[type]} oldVal [description]
-         * @return {[type]}        [description]
-         */
-        selectedModelsIDs: function(newVal, oldVal) {
-            console.log("rocAnalysisTab getting new handleFetchSummaryPlots based on model change");
-            if (this.isTabDisabled === false) {
-                // Remove any previously selected variables
+        isActive(active) {
+            this._isViewActive = Boolean(active);
+            if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
+                this._isDirty = false;
                 this.handleFetchSummaryPlots();
             }
         },
-        /**
-         * Once tab is enabled lets load the data
-         * @param  boolean  newVal New item value
-         * @param  boolean  oldVal Old item value
-         * @return null
-         */
-        isTabDisabled: function(newVal, oldVal) {
+        /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
+        selectedModelsIDs() {
+            this.scheduleDirtyOrRefresh();
+        },
+        selectedFeatureSetId() {
+            this.scheduleDirtyOrRefresh();
+        },
+        /** Once tab is enabled lets load the data */
+        isTabDisabled(newVal) {
             if (newVal === false) {
-                this.handleFetchSummaryPlots();
+                this.scheduleDirtyOrRefresh();
             }
-        }
-    }
+        },
+    },
 };
-
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.roc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e6e8f0;
+    border-radius: 6px;
+
+    .roc-view-switcher {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .toolbar-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+    }
+
+    .roc-toolbar-actions {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+}
+
 .roc-eval-row {
     > .el-col {
         margin-bottom: 16px;
     }
 }
 
+.roc-panel-card {
+    background-color: #ffffff;
+    border: 1px solid #e6e8f0;
+    border-radius: 6px;
+    padding: 10px 12px 12px;
+    text-align: left;
+}
+
 .roc-section-title {
-    padding-top: 12px;
     padding-bottom: 6px;
-    font-weight: 500;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #2c2e3e;
+    border-bottom: 1px solid #eef0f6;
+    margin-bottom: 6px;
+}
+
+.roc-model-tabs {
+    /deep/ > .el-tabs__header {
+        margin-bottom: 8px;
+    }
+}
+
+.roc-inner-tabs {
+    /deep/ > .el-tabs__header {
+        margin-bottom: 10px;
+    }
 }
 
 .tab-label-inline {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-}
-
-.roc-footer-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-start;
-    margin-top: 10px;
+    font-size: 12.5px;
 }
 
 .help-dialog-content {
@@ -793,25 +1108,15 @@ export default {
     word-break: break-word;
 }
 
-/deep/ .analysis_images_roc {
-    width: 100%;
-    max-width: 100%;
-    height: auto;
-    display: block;
-}
-
-.plot-placeholder {
-    font-size: 248px;
-    text-align: center;
-    margin: 0 auto;
-    padding-top: 25px;
-    opacity: 0.1;
+.describe-dialog-body {
+    min-height: 260px;
 }
 
 .loading-message {
     text-align: center;
-    font-size: 1.2em;
-    color: #888;
+    padding: 32px 16px;
+    font-size: 14px;
+    color: #6b7280;
 }
 </style>
 <style rel="stylesheet/scss" lang="scss">

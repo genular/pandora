@@ -1,28 +1,13 @@
 <template>
     <div class="register-tab-container">
         <div class="title">New user registration</div>
-        <el-row class="register-options-container" :gutter="20" v-if="registrationType == null">
-            <el-col :xs="24" :sm="12">
-                <div class="register-options-user" @click.prevent.stop="navigateTo('private')">
-                    <i class="fa fa-user" aria-hidden="true"></i>
-                    <div>Join as private user</div>
-                </div>
-            </el-col>
-            <el-col :xs="24" :sm="12">
-                <div class="register-options-oganization" @click.prevent.stop="navigateTo('organization')">
-                    <i class="fa fa-building" aria-hidden="true"></i>
-                    <div>Join as Organization</div>
-                </div>
-            </el-col>
-        </el-row>
         <div class="steps-container">
-            <private :step="step" v-if="registrationType == 'private'"></private>
-            <organization :step="step" v-if="registrationType == 'organization'"></organization>
+            <private :step="step" v-if="registrationType === 'private'"></private>
         </div>
     </div>
 </template>
 <script>
-import { Private, Organization } from "./components";
+import { Private } from "./components";
 export default {
     name: "Register",
     props: {
@@ -41,24 +26,28 @@ export default {
     },
     components: {
         Private,
-        Organization,
     },
     data() {
         return {
-            registrationType: null,
+            registrationType: "private",
         };
     },
-    created() {
-        if (this.usertype !== "") {
-            this.registrationType = this.usertype;
-        }
+    watch: {
+        usertype: {
+            immediate: true,
+            handler(newVal) {
+                // Organization registration is hidden until implemented; default cleanly to private
+                this.registrationType = newVal === "private" || !newVal ? "private" : "private";
+            },
+        },
     },
     methods: {
         navigateTo(usertype) {
+            const targetType = usertype === "private" ? "private" : "private";
             this.$router.push({
-                path: "/authenticate/?action=" + this.action + "&usertype=" + usertype + "&step=0",
+                path: "/authenticate/?action=" + this.action + "&usertype=" + targetType + "&step=0",
             });
-            this.registrationType = usertype;
+            this.registrationType = targetType;
         },
     },
 };

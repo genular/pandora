@@ -7,25 +7,22 @@
 </template>
 
 <script>
-import { datasetsTab, correlationTab, clusteringTab, distributionTab } from "./tabs";
+import datasetsTab from "./tabs/datasetsTab/datasetsTab.vue";
 
 export default {
     name: "tabPane",
     props: {
         currentView: {
             type: String,
-            default: "datasetsTab"
+            default: "datasetsTab",
         },
         jobDetailsData: {
             type: Object,
-            default: () => ({})
-        }
+            default: () => ({}),
+        },
     },
     components: {
         datasetsTab,
-        correlationTab,
-        clusteringTab,
-        distributionTab
-    }
+    },
 };
 </script>

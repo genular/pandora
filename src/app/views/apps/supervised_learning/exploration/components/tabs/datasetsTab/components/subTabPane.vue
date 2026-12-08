@@ -1,6 +1,12 @@
 <template>
     <div>
-        <component v-bind:is="currentView" :columnName="columnName" :isTabDisabled="isTabDisabled" :jobDetailsData="jobDetailsData">
+        <component
+            v-bind:is="currentView"
+            :columnName="columnName"
+            :isTabDisabled="isTabDisabled"
+            :isActive="isActive"
+            :jobDetailsData="jobDetailsData"
+        >
             <!-- component changes when vm.currentView changes! -->
         </component>
     </div>
@@ -24,10 +30,14 @@ export default {
             type: Boolean,
             default: true,
         },
+        isActive: {
+            type: Boolean,
+            default: false,
+        },
         jobDetailsData: {
             type: Object,
-            default: () => ({})
-        }
+            default: () => ({}),
+        },
     },
     components: {
         variableImportanceTab,

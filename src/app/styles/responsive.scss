@@ -65,14 +65,6 @@
         max-width: 100%;
         height: auto;
     }
-
-    .vh--outer {
-        max-width: 100% !important;
-        img {
-            max-width: 100% !important;
-            height: auto !important;
-        }
-    }
 }
 
 /* Make forms inside settings sidebars cleanly fill their column with slim density */
@@ -259,6 +251,7 @@
 .settings-mini-grid {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-end;
     margin-left: -4px;
     margin-right: -4px;
 
@@ -608,5 +601,23 @@
     .el-tabs--border-card .el-tabs__header .el-tabs__item {
         font-size: 12px;
         padding: 0 9px;
+    }
+}
+
+/* Honor user motion preference & prevent continuous paint loops on reduced-motion devices */
+@media (prefers-reduced-motion: reduce) {
+    .animated,
+    .flipInX,
+    .bounce,
+    .pulse,
+    .blinking-cursor,
+    .status-pulse-dot {
+        animation: none !important;
+        transition: none !important;
+    }
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
     }
 }

@@ -8,4 +8,3 @@ export { default as Dropzone } from "./dropzone/index.vue";
 
 
 export { publicImport } from "./importers";
-export { default as repoFinder } from "./repository_finder/index.vue";

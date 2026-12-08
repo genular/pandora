@@ -41,8 +41,8 @@ export default {
         },
     },
     watch: {
-        dataValue: function(newVal) { // watch it
-            this.setChartOptions(newVal);
+        dataValue: function (newVal) {
+            this.updateChartValue(newVal);
         },
         width() {
             this.$nextTick(() => {
@@ -59,24 +59,36 @@ export default {
         this.chart = null;
         this.__resizeHandler = null;
         this.__resizeObserver = null;
+        this.__usingWindowResize = false;
         this._isCompactGauge = null;
+        this._lastClamped = null;
+        this._lastLabel = null;
+        this._lastOverloaded = null;
     },
     mounted() {
-        this.$nextTick(() => {
-            this.initChart();
-        });
         this.__resizeHandler = debounce(() => {
             this.handleResize();
-        }, 100);
-        window.addEventListener("resize", this.__resizeHandler);
+        }, 120);
         if (typeof ResizeObserver !== "undefined" && this.$el) {
             this.__resizeObserver = new ResizeObserver(this.__resizeHandler);
             this.__resizeObserver.observe(this.$el);
+        } else {
+            this.__usingWindowResize = true;
+            window.addEventListener("resize", this.__resizeHandler);
         }
+        this.$nextTick(() => {
+            this.initChart();
+        });
     },
     beforeDestroy() {
         if (this.__resizeHandler) {
-            window.removeEventListener("resize", this.__resizeHandler);
+            if (this.__usingWindowResize) {
+                window.removeEventListener("resize", this.__resizeHandler);
+                this.__usingWindowResize = false;
+            }
+            if (typeof this.__resizeHandler.clear === "function") {
+                this.__resizeHandler.clear();
+            }
             this.__resizeHandler = null;
         }
         if (this.__resizeObserver) {
@@ -89,6 +101,16 @@ export default {
         }
     },
     methods: {
+        prefersReducedMotion() {
+            return (
+                typeof window !== "undefined" &&
+                typeof window.matchMedia === "function" &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            );
+        },
+        isContainerVisible() {
+            return Boolean(this.$el && this.$el.clientWidth > 0 && this.$el.clientHeight > 0);
+        },
         isCompactContainer() {
             let containerHeight = 300;
             if (this.$el && this.$el.clientHeight > 0) {
@@ -101,96 +123,172 @@ export default {
             }
             return containerHeight <= 180;
         },
+        normalizeValue(rawVal) {
+            if (rawVal === false || rawVal === null || typeof rawVal === "undefined") {
+                return { clamped: 0, label: "--", isOverloaded: false };
+            }
+            const numVal = Number(rawVal);
+            if (!isFinite(numVal)) {
+                return { clamped: 0, label: "0%", isOverloaded: false };
+            }
+            const safeVal = numVal < 0 ? 0 : numVal;
+            const clamped = Math.max(0, Math.min(100, safeVal));
+            const rounded = Math.round(safeVal * 10) / 10;
+            const label = (rounded % 1 === 0 ? String(rounded) : rounded.toFixed(1)) + "%";
+            return {
+                clamped: clamped,
+                label: label,
+                isOverloaded: safeVal > 100,
+            };
+        },
         handleResize() {
+            if (!this.isContainerVisible()) {
+                return;
+            }
             if (!this.chart) {
+                this.initChart();
                 return;
             }
             this.chart.resize();
             const compact = this.isCompactContainer();
             if (this._isCompactGauge !== compact) {
-                this.setChartOptions();
+                this.setStaticChartOptions(compact);
             }
         },
-        setChartOptions() {
+        setStaticChartOptions(compact) {
             if (!this.chart) {
                 return;
             }
-            const compact = this.isCompactContainer();
             this._isCompactGauge = compact;
-
+            const reducedMotion = this.prefersReducedMotion();
             const lineWidth = compact ? 7 : 10;
+            const parsed = this.normalizeValue(this.dataValue);
+            this._lastClamped = parsed.clamped;
+            this._lastLabel = parsed.label;
+            this._lastOverloaded = parsed.isOverloaded;
+
             const chartOptions = {
+                animation: !reducedMotion,
+                animationDuration: reducedMotion ? 0 : 300,
+                animationDurationUpdate: reducedMotion ? 0 : 400,
+                tooltip: {
+                    show: false,
+                },
                 series: [
-                    // POPULATE THIS
+                    {
+                        type: "gauge",
+                        min: 0,
+                        max: 100,
+                        animation: !reducedMotion,
+                        animationDuration: reducedMotion ? 0 : 300,
+                        animationDurationUpdate: reducedMotion ? 0 : 400,
+                        axisLine: {
+                            lineStyle: {
+                                width: lineWidth,
+                                color: [
+                                    [0.35, "#10b981"],
+                                    [0.65, "#38bdf8"],
+                                    [0.85, "#f59e0b"],
+                                    [1, "#f43f5e"],
+                                ],
+                            },
+                        },
+                        pointer: {
+                            itemStyle: {
+                                color: "inherit",
+                            },
+                        },
+                        axisTick: {
+                            distance: -lineWidth,
+                            length: compact ? 3 : 5,
+                            lineStyle: {
+                                color: "rgba(255,255,255,0.65)",
+                                width: 1,
+                            },
+                        },
+                        splitLine: {
+                            distance: -lineWidth,
+                            length: compact ? 6 : 5,
+                            lineStyle: {
+                                color: "rgba(255,255,255,0.85)",
+                                width: compact ? 1.5 : 8,
+                            },
+                        },
+                        axisLabel: {
+                            color: "#cbd5e1",
+                            distance: compact ? 11 : 30,
+                            fontSize: compact ? 8.5 : 13,
+                        },
+                        detail: {
+                            valueAnimation: false,
+                            formatter: function () {
+                                return parsed.label;
+                            },
+                            color: parsed.isOverloaded ? "#ff4d4f" : "#f8fafc",
+                            fontWeight: 600,
+                            fontSize: compact ? 11.5 : 14,
+                            offsetCenter: [0, compact ? "78%" : "68%"],
+                        },
+                        data: [
+                            {
+                                value: parsed.clamped,
+                            },
+                        ],
+                    },
                 ],
             };
 
-            if (this.dataValue !== false) {
-                chartOptions.series.push({
-                    animation: true,
-                    animationDuration: 2500,
-                    type: "gauge",
-                    axisLine: {
-                        lineStyle: {
-                            width: lineWidth,
-                            color: [
-                                [0.15, "#472D2D"],
-                                [0.3, "#678983"],
-                                [0.5, "#251B37"],
-                                [1, "#A62349"],
-                            ],
-                        },
-                    },
-                    pointer: {
-                        itemStyle: {
-                            color: "inherit",
-                        },
-                    },
-                    axisTick: {
-                        distance: -lineWidth,
-                        length: compact ? 3 : 5,
-                        lineStyle: {
-                            color: "#fff",
-                            width: 1,
-                        },
-                    },
-                    splitLine: {
-                        distance: -lineWidth,
-                        length: compact ? 6 : 5,
-                        lineStyle: {
-                            color: "#fff",
-                            width: compact ? 2 : 10,
-                        },
-                    },
-                    axisLabel: {
-                        color: "inherit",
-                        distance: compact ? 12 : 30,
-                        fontSize: compact ? 9 : 14,
-                    },
-                    detail: {
-                        valueAnimation: true,
-                        formatter: "{value}",
-                        color: "inherit",
-                        fontSize: compact ? 12 : 14,
-                    },
-                    data: [
-                        {
-                            value: this.dataValue,
-                        },
-                    ],
-                });
-            }
-
             this.chart.setOption(chartOptions, true);
         },
-        initChart() {
-            if (!this.$el) {
+        updateChartValue(newVal) {
+            if (!this.isContainerVisible()) {
                 return;
             }
-            // Initialize the chart
-            this.chart = echarts.init(this.$el, 'macarons');
-            this.setChartOptions();
-        }
+            if (!this.chart) {
+                this.initChart();
+                return;
+            }
+            const parsed = this.normalizeValue(newVal);
+            if (
+                this._lastClamped === parsed.clamped &&
+                this._lastLabel === parsed.label &&
+                this._lastOverloaded === parsed.isOverloaded
+            ) {
+                return;
+            }
+            this._lastClamped = parsed.clamped;
+            this._lastLabel = parsed.label;
+            this._lastOverloaded = parsed.isOverloaded;
+
+            this.chart.setOption(
+                {
+                    series: [
+                        {
+                            detail: {
+                                color: parsed.isOverloaded ? "#ff4d4f" : "#f8fafc",
+                                formatter: function () {
+                                    return parsed.label;
+                                },
+                            },
+                            data: [
+                                {
+                                    value: parsed.clamped,
+                                },
+                            ],
+                        },
+                    ],
+                },
+                false
+            );
+        },
+        initChart() {
+            if (!this.$el || this.chart || !this.isContainerVisible()) {
+                return;
+            }
+            // Initialize static gauge options once
+            this.chart = echarts.init(this.$el, "macarons");
+            this.setStaticChartOptions(this.isCompactContainer());
+        },
     },
 };
 </script>

@@ -15,7 +15,23 @@
         </div>
         <el-row class="dropzone-container" type="flex" align="top">
             <el-col :span="24">
-                <dropzone ref="workspaceDropzone" id="workspaceDropzone" v-on:fileRemoved="dropzoneRemoved" v-on:fileUploaded="dropzoneUploaded" v-on:actionListener="dropzoneFileClick" :showRemoveLink="!$config.isDemoServer" :thumbnailHeight="100" :thumbnailWidth="100" :maxFiles="1000" :maxFilesize="1000000" :authToken="auth_token" acceptedFiles=".txt,.csv,.gz,.fcs" :url="user_settings_server_address_backend + '/backend/system/filesystem/upload'"></dropzone>
+                <dropzone
+                    ref="workspaceDropzone"
+                    id="workspaceDropzone"
+                    v-on:fileRemoveRequested="confirmDeleteFile"
+                    v-on:fileRemoved="dropzoneRemoved"
+                    v-on:fileUploaded="dropzoneUploaded"
+                    v-on:dropzone-error="dropzoneError"
+                    v-on:actionListener="dropzoneFileClick"
+                    :showRemoveLink="!$config.isDemoServer"
+                    :thumbnailHeight="100"
+                    :thumbnailWidth="100"
+                    :maxFiles="1000"
+                    :maxFilesize="1000000"
+                    :authToken="auth_token"
+                    acceptedFiles=".txt,.csv,.gz,.fcs"
+                    :url="user_settings_server_address_backend + '/backend/system/filesystem/upload'"
+                ></dropzone>
             </el-col>
         </el-row>
         <div class="workspace-path-sort-bar">
@@ -76,22 +92,27 @@
         <div class="dropzone-context-menu">
             <ul class="menu-options">
                 <li class="menu-option" @click="contextAction('select')">{{ $t("views.workspace.index.context_menu.select") }}</li>
-                <li class="menu-option"
-                    @click="contextAction('download')">{{ $t("views.workspace.index.context_menu.download") }}</li>
-                <li class="menu-option" @click="contextAction('delete')">{{ $t("views.workspace.index.context_menu.delete") }}</li>
+                <li class="menu-option" @click="contextAction('download')">{{ $t("views.workspace.index.context_menu.download") }}</li>
+                <li class="menu-option" v-if="!$config.isDemoServer" @click="contextAction('delete')">{{ $t("views.workspace.index.context_menu.delete") }}</li>
                 <li class="menu-option" v-if="contextmenu.selectedFile && contextmenu.selectedFile.extension === 'csv'" @click="contextAction('preview')">{{ $t("views.workspace.index.context_menu.preview") }}</li>
             </ul>
         </div>
-        <el-dialog :title="'Preview of the First ' + currentPreviewRows + ' Rows and 50 Columns'" :visible.sync="previewFileDataDialog" width="75%" append-to-body>
+        <el-dialog
+            :title="'Preview of the First ' + currentPreviewRows + ' Rows and 50 Columns'"
+            :visible.sync="previewFileDataDialog"
+            :width="isCompact ? '95%' : '75%'"
+            append-to-body
+            @close="handlePreviewDialogClose"
+        >
             <div class="dataset_preview_container">
                 <el-table 
-                    height="500" 
+                    :max-height="isMobile ? 380 : 500"
                     border 
                     :summary-method="getPreviewSummaries" 
                     show-summary 
                     :data="previewFileData" 
                     size="medium" 
-                    v-if="previewFileData.length > 0"
+                    v-if="previewFileData.length > 0 && previewFileData[0]"
                 >
                     <!-- Existing columns -->
                     <el-table-column 
@@ -125,10 +146,22 @@ import { mapGetters } from "vuex";
 import { readFilesInUserDirectory as ApiReadFilesInUserDirectory, deleteFile as ApiDeleteFile, createDirectory as ApiCreateDirectory, filePreview as ApiFilePreview, genarateFileDownloadLink as ApiGenarateFileDownloadLink } from "@/api/backend";
 import { md5String } from "@/utils";
 import { downloadItemsTemplate } from "@/utils/templates.js";
+import responsiveMixin from "@/utils/responsiveMixin";
 
+const DELETE_BATCH_SIZE = 50;
+
+function escapeHtmlText(str) {
+    return String(str === null || typeof str === "undefined" ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
 
 export default {
     name: "workspace",
+    mixins: [responsiveMixin],
 
     components: {
         Dropzone,
@@ -212,23 +245,107 @@ export default {
                 this.refreshFilesInDirectory();
             }
         },
+        tOr(key, fallback) {
+            return this.$te && this.$te(key) ? this.$t(key) : fallback;
+        },
+        handlePreviewDialogClose() {
+            this.previewFileData = [];
+            this.currentPreviewPage = 1;
+        },
         deleteFilesInDirectory() {
-            this.$confirm(this.$t("views.workspace.index.operations.delete_all.dialog.description"), this.$t("views.workspace.index.operations.delete_all.dialog.title"), {
+            const allItems = this.$refs.workspaceDropzone ? this.$refs.workspaceDropzone.getFiles() : [];
+            if (allItems.length === 0) {
+                this.$message({
+                    type: "info",
+                    message: this.tOr(
+                        "views.workspace.index.operations.delete_all.empty",
+                        "Current directory is already empty."
+                    ),
+                });
+                return;
+            }
+
+            this.$confirm(
+                this.$t("views.workspace.index.operations.delete_all.dialog.description"),
+                this.$t("views.workspace.index.operations.delete_all.dialog.title"),
+                {
                     type: "warning",
-                })
-                .then((_) => {
-                    if (!this.$config.isDemoServer) {
-                        if (this.$refs.workspaceDropzone) {
-                            this.$refs.workspaceDropzone.removeAllFiles(false);
-                        }
-                    } else {
+                }
+            )
+                .then(async () => {
+                    if (this.$config.isDemoServer) {
                         this.$message({
                             type: "warning",
                             message: this.$t("globals.demo_server.function_disabled"),
                         });
+                        return;
+                    }
+
+                    // Compact payload: backend /system/filesystem/delete iterates selectedFiles[{ fileId, item_type }]
+                    const compactFiles = allItems.map((item) => ({
+                        fileId: item.fileId,
+                        item_type: item.item_type,
+                    }));
+
+                    this.loading = true;
+                    let allSucceeded = true;
+                    let anySucceeded = false;
+
+                    try {
+                        // Single call when <= DELETE_BATCH_SIZE; chunk sequentially for very large dirs (GET URL length safety)
+                        for (let offset = 0; offset < compactFiles.length; offset += DELETE_BATCH_SIZE) {
+                            const chunk = compactFiles.slice(offset, offset + DELETE_BATCH_SIZE);
+                            const response = await ApiDeleteFile({ selectedFiles: chunk });
+                            if (response && response.data && response.data.success === true) {
+                                anySucceeded = true;
+                            } else {
+                                allSucceeded = false;
+                            }
+                        }
+
+                        const deletedIdSet = {};
+                        for (let i = 0; i < compactFiles.length; i++) {
+                            deletedIdSet[compactFiles[i].fileId] = true;
+                        }
+                        if (anySucceeded) {
+                            this.selectedFiles = this.selectedFiles.filter((item) => !deletedIdSet[item.id]);
+                        }
+
+                        if (allSucceeded) {
+                            this.$message({
+                                type: "success",
+                                message: this.tOr(
+                                    "views.workspace.index.operations.delete_all.success",
+                                    "Deleted " + compactFiles.length + " item(s)."
+                                ),
+                            });
+                        } else if (anySucceeded) {
+                            this.$message({
+                                type: "warning",
+                                message: this.tOr(
+                                    "views.workspace.index.operations.delete_all.partial",
+                                    "Some items could not be deleted. Directory has been refreshed."
+                                ),
+                            });
+                        } else {
+                            this.$message({
+                                type: "warning",
+                                message: this.$t("globals.errors.request_general"),
+                            });
+                        }
+                    } catch (error) {
+                        console.log(error);
+                        this.$message({
+                            type: "warning",
+                            message: this.$t("globals.errors.request_general"),
+                        });
+                    } finally {
+                        this.loading = false;
+                        // Refresh directory ONCE after batch completion
+                        this.refreshFilesInDirectory();
                     }
                 })
-                .catch((_) => {
+                .catch(() => {
                     this.$message({
                         type: "info",
                         message: this.$t("globals.messages.canceled"),
@@ -335,11 +452,13 @@ export default {
 
             ApiFilePreview({ selectedFile: this.contextmenu.selectedFile, page: this.currentPreviewPage, rows: this.currentPreviewRows })
                 .then(response => {
-                    if (response.data.success) {
+                    if (response && response.data && response.data.success) {
+                        const incoming = Array.isArray(response.data.message) ? response.data.message : [];
+                        const frozenIncoming = incoming.map(row => (row && typeof row === "object" ? Object.freeze(row) : row));
                         if (page === 1) {
-                            this.previewFileData = response.data.message;
+                            this.previewFileData = Object.freeze(frozenIncoming);
                         } else {
-                            this.previewFileData = [...this.previewFileData, ...response.data.message];
+                            this.previewFileData = Object.freeze(this.previewFileData.concat(frozenIncoming));
                         }
                         this.previewFileDataDialog = true;
                     } else {
@@ -381,7 +500,7 @@ export default {
                         });
 
             } else if (action === "delete") {
-                this.dropzoneRemoved(this.contextmenu.selectedFile);
+                this.confirmDeleteFile(this.contextmenu.selectedFile);
             } else {
                 this.$message({
                     type: "info",
@@ -453,10 +572,19 @@ export default {
             if (typeof uploadResponse.remote_message === "undefined") {
                 this.$message({ message: uploadResponse.name + " " + this.$t("views.workspace.components.dropzone.messages.upload_sucessfull"), type: "success" });
             } else {
-                let errorMessage = uploadResponse.name + " " + this.$t("globals.messages.upload_unsucessfull") + "<br /><br />";
+                const safeName = escapeHtmlText(uploadResponse.name);
+                const failedLabel = escapeHtmlText(
+                    this.tOr("views.workspace.components.dropzone.messages.upload_unsucessfull", "Errors while uploading file")
+                );
+                let errorMessage = safeName + " " + failedLabel + "<br /><br />";
+                const messages = Array.isArray(uploadResponse.remote_message)
+                    ? uploadResponse.remote_message
+                    : [uploadResponse.remote_message];
                 let counter = 1;
-                uploadResponse.remote_message.forEach((item) => {
-                    errorMessage += counter + ". " + this.$t("views.workspace.components.dropzone.messages." + item) + "<br />";
+                messages.forEach((item) => {
+                    const key = "views.workspace.components.dropzone.messages." + item;
+                    const text = this.$te && this.$te(key) ? this.$t(key) : String(item);
+                    errorMessage += counter + ". " + escapeHtmlText(text) + "<br />";
                     counter++;
                 });
 
@@ -469,21 +597,100 @@ export default {
                 });
             }
         },
-        dropzoneRemoved(file) {
-            if (this.refreshLoading === true) {
+        dropzoneError(file, errorMessage, xhr) {
+            const fileName = file && file.name ? file.name : "File";
+            let detail = "";
+            if (typeof errorMessage === "string" && errorMessage.trim().length > 0) {
+                detail = errorMessage.trim();
+            } else if (errorMessage && typeof errorMessage === "object") {
+                if (Array.isArray(errorMessage.message)) {
+                    detail = errorMessage.message.join("; ");
+                } else if (typeof errorMessage.message === "string") {
+                    detail = errorMessage.message;
+                } else if (typeof errorMessage.error === "string") {
+                    detail = errorMessage.error;
+                }
+            }
+            if (!detail && xhr) {
+                if (xhr.status === 0) {
+                    detail = "Upload timed out or connection was lost.";
+                } else if (xhr.status === 413) {
+                    detail = "File is too large for the server limit.";
+                } else if (xhr.status === 401) {
+                    detail = "Your session has expired. Please sign in again.";
+                } else if (xhr.status >= 400) {
+                    detail = "Server returned HTTP " + xhr.status + ".";
+                }
+            }
+            if (!detail) {
+                detail = this.tOr(
+                    "views.workspace.components.dropzone.messages.upload_unsucessfull",
+                    "Upload failed. Please try again."
+                );
+            }
+            this.$message({
+                showClose: true,
+                type: "error",
+                duration: 8000,
+                message: fileName + ": " + detail,
+            });
+            if (file && this.$refs.workspaceDropzone) {
+                this.$refs.workspaceDropzone.removeSinglePreviewSilently(file);
+            }
+        },
+        confirmDeleteFile(file) {
+            if (!file || !file.fileId) {
                 return;
             }
+            if (this.$config.isDemoServer) {
+                this.$message({
+                    type: "warning",
+                    message: this.$t("globals.demo_server.function_disabled"),
+                });
+                return;
+            }
+            const label = file.name || file.basename || ("#" + file.fileId);
+            const itemKind = Number(file.item_type) === 3 ? "directory" : "file";
+            const confirmMsg = this.$te("views.workspace.index.operations.delete_single.dialog.description")
+                ? this.$t("views.workspace.index.operations.delete_single.dialog.description") + " (" + label + ")"
+                : 'Delete ' + itemKind + ' "' + label + '" permanently?';
+            const confirmTitle = this.tOr(
+                "views.workspace.index.operations.delete_single.dialog.title",
+                this.$t("views.workspace.index.operations.delete_all.dialog.title")
+            );
+
+            this.$confirm(confirmMsg, confirmTitle, {
+                type: "warning",
+            })
+                .then(() => {
+                    this.dropzoneRemoved(file);
+                })
+                .catch(() => {
+                    this.$message({
+                        type: "info",
+                        message: this.$t("globals.messages.canceled"),
+                    });
+                });
+        },
+        dropzoneRemoved(file) {
+            if (this.refreshLoading === true || !file || !file.fileId) {
+                return;
+            }
+            const compactItem = {
+                fileId: parseInt(file.fileId, 10),
+                item_type: parseInt(file.item_type, 10) || 1,
+            };
             this.loading = true;
-            ApiDeleteFile({ selectedFiles: [file] })
+            ApiDeleteFile({ selectedFiles: [compactItem] })
                 .then((response) => {
-                    if (response.data.success === true) {
+                    if (response && response.data && response.data.success === true) {
                         this.$message({ message: file.name + " " + this.$t("globals.messages.deleted"), type: "success" });
                         this.selectedFiles = this.selectedFiles.filter(function(item) {
-                            return file.fileId !== item.id;
+                            return compactItem.fileId !== item.id;
                         });
                     } else {
                         console.log(response);
-                        if (file.item_type === 3) {
+                        if (compactItem.item_type === 3) {
                             this.$message({
                                 type: "info",
                                 message: this.$t("globals.messages.not_implemented"),
@@ -567,7 +774,7 @@ export default {
             this.refreshLoading = true;
             this.directoryFilesHash = "";
             if (this.$refs.workspaceDropzone) {
-                this.$refs.workspaceDropzone.removeAllFiles(false);
+                this.$refs.workspaceDropzone.clearPreviewsSilently();
             }
             this.fetchReadFilesInDirectory();
             this.refreshLoading = false;

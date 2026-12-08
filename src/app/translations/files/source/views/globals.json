@@ -1,284 +1,466 @@
 {
-    "sidebar":
-    {
-        "dashboard": "Dashboard",
-        "settings": "Settings",
-        "workspace": "Workspace",
-
-        "supervised_learning": "Predictive",
-        "supervised_learning_analysis": "Start",
-        "supervised_learning_analysis_exploratory": "Exploration",
-
-        "unsupervised_learning": "Discovery",
-        "unsupervised_learning_exploration": "Start",
-
-        "additional_modules": "Modules",
-        "additional_modules_rnaseq": "RNA-seq"
+  "sidebar": {
+    "dashboard": "Dashboard",
+    "settings": "Settings",
+    "workspace": "Workspace",
+    "supervised_learning": "Predictive",
+    "supervised_learning_analysis": "Start",
+    "supervised_learning_analysis_exploratory": "Exploration",
+    "unsupervised_learning": "Discovery",
+    "unsupervised_learning_exploration": "Start",
+    "additional_modules": "Modules",
+    "additional_modules_rnaseq": "RNA-seq"
+  },
+  "globals": {
+    "page_loading": "Processing",
+    "page_loading_slow": "please be patient this may take a while...",
+    "buttons": {
+      "copy": "Copy",
+      "ok": "OK",
+      "cancel": "Cancel",
+      "close": "Close",
+      "guide": {
+        "title": "Guide",
+        "doneBtnText": "Done",
+        "closeBtnText": "Close",
+        "nextBtnText": "Next",
+        "prevBtnText": "Previous"
+      },
+      "save": "Save",
+      "clear_all_filters": "Clear all filters",
+      "export_csv": "Export CSV",
+      "export_excel": "Export Excel",
+      "reset_defaults": "Reset defaults"
     },
-    "globals":
-    {
-        "page_loading": "Processing",
-        "page_loading_slow": "please be patient this may take a while...",
-        "buttons":
-        {
-            "copy": "Copy",
-            "ok": "OK",
-            "cancel": "Cancel",
-            "close": "Close",
-            "guide":
-            {
-                "title": "Guide",
-                "doneBtnText": "Done",
-                "closeBtnText": "Close",
-                "nextBtnText": "Next",
-                "prevBtnText": "Previous"
-            }
+    "messages": {
+      "success": "success",
+      "failed": "failed",
+      "canceled": "canceled",
+      "deleted": "deleted",
+      "upload_sucessfull": "uploaded successfully",
+      "upload_unsucessfull": "file upload error",
+      "not_implemented": "Function is not available in this software version"
+    },
+    "demo_server": {
+      "function_disabled": "This function is disabled on demo server"
+    },
+    "errors": {
+      "request_general": "There was an error processing your request. Please try again later.",
+      "unsupported_device": "Unfortunately your device is still unsupported. We are working on supporting smaller screen devices. Please visit us again with bigger screen 😞",
+      "no_file_selected": "No dataset file selected. Please select a CSV file in Workspace first."
+    },
+    "performanceVariables": {
+      "placeholder": "Select performance measurement",
+      "options": {
+        "Accuracy": {
+          "title": "Accuracy",
+          "description": "The proportion of correctly classified instances out of the total instances"
         },
-        "messages":
-        {
-            "success": "success",
-            "failed": "failed",
-            "canceled": "canceled",
-            "deleted": "deleted",
-            "upload_sucessfull": "uploaded successfully",
-            "upload_unsucessfull": "file upload error",
-            "not_implemented": "Function is not available in this software version"
+        "AccuracyLower": {
+          "title": "Accuracy Lower",
+          "description": "The lower bound of the accuracy's confidence interval"
         },
-        "demo_server":
-        {
-            "function_disabled": "This function is disabled on demo server"
+        "AccuracyNull": {
+          "title": "Accuracy Null",
+          "description": "The accuracy that could be achieved by a random model"
         },
-        "errors":
-        {
-            "request_general": "There was an error processing your request. Please try again later.",
-            "unsupported_device": "Unfortunately your device is still unsupported. We are working on supporting smaller screen devices. Please visit us again with bigger screen 😞"
+        "AccuracyPValue": {
+          "title": "Accuracy P-Value",
+          "description": "The p-value of the accuracy, which indicates the level of confidence in the model's performance"
         },
-        "performanceVariables":
-        {
-            "placeholder": "Select performance measurement",
-            "options":
-            {
-                "Accuracy":
-                {
-                    "title": "Accuracy",
-                    "description": "The proportion of correctly classified instances out of the total instances"
-                },
-                "AccuracyLower":
-                {
-                    "title": "Accuracy Lower",
-                    "description": "The lower bound of the accuracy's confidence interval"
-                },
-                "AccuracyNull":
-                {
-                    "title": "Accuracy Null",
-                    "description": "The accuracy that could be achieved by a random model"
-                },
-                "AccuracyPValue":
-                {
-                    "title": "Accuracy P-Value",
-                    "description": "The p-value of the accuracy, which indicates the level of confidence in the model's performance"
-                },
-                "AccuracyUpper":
-                {
-                    "title": "Accuracy Upper",
-                    "description": "The upper bound of the accuracy's confidence interval"
-                },
-                "BalancedAccuracy":
-                {
-                    "title": "Balanced Accuracy",
-                    "description": "The average of sensitivity and specificity, useful for imbalanced datasets"
-                },
-                "DetectionPrevalence":
-                {
-                    "title": "Detection Prevalence",
-                    "description": "The proportion of actual positive cases in the dataset"
-                },
-                "DetectionRate":
-                {
-                    "title": "Detection Rate",
-                    "description": "The proportion of true positive cases out of the total instances"
-                },
-                "F1":
-                {
-                    "title": "F1 Score",
-                    "description": "The harmonic mean of precision and recall, a measure of the trade-off between precision and recall"
-                },
-                "Kappa":
-                {
-                    "title": "Cohen's Kappa",
-                    "description": "A measure of agreement between the predicted and actual labels, accounting for chance"
-                },
-                "McnemarPValue":
-                {
-                    "title": "Mcnemar's P-Value",
-                    "description": "The p-value of Mcnemar's test, which tests the null hypothesis of equal misclassification rates"
-                },
-                "NegPredValue":
-                {
-                    "title": "Negative Predictive Value",
-                    "description": "The proportion of true negative cases among the instances predicted as negative"
-                },
-                "PosPredValue":
-                {
-                    "title": "Positive Predictive Value",
-                    "description": "The proportion of true positive cases among the instances predicted as positive"
-                },
-                "PositiveControl":
-                {
-                    "title": "Positive Control",
-                    "description": "A reference model that always predicts the positive class"
-                },
-                "Precision":
-                {
-                    "title": "Precision",
-                    "description": "The proportion of true positive cases among the instances predicted as positive, also known as Positive Predictive Value"
-                },
-                "PredictAUC":
-                {
-                    "title": "Predicted AUC",
-                    "description": "The area under the Receiver Operating Characteristic (ROC) curve for the predicted probabilities"
-                },
-                "prAUC":
-                {
-                    "title": "Precision-Recall AUC",
-                    "description": "The area under the Precision-Recall curve"
-                },
-                "Prevalence":
-                {
-                    "title": "Prevalence",
-                    "description": "The proportion of actual positive cases in the dataset"
-                },
-                "Recall":
-                {
-                    "title": "Recall",
-                    "description": "The proportion of true positive cases among the actual positive cases, also known as Sensitivity"
-                },
-                "Sensitivity":
-                {
-                    "title": "Sensitivity",
-                    "description": "The proportion of true positive cases among the actual positive cases, also known as Recall"
-                },
-                "Specificity":
-                {
-                    "title": "Specificity",
-                    "description": "The proportion of true negative cases among the actual negative cases"
-                },
-                "TrainAccuracy":
-                {
-                    "title": "Training Accuracy",
-                    "description": "The accuracy of the model on the training dataset"
-                },
-                "TrainAUC":
-                {
-                    "title": "Training AUC",
-                    "description": "The area under the Receiver Operating Characteristic (ROC) curve for the training dataset"
-                },
-                "TrainBalanced_Accuracy":
-                {
-                    "title": "Training Balanced Accuracy",
-                    "description": "The balanced accuracy of the model on the training dataset"
-                },
-                "TrainDetection_Rate":
-                {
-                    "title": "Training Detection Rate",
-                    "description": "The detection rate of the model on the training dataset"
-                },
-                "TrainF1":
-                {
-                    "title": "Training F1 Score",
-                    "description": "The F1 score of the model on the training dataset"
-                },
-                "TrainKappa":
-                {
-                    "title": "Training Cohen's Kappa",
-                    "description": "Cohen's Kappa of the model on the training dataset"
-                },
-                "TrainlogLoss":
-                {
-                    "title": "Training Log Loss",
-                    "description": "The logarithm of the likelihood of the true labels given the predicted probabilities on the training dataset"
-                },
-                "TrainNeg_Pred_Value":
-                {
-                    "title": "Training Negative Predictive Value",
-                    "description": "The negative predictive value of the model on the training dataset"
-                },
-                "TrainPos_Pred_Value":
-                {
-                    "title": "Training Positive Predictive Value",
-                    "description": "The positive predictive value of the model on the training dataset"
-                },
-                "TrainprAUC":
-                {
-                    "title": "Training Precision-Recall AUC",
-                    "description": "The area under the Precision-Recall curve for the training dataset"
-                },
-                "TrainPrecision":
-                {
-                    "title": "Training Precision",
-                    "description": "The precision of the model on the training dataset"
-                },
-                "TrainRecall":
-                {
-                    "title": "Training Recall",
-                    "description": "The recall of the model on the training dataset"
-                },
-                "TrainSensitivity":
-                {
-                    "title": "Training Sensitivity",
-                    "description": "The sensitivity of the model on the training dataset"
-                },
-                "TrainSpecificity":
-                {
-                    "title": "Training Specificity",
-                    "description": "The specificity of the model on the training dataset"
-                },
-                "TrainMean_F1":
-                {
-                    "title": "Training Mean F1 Score",
-                    "description": "The average F1 score across multiple training runs"
-                },
-                "TrainMean_Sensitivity":
-                {
-                    "title": "Training Mean Sensitivity",
-                    "description": "The average sensitivity across multiple training runs"
-                },
-                "TrainMean_Specificity":
-                {
-                    "title": "Training Mean Specificity",
-                    "description": "The average specificity across multiple training runs"
-                },
-                "TrainMean_Pos_Pred_Value":
-                {
-                    "title": "Training Mean Positive Predictive Value",
-                    "description": "The average positive predictive value across multiple training runs"
-                },
-                "TrainMean_Neg_Pred_Value":
-                {
-                    "title": "Training Mean Negative Predictive Value",
-                    "description": "The average negative predictive value across multiple training runs"
-                },
-                "TrainMean_Precision":
-                {
-                    "title": "Training Mean Precision",
-                    "description": "The average precision across multiple training runs"
-                },
-                "TrainMean_Recall":
-                {
-                    "title": "Training Mean Recall",
-                    "description": "The average recall across multiple training runs"
-                },
-                "TrainMean_Detection_Rate":
-                {
-                    "title": "Training Mean Detection Rate",
-                    "description": "The average detection rate across multiple training runs"
-                },
-                "TrainMean_Balanced_Accuracy":
-                {
-                    "title": "Training Mean Balanced Accuracy",
-                    "description": "The average balanced accuracy across multiple training runs"
-                }
-            }
+        "AccuracyUpper": {
+          "title": "Accuracy Upper",
+          "description": "The upper bound of the accuracy's confidence interval"
+        },
+        "BalancedAccuracy": {
+          "title": "Balanced Accuracy",
+          "description": "The average of sensitivity and specificity, useful for imbalanced datasets"
+        },
+        "DetectionPrevalence": {
+          "title": "Detection Prevalence",
+          "description": "The proportion of actual positive cases in the dataset"
+        },
+        "DetectionRate": {
+          "title": "Detection Rate",
+          "description": "The proportion of true positive cases out of the total instances"
+        },
+        "F1": {
+          "title": "F1 Score",
+          "description": "The harmonic mean of precision and recall, a measure of the trade-off between precision and recall"
+        },
+        "Kappa": {
+          "title": "Cohen's Kappa",
+          "description": "A measure of agreement between the predicted and actual labels, accounting for chance"
+        },
+        "McnemarPValue": {
+          "title": "Mcnemar's P-Value",
+          "description": "The p-value of Mcnemar's test, which tests the null hypothesis of equal misclassification rates"
+        },
+        "NegPredValue": {
+          "title": "Negative Predictive Value",
+          "description": "The proportion of true negative cases among the instances predicted as negative"
+        },
+        "PosPredValue": {
+          "title": "Positive Predictive Value",
+          "description": "The proportion of true positive cases among the instances predicted as positive"
+        },
+        "PositiveControl": {
+          "title": "Positive Control",
+          "description": "A reference model that always predicts the positive class"
+        },
+        "Precision": {
+          "title": "Precision",
+          "description": "The proportion of true positive cases among the instances predicted as positive, also known as Positive Predictive Value"
+        },
+        "PredictAUC": {
+          "title": "Predicted AUC",
+          "description": "The area under the Receiver Operating Characteristic (ROC) curve for the predicted probabilities"
+        },
+        "prAUC": {
+          "title": "Precision-Recall AUC",
+          "description": "The area under the Precision-Recall curve"
+        },
+        "Prevalence": {
+          "title": "Prevalence",
+          "description": "The proportion of actual positive cases in the dataset"
+        },
+        "Recall": {
+          "title": "Recall",
+          "description": "The proportion of true positive cases among the actual positive cases, also known as Sensitivity"
+        },
+        "Sensitivity": {
+          "title": "Sensitivity",
+          "description": "The proportion of true positive cases among the actual positive cases, also known as Recall"
+        },
+        "Specificity": {
+          "title": "Specificity",
+          "description": "The proportion of true negative cases among the actual negative cases"
+        },
+        "TrainAccuracy": {
+          "title": "Training Accuracy",
+          "description": "The accuracy of the model on the training dataset"
+        },
+        "TrainAUC": {
+          "title": "Training AUC",
+          "description": "The area under the Receiver Operating Characteristic (ROC) curve for the training dataset"
+        },
+        "TrainBalanced_Accuracy": {
+          "title": "Training Balanced Accuracy",
+          "description": "The balanced accuracy of the model on the training dataset"
+        },
+        "TrainDetection_Rate": {
+          "title": "Training Detection Rate",
+          "description": "The detection rate of the model on the training dataset"
+        },
+        "TrainF1": {
+          "title": "Training F1 Score",
+          "description": "The F1 score of the model on the training dataset"
+        },
+        "TrainKappa": {
+          "title": "Training Cohen's Kappa",
+          "description": "Cohen's Kappa of the model on the training dataset"
+        },
+        "TrainlogLoss": {
+          "title": "Training Log Loss",
+          "description": "The logarithm of the likelihood of the true labels given the predicted probabilities on the training dataset"
+        },
+        "TrainNeg_Pred_Value": {
+          "title": "Training Negative Predictive Value",
+          "description": "The negative predictive value of the model on the training dataset"
+        },
+        "TrainPos_Pred_Value": {
+          "title": "Training Positive Predictive Value",
+          "description": "The positive predictive value of the model on the training dataset"
+        },
+        "TrainprAUC": {
+          "title": "Training Precision-Recall AUC",
+          "description": "The area under the Precision-Recall curve for the training dataset"
+        },
+        "TrainPrecision": {
+          "title": "Training Precision",
+          "description": "The precision of the model on the training dataset"
+        },
+        "TrainRecall": {
+          "title": "Training Recall",
+          "description": "The recall of the model on the training dataset"
+        },
+        "TrainSensitivity": {
+          "title": "Training Sensitivity",
+          "description": "The sensitivity of the model on the training dataset"
+        },
+        "TrainSpecificity": {
+          "title": "Training Specificity",
+          "description": "The specificity of the model on the training dataset"
+        },
+        "TrainMean_F1": {
+          "title": "Training Mean F1 Score",
+          "description": "The average F1 score across multiple training runs"
+        },
+        "TrainMean_Sensitivity": {
+          "title": "Training Mean Sensitivity",
+          "description": "The average sensitivity across multiple training runs"
+        },
+        "TrainMean_Specificity": {
+          "title": "Training Mean Specificity",
+          "description": "The average specificity across multiple training runs"
+        },
+        "TrainMean_Pos_Pred_Value": {
+          "title": "Training Mean Positive Predictive Value",
+          "description": "The average positive predictive value across multiple training runs"
+        },
+        "TrainMean_Neg_Pred_Value": {
+          "title": "Training Mean Negative Predictive Value",
+          "description": "The average negative predictive value across multiple training runs"
+        },
+        "TrainMean_Precision": {
+          "title": "Training Mean Precision",
+          "description": "The average precision across multiple training runs"
+        },
+        "TrainMean_Recall": {
+          "title": "Training Mean Recall",
+          "description": "The average recall across multiple training runs"
+        },
+        "TrainMean_Detection_Rate": {
+          "title": "Training Mean Detection Rate",
+          "description": "The average detection rate across multiple training runs"
+        },
+        "TrainMean_Balanced_Accuracy": {
+          "title": "Training Mean Balanced Accuracy",
+          "description": "The average balanced accuracy across multiple training runs"
+        },
+        "Balanced Accuracy": {
+          "title": "Balanced Accuracy",
+          "description": "The average of sensitivity and specificity, useful for imbalanced datasets"
+        },
+        "Detection Prevalence": {
+          "title": "Detection Prevalence",
+          "description": "The proportion of predicted positive cases in the dataset"
+        },
+        "Detection Rate": {
+          "title": "Detection Rate",
+          "description": "The proportion of true positive cases out of all instances"
+        },
+        "Neg Pred Value": {
+          "title": "Negative Predictive Value",
+          "description": "The proportion of true negative cases among instances predicted as negative"
+        },
+        "Pos Pred Value": {
+          "title": "Positive Predictive Value",
+          "description": "The proportion of true positive cases among instances predicted as positive"
         }
+      }
+    },
+    "labels": {
+      "coming_soon": "Coming soon"
     }
+  },
+  "route": {
+    "newAnalysis": "New Analysis",
+    "dataDiscovery": "Data Discovery"
+  },
+  "views": {
+    "layout": {
+      "components": {
+        "TagsView": {
+          "close_tab": "Close tab"
+        },
+        "Sidebar": {
+          "select_csv_first": "Select a CSV file in Workspace first",
+          "select_completed_task_first": "Select a completed task on Dashboard first"
+        }
+      }
+    },
+    "authenticate": {
+      "index": {
+        "dialog": {
+          "retry": "Retry"
+        }
+      }
+    },
+    "dashboard": {
+      "admin": {
+        "components": {
+          "QueueTable": {
+            "filters": {
+              "buttons": {
+                "refresh": "Refresh"
+              }
+            },
+            "messages": {
+              "details_not_ready": "Task details are available once resampling starts.",
+              "name_empty": "Task name cannot be empty.",
+              "no_downloads": "No downloadable files are available for this task."
+            },
+            "poll": {
+              "idle": "Idle",
+              "live": "Live"
+            },
+            "status_map": {
+              "unknown": "Unknown"
+            },
+            "table": {
+              "no_filter_matches": "No tasks match the current filter.",
+              "operations": {
+                "cancel": {
+                  "dialog": {
+                    "title": "Cancel task"
+                  },
+                  "title": "Cancel queued task"
+                },
+                "explore": {
+                  "title": "Explore results"
+                },
+                "pause": {
+                  "dialog": {
+                    "title": "Pause task"
+                  }
+                },
+                "rename": {
+                  "title": "Rename task"
+                },
+                "resume": {
+                  "title": "Resume task"
+                }
+              }
+            }
+          }
+        },
+        "tutorial": {
+          "no_steps": "No visible tour targets on this screen size."
+        }
+      }
+    },
+    "settings": {
+      "messages": {
+        "browser_log_error": "Could not generate browser log file.",
+        "system_log_empty": "System log file is empty or unavailable.",
+        "system_log_error": "Failed to generate system log file."
+      }
+    },
+    "workspace": {
+      "index": {
+        "operations": {
+          "delete_all": {
+            "empty": "There are no files to delete in this directory.",
+            "partial": "Some files could not be deleted."
+          },
+          "delete_single": {
+            "dialog": {
+              "description": "This will permanently delete the selected file from your workspace. Continue?",
+              "title": "Delete file"
+            }
+          }
+        }
+      }
+    },
+    "apps": {
+      "supervised_learning": {
+        "analysis": {
+          "components": {
+            "FileDetails": {
+              "other": {
+                "incompatible_with": "conflicts with"
+              }
+            },
+            "PackageSelection": {
+              "filters": {
+                "title": "Show",
+                "hide_unavailable": "Hide unavailable",
+                "search_placeholder": "Search by name, id, or tag..."
+              },
+              "presets": {
+                "title": "Presets",
+                "fast_baseline": "Fast Baseline",
+                "interpretable": "Interpretable",
+                "tree_boosting": "Tree / Boosting"
+              },
+              "head": {
+                "available": {
+                  "select_all": "Select all",
+                  "select_all_tooltip": "Toggle all enabled models between available and selected"
+                },
+                "selected": {
+                  "clear_selected": "Clear selected"
+                }
+              }
+            },
+            "StartButton": {
+              "other": {
+                "validating": "Validating dataset...",
+                "submit_failed": "Unable to submit analysis task to the server. Please try again."
+              },
+              "dialogs": {
+                "validation_issues": {
+                  "title": "Dataset validation issue",
+                  "columns_heading": "Affected columns",
+                  "recovery_hint": "These columns contain missing or non-numeric values. You can impute missing numeric values with medianImpute or exclude these columns and re-validate immediately.",
+                  "exclude_and_revalidate": "Exclude these columns & Re-validate",
+                  "impute_and_revalidate": "Add medianImpute & Re-validate"
+                }
+              }
+            }
+          }
+        },
+        "exploration": {
+          "varimp": {
+            "top_n": "Top features",
+            "group_by": "Group by",
+            "selection_updated": "Selection updated — click Redraw"
+          },
+          "roc": {
+            "view_mode": "Evaluation view"
+          },
+          "iml": {
+            "selection_changed": "Selected models or resample changed — click Plot image to update interpretation plots."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "ServerLoad": {
+      "high_load_tooltip": "Linux 1-minute load average exceeds 100% of CPU core capacity (tasks are queued for CPU time)."
+    },
+    "TerminalComponent": {
+      "tabs": {
+        "logs": "Logs",
+        "assistant": "Assistant"
+      },
+      "actions": {
+        "pause_scroll": "Pause auto-scroll",
+        "resume_scroll": "Resume auto-scroll",
+        "clear": "Clear log view",
+        "copy": "Copy logs",
+        "maximize": "Maximize",
+        "restore": "Restore",
+        "close": "Close",
+        "resize": "Resize terminal"
+      },
+      "waiting_logs": "Waiting for live logs...",
+      "empty_tab": "No new log lines yet.",
+      "assistant": {
+        "coming_soon_title": "AI Assistant coming soon",
+        "coming_soon_desc": "Interactive analysis guidance and automated log diagnostics will appear here in a future release."
+      }
+    },
+    "LangSelect": {
+      "select_language": "Select language",
+      "language_load_failed": "Failed to load selected language"
+    },
+    "UpdateWatcher": {
+      "updates_available": "Updates available — click to open Settings",
+      "checking": "Checking update status...",
+      "unavailable": "Update status unavailable — click to retry",
+      "up_to_date": "Up-to-date with the master branch"
+    },
+    "GenularBottom": {
+      "buttons": {
+        "terminal": "Toggle terminal"
+      }
+    },
+    "Hamburger": {
+      "collapse_sidebar": "Collapse sidebar",
+      "expand_sidebar": "Expand sidebar"
+    }
+  }
 }

@@ -76,14 +76,14 @@ export const constantRouterMap = [
     {
         path: "/settings",
         component: Layout,
-        redirect: "/settings/index",
+        redirect: (to) => ({ path: "/settings/index", query: to.query }),
         hidden: true,
-        props: (route) => ({ startIndex: parseInt(route.query.startIndex) || 0 }),
         children: [
             {
                 path: "index",
                 component: _import("settings/index"),
                 name: "settings",
+                props: (route) => ({ startIndex: parseInt(route.query.startIndex, 10) || 0 }),
                 meta: {
                     title: "settings",
                     icon: "fa fa-icon fa-plus",
@@ -126,6 +126,7 @@ export const constantRouterMap = [
                 name: "analysis",
                 meta: {
                     title: "supervised_learning_analysis",
+                    tabTitle: "newAnalysis",
                     icon: "fa fa-icon fa-play",
                     restrictions: { file: true, extension: ["csv"] },
                 },
@@ -150,6 +151,7 @@ export const constantRouterMap = [
         meta: {
             title: "unsupervised_learning",
             icon: "fa fa-icon fa-plus",
+            alwaysShow: true,
         },
         children: [
             {
@@ -158,24 +160,14 @@ export const constantRouterMap = [
                 name: "unsupervised_learning_exploration",
                 meta: {
                     title: "unsupervised_learning_exploration",
+                    tabTitle: "dataDiscovery",
                     icon: "fa fa-icon fa-play",
                     restrictions: { file: true, extension: ["csv"] },
                 },
                 hidden: false,
             },
-            {
-                path: "start-exploration",
-                component: _import("apps/unsupervised_learning/editing/index"),
-                name: "unsupervised_learning_exploration_hidden",
-                meta: {
-                    title: "unsupervised_learning_exploration",
-                    icon: "fa fa-icon fa-play",
-                    restrictions: { file: true, extension: ["csv"] },
-                },
-                hidden: true,
-            },
         ],
-    }
+    },
     // {
     //     path: "/apps/modules",
     //     component: Layout,
@@ -199,6 +191,7 @@ export const constantRouterMap = [
     //         },
     //     ],
     // },
+    { path: "*", redirect: "/404", hidden: true },
 ];
 
 export default new Router({
@@ -206,4 +199,4 @@ export default new Router({
     routes: constantRouterMap,
 });
 
-export const asyncRouterMap = [{ path: "*", redirect: "/404", hidden: true }];
+export const asyncRouterMap = [];

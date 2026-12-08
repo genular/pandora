@@ -14,20 +14,31 @@ import { mapGetters } from "vuex";
 
 export default {
     name: "AppMain",
-    data() {
-        return {
-            loadingSpinner: false
-        };
+    created() {
+        this._loadingSpinner = null;
     },
     computed: {
         ...mapGetters(["cachedViews", "is_online"])
     },
     mounted() {
         console.log("AppMain mounted, on-line: " + this.is_online);
+        if (this.is_online === false) {
+            this.toggleLoading();
+        }
+    },
+    beforeDestroy() {
+        this.closeLoadingSpinner();
     },
     methods: {
+        closeLoadingSpinner() {
+            if (this._loadingSpinner && typeof this._loadingSpinner.close === "function") {
+                this._loadingSpinner.close();
+            }
+            this._loadingSpinner = null;
+        },
         serviceUnavaliable() {
-            this.loadingSpinner = this.$loading({
+            this.closeLoadingSpinner();
+            this._loadingSpinner = this.$loading({
                 lock: true,
                 target: ".app-main-inner",
                 customClass: "lost-connectivity",
@@ -38,16 +49,14 @@ export default {
         },
         toggleLoading() {
             if (this.is_online === true) {
-                if (this.loadingSpinner !== false) {
-                    this.loadingSpinner.close();
-                }
+                this.closeLoadingSpinner();
             } else {
                 this.serviceUnavaliable();
             }
         }
     },
     watch: {
-        is_online: function(value) {
+        is_online: function() {
             this.toggleLoading();
         }
     }

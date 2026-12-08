@@ -27,7 +27,7 @@ const main = {
             opened: initialDevice === "desktop" ? !+estore.get("main-sidebar-opened") : false,
             withoutAnimation: false,
         },
-        is_online: false,
+        is_online: typeof navigator !== "undefined" ? Boolean(navigator.onLine) : true,
         backendServerLoad: {},
         systemUpdate: estore.get("main-systemUpdate") || false,
         language: estore.get("main-language") || "en",
@@ -36,7 +36,8 @@ const main = {
         registration_check_counter: estore.get("main-registration_check_counter") || 0,
 
         selectedFiles: estore.get("main-selectedFiles") || [],
-        selectedFileDetails: estore.get("main-selectedFileDetails") || { id: null, columns: [], summary: [] },
+        // Kept in memory only (avoid persisting thousands of column descriptors to localStorage)
+        selectedFileDetails: { id: null, columns: Object.freeze([]), summary: Object.freeze([]) },
 
         packageVersion: packageInfo.version || "N/A",
         packageEnviroment: packageInfo.environment || "development",
@@ -116,8 +117,18 @@ const main = {
             estore.set("main-selectedFiles", selectedFiles);
         },
         SET_SELECTED_FILE_DETAILS: (state, selectedFileDetails) => {
-            state.selectedFileDetails = selectedFileDetails;
-            estore.set("main-selectedFileDetails", selectedFileDetails);
+            var incoming = selectedFileDetails || { id: null, columns: [], summary: [] };
+            var cols = Array.isArray(incoming.columns)
+                ? Object.freeze(incoming.columns.map(function (c) { return c && typeof c === "object" ? Object.freeze(c) : c; }))
+                : Object.freeze([]);
+            var summary = Array.isArray(incoming.summary)
+                ? Object.freeze(incoming.summary.slice())
+                : (incoming.summary && typeof incoming.summary === "object" ? Object.freeze(incoming.summary) : Object.freeze([]));
+            state.selectedFileDetails = {
+                id: typeof incoming.id !== "undefined" ? incoming.id : null,
+                columns: cols,
+                summary: summary,
+            };
         },
         SET_TERMINAL_OPEN: (state, isTerminalOpen) => {
             state.terminal.isTerminalOpen = isTerminalOpen;
@@ -200,12 +211,12 @@ const main = {
         },
         setBackendServerLoad({ commit, state }) {
             return new Promise((resolve, reject) => {
-                APIFetchServerLoad()
+                APIFetchServerLoad({ silentError: true })
                     .then(response => {
-                        if (response.data.success === true) {
+                        if (response && response.data && response.data.success === true) {
                             commit("SET_BACKEND_SERVER_LOAD", response.data.message);
 
-                            if ("system_update" in response.data.message) {
+                            if (response.data.message && "system_update" in response.data.message) {
                                 commit("SET_BACKEND_SYSTEM_UPDATE", response.data.message.system_update);
                             }
 
@@ -215,7 +226,6 @@ const main = {
                         }
                     })
                     .catch(error => {
-                        console.log(error);
                         reject(error);
                     });
             });

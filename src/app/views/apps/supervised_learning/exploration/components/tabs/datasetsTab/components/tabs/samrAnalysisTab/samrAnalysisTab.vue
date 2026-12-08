@@ -3,7 +3,7 @@
         <div v-if="!isTabDisabled">
             <el-row :gutter="16" class="editing-split-row">
                 <el-col :xs="24" :md="9" :lg="7" v-loading="loadingOptions" element-loading-text="Processing">
-                    <el-form ref="settingsForm" :model="settingsForm" class="samr_form pandora-settings-form" size="large" :label-position="isCompact ? 'top' : 'left'" label-width="200px">
+                    <el-form ref="settingsForm" :model="settingsForm" class="samr_form pandora-settings-form" size="small" :label-position="isCompact ? 'top' : 'left'" label-width="185px">
                         <el-form-item label="Delta">
                             <el-slider
                                 v-model="settingsForm.deltaInput.value"
@@ -11,32 +11,31 @@
                                 :max="settingOptions.deltaInput.max"
                                 :step="settingOptions.deltaInput.step"
                                 show-input
-                            >
-                            </el-slider>
+                            ></el-slider>
                         </el-form-item>
                         <el-form-item label="Response">
                             <el-select v-model="settingsForm.responseType_array" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.responseType_array" :key="index" :label="item.title" :value="item.value"> </el-option>
+                                <el-option v-for="(item, index) in settingOptions.responseType_array" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
                             </el-select>
                         </el-form-item>
                         <el-form-item label="Test Statistic">
                             <el-select v-model="settingsForm.testStatistic" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.testStatistic" :key="index" :label="item.title" :value="item.value"> </el-option>
+                                <el-option v-for="(item, index) in settingOptions.testStatistic" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
                             </el-select>
                         </el-form-item>
                         <el-form-item label="Median center the arrays">
                             <el-select v-model="settingsForm.centerArrays" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.centerArrays" :key="index" :label="item.title" :value="item.value"> </el-option>
+                                <el-option v-for="(item, index) in settingOptions.centerArrays" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
                             </el-select>
                         </el-form-item>
                         <el-form-item label="Analysis Type">
                             <el-select v-model="settingsForm.analysisType" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.analysisType" :key="index" :label="item.title" :value="item.value"> </el-option>
+                                <el-option v-for="(item, index) in settingOptions.analysisType" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
                             </el-select>
                         </el-form-item>
-                        <el-form-item label="Time Summary Type">
+                        <el-form-item v-if="isTimecourseResponse" label="Time Summary Type">
                             <el-select v-model="settingsForm.timeSummaryType" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.timeSummaryType" :key="index" :label="item.title" :value="item.value"> </el-option>
+                                <el-option v-for="(item, index) in settingOptions.timeSummaryType" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
                             </el-select>
                         </el-form-item>
                         <el-form-item label="K-Nearest Neighbors">
@@ -46,8 +45,7 @@
                                 :max="settingOptions.numberOfNeighbors.max"
                                 :step="settingOptions.numberOfNeighbors.step"
                                 show-input
-                            >
-                            </el-slider>
+                            ></el-slider>
                         </el-form-item>
                         <el-form-item label="Number of Permutations">
                             <el-input-number
@@ -55,59 +53,133 @@
                                 :step="settingOptions.nperms.step"
                                 :max="settingOptions.nperms.max"
                                 :min="settingOptions.nperms.min"
-                            >
-                            </el-input-number>
+                            ></el-input-number>
                         </el-form-item>
                         <el-form-item label="Random Seed">
-                            <el-input-number v-model="settingsForm.random_seed" :min="1" :max="10000"> </el-input-number>
+                            <el-input-number v-model="settingsForm.random_seed" :min="1" :max="10000"></el-input-number>
                         </el-form-item>
                         <el-form-item>
-                            <div class="pandora-action-buttons">
-                                <el-button type="primary" :loading="loadingResults" round @click="recalculateSAM">Calculate</el-button>
+                            <div class="pandora-action-buttons samr-action-row">
+                                <el-button type="primary" size="small" :loading="loadingResults" round @click="recalculateSAM">Calculate</el-button>
+                                <el-button
+                                    v-if="loadingResults"
+                                    type="danger"
+                                    size="small"
+                                    plain
+                                    round
+                                    icon="el-icon-close"
+                                    @click="cancelSAMJob"
+                                >
+                                    Cancel ({{ formattedElapsed }})
+                                </el-button>
                             </div>
                         </el-form-item>
                     </el-form>
                 </el-col>
-                <el-col :xs="24" :md="15" :lg="17" v-loading="loadingResults" element-loading-text="Processing">
-                    <el-row>
-                        <el-col :span="24" style="text-align: center;">
-                            <!--
+                <el-col :xs="24" :md="15" :lg="17" class="samr-results-col">
+                    <div class="samr-results-toolbar">
+                        <span class="results-count-label">
+                            <template v-if="resultsData.sig_table.length > 0">
+                                {{ resultsData.sig_table.length }} significant feature{{ resultsData.sig_table.length === 1 ? "" : "s" }}
+                            </template>
+                            <template v-else>
+                                Significant features table
+                            </template>
+                        </span>
+                        <div v-if="resultsData.sig_table.length > 0" class="results-export-btns">
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-document"
+                                @click="exportResultsCsv"
+                            >
+                                {{ $te("globals.buttons.export_csv") ? $t("globals.buttons.export_csv") : "Export CSV" }}
+                            </el-button>
+                            <el-button
+                                size="mini"
+                                type="success"
+                                plain
+                                round
+                                icon="el-icon-download"
+                                :loading="exportingExcel"
+                                @click="exportResultsExcel"
+                            >
+                                {{ $te("globals.buttons.export_excel") ? $t("globals.buttons.export_excel") : "Export Excel" }}
+                            </el-button>
+                        </div>
+                    </div>
+
+                    <div class="samr-table-stage">
+                        <div v-if="loadingResults" class="samr-scoped-loading" role="status" aria-live="polite">
+                            <div class="loading-card">
+                                <i class="el-icon-loading loading-spinner"></i>
+                                <div class="loading-title">Running SAMR permutation analysis...</div>
+                                <div class="loading-elapsed">Elapsed: {{ formattedElapsed }}</div>
+                                <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelSAMJob">Cancel</el-button>
+                            </div>
+                        </div>
+                        <el-row>
+                            <el-col :span="24" style="text-align: center;">
+                                <!--
                                     c("Row", "Gene ID", "Gene Name", "Score(d)", "Numerator(r)", "Denominator(s+s0)", "Fold Change", "q-value(%)", "status")
                                     c("row", "gene_id", "gene_name", "score", "numerator", "denominator", "fold_change", "q_value", "status")
                                 -->
-                            <el-table
-                                :data="resultsData.sig_table"
-                                :default-sort="{ prop: 'score', order: 'descending' }"
-                                :size="isMobile ? 'mini' : 'small'"
-                                border
-                                stripe
-                                empty-text="No data available. Please adjust your parameters."
-                                style="width: 100%;"
-                            >
-                                <el-table-column prop="gene_name" label="Name" min-width="175" show-overflow-tooltip sortable></el-table-column>
-                                <el-table-column prop="score" label="Score" min-width="105" align="right" sortable>
-                                    <template slot-scope="scope">
-                                        <span :title="String(scope.row.score)">{{ formatNumeric(scope.row.score) }}</span>
-                                    </template>
-                                </el-table-column>
-                                <el-table-column prop="fold_change" label="Fold Change" min-width="138" align="right" sortable>
-                                    <template slot-scope="scope">
-                                        <span :title="String(scope.row.fold_change)">{{ formatNumeric(scope.row.fold_change) }}</span>
-                                    </template>
-                                </el-table-column>
-                                <el-table-column prop="q_value" label="Q-Value" min-width="112" align="right" sortable>
-                                    <template slot-scope="scope">
-                                        <span :title="String(scope.row.q_value)">{{ formatNumeric(scope.row.q_value) }}</span>
-                                    </template>
-                                </el-table-column>
-                                <el-table-column prop="status" label="Status" min-width="96" align="center" sortable>
-                                    <template slot-scope="scope">
-                                        <el-tag size="mini" :type="scope.row.status === 'UP' ? 'success' : 'danger'">{{ scope.row.status }}</el-tag>
-                                    </template>
-                                </el-table-column>
-                            </el-table>
-                        </el-col>
-                    </el-row>
+                                <el-table
+                                    :data="resultsData.sig_table"
+                                    :default-sort="{ prop: 'score', order: 'descending' }"
+                                    :size="isMobile ? 'mini' : 'small'"
+                                    border
+                                    stripe
+                                    empty-text="No data available. Adjust parameters and click Calculate."
+                                    style="width: 100%;"
+                                >
+                                    <el-table-column prop="gene_name" label="Name" min-width="175" show-overflow-tooltip sortable></el-table-column>
+                                    <el-table-column
+                                        prop="score"
+                                        label="Score"
+                                        min-width="105"
+                                        align="right"
+                                        sortable
+                                        :sort-method="sortByScore"
+                                    >
+                                        <template slot-scope="scope">
+                                            <span :title="formatTooltipValue(scope.row.score)">{{ formatNumeric(scope.row.score) }}</span>
+                                        </template>
+                                    </el-table-column>
+                                    <el-table-column
+                                        prop="fold_change"
+                                        label="Fold Change"
+                                        min-width="138"
+                                        align="right"
+                                        sortable
+                                        :sort-method="sortByFoldChange"
+                                    >
+                                        <template slot-scope="scope">
+                                            <span :title="formatTooltipValue(scope.row.fold_change)">{{ formatNumeric(scope.row.fold_change) }}</span>
+                                        </template>
+                                    </el-table-column>
+                                    <el-table-column
+                                        prop="q_value"
+                                        label="Q-Value"
+                                        min-width="112"
+                                        align="right"
+                                        sortable
+                                        :sort-method="sortByQValue"
+                                    >
+                                        <template slot-scope="scope">
+                                            <span :title="formatTooltipValue(scope.row.q_value)">{{ formatNumeric(scope.row.q_value) }}</span>
+                                        </template>
+                                    </el-table-column>
+                                    <el-table-column prop="status" label="Status" min-width="96" align="center" sortable>
+                                        <template slot-scope="scope">
+                                            <el-tag size="mini" :disable-transitions="true" :type="scope.row.status === 'UP' ? 'success' : 'danger'">{{ scope.row.status }}</el-tag>
+                                        </template>
+                                    </el-table-column>
+                                </el-table>
+                            </el-col>
+                        </el-row>
+                    </div>
                     <el-row v-if="resultsData.request">
                         <el-col :span="24" style="margin-top: 12px;">
                             <div class="samr-params-label">Input parameters</div>
@@ -125,8 +197,81 @@
     </div>
 </template>
 <script>
+import axios from "axios";
 import { fetchSamrFormOptions, submitSAMJob } from "@/api/analysis";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { encodeJsonBase64 } from "@/utils/helpers";
+import { downloadTextBlob } from "@/utils/plotMedia";
+
+var NUMERIC_FIELDS = ["score", "fold_change", "q_value", "row", "numerator", "denominator"];
+
+function toFiniteNumber(val) {
+    if (val === null || typeof val === "undefined" || val === "") {
+        return null;
+    }
+    if (typeof val === "number") {
+        return isFinite(val) ? val : null;
+    }
+    var trimmed = String(val).trim();
+    if (!trimmed) {
+        return null;
+    }
+    var num = Number(trimmed);
+    return isFinite(num) ? num : null;
+}
+
+function compareNumericField(a, b, field) {
+    var rawA = a ? a[field] : null;
+    var rawB = b ? b[field] : null;
+    var numA = typeof rawA === "number" && isFinite(rawA) ? rawA : toFiniteNumber(rawA);
+    var numB = typeof rawB === "number" && isFinite(rawB) ? rawB : toFiniteNumber(rawB);
+
+    if (numA === null && numB === null) {
+        return 0;
+    }
+    // Always push missing / NaN / Infinity values below valid finite numbers
+    if (numA === null) {
+        return -1;
+    }
+    if (numB === null) {
+        return 1;
+    }
+    if (numA === numB) {
+        return 0;
+    }
+    return numA < numB ? -1 : 1;
+}
+
+function coerceSigTableRows(rows) {
+    if (!Array.isArray(rows)) {
+        return [];
+    }
+    return rows.map(function (row) {
+        if (!row || typeof row !== "object") {
+            return row;
+        }
+        var copy = Object.assign({}, row);
+        for (var i = 0; i < NUMERIC_FIELDS.length; i++) {
+            var field = NUMERIC_FIELDS[i];
+            if (Object.prototype.hasOwnProperty.call(copy, field)) {
+                var parsed = toFiniteNumber(copy[field]);
+                copy[field] = parsed;
+            }
+        }
+        return copy;
+    });
+}
+
+function escapeCsvCell(val) {
+    if (val === null || typeof val === "undefined") {
+        return "";
+    }
+    var str = String(val);
+    if (str.indexOf('"') !== -1 || str.indexOf(",") !== -1 || str.indexOf("\n") !== -1 || str.indexOf("\r") !== -1) {
+        return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+}
 
 export default {
     name: "samrAnalysisTab",
@@ -134,12 +279,16 @@ export default {
     props: {
         columnName: {
             type: String,
-            default: ""
+            default: "",
         },
         isTabDisabled: {
             type: Boolean,
-            default: true
-        }
+            default: true,
+        },
+        isActive: {
+            type: Boolean,
+            default: true,
+        },
     },
     data() {
         return {
@@ -148,7 +297,7 @@ export default {
                     value: 0.01,
                     min: 0.01,
                     max: 10,
-                    step: 0.01
+                    step: 0.01,
                 },
                 responseType_array: [],
                 testStatistic: [],
@@ -159,19 +308,19 @@ export default {
                     value: 10,
                     min: 1,
                     max: 50,
-                    step: 1
+                    step: 1,
                 },
                 nperms: {
                     value: 100,
                     min: 25,
                     max: 5000,
-                    step: 5
+                    step: 5,
                 },
-                random_seed: 1337
+                random_seed: 1337,
             },
             settingsForm: {
                 deltaInput: {
-                    value: 0
+                    value: 0.01,
                 },
                 responseType_array: "Two class unpaired",
                 testStatistic: "standard",
@@ -179,81 +328,202 @@ export default {
                 analysisType: "Standard",
                 timeSummaryType: "slope",
                 numberOfNeighbors: {
-                    value: 10
+                    value: 10,
                 },
                 nperms: {
-                    value: 100
+                    value: 100,
                 },
-                random_seed: 6187
+                random_seed: 6187,
             },
             loadingOptions: false,
             loadingResults: false,
+            exportingExcel: false,
+            elapsedSec: 0,
             resultsData: {
                 sig_table: [],
-                request: null
-            }
+                request: null,
+            },
         };
     },
-    mounted() {
-        console.log("mounted: samrAnalysisTab");
-        if (this.isTabDisabled === false) {
-            this.handleFetchFormOptions();
-        }
-    },
     computed: {
+        isTimecourseResponse() {
+            var resp = this.settingsForm && this.settingsForm.responseType_array ? String(this.settingsForm.responseType_array).toLowerCase() : "";
+            return resp.indexOf("timecourse") !== -1;
+        },
+        formattedElapsed() {
+            var mins = Math.floor(this.elapsedSec / 60);
+            var secs = this.elapsedSec % 60;
+            return mins + ":" + (secs < 10 ? "0" + secs : String(secs));
+        },
         selectedFeatureSetId: {
             get() {
                 return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
-            }
+            },
+        },
+    },
+    created() {
+        this._optionsCancelSource = null;
+        this._jobCancelSource = null;
+        this._jobSeq = 0;
+        this._elapsedTimer = null;
+    },
+    mounted() {
+        if (this.isTabDisabled === false) {
+            this.handleFetchFormOptions();
+        }
+    },
+    beforeDestroy() {
+        this.stopElapsedTimer();
+        this._jobSeq += 1;
+        if (this._optionsCancelSource) {
+            this._optionsCancelSource.cancel("Component destroyed");
+            this._optionsCancelSource = null;
+        }
+        if (this._jobCancelSource) {
+            this._jobCancelSource.cancel("Component destroyed");
+            this._jobCancelSource = null;
         }
     },
     methods: {
+        startElapsedTimer() {
+            this.stopElapsedTimer();
+            this.elapsedSec = 0;
+            var self = this;
+            this._elapsedTimer = setInterval(function () {
+                if (!document.hidden) {
+                    self.elapsedSec += 1;
+                }
+            }, 1000);
+        },
+        stopElapsedTimer() {
+            if (this._elapsedTimer !== null) {
+                clearInterval(this._elapsedTimer);
+                this._elapsedTimer = null;
+            }
+        },
+        sortByScore(a, b) {
+            return compareNumericField(a, b, "score");
+        },
+        sortByFoldChange(a, b) {
+            return compareNumericField(a, b, "fold_change");
+        },
+        sortByQValue(a, b) {
+            return compareNumericField(a, b, "q_value");
+        },
+        formatTooltipValue(val) {
+            return val === null || typeof val === "undefined" ? "N/A" : String(val);
+        },
         formatNumeric(val) {
-            const num = Number(val);
-            if (val === null || val === "" || isNaN(num)) {
-                return val;
+            if (val === null || typeof val === "undefined" || val === "") {
+                return "N/A";
+            }
+            const num = typeof val === "number" ? val : toFiniteNumber(val);
+            if (num === null) {
+                return String(val);
             }
             return Number.isInteger(num) ? String(num) : num.toFixed(4);
+        },
+        cancelSAMJob(silent) {
+            this._jobSeq += 1;
+            if (this._jobCancelSource) {
+                this._jobCancelSource.cancel("SAMR job cancelled");
+                this._jobCancelSource = null;
+            }
+            this.loadingResults = false;
+            this.stopElapsedTimer();
+            if (silent !== true) {
+                this.$message({
+                    type: "info",
+                    message: "SAMR request cancelled. Note: the single-threaded R backend may still finish the active job in the background.",
+                    duration: 5000,
+                });
+            }
         },
         recalculateSAM() {
             this.handleSubmitSAMJob();
         },
         handleSubmitSAMJob() {
+            if (this._jobCancelSource) {
+                this._jobCancelSource.cancel("Superseded SAMR job");
+            }
+            var source = axios.CancelToken.source();
+            this._jobCancelSource = source;
+            var seq = this._jobSeq + 1;
+            this._jobSeq = seq;
+
+            var payloadSettings = Object.assign({}, this.settingsForm, {
+                analysisType: this.settingsForm.analysisType || "Standard",
+                timeSummaryType: this.settingsForm.timeSummaryType || "slope",
+                deltaInput: {
+                    value: typeof this.settingsForm.deltaInput.value === "number" && this.settingsForm.deltaInput.value >= this.settingOptions.deltaInput.min
+                        ? this.settingsForm.deltaInput.value
+                        : 0.01,
+                },
+            });
+
             this.loadingResults = true;
-            submitSAMJob({ resampleID: this.selectedFeatureSetId, settings: encodeURIComponent(window.btoa(JSON.stringify(this.settingsForm))) })
-                .then(response => {
-                    if (response.data.status === "success" && response.data.message) {
+            this.startElapsedTimer();
+
+            submitSAMJob(
+                {
+                    resampleID: this.selectedFeatureSetId,
+                    settings: encodeJsonBase64(payloadSettings),
+                },
+                { cancelToken: source.token }
+            )
+                .then((response) => {
+                    if (seq !== this._jobSeq) {
+                        return;
+                    }
+                    this._jobCancelSource = null;
+                    this.stopElapsedTimer();
+                    if (response && response.data && response.data.status === "success" && response.data.message) {
                         this.resultsData = {
-                            sig_table: Array.isArray(response.data.message.sig_table) ? response.data.message.sig_table : [],
-                            request: response.data.message.request ? JSON.stringify(response.data.message.request, null, 2) : null
+                            sig_table: coerceSigTableRows(response.data.message.sig_table),
+                            request: response.data.message.request ? JSON.stringify(response.data.message.request, null, 2) : null,
                         };
                     } else {
-                        const errMsg = response.data && typeof response.data.message === "string"
-                            ? response.data.message
-                            : this.$t("globals.errors.request_general");
+                        const errMsg =
+                            response && response.data && typeof response.data.message === "string"
+                                ? response.data.message
+                                : this.$t("globals.errors.request_general");
                         this.$message({ message: errMsg, type: "warning" });
-                        console.log(response.data);
+                        console.log(response ? response.data : null);
                     }
                     this.loadingResults = false;
                 })
-                .catch(error => {
+                .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (seq !== this._jobSeq) {
+                        return;
+                    }
+                    this._jobCancelSource = null;
+                    this.stopElapsedTimer();
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
-                        type: "error"
+                        type: "error",
                     });
                     console.log(error);
                     this.loadingResults = false;
                 });
         },
         handleFetchFormOptions() {
+            if (this._optionsCancelSource) {
+                this._optionsCancelSource.cancel("Superseded SAMR options fetch");
+            }
+            var source = axios.CancelToken.source();
+            this._optionsCancelSource = source;
             this.loadingOptions = true;
-            fetchSamrFormOptions()
-                .then(response => {
-                    if (response.data.status === "success") {
-                        console.log(response.data.message);
+
+            fetchSamrFormOptions({ cancelToken: source.token })
+                .then((response) => {
+                    this._optionsCancelSource = null;
+                    if (response && response.data && response.data.status === "success" && response.data.message) {
                         this.settingOptions = response.data.message;
                         if (!this.settingsForm.analysisType && Array.isArray(this.settingOptions.analysisType) && this.settingOptions.analysisType.length > 0) {
                             this.settingsForm.analysisType = this.settingOptions.analysisType[0].value;
@@ -261,51 +531,203 @@ export default {
                         if (!this.settingsForm.timeSummaryType && Array.isArray(this.settingOptions.timeSummaryType) && this.settingOptions.timeSummaryType.length > 0) {
                             this.settingsForm.timeSummaryType = this.settingOptions.timeSummaryType[0].value;
                         }
-                        if (typeof this.settingOptions.deltaInput === "object" && this.settingOptions.deltaInput !== null && !this.settingsForm.deltaInput.value) {
-                            this.settingsForm.deltaInput.value = this.settingOptions.deltaInput.value;
+                        if (typeof this.settingOptions.deltaInput === "object" && this.settingOptions.deltaInput !== null) {
+                            var minDelta = typeof this.settingOptions.deltaInput.min === "number" ? this.settingOptions.deltaInput.min : 0.01;
+                            if (!this.settingsForm.deltaInput.value || this.settingsForm.deltaInput.value < minDelta) {
+                                this.settingsForm.deltaInput.value = this.settingOptions.deltaInput.value || minDelta;
+                            }
                         }
                     } else {
-                        console.log(response.data);
+                        console.log(response ? response.data : null);
                     }
                     this.loadingOptions = false;
                 })
-                .catch(error => {
+                .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    this._optionsCancelSource = null;
                     console.log(error);
                     this.loadingOptions = false;
                 });
-        }
+        },
+        getExportColumns() {
+            var rows = this.resultsData.sig_table || [];
+            var standardCols = ["row", "gene_id", "gene_name", "score", "numerator", "denominator", "fold_change", "q_value", "status"];
+            if (rows.length === 0) {
+                return standardCols;
+            }
+            var first = rows[0] || {};
+            var present = standardCols.filter(function (c) {
+                return Object.prototype.hasOwnProperty.call(first, c);
+            });
+            return present.length > 0 ? present : Object.keys(first);
+        },
+        exportResultsCsv() {
+            var rows = this.resultsData.sig_table || [];
+            if (rows.length === 0) {
+                return;
+            }
+            var cols = this.getExportColumns();
+            var lines = [cols.map(escapeCsvCell).join(",")];
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i] || {};
+                lines.push(
+                    cols
+                        .map(function (c) {
+                            return escapeCsvCell(r[c]);
+                        })
+                        .join(",")
+                );
+            }
+            var filename = "samr_resample_" + this.selectedFeatureSetId + ".csv";
+            downloadTextBlob(lines.join("\r\n"), filename, "text/csv;charset=utf-8");
+        },
+        exportResultsExcel() {
+            var rows = this.resultsData.sig_table || [];
+            if (rows.length === 0) {
+                return;
+            }
+            var cols = this.getExportColumns();
+            var matrix = rows.map(function (r) {
+                return cols.map(function (c) {
+                    return r && r[c] !== null && typeof r[c] !== "undefined" ? r[c] : "";
+                });
+            });
+            this.exportingExcel = true;
+            import("@/vendor/Export2Excel")
+                .then((excel) => {
+                    excel.export_json_to_excel(cols, matrix, "samr_resample_" + this.selectedFeatureSetId);
+                    this.exportingExcel = false;
+                })
+                .catch((error) => {
+                    console.error("Failed to export SAMR Excel:", error);
+                    this.$message.error("Unable to export Excel file.");
+                    this.exportingExcel = false;
+                });
+        },
     },
     watch: {
-        /**
-         * Once tab is enabled lets load the data
-         * @param  boolean  newVal New item value
-         * @param  boolean  oldVal Old item value
-         * @return null
-         */
-        isTabDisabled: function(newVal, oldVal) {
-            if (newVal === false) {
+        selectedFeatureSetId() {
+            if (this.loadingResults) {
+                this.cancelSAMJob(true);
+            }
+            this.resultsData = {
+                sig_table: [],
+                request: null,
+            };
+        },
+        /** Once tab is enabled lets load the data */
+        isTabDisabled(newVal) {
+            if (newVal === false && this.settingOptions.responseType_array.length === 0) {
                 this.handleFetchFormOptions();
             }
-        }
-    }
+        },
+    },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 .samr_form {
     .el-form-item {
-        margin-bottom: 5px;
+        margin-bottom: 8px;
         label {
             color: #333333;
             font-weight: 500;
         }
     }
 }
+
+.samr-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.samr-results-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+
+    .results-count-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: #2c2e3e;
+    }
+
+    .results-export-btns {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+
+        .el-button {
+            margin-left: 0;
+        }
+    }
+}
+
+.samr-table-stage {
+    position: relative;
+    min-height: 160px;
+}
+
+.samr-scoped-loading {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 15;
+    background: rgba(255, 255, 255, 0.86);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    border-radius: 6px;
+
+    .loading-card {
+        background: #ffffff;
+        border: 1px solid #e2e5ef;
+        border-radius: 8px;
+        padding: 16px 22px;
+        text-align: center;
+        box-shadow: 0 6px 20px rgba(24, 28, 50, 0.08);
+        max-width: 300px;
+        width: 100%;
+    }
+
+    .loading-spinner {
+        font-size: 24px;
+        color: #181a24;
+        margin-bottom: 8px;
+        display: block;
+    }
+
+    .loading-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #2c2e3e;
+        margin-bottom: 4px;
+    }
+
+    .loading-elapsed {
+        font-size: 12px;
+        color: #6b7280;
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 10px;
+    }
+}
+
 .samr-params-label {
     font-size: 12.5px;
     font-weight: 600;
     color: #303133;
     margin-bottom: 6px;
 }
+
 .code-output {
     max-width: 100%;
     max-height: 280px;

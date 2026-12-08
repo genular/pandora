@@ -1,234 +1,335 @@
 <template>
-    <div class="editing-umap-tab" v-loading.fullscreen.lock="loadingPlot" :element-loading-text="$t('globals.page_loading')">
+    <div class="editing-umap-tab">
         <el-row type="flex" align="top" v-if="tabEnabled === false">
             <el-col :span="24">
-                <el-alert :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')" description="Tab is currently disabled. Please try to refresh or choose another file from Workspace." type="warning" style="margin-top: 20px" show-icon :closable="false"></el-alert>
+                <el-alert
+                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
+                    description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                    type="warning"
+                    style="margin-top: 12px"
+                    show-icon
+                    :closable="false"
+                ></el-alert>
             </el-col>
         </el-row>
         <el-row v-else :gutter="16" class="editing-split-row">
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
-                <el-row>
-                    <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
-                        <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
-                            <el-collapse-item title="Column Selection" name="columnSelection">
-                                <el-form-item label="Columns">
-                                    <el-button size="mini" class="filter-item" type="success" style="padding: 3px 6px" v-waves icon="el-icon-download" @click="downloadTable" round></el-button>
-                                    <el-tooltip placement="top" style="padding-left: 5px">
-                                        <div slot="content">Please select columns you wish to analyze and plot. Leaving this empty will take all columns except excluded ones.</div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
-                                    <el-select style="width: 100%; margin-top: 4px;" v-model="settingsForm.selectedColumns" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
-                                            (userInput) => {
-                                                querySearch(userInput);
-                                            }
-                                        ">
-                                        <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item" v-bind:class="{
-                                                item_danger: item.valid_numeric !== 1,
-                                            }">
-                                            <el-row>
-                                                <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
-                                                    {{ item.original }}
-                                                </el-col>
-                                                <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
-                                                    {{ item.valid_10p === 1 ? "*" : "" }}
-                                                    {{ item.unique_count }}
-                                                    {{ item.na_percentage > 0 ? "NA" : "" }}
-                                                </el-col>
-                                            </el-row>
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
-                                <el-form-item label="First (n) columns">
-                                    <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
-                                </el-form-item>
-                                <el-form-item label="Exclude Columns">
-                                    <el-select style="width: 100%;" v-model="settingsForm.excludedColumns" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
-                                            (userInput) => {
-                                                querySearch(userInput);
-                                            }
-                                        ">
-                                        <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item">
-                                            <el-row>
-                                                <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
-                                                    {{ item.original }}
-                                                </el-col>
-                                                <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
-                                                    {{ item.valid_10p === 1 ? "*" : "" }}
-                                                    {{ item.unique_count }}
-                                                    {{ item.na_percentage > 0 ? "NA" : "" }}
-                                                </el-col>
-                                            </el-row>
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
-                                <el-form-item label="Grouping variable">
-                                    <el-select style="width: 100%;" v-model="settingsForm.groupingVariables" multiple filterable remote default-first-option reserve-keyword value-key="remapped" clearable collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')" :remote-method="
-                                            (userInput) => {
-                                                querySearch(userInput);
-                                            }
-                                        ">
-                                        <el-option v-for="item in selectedFileDetailsDisplay" :key="item.remapped" :label="item.original" :value="item" :disabled="item.valid_10p !== 1 || item.unique_count < 2">
-                                            <el-row>
-                                                <el-col :span="16" style="float: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap" :title="item.original">
-                                                    {{ item.original }}
-                                                </el-col>
-                                                <el-col :span="8" style="float: left; color: #8492a6; font-size: 13px; text-align: right;">
-                                                    {{ item.valid_10p === 1 ? "*" : "" }}
-                                                    {{ item.unique_count }}
-                                                    {{ item.na_percentage > 0 ? "NA" : "" }}
-                                                </el-col>
-                                            </el-row>
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
-                            </el-collapse-item>
-
-                            <el-collapse-item title="Preprocessing & Split" name="preprocessingOptions">
-                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title')">
-                                    <el-select style="width: 100%" v-model="selectedPreProcess" clearable collapse-tags :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')" multiple>
-                                        <el-option v-for="item in selectedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
-                                            <div class="preprocess-option-row">
-                                                <span class="preprocess-option-key">{{ item.value }}</span>
-                                                <span class="preprocess-option-label">
-                                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                                </span>
+                <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
+                    <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
+                        <el-collapse-item title="Column Selection" name="columnSelection">
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">Columns</span>
+                                    <span class="field-label-actions">
+                                        <el-tooltip placement="top">
+                                            <div slot="content">
+                                                Please select columns you wish to analyze and plot. Leaving this empty will take all columns except excluded ones.
                                             </div>
-                                        </el-option>
-                                    </el-select>
-                                </el-form-item>
-                                <el-form-item label="Remove NA">
-                                    <el-switch v-model="settingsForm.removeNA"></el-switch>
-                                    <el-tooltip placement="top" style="padding-left: 8px">
-                                        <div slot="content">Should we drop rows with NA values in dataset before any calculation?</div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                        <el-button
+                                            size="mini"
+                                            type="success"
+                                            plain
+                                            circle
+                                            icon="el-icon-download"
+                                            title="Export column metadata (Excel)"
+                                            v-waves
+                                            @click="downloadTable"
+                                        ></el-button>
+                                    </span>
+                                </div>
+                                <column-select
+                                    v-model="settingsForm.selectedColumns"
+                                    :columns="availableColumns"
+                                    :multiple="true"
+                                    :emit-object="true"
+                                    value-key="remapped"
+                                    size="small"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                />
+                            </el-form-item>
+
+                            <el-form-item label="First (n) columns">
+                                <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
+                            </el-form-item>
+
+                            <el-form-item label="Exclude Columns">
+                                <column-select
+                                    v-model="settingsForm.excludedColumns"
+                                    :columns="availableColumns"
+                                    :multiple="true"
+                                    :emit-object="true"
+                                    value-key="remapped"
+                                    size="small"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                />
+                            </el-form-item>
+
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">Grouping variable</span>
+                                    <el-tooltip placement="top">
+                                        <div slot="content">
+                                            Optional categorical column(s) (&lt; 10% unique values, &ge; 2 levels) for supervised metric-learning UMAP tabs and optional train/test partition projection.
+                                        </div>
                                         <i class="el-icon-question"></i>
                                     </el-tooltip>
-                                </el-form-item>
-                                <el-form-item label="Partition split (%)">
-                                    <el-slider v-model="settingsForm.selectedPartitionSplit" :step="5" :min="50" :max="100" show-input :format-tooltip="formatPartitionSplitTooltip" show-stops></el-slider>
-                                </el-form-item>
-                            </el-collapse-item>
-
-                            <el-collapse-item title="Theme Settings" name="themeSettings">
-                                <el-row class="settings-mini-grid">
-                                    <el-col :span="12">
-                                        <el-form-item label="Theme">
-                                            <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
-                                                <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                                    <span style="float: left">{{ item.name }}</span>
-                                                    <span style="float: right; color: #8492a6; font-size: 13px">
-                                                        <el-tooltip placement="top">
-                                                            <div slot="content" style="text-align: center">
-                                                                <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
-                                                                <br />
-                                                                <span style="max-width: 150px; display: block">{{ item.description }}</span>
-                                                            </div>
-                                                            <span class="el-icon-info"></span>
-                                                        </el-tooltip>
-                                                    </span>
-                                                </el-option>
-                                            </el-select>
-                                        </el-form-item>
-                                    </el-col>
-                                    <el-col :span="12">
-                                        <el-form-item label="Color">
-                                            <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
-                                                <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                                    <span style="float: left">{{ item.value }}</span>
-                                                    <span style="float: right; color: #8492a6; font-size: 13px">
-                                                        <el-tooltip placement="top">
-                                                            <div slot="content" style="text-align: center">
-                                                                <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
-                                                                <br />
-                                                                <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
-                                                            </div>
-                                                            <span class="el-icon-info"></span>
-                                                        </el-tooltip>
-                                                    </span>
-                                                </el-option>
-                                            </el-select>
-                                        </el-form-item>
-                                    </el-col>
-                                    <el-col :span="12">
-                                        <el-form-item label="Font size">
-                                            <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
-                                        </el-form-item>
-                                    </el-col>
-                                    <el-col :span="12">
-                                        <el-form-item label="Ratio">
-                                            <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
-                                        </el-form-item>
-                                    </el-col>
-                                </el-row>
-                            </el-collapse-item>
-                        </el-collapse>
-                        <div class="pandora-action-buttons">
-                            <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
-                                <div slot="content">
-                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
                                 </div>
-                                <el-button type="danger" size="small" round @click="downloadRawData">
-                                    {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                    <i class="el-icon-download el-icon-right"></i>
-                                </el-button>
-                            </el-tooltip>
-                            <el-button type="primary" size="small" round @click="redrawImage">
-                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                                <column-select
+                                    v-model="settingsForm.groupingVariables"
+                                    :columns="availableColumns"
+                                    :multiple="true"
+                                    :emit-object="true"
+                                    value-key="remapped"
+                                    size="small"
+                                    :option-disabled-fn="isGroupingOptionDisabled"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                />
+                            </el-form-item>
+                        </el-collapse-item>
+
+                        <el-collapse-item title="Preprocessing & Split" name="preprocessingOptions">
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title") }}</span>
+                                    <el-tooltip placement="top">
+                                        <div slot="content">
+                                            Apply caret preprocessing before UMAP. When Partition split &lt; 100%, preprocessing is fit strictly on Training rows to prevent data leakage.
+                                        </div>
+                                        <i class="el-icon-question"></i>
+                                    </el-tooltip>
+                                </div>
+                                <el-select
+                                    size="small"
+                                    :value="selectedPreProcess"
+                                    clearable
+                                    collapse-tags
+                                    multiple
+                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')"
+                                    @input="handlePreProcessChange"
+                                >
+                                    <el-option v-for="item in computedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
+                                        <div class="preprocess-option-row">
+                                            <span class="preprocess-option-key">{{ item.value }}</span>
+                                            <span class="preprocess-option-label">
+                                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
+                                            </span>
+                                        </div>
+                                    </el-option>
+                                </el-select>
+                            </el-form-item>
+
+                            <el-form-item>
+                                <div class="switch-row">
+                                    <span class="field-label-text">
+                                        Remove NA
+                                        <el-tooltip placement="top">
+                                            <div slot="content">Drop rows with missing (NA) values before calculating UMAP.</div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                    </span>
+                                    <el-switch v-model="settingsForm.removeNA"></el-switch>
+                                </div>
+                            </el-form-item>
+
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">Partition split (%)</span>
+                                    <el-tooltip placement="top">
+                                        <div slot="content">
+                                            Used when a grouping variable is selected to fit supervised UMAP on the Training split and project Testing samples.
+                                        </div>
+                                        <i class="el-icon-question"></i>
+                                    </el-tooltip>
+                                </div>
+                                <el-slider
+                                    v-model="settingsForm.selectedPartitionSplit"
+                                    :step="5"
+                                    :min="50"
+                                    :max="100"
+                                    :disabled="!hasGroupingSelected"
+                                    show-input
+                                    :format-tooltip="formatPartitionSplitTooltip"
+                                    show-stops
+                                ></el-slider>
+                            </el-form-item>
+                        </el-collapse-item>
+
+                        <el-collapse-item title="Theme & Layout" name="themeSettings">
+                            <el-row class="settings-mini-grid">
+                                <el-col :span="12">
+                                    <el-form-item label="Theme">
+                                        <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                                            <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
+                                                <span style="float: left">{{ item.name }}</span>
+                                                <span style="float: right; color: #8492a6; font-size: 13px">
+                                                    <el-tooltip placement="top">
+                                                        <div slot="content" style="text-align: center">
+                                                            <img
+                                                                loading="lazy"
+                                                                :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'"
+                                                                style="height: 125px"
+                                                            />
+                                                            <br />
+                                                            <span style="max-width: 150px; display: block">{{ item.description }}</span>
+                                                        </div>
+                                                        <span class="el-icon-info"></span>
+                                                    </el-tooltip>
+                                                </span>
+                                            </el-option>
+                                        </el-select>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item label="Color">
+                                        <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                                            <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
+                                                <span style="float: left">{{ item.value }}</span>
+                                                <span style="float: right; color: #8492a6; font-size: 13px">
+                                                    <el-tooltip placement="top">
+                                                        <div slot="content" style="text-align: center">
+                                                            <img
+                                                                loading="lazy"
+                                                                :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'"
+                                                                style="height: 125px"
+                                                            />
+                                                            <br />
+                                                            <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                        </div>
+                                                        <span class="el-icon-info"></span>
+                                                    </el-tooltip>
+                                                </span>
+                                            </el-option>
+                                        </el-select>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item label="Font size">
+                                        <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item label="Point size">
+                                        <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.5" :max="15"></el-input-number>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item label="Ratio">
+                                        <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
+                                    </el-form-item>
+                                </el-col>
+                            </el-row>
+                        </el-collapse-item>
+                    </el-collapse>
+
+                    <div class="pandora-action-buttons">
+                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
+                            Reset defaults
+                        </el-button>
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button type="danger" size="small" plain round @click="downloadRawData">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
                             </el-button>
-                        </div>
-                    </el-form>
-                </el-row>
+                        </el-tooltip>
+                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
+                            Cancel
+                        </el-button>
+                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
+                </el-form>
             </el-col>
-            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container" style="text-align: center">
+
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
-                    <el-tab-pane label="UMAP Analysis" name="umap_plot" :disabled="isTabDisabled('umap_plot')">
-                        <el-tabs v-if="Array.isArray(plot_data.umap_plot) && plot_data.umap_plot.length > 0" :value="'tab_umap_grouped_0'" :tab-position="responsiveTabPosition('right')" type="card" class="tab-container-third-vertical">
-                            
-                            <el-tab-pane v-for="(plotData, plotIndex) in plot_data.umap_plot" :key="'tab_umap_grouped_' + plotIndex" :label="plotData.name" :name="'tab_umap_grouped_' + plotIndex">
+                    <el-tab-pane
+                        label="UMAP Analysis"
+                        name="umap_plot"
+                        :disabled="activeTab !== 'umap_plot' && isTabDisabled('umap_plot')"
+                    >
+                        <el-tabs
+                            v-if="hasUmapPlots"
+                            v-model="activeUmapGroupTab"
+                            :tab-position="responsiveTabPosition('right')"
+                            type="card"
+                            class="tab-container-third-vertical"
+                        >
+                            <el-tab-pane
+                                v-for="(plotData, plotIndex) in plot_data.umap_plot"
+                                :key="'tab_umap_grouped_' + plotIndex"
+                                :label="plotData.name"
+                                :name="'tab_umap_grouped_' + plotIndex"
+                                :lazy="plotIndex !== 0"
+                            >
                                 <el-row :gutter="12">
-                                    <el-col :span="24" style="margin-bottom: 12px;">
-                                        <span class="tab_intro_text" v-if="plotData.name === 'Main Plot'">
-                                            UMAP Display of Supervised Learning embedding, where numeric values are leveraged so that similar points are closer together.
+                                    <el-col :span="24" style="margin-bottom: 10px; text-align: left;">
+                                        <span class="tab_intro_text" v-if="plotData.isMain">
+                                            Unsupervised UMAP embedding — numeric features are projected into 2D so that similar samples appear closer together.
                                         </span>
                                         <span class="tab_intro_text" v-else>
-                                            UMAP Display of Metric Learning embedding, where numeric values are leveraged so that similar points are closer together.
-                                            <br />
-                                            <div v-if="typeof plotData.text !== 'undefined' && plotData.text.length > 0">
-                                                {{ plotData.text }}
-                                            </div>
+                                            Supervised UMAP embedding (metric learning) grouped by "{{ plotData.name }}" — class labels and numeric features guide the projection so similar samples cluster together.
+                                            <div v-if="plotData.text" class="umap-split-meta">{{ plotData.text }}</div>
                                         </span>
                                     </el-col>
 
-                                    <el-col :xs="24" :lg="hasTestPlot(plotData) ? 12 : 24" v-if="plotData.train && plotData.train.png" class="umap_training">
-                                        <div class="umap-split-label">Training</div>
-                                        <div class="plot-action-bar">
-                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('umap_plot', plotIndex, 'train')">
-                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                            </el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <img class="animated fadeIn analysis_images analysis_images_umap" :src="'data:image/png;base64,' + plotData.train.png" />
-                                        </div>
+                                    <el-col :xs="24" :lg="plotData.testUrl ? 12 : 24" class="umap_training">
+                                        <plot-viewer
+                                            :src="plotData.trainUrl"
+                                            :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
+                                            :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
+                                            :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
+                                            :loading="loadingPlot"
+                                            loading-text="Computing UMAP embedding..."
+                                            :error-message="plotError"
+                                            :show-svg-download="Boolean(plotData.trainHasSvg)"
+                                            :show-empty-action="false"
+                                            @cancel="cancelActiveRequest(false)"
+                                            @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
+                                        />
                                     </el-col>
 
-                                    <el-col :xs="24" :lg="12" v-if="hasTestPlot(plotData)" class="umap_testing">
-                                        <div class="umap-split-label">Testing</div>
-                                        <div class="plot-action-bar">
-                                            <el-button size="mini" type="primary" plain icon="el-icon-download" @click="downloadPlotImage('umap_plot', plotIndex, 'test')">
-                                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_svg_plot.title") }}
-                                            </el-button>
-                                        </div>
-                                        <div class="plot-image-wrapper">
-                                            <img class="animated fadeIn analysis_images analysis_images_umap" :src="'data:image/png;base64,' + plotData.test.png" />
-                                        </div>
+                                    <el-col v-if="plotData.testUrl" :xs="24" :lg="12" class="umap_testing">
+                                        <plot-viewer
+                                            :src="plotData.testUrl"
+                                            :title="plotData.name + ' — Testing'"
+                                            caption="Supervised UMAP embedding (Testing projection)"
+                                            :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
+                                            :loading="loadingPlot"
+                                            loading-text="Computing UMAP embedding..."
+                                            :show-svg-download="Boolean(plotData.testHasSvg)"
+                                            :show-empty-action="false"
+                                            @cancel="cancelActiveRequest(false)"
+                                            @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
+                                        />
                                     </el-col>
                                 </el-row>
                             </el-tab-pane>
                         </el-tabs>
-                        <div v-else class="plot-placeholder">
-                            <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
-                        </div>
+
+                        <plot-viewer
+                            v-else
+                            :src="''"
+                            title="UMAP Embedding"
+                            :loading="loadingPlot"
+                            loading-text="Computing UMAP embedding..."
+                            :error-message="plotError"
+                            empty-icon="el-icon-s-flag"
+                            empty-title="No UMAP embedding generated yet"
+                            empty-description="Computes a fast 2D Uniform Manifold Approximation and Projection (unsupervised by default, plus supervised metric learning tabs when grouping variables are selected)."
+                            empty-hint="Optional: pick a grouping variable and lower Partition split below 100% to project held-out test samples without data leakage."
+                            :show-empty-action="true"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            @generate="redrawImage"
+                            @cancel="cancelActiveRequest(false)"
+                        />
                     </el-tab-pane>
-                    <el-tab-pane label="SVM" name="umap_svm" :disabled="true">
+                    <el-tab-pane label="SVM" name="umap_svm" :disabled="true" :lazy="true">
                         <el-row>
                             <el-col :span="24"></el-col>
                         </el-row>
@@ -239,8 +340,11 @@
     </div>
 </template>
 <script>
-import { getOverViewAavailableColumns, fetchUmapPlot } from "@/api/plots";
-import Fuse from "fuse.js";
+import axios from "axios";
+import { fetchUmapPlot } from "@/api/plots";
+import PlotViewer from "@/components/PlotViewer";
+import ColumnSelect from "@/components/ColumnSelect";
+import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -248,94 +352,84 @@ import plotThemes from "@/assets/plots/themes.json";
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
+const CANCEL_NOTICE =
+    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
+const PREPROCESS_RULES = [
+    { value: "center", incompatible: ["knnImpute"] },
+    { value: "scale", incompatible: ["knnImpute"] },
+    { value: "knnImpute", incompatible: ["center", "scale"] },
+    { value: "bagImpute", incompatible: ["medianImpute"] },
+    { value: "medianImpute", incompatible: ["bagImpute"] },
+    { value: "corr", incompatible: [] },
+    { value: "zv", incompatible: [] },
+    { value: "nzv", incompatible: [] },
+];
+
+function hasImputationMethod(list) {
+    if (!Array.isArray(list)) {
+        return false;
+    }
+    return list.some(function (m) {
+        return IMPUTATION_METHODS.indexOf(m) !== -1;
+    });
+}
+
+function createDefaultSettings() {
+    return {
+        selectedColumns: [],
+        excludedColumns: [],
+        groupingVariables: [],
+        preProcessDataset: [],
+        fontSize: 12,
+        pointSize: 2.5,
+        theme: "theme_bw",
+        colorPalette: "Set1",
+        aspect_ratio: 1,
+
+        cutOffColumnSize: 50000,
+        removeNA: true,
+
+        selectedPartitionSplit: 100,
+        includeOtherGroups: false,
+        anyNAValues: false,
+        categoricalVariables: false,
+    };
+}
+
+function createEmptyPlotData() {
+    return Object.freeze({
+        umap_plot: Object.freeze([]),
+        saveObjectHash: false,
+    });
+}
+
 export default {
     name: "umapTab",
     mixins: [responsiveMixin],
+    components: {
+        PlotViewer,
+        ColumnSelect,
+    },
     directives: {
         waves,
     },
     data() {
         return {
-            activeSections: [],
+            activeSections: ["columnSelection"],
             tabEnabled: false,
-            fuseIndex: null,
             loadingPlot: false,
+            plotError: "",
             activeTab: "umap_plot",
-
-            selectedFileDetailsDisplay: [],
-
-            selectedPreProcessOptions: [{
-                    value: "center",
-                    incompatible: [],
-                    disabled: false,
-                },
-                {
-                    value: "scale",
-                    incompatible: [],
-                    disabled: false,
-                },
-                {
-                    value: "knnImpute",
-                    incompatible: ["scale", "center"],
-                    disabled: false,
-                },
-                {
-                    value: "bagImpute",
-                    incompatible: ["medianImpute"],
-                    disabled: false,
-                },
-                {
-                    value: "medianImpute",
-                    incompatible: ["bagImpute"],
-                    disabled: false,
-                },
-                {
-                    value: "corr",
-                    incompatible: [],
-                    disabled: false,
-                },
-                {
-                    value: "zv",
-                    incompatible: [],
-                    disabled: false,
-                },
-                {
-                    value: "nzv",
-                    incompatible: [],
-                    disabled: false,
-                }
-            ],
+            activeUmapGroupTab: "tab_umap_grouped_0",
 
             settingsOptions: {
-                availableColumns: [],
                 theme: plotThemes,
                 colorPalette: plotColorPalettes,
             },
-            activeSections: [],
 
-            settingsForm: {
-                selectedColumns: [],
-                excludedColumns: [],
-                groupingVariables: [],
-                preProcessDataset: [],
-                fontSize: 12,
-                theme: "theme_bw",
-                colorPalette: "Set1",
-                aspect_ratio: 1,
-
-                cutOffColumnSize: 50000,
-                removeNA: true,
-
-                selectedPartitionSplit: 100,
-                includeOtherGroups: false,
-                anyNAValues: false,
-                categoricalVariables: false
-            },
-            plot_data: {
-                umap_plot: [],
-
-                saveObjectHash: false,
-            },
+            settingsForm: createDefaultSettings(),
+            plot_data: createEmptyPlotData(),
         };
     },
     computed: {
@@ -347,7 +441,6 @@ export default {
                 this.$store.dispatch("setSimonExplorationnActiveTabName", value);
             },
         },
-        // Array of selected files from Workspace
         selectedFiles: {
             get() {
                 return this.$store.getters.selectedFiles;
@@ -355,6 +448,11 @@ export default {
             set(value) {
                 this.$store.dispatch("setSelectedFiles", value);
             },
+        },
+        primaryFileId() {
+            return Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]
+                ? this.selectedFiles[0].id
+                : null;
         },
         selectedFileDetails: {
             get() {
@@ -364,8 +462,21 @@ export default {
                 this.$store.dispatch("setSelectedFileDetails", value);
             },
         },
-        reverseSelectedColumns() {
-            return this.settingsForm.selectedColumns.slice().reverse();
+        selectedFileId() {
+            return this.selectedFileDetails && typeof this.selectedFileDetails.id !== "undefined"
+                ? this.selectedFileDetails.id
+                : null;
+        },
+        availableColumns() {
+            return this.selectedFileDetails && Array.isArray(this.selectedFileDetails.columns)
+                ? this.selectedFileDetails.columns
+                : [];
+        },
+        hasGroupingSelected() {
+            return Array.isArray(this.settingsForm.groupingVariables) && this.settingsForm.groupingVariables.length > 0;
+        },
+        hasUmapPlots() {
+            return Boolean(this.plot_data && Array.isArray(this.plot_data.umap_plot) && this.plot_data.umap_plot.length > 0);
         },
         selectedPreProcess: {
             get() {
@@ -375,23 +486,92 @@ export default {
                 this.$store.dispatch("setSimonEditingSelectedPreProcess", value);
             },
         },
+        computedPreProcessOptions() {
+            var selected = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
+            return PREPROCESS_RULES.map(function (rule) {
+                var isSelected = selected.indexOf(rule.value) !== -1;
+                var disabled = false;
+                if (!isSelected && rule.incompatible.length > 0) {
+                    for (var i = 0; i < rule.incompatible.length; i++) {
+                        if (selected.indexOf(rule.incompatible[i]) !== -1) {
+                            disabled = true;
+                            break;
+                        }
+                    }
+                }
+                return {
+                    value: rule.value,
+                    incompatible: rule.incompatible,
+                    disabled: disabled,
+                };
+            });
+        },
+    },
+    created() {
+        this._blobRegistry = createBlobRegistry();
+        this._svgStore = Object.create(null);
+        this._cancelSource = null;
+        this._reqSeq = 0;
+        this._isActive = true;
+        this._fileDirty = false;
+        this._lastFileId = this.selectedFileId;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
+        this._isActive = true;
         this.isTabEnabled();
     },
     activated() {
         console.log("activated: " + this.$options.name);
+        this._isActive = true;
+        if (this._fileDirty || this._lastFileId !== this.selectedFileId) {
+            this._fileDirty = false;
+            this._lastFileId = this.selectedFileId;
+            this.cancelActiveRequest(true);
+            this.resetVariables();
+        }
         this.isTabEnabled();
     },
+    deactivated() {
+        this._isActive = false;
+    },
+    beforeDestroy() {
+        this.cancelActiveRequest(true);
+        if (this._blobRegistry) {
+            this._blobRegistry.revokeAll();
+        }
+        this._svgStore = Object.create(null);
+    },
     methods: {
-        hasTestPlot(plotData) {
-            return Boolean(plotData && plotData.test && plotData.test.png);
+        getBaseFilename() {
+            var base =
+                Array.isArray(this.selectedFiles) && this.selectedFiles[0] && this.selectedFiles[0].basename
+                    ? this.selectedFiles[0].basename
+                    : "dataset";
+            return String(base).replace(/\.[^/.]+$/, "");
+        },
+        isGroupingOptionDisabled(item) {
+            return !item || item.valid_10p !== 1 || Number(item.unique_count) < 2;
+        },
+        handlePreProcessChange(nextVals) {
+            var list = Array.isArray(nextVals) ? nextVals.slice() : [];
+            if (list.length > 1) {
+                var latest = list[list.length - 1];
+                var latestRule = PREPROCESS_RULES.find(function (r) {
+                    return r.value === latest;
+                });
+                if (latestRule && latestRule.incompatible.length > 0) {
+                    list = list.filter(function (v) {
+                        return v === latest || latestRule.incompatible.indexOf(v) === -1;
+                    });
+                }
+            }
+            this.selectedPreProcess = list;
         },
         formatPartitionSplitTooltip(val) {
             const training = Math.round(val);
             const testing = Math.round(100 - training);
-            const message =
+            return (
                 this.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.training") +
                 ": " +
                 training +
@@ -399,57 +579,73 @@ export default {
                 this.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.testing") +
                 ": " +
                 testing +
-                "%";
-
-            return message;
-        },
-        downloadTable() {
-            const exportData = this.selectedFileDetails.columns;
-            import("@/vendor/Export2Excel").then((excel) => {
-                const tHeader = ["Feature", "Remapped", "Unique values", "Numeric", "Zero variance", "10% Unique", "NA percentage"];
-                const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
-
-                console.log(tHeader);
-
-                excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), "column_info");
-            });
-        },
-        formatJson(filterVal, jsonData) {
-            return jsonData.map((v) =>
-                filterVal.map((j) => {
-                    if (j === "submitted") {
-                        return parseTime(v[j]);
-                    } else {
-                        return v[j];
-                    }
-                })
+                "%"
             );
         },
+        downloadTable() {
+            const exportData = this.availableColumns;
+            if (!exportData.length) {
+                return;
+            }
+            import("@/vendor/Export2Excel")
+                .then((excel) => {
+                    const tHeader = ["Feature", "Remapped", "Unique values", "Numeric", "Zero variance", "10% Unique", "NA percentage"];
+                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
+                })
+                .catch((err) => {
+                    console.error("Failed to export column table:", err);
+                    this.$message.error("Unable to export column metadata.");
+                });
+        },
+        formatJson(filterVal, jsonData) {
+            return jsonData.map((v) => filterVal.map((j) => (v ? v[j] : "")));
+        },
+        cancelActiveRequest(silent) {
+            if (this._cancelSource) {
+                var source = this._cancelSource;
+                this._cancelSource = null;
+                try {
+                    source.cancel("USER_CANCELED");
+                } catch (e) {
+                    // Ignore cancellation errors
+                }
+                this._reqSeq += 1;
+                this.loadingPlot = false;
+                if (!silent) {
+                    this.$message({
+                        message: CANCEL_NOTICE,
+                        type: "info",
+                        duration: 5000,
+                        showClose: true,
+                    });
+                }
+            }
+        },
+        clearPlots() {
+            if (this._blobRegistry) {
+                this._blobRegistry.revokeAll();
+            }
+            this._svgStore = Object.create(null);
+            this.plot_data = createEmptyPlotData();
+            this.activeUmapGroupTab = "tab_umap_grouped_0";
+        },
         isTabEnabled() {
-            if (this.selectedFileDetails.columns.length >= 1 && this.selectedFileDetails.id === this.selectedFiles.map((x) => x.id)[0]) {
+            if (this.availableColumns.length >= 1 && this.selectedFileId !== null && this.selectedFileId === this.primaryFileId) {
                 this.tabEnabled = true;
             } else {
                 this.tabEnabled = false;
             }
-
-            if (this.tabEnabled === true && this.fuseIndex === null) {
-                this.initFuse(this.selectedFileDetails.columns);
-            }
+            return this.tabEnabled;
         },
         isTabDisabled(tabName) {
-            let isDisabled = true;
-            if (Array.isArray(this.plot_data[tabName]) === false && this.plot_data[tabName] !== false) {
-                isDisabled = false;
-            } else if (Array.isArray(this.plot_data[tabName]) === true && this.plot_data[tabName].length === 0) {
-                isDisabled = true;
-            } else if (typeof this.plot_data[tabName] === "undefined") {
-                isDisabled = true;
-            } else if (this.plot_data[tabName].length > 0) {
-                isDisabled = false;
-            } else {
-                isDisabled = true;
+            if (!this.plot_data || typeof this.plot_data[tabName] === "undefined" || this.plot_data[tabName] === null || this.plot_data[tabName] === false) {
+                return true;
             }
-            return isDisabled;
+            if (Array.isArray(this.plot_data[tabName])) {
+                return this.plot_data[tabName].length === 0;
+            }
+            return !this.plot_data[tabName];
         },
         redrawImage() {
             if (this.tabEnabled === true) {
@@ -457,33 +653,60 @@ export default {
             }
         },
         downloadRawData() {
-            const downloadLink = this.$store.getters.user_settings_server_address_plots + "/plots/general/download-saved-object?objectHash=" + this.plot_data.saveObjectHash;
-            window.open(downloadLink, "_blank");
+            if (!this.plot_data.saveObjectHash) {
+                return;
+            }
+            const downloadFilename = this.getBaseFilename() + "_umap";
+            const downloadLink =
+                this.$store.getters.user_settings_server_address_plots +
+                "/plots/general/download-saved-object?objectHash=" +
+                encodeURIComponent(this.plot_data.saveObjectHash) +
+                "&downloadFilename=" +
+                encodeURIComponent(downloadFilename);
+            window.open(downloadLink, "_blank", "noopener,noreferrer");
+        },
+        downloadSvgKey(key, filename) {
+            var rawSvg = this._svgStore && this._svgStore[key];
+            if (!rawSvg) {
+                return;
+            }
+            var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
+            if (!ok) {
+                this.$message.error("Unable to export SVG file.");
+            }
         },
         fetchRemoteAnalysis() {
-            this.loadingPlot = true;
-            this.settingsForm.preProcessDataset = this.selectedPreProcess;
-            // Clone objects as an simple object
+            if (this.primaryFileId === null) {
+                return;
+            }
+
+            const preProcessList = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
             const settingsForm = JSON.parse(JSON.stringify(this.settingsForm));
+            settingsForm.preProcessDataset = preProcessList;
 
-            // If any columns are selected get their names
-            if (settingsForm.selectedColumns.length > 0) {
-                settingsForm.selectedColumns = this.settingsForm.selectedColumns.map((x) => x.remapped);
+            const colByRemapped = Object.create(null);
+            for (var i = 0; i < this.availableColumns.length; i++) {
+                var c = this.availableColumns[i];
+                if (c && c.remapped) {
+                    colByRemapped[c.remapped] = c;
+                }
             }
 
-            // Remove any excluded columns from selected columns
-            if (settingsForm.excludedColumns !== null && typeof settingsForm.excludedColumns === "object") {
-                settingsForm.excludedColumns = this.settingsForm.excludedColumns.map((x) => x.remapped);
-                settingsForm.selectedColumns = settingsForm.selectedColumns.filter((x) => !settingsForm.excludedColumns.includes(x));
-            }
+            settingsForm.selectedColumns = Array.isArray(this.settingsForm.selectedColumns)
+                ? this.settingsForm.selectedColumns.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
+                : [];
 
-            // Remove any grouping variable from selected columns
+            settingsForm.excludedColumns = Array.isArray(this.settingsForm.excludedColumns)
+                ? this.settingsForm.excludedColumns.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
+                : [];
+            settingsForm.selectedColumns = settingsForm.selectedColumns.filter((x) => settingsForm.excludedColumns.indexOf(x) === -1);
+
+            settingsForm.groupingVariables = Array.isArray(this.settingsForm.groupingVariables)
+                ? this.settingsForm.groupingVariables.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
+                : [];
             if (settingsForm.groupingVariables.length > 0) {
-                settingsForm.groupingVariables = settingsForm.groupingVariables.map((x) => x.remapped);
-                // Remove Grouping variable from selected columns
-                settingsForm.selectedColumns = settingsForm.selectedColumns.filter((x) => !settingsForm.groupingVariables.includes(x));
-                // Remove Grouping variable from excluded columns
-                settingsForm.excludedColumns = settingsForm.excludedColumns.filter((x) => !settingsForm.groupingVariables.includes(x));
+                settingsForm.selectedColumns = settingsForm.selectedColumns.filter((x) => settingsForm.groupingVariables.indexOf(x) === -1);
+                settingsForm.excludedColumns = settingsForm.excludedColumns.filter((x) => settingsForm.groupingVariables.indexOf(x) === -1);
             }
 
             if (settingsForm.selectedPartitionSplit !== 100 && settingsForm.groupingVariables.length === 0) {
@@ -491,241 +714,286 @@ export default {
                 this.settingsForm.selectedPartitionSplit = 100;
             }
 
-            this.settingsForm.anyNAValues = false;
-            this.settingsForm.categoricalVariables = false;
-            // Loop selectedColumns and groupingVariables to check if any are NA
-            settingsForm.groupingVariables.forEach((x) => {
-                let item = this.settingsForm.groupingVariables.find(o => o.remapped === x);
-
-                if (item && item.na_percentage > 0) {
-                    this.settingsForm.anyNAValues = true;
-                }
+            // Check NA in grouping variables (preprocessing does not impute grouping labels)
+            const hasGroupNA = settingsForm.groupingVariables.some(function (k) {
+                return colByRemapped[k] && Number(colByRemapped[k].na_percentage) > 0;
             });
-
-            // If the are any NA Values in grouping variables we need to have removeNA option enabled
-            if (this.settingsForm.anyNAValues === true) {
-                if (this.settingsForm.removeNA === false) {
-                    this.$message({
-                        message: "NA Values detected in 'grouping variables'. Please enable 'Remove NA' option.",
-                        type: "error",
-                    });
-                    this.loadingPlot = false;
-                    return;
-                }
-            }
-            // If the are any NA Values in selectedColumns we need to have removeNA or preProcessDataset option enabled
-            settingsForm.selectedColumns.forEach((x) => {
-                let item = this.settingsForm.selectedColumns.find(o => o.remapped === x);
-                if (item && item.na_percentage > 0) {
-                    this.settingsForm.anyNAValues = true;
-                }
-                if (item && item.unique_count <= 2) {
-                    this.settingsForm.categoricalVariables = true;
-                }
-            });
-
-            if (this.settingsForm.anyNAValues === true) {
-                if (this.settingsForm.removeNA === false && settingsForm.preProcessDataset.length === 0) {
-                    this.$message({
-                        message: "NA Values detected in 'selected columns'. Please enable 'Remove NA' or 'Pre-process dataset' option.",
-                        type: "error",
-                    });
-                    this.loadingPlot = false;
-                    return;
-                }
+            if (hasGroupNA && settingsForm.removeNA === false) {
+                this.$message({
+                    message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                    type: "error",
+                });
+                return;
             }
 
-            fetchUmapPlot({
-                    selectedFileID: this.selectedFiles[0].id,
+            // Resolve effective columns (including auto-selected columns when selectedColumns is empty)
+            var effectiveKeys = settingsForm.selectedColumns;
+            if (effectiveKeys.length === 0) {
+                var cutoff = Number(settingsForm.cutOffColumnSize) || 50000;
+                var sorted = this.availableColumns.slice().sort(function (a, b) {
+                    return (Number(a.position) || 0) - (Number(b.position) || 0);
+                });
+                effectiveKeys = sorted
+                    .slice(Math.max(0, sorted.length - cutoff))
+                    .map(function (x) {
+                        return x.remapped;
+                    })
+                    .filter(function (k) {
+                        return settingsForm.excludedColumns.indexOf(k) === -1 && settingsForm.groupingVariables.indexOf(k) === -1;
+                    });
+            }
+
+            const hasFeatureNA = effectiveKeys.some(function (k) {
+                return colByRemapped[k] && Number(colByRemapped[k].na_percentage) > 0;
+            });
+            const allCategorical =
+                effectiveKeys.length > 0 &&
+                effectiveKeys.every(function (k) {
+                    var item = colByRemapped[k];
+                    return item && (item.valid_numeric === 0 || Number(item.unique_count) <= 2);
+                });
+
+            settingsForm.anyNAValues = hasGroupNA || hasFeatureNA;
+            settingsForm.categoricalVariables = allCategorical;
+            this.settingsForm.anyNAValues = settingsForm.anyNAValues;
+            this.settingsForm.categoricalVariables = settingsForm.categoricalVariables;
+
+            if (hasFeatureNA && settingsForm.removeNA === false && !hasImputationMethod(preProcessList)) {
+                this.$message({
+                    message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                    type: "error",
+                });
+                return;
+            }
+
+            this.cancelActiveRequest(true);
+            const reqSeq = ++this._reqSeq;
+            const source = axios.CancelToken.source();
+            this._cancelSource = source;
+
+            this.loadingPlot = true;
+            this.plotError = "";
+
+            fetchUmapPlot(
+                {
+                    selectedFileID: this.primaryFileId,
                     settings: settingsForm,
-                })
+                },
+                { cancelToken: source.token }
+            )
                 .then((response) => {
-                    let respData = response.data.message;
-                    this.plot_data["umap_plot"] = [];
-                    // Update the image data.
-                    for (let respIndex in respData) {
-                        if (typeof this.plot_data[respIndex] !== "undefined") {
-                            let respItem = respData[respIndex];
-                            if (respItem === null || typeof respItem === "undefined") {
-                                this.plot_data[respIndex] = respIndex === "umap_plot" ? [] : false;
-                            } else if (typeof respItem === "object" && Object.keys(respItem).length === 0) {
-                                this.plot_data[respIndex] = respIndex === "umap_plot" ? [] : false;
-                            } else if (typeof respItem === "object") {
-                                if (!Array.isArray(this.plot_data[respIndex])) {
-                                    this.plot_data[respIndex] = [];
-                                }
-                                for (let respItemIndex in respItem) {
-                                    let respItemSub = respItem[respItemIndex];
-                                    this.plot_data[respIndex].push(respItemSub);
-                                }
-                            } else if (typeof respItem === "string") {
-                                this.plot_data[respIndex] = encodeURIComponent(respItem);
-                            } else {
-                                this.plot_data[respIndex] = respItem;
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+
+                    if (
+                        !response ||
+                        !response.data ||
+                        response.data.success !== true ||
+                        !response.data.message ||
+                        typeof response.data.message !== "object"
+                    ) {
+                        this.clearPlots();
+                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        this.$message({
+                            message: this.plotError,
+                            type: "error",
+                        });
+                        this.loadingPlot = false;
+                        return;
+                    }
+
+                    const respData = response.data.message;
+                    this._blobRegistry.revokeAll();
+                    this._svgStore = Object.create(null);
+
+                    const rawMap = respData.umap_plot;
+                    const normalizedPlots = [];
+                    if (rawMap && typeof rawMap === "object") {
+                        const keys = Array.isArray(rawMap) ? rawMap.map(function (_, idx) { return idx; }) : Object.keys(rawMap);
+                        for (var kIdx = 0; kIdx < keys.length; kIdx++) {
+                            var key = keys[kIdx];
+                            var sub = rawMap[key];
+                            if (!sub || typeof sub !== "object") {
+                                continue;
                             }
+                            var trainPng = sub.train && typeof sub.train.png === "string" ? sub.train.png : "";
+                            var trainSvg = sub.train && typeof sub.train.svg === "string" ? sub.train.svg : "";
+                            var testPng = sub.test && typeof sub.test.png === "string" ? sub.test.png : "";
+                            var testSvg = sub.test && typeof sub.test.svg === "string" ? sub.test.svg : "";
+
+                            var trainUrl = isValidPlotPayload(trainPng) ? this._blobRegistry.fromBase64(trainPng, "image/png") : "";
+                            var testUrl = isValidPlotPayload(testPng) ? this._blobRegistry.fromBase64(testPng, "image/png") : "";
+                            var trainSvgKey = "umap_" + normalizedPlots.length + "_train";
+                            var testSvgKey = "umap_" + normalizedPlots.length + "_test";
+                            var trainHasSvg = isValidPlotPayload(trainSvg);
+                            var testHasSvg = isValidPlotPayload(testSvg);
+                            if (trainHasSvg) {
+                                this._svgStore[trainSvgKey] = trainSvg;
+                            }
+                            if (testHasSvg) {
+                                this._svgStore[testSvgKey] = testSvg;
+                            }
+                            if (!trainUrl && !testUrl) {
+                                continue;
+                            }
+                            var label = sub.name ? String(sub.name) : String(key);
+                            normalizedPlots.push(
+                                Object.freeze({
+                                    name: label,
+                                    isMain: key === "main_plot" || label === "Main Plot",
+                                    text: typeof sub.text === "string" ? sub.text : "",
+                                    trainUrl: trainUrl,
+                                    trainHasSvg: trainHasSvg,
+                                    trainSvgKey: trainSvgKey,
+                                    testUrl: testUrl,
+                                    testHasSvg: testHasSvg,
+                                    testSvgKey: testSvgKey,
+                                })
+                            );
                         }
                     }
+
+                    const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                        ? respData.saveObjectHash
+                        : false;
+
+                    this.plot_data = Object.freeze({
+                        umap_plot: Object.freeze(normalizedPlots),
+                        saveObjectHash: saveHash,
+                    });
+
+                    if (normalizedPlots.length === 0) {
+                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        this.$message({
+                            message: this.plotError,
+                            type: "error",
+                        });
+                    } else {
+                        // Keep selected group tab if it still exists
+                        var currentIdx = parseInt(String(this.activeUmapGroupTab || "").replace("tab_umap_grouped_", ""), 10);
+                        if (isNaN(currentIdx) || currentIdx < 0 || currentIdx >= normalizedPlots.length) {
+                            this.activeUmapGroupTab = "tab_umap_grouped_0";
+                        }
+                    }
+
                     this.loadingPlot = false;
                 })
                 .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        if (reqSeq === this._reqSeq) {
+                            this._cancelSource = null;
+                            this.loadingPlot = false;
+                        }
+                        return;
+                    }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    this.clearPlots();
+                    this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
                         type: "error",
                     });
-                    console.log(error);
+                    console.error(error);
                     this.loadingPlot = false;
-
-                    // Loop this.plot_data and reset array vs scalar keys cleanly
-                    for (let plotIndex in this.plot_data) {
-                        this.plot_data[plotIndex] = plotIndex === "umap_plot" ? [] : false;
-                    }
                 });
         },
-        initFuse(searchItems) {
-            this.selectedFileDetailsDisplay = searchItems;
-
-            this.fuseIndex = new Fuse(searchItems, {
-                shouldSort: true,
-                threshold: 0.4,
-                location: 0,
-                distance: 100,
-                maxPatternLength: 32,
-                minMatchCharLength: 0,
-                includeScore: false,
-                includeMatches: true,
-                keys: [{
-                        name: "original",
-                        weight: 0.7,
-                    },
-                    {
-                        name: "remapped",
-                        weight: 0.3,
-                    },
-                ],
-            });
-        },
-        querySearch(query) {
-            if (!query || query.trim() === "") {
-                this.selectedFileDetailsDisplay = this.selectedFileDetails.columns || [];
-                return;
-            }
-            if (!this.fuseIndex) {
-                return;
-            }
-            const items_found = this.fuseIndex.search(query);
-            this.selectedFileDetailsDisplay = items_found.map((x) => x.item);
-        },
-        downloadPlotImage(imageType, itemIndex = null, split = null) {
-            const plotEntry = this.plot_data[imageType];
-            if (typeof plotEntry === "undefined" || plotEntry === false || plotEntry === null) {
-                return;
-            }
-            let svgString = "";
-            let downloadName = this.$options.name + "_" + imageType;
-            if (itemIndex !== null) {
-                const item = plotEntry[itemIndex];
-                if (typeof item !== "undefined" && item !== null) {
-                    if (split && item[split] && item[split].svg) {
-                        svgString = item[split].svg;
-                        downloadName = downloadName + "_" + itemIndex + "_" + split;
-                    } else if (item.svg) {
-                        svgString = item.svg;
-                        downloadName = downloadName + "_" + itemIndex;
-                    }
-                }
-            } else if (typeof plotEntry === "string") {
-                svgString = plotEntry;
-            }
-            if (!svgString) {
-                return;
-            }
-
-            downloadName = downloadName + ".svg";
-
-            const svgImage = "data:image/svg+xml;base64," + svgString;
-            const svgBlob = new Blob([window.atob(decodeURIComponent(svgImage.substring(26))) + "<!-- created by PANDORA: https://atomic-lab.org -->"], {
-                type: "image/svg+xml;charset=utf-8",
-            });
-
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement("a");
-            downloadLink.href = svgUrl;
-            downloadLink.download = downloadName;
-
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            setTimeout(() => URL.revokeObjectURL(svgUrl), 1000);
+        resetSettings() {
+            this.settingsForm = createDefaultSettings();
         },
         resetVariables() {
-            this.fuseIndex = null;
-            this.selectedFileDetailsDisplay = [];
-            this.plot_data = {
-                umap_plot: [],
-
-                saveObjectHash: false,
-            };
+            this.activeTab = "umap_plot";
+            this.plotError = "";
+            this.settingsForm = createDefaultSettings();
+            this.clearPlots();
         },
     },
-
     watch: {
-        selectedFileDetails: {
-            handler(newVal) {
-                console.log("File selected change detected " + this.$options.name);
-                if (newVal && newVal.columns && newVal.columns.length >= 1) {
-                    this.tabEnabled = true;
-                } else {
-                    this.tabEnabled = false;
-                }
-                this.resetVariables();
-
-                if (this.tabEnabled === true) {
-                    this.initFuse(newVal.columns);
-                }
-            },
-            deep: true,
+        hasGroupingSelected(hasGrp) {
+            if (!hasGrp && this.settingsForm.selectedPartitionSplit !== 100) {
+                this.settingsForm.selectedPartitionSplit = 100;
+            }
+        },
+        selectedFileId(newId) {
+            if (newId === this._lastFileId) {
+                return;
+            }
+            if (!this._isActive) {
+                this._fileDirty = true;
+                return;
+            }
+            this._lastFileId = newId;
+            this._fileDirty = false;
+            this.cancelActiveRequest(true);
+            this.resetVariables();
+            this.isTabEnabled();
+        },
+        primaryFileId() {
+            if (this._isActive) {
+                this.isTabEnabled();
+            } else {
+                this._fileDirty = true;
+            }
         },
     },
 };
-
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
-.box-column-item {
-    margin-top: 10px;
+.field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    margin-bottom: 3px;
+}
 
-    .box-column-item-text {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 6px;
-        font-size: 14px;
-        padding-top: 5px;
+.field-label-text {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #303133;
+    line-height: 1.3;
+}
 
-        .box-column-item-details {
-            float: none;
-            margin-left: auto;
-            font-weight: 600;
-        }
+.field-label-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    .el-button.is-circle {
+        margin-left: 0;
+        padding: 4px;
     }
 }
 
-.umap-split-label {
-    font-weight: 600;
-    font-size: 14px;
-    margin-bottom: 6px;
-    color: #303133;
+.switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+}
+
+.tab_intro_text {
+    display: block;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #4b5563;
+}
+
+.umap-split-meta {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #6b7280;
 }
 
 .umap_training,
 .umap_testing {
-    margin-bottom: 16px;
-}
-
-.analysis_images {
-    max-width: 85%;
-    width: auto;
-    height: auto;
+    margin-bottom: 12px;
 }
 
 .preprocess-option-row {
@@ -746,14 +1014,6 @@ export default {
         text-overflow: ellipsis;
         white-space: nowrap;
         text-align: right;
-    }
-}
-
-@media only screen and (max-width: 1023px) {
-    .analysis_images {
-        width: 100%;
-        max-width: 100%;
-        height: auto;
     }
 }
 </style>
