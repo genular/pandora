@@ -164,6 +164,8 @@
                     title="Model Interpretation"
                     :loading="loadingPlot"
                     loading-text="Computing model interpretation plots..."
+                    :cached="isPlotCached"
+                    :cached-at="plotCachedAt"
                     :error-message="plotErrorMessage"
                     empty-title="No interpretation plots generated yet"
                     empty-description="Choose top variables and one or more analysis methods on the left, then click Plot image."
@@ -172,6 +174,7 @@
                     empty-action-text="Plot image"
                     @cancel="cancelPlotRequest"
                     @generate="redrawImage"
+                    @rerender="redrawImage(true)"
                 ></plot-viewer>
 
                 <el-row v-else>
@@ -216,7 +219,10 @@
                                                         :loading="loadingPlot"
                                                         loading-text="Updating interpretation plot..."
                                                         :show-svg-download="hasSvgAsset(imageType, methodName, featureName)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
                                                         @cancel="cancelPlotRequest"
+                                                        @rerender="redrawImage(true)"
                                                         @download-svg="downloadPlotImage(imageType, methodName, featureName)"
                                                     ></plot-viewer>
                                                 </el-tab-pane>
@@ -241,6 +247,7 @@ import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { withPlotCache, buildPlotCacheKey, getCachedPlotResponse } from "@/utils/plotCache";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -307,6 +314,38 @@ function buildAssetKey(imageType, methodName, featureName) {
     return imageType + "|" + methodName + "|" + featureName;
 }
 
+function hasAnyValidInterpretationPayload(respData) {
+    if (!respData || typeof respData !== "object") {
+        return false;
+    }
+    var respKeys = Object.keys(respData);
+    for (var r = 0; r < respKeys.length; r++) {
+        var rk = respKeys[r];
+        if (rk === "saveObjectHash") {
+            continue;
+        }
+        var sec = respData[rk];
+        if (!sec || typeof sec !== "object") {
+            continue;
+        }
+        var methodKeys = Object.keys(sec);
+        for (var m = 0; m < methodKeys.length; m++) {
+            var fmap = sec[methodKeys[m]];
+            if (!fmap || typeof fmap !== "object") {
+                continue;
+            }
+            var featKeys = Object.keys(fmap);
+            for (var f = 0; f < featKeys.length; f++) {
+                var val = fmap[featKeys[f]];
+                if (typeof val === "string" && isValidPlotPayload(val)) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 function getNumericImportance(item) {
     if (!item || typeof item !== "object") {
         return -Infinity;
@@ -354,6 +393,8 @@ export default {
             loadingVars: false,
             plotErrorMessage: "",
             plotsStale: false,
+            isPlotCached: false,
+            plotCachedAt: 0,
 
             activeModelTab: "",
             activeModelTabPlots: {},
@@ -531,10 +572,12 @@ export default {
         this._cancelSource = null;
         this._varsCancelSource = null;
         this._reqSeq = 0;
+        this._peekSeq = 0;
         this._varsSeq = 0;
         this._varsCacheKey = "";
         this._isViewActive = Boolean(this.isActive);
         this._varsDirty = false;
+        this._cachePeekDirty = false;
         this._isHydratingIml = false;
         this._isClearingPlots = false;
         this._savedActiveModelTab = "";
@@ -555,8 +598,10 @@ export default {
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         if (!this.isTabDisabled && this._isViewActive) {
             this.ensureFullImportanceVarsLoaded();
+            this.peekCachedPlot();
         } else if (!this.isTabDisabled) {
             this._varsDirty = true;
+            this._cachePeekDirty = true;
         }
     },
     activated() {
@@ -564,6 +609,10 @@ export default {
         if (this._varsDirty && !this.isTabDisabled) {
             this._varsDirty = false;
             this.ensureFullImportanceVarsLoaded();
+        }
+        if (!this.isTabDisabled && (this._cachePeekDirty || this.responseMethods.length === 0)) {
+            this._cachePeekDirty = false;
+            this.peekCachedPlot();
         }
     },
     deactivated() {
@@ -574,6 +623,7 @@ export default {
             this._debouncedPersist.clear();
         }
         this._reqSeq += 1;
+        this._peekSeq += 1;
         this._varsSeq += 1;
         if (this._cancelSource) {
             this._cancelSource.cancel("Component destroyed");
@@ -772,6 +822,8 @@ export default {
             this.responseMethods = [];
             this.saveObjectHash = "";
             this.plotsStale = false;
+            this.isPlotCached = false;
+            this.plotCachedAt = 0;
             this.$nextTick(() => {
                 this._isClearingPlots = false;
             });
@@ -803,7 +855,8 @@ export default {
                 : 0;
             return Boolean(hasPairwise && featureCount > 3);
         },
-        redrawImage() {
+        redrawImage(forceRefresh) {
+            var shouldForce = forceRefresh === true;
             if (this.isTabDisabled !== false) {
                 return;
             }
@@ -834,7 +887,7 @@ export default {
                     }
                 )
                     .then(() => {
-                        this.handleFetchModelInterpretationPlot();
+                        this.handleFetchModelInterpretationPlot(shouldForce);
                     })
                     .catch(() => {
                         this.$message({
@@ -843,7 +896,7 @@ export default {
                         });
                     });
             } else {
-                this.handleFetchModelInterpretationPlot();
+                this.handleFetchModelInterpretationPlot(shouldForce);
             }
         },
         downloadRawData() {
@@ -856,7 +909,264 @@ export default {
                 encodeURIComponent(this.saveObjectHash);
             window.open(downloadLink, "_blank");
         },
-        handleFetchModelInterpretationPlot() {
+        buildPlotQuery() {
+            return {
+                resampleID: this.selectedFeatureSetId,
+                modelsIDs: JSON.stringify(this.selectedModelsIDs),
+                settings: Object.assign({}, this.settingsForm, {
+                    displayVariableImportance: Array.isArray(this.settingsForm.displayVariableImportance)
+                        ? this.settingsForm.displayVariableImportance.slice()
+                        : [],
+                    selectedPlots: Array.isArray(this.settingsForm.selectedPlots)
+                        ? this.settingsForm.selectedPlots.slice()
+                        : [],
+                    selectedOutcomeOptionsIDs: Array.isArray(this.selectedOutcomeOptionsIDs)
+                        ? this.selectedOutcomeOptionsIDs.slice()
+                        : [0],
+                }),
+            };
+        },
+        /** Silent IndexedDB cache peek so previously generated IML/PDP plots restore without triggering R */
+        peekCachedPlot() {
+            if (
+                this.isTabDisabled ||
+                !this._isViewActive ||
+                this.loadingPlot ||
+                !this.selectedFeatureSetId ||
+                !Array.isArray(this.selectedModelsIDs) ||
+                this.selectedModelsIDs.length === 0 ||
+                !Array.isArray(this.settingsForm.selectedPlots) ||
+                this.settingsForm.selectedPlots.length === 0
+            ) {
+                return;
+            }
+            var query = this.buildPlotQuery();
+            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+            var cacheKey = "";
+            try {
+                cacheKey = buildPlotCacheKey(userId, "/plots/model-interpretation/render-plot", query);
+            } catch (e) {
+                return;
+            }
+            if (!cacheKey) {
+                return;
+            }
+            var peekSeq = this._peekSeq + 1;
+            this._peekSeq = peekSeq;
+            var reqSeq = this._reqSeq;
+
+            Promise.resolve(getCachedPlotResponse(cacheKey))
+                .then((entry) => {
+                    if (peekSeq !== this._peekSeq || reqSeq !== this._reqSeq || this.loadingPlot || !this._blobRegistry) {
+                        return;
+                    }
+                    if (!entry || typeof entry !== "object") {
+                        return;
+                    }
+                    var cachedResponse = entry.response ? entry.response : entry.data ? { data: entry.data } : null;
+                    var respData = cachedResponse && cachedResponse.data ? cachedResponse.data.message : null;
+                    if (!hasAnyValidInterpretationPayload(respData)) {
+                        return;
+                    }
+                    var cachedAt = typeof entry.cachedAt === "number" ? entry.cachedAt : 0;
+                    this.plotErrorMessage = "";
+                    this.plotsStale = false;
+                    this.applyInterpretationResponse(cachedResponse, true, cachedAt);
+                })
+                .catch(() => {
+                    // Silent cache peek failure must never disturb UI or trigger R server load
+                });
+        },
+        applyInterpretationResponse(response, wasCached, cachedAt) {
+            const respData = response && response.data ? response.data.message : null;
+
+            // Snapshot preferred tabs before clearing existing plot assets
+            var desiredModelTab = this.activeModelTab || this._savedActiveModelTab || "";
+            var desiredModelTabPlots = Object.assign(
+                {},
+                sanitizeStringMap(this._savedActiveModelTabPlots),
+                sanitizeStringMap(this.activeModelTabPlots)
+            );
+            var desiredModelTabPlotsFeature = Object.assign(
+                {},
+                sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
+                sanitizeStringMap(this.activeModelTabPlotsFeature)
+            );
+
+            this.clearPlotAssets();
+
+            var nextUrls = {};
+            var svgAvailMap = {};
+            var methods = [];
+            var methodsSeen = Object.create(null);
+            var nextActivePlots = {};
+            var nextActiveFeatures = {};
+
+            if (respData && typeof respData === "object") {
+                var respKeys = Object.keys(respData);
+                // Collect base plot types (ignoring saveObjectHash and *_png suffixes)
+                var baseTypes = [];
+                var baseSeen = Object.create(null);
+                for (var r = 0; r < respKeys.length; r++) {
+                    var rk = respKeys[r];
+                    if (rk === "saveObjectHash") {
+                        continue;
+                    }
+                    var base = rk.length > 4 && rk.slice(-4) === "_png" ? rk.slice(0, -4) : rk;
+                    if (!baseSeen[base]) {
+                        baseSeen[base] = true;
+                        baseTypes.push(base);
+                    }
+                }
+
+                for (var b = 0; b < baseTypes.length; b++) {
+                    var imageType = baseTypes[b];
+                    var svgSection = respData[imageType];
+                    var pngSection = respData[imageType + "_png"];
+
+                    var methodKeysSet = Object.create(null);
+                    var collectMethodKeys = function (sec) {
+                        if (!sec || typeof sec !== "object") {
+                            return;
+                        }
+                        Object.keys(sec).forEach(function (mk) {
+                            if (sec[mk] && typeof sec[mk] === "object") {
+                                methodKeysSet[mk] = true;
+                            }
+                        });
+                    };
+                    collectMethodKeys(pngSection);
+                    collectMethodKeys(svgSection);
+
+                    var methodList = Object.keys(methodKeysSet);
+                    for (var m = 0; m < methodList.length; m++) {
+                        var methodName = methodList[m];
+                        var svgFeatMap = svgSection && typeof svgSection === "object" ? svgSection[methodName] : null;
+                        var pngFeatMap = pngSection && typeof pngSection === "object" ? pngSection[methodName] : null;
+
+                        var featSet = Object.create(null);
+                        var featOrder = [];
+                        var pushFeats = function (fmap) {
+                            if (!fmap || typeof fmap !== "object") {
+                                return;
+                            }
+                            Object.keys(fmap).forEach(function (fk) {
+                                if (!featSet[fk] && typeof fmap[fk] === "string" && isValidPlotPayload(fmap[fk])) {
+                                    featSet[fk] = true;
+                                    featOrder.push(fk);
+                                }
+                            });
+                        };
+                        pushFeats(pngFeatMap);
+                        pushFeats(svgFeatMap);
+
+                        for (var f = 0; f < featOrder.length; f++) {
+                            var featName = featOrder[f];
+                            var rawSvg = svgFeatMap && typeof svgFeatMap[featName] === "string" && isValidPlotPayload(svgFeatMap[featName]) ? svgFeatMap[featName] : "";
+                            var rawPng = pngFeatMap && typeof pngFeatMap[featName] === "string" && isValidPlotPayload(pngFeatMap[featName]) ? pngFeatMap[featName] : "";
+
+                            var displayUrl = "";
+                            if (rawPng) {
+                                displayUrl = this._blobRegistry.fromBase64(rawPng, "image/png");
+                            } else if (rawSvg) {
+                                displayUrl = this._blobRegistry.fromBase64(rawSvg, "image/svg+xml");
+                            }
+                            if (!displayUrl) {
+                                continue;
+                            }
+
+                            if (rawSvg) {
+                                var assetKey = buildAssetKey(imageType, methodName, featName);
+                                this._svgStore[assetKey] = rawSvg;
+                                svgAvailMap[assetKey] = true;
+                            }
+
+                            if (!nextUrls[imageType]) {
+                                nextUrls[imageType] = {};
+                            }
+                            if (!nextUrls[imageType][methodName]) {
+                                nextUrls[imageType][methodName] = {};
+                            }
+                            nextUrls[imageType][methodName][featName] = displayUrl;
+
+                            if (!methodsSeen[methodName]) {
+                                methodsSeen[methodName] = true;
+                                methods.push(methodName);
+                            }
+                            if (!nextActivePlots[methodName]) {
+                                nextActivePlots[methodName] = imageType + "_" + methodName;
+                            }
+                            var tabFeatKey = imageType + "_" + methodName;
+                            if (!nextActiveFeatures[tabFeatKey]) {
+                                nextActiveFeatures[tabFeatKey] = tabFeatKey + "_" + featName;
+                            }
+                        }
+                    }
+                }
+
+                if (typeof respData.saveObjectHash === "string" && respData.saveObjectHash.length > 0) {
+                    this.saveObjectHash = respData.saveObjectHash;
+                }
+            }
+
+            this.plotUrls = Object.freeze(nextUrls);
+            this.svgAvailability = Object.freeze(svgAvailMap);
+            this.responseMethods = methods;
+            this.isPlotCached = Boolean(wasCached) && methods.length > 0;
+            this.plotCachedAt = this.isPlotCached && typeof cachedAt === "number" ? cachedAt : 0;
+
+            // Re-apply preferred method / plot / feature tabs when still available in the response
+            var resolvedModelTab =
+                desiredModelTab && methods.indexOf(desiredModelTab) !== -1 ? desiredModelTab : methods[0] || "";
+            var allPlotTypes = Object.keys(nextUrls);
+            for (var mi = 0; mi < methods.length; mi++) {
+                var mName = methods[mi];
+                var availablePlotTabs = [];
+                for (var ti = 0; ti < allPlotTypes.length; ti++) {
+                    var pType = allPlotTypes[ti];
+                    var byMethodObj = nextUrls[pType] && nextUrls[pType][mName];
+                    if (byMethodObj && Object.keys(byMethodObj).length > 0) {
+                        var pTabKey = pType + "_" + mName;
+                        availablePlotTabs.push(pTabKey);
+                        var availableFeatTabs = Object.keys(byMethodObj).map(function (fn) {
+                            return pTabKey + "_" + fn;
+                        });
+                        var prefFeat = desiredModelTabPlotsFeature[pTabKey];
+                        if (prefFeat && availableFeatTabs.indexOf(prefFeat) !== -1) {
+                            nextActiveFeatures[pTabKey] = prefFeat;
+                        }
+                    }
+                }
+                var prefPlot = desiredModelTabPlots[mName];
+                if (prefPlot && availablePlotTabs.indexOf(prefPlot) !== -1) {
+                    nextActivePlots[mName] = prefPlot;
+                }
+            }
+
+            this.activeModelTab = resolvedModelTab;
+            this.activeModelTabPlots = nextActivePlots;
+            this.activeModelTabPlotsFeature = nextActiveFeatures;
+            if (resolvedModelTab) {
+                this._savedActiveModelTab = resolvedModelTab;
+            }
+            this._savedActiveModelTabPlots = Object.assign(
+                {},
+                sanitizeStringMap(this._savedActiveModelTabPlots),
+                sanitizeStringMap(nextActivePlots)
+            );
+            this._savedActiveModelTabPlotsFeature = Object.assign(
+                {},
+                sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
+                sanitizeStringMap(nextActiveFeatures)
+            );
+            this._isClearingPlots = false;
+            this.persistImlState();
+
+            if (methods.length === 0) {
+                this.plotErrorMessage = "No interpretation plots were returned for the selected models and options.";
+            }
+        },
+        handleFetchModelInterpretationPlot(forceRefresh) {
             if (this._cancelSource) {
                 this._cancelSource.cancel("Superseded model interpretation request");
             }
@@ -864,212 +1174,34 @@ export default {
             this._cancelSource = source;
             var reqSeq = this._reqSeq + 1;
             this._reqSeq = reqSeq;
+            this._peekSeq += 1;
 
             this.loadingPlot = true;
             this.plotErrorMessage = "";
             this.plotsStale = false;
 
-            fetchModelInterpretationPlot(
-                {
-                    resampleID: this.selectedFeatureSetId,
-                    modelsIDs: JSON.stringify(this.selectedModelsIDs),
-                    settings: Object.assign({}, this.settingsForm, {
-                        selectedOutcomeOptionsIDs: Array.isArray(this.selectedOutcomeOptionsIDs) ? this.selectedOutcomeOptionsIDs.slice() : [0],
-                    }),
+            var shouldForce = forceRefresh === true;
+            var query = this.buildPlotQuery();
+            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+
+            withPlotCache(
+                "/plots/model-interpretation/render-plot",
+                query,
+                function () {
+                    return fetchModelInterpretationPlot(query, { cancelToken: source.token });
                 },
-                { cancelToken: source.token }
+                { forceRefresh: shouldForce, userId: userId }
             )
-                .then((response) => {
+                .then((result) => {
                     if (reqSeq !== this._reqSeq) {
                         return;
                     }
                     this._cancelSource = null;
-                    const respData = response && response.data ? response.data.message : null;
+                    var response = result && result.response ? result.response : result;
+                    var wasCached = Boolean(result && result.cached);
+                    var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
 
-                    // Snapshot preferred tabs before clearing existing plot assets
-                    var desiredModelTab = this.activeModelTab || this._savedActiveModelTab || "";
-                    var desiredModelTabPlots = Object.assign(
-                        {},
-                        sanitizeStringMap(this._savedActiveModelTabPlots),
-                        sanitizeStringMap(this.activeModelTabPlots)
-                    );
-                    var desiredModelTabPlotsFeature = Object.assign(
-                        {},
-                        sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
-                        sanitizeStringMap(this.activeModelTabPlotsFeature)
-                    );
-
-                    this.clearPlotAssets();
-
-                    var nextUrls = {};
-                    var svgAvailMap = {};
-                    var methods = [];
-                    var methodsSeen = Object.create(null);
-                    var nextActivePlots = {};
-                    var nextActiveFeatures = {};
-
-                    if (respData && typeof respData === "object") {
-                        var respKeys = Object.keys(respData);
-                        // Collect base plot types (ignoring saveObjectHash and *_png suffixes)
-                        var baseTypes = [];
-                        var baseSeen = Object.create(null);
-                        for (var r = 0; r < respKeys.length; r++) {
-                            var rk = respKeys[r];
-                            if (rk === "saveObjectHash") {
-                                continue;
-                            }
-                            var base = rk.length > 4 && rk.slice(-4) === "_png" ? rk.slice(0, -4) : rk;
-                            if (!baseSeen[base]) {
-                                baseSeen[base] = true;
-                                baseTypes.push(base);
-                            }
-                        }
-
-                        for (var b = 0; b < baseTypes.length; b++) {
-                            var imageType = baseTypes[b];
-                            var svgSection = respData[imageType];
-                            var pngSection = respData[imageType + "_png"];
-
-                            var methodKeysSet = Object.create(null);
-                            var collectMethodKeys = function (sec) {
-                                if (!sec || typeof sec !== "object") {
-                                    return;
-                                }
-                                Object.keys(sec).forEach(function (mk) {
-                                    if (sec[mk] && typeof sec[mk] === "object") {
-                                        methodKeysSet[mk] = true;
-                                    }
-                                });
-                            };
-                            collectMethodKeys(pngSection);
-                            collectMethodKeys(svgSection);
-
-                            var methodList = Object.keys(methodKeysSet);
-                            for (var m = 0; m < methodList.length; m++) {
-                                var methodName = methodList[m];
-                                var svgFeatMap = svgSection && typeof svgSection === "object" ? svgSection[methodName] : null;
-                                var pngFeatMap = pngSection && typeof pngSection === "object" ? pngSection[methodName] : null;
-
-                                var featSet = Object.create(null);
-                                var featOrder = [];
-                                var pushFeats = function (fmap) {
-                                    if (!fmap || typeof fmap !== "object") {
-                                        return;
-                                    }
-                                    Object.keys(fmap).forEach(function (fk) {
-                                        if (!featSet[fk] && typeof fmap[fk] === "string" && isValidPlotPayload(fmap[fk])) {
-                                            featSet[fk] = true;
-                                            featOrder.push(fk);
-                                        }
-                                    });
-                                };
-                                pushFeats(pngFeatMap);
-                                pushFeats(svgFeatMap);
-
-                                for (var f = 0; f < featOrder.length; f++) {
-                                    var featName = featOrder[f];
-                                    var rawSvg = svgFeatMap && typeof svgFeatMap[featName] === "string" && isValidPlotPayload(svgFeatMap[featName]) ? svgFeatMap[featName] : "";
-                                    var rawPng = pngFeatMap && typeof pngFeatMap[featName] === "string" && isValidPlotPayload(pngFeatMap[featName]) ? pngFeatMap[featName] : "";
-
-                                    var displayUrl = "";
-                                    if (rawPng) {
-                                        displayUrl = this._blobRegistry.fromBase64(rawPng, "image/png");
-                                    } else if (rawSvg) {
-                                        displayUrl = this._blobRegistry.fromBase64(rawSvg, "image/svg+xml");
-                                    }
-                                    if (!displayUrl) {
-                                        continue;
-                                    }
-
-                                    if (rawSvg) {
-                                        var assetKey = buildAssetKey(imageType, methodName, featName);
-                                        this._svgStore[assetKey] = rawSvg;
-                                        svgAvailMap[assetKey] = true;
-                                    }
-
-                                    if (!nextUrls[imageType]) {
-                                        nextUrls[imageType] = {};
-                                    }
-                                    if (!nextUrls[imageType][methodName]) {
-                                        nextUrls[imageType][methodName] = {};
-                                    }
-                                    nextUrls[imageType][methodName][featName] = displayUrl;
-
-                                    if (!methodsSeen[methodName]) {
-                                        methodsSeen[methodName] = true;
-                                        methods.push(methodName);
-                                    }
-                                    if (!nextActivePlots[methodName]) {
-                                        nextActivePlots[methodName] = imageType + "_" + methodName;
-                                    }
-                                    var tabFeatKey = imageType + "_" + methodName;
-                                    if (!nextActiveFeatures[tabFeatKey]) {
-                                        nextActiveFeatures[tabFeatKey] = tabFeatKey + "_" + featName;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (typeof respData.saveObjectHash === "string" && respData.saveObjectHash.length > 0) {
-                            this.saveObjectHash = respData.saveObjectHash;
-                        }
-                    }
-
-                    this.plotUrls = Object.freeze(nextUrls);
-                    this.svgAvailability = Object.freeze(svgAvailMap);
-                    this.responseMethods = methods;
-
-                    // Re-apply preferred method / plot / feature tabs when still available in the response
-                    var resolvedModelTab =
-                        desiredModelTab && methods.indexOf(desiredModelTab) !== -1 ? desiredModelTab : methods[0] || "";
-                    var allPlotTypes = Object.keys(nextUrls);
-                    for (var mi = 0; mi < methods.length; mi++) {
-                        var mName = methods[mi];
-                        var availablePlotTabs = [];
-                        for (var ti = 0; ti < allPlotTypes.length; ti++) {
-                            var pType = allPlotTypes[ti];
-                            var byMethodObj = nextUrls[pType] && nextUrls[pType][mName];
-                            if (byMethodObj && Object.keys(byMethodObj).length > 0) {
-                                var pTabKey = pType + "_" + mName;
-                                availablePlotTabs.push(pTabKey);
-                                var availableFeatTabs = Object.keys(byMethodObj).map(function (fn) {
-                                    return pTabKey + "_" + fn;
-                                });
-                                var prefFeat = desiredModelTabPlotsFeature[pTabKey];
-                                if (prefFeat && availableFeatTabs.indexOf(prefFeat) !== -1) {
-                                    nextActiveFeatures[pTabKey] = prefFeat;
-                                }
-                            }
-                        }
-                        var prefPlot = desiredModelTabPlots[mName];
-                        if (prefPlot && availablePlotTabs.indexOf(prefPlot) !== -1) {
-                            nextActivePlots[mName] = prefPlot;
-                        }
-                    }
-
-                    this.activeModelTab = resolvedModelTab;
-                    this.activeModelTabPlots = nextActivePlots;
-                    this.activeModelTabPlotsFeature = nextActiveFeatures;
-                    if (resolvedModelTab) {
-                        this._savedActiveModelTab = resolvedModelTab;
-                    }
-                    this._savedActiveModelTabPlots = Object.assign(
-                        {},
-                        sanitizeStringMap(this._savedActiveModelTabPlots),
-                        sanitizeStringMap(nextActivePlots)
-                    );
-                    this._savedActiveModelTabPlotsFeature = Object.assign(
-                        {},
-                        sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
-                        sanitizeStringMap(nextActiveFeatures)
-                    );
-                    this._isClearingPlots = false;
-                    this.persistImlState();
-
-                    if (methods.length === 0) {
-                        this.plotErrorMessage = "No interpretation plots were returned for the selected models and options.";
-                    }
-
+                    this.applyInterpretationResponse(response, wasCached, cachedAt);
                     this.loadingPlot = false;
                 })
                 .catch((error) => {
@@ -1110,6 +1242,10 @@ export default {
             if (active && this._varsDirty && !this.isTabDisabled) {
                 this._varsDirty = false;
                 this.ensureFullImportanceVarsLoaded();
+            }
+            if (active && !this.isTabDisabled && (this._cachePeekDirty || this.responseMethods.length === 0)) {
+                this._cachePeekDirty = false;
+                this.peekCachedPlot();
             }
         },
         activeModelTab(val) {
@@ -1167,8 +1303,10 @@ export default {
             }
             if (this._isViewActive && !this.isTabDisabled) {
                 this.ensureFullImportanceVarsLoaded();
+                this.peekCachedPlot();
             } else {
                 this._varsDirty = true;
+                this._cachePeekDirty = true;
             }
         },
         selectedOutcomeOptionsIDs(newVal) {
@@ -1183,8 +1321,10 @@ export default {
             }
             if (this._isViewActive && !this.isTabDisabled) {
                 this.ensureFullImportanceVarsLoaded();
+                this.peekCachedPlot();
             } else {
                 this._varsDirty = true;
+                this._cachePeekDirty = true;
             }
         },
         selectedFeatureSetId(newVal) {
@@ -1200,16 +1340,20 @@ export default {
             this.hydrateImlState();
             if (this._isViewActive && !this.isTabDisabled) {
                 this.ensureFullImportanceVarsLoaded();
+                this.peekCachedPlot();
             } else {
                 this._varsDirty = true;
+                this._cachePeekDirty = true;
             }
         },
         isTabDisabled(disabled) {
             if (!disabled) {
                 if (this._isViewActive) {
                     this.ensureFullImportanceVarsLoaded();
+                    this.peekCachedPlot();
                 } else {
                     this._varsDirty = true;
+                    this._cachePeekDirty = true;
                 }
             }
         },

@@ -31,13 +31,15 @@ function filterAsyncRouter(asyncRouterMap, account_role) {
 
 const permission = {
     state: {
-        routers: constantRouterMap,
+        routers: Array.isArray(constantRouterMap) ? constantRouterMap : [],
         addRouters: []
     },
     mutations: {
         SET_ROUTERS: (state, routers) => {
-            state.addRouters = routers;
-            state.routers = constantRouterMap.concat(routers);
+            var base = Array.isArray(constantRouterMap) ? constantRouterMap : [];
+            var extra = Array.isArray(routers) ? routers : [];
+            state.addRouters = extra;
+            state.routers = base.concat(extra);
         }
     },
     actions: {

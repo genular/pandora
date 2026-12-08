@@ -76,7 +76,24 @@ export default {
         LangSelect,
         Login,
         Register,
-        Reset
+        Reset,
+        VueParticles: function () {
+            return import(/* webpackChunkName: "vue-particles" */ "vue-particles").then(function (m) {
+                var plugin = m && m.default ? m.default : m;
+                if (plugin && typeof plugin.install === "function") {
+                    var extracted = null;
+                    plugin.install({
+                        component: function (_name, comp) {
+                            extracted = comp;
+                        },
+                    });
+                    if (extracted) {
+                        return extracted;
+                    }
+                }
+                return plugin;
+            });
+        },
     },
     data() {
         return {

@@ -895,6 +895,7 @@ import { createVisibilityPoller } from "@/utils/visibilityPoll";
 import handleClipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
+import queueWatcherBus from "@/utils/queueWatcherBus";
 
 const ACTIVE_POLL_STATUSES = [0, 1, 3, 4, 8];
 const ACTIVE_RUNNING_STATUSES = [3, 4, 8];
@@ -1725,6 +1726,9 @@ export default {
                     .then((response) => {
                         this.queueListLoading = false;
                         if (response && response.data && response.data.success === true) {
+                            if (action === "resume") {
+                                queueWatcherBus.notifyTaskActive(qid, rowInfo && rowInfo.queueName ? rowInfo.queueName : "");
+                            }
                             this.$message({
                                 type: "success",
                                 message:
@@ -1983,6 +1987,13 @@ export default {
                             this.queueList = queueData.queueList;
                             this.queueTotalItems = Number(queueData.queueTotalItems) || queueData.queueList.length;
                         }
+                    }
+
+                    if (payload && payload.success === true) {
+                        queueWatcherBus.updateSnapshot(this.queueList, {
+                            complete: !this.hasActiveFilter && this.queueFilterQuery.page === 1 && this.queueFilterQuery.sort === "-",
+                            total: this.queueTotalItems,
+                        });
                     }
 
                     this.syncPaginationControl();

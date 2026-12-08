@@ -113,6 +113,8 @@
             :loading="loadingPlot"
             loading-text="Rendering feature boxplot..."
             :show-svg-download="hasSvg"
+            :cached="isPlotCached"
+            :cached-at="plotCachedAt"
             :error-message="errorMessage"
             empty-title="No boxplot generated yet"
             empty-description="Click Redraw Plot to render distributions for the selected features."
@@ -120,6 +122,7 @@
             empty-action-text="Redraw Plot"
             @cancel="cancelPlotRequest"
             @generate="redrawImage"
+            @rerender="redrawImage(true)"
             @download-svg="downloadPlotImage"
         ></plot-viewer>
     </div>
@@ -131,6 +134,7 @@ import { fetchGraphVariableImportance } from "@/api/plots";
 import responsiveMixin from "@/utils/responsiveMixin";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { withPlotCache } from "@/utils/plotCache";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -160,6 +164,8 @@ export default {
             loadingPlot: false,
             plotUrl: "",
             hasSvg: false,
+            isPlotCached: false,
+            plotCachedAt: 0,
             errorMessage: "",
             selectionStale: false,
             settingOptions: {
@@ -228,8 +234,8 @@ export default {
         this._svgStore = "";
     },
     methods: {
-        redrawImage() {
-            this.handleFetchGraphVariableImportance();
+        redrawImage(forceRefresh) {
+            this.handleFetchGraphVariableImportance(forceRefresh === true);
         },
         cancelPlotRequest() {
             this._reqSeq += 1;
@@ -260,8 +266,10 @@ export default {
             this.plotUrl = "";
             this._svgStore = "";
             this.hasSvg = false;
+            this.isPlotCached = false;
+            this.plotCachedAt = 0;
         },
-        handleFetchGraphVariableImportance() {
+        handleFetchGraphVariableImportance(forceRefresh) {
             if (this._cancelSource) {
                 this._cancelSource.cancel("Superseded by new plot request");
             }
@@ -275,21 +283,36 @@ export default {
             this.errorMessage = "";
             this.selectionStale = false;
 
-            fetchGraphVariableImportance(
-                {
-                    resampleID: this.selectedFeatureSetId,
-                    modelsID: JSON.stringify(this.selectedModelsIDs),
-                    variables: JSON.stringify(this.selectedVariableImp.map((item) => item.feature_name)),
-                    selectedOutcomeOptionsIDs: JSON.stringify(this.selectedOutcomeOptionsIDs),
-                    settings: JSON.stringify(this.settingsForm),
+            var shouldForce = forceRefresh === true;
+            var query = {
+                resampleID: this.selectedFeatureSetId,
+                modelsID: JSON.stringify(this.selectedModelsIDs),
+                variables: JSON.stringify(
+                    (this.selectedVariableImp || []).map(function (item) {
+                        return item.feature_name;
+                    })
+                ),
+                selectedOutcomeOptionsIDs: JSON.stringify(this.selectedOutcomeOptionsIDs),
+                settings: JSON.stringify(Object.assign({}, this.settingsForm)),
+            };
+            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+
+            withPlotCache(
+                "/plots/variableImportance/render-plot",
+                query,
+                function () {
+                    return fetchGraphVariableImportance(query, { cancelToken: source.token });
                 },
-                { cancelToken: source.token }
+                { forceRefresh: shouldForce, userId: userId }
             )
-                .then((response) => {
+                .then((result) => {
                     if (reqSeq !== this._reqSeq) {
                         return;
                     }
                     this._cancelSource = null;
+                    var response = result && result.response ? result.response : result;
+                    var wasCached = Boolean(result && result.cached);
+                    var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
                     var data = response ? response.data : null;
                     var nextPng = data && isValidPlotPayload(data.image_png) ? data.image_png : "";
                     var nextSvg = data && isValidPlotPayload(data.image) ? data.image : "";
@@ -306,6 +329,8 @@ export default {
 
                     this._svgStore = nextSvg;
                     this.hasSvg = Boolean(nextSvg);
+                    this.isPlotCached = wasCached && Boolean(this.plotUrl);
+                    this.plotCachedAt = this.isPlotCached ? cachedAt : 0;
                     this._renderedSignature = currentSig;
                     this.selectionStale = this.selectionSignature !== currentSig;
                     this.loadingPlot = false;

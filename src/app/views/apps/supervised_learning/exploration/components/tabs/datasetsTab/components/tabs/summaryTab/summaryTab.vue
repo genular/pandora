@@ -11,6 +11,8 @@
                         :loading="loading"
                         loading-text="Rendering model comparison boxplot..."
                         :show-svg-download="hasBoxplotSvg"
+                        :cached="isPlotCached"
+                        :cached-at="plotCachedAt"
                         :error-message="errorMessage"
                         empty-title="No comparison plot available"
                         empty-description="Select at least two valid models to compare resampling performance distributions."
@@ -18,6 +20,7 @@
                         empty-action-text="Reload plot"
                         @cancel="cancelSummaryRequest"
                         @generate="handleFetchSummaryPlots"
+                        @rerender="redrawImage(true)"
                         @download-svg="downloadPlotImage('boxplot')"
                     ></plot-viewer>
                 </el-col>
@@ -58,6 +61,7 @@ import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { withPlotCache } from "@/utils/plotCache";
 
 function firstQueryScalar(val) {
     if (Array.isArray(val)) {
@@ -113,6 +117,8 @@ export default {
             loading: false,
             boxplotUrl: "",
             hasBoxplotSvg: false,
+            isPlotCached: false,
+            plotCachedAt: 0,
             errorMessage: "",
             summaryInfo: EMPTY_INFO,
         };
@@ -291,6 +297,8 @@ export default {
             this._svgStore = Object.create(null);
             this.boxplotUrl = "";
             this.hasBoxplotSvg = false;
+            this.isPlotCached = false;
+            this.plotCachedAt = 0;
         },
         cancelSummaryRequest() {
             this._reqSeq += 1;
@@ -334,7 +342,12 @@ export default {
                 this.$message.error("Unable to export SVG file.");
             }
         },
-        handleFetchSummaryPlots() {
+        redrawImage(forceRefresh) {
+            if (!this.isTabDisabled) {
+                this.handleFetchSummaryPlots(forceRefresh === true);
+            }
+        },
+        handleFetchSummaryPlots(forceRefresh) {
             if (!this.selectedFeatureSetId || this.selectedModelsIDs.length < 2) {
                 return;
             }
@@ -349,18 +362,29 @@ export default {
             this.loading = true;
             this.errorMessage = "";
 
-            fetchGraphSummary(
-                {
-                    resampleID: this.selectedFeatureSetId,
-                    modelsIDs: JSON.stringify(this.selectedModelsIDs),
+            var shouldForce = forceRefresh === true;
+            var query = {
+                resampleID: this.selectedFeatureSetId,
+                modelsIDs: JSON.stringify(this.selectedModelsIDs),
+            };
+            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+
+            withPlotCache(
+                "/plots/summary/render-plot",
+                query,
+                function () {
+                    return fetchGraphSummary(query, { cancelToken: source.token });
                 },
-                { cancelToken: source.token }
+                { forceRefresh: shouldForce, userId: userId }
             )
-                .then((response) => {
+                .then((result) => {
                     if (reqSeq !== this._reqSeq) {
                         return;
                     }
                     this._cancelSource = null;
+                    var response = result && result.response ? result.response : result;
+                    var wasCached = Boolean(result && result.cached);
+                    var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
                     var respData = response && response.data ? response.data.message : null;
 
                     this.clearPlotAssets();
@@ -404,6 +428,8 @@ export default {
                         if (!this.boxplotUrl) {
                             this.errorMessage = "Comparison boxplot could not be generated for the selected models.";
                         }
+                        this.isPlotCached = wasCached && Boolean(this.boxplotUrl);
+                        this.plotCachedAt = this.isPlotCached ? cachedAt : 0;
                     } else {
                         this.errorMessage = "No summary data returned by the server.";
                     }

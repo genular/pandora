@@ -144,52 +144,120 @@
             </ul>
         </div>
         <el-dialog
-            :title="'Preview of the First ' + currentPreviewRows + ' Rows and 50 Columns'"
             :visible.sync="previewFileDataDialog"
-            :width="isCompact ? '95%' : '75%'"
+            :width="isCompact ? '96%' : '82%'"
+            top="4vh"
+            custom-class="workspace-preview-dialog"
             append-to-body
             @close="handlePreviewDialogClose"
         >
-            <div class="dataset_preview_container">
-                <el-table 
-                    :max-height="isMobile ? 380 : 500"
-                    border 
-                    :summary-method="getPreviewSummaries" 
-                    show-summary 
-                    :data="previewFileData" 
-                    size="medium" 
-                    v-if="previewFileData.length > 0 && previewFileData[0]"
-                >
-                    <!-- Existing columns -->
-                    <el-table-column 
-                        v-for="(colItem, colIndex) in Object.keys(previewFileData[0])" 
-                        :prop="colItem" 
-                        :key="colItem + '_' + colIndex" 
-                        :label="colItem"
-                        :width="150"
-                        sortable
-                        class-name="custom-column"
+            <div slot="title" class="preview-dialog-header">
+                <div class="preview-dialog-title-wrap">
+                    <span class="preview-dialog-title" :title="previewFileName">
+                        <i class="el-icon-data-analysis" aria-hidden="true"></i>
+                        {{ previewFileName || "Dataset Preview" }}
+                    </span>
+                    <span class="preview-dialog-subtitle">
+                        {{ previewActiveTab === "profile" ? "Dataset health profile & candidate targets" : "Preview of the First " + currentPreviewRows + " Rows and 50 Columns" }}
+                    </span>
+                </div>
+                <div class="preview-dialog-head-actions">
+                    <el-button
+                        size="mini"
+                        plain
+                        round
+                        icon="el-icon-refresh"
+                        :loading="previewProfileLoading"
+                        class="btn-preview-refresh"
+                        @click="refreshPreviewProfile"
                     >
-                        <template v-slot:header="{ column, $index }">
-                            <span :title="column.label " ><i class="el-icon-arrow-right"></i> {{ column.label }}</span>
-                        </template>
-                        <template v-slot:default="{ row }">
-                            <span 
-                                :style="{ 'margin-left': '10px', 'font-weight': isNaN(Number(row[colItem])) ? 'bold' : 'normal' }">
-                                {{ row[colItem] }}
-                            </span>
-                        </template>
-                    </el-table-column>
-                </el-table>
+                        Profile &amp; Preview
+                    </el-button>
+                </div>
+            </div>
+
+            <el-tabs v-model="previewActiveTab" class="workspace-preview-tabs">
+                <el-tab-pane name="profile" label="Health & Profile">
+                    <dataset-profiler
+                        :columns="previewProfileColumns"
+                        :summary="previewProfileSummary"
+                        :file-name="previewFileName"
+                        :loading="previewProfileLoading"
+                        :error-message="previewProfileError"
+                        :show-workspace-actions="true"
+                        @open-discovery="openPreviewFileInDiscovery"
+                        @open-analysis="openPreviewFileInAnalysis"
+                    ></dataset-profiler>
+                </el-tab-pane>
+
+                <el-tab-pane name="raw" :label="'Raw Data Sample (' + currentPreviewRows + '\u00d750)'">
+                    <div class="dataset_preview_container" v-loading="previewRawLoading" element-loading-text="Loading raw sample...">
+                        <el-table 
+                            :max-height="isMobile ? 380 : 500"
+                            border 
+                            :summary-method="getPreviewSummaries" 
+                            show-summary 
+                            :data="previewFileData" 
+                            size="medium" 
+                            v-if="previewFileData.length > 0 && previewFileData[0]"
+                        >
+                            <!-- Existing columns -->
+                            <el-table-column 
+                                v-for="(colItem, colIndex) in Object.keys(previewFileData[0])" 
+                                :prop="colItem" 
+                                :key="colItem + '_' + colIndex" 
+                                :label="colItem"
+                                :width="150"
+                                sortable
+                                class-name="custom-column"
+                            >
+                                <template v-slot:header="{ column, $index }">
+                                    <span :title="column.label " ><i class="el-icon-arrow-right"></i> {{ column.label }}</span>
+                                </template>
+                                <template v-slot:default="{ row }">
+                                    <span 
+                                        :style="{ 'margin-left': '10px', 'font-weight': isNaN(Number(row[colItem])) ? 'bold' : 'normal' }">
+                                        {{ row[colItem] }}
+                                    </span>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+                        <div v-else-if="!previewRawLoading" class="preview-raw-empty">
+                            <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                            <span>{{ previewRawError || "No preview rows returned for this file." }}</span>
+                        </div>
+                    </div>
+                </el-tab-pane>
+            </el-tabs>
+
+            <div slot="footer" class="preview-dialog-footer">
+                <div class="preview-footer-left">
+                    <el-button
+                        size="small"
+                        plain
+                        round
+                        icon="el-icon-view"
+                        @click="previewActiveTab = previewActiveTab === 'profile' ? 'raw' : 'profile'"
+                    >
+                        {{ previewActiveTab === "profile" ? "View Raw Sample" : "Profile & Preview" }}
+                    </el-button>
+                </div>
+                <div class="preview-footer-right">
+                    <el-button size="small" round @click="previewFileDataDialog = false">Close</el-button>
+                </div>
             </div>
         </el-dialog>
     </div>
 </template>
 <script>
+import axios from "axios";
 import { Dropzone, publicImport } from "./components";
+import DatasetProfiler from "@/components/DatasetProfiler";
 import { mapGetters } from "vuex";
 
 import { readFilesInUserDirectory as ApiReadFilesInUserDirectory, deleteFile as ApiDeleteFile, createDirectory as ApiCreateDirectory, filePreview as ApiFilePreview, genarateFileDownloadLink as ApiGenarateFileDownloadLink } from "@/api/backend";
+import { getOverViewAavailableColumns } from "@/api/plots";
+import { withPlotCache } from "@/utils/plotCache";
 import { md5String } from "@/utils";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 import responsiveMixin from "@/utils/responsiveMixin";
@@ -216,6 +284,7 @@ export default {
     components: {
         Dropzone,
         publicImport,
+        DatasetProfiler,
     },
     data() {
         return {
@@ -226,12 +295,21 @@ export default {
             directoryFilesHash: "",
 
             previewFileData: [],
+            previewRawLoading: false,
+            previewRawError: "",
             currentPreviewPage: 1,
 
             currentPreviewRows: 100,
             currentPreviewColumns: 100,
 
             previewFileDataDialog: false,
+            previewActiveTab: "profile",
+            previewFileRecord: null,
+            previewFileName: "",
+            previewProfileColumns: [],
+            previewProfileSummary: null,
+            previewProfileLoading: false,
+            previewProfileError: "",
 
             fetchSettings: {
                 args: {
@@ -255,12 +333,19 @@ export default {
         };
     },
     created() {
+        this._previewProfileCancelSource = null;
+        this._previewRawCancelSource = null;
+        this._previewProfileSeq = 0;
+        this._previewRawSeq = 0;
         this.hydrateWorkspaceState();
     },
     mounted() {
         this.contextmenu.element = document.querySelector(".dropzone-context-menu");
         this.syncWorkspaceState();
         this.fetchReadFilesInDirectory();
+    },
+    beforeDestroy() {
+        this.cancelPreviewRequests();
     },
     computed: {
         ...mapGetters(["user_settings_server_address_backend", "auth_token"]),
@@ -390,9 +475,31 @@ export default {
         tOr(key, fallback) {
             return this.$te && this.$te(key) ? this.$t(key) : fallback;
         },
+        cancelPreviewRequests() {
+            if (this._previewProfileCancelSource) {
+                this._previewProfileCancelSource.cancel("Preview dialog closed");
+                this._previewProfileCancelSource = null;
+            }
+            if (this._previewRawCancelSource) {
+                this._previewRawCancelSource.cancel("Preview dialog closed");
+                this._previewRawCancelSource = null;
+            }
+        },
         handlePreviewDialogClose() {
+            this.cancelPreviewRequests();
+            this._previewProfileSeq = (this._previewProfileSeq || 0) + 1;
+            this._previewRawSeq = (this._previewRawSeq || 0) + 1;
             this.previewFileData = [];
+            this.previewRawLoading = false;
+            this.previewRawError = "";
+            this.previewProfileColumns = [];
+            this.previewProfileSummary = null;
+            this.previewProfileLoading = false;
+            this.previewProfileError = "";
+            this.previewFileRecord = null;
+            this.previewFileName = "";
             this.currentPreviewPage = 1;
+            this.previewActiveTab = "profile";
         },
         deleteFilesInDirectory() {
             const allItems = this.$refs.workspaceDropzone ? this.$refs.workspaceDropzone.getFiles() : [];
@@ -588,34 +695,223 @@ export default {
             return sums;
         },
 
+        buildPreviewSelectedFile(rawFile) {
+            if (!rawFile || typeof rawFile !== "object") {
+                return null;
+            }
+            var rawId = typeof rawFile.fileId !== "undefined" ? rawFile.fileId : rawFile.id;
+            var id = parseInt(rawId, 10);
+            if (!isFinite(id) || id <= 0) {
+                return null;
+            }
+            var ext = String(rawFile.extension || "").replace(/^\./, "");
+            var base = String(rawFile.name || rawFile.basename || ("dataset_" + id));
+            return {
+                id: id,
+                basename: base,
+                extension: ext,
+                item_type: parseInt(rawFile.item_type, 10) || 1,
+            };
+        },
+        loadPreviewProfile(fileId, forceRefresh) {
+            if (!fileId) {
+                return;
+            }
+            if (this._previewProfileCancelSource) {
+                this._previewProfileCancelSource.cancel("Superseded preview profile request");
+                this._previewProfileCancelSource = null;
+            }
+            var source = axios.CancelToken.source();
+            this._previewProfileCancelSource = source;
+            var seq = (this._previewProfileSeq || 0) + 1;
+            this._previewProfileSeq = seq;
+
+            this.previewProfileLoading = true;
+            this.previewProfileError = "";
+
+            var self = this;
+            withPlotCache(
+                "/plots/editing/overview/getAvaliableColumns",
+                { selectedFileID: fileId },
+                function () {
+                    return getOverViewAavailableColumns(
+                        { selectedFileID: fileId },
+                        { cancelToken: source.token, silentError: true }
+                    );
+                },
+                {
+                    forceRefresh: Boolean(forceRefresh),
+                    userId: this.$store.getters.user_id,
+                }
+            )
+                .then(function (cacheResult) {
+                    if (seq !== self._previewProfileSeq) {
+                        return;
+                    }
+                    self._previewProfileCancelSource = null;
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : cacheResult;
+                    if (
+                        response &&
+                        response.data &&
+                        response.data.success === true &&
+                        response.data.message &&
+                        Array.isArray(response.data.message.columns)
+                    ) {
+                        var cols = response.data.message.columns.map(function (c) {
+                            return c && typeof c === "object" ? Object.freeze(c) : c;
+                        });
+                        var frozenCols = Object.freeze(cols);
+                        var rawSummary = response.data.message.summary || null;
+                        self.previewProfileColumns = frozenCols;
+                        self.previewProfileSummary = rawSummary && typeof rawSummary === "object" ? Object.freeze(rawSummary) : null;
+                        if (
+                            Array.isArray(self.selectedFiles) &&
+                            self.selectedFiles.length > 0 &&
+                            self.selectedFiles[0] &&
+                            String(self.selectedFiles[0].id) === String(fileId)
+                        ) {
+                            self.selectedFileDetails = {
+                                id: fileId,
+                                columns: frozenCols,
+                                summary: rawSummary || [],
+                                saveObjectHash: response.data.message.saveObjectHash,
+                            };
+                        }
+                    } else {
+                        self.previewProfileError = "Server returned an incomplete dataset profile.";
+                    }
+                    self.previewProfileLoading = false;
+                })
+                .catch(function (error) {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (seq !== self._previewProfileSeq) {
+                        return;
+                    }
+                    self._previewProfileCancelSource = null;
+                    self.previewProfileLoading = false;
+                    self.previewProfileError = "Unable to compute dataset health profile. You can still inspect the Raw Data Sample tab.";
+                });
+        },
+        refreshPreviewProfile() {
+            if (!this.previewFileRecord || !this.previewFileRecord.id) {
+                return;
+            }
+            this.loadPreviewProfile(this.previewFileRecord.id, true);
+        },
+        openPreviewFileInDiscovery() {
+            var fileObj = this.previewFileRecord;
+            if (!fileObj || !fileObj.id) {
+                return;
+            }
+            this.$store.dispatch("setSelectedFiles", [fileObj]);
+            this.previewFileDataDialog = false;
+            this.$router.push({
+                path: "/apps/unsupervised-learning/start-exploration",
+                query: { file: String(fileObj.id) },
+            });
+        },
+        openPreviewFileInAnalysis(colObj) {
+            var fileObj = this.previewFileRecord;
+            if (!fileObj || !fileObj.id) {
+                return;
+            }
+            this.$store.dispatch("setSelectedFiles", [fileObj]);
+            if (colObj && typeof colObj === "object") {
+                var outcomeObj = {
+                    original: colObj.original,
+                    remapped: colObj.remapped,
+                    position: colObj.position,
+                };
+                if (typeof colObj.unique_count === "number" && isFinite(colObj.unique_count)) {
+                    outcomeObj.unique_count = colObj.unique_count;
+                }
+                this.$store.dispatch("setSimonAnalysisSelectedOutcome", [outcomeObj]);
+                try {
+                    window.sessionStorage.setItem(
+                        "pandora:pendingAnalysisOutcome",
+                        JSON.stringify({
+                            fileId: fileObj.id,
+                            outcome: outcomeObj,
+                            enableAllPredictors: false,
+                            ts: Date.now(),
+                        })
+                    );
+                } catch (e) {
+                    // Ignore sessionStorage quota or privacy errors
+                }
+            }
+            this.previewFileDataDialog = false;
+            this.$router.push({
+                path: "/apps/supervised-learning/start-analysis",
+                query: { file: String(fileObj.id) },
+            });
+        },
         loadPreview(page = 1) {
-            this.loading = true;
+            const targetFile = this.contextmenu.selectedFile;
+            const fileRecord = this.buildPreviewSelectedFile(targetFile);
             this.currentPreviewPage = page;
 
-            ApiFilePreview({ selectedFile: this.contextmenu.selectedFile, page: this.currentPreviewPage, rows: this.currentPreviewRows })
-                .then(response => {
+            if (page === 1) {
+                this.previewFileRecord = fileRecord;
+                this.previewFileName = fileRecord ? fileRecord.basename : "";
+                this.previewActiveTab = "profile";
+                this.previewFileData = [];
+                this.previewRawError = "";
+                this.previewProfileColumns = [];
+                this.previewProfileSummary = null;
+                this.previewProfileError = "";
+                this.previewFileDataDialog = true;
+
+                if (fileRecord && fileRecord.id) {
+                    this.loadPreviewProfile(fileRecord.id, false);
+                }
+            }
+
+            if (this._previewRawCancelSource) {
+                this._previewRawCancelSource.cancel("Superseded raw preview request");
+                this._previewRawCancelSource = null;
+            }
+            const rawSource = axios.CancelToken.source();
+            this._previewRawCancelSource = rawSource;
+            const rawSeq = (this._previewRawSeq || 0) + 1;
+            this._previewRawSeq = rawSeq;
+
+            this.previewRawLoading = true;
+            ApiFilePreview(
+                { selectedFile: targetFile, page: this.currentPreviewPage, rows: this.currentPreviewRows },
+                { cancelToken: rawSource.token, silentError: true }
+            )
+                .then((response) => {
+                    if (rawSeq !== this._previewRawSeq) {
+                        return;
+                    }
+                    this._previewRawCancelSource = null;
                     if (response && response.data && response.data.success) {
                         const incoming = Array.isArray(response.data.message) ? response.data.message : [];
-                        const frozenIncoming = incoming.map(row => (row && typeof row === "object" ? Object.freeze(row) : row));
+                        const frozenIncoming = incoming.map((row) => (row && typeof row === "object" ? Object.freeze(row) : row));
                         if (page === 1) {
                             this.previewFileData = Object.freeze(frozenIncoming);
                         } else {
                             this.previewFileData = Object.freeze(this.previewFileData.concat(frozenIncoming));
                         }
-                        this.previewFileDataDialog = true;
                     } else {
-                        this.$message({
-                            type: "info",
-                            message: this.$t("globals.messages.not_implemented"),
-                        });
-                        this.previewFileDataDialog = false;
+                        this.previewRawError = this.$t("globals.messages.not_implemented");
                     }
-                    this.loading = false;
+                    this.previewRawLoading = false;
                 })
-                .catch(error => {
+                .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        return;
+                    }
+                    if (rawSeq !== this._previewRawSeq) {
+                        return;
+                    }
+                    this._previewRawCancelSource = null;
                     console.error(error);
-                    this.loading = false;
-                    this.previewFileDataDialog = false;
+                    this.previewRawError = "Could not load raw data sample.";
+                    this.previewRawLoading = false;
                 });
         },
         contextAction(action) {
@@ -623,7 +919,7 @@ export default {
             if (action === "select") {
                 this.dropzoneFileClick({ file: this.contextmenu.selectedFile });
             } else if (action === "preview") {
-                this.loadPreview(this.currentPreviewPage);
+                this.loadPreview(1);
             } else if (action === "download") {
 
                     ApiGenarateFileDownloadLink({ downloadType: "userFile", recordID: this.contextmenu.selectedFile.fileId })
@@ -1232,13 +1528,129 @@ export default {
     }
 }
 
+.workspace-preview-dialog {
+    border-radius: 14px;
+    overflow: hidden;
+    max-width: 1320px;
+
+    .el-dialog__header {
+        padding: 14px 44px 12px 18px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .el-dialog__body {
+        padding: 12px 18px 18px;
+        max-height: 76vh;
+        overflow-y: auto;
+    }
+
+    .el-dialog__footer {
+        padding: 10px 18px 14px;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .preview-dialog-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 14px;
+        min-width: 0;
+    }
+
+    .preview-dialog-title-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        flex: 1 1 200px;
+    }
+
+    .preview-dialog-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: #0f172a;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        i {
+            color: #4f46e5;
+            margin-right: 5px;
+        }
+    }
+
+    .preview-dialog-subtitle {
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    .preview-dialog-head-actions {
+        flex: 0 0 auto;
+    }
+
+    .workspace-preview-tabs {
+        .el-tabs__header {
+            margin-bottom: 14px;
+        }
+        .el-tabs__item {
+            font-weight: 600;
+            color: #475569;
+            &.is-active {
+                color: #4f46e5;
+            }
+        }
+        .el-tabs__active-bar {
+            background-color: #4f46e5;
+        }
+    }
+
+    .preview-dialog-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .preview-raw-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 36px 16px;
+        color: #64748b;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        font-size: 13px;
+    }
+}
+
 .dataset_preview_container {
+    min-height: 160px;
     max-height: 60vh;
     overflow: auto;
     .custom-column .cell {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+}
+
+@media (max-width: 767px) {
+    .workspace-preview-dialog {
+        .el-dialog__header {
+            padding: 12px 38px 10px 12px;
+        }
+        .el-dialog__body {
+            padding: 10px 12px 14px;
+        }
+        .el-dialog__footer {
+            padding: 10px 12px;
+        }
     }
 }
 

@@ -3,9 +3,7 @@
 </template>
 
 <script>
-import * as echarts from "echarts";
-// echarts theme
-require("echarts/theme/macarons");
+import echarts from "@/utils/echartsCore";
 
 import { debounce } from "@/utils/helpers";
 

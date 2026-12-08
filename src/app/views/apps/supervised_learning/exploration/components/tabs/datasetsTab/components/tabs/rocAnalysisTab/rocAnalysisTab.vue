@@ -176,8 +176,11 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Updating ROC curves..."
                                                     :show-svg-download="hasSvgAsset('training', 'auc_roc', modelKey)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
                                                     compact
                                                     @cancel="cancelPlotRequest"
+                                                    @rerender="redrawImage(true)"
                                                     @download-svg="downloadPlotImage('training', 'auc_roc', modelKey)"
                                                 ></plot-viewer>
                                             </el-tab-pane>
@@ -190,10 +193,13 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Updating ROC curves..."
                                                     :show-svg-download="hasSvgAsset('training', 'auc_roc_multiclass', modelKey)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
                                                     empty-title="One-vs-One unavailable"
                                                     empty-description="Available for multiclass outcomes with 3 or more classes."
                                                     compact
                                                     @cancel="cancelPlotRequest"
+                                                    @rerender="redrawImage(true)"
                                                     @download-svg="downloadPlotImage('training', 'auc_roc_multiclass', modelKey)"
                                                 ></plot-viewer>
                                             </el-tab-pane>
@@ -206,8 +212,11 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Updating ROC curves..."
                                                     :show-svg-download="hasSvgAsset('training', 'comparison', 'comparison')"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
                                                     compact
                                                     @cancel="cancelPlotRequest"
+                                                    @rerender="redrawImage(true)"
                                                     @download-svg="downloadPlotImage('training', 'comparison', 'comparison')"
                                                 ></plot-viewer>
                                             </el-tab-pane>
@@ -249,8 +258,11 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Updating ROC curves..."
                                                     :show-svg-download="hasSvgAsset('testing', 'auc_roc', modelKey)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
                                                     compact
                                                     @cancel="cancelPlotRequest"
+                                                    @rerender="redrawImage(true)"
                                                     @download-svg="downloadPlotImage('testing', 'auc_roc', modelKey)"
                                                 ></plot-viewer>
                                             </el-tab-pane>
@@ -263,10 +275,13 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Updating ROC curves..."
                                                     :show-svg-download="hasSvgAsset('testing', 'auc_roc_multiclass', modelKey)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
                                                     empty-title="One-vs-One unavailable"
                                                     empty-description="Available for multiclass outcomes with 3 or more classes."
                                                     compact
                                                     @cancel="cancelPlotRequest"
+                                                    @rerender="redrawImage(true)"
                                                     @download-svg="downloadPlotImage('testing', 'auc_roc_multiclass', modelKey)"
                                                 ></plot-viewer>
                                             </el-tab-pane>
@@ -279,8 +294,11 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Updating ROC curves..."
                                                     :show-svg-download="hasSvgAsset('testing', 'comparison', 'comparison')"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
                                                     compact
                                                     @cancel="cancelPlotRequest"
+                                                    @rerender="redrawImage(true)"
                                                     @download-svg="downloadPlotImage('testing', 'comparison', 'comparison')"
                                                 ></plot-viewer>
                                             </el-tab-pane>
@@ -369,6 +387,7 @@ import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload, stripBase64Prefix } from "@/utils/plotMedia";
+import { withPlotCache } from "@/utils/plotCache";
 
 var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
 var VALID_VIEW_MODES = ["training", "testing", "side-by-side"];
@@ -469,6 +488,8 @@ export default {
         return {
             loadingPlot: false,
             plotErrorMessage: "",
+            isPlotCached: false,
+            plotCachedAt: 0,
             evalViewMode: "side-by-side",
 
             activeTabTraining: "",
@@ -846,6 +867,8 @@ export default {
             this.trainingModelKeys = [];
             this.testingModelKeys = [];
             this.saveObjectHash = "";
+            this.isPlotCached = false;
+            this.plotCachedAt = 0;
         },
         cancelPlotRequest() {
             this._reqSeq += 1;
@@ -1054,9 +1077,9 @@ export default {
                     console.error(error);
                 });
         },
-        redrawImage() {
+        redrawImage(forceRefresh) {
             if (this.isTabDisabled === false) {
-                this.handleFetchSummaryPlots();
+                this.handleFetchSummaryPlots(forceRefresh === true);
             }
         },
         downloadRawData() {
@@ -1145,7 +1168,7 @@ export default {
 
             return { urls: kindUrls, modelKeys: modelKeys };
         },
-        handleFetchSummaryPlots() {
+        handleFetchSummaryPlots(forceRefresh) {
             if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
                 return;
             }
@@ -1160,19 +1183,34 @@ export default {
             this.loadingPlot = true;
             this.plotErrorMessage = "";
 
-            fetchGraphModelSummaryMultiClass(
-                {
-                    resampleID: this.selectedFeatureSetId,
-                    modelsIDs: JSON.stringify(this.selectedModelsIDs),
-                    settings: this.settingsForm,
+            var shouldForce = forceRefresh === true;
+            var query = {
+                resampleID: this.selectedFeatureSetId,
+                modelsIDs: JSON.stringify(this.selectedModelsIDs),
+                settings: Object.assign({}, this.settingsForm, {
+                    selectedOutcomeOptionsIDs: Array.isArray(this.settingsForm.selectedOutcomeOptionsIDs)
+                        ? this.settingsForm.selectedOutcomeOptionsIDs.slice()
+                        : [],
+                }),
+            };
+            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+
+            withPlotCache(
+                "/plots/model-summary/render-plot/multi-class",
+                query,
+                function () {
+                    return fetchGraphModelSummaryMultiClass(query, { cancelToken: source.token });
                 },
-                { cancelToken: source.token }
+                { forceRefresh: shouldForce, userId: userId }
             )
-                .then((response) => {
+                .then((result) => {
                     if (reqSeq !== this._reqSeq) {
                         return;
                     }
                     this._cancelSource = null;
+                    var response = result && result.response ? result.response : result;
+                    var wasCached = Boolean(result && result.cached);
+                    var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
                     var respData = response && response.data ? response.data.message : null;
 
                     // Snapshot preferred model & inner sub-tabs BEFORE clearing plot assets
@@ -1198,6 +1236,8 @@ export default {
                         this.testingModelKeys = teParsed.modelKeys;
                         this.saveObjectHash =
                             typeof respData.saveObjectHash === "string" && respData.saveObjectHash.length > 0 ? respData.saveObjectHash : "";
+                        this.isPlotCached = wasCached && (trParsed.modelKeys.length > 0 || teParsed.modelKeys.length > 0);
+                        this.plotCachedAt = this.isPlotCached ? cachedAt : 0;
 
                         this.activeTabTraining =
                             desiredTr && trParsed.modelKeys.indexOf(desiredTr) !== -1

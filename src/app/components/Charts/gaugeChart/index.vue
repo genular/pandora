@@ -3,22 +3,12 @@
 </template>
 
 <script>
-// Import core and necessary chart type
-import * as echarts from 'echarts/core';
-import { GaugeChart } from 'echarts/charts';
-import {
-  TooltipComponent,
-  TitleComponent
-} from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
-
-// Import the theme
-import 'echarts/theme/macarons';
-
+// Import modular core entry (registers inline macarons theme without pulling full echarts)
+import echarts from "@/utils/echartsCore";
+import { GaugeChart } from "echarts/charts";
 import { debounce } from "@/utils/helpers";
 
-// Register components and the renderer
-echarts.use([GaugeChart, TooltipComponent, TitleComponent, CanvasRenderer]);
+echarts.use([GaugeChart]);
 
 export default {
     name: "gaugeChart",

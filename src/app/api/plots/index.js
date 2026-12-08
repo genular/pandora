@@ -380,3 +380,41 @@ export function getDatasetTempPath(query, extraConfig) {
         )
     );
 }
+
+/**
+ * Export a brushed/selected cohort subset as CSV
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function exportCohortCsv(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/cohort/export-csv",
+                method: "POST",
+                data: data,
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Predict outcomes on a cohort dataset using trained exploration model(s)
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function predictOnCohort(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/exploration/predict-cohort",
+                method: "POST",
+                data: data,
+            },
+            extraConfig
+        )
+    );
+}

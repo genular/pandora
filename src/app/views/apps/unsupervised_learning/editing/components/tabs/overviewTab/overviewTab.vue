@@ -214,6 +214,8 @@
                             loading-text="Rendering overview tableplot..."
                             :error-message="plotError"
                             :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-data"
                             empty-title="No tableplot generated yet"
                             empty-description="Summarizes sorted variable distributions and missingness across rows simultaneously."
@@ -221,6 +223,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                             @download-svg="downloadSvgKey('table_plot', getBaseFilename() + '_overview_table_plot')"
                         />
@@ -240,6 +243,8 @@
                             loading-text="Rendering distribution matrix..."
                             :error-message="plotError"
                             :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
                             empty-icon="el-icon-data-analysis"
                             empty-title="No distribution matrix generated yet"
                             empty-description="Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable)."
@@ -247,6 +252,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                             @download-svg="downloadSvgKey('distribution_plot', getBaseFilename() + '_overview_distribution_plot')"
                         />
@@ -328,6 +334,7 @@ import { fetchOverViewPlot } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
@@ -338,6 +345,7 @@ import responsiveMixin from "@/utils/responsiveMixin";
 
 const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+const PLOT_CACHE_ENDPOINT = "/plots/editing/overview/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
 const PARENT_TAB_KEY = "overviewTab";
 const TAB_STATE_KEY = "overview";
@@ -448,6 +456,8 @@ export default {
             bottomBarOpen: false,
             tabEnabled: false,
             loadingPlot: false,
+            isPlotCached: false,
+            plotCachedAt: 0,
             plotError: "",
             activeTab: "table_plot",
 
@@ -510,6 +520,9 @@ export default {
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
+        this._peekSeq = 0;
+        this._activePlotKey = "";
+        this._isDestroyed = false;
         this._isActive = true;
         this._fileDirty = false;
         this._skipNextActivate = false;
@@ -528,6 +541,9 @@ export default {
         this.isTabEnabled();
         if (this.selectedFileId !== null) {
             this.syncSubTabToUrl();
+            if (this.tabEnabled) {
+                this.tryRestoreCachedPlot();
+            }
         }
     },
     activated() {
@@ -556,6 +572,8 @@ export default {
         this._skipNextActivate = false;
     },
     beforeDestroy() {
+        this._isDestroyed = true;
+        this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
         if (this._blobRegistry) {
@@ -712,6 +730,9 @@ export default {
                 this.restoreTabState(newId);
                 this.isTabEnabled();
                 this.syncSubTabToUrl();
+                if (this.tabEnabled) {
+                    this.tryRestoreCachedPlot();
+                }
                 return;
             }
             if (String(newId) !== String(this._lastFileId)) {
@@ -734,6 +755,9 @@ export default {
                 });
                 this.isTabEnabled();
                 this.syncSubTabToUrl();
+                if (this.tabEnabled) {
+                    this.tryRestoreCachedPlot();
+                }
                 return;
             }
             this.isTabEnabled();
@@ -818,6 +842,7 @@ export default {
             return !this.plot_data[tabName + "_url"];
         },
         cancelActiveRequest(silent) {
+            this._peekSeq += 1;
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -838,16 +863,32 @@ export default {
                 }
             }
         },
+        getCacheUserId() {
+            return this.$store && this.$store.getters && typeof this.$store.getters.user_id !== "undefined"
+                ? this.$store.getters.user_id
+                : "";
+        },
+        hasRenderedPlots() {
+            return Boolean(this.plot_data && (this.plot_data.table_plot_url || this.plot_data.distribution_plot_url));
+        },
         clearPlots() {
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
             this.plot_data = createEmptyPlotData();
+            this.isPlotCached = false;
+            this.plotCachedAt = 0;
+            this._activePlotKey = "";
         },
-        redrawImage() {
+        redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
-                this.fetchRemoteAnalysis();
+                this.fetchRemoteAnalysis(forceRefresh === true);
+            }
+        },
+        handleForceRerender() {
+            if (this.tabEnabled === true) {
+                this.fetchRemoteAnalysis(true);
             }
         },
         downloadRawData() {
@@ -873,9 +914,9 @@ export default {
                 this.$message.error("Unable to export SVG file.");
             }
         },
-        fetchRemoteAnalysis() {
+        buildQueryParams(silent) {
             if (this.primaryFileId === null) {
-                return;
+                return null;
             }
 
             // Build clean plain payload without mutating form objects
@@ -898,11 +939,13 @@ export default {
 
             // Check if selected columns are more than 0 but less than 2
             if (filteredSelected.length > 0 && filteredSelected.length < 2) {
-                this.$message({
-                    message: "Please select at least two columns for analysis.",
-                    type: "error",
-                });
-                return;
+                if (!silent) {
+                    this.$message({
+                        message: "Please select at least two columns for analysis.",
+                        type: "error",
+                    });
+                }
+                return null;
             }
 
             // IMPORTANT: Send BOTH preProcessedData AND preProcessDataset for overview API contract compatibility
@@ -918,6 +961,155 @@ export default {
                 aspect_ratio: this.settingsForm.aspect_ratio,
             };
 
+            return {
+                selectedFileID: this.primaryFileId,
+                settings: settingsPayload,
+            };
+        },
+        applyPlotResponse(responseData, cached, cachedAt, signature, isSilentPeek) {
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
+                if (!isSilentPeek) {
+                    this.clearPlots();
+                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    this.$message({
+                        message: this.plotError,
+                        type: "error",
+                    });
+                }
+                return false;
+            }
+
+            const respData = responseData.message;
+            const tableValid = isValidPlotPayload(respData.table_plot_png) && typeof respData.table_plot_png === "string";
+            const distValid = isValidPlotPayload(respData.distribution_plot_png) && typeof respData.distribution_plot_png === "string";
+
+            if (isSilentPeek && !tableValid && !distValid) {
+                return false;
+            }
+
+            this._blobRegistry.revokeAll();
+            this._svgStore = Object.create(null);
+
+            const tablePngUrl = tableValid
+                ? this._blobRegistry.fromBase64(respData.table_plot_png, "image/png")
+                : "";
+            const tableHasSvg = isValidPlotPayload(respData.table_plot) && typeof respData.table_plot === "string";
+            if (tableHasSvg) {
+                this._svgStore.table_plot = respData.table_plot;
+            }
+
+            const distPngUrl = distValid
+                ? this._blobRegistry.fromBase64(respData.distribution_plot_png, "image/png")
+                : "";
+            const distHasSvg = isValidPlotPayload(respData.distribution_plot) && typeof respData.distribution_plot === "string";
+            if (distHasSvg) {
+                this._svgStore.distribution_plot = respData.distribution_plot;
+            }
+
+            const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                ? respData.saveObjectHash
+                : false;
+
+            this.plot_data = Object.freeze({
+                table_plot_url: tablePngUrl,
+                table_plot_has_svg: tableHasSvg,
+                distribution_plot_url: distPngUrl,
+                distribution_plot_has_svg: distHasSvg,
+                saveObjectHash: saveHash,
+            });
+            this.isPlotCached = Boolean(cached);
+            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+            this._activePlotKey = signature || "";
+
+            if (!tablePngUrl && !distPngUrl) {
+                this.isPlotCached = false;
+                this.plotCachedAt = 0;
+                this._activePlotKey = "";
+                if (!isSilentPeek) {
+                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    this.$message({
+                        message: this.plotError,
+                        type: "error",
+                    });
+                }
+                return false;
+            }
+
+            this.plotError = "";
+            // Preserve user's chosen sub-tab if it has a valid plot; otherwise fall back to the available one
+            const currentHasPlot =
+                (this.activeTab === "table_plot" && Boolean(tablePngUrl)) ||
+                (this.activeTab === "distribution_plot" && Boolean(distPngUrl));
+            if (!currentHasPlot) {
+                this.$nextTick(() => {
+                    this.activeTab = tablePngUrl ? "table_plot" : "distribution_plot";
+                });
+            }
+            return true;
+        },
+        tryRestoreCachedPlot() {
+            if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
+                return;
+            }
+            var queryParams = this.buildQueryParams(true);
+            if (!queryParams) {
+                return;
+            }
+            var targetFileId = this.primaryFileId;
+            var reqSeqAtStart = this._reqSeq;
+            var peekSeq = ++this._peekSeq;
+            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), PLOT_CACHE_ENDPOINT, queryParams);
+            if (cacheKey && cacheKey === this._activePlotKey && this.hasRenderedPlots()) {
+                return;
+            }
+            getCachedPlotResponse(cacheKey)
+                .then((entry) => {
+                    if (
+                        this._isDestroyed ||
+                        this.loadingPlot ||
+                        peekSeq !== this._peekSeq ||
+                        reqSeqAtStart !== this._reqSeq ||
+                        String(this.primaryFileId) !== String(targetFileId)
+                    ) {
+                        return;
+                    }
+                    if (entry && entry.data) {
+                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                    }
+                })
+                .catch(() => {
+                    // Silent miss — leave empty state untouched
+                });
+        },
+        fetchRemoteAnalysis(forceRefresh) {
+            const queryParams = this.buildQueryParams(false);
+            if (!queryParams) {
+                return;
+            }
+
+            const userId = this.getCacheUserId();
+            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            const explicitForce = forceRefresh === true;
+            const isReclickOnDisplayedCached = Boolean(
+                !explicitForce &&
+                this.isPlotCached &&
+                this.hasRenderedPlots() &&
+                cacheKey &&
+                cacheKey === this._activePlotKey
+            );
+            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            const effectiveParams = shouldForceRefresh
+                ? {
+                      selectedFileID: queryParams.selectedFileID,
+                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
+                  }
+                : queryParams;
+
             this.cancelActiveRequest(true);
             const reqSeq = ++this._reqSeq;
             const source = axios.CancelToken.source();
@@ -926,86 +1118,23 @@ export default {
             this.loadingPlot = true;
             this.plotError = "";
 
-            fetchOverViewPlot(
-                {
-                    selectedFileID: this.primaryFileId,
-                    settings: settingsPayload,
-                },
-                { cancelToken: source.token }
+            withPlotCache(
+                PLOT_CACHE_ENDPOINT,
+                queryParams,
+                () => fetchOverViewPlot(effectiveParams, { cancelToken: source.token }),
+                { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((response) => {
+                .then((cacheResult) => {
                     if (reqSeq !== this._reqSeq) {
                         return;
                     }
                     this._cancelSource = null;
 
-                    if (
-                        !response ||
-                        !response.data ||
-                        response.data.success !== true ||
-                        !response.data.message ||
-                        typeof response.data.message !== "object"
-                    ) {
-                        this.clearPlots();
-                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                        this.$message({
-                            message: this.plotError,
-                            type: "error",
-                        });
-                        this.loadingPlot = false;
-                        return;
-                    }
-
-                    const respData = response.data.message;
-                    this._blobRegistry.revokeAll();
-                    this._svgStore = Object.create(null);
-
-                    const tablePngUrl = isValidPlotPayload(respData.table_plot_png) && typeof respData.table_plot_png === "string"
-                        ? this._blobRegistry.fromBase64(respData.table_plot_png, "image/png")
-                        : "";
-                    const tableHasSvg = isValidPlotPayload(respData.table_plot) && typeof respData.table_plot === "string";
-                    if (tableHasSvg) {
-                        this._svgStore.table_plot = respData.table_plot;
-                    }
-
-                    const distPngUrl = isValidPlotPayload(respData.distribution_plot_png) && typeof respData.distribution_plot_png === "string"
-                        ? this._blobRegistry.fromBase64(respData.distribution_plot_png, "image/png")
-                        : "";
-                    const distHasSvg = isValidPlotPayload(respData.distribution_plot) && typeof respData.distribution_plot === "string";
-                    if (distHasSvg) {
-                        this._svgStore.distribution_plot = respData.distribution_plot;
-                    }
-
-                    const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                        ? respData.saveObjectHash
-                        : false;
-
-                    this.plot_data = Object.freeze({
-                        table_plot_url: tablePngUrl,
-                        table_plot_has_svg: tableHasSvg,
-                        distribution_plot_url: distPngUrl,
-                        distribution_plot_has_svg: distHasSvg,
-                        saveObjectHash: saveHash,
-                    });
-
-                    if (!tablePngUrl && !distPngUrl) {
-                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                        this.$message({
-                            message: this.plotError,
-                            type: "error",
-                        });
-                    } else {
-                        // Preserve user's chosen sub-tab if it has a valid plot; otherwise fall back to the available one
-                        const currentHasPlot =
-                            (this.activeTab === "table_plot" && Boolean(tablePngUrl)) ||
-                            (this.activeTab === "distribution_plot" && Boolean(distPngUrl));
-                        if (!currentHasPlot) {
-                            this.$nextTick(() => {
-                                this.activeTab = tablePngUrl ? "table_plot" : "distribution_plot";
-                            });
-                        }
-                    }
-
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : null;
+                    var responseData = response && response.data ? response.data : null;
+                    var isCached = Boolean(cacheResult && cacheResult.cached === true);
+                    var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
+                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
                     this.loadingPlot = false;
                 })
                 .catch((error) => {
@@ -1093,7 +1222,11 @@ export default {
         },
         primaryFileId() {
             if (this._isActive) {
+                var wasEnabled = this.tabEnabled;
                 this.isTabEnabled();
+                if (!wasEnabled && this.tabEnabled && !this.hasRenderedPlots()) {
+                    this.tryRestoreCachedPlot();
+                }
             } else {
                 this._fileDirty = true;
             }

@@ -164,17 +164,26 @@ router.beforeEach((to, from, next) => {
             next(buildReplaceLocation(pendingRedirect, "/dashboard"));
             NProgress.done();
         } else {
-            // 3rd check some app specific restrictions
-            const requiredRoles = to.meta ? to.meta.roles : undefined;
-            if (hasInAppPermission(store.getters.user_role, requiredRoles) === true) {
-                next();
-            } else {
-                next({
-                    path: "/401",
-                    replace: true,
-                    query: { noGoBack: true },
-                });
-            }
+            // Ensure sidebar routes are populated after page reloads where user_role is restored from storage
+            var existingRoutes = store.getters.permission_routers;
+            var ensureRoutes =
+                Array.isArray(existingRoutes) && existingRoutes.length > 0
+                    ? Promise.resolve()
+                    : store.dispatch("generateUserSpecificRoutes", store.getters.user_role);
+
+            ensureRoutes.then(() => {
+                // 3rd check some app specific restrictions
+                const requiredRoles = to.meta ? to.meta.roles : undefined;
+                if (hasInAppPermission(store.getters.user_role, requiredRoles) === true) {
+                    next();
+                } else {
+                    next({
+                        path: "/401",
+                        replace: true,
+                        query: { noGoBack: true },
+                    });
+                }
+            });
         }
     } else {
         /* has no token*/

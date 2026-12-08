@@ -4,7 +4,7 @@
             <div v-if="isCompact && sidebar.opened" class="drawer-bg" @click="handleClickOutside"></div>
             <sidebar class="sidebar-container"></sidebar>
             <div class="main-container">
-                <navbar></navbar>
+                <navbar @open-command-palette="openCommandPalette"></navbar>
                 <div v-if="isMobile && hasActiveSelections" class="mobile-selection-bar">
                     <selected-files></selected-files>
                 </div>
@@ -26,6 +26,12 @@
                 :isTerminalOpen="terminalIsOpen"
             ></TerminalComponent>
         </transition>
+        <command-palette
+            v-if="commandPaletteLoaded"
+            :visible.sync="commandPaletteVisible"
+            @close="closeCommandPalette"
+        ></command-palette>
+        <queue-completion-watcher v-if="isAuthenticated"></queue-completion-watcher>
     </div>
 </template>
 <script>
@@ -33,6 +39,7 @@ import { mapGetters, mapMutations } from "vuex";
 import { Navbar, Sidebar, AppMain, TagsView } from "./components";
 import SelectedFiles from "@/components/SelectedFiles";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { loadAsyncChunk } from "@/utils/chunkRecovery";
 
 export default {
     name: "layout",
@@ -43,10 +50,23 @@ export default {
         AppMain,
         TagsView,
         SelectedFiles,
-        TerminalComponent: () => import("@/components/TerminalComponent"),
+        QueueCompletionWatcher: () =>
+            loadAsyncChunk(() => import(/* webpackChunkName: "queue-watcher" */ "@/components/QueueCompletionWatcher")),
+        CommandPalette: () =>
+            loadAsyncChunk(() => import(/* webpackChunkName: "command-palette" */ "@/components/CommandPalette")),
+        TerminalComponent: () => loadAsyncChunk(() => import("@/components/TerminalComponent")),
+    },
+    data() {
+        return {
+            commandPaletteVisible: false,
+            commandPaletteLoaded: false,
+        };
     },
     computed: {
-        ...mapGetters(["sidebar", "systemUpdate", "selectedFiles", "pandoraExplorationSelectedQueueID", "terminalIsOpen"]),
+        ...mapGetters(["sidebar", "systemUpdate", "selectedFiles", "pandoraExplorationSelectedQueueID", "terminalIsOpen", "auth_token"]),
+        isAuthenticated() {
+            return Boolean(this.auth_token);
+        },
         classObj() {
             return {
                 showSidebar: this.sidebar.opened,
@@ -86,6 +106,23 @@ export default {
         closeTerminal() {
             this.SET_TERMINAL_OPEN(false);
         },
+        openCommandPalette() {
+            if (this.isCompact && this.sidebar && this.sidebar.opened) {
+                this.$store.dispatch("closeSideBar", { withoutAnimation: false });
+            }
+            this.commandPaletteLoaded = true;
+            this.commandPaletteVisible = true;
+        },
+        closeCommandPalette() {
+            this.commandPaletteVisible = false;
+        },
+        toggleCommandPalette() {
+            if (this.commandPaletteVisible) {
+                this.closeCommandPalette();
+            } else {
+                this.openCommandPalette();
+            }
+        },
         changeOnlineStatus() {
             this.$store.dispatch("setIsOnline", navigator.onLine);
         },
@@ -93,6 +130,21 @@ export default {
             this.$store.dispatch("closeSideBar", { withoutAnimation: false });
         },
         handleKeydown(event) {
+            if (
+                event &&
+                (event.ctrlKey || event.metaKey) &&
+                !event.altKey &&
+                String(event.key || "").toLowerCase() === "k"
+            ) {
+                event.preventDefault();
+                this.toggleCommandPalette();
+                return;
+            }
+            if (event && event.key === "Escape" && this.commandPaletteVisible) {
+                event.preventDefault();
+                this.closeCommandPalette();
+                return;
+            }
             const target = event && event.target ? event.target : null;
             if (target) {
                 const tag = target.tagName ? String(target.tagName).toLowerCase() : "";

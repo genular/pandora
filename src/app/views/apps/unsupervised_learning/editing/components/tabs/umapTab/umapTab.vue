@@ -278,36 +278,67 @@
                                         </span>
                                     </el-col>
 
-                                    <el-col :xs="24" :lg="plotData.testUrl ? 12 : 24" class="umap_training">
-                                        <plot-viewer
-                                            :src="plotData.trainUrl"
-                                            :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
-                                            :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
-                                            :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
+                                    <el-col v-if="getUmapInteractiveData(plotData)" :span="24">
+                                        <div class="scatter-mode-bar">
+                                            <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
+                                                <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
+                                                <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
+                                            </el-radio-group>
+                                            <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
+                                            <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                        </div>
+                                    </el-col>
+
+                                    <el-col v-if="scatterViewMode === 'interactive' && getUmapInteractiveData(plotData)" :span="24" class="umap_interactive">
+                                        <interactive-scatter
+                                            v-if="activeTab === 'umap_plot' && activeUmapGroupTab === ('tab_umap_grouped_' + plotIndex)"
+                                            :interactive-data="getUmapInteractiveData(plotData)"
+                                            :file-id="selectedFileId"
+                                            :file-name="getBaseFilename()"
+                                            :height="isMobile ? '380px' : '540px'"
+                                            :default-color-by="getUmapDefaultColorBy(plotData)"
                                             :loading="loadingPlot"
-                                            loading-text="Computing UMAP embedding..."
-                                            :error-message="plotError"
-                                            :show-svg-download="Boolean(plotData.trainHasSvg)"
-                                            :show-empty-action="false"
-                                            @cancel="cancelActiveRequest(false)"
-                                            @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
                                         />
                                     </el-col>
 
-                                    <el-col v-if="plotData.testUrl" :xs="24" :lg="12" class="umap_testing">
-                                        <plot-viewer
-                                            :src="plotData.testUrl"
-                                            :title="plotData.name + ' — Testing'"
-                                            caption="Supervised UMAP embedding (Testing projection)"
-                                            :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
-                                            :loading="loadingPlot"
-                                            loading-text="Computing UMAP embedding..."
-                                            :show-svg-download="Boolean(plotData.testHasSvg)"
-                                            :show-empty-action="false"
-                                            @cancel="cancelActiveRequest(false)"
-                                            @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
-                                        />
-                                    </el-col>
+                                    <template v-else>
+                                        <el-col :xs="24" :lg="plotData.testUrl ? 12 : 24" class="umap_training">
+                                            <plot-viewer
+                                                :src="plotData.trainUrl"
+                                                :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
+                                                :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
+                                                :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
+                                                :loading="loadingPlot"
+                                                loading-text="Computing UMAP embedding..."
+                                                :error-message="plotError"
+                                                :show-svg-download="Boolean(plotData.trainHasSvg)"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                :show-empty-action="false"
+                                                @rerender="handleForceRerender"
+                                                @cancel="cancelActiveRequest(false)"
+                                                @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
+                                            />
+                                        </el-col>
+
+                                        <el-col v-if="plotData.testUrl" :xs="24" :lg="12" class="umap_testing">
+                                            <plot-viewer
+                                                :src="plotData.testUrl"
+                                                :title="plotData.name + ' — Testing'"
+                                                caption="Supervised UMAP embedding (Testing projection)"
+                                                :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
+                                                :loading="loadingPlot"
+                                                loading-text="Computing UMAP embedding..."
+                                                :show-svg-download="Boolean(plotData.testHasSvg)"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                :show-empty-action="false"
+                                                @rerender="handleForceRerender"
+                                                @cancel="cancelActiveRequest(false)"
+                                                @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
+                                            />
+                                        </el-col>
+                                    </template>
                                 </el-row>
                             </el-tab-pane>
                         </el-tabs>
@@ -319,6 +350,8 @@
                             :loading="loadingPlot"
                             loading-text="Computing UMAP embedding..."
                             :error-message="plotError"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-flag"
                             empty-title="No UMAP embedding generated yet"
                             empty-description="Computes a fast 2D Uniform Manifold Approximation and Projection (unsupervised by default, plus supervised metric learning tabs when grouping variables are selected)."
@@ -326,6 +359,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
                     </el-tab-pane>
@@ -345,6 +379,7 @@ import { fetchUmapPlot } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
@@ -355,7 +390,20 @@ import responsiveMixin from "@/utils/responsiveMixin";
 
 const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+const PLOT_CACHE_ENDPOINT = "/plots/editing/umap/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
+
+function isValidScatterPayload(obj) {
+    return Boolean(
+        obj &&
+        typeof obj === "object" &&
+        !Array.isArray(obj) &&
+        Array.isArray(obj.x) &&
+        Array.isArray(obj.y) &&
+        obj.x.length > 0 &&
+        obj.x.length === obj.y.length
+    );
+}
 const PARENT_TAB_KEY = "umapTab";
 const TAB_STATE_KEY = "umap";
 const DEFAULT_SUB_TAB = "umap_plot";
@@ -459,6 +507,7 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
+        InteractiveScatter: () => import("@/components/InteractiveScatter"),
     },
     directives: {
         waves,
@@ -468,6 +517,10 @@ export default {
             activeSections: ["columnSelection"],
             tabEnabled: false,
             loadingPlot: false,
+            isPlotCached: false,
+            plotCachedAt: 0,
+            scatterViewMode: "svg",
+            interactiveData: null,
             plotError: "",
             activeTab: "umap_plot",
             activeUmapGroupTab: "tab_umap_grouped_0",
@@ -527,6 +580,9 @@ export default {
         hasUmapPlots() {
             return Boolean(this.plot_data && Array.isArray(this.plot_data.umap_plot) && this.plot_data.umap_plot.length > 0);
         },
+        hasInteractiveScatter() {
+            return Boolean(this.interactiveData && Object.keys(this.interactiveData).length > 0);
+        },
         selectedPreProcess: {
             get() {
                 return this.$store.getters.pandoraEditingSelectedPreProcess;
@@ -561,6 +617,9 @@ export default {
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
+        this._peekSeq = 0;
+        this._activePlotKey = "";
+        this._isDestroyed = false;
         this._isActive = true;
         this._fileDirty = false;
         this._skipNextActivate = false;
@@ -579,6 +638,9 @@ export default {
         this.isTabEnabled();
         if (this.selectedFileId !== null) {
             this.syncSubTabToUrl();
+            if (this.tabEnabled) {
+                this.tryRestoreCachedPlot();
+            }
         }
     },
     activated() {
@@ -607,6 +669,8 @@ export default {
         this._skipNextActivate = false;
     },
     beforeDestroy() {
+        this._isDestroyed = true;
+        this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
         if (this._blobRegistry) {
@@ -778,6 +842,9 @@ export default {
                 this.restoreTabState(newId);
                 this.isTabEnabled();
                 this.syncSubTabToUrl();
+                if (this.tabEnabled) {
+                    this.tryRestoreCachedPlot();
+                }
                 return;
             }
             if (String(newId) !== String(this._lastFileId)) {
@@ -799,6 +866,9 @@ export default {
                 });
                 this.isTabEnabled();
                 this.syncSubTabToUrl();
+                if (this.tabEnabled) {
+                    this.tryRestoreCachedPlot();
+                }
                 return;
             }
             this.isTabEnabled();
@@ -863,6 +933,7 @@ export default {
             return jsonData.map((v) => filterVal.map((j) => (v ? v[j] : "")));
         },
         cancelActiveRequest(silent) {
+            this._peekSeq += 1;
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -883,12 +954,56 @@ export default {
                 }
             }
         },
+        getCacheUserId() {
+            return this.$store && this.$store.getters && typeof this.$store.getters.user_id !== "undefined"
+                ? this.$store.getters.user_id
+                : "";
+        },
+        hasRenderedPlots() {
+            return this.hasUmapPlots;
+        },
+        getUmapInteractiveData(plotData) {
+            if (!this.interactiveData || !plotData) {
+                return null;
+            }
+            if (plotData.key && this.interactiveData[plotData.key]) {
+                return this.interactiveData[plotData.key];
+            }
+            if (plotData.isMain && this.interactiveData.main_plot) {
+                return this.interactiveData.main_plot;
+            }
+            if (plotData.name && this.interactiveData[plotData.name]) {
+                return this.interactiveData[plotData.name];
+            }
+            return null;
+        },
+        getUmapDefaultColorBy(plotData) {
+            if (!plotData) {
+                return "";
+            }
+            if (plotData.testUrl) {
+                return "__split__";
+            }
+            var dataObj = this.getUmapInteractiveData(plotData);
+            if (dataObj && Array.isArray(dataObj.split)) {
+                for (var i = 0; i < dataObj.split.length; i++) {
+                    if (dataObj.split[i] && String(dataObj.split[i]).toLowerCase() === "test") {
+                        return "__split__";
+                    }
+                }
+            }
+            return plotData.isMain ? "" : (plotData.name || "");
+        },
         clearPlots() {
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
             this.plot_data = createEmptyPlotData();
+            this.interactiveData = null;
+            this.isPlotCached = false;
+            this.plotCachedAt = 0;
+            this._activePlotKey = "";
             this.activeUmapGroupTab = "tab_umap_grouped_0";
         },
         isTabEnabled() {
@@ -908,9 +1023,14 @@ export default {
             }
             return !this.plot_data[tabName];
         },
-        redrawImage() {
+        redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
-                this.fetchRemoteAnalysis();
+                this.fetchRemoteAnalysis(forceRefresh === true);
+            }
+        },
+        handleForceRerender() {
+            if (this.tabEnabled === true) {
+                this.fetchRemoteAnalysis(true);
             }
         },
         downloadRawData() {
@@ -936,9 +1056,9 @@ export default {
                 this.$message.error("Unable to export SVG file.");
             }
         },
-        fetchRemoteAnalysis() {
+        buildQueryParams(silent) {
             if (this.primaryFileId === null) {
-                return;
+                return null;
             }
 
             const preProcessList = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
@@ -972,7 +1092,9 @@ export default {
 
             if (settingsForm.selectedPartitionSplit !== 100 && settingsForm.groupingVariables.length === 0) {
                 settingsForm.selectedPartitionSplit = 100;
-                this.settingsForm.selectedPartitionSplit = 100;
+                if (!silent) {
+                    this.settingsForm.selectedPartitionSplit = 100;
+                }
             }
 
             // Check NA in grouping variables (preprocessing does not impute grouping labels)
@@ -980,11 +1102,13 @@ export default {
                 return colByRemapped[k] && Number(colByRemapped[k].na_percentage) > 0;
             });
             if (hasGroupNA && settingsForm.removeNA === false) {
-                this.$message({
-                    message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
-                    type: "error",
-                });
-                return;
+                if (!silent) {
+                    this.$message({
+                        message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                        type: "error",
+                    });
+                }
+                return null;
             }
 
             // Resolve effective columns (including auto-selected columns when selectedColumns is empty)
@@ -1024,16 +1148,208 @@ export default {
 
             settingsForm.anyNAValues = hasGroupNA || hasFeatureNA;
             settingsForm.categoricalVariables = allCategorical;
-            this.settingsForm.anyNAValues = settingsForm.anyNAValues;
-            this.settingsForm.categoricalVariables = settingsForm.categoricalVariables;
+            if (!silent) {
+                this.settingsForm.anyNAValues = settingsForm.anyNAValues;
+                this.settingsForm.categoricalVariables = settingsForm.categoricalVariables;
+            }
 
             if (hasFeatureNA && settingsForm.removeNA === false && !hasImputationMethod(preProcessList)) {
-                this.$message({
-                    message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
-                    type: "error",
+                if (!silent) {
+                    this.$message({
+                        message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                        type: "error",
+                    });
+                }
+                return null;
+            }
+
+            return {
+                selectedFileID: this.primaryFileId,
+                settings: settingsForm,
+            };
+        },
+        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek) {
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
+                if (!isSilentPeek) {
+                    this.clearPlots();
+                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    this.$message({
+                        message: this.plotError,
+                        type: "error",
+                    });
+                }
+                return false;
+            }
+
+            const respData = responseData.message;
+            var rawInteractive = respData.interactiveData;
+            var frozenInteractiveMap = null;
+            if (isValidScatterPayload(rawInteractive)) {
+                frozenInteractiveMap = Object.freeze({
+                    main_plot: Object.freeze(Object.assign({}, rawInteractive)),
                 });
+            } else if (rawInteractive && typeof rawInteractive === "object" && !Array.isArray(rawInteractive)) {
+                var iKeys = Object.keys(rawInteractive);
+                var mapOut = {};
+                var hasAnyInteractive = false;
+                for (var ii = 0; ii < iKeys.length; ii++) {
+                    var ik = iKeys[ii];
+                    if (isValidScatterPayload(rawInteractive[ik])) {
+                        mapOut[ik] = Object.freeze(Object.assign({}, rawInteractive[ik]));
+                        hasAnyInteractive = true;
+                    }
+                }
+                if (hasAnyInteractive) {
+                    frozenInteractiveMap = Object.freeze(mapOut);
+                }
+            }
+
+            this._blobRegistry.revokeAll();
+            this._svgStore = Object.create(null);
+
+            const rawMap = respData.umap_plot;
+            const normalizedPlots = [];
+            if (rawMap && typeof rawMap === "object") {
+                const keys = Array.isArray(rawMap) ? rawMap.map(function (_, idx) { return idx; }) : Object.keys(rawMap);
+                for (var kIdx = 0; kIdx < keys.length; kIdx++) {
+                    var key = keys[kIdx];
+                    var sub = rawMap[key];
+                    if (!sub || typeof sub !== "object") {
+                        continue;
+                    }
+                    var trainPng = sub.train && typeof sub.train.png === "string" ? sub.train.png : "";
+                    var trainSvg = sub.train && typeof sub.train.svg === "string" ? sub.train.svg : "";
+                    var testPng = sub.test && typeof sub.test.png === "string" ? sub.test.png : "";
+                    var testSvg = sub.test && typeof sub.test.svg === "string" ? sub.test.svg : "";
+
+                    var trainUrl = isValidPlotPayload(trainPng) ? this._blobRegistry.fromBase64(trainPng, "image/png") : "";
+                    var testUrl = isValidPlotPayload(testPng) ? this._blobRegistry.fromBase64(testPng, "image/png") : "";
+                    var trainSvgKey = "umap_" + normalizedPlots.length + "_train";
+                    var testSvgKey = "umap_" + normalizedPlots.length + "_test";
+                    var trainHasSvg = isValidPlotPayload(trainSvg);
+                    var testHasSvg = isValidPlotPayload(testSvg);
+                    if (trainHasSvg) {
+                        this._svgStore[trainSvgKey] = trainSvg;
+                    }
+                    if (testHasSvg) {
+                        this._svgStore[testSvgKey] = testSvg;
+                    }
+                    if (!trainUrl && !testUrl) {
+                        continue;
+                    }
+                    var label = sub.name ? String(sub.name) : String(key);
+                    normalizedPlots.push(
+                        Object.freeze({
+                            key: String(key),
+                            name: label,
+                            isMain: key === "main_plot" || label === "Main Plot",
+                            text: typeof sub.text === "string" ? sub.text : "",
+                            trainUrl: trainUrl,
+                            trainHasSvg: trainHasSvg,
+                            trainSvgKey: trainSvgKey,
+                            testUrl: testUrl,
+                            testHasSvg: testHasSvg,
+                            testSvgKey: testSvgKey,
+                        })
+                    );
+                }
+            }
+
+            if (normalizedPlots.length === 0) {
+                if (!isSilentPeek) {
+                    this.clearPlots();
+                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    this.$message({
+                        message: this.plotError,
+                        type: "error",
+                    });
+                }
+                return false;
+            }
+
+            const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                ? respData.saveObjectHash
+                : false;
+
+            this.plot_data = Object.freeze({
+                umap_plot: Object.freeze(normalizedPlots),
+                saveObjectHash: saveHash,
+            });
+            this.interactiveData = frozenInteractiveMap;
+            this.isPlotCached = Boolean(cached);
+            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+            this._activePlotKey = cacheKey || "";
+            this.plotError = "";
+
+            // Keep selected group tab if it still exists
+            var currentIdx = parseInt(String(this.activeUmapGroupTab || "").replace("tab_umap_grouped_", ""), 10);
+            if (isNaN(currentIdx) || currentIdx < 0 || currentIdx >= normalizedPlots.length) {
+                this.activeUmapGroupTab = "tab_umap_grouped_0";
+            }
+            return true;
+        },
+        tryRestoreCachedPlot() {
+            if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
                 return;
             }
+            var queryParams = this.buildQueryParams(true);
+            if (!queryParams) {
+                return;
+            }
+            var targetFileId = this.primaryFileId;
+            var reqSeqAtStart = this._reqSeq;
+            var peekSeq = ++this._peekSeq;
+            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), PLOT_CACHE_ENDPOINT, queryParams);
+            if (cacheKey && cacheKey === this._activePlotKey && this.hasRenderedPlots()) {
+                return;
+            }
+            getCachedPlotResponse(cacheKey)
+                .then((entry) => {
+                    if (
+                        this._isDestroyed ||
+                        this.loadingPlot ||
+                        peekSeq !== this._peekSeq ||
+                        reqSeqAtStart !== this._reqSeq ||
+                        String(this.primaryFileId) !== String(targetFileId)
+                    ) {
+                        return;
+                    }
+                    if (entry && entry.data) {
+                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                    }
+                })
+                .catch(() => {
+                    // Silent miss — leave empty state untouched
+                });
+        },
+        fetchRemoteAnalysis(forceRefresh) {
+            const queryParams = this.buildQueryParams(false);
+            if (!queryParams) {
+                return;
+            }
+
+            const userId = this.getCacheUserId();
+            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            const explicitForce = forceRefresh === true;
+            const isReclickOnDisplayedCached = Boolean(
+                !explicitForce &&
+                this.isPlotCached &&
+                this.hasRenderedPlots() &&
+                cacheKey &&
+                cacheKey === this._activePlotKey
+            );
+            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            const effectiveParams = shouldForceRefresh
+                ? {
+                      selectedFileID: queryParams.selectedFileID,
+                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
+                  }
+                : queryParams;
 
             this.cancelActiveRequest(true);
             const reqSeq = ++this._reqSeq;
@@ -1043,110 +1359,23 @@ export default {
             this.loadingPlot = true;
             this.plotError = "";
 
-            fetchUmapPlot(
-                {
-                    selectedFileID: this.primaryFileId,
-                    settings: settingsForm,
-                },
-                { cancelToken: source.token }
+            withPlotCache(
+                PLOT_CACHE_ENDPOINT,
+                queryParams,
+                () => fetchUmapPlot(effectiveParams, { cancelToken: source.token }),
+                { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((response) => {
+                .then((cacheResult) => {
                     if (reqSeq !== this._reqSeq) {
                         return;
                     }
                     this._cancelSource = null;
 
-                    if (
-                        !response ||
-                        !response.data ||
-                        response.data.success !== true ||
-                        !response.data.message ||
-                        typeof response.data.message !== "object"
-                    ) {
-                        this.clearPlots();
-                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                        this.$message({
-                            message: this.plotError,
-                            type: "error",
-                        });
-                        this.loadingPlot = false;
-                        return;
-                    }
-
-                    const respData = response.data.message;
-                    this._blobRegistry.revokeAll();
-                    this._svgStore = Object.create(null);
-
-                    const rawMap = respData.umap_plot;
-                    const normalizedPlots = [];
-                    if (rawMap && typeof rawMap === "object") {
-                        const keys = Array.isArray(rawMap) ? rawMap.map(function (_, idx) { return idx; }) : Object.keys(rawMap);
-                        for (var kIdx = 0; kIdx < keys.length; kIdx++) {
-                            var key = keys[kIdx];
-                            var sub = rawMap[key];
-                            if (!sub || typeof sub !== "object") {
-                                continue;
-                            }
-                            var trainPng = sub.train && typeof sub.train.png === "string" ? sub.train.png : "";
-                            var trainSvg = sub.train && typeof sub.train.svg === "string" ? sub.train.svg : "";
-                            var testPng = sub.test && typeof sub.test.png === "string" ? sub.test.png : "";
-                            var testSvg = sub.test && typeof sub.test.svg === "string" ? sub.test.svg : "";
-
-                            var trainUrl = isValidPlotPayload(trainPng) ? this._blobRegistry.fromBase64(trainPng, "image/png") : "";
-                            var testUrl = isValidPlotPayload(testPng) ? this._blobRegistry.fromBase64(testPng, "image/png") : "";
-                            var trainSvgKey = "umap_" + normalizedPlots.length + "_train";
-                            var testSvgKey = "umap_" + normalizedPlots.length + "_test";
-                            var trainHasSvg = isValidPlotPayload(trainSvg);
-                            var testHasSvg = isValidPlotPayload(testSvg);
-                            if (trainHasSvg) {
-                                this._svgStore[trainSvgKey] = trainSvg;
-                            }
-                            if (testHasSvg) {
-                                this._svgStore[testSvgKey] = testSvg;
-                            }
-                            if (!trainUrl && !testUrl) {
-                                continue;
-                            }
-                            var label = sub.name ? String(sub.name) : String(key);
-                            normalizedPlots.push(
-                                Object.freeze({
-                                    name: label,
-                                    isMain: key === "main_plot" || label === "Main Plot",
-                                    text: typeof sub.text === "string" ? sub.text : "",
-                                    trainUrl: trainUrl,
-                                    trainHasSvg: trainHasSvg,
-                                    trainSvgKey: trainSvgKey,
-                                    testUrl: testUrl,
-                                    testHasSvg: testHasSvg,
-                                    testSvgKey: testSvgKey,
-                                })
-                            );
-                        }
-                    }
-
-                    const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                        ? respData.saveObjectHash
-                        : false;
-
-                    this.plot_data = Object.freeze({
-                        umap_plot: Object.freeze(normalizedPlots),
-                        saveObjectHash: saveHash,
-                    });
-
-                    if (normalizedPlots.length === 0) {
-                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                        this.$message({
-                            message: this.plotError,
-                            type: "error",
-                        });
-                    } else {
-                        // Keep selected group tab if it still exists
-                        var currentIdx = parseInt(String(this.activeUmapGroupTab || "").replace("tab_umap_grouped_", ""), 10);
-                        if (isNaN(currentIdx) || currentIdx < 0 || currentIdx >= normalizedPlots.length) {
-                            this.activeUmapGroupTab = "tab_umap_grouped_0";
-                        }
-                    }
-
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : null;
+                    var responseData = response && response.data ? response.data : null;
+                    var isCached = Boolean(cacheResult && cacheResult.cached === true);
+                    var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
+                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
                     this.loadingPlot = false;
                 })
                 .catch((error) => {
@@ -1185,6 +1414,7 @@ export default {
         },
         resetVariables() {
             this.activeTab = DEFAULT_SUB_TAB;
+            this.scatterViewMode = "svg";
             this.plotError = "";
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
@@ -1242,7 +1472,11 @@ export default {
         },
         primaryFileId() {
             if (this._isActive) {
+                var wasEnabled = this.tabEnabled;
                 this.isTabEnabled();
+                if (!wasEnabled && this.tabEnabled && !this.hasRenderedPlots()) {
+                    this.tryRestoreCachedPlot();
+                }
             } else {
                 this._fileDirty = true;
             }
@@ -1300,8 +1534,81 @@ export default {
 }
 
 .umap_training,
-.umap_testing {
+.umap_testing,
+.umap_interactive {
     margin-bottom: 12px;
+}
+
+.scatter-mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-sizing: border-box;
+
+    /deep/ .el-radio-button__inner {
+        font-size: 12px;
+        font-weight: 500;
+        padding: 6px 11px;
+        border-color: #e2e8f0;
+        color: #475569;
+        background-color: #ffffff;
+    }
+
+    /deep/ .el-radio-button__orig-radio:checked + .el-radio-button__inner {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+        box-shadow: -1px 0 0 0 #4f46e5;
+    }
+
+    /deep/ .el-button--text {
+        margin-left: auto;
+        padding: 4px 6px;
+        font-size: 12px;
+        color: #4f46e5;
+
+        &:hover,
+        &:focus {
+            color: #4338ca;
+        }
+    }
+}
+
+.scatter-cache-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #4f46e5;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+@media only screen and (max-width: 480px) {
+    .scatter-mode-bar {
+        padding: 5px 8px;
+        gap: 6px;
+
+        /deep/ .el-radio-button__inner {
+            padding: 5px 8px;
+            font-size: 11.5px;
+        }
+
+        /deep/ .el-button--text {
+            margin-left: 0;
+        }
+    }
 }
 
 .preprocess-option-row {

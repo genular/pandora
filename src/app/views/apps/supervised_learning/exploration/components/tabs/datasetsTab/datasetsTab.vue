@@ -166,25 +166,38 @@
                             >
                                 {{ $te("globals.buttons.clear_all_filters") ? $t("globals.buttons.clear_all_filters") : "Clear all filters" }} ({{ tableFiltersOrder['modelDetailsTable'].length }})
                             </el-button>
-                            <el-button-group v-if="selectedModelsIDs.length > 0">
-                                <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.title')" type="success" icon="el-icon-download" @click="handleOperations('downloadModels', null)"></el-button>
-                                <!-- TODO
+                            <div v-if="selectedModelsIDs.length > 0" class="models-toolbar-actions">
                                 <el-button
-                                    size="small"
-                                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.deploy.title')"
-                                    type="success"
-                                    icon="el-icon-share"
-                                    @click="handleOperations('deployModels', null)"
-                                ></el-button>
-                                <el-button
-                                    size="small"
-                                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.title')"
-                                    type="danger"
-                                    icon="el-icon-delete"
-                                    @click="handleOperations('deleteModels', null)"
-                                ></el-button>
-                                -->
-                            </el-button-group>
+                                    size="mini"
+                                    type="primary"
+                                    round
+                                    icon="el-icon-cpu"
+                                    class="predict-cohort-btn"
+                                    title="Run selected trained model(s) on a new Workspace CSV cohort"
+                                    @click="openPredictDialog(null)"
+                                >
+                                    Predict on CSV ({{ selectedModelsIDs.length }})
+                                </el-button>
+                                <el-button-group>
+                                    <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.title')" type="success" icon="el-icon-download" @click="handleOperations('downloadModels', null)"></el-button>
+                                    <!-- TODO
+                                    <el-button
+                                        size="small"
+                                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.deploy.title')"
+                                        type="success"
+                                        icon="el-icon-share"
+                                        @click="handleOperations('deployModels', null)"
+                                    ></el-button>
+                                    <el-button
+                                        size="small"
+                                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.title')"
+                                        type="danger"
+                                        icon="el-icon-delete"
+                                        @click="handleOperations('deleteModels', null)"
+                                    ></el-button>
+                                    -->
+                                </el-button-group>
+                            </div>
                         </div>
                     </div>
                     <!-- Model Details data -->
@@ -345,6 +358,14 @@
                 </el-tabs>
             </el-col>
         </el-row>
+        <predict-cohort-dialog
+            v-if="predictDialogVisible"
+            :visible.sync="predictDialogVisible"
+            :resample-id="selectedFeatureSetId"
+            :queue-id="currentQueueIdForPredict"
+            :selected-models="predictTargetModels"
+            @saved-to-workspace="handlePredictionSavedToWorkspace"
+        ></predict-cohort-dialog>
     </div>
 </template>
 <script>
@@ -551,10 +572,15 @@ export default {
             },
         },
     },
-    components: { subTabPane },
+    components: {
+        subTabPane,
+        PredictCohortDialog: () => import("@/views/apps/supervised_learning/exploration/components/PredictCohortDialog"),
+    },
     data() {
         return {
             datasetsTabLoading: false,
+            predictDialogVisible: false,
+            predictTargetModels: [],
             tableLoading: {
                 resamples: false,
                 models: false,
@@ -701,6 +727,9 @@ export default {
                 samrAnalysisTab: "Run Significance Analysis of Microarrays (SAM) to detect differentially expressed features.",
             };
             return descriptions[this.activeDatasetSubTabName] || "Explore class distribution patterns across the selected dataset split.";
+        },
+        currentQueueIdForPredict() {
+            return this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
         },
         currentResampleModels() {
             var models = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
@@ -951,6 +980,46 @@ export default {
                     message: this.$t("globals.messages.not_implemented"),
                 });
             }
+        },
+        openPredictDialog(singleRow) {
+            var targets = [];
+            if (singleRow && typeof singleRow === "object") {
+                if (Number(singleRow.status) > 0) {
+                    targets = [singleRow];
+                }
+            } else {
+                var selectedIds = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs : [];
+                var resampleModels = Array.isArray(this.currentResampleModels) ? this.currentResampleModels : [];
+                var byId = Object.create(null);
+                for (var i = 0; i < resampleModels.length; i++) {
+                    var row = resampleModels[i];
+                    if (row && Number(row.status) > 0 && typeof row.modelID !== "undefined" && row.modelID !== null) {
+                        byId[String(row.modelID)] = row;
+                    }
+                }
+                var seen = Object.create(null);
+                for (var j = 0; j < selectedIds.length; j++) {
+                    var idKey = String(selectedIds[j]);
+                    if (!seen[idKey] && byId[idKey]) {
+                        seen[idKey] = true;
+                        targets.push(byId[idKey]);
+                    }
+                }
+            }
+
+            if (targets.length === 0) {
+                this.$message({
+                    type: "warning",
+                    message: "Please select at least one successfully trained model to run predictions.",
+                });
+                return;
+            }
+
+            this.predictTargetModels = targets;
+            this.predictDialogVisible = true;
+        },
+        handlePredictionSavedToWorkspace() {
+            // PredictCohortDialog displays the primary success toast after uploadTempToWorkspace resolves.
         },
         // Filter and display classes on user typing!
         filterAvaliableClasses(userInput) {
@@ -2395,6 +2464,26 @@ export default {
             width: 100%;
             max-width: 350px;
             min-width: 0;
+        }
+    }
+
+    .models-toolbar-actions {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
+
+        .el-button-group {
+            display: inline-flex;
+            flex-wrap: nowrap;
+            flex-shrink: 0;
+        }
+
+        .predict-cohort-btn {
+            font-weight: 600;
+            white-space: nowrap;
+            max-width: 100%;
         }
     }
 

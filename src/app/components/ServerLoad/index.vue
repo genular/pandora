@@ -25,13 +25,14 @@
 </template>
 
 <script>
-import gaugeChart from "@/components/Charts/gaugeChart";
 import responsiveMixin from "@/utils/responsiveMixin";
 
 export default {
     name: "ServerLoad",
     mixins: [responsiveMixin],
-    components: { gaugeChart },
+    components: {
+        gaugeChart: () => import(/* webpackChunkName: "gauge-chart" */ "@/components/Charts/gaugeChart"),
+    },
     props: {
         currentServerLoad: {
             type: Number,

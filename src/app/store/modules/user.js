@@ -8,6 +8,8 @@ import {
 
 import estore from "@/utils/storage/settings";
 import { clearAllSessionViewStates } from "@/utils/viewState";
+import { clearAllCachedPlots } from "@/utils/plotCache";
+import queueWatcherBus from "@/utils/queueWatcherBus";
 
 const user = {
     state: {
@@ -141,6 +143,8 @@ const user = {
                 commit("SET_USERNAME", "");
                 commit("DEL_ALL_VIEWS");
                 clearAllSessionViewStates();
+                clearAllCachedPlots();
+                queueWatcherBus.clear();
                 estore.clearAll();
             };
             return new Promise((resolve) => {

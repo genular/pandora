@@ -1,5 +1,6 @@
 import Vue from "vue";
 import Router from "vue-router";
+import { attemptChunkReload } from "@/utils/chunkRecovery";
 
 // Views loader
 import _import from "./_import.js";
@@ -216,9 +217,15 @@ export const constantRouterMap = [
     { path: "*", redirect: "/404", hidden: true },
 ];
 
-export default new Router({
+var router = new Router({
     scrollBehavior: () => ({ y: 0 }),
     routes: constantRouterMap,
 });
+
+router.onError(function (err) {
+    attemptChunkReload(err);
+});
+
+export default router;
 
 export const asyncRouterMap = [];

@@ -8,10 +8,7 @@ import Vue from "vue";
 import env_vars from "env_vars";
 
 import Element from "element-ui";
-import locale from "element-ui/lib/locale/lang/en";
 import "@/styles/main.scss"; // require styles using webpack alias
-
-import VueParticles from "vue-particles";
 
 import Database from "./utils/storage/index";
 Vue.prototype.$db = Database;
@@ -24,6 +21,15 @@ import i18n from "./translations"; // Internationalization
 
 import "./errorLog"; // error log
 import "./routeguard"; // permission control
+import { attemptChunkReload } from "./utils/chunkRecovery";
+
+if (typeof window !== "undefined") {
+	window.addEventListener("unhandledrejection", function (event) {
+		if (event && event.reason) {
+			attemptChunkReload(event.reason);
+		}
+	});
+}
 
 env_vars.isDemoServer = env_vars.name == "production" && env_vars.isDemoServer == true;
 Vue.prototype.$config = env_vars;
@@ -34,8 +40,6 @@ Vue.use(Element, {
 	size: "small", // set element-ui default size
 	i18n: (key, value) => i18n.t(key, value),
 });
-
-Vue.use(VueParticles);
 
 Vue.config.productionTip = env_vars.name == "production";
 

@@ -7,6 +7,21 @@
                 <slot name="title-extra"></slot>
             </div>
             <div v-if="hasImage" class="plot-viewer-actions">
+                <span v-if="cached && hasImage && !loading" class="pv-cache-pill" :title="cachedTitle">
+                    <i class="el-icon-time" aria-hidden="true"></i>
+                    <span>Cached</span>
+                </span>
+                <el-button
+                    v-if="cached && hasImage && !loading"
+                    size="mini"
+                    plain
+                    class="pv-rerender-btn"
+                    icon="el-icon-refresh"
+                    title="Re-render fresh plot from server"
+                    @click="$emit('rerender')"
+                >
+                    <span class="action-btn-label">Re-render</span>
+                </el-button>
                 <slot name="actions"></slot>
                 <el-button
                     size="mini"
@@ -281,6 +296,14 @@ export default {
             type: Boolean,
             default: false,
         },
+        cached: {
+            type: Boolean,
+            default: false,
+        },
+        cachedAt: {
+            type: Number,
+            default: 0,
+        },
     },
     data() {
         return {
@@ -335,6 +358,16 @@ export default {
             var mins = Math.floor(this.elapsedSec / 60);
             var secs = this.elapsedSec % 60;
             return mins + ":" + (secs < 10 ? "0" + secs : String(secs));
+        },
+        cachedTitle() {
+            if (this.cachedAt && isFinite(this.cachedAt) && this.cachedAt > 0) {
+                try {
+                    return "Served from local cache (saved " + new Date(this.cachedAt).toLocaleString() + ")";
+                } catch (e) {
+                    return "Served from local cache";
+                }
+            }
+            return "Served from local cache";
         },
     },
     watch: {
@@ -593,6 +626,38 @@ export default {
     margin-left: auto;
     flex: 0 0 auto;
 
+    .pv-cache-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background-color: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #047857;
+        font-size: 11.5px;
+        font-weight: 500;
+        line-height: 1;
+        white-space: nowrap;
+
+        i {
+            font-size: 12px;
+        }
+    }
+
+    .pv-rerender-btn {
+        color: #334155;
+        border-color: #cbd5e1;
+
+        &:hover,
+        &:focus {
+            color: #047857;
+            border-color: #6ee7b7;
+            background-color: #ecfdf5;
+        }
+    }
+
     .el-button {
         margin-left: 0 !important;
         padding: 4px 9px;
@@ -773,6 +838,11 @@ export default {
     .plot-viewer-actions {
         gap: 4px;
 
+        .pv-cache-pill {
+            height: 23px;
+            padding: 0 6px;
+            font-size: 11px;
+        }
         .el-button {
             padding: 4px 7px;
             height: 25px;

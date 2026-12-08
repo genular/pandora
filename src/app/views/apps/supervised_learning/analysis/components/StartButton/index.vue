@@ -256,6 +256,7 @@ import {
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { downloadItemsTemplate } from "@/utils/templates";
+import queueWatcherBus from "@/utils/queueWatcherBus";
 
 function sortFeatureObjects(a, b) {
     var nameA = a && typeof a === "object" ? String(a.original || a.remapped || "") : String(a || "");
@@ -599,6 +600,11 @@ export default {
                     .then((status) => {
                         this.isSubmittingTask = false;
                         if (status === true) {
+                            var submittedQueueId = this.datasetQueueID;
+                            var firstFile =
+                                Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+                            var submittedLabel = firstFile ? firstFile.basename || firstFile.filename || "" : "";
+                            queueWatcherBus.notifyTaskActive(submittedQueueId, submittedLabel);
                             // Reset current JobID
                             this.$store.dispatch("setSimonAnalysisJobId", "");
                             this.submissionVisible = false;

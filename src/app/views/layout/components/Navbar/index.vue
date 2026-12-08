@@ -17,6 +17,18 @@
                 <i class="el-icon-folder-opened" aria-hidden="true"></i>
             </router-link>
 
+            <button
+                type="button"
+                class="right-menu-item cmd-search-trigger"
+                :title="'Quick search (' + shortcutLabel + ')'"
+                aria-label="Open command palette"
+                @click="$emit('open-command-palette')"
+            >
+                <i class="el-icon-search cmd-search-icon" aria-hidden="true"></i>
+                <span v-if="!isMobile" class="cmd-search-text">Search…</span>
+                <kbd v-if="!isMobile" class="cmd-search-kbd">{{ shortcutLabel }}</kbd>
+            </button>
+
             <error-log v-if="errorLogs.length > 0" class="right-menu-item error-logs"></error-log>
             <lang-select class="right-menu-item international"></lang-select>
             <el-dropdown class="avatar-container right-menu-item" trigger="click">
@@ -70,6 +82,15 @@ export default {
         ...mapGetters(["sidebar", "errorLogs", "user_id", "user_settings_server_address_backend", "selectedFiles", "pandoraExplorationSelectedQueueID"]),
         hasActiveSelections() {
             return (this.selectedFiles && this.selectedFiles.length > 0) || !!this.pandoraExplorationSelectedQueueID;
+        },
+        shortcutLabel() {
+            if (typeof navigator !== "undefined") {
+                var ua = String(navigator.platform || navigator.userAgent || "");
+                if (/Mac|iPhone|iPad|iPod/i.test(ua)) {
+                    return "⌘K";
+                }
+            }
+            return "Ctrl K";
         },
     },
     methods: {
@@ -206,6 +227,61 @@ export default {
             }
         }
 
+        .cmd-search-trigger {
+            height: 30px;
+            padding: 0 8px 0 9px;
+            gap: 6px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.34);
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #f1f5f9;
+            font-size: 12px;
+            font-family: inherit;
+            cursor: pointer;
+            margin-right: 2px;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+            &:hover,
+            &:focus-visible {
+                background-color: rgba(255, 255, 255, 0.18);
+                border-color: rgba(129, 140, 248, 0.75);
+                color: #ffffff;
+                outline: none;
+            }
+
+            .cmd-search-icon {
+                font-size: 14px;
+                color: #e2e8f0;
+            }
+
+            &:hover .cmd-search-icon {
+                color: #ffffff;
+            }
+
+            .cmd-search-text {
+                font-size: 12px;
+                color: #e2e8f0;
+                white-space: nowrap;
+            }
+
+            .cmd-search-kbd {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                height: 18px;
+                padding: 0 5px;
+                border-radius: 4px;
+                background-color: rgba(15, 23, 42, 0.65);
+                border: 1px solid rgba(148, 163, 184, 0.38);
+                color: #cbd5e1;
+                font-size: 10.5px;
+                font-family: inherit;
+                font-weight: 600;
+                line-height: 1;
+                white-space: nowrap;
+            }
+        }
+
         .international {
             font-size: 17px;
             cursor: pointer;
@@ -296,6 +372,22 @@ export default {
         .right-menu {
             gap: 2px;
             max-width: none;
+
+            .cmd-search-trigger {
+                width: 32px;
+                height: 32px;
+                padding: 0;
+                gap: 0;
+                margin-right: 0;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+
+                .cmd-search-icon {
+                    font-size: 15px;
+                    color: #f1f5f9;
+                }
+            }
 
             .mobile-select-chip {
                 width: 30px;

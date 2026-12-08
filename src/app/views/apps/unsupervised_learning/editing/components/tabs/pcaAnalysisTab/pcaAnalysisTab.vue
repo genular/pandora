@@ -404,12 +404,15 @@
                             :loading="loadingPlot"
                             loading-text="Computing PCA/MCA & diagnostics..."
                             :error-message="plotError"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
                             empty-icon="el-icon-document"
                             empty-title="No diagnostic test output yet"
                             empty-description="Runs Bartlett's sphericity test and Kaiser-Meyer-Olkin (KMO) sampling adequacy for numeric PCA inputs."
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
                     </el-tab-pane>
@@ -457,7 +460,10 @@
                                     loading-text="Computing PCA/MCA plots..."
                                     :error-message="plotError"
                                     :show-svg-download="Boolean(plot_data.plot_scree_has_svg)"
+                                    :cached="isPlotCached"
+                                    :cached-at="plotCachedAt"
                                     @generate="redrawImage"
+                                    @rerender="handleForceRerender"
                                     @cancel="cancelActiveRequest(false)"
                                     @download-svg="downloadSvgKey('plot_scree', getBaseFilename() + '_pca_plot_scree')"
                                 />
@@ -487,6 +493,8 @@
                             :loading="loadingPlot"
                             loading-text="Computing PCA/MCA plots..."
                             :error-message="plotError"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
                             empty-icon="el-icon-pie-chart"
                             empty-title="No PCA / MCA analysis generated yet"
                             empty-description="Computes eigenvalues/scree plot, variable correlation circles, quality of representation (cos²), contributions, individual factor maps, grouped biplots, and Bartlett/KMO diagnostics."
@@ -494,6 +502,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
                     </el-tab-pane>
@@ -525,6 +534,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_cos2_correlation_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_var_cos2_correlation', getBaseFilename() + '_pca_var_cos2_correlation')"
                                         />
@@ -546,6 +558,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_cos2_correlation_cluster_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_var_cos2_correlation_cluster', getBaseFilename() + '_pca_var_cos2_cluster')"
                                         />
@@ -571,6 +586,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_cos2_corrplot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_var_cos2_corrplot', getBaseFilename() + '_pca_var_cos2_corrplot')"
                                         />
@@ -592,6 +610,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_bar_plot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_var_bar_plot', getBaseFilename() + '_pca_var_cos2_bar')"
                                         />
@@ -617,6 +638,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_contrib_corrplot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_var_contrib_corrplot', getBaseFilename() + '_pca_var_contrib_corrplot')"
                                         />
@@ -638,6 +662,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_contrib_bar_plot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_var_contrib_bar_plot', getBaseFilename() + '_pca_var_contrib_bar')"
                                         />
@@ -652,6 +679,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_contrib_correlation_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_var_contrib_correlation', getBaseFilename() + '_pca_var_contrib_circle')"
                                         />
@@ -674,8 +704,11 @@
                                             :src="''"
                                             title="Dimension Description"
                                             :loading="loadingPlot"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
                                             empty-icon="el-icon-document"
                                             empty-title="No dimension description available"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                         />
                                     </el-tab-pane>
@@ -695,7 +728,27 @@
                             <el-tab-pane label="Individuals factor map" name="tab_individuals_factor_map">
                                 <el-tabs v-model="activeIndCircleTab" tab-position="top">
                                     <el-tab-pane label="All individuals" name="tab_individuals_factor_map_original">
+                                        <div v-if="interactiveScatterData" class="scatter-mode-bar">
+                                            <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
+                                                <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
+                                                <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
+                                            </el-radio-group>
+                                            <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
+                                            <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                        </div>
+                                        <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                            <interactive-scatter
+                                                v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_original'"
+                                                :interactive-data="interactiveScatterData"
+                                                :file-id="selectedFileId"
+                                                :file-name="getBaseFilename()"
+                                                :height="isMobile ? '380px' : '540px'"
+                                                default-color-by="cos2"
+                                                :loading="loadingPlot"
+                                            />
+                                        </template>
                                         <plot-viewer
+                                            v-else
                                             :src="plot_data.plot_ind_cos2_correlation_url"
                                             title="Graph of Individuals (Samples) — cos²"
                                             :caption="axesCaption"
@@ -704,6 +757,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_cos2_correlation_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_ind_cos2_correlation', getBaseFilename() + '_pca_ind_cos2')"
                                         />
@@ -727,7 +783,27 @@
                                                 :name="'tab_ind_grp_' + plotIndex"
                                                 :lazy="plotIndex !== 0"
                                             >
+                                                <div v-if="interactiveScatterData" class="scatter-mode-bar">
+                                                    <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
+                                                        <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
+                                                        <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
+                                                    </el-radio-group>
+                                                    <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
+                                                    <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                                </div>
+                                                <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                                    <interactive-scatter
+                                                        v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_grouped' && activeIndGroupedTab === ('tab_ind_grp_' + plotIndex)"
+                                                        :interactive-data="interactiveScatterData"
+                                                        :file-id="selectedFileId"
+                                                        :file-name="getBaseFilename()"
+                                                        :height="isMobile ? '380px' : '540px'"
+                                                        :default-color-by="plotData.name"
+                                                        :loading="loadingPlot"
+                                                    />
+                                                </template>
                                                 <plot-viewer
+                                                    v-else
                                                     :src="plotData.pngUrl"
                                                     :title="'Individuals grouped by ' + plotData.name"
                                                     :caption="'Samples colored by &quot;' + plotData.name + '&quot;' + (settingsForm.addEllipses ? ' with confidence ellipses' : '') + ' · ' + axesCaption"
@@ -735,6 +811,9 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Rendering PCA plots..."
                                                     :show-svg-download="Boolean(plotData.hasSvg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    @rerender="handleForceRerender"
                                                     @cancel="cancelActiveRequest(false)"
                                                     @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_pca_ind_grouped_' + plotIndex)"
                                                 />
@@ -760,7 +839,27 @@
                                                 :name="'tab_ind_biplot_' + plotIndex"
                                                 :lazy="plotIndex !== 0"
                                             >
+                                                <div v-if="interactiveScatterData" class="scatter-mode-bar">
+                                                    <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
+                                                        <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
+                                                        <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
+                                                    </el-radio-group>
+                                                    <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
+                                                    <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                                </div>
+                                                <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                                    <interactive-scatter
+                                                        v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_biplot' && activeIndBiplotTab === ('tab_ind_biplot_' + plotIndex)"
+                                                        :interactive-data="interactiveScatterData"
+                                                        :file-id="selectedFileId"
+                                                        :file-name="getBaseFilename()"
+                                                        :height="isMobile ? '380px' : '540px'"
+                                                        :default-color-by="plotData.name"
+                                                        :loading="loadingPlot"
+                                                    />
+                                                </template>
                                                 <plot-viewer
+                                                    v-else
                                                     :src="plotData.pngUrl"
                                                     :title="'Biplot grouped by ' + plotData.name"
                                                     :caption="'Individuals (samples) colored by &quot;' + plotData.name + '&quot;; feature arrows shaded by contribution · ' + axesCaption"
@@ -768,6 +867,9 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Rendering PCA plots..."
                                                     :show-svg-download="Boolean(plotData.hasSvg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    @rerender="handleForceRerender"
                                                     @cancel="cancelActiveRequest(false)"
                                                     @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_pca_ind_biplot_' + plotIndex)"
                                                 />
@@ -795,6 +897,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_cos2_corrplot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_ind_cos2_corrplot', getBaseFilename() + '_pca_ind_cos2_corrplot')"
                                         />
@@ -816,6 +921,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_bar_plot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_ind_bar_plot', getBaseFilename() + '_pca_ind_cos2_bar')"
                                         />
@@ -841,6 +949,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_contrib_corrplot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_ind_contrib_corrplot', getBaseFilename() + '_pca_ind_contrib_corrplot')"
                                         />
@@ -862,12 +973,35 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_contrib_bar_plot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_ind_contrib_bar_plot', getBaseFilename() + '_pca_ind_contrib_bar')"
                                         />
                                     </el-tab-pane>
                                     <el-tab-pane label="Contribution map" name="tab_individuals_contributions_map" :lazy="true">
+                                        <div v-if="interactiveScatterData" class="scatter-mode-bar">
+                                            <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
+                                                <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
+                                                <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
+                                            </el-radio-group>
+                                            <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
+                                            <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                        </div>
+                                        <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                            <interactive-scatter
+                                                v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_contributions' && activeIndContribTab === 'tab_individuals_contributions_map'"
+                                                :interactive-data="interactiveScatterData"
+                                                :file-id="selectedFileId"
+                                                :file-name="getBaseFilename()"
+                                                :height="isMobile ? '380px' : '540px'"
+                                                default-color-by="contrib"
+                                                :loading="loadingPlot"
+                                            />
+                                        </template>
                                         <plot-viewer
+                                            v-else
                                             :src="plot_data.plot_ind_contrib_correlation_url"
                                             title="Individuals Factor Map (by Contribution)"
                                             :caption="axesCaption"
@@ -876,6 +1010,9 @@
                                             loading-text="Rendering PCA plots..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_contrib_correlation_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey('plot_ind_contrib_correlation', getBaseFilename() + '_pca_ind_contrib_map')"
                                         />
@@ -906,11 +1043,14 @@
                             :loading="loadingPlot"
                             loading-text="Computing PCA/MCA summary..."
                             :error-message="plotError"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
                             empty-icon="el-icon-document"
                             empty-title="No PCA summary available yet"
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
                     </el-tab-pane>
@@ -925,6 +1065,7 @@ import { fetchEditingPcaAnalysisPlot } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
@@ -935,7 +1076,20 @@ import responsiveMixin from "@/utils/responsiveMixin";
 
 const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+const PLOT_CACHE_ENDPOINT = "/plots/editing/pcaAnalysis/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
+
+function isValidScatterPayload(obj) {
+    return Boolean(
+        obj &&
+        typeof obj === "object" &&
+        !Array.isArray(obj) &&
+        Array.isArray(obj.x) &&
+        Array.isArray(obj.y) &&
+        obj.x.length > 0 &&
+        obj.x.length === obj.y.length
+    );
+}
 const PARENT_TAB_KEY = "pcaAnalysisTab";
 const TAB_STATE_KEY = "pca";
 const DEFAULT_PCA_TAB = "tab_eigenvalues";
@@ -1144,6 +1298,7 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
+        InteractiveScatter: () => import("@/components/InteractiveScatter"),
     },
     directives: {
         waves,
@@ -1153,6 +1308,10 @@ export default {
             activeSections: ["columnSelection"],
             tabEnabled: false,
             loadingPlot: false,
+            isPlotCached: false,
+            plotCachedAt: 0,
+            scatterViewMode: "svg",
+            interactiveData: null,
             plotError: "",
 
             activePCATabName: "tab_eigenvalues",
@@ -1256,6 +1415,12 @@ export default {
         hasBartlettDetails() {
             return Boolean(this.details && (this.details.bartlett !== false || this.details.kmo !== false));
         },
+        hasInteractiveScatter() {
+            return isValidScatterPayload(this.interactiveData);
+        },
+        interactiveScatterData() {
+            return this.hasInteractiveScatter ? this.interactiveData : null;
+        },
         axesCaption() {
             return "Axes: " + this.settingsForm.pcaComponentsDisplayX + " vs " + this.settingsForm.pcaComponentsDisplayY;
         },
@@ -1265,6 +1430,9 @@ export default {
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
+        this._peekSeq = 0;
+        this._activePlotKey = "";
+        this._isDestroyed = false;
         this._isActive = true;
         this._fileDirty = false;
         this._skipNextActivate = false;
@@ -1283,6 +1451,9 @@ export default {
         this.isTabEnabled();
         if (this.selectedFileId !== null) {
             this.syncSubTabToUrl();
+            if (this.tabEnabled) {
+                this.tryRestoreCachedPlot();
+            }
         }
     },
     activated() {
@@ -1311,6 +1482,8 @@ export default {
         this._skipNextActivate = false;
     },
     beforeDestroy() {
+        this._isDestroyed = true;
+        this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
         if (this._blobRegistry) {
@@ -1521,6 +1694,9 @@ export default {
                 this.restoreTabState(newId);
                 this.isTabEnabled();
                 this.syncSubTabToUrl();
+                if (this.tabEnabled) {
+                    this.tryRestoreCachedPlot();
+                }
                 return;
             }
             if (String(newId) !== String(this._lastFileId)) {
@@ -1542,6 +1718,9 @@ export default {
                 });
                 this.isTabEnabled();
                 this.syncSubTabToUrl();
+                if (this.tabEnabled) {
+                    this.tryRestoreCachedPlot();
+                }
                 return;
             }
             this.isTabEnabled();
@@ -1592,6 +1771,7 @@ export default {
             return jsonData.map((v) => filterVal.map((j) => (v ? v[j] : "")));
         },
         cancelActiveRequest(silent) {
+            this._peekSeq += 1;
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -1612,6 +1792,27 @@ export default {
                 }
             }
         },
+        getCacheUserId() {
+            return this.$store && this.$store.getters && typeof this.$store.getters.user_id !== "undefined"
+                ? this.$store.getters.user_id
+                : "";
+        },
+        hasRenderedPlots() {
+            if (this.plot_data) {
+                for (var i = 0; i < SCALAR_PLOT_KEYS.length; i++) {
+                    if (this.plot_data[SCALAR_PLOT_KEYS[i] + "_url"]) {
+                        return true;
+                    }
+                }
+                if (
+                    (Array.isArray(this.plot_data.plot_ind_cos2_correlation_grouped) && this.plot_data.plot_ind_cos2_correlation_grouped.length > 0) ||
+                    (Array.isArray(this.plot_data.plot_ind_cos2_correlation_grouped_biplot) && this.plot_data.plot_ind_cos2_correlation_grouped_biplot.length > 0)
+                ) {
+                    return true;
+                }
+            }
+            return Boolean(this.details && (this.details.pca !== false || this.details.bartlett !== false || this.details.kmo !== false || this.details.eig !== false));
+        },
         clearPlots() {
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
@@ -1619,10 +1820,19 @@ export default {
             this._svgStore = Object.create(null);
             this.plot_data = createEmptyPlotData();
             this.details = createEmptyDetails();
+            this.interactiveData = null;
+            this.isPlotCached = false;
+            this.plotCachedAt = 0;
+            this._activePlotKey = "";
         },
-        redrawImage() {
+        redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
-                this.fetchRemoteAnalysis();
+                this.fetchRemoteAnalysis(forceRefresh === true);
+            }
+        },
+        handleForceRerender() {
+            if (this.tabEnabled === true) {
+                this.fetchRemoteAnalysis(true);
             }
         },
         downloadRawData(downloadHash, filenameAddon) {
@@ -1699,19 +1909,21 @@ export default {
             }
             return Object.freeze(list);
         },
-        fetchRemoteAnalysis() {
+        buildQueryParams(silent) {
             if (this.primaryFileId === null) {
-                return;
+                return null;
             }
 
             const pcX = parsePcIndex(this.settingsForm.pcaComponentsDisplayX, 1);
             const pcY = parsePcIndex(this.settingsForm.pcaComponentsDisplayY, 2);
             if (pcX === pcY) {
-                this.$message({
-                    message: "X axis and Y axis must be different principal components.",
-                    type: "warning",
-                });
-                return;
+                if (!silent) {
+                    this.$message({
+                        message: "X axis and Y axis must be different principal components.",
+                        type: "warning",
+                    });
+                }
+                return null;
             }
 
             const preProcessList = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
@@ -1753,11 +1965,13 @@ export default {
                 return colByRemapped[k] && Number(colByRemapped[k].na_percentage) > 0;
             });
             if (hasGroupNA && settingsForm.removeNA === false) {
-                this.$message({
-                    message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
-                    type: "error",
-                });
-                return;
+                if (!silent) {
+                    this.$message({
+                        message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                        type: "error",
+                    });
+                }
+                return null;
             }
 
             // Determine effective columns (including auto-selected columns when selectedColumns is empty)
@@ -1814,32 +2028,242 @@ export default {
 
             settingsForm.anyNAValues = hasGroupNA || hasFeatureNA;
             settingsForm.categoricalVariables = allCategorical;
-            this.settingsForm.anyNAValues = settingsForm.anyNAValues;
-            this.settingsForm.categoricalVariables = settingsForm.categoricalVariables;
+            if (!silent) {
+                this.settingsForm.anyNAValues = settingsForm.anyNAValues;
+                this.settingsForm.categoricalVariables = settingsForm.categoricalVariables;
+            }
 
             if (hasFeatureNA && settingsForm.removeNA === false && !hasImputationMethod(preProcessList)) {
-                this.$message({
-                    message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
-                    type: "error",
-                });
-                return;
+                if (!silent) {
+                    this.$message({
+                        message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                        type: "error",
+                    });
+                }
+                return null;
             }
 
             if (settingsForm.analysis_method === "PCA" && allCategorical === true) {
-                this.$message({
-                    message: "All selected variables are categorical or binary. Please switch Analysis method to MCA or include continuous numeric columns.",
-                    type: "error",
-                });
-                return;
+                if (!silent) {
+                    this.$message({
+                        message: "All selected variables are categorical or binary. Please switch Analysis method to MCA or include continuous numeric columns.",
+                        type: "error",
+                    });
+                }
+                return null;
             }
 
             if (allCategorical === true && (settingsForm.cutOffUnique === true || settingsForm.remove_less_10p === true)) {
-                this.$message({
-                    message: "Categorical variables detected — please disable 'Remove by unique' and 'Remove < 10% unique' options.",
-                    type: "error",
-                });
+                if (!silent) {
+                    this.$message({
+                        message: "Categorical variables detected — please disable 'Remove by unique' and 'Remove < 10% unique' options.",
+                        type: "error",
+                    });
+                }
+                return null;
+            }
+
+            return {
+                selectedFileID: this.primaryFileId,
+                settings: settingsForm,
+            };
+        },
+        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek) {
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
+                if (!isSilentPeek) {
+                    this.clearPlots();
+                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    this.$message({
+                        message: this.plotError,
+                        type: "error",
+                    });
+                }
+                return false;
+            }
+
+            const respData = responseData.message;
+            const rawDetails = responseData.details && typeof responseData.details === "object" ? responseData.details : {};
+
+            this._blobRegistry.revokeAll();
+            this._svgStore = Object.create(null);
+
+            var nextPlots = {
+                plot_ind_cos2_correlation_grouped: this.normalizeGroupedArray(respData.plot_ind_cos2_correlation_grouped, "ind_grouped"),
+                plot_ind_cos2_correlation_grouped_biplot: this.normalizeGroupedArray(respData.plot_ind_cos2_correlation_grouped_biplot, "ind_biplot"),
+                saveObjectHash: isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                    ? respData.saveObjectHash
+                    : false,
+                saveDatasetHash: isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
+                    ? respData.saveDatasetHash
+                    : false,
+            };
+
+            var hasAnyPlot = false;
+            for (var sIdx = 0; sIdx < SCALAR_PLOT_KEYS.length; sIdx++) {
+                var pKey = SCALAR_PLOT_KEYS[sIdx];
+                var rawPng = respData[pKey + "_png"];
+                var rawSvg = respData[pKey];
+                var pngUrl = isValidPlotPayload(rawPng) && typeof rawPng === "string"
+                    ? this._blobRegistry.fromBase64(rawPng, "image/png")
+                    : "";
+                var hasSvg = isValidPlotPayload(rawSvg) && typeof rawSvg === "string";
+                if (hasSvg) {
+                    this._svgStore[pKey] = rawSvg;
+                }
+                if (pngUrl) {
+                    hasAnyPlot = true;
+                }
+                nextPlots[pKey + "_url"] = pngUrl;
+                nextPlots[pKey + "_has_svg"] = hasSvg;
+            }
+
+            var nextDetails = {};
+            for (var dIdx = 0; dIdx < DETAIL_KEYS.length; dIdx++) {
+                var dKey = DETAIL_KEYS[dIdx];
+                var rawVal = rawDetails[dKey];
+                if (typeof rawVal === "string" && rawVal.length > 0) {
+                    try {
+                        var decoded = decodeBase64Utf8(rawVal);
+                        nextDetails[dKey] = decoded && decoded.trim().length > 0 ? decoded : false;
+                    } catch (e) {
+                        console.warn("Failed to decode PCA detail key:", dKey, e);
+                        nextDetails[dKey] = false;
+                    }
+                } else {
+                    nextDetails[dKey] = false;
+                }
+            }
+
+            var rawInteractive = respData.interactiveData;
+            var frozenInteractive = isValidScatterPayload(rawInteractive)
+                ? Object.freeze(Object.assign({}, rawInteractive))
+                : null;
+
+            if (!hasAnyPlot && nextDetails.pca === false && nextDetails.bartlett === false && !frozenInteractive) {
+                if (!isSilentPeek) {
+                    this.plot_data = Object.freeze(nextPlots);
+                    this.details = Object.freeze(nextDetails);
+                    this.interactiveData = null;
+                    this.isPlotCached = false;
+                    this.plotCachedAt = 0;
+                    this._activePlotKey = "";
+                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    this.$message({
+                        message: this.plotError,
+                        type: "error",
+                    });
+                }
+                return false;
+            }
+
+            this.plot_data = Object.freeze(nextPlots);
+            this.details = Object.freeze(nextDetails);
+            this.interactiveData = frozenInteractive;
+            this.isPlotCached = Boolean(cached);
+            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+            this._activePlotKey = cacheKey || "";
+            this.plotError = "";
+
+            // Reset grouped sub-tab names if previous selection is out of range
+            if (nextPlots.plot_ind_cos2_correlation_grouped.length > 0) {
+                var grpIdx = parseInt(String(this.activeIndGroupedTab || "").replace("tab_ind_grp_", ""), 10);
+                if (isNaN(grpIdx) || grpIdx < 0 || grpIdx >= nextPlots.plot_ind_cos2_correlation_grouped.length) {
+                    this.activeIndGroupedTab = "tab_ind_grp_0";
+                }
+            } else if (this.activeIndCircleTab === "tab_individuals_factor_map_grouped") {
+                this.activeIndCircleTab = "tab_individuals_factor_map_original";
+            }
+
+            if (nextPlots.plot_ind_cos2_correlation_grouped_biplot.length > 0) {
+                var bpIdx = parseInt(String(this.activeIndBiplotTab || "").replace("tab_ind_biplot_", ""), 10);
+                if (isNaN(bpIdx) || bpIdx < 0 || bpIdx >= nextPlots.plot_ind_cos2_correlation_grouped_biplot.length) {
+                    this.activeIndBiplotTab = "tab_ind_biplot_0";
+                }
+            } else if (this.activeIndCircleTab === "tab_individuals_factor_map_biplot") {
+                this.activeIndCircleTab = "tab_individuals_factor_map_original";
+            }
+
+            // Preserve restored/selected activePCATabName when its content exists; otherwise fall back to first available pane
+            var hasPaneData = {
+                bartlett: nextDetails.bartlett !== false || nextDetails.kmo !== false,
+                tab_eigenvalues: Boolean(nextPlots.plot_scree_url) || nextDetails.eig !== false,
+                tab_variables: Boolean(nextPlots.plot_var_cos2_correlation_url),
+                tab_individuals: Boolean(nextPlots.plot_ind_cos2_correlation_url),
+                tab_pca_details: nextDetails.pca !== false,
+            };
+            if (!hasPaneData[this.activePCATabName]) {
+                var fallbackOrder = ["tab_eigenvalues", "tab_variables", "tab_individuals", "tab_pca_details", "bartlett"];
+                for (var fIdx = 0; fIdx < fallbackOrder.length; fIdx++) {
+                    if (hasPaneData[fallbackOrder[fIdx]]) {
+                        this.activePCATabName = fallbackOrder[fIdx];
+                        break;
+                    }
+                }
+            }
+            return true;
+        },
+        tryRestoreCachedPlot() {
+            if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
                 return;
             }
+            var queryParams = this.buildQueryParams(true);
+            if (!queryParams) {
+                return;
+            }
+            var targetFileId = this.primaryFileId;
+            var reqSeqAtStart = this._reqSeq;
+            var peekSeq = ++this._peekSeq;
+            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), PLOT_CACHE_ENDPOINT, queryParams);
+            if (cacheKey && cacheKey === this._activePlotKey && this.hasRenderedPlots()) {
+                return;
+            }
+            getCachedPlotResponse(cacheKey)
+                .then((entry) => {
+                    if (
+                        this._isDestroyed ||
+                        this.loadingPlot ||
+                        peekSeq !== this._peekSeq ||
+                        reqSeqAtStart !== this._reqSeq ||
+                        String(this.primaryFileId) !== String(targetFileId)
+                    ) {
+                        return;
+                    }
+                    if (entry && entry.data) {
+                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                    }
+                })
+                .catch(() => {
+                    // Silent miss — leave empty state untouched
+                });
+        },
+        fetchRemoteAnalysis(forceRefresh) {
+            const queryParams = this.buildQueryParams(false);
+            if (!queryParams) {
+                return;
+            }
+
+            const userId = this.getCacheUserId();
+            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            const explicitForce = forceRefresh === true;
+            const isReclickOnDisplayedCached = Boolean(
+                !explicitForce &&
+                this.isPlotCached &&
+                this.hasRenderedPlots() &&
+                cacheKey &&
+                cacheKey === this._activePlotKey
+            );
+            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            const effectiveParams = shouldForceRefresh
+                ? {
+                      selectedFileID: queryParams.selectedFileID,
+                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
+                  }
+                : queryParams;
 
             this.cancelActiveRequest(true);
             const reqSeq = ++this._reqSeq;
@@ -1849,136 +2273,23 @@ export default {
             this.loadingPlot = true;
             this.plotError = "";
 
-            fetchEditingPcaAnalysisPlot(
-                {
-                    selectedFileID: this.primaryFileId,
-                    settings: settingsForm,
-                },
-                { cancelToken: source.token }
+            withPlotCache(
+                PLOT_CACHE_ENDPOINT,
+                queryParams,
+                () => fetchEditingPcaAnalysisPlot(effectiveParams, { cancelToken: source.token }),
+                { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((response) => {
+                .then((cacheResult) => {
                     if (reqSeq !== this._reqSeq) {
                         return;
                     }
                     this._cancelSource = null;
 
-                    if (
-                        !response ||
-                        !response.data ||
-                        response.data.success !== true ||
-                        !response.data.message ||
-                        typeof response.data.message !== "object"
-                    ) {
-                        this.clearPlots();
-                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                        this.$message({
-                            message: this.plotError,
-                            type: "error",
-                        });
-                        this.loadingPlot = false;
-                        return;
-                    }
-
-                    const respData = response.data.message;
-                    const rawDetails = response.data.details && typeof response.data.details === "object" ? response.data.details : {};
-
-                    this._blobRegistry.revokeAll();
-                    this._svgStore = Object.create(null);
-
-                    var nextPlots = {
-                        plot_ind_cos2_correlation_grouped: this.normalizeGroupedArray(respData.plot_ind_cos2_correlation_grouped, "ind_grouped"),
-                        plot_ind_cos2_correlation_grouped_biplot: this.normalizeGroupedArray(respData.plot_ind_cos2_correlation_grouped_biplot, "ind_biplot"),
-                        saveObjectHash: isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                            ? respData.saveObjectHash
-                            : false,
-                        saveDatasetHash: isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
-                            ? respData.saveDatasetHash
-                            : false,
-                    };
-
-                    var hasAnyPlot = false;
-                    for (var sIdx = 0; sIdx < SCALAR_PLOT_KEYS.length; sIdx++) {
-                        var pKey = SCALAR_PLOT_KEYS[sIdx];
-                        var rawPng = respData[pKey + "_png"];
-                        var rawSvg = respData[pKey];
-                        var pngUrl = isValidPlotPayload(rawPng) && typeof rawPng === "string"
-                            ? this._blobRegistry.fromBase64(rawPng, "image/png")
-                            : "";
-                        var hasSvg = isValidPlotPayload(rawSvg) && typeof rawSvg === "string";
-                        if (hasSvg) {
-                            this._svgStore[pKey] = rawSvg;
-                        }
-                        if (pngUrl) {
-                            hasAnyPlot = true;
-                        }
-                        nextPlots[pKey + "_url"] = pngUrl;
-                        nextPlots[pKey + "_has_svg"] = hasSvg;
-                    }
-
-                    var nextDetails = {};
-                    for (var dIdx = 0; dIdx < DETAIL_KEYS.length; dIdx++) {
-                        var dKey = DETAIL_KEYS[dIdx];
-                        var rawVal = rawDetails[dKey];
-                        if (typeof rawVal === "string" && rawVal.length > 0) {
-                            try {
-                                var decoded = decodeBase64Utf8(rawVal);
-                                nextDetails[dKey] = decoded && decoded.trim().length > 0 ? decoded : false;
-                            } catch (e) {
-                                console.warn("Failed to decode PCA detail key:", dKey, e);
-                                nextDetails[dKey] = false;
-                            }
-                        } else {
-                            nextDetails[dKey] = false;
-                        }
-                    }
-
-                    this.plot_data = Object.freeze(nextPlots);
-                    this.details = Object.freeze(nextDetails);
-
-                    // Reset grouped sub-tab names if previous selection is out of range
-                    if (nextPlots.plot_ind_cos2_correlation_grouped.length > 0) {
-                        var grpIdx = parseInt(String(this.activeIndGroupedTab || "").replace("tab_ind_grp_", ""), 10);
-                        if (isNaN(grpIdx) || grpIdx < 0 || grpIdx >= nextPlots.plot_ind_cos2_correlation_grouped.length) {
-                            this.activeIndGroupedTab = "tab_ind_grp_0";
-                        }
-                    } else if (this.activeIndCircleTab === "tab_individuals_factor_map_grouped") {
-                        this.activeIndCircleTab = "tab_individuals_factor_map_original";
-                    }
-
-                    if (nextPlots.plot_ind_cos2_correlation_grouped_biplot.length > 0) {
-                        var bpIdx = parseInt(String(this.activeIndBiplotTab || "").replace("tab_ind_biplot_", ""), 10);
-                        if (isNaN(bpIdx) || bpIdx < 0 || bpIdx >= nextPlots.plot_ind_cos2_correlation_grouped_biplot.length) {
-                            this.activeIndBiplotTab = "tab_ind_biplot_0";
-                        }
-                    } else if (this.activeIndCircleTab === "tab_individuals_factor_map_biplot") {
-                        this.activeIndCircleTab = "tab_individuals_factor_map_original";
-                    }
-
-                    if (!hasAnyPlot && nextDetails.pca === false && nextDetails.bartlett === false) {
-                        this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                        this.$message({
-                            message: this.plotError,
-                            type: "error",
-                        });
-                    } else {
-                        // Preserve restored/selected activePCATabName when its content exists; otherwise fall back to first available pane
-                        var hasPaneData = {
-                            bartlett: nextDetails.bartlett !== false || nextDetails.kmo !== false,
-                            tab_eigenvalues: Boolean(nextPlots.plot_scree_url) || nextDetails.eig !== false,
-                            tab_variables: Boolean(nextPlots.plot_var_cos2_correlation_url),
-                            tab_individuals: Boolean(nextPlots.plot_ind_cos2_correlation_url),
-                            tab_pca_details: nextDetails.pca !== false,
-                        };
-                        if (!hasPaneData[this.activePCATabName]) {
-                            var fallbackOrder = ["tab_eigenvalues", "tab_variables", "tab_individuals", "tab_pca_details", "bartlett"];
-                            for (var fIdx = 0; fIdx < fallbackOrder.length; fIdx++) {
-                                if (hasPaneData[fallbackOrder[fIdx]]) {
-                                    this.activePCATabName = fallbackOrder[fIdx];
-                                    break;
-                                }
-                            }
-                        }
-                    }
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : null;
+                    var responseData = response && response.data ? response.data : null;
+                    var isCached = Boolean(cacheResult && cacheResult.cached === true);
+                    var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
+                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
                     this.loadingPlot = false;
                 })
                 .catch((error) => {
@@ -2029,6 +2340,7 @@ export default {
             this.activeIndQualityTab = "tab_individuals_quality_correlation";
             this.activeIndContribTab = "tab_individuals_contributions_correlation";
             this.openHelpPanels = createClosedHelpPanels();
+            this.scatterViewMode = "svg";
             this.plotError = "";
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
@@ -2107,7 +2419,11 @@ export default {
         },
         primaryFileId() {
             if (this._isActive) {
+                var wasEnabled = this.tabEnabled;
                 this.isTabEnabled();
+                if (!wasEnabled && this.tabEnabled && !this.hasRenderedPlots()) {
+                    this.tryRestoreCachedPlot();
+                }
             } else {
                 this._fileDirty = true;
             }
@@ -2239,6 +2555,78 @@ export default {
         text-overflow: ellipsis;
         white-space: nowrap;
         text-align: right;
+    }
+}
+
+.scatter-mode-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-sizing: border-box;
+
+    /deep/ .el-radio-button__inner {
+        font-size: 12px;
+        font-weight: 500;
+        padding: 6px 11px;
+        border-color: #e2e8f0;
+        color: #475569;
+        background-color: #ffffff;
+    }
+
+    /deep/ .el-radio-button__orig-radio:checked + .el-radio-button__inner {
+        background-color: #4f46e5;
+        border-color: #4f46e5;
+        color: #ffffff;
+        box-shadow: -1px 0 0 0 #4f46e5;
+    }
+
+    /deep/ .el-button--text {
+        margin-left: auto;
+        padding: 4px 6px;
+        font-size: 12px;
+        color: #4f46e5;
+
+        &:hover,
+        &:focus {
+            color: #4338ca;
+        }
+    }
+}
+
+.scatter-cache-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background-color: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #4f46e5;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+@media only screen and (max-width: 480px) {
+    .scatter-mode-bar {
+        padding: 5px 8px;
+        gap: 6px;
+
+        /deep/ .el-radio-button__inner {
+            padding: 5px 8px;
+            font-size: 11.5px;
+        }
+
+        /deep/ .el-button--text {
+            margin-left: 0;
+        }
     }
 }
 </style>

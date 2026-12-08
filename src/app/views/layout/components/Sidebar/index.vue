@@ -19,7 +19,7 @@
 
         <scroll-bar class="sidebar-scroll">
             <el-menu class="sidebar-menu" mode="vertical" :default-active="$route.path" :collapse="isCollapse">
-                <sidebar-item :routes="permission_routers"></sidebar-item>
+                <sidebar-item :routes="effectiveRoutes"></sidebar-item>
             </el-menu>
         </scroll-bar>
         <server-load :currentServerLoad="currentServerLoad" :serverLoadInfo="backendServerLoad"></server-load>
@@ -55,6 +55,15 @@ export default {
     },
     computed: {
         ...mapGetters(["permission_routers", "sidebar", "backendServerLoad"]),
+        effectiveRoutes() {
+            if (Array.isArray(this.permission_routers) && this.permission_routers.length > 0) {
+                return this.permission_routers;
+            }
+            if (this.$router && this.$router.options && Array.isArray(this.$router.options.routes)) {
+                return this.$router.options.routes;
+            }
+            return [];
+        },
         isCollapse() {
             return !this.isCompact && !this.sidebar.opened;
         },
