@@ -1,15 +1,36 @@
 <template>
     <div class="app-container" v-loading="pageLoading" :element-loading-text="$t('globals.page_loading')">
         <el-alert
-            v-if="primarySelectedFileId === null && !pageLoading"
-            :title="$te('globals.errors.no_file_selected') ? $t('globals.errors.no_file_selected') : 'No dataset selected'"
-            description="Please select a CSV file from Workspace to start Data Discovery."
+            v-if="missingDeepLinkFileId !== null && !pageLoading"
+            :title="'Dataset #' + missingDeepLinkFileId + ' not found'"
             type="warning"
             show-icon
             :closable="false"
             style="margin-bottom: 12px"
-        ></el-alert>
-        <div v-if="primarySelectedFileId !== null" class="discovery-header">
+        >
+            <div class="discovery-empty-alert-body">
+                <span>The requested CSV file could not be found in your Workspace directory. It may have been moved, renamed, or deleted.</span>
+                <el-button size="mini" type="primary" plain icon="el-icon-folder-opened" @click="goToWorkspace">
+                    Go to Workspace
+                </el-button>
+            </div>
+        </el-alert>
+        <el-alert
+            v-else-if="primarySelectedFileId === null && !pageLoading"
+            :title="$te('globals.errors.no_file_selected') ? $t('globals.errors.no_file_selected') : 'No dataset selected'"
+            type="warning"
+            show-icon
+            :closable="false"
+            style="margin-bottom: 12px"
+        >
+            <div class="discovery-empty-alert-body">
+                <span>Please select a CSV file from Workspace to start Data Discovery.</span>
+                <el-button size="mini" type="primary" plain icon="el-icon-folder-opened" @click="goToWorkspace">
+                    Go to Workspace
+                </el-button>
+            </div>
+        </el-alert>
+        <div v-if="primarySelectedFileId !== null && missingDeepLinkFileId === null" class="discovery-header">
             <div class="discovery-header-top">
                 <span class="discovery-file-chip" :title="activeFileName">
                     <i class="el-icon-document" aria-hidden="true"></i>
@@ -37,7 +58,7 @@
                     <span>{{ item.label }}</span>
                 </span>
                 <keep-alive>
-                    <tab-pane v-if="activeEditingTabName == item.key" :currentView="item.key"></tab-pane>
+                    <tab-pane v-if="activeEditingTabName == item.key && hasAvailableColumns" :currentView="item.key"></tab-pane>
                     <!-- inactive components will be cached! -->
                 </keep-alive>
             </el-tab-pane>
@@ -48,9 +69,22 @@
 import axios from "axios";
 import clipboard from "@/utils/clipboard";
 
+import { readFilesInUserDirectory as ApiReadFilesInUserDirectory } from "@/api/backend";
 import { getOverViewAavailableColumns } from "@/api/plots";
+import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 
 import tabPane from "./components/tabPane";
+
+const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
+const DEFAULT_L1_TAB = "overviewTab";
+const ALLOWED_L1_TABS = [
+    "overviewTab",
+    "correlationTab",
+    "clusteringTab",
+    "pcaAnalysisTab",
+    "tSNETab",
+    "umapTab",
+];
 
 export default {
     name: "unsupervised_learning_exploration",
@@ -58,6 +92,8 @@ export default {
     data() {
         return {
             pageLoading: false,
+            localActiveTab: DEFAULT_L1_TAB,
+            missingDeepLinkFileId: null,
         };
     },
     computed: {
@@ -105,12 +141,39 @@ export default {
                 },
             ];
         },
-        activeEditingTabName: {
+        lastEditingFileId: {
             get() {
-                return this.$store.getters.pandoraEditingActiveTabName;
+                var val = this.$store.getters.pandoraEditingLastFileId;
+                return typeof val !== "undefined" ? val : null;
             },
             set(value) {
-                this.$store.dispatch("setSimonEditingActiveTabName", value);
+                this.$store.dispatch("setPandoraEditingLastFileId", value);
+            },
+        },
+        activeEditingTabName: {
+            get() {
+                return this.isValidL1Tab(this.localActiveTab) ? this.localActiveTab : DEFAULT_L1_TAB;
+            },
+            set(value) {
+                var nextTab = this.isValidL1Tab(value) ? value : DEFAULT_L1_TAB;
+                var prevTab = this.localActiveTab;
+                this.localActiveTab = nextTab;
+                if (this.$store.getters.pandoraEditingActiveTabName !== nextTab) {
+                    this.$store.dispatch("setSimonEditingActiveTabName", nextTab);
+                }
+                if (!this._suppressTabSync) {
+                    var fid = this.primarySelectedFileId;
+                    if (fid !== null) {
+                        writeSessionState("disc:f" + fid, { tab: nextTab });
+                    }
+                    if (this.isOnEditingRoute() && prevTab !== nextTab) {
+                        var patch = { tab: nextTab, sub: null };
+                        if (fid !== null) {
+                            patch.file = fid;
+                        }
+                        replaceRouteQuery(this.$router, this.$route, patch, { tab: DEFAULT_L1_TAB });
+                    }
+                }
             },
         },
         // Array of selected files from Workspace
@@ -175,38 +238,287 @@ export default {
             }
         },
         primarySelectedFileId(newId, oldId) {
-            if (newId === oldId) {
+            if (newId === oldId || (newId !== null && oldId !== null && String(newId) === String(oldId))) {
                 return;
             }
+            if (!this._isActive || !this.isOnEditingRoute()) {
+                return;
+            }
+            var urlFileId = this.getUrlFileId();
+            if (urlFileId !== null && newId !== null && Number(newId) === urlFileId) {
+                this.missingDeepLinkFileId = null;
+            }
             this.getFileDetails();
+        },
+        "$route.query.tab"(next, prev) {
+            if (!this._isActive || !this.isOnEditingRoute()) {
+                return;
+            }
+            if (this.isValidL1Tab(next)) {
+                if (next !== this.localActiveTab) {
+                    this.setActiveTabSilently(next, this.primarySelectedFileId);
+                }
+            } else if ((typeof next === "undefined" || next === null || next === "") && prev && this.getUrlFileId() !== null) {
+                if (this.localActiveTab !== DEFAULT_L1_TAB) {
+                    this.setActiveTabSilently(DEFAULT_L1_TAB, this.primarySelectedFileId);
+                }
+            }
+        },
+        "$route.query.file"(next, prev) {
+            if (!this._isActive || !this.isOnEditingRoute() || next === prev) {
+                return;
+            }
+            var nextId = parsePositiveInt(next);
+            if (nextId === null) {
+                if (this.missingDeepLinkFileId !== null) {
+                    this.missingDeepLinkFileId = null;
+                    this.syncFromRouteAndLoad();
+                }
+                return;
+            }
+            if (
+                this.primarySelectedFileId === null ||
+                Number(this.primarySelectedFileId) !== nextId ||
+                this.missingDeepLinkFileId !== null
+            ) {
+                this.syncFromRouteAndLoad();
+            }
         },
     },
     created() {
         this._cancelSource = null;
+        this._inFlightFileId = null;
         this._reqSeq = 0;
+        this._isActive = true;
         this._skipNextActivate = false;
+        this._suppressTabSync = false;
+
+        // Pre-populate localActiveTab before first render so header highlights immediately while columns load
+        var urlFileId = this.getUrlFileId();
+        var initialFileId = urlFileId !== null ? urlFileId : this.primarySelectedFileId;
+        var prevFileId = this.lastEditingFileId;
+        var isGenuineSwitch =
+            initialFileId !== null &&
+            prevFileId !== null &&
+            prevFileId !== "" &&
+            String(prevFileId) !== String(initialFileId);
+        this.localActiveTab = this.resolveInitialTabForFile(initialFileId, isGenuineSwitch);
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
+        this._isActive = true;
         this._skipNextActivate = true;
-        this.getFileDetails();
+        this.syncFromRouteAndLoad();
     },
     activated() {
         console.log("activated: " + this.$options.name);
+        this._isActive = true;
         if (this._skipNextActivate) {
             this._skipNextActivate = false;
             return;
         }
-        this.getFileDetails();
+        this.syncFromRouteAndLoad();
     },
     deactivated() {
+        this._isActive = false;
         this._skipNextActivate = false;
     },
     beforeDestroy() {
         this.cancelActiveRequest();
     },
     methods: {
+        isValidL1Tab(key) {
+            return typeof key === "string" && ALLOWED_L1_TABS.indexOf(key) !== -1;
+        },
+        isOnEditingRoute() {
+            return Boolean(this.$route && this.$route.path === EDITING_ROUTE_PATH);
+        },
+        getUrlFileId() {
+            return this.$route && this.$route.query ? parsePositiveInt(this.$route.query.file) : null;
+        },
+        getUrlTab() {
+            var raw = this.$route && this.$route.query ? this.$route.query.tab : null;
+            return this.isValidL1Tab(raw) ? raw : null;
+        },
+        resolveInitialTabForFile(fileId, isGenuineSwitch) {
+            var urlTab = this.getUrlTab();
+            if (urlTab) {
+                return urlTab;
+            }
+            if (isGenuineSwitch) {
+                return DEFAULT_L1_TAB;
+            }
+            if (fileId !== null && typeof fileId !== "undefined") {
+                var saved = readSessionState("disc:f" + fileId, null);
+                if (saved && typeof saved === "object" && this.isValidL1Tab(saved.tab)) {
+                    return saved.tab;
+                }
+            }
+            var storeTab = this.$store && this.$store.getters ? this.$store.getters.pandoraEditingActiveTabName : null;
+            if (this.isValidL1Tab(storeTab)) {
+                return storeTab;
+            }
+            return DEFAULT_L1_TAB;
+        },
+        setActiveTabSilently(tabKey, fileId) {
+            var safeTab = this.isValidL1Tab(tabKey) ? tabKey : DEFAULT_L1_TAB;
+            this._suppressTabSync = true;
+            this.localActiveTab = safeTab;
+            if (this.$store && this.$store.getters.pandoraEditingActiveTabName !== safeTab) {
+                this.$store.dispatch("setSimonEditingActiveTabName", safeTab);
+            }
+            this._suppressTabSync = false;
+            if (fileId !== null && typeof fileId !== "undefined") {
+                writeSessionState("disc:f" + fileId, { tab: safeTab });
+            }
+        },
+        syncEditingUrl(fileId, tabKey, clearSub) {
+            if (!this.isOnEditingRoute()) {
+                return;
+            }
+            var patch = {
+                file: fileId !== null && typeof fileId !== "undefined" ? fileId : null,
+                tab: this.isValidL1Tab(tabKey) ? tabKey : DEFAULT_L1_TAB,
+            };
+            if (clearSub === true) {
+                patch.sub = null;
+            }
+            replaceRouteQuery(this.$router, this.$route, patch, { tab: DEFAULT_L1_TAB });
+        },
+        goToWorkspace() {
+            if (this.$router) {
+                this.$router.push("/workspace/index");
+            }
+        },
+        normalizeWorkspaceFile(file) {
+            if (!file || typeof file !== "object") {
+                return null;
+            }
+            var parsedId = parsePositiveInt(file.id);
+            if (parsedId === null) {
+                return null;
+            }
+            var itemType = parseInt(file.item_type, 10);
+            if (itemType === 3) {
+                return null;
+            }
+            var rawExt = typeof file.extension === "string" ? file.extension : "";
+            var cleanExt = rawExt.replace(/^\./, "").toLowerCase();
+            var baseDisplay = file.display_filename || file.basename || file.filename || ("dataset_" + parsedId);
+            var suffix = rawExt ? (rawExt.charAt(0) === "." ? rawExt : "." + rawExt) : "";
+            var basename =
+                suffix && baseDisplay.toLowerCase().slice(-suffix.length) === suffix.toLowerCase()
+                    ? baseDisplay
+                    : baseDisplay + suffix;
+            var isCsv = cleanExt === "csv" || basename.toLowerCase().slice(-4) === ".csv";
+            if (!isCsv) {
+                return null;
+            }
+            return {
+                id: parsedId,
+                basename: basename,
+                filename: file.filename || baseDisplay,
+                extension: cleanExt || "csv",
+                item_type: isFinite(itemType) && itemType > 0 ? itemType : 1,
+            };
+        },
+        findMatchingCsvFile(list, urlFileId) {
+            if (!Array.isArray(list)) {
+                return null;
+            }
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (item && Number(item.id) === urlFileId) {
+                    var normalized = this.normalizeWorkspaceFile(item);
+                    if (normalized) {
+                        return normalized;
+                    }
+                }
+            }
+            return null;
+        },
+        syncFromRouteAndLoad() {
+            var urlFileId = this.getUrlFileId();
+            if (urlFileId !== null && (this.primarySelectedFileId === null || Number(this.primarySelectedFileId) !== urlFileId)) {
+                this.hydrateFileFromUrl(urlFileId);
+                return;
+            }
+            this.missingDeepLinkFileId = null;
+            this.getFileDetails();
+        },
+        hydrateFileFromUrl(urlFileId) {
+            this.cancelActiveRequest();
+            const reqSeq = ++this._reqSeq;
+            const source = axios.CancelToken.source();
+            this._cancelSource = source;
+            this._inFlightFileId = null;
+            this.missingDeepLinkFileId = null;
+            this.pageLoading = true;
+
+            if (this.selectedFileDetails && (this.selectedFileDetails.id !== null || this.hasAvailableColumns)) {
+                this.selectedFileDetails = { id: null, columns: [], summary: [] };
+            }
+
+            const currentDir = this.$store.getters.workspace_current_directory || "uploads";
+            const queryArgs = { sort_by: "created", sort: true };
+
+            const tryFindInDir = (dir) => {
+                return ApiReadFilesInUserDirectory(
+                    { selectedDirectory: dir, settings: queryArgs },
+                    { cancelToken: source.token }
+                ).then((response) => {
+                    if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
+                        return this.findMatchingCsvFile(response.data.message, urlFileId);
+                    }
+                    return null;
+                });
+            };
+
+            tryFindInDir(currentDir)
+                .then((matched) => {
+                    if (reqSeq !== this._reqSeq) {
+                        return null;
+                    }
+                    if (!matched && currentDir !== "uploads") {
+                        return tryFindInDir("uploads");
+                    }
+                    return matched;
+                })
+                .then((matched) => {
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    if (matched) {
+                        this.missingDeepLinkFileId = null;
+                        this.selectedFiles = [matched];
+                        this.getFileDetails();
+                    } else {
+                        this.missingDeepLinkFileId = urlFileId;
+                        this.selectedFileDetails = { id: null, columns: [], summary: [] };
+                        this.pageLoading = false;
+                    }
+                })
+                .catch((error) => {
+                    if (axios.isCancel(error)) {
+                        if (reqSeq === this._reqSeq) {
+                            this._cancelSource = null;
+                            this.pageLoading = false;
+                        }
+                        return;
+                    }
+                    if (reqSeq !== this._reqSeq) {
+                        return;
+                    }
+                    this._cancelSource = null;
+                    this.missingDeepLinkFileId = urlFileId;
+                    this.selectedFileDetails = { id: null, columns: [], summary: [] };
+                    this.pageLoading = false;
+                    console.error("Error hydrating deep-linked dataset:", error);
+                });
+        },
         cancelActiveRequest() {
+            this._inFlightFileId = null;
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -226,7 +538,8 @@ export default {
                 if (this.selectedFileDetails && (this.selectedFileDetails.id !== null || this.hasAvailableColumns)) {
                     this.selectedFileDetails = { id: null, columns: [], summary: [] };
                 }
-                this.activeEditingTabName = "overviewTab";
+                this.setActiveTabSilently(DEFAULT_L1_TAB, null);
+                this.syncEditingUrl(null, DEFAULT_L1_TAB, true);
                 this.$message({
                     message: this.$te("globals.errors.no_file_selected")
                         ? this.$t("globals.errors.no_file_selected")
@@ -238,23 +551,53 @@ export default {
                 return; // Exit if no file is selected
             }
 
+            const prevFileId = this.lastEditingFileId;
+            const urlFileId = this.getUrlFileId();
+            const urlTab = this.getUrlTab();
+            const hasUrlSubForTarget = Boolean(
+                urlFileId !== null &&
+                    String(urlFileId) === String(targetFileId) &&
+                    this.$route &&
+                    this.$route.query &&
+                    this.$route.query.sub
+            );
+            const isGenuineSwitch =
+                prevFileId !== null &&
+                prevFileId !== "" &&
+                String(prevFileId) !== String(targetFileId);
+            const resolvedTab = this.resolveInitialTabForFile(targetFileId, isGenuineSwitch);
+            const shouldClearSub = isGenuineSwitch && !urlTab && !hasUrlSubForTarget;
+
+            this.setActiveTabSilently(resolvedTab, targetFileId);
+            this.syncEditingUrl(targetFileId, resolvedTab, shouldClearSub);
+
             const currentLoadedId = this.selectedFileDetails ? this.selectedFileDetails.id : null;
             // Skip refetch when the same file's columns are already loaded
-            if (currentLoadedId === targetFileId && this.hasAvailableColumns) {
+            if (currentLoadedId !== null && String(currentLoadedId) === String(targetFileId) && this.hasAvailableColumns) {
+                if (String(this.lastEditingFileId) !== String(targetFileId)) {
+                    this.lastEditingFileId = targetFileId;
+                }
                 this.pageLoading = false;
                 return;
             }
 
-            // Reset selectedFileDetails when a new file is selected
-            if (currentLoadedId !== targetFileId) {
-                this.selectedFileDetails = { id: null, columns: [], summary: [] };
-                this.activeEditingTabName = "overviewTab";
+            // Skip duplicate request if already loading this exact file
+            if (this._cancelSource && this._inFlightFileId !== null && String(this._inFlightFileId) === String(targetFileId)) {
+                return;
             }
+
+            // Reset memory-only selectedFileDetails when switching or re-hydrating a file (do NOT reset activeEditingTabName on reload!)
+            if (currentLoadedId === null || String(currentLoadedId) !== String(targetFileId)) {
+                this.selectedFileDetails = { id: null, columns: [], summary: [] };
+            }
+
+            this.lastEditingFileId = targetFileId;
 
             this.cancelActiveRequest();
             const reqSeq = ++this._reqSeq;
             const source = axios.CancelToken.source();
             this._cancelSource = source;
+            this._inFlightFileId = targetFileId;
 
             this.pageLoading = true;
             getOverViewAavailableColumns({ selectedFileID: targetFileId }, { cancelToken: source.token })
@@ -263,6 +606,7 @@ export default {
                         return;
                     }
                     this._cancelSource = null;
+                    this._inFlightFileId = null;
                     if (
                         response &&
                         response.data &&
@@ -277,6 +621,7 @@ export default {
                             summary: response.data.message.summary || [],
                             saveObjectHash: response.data.message.saveObjectHash,
                         };
+                        this.lastEditingFileId = targetFileId;
                     } else {
                         // Server returned an unsuccessful response
                         this.$message({
@@ -292,6 +637,7 @@ export default {
                     if (axios.isCancel(error)) {
                         if (reqSeq === this._reqSeq) {
                             this._cancelSource = null;
+                            this._inFlightFileId = null;
                             this.pageLoading = false;
                         }
                         return;
@@ -300,6 +646,7 @@ export default {
                         return;
                     }
                     this._cancelSource = null;
+                    this._inFlightFileId = null;
                     this.$message({
                         message: this.$t("globals.errors.request_general") + (error && error.message ? `: ${error.message}` : ""),
                         type: "error",
@@ -369,6 +716,14 @@ export default {
 @import "~scss_vars";
 
 .app-container {
+    .discovery-empty-alert-body {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-top: 4px;
+    }
+
     .discovery-header {
         display: flex;
         flex-wrap: wrap;

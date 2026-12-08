@@ -229,9 +229,56 @@ import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce } from "@/utils/helpers";
 import { parseTime } from "@/filters";
+import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 
 import varImpChart from "./charts/varImpChart";
 import categoryStack from "@/components/Charts/categoryStack";
+
+var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
+var VALID_CHART_TABS = ["features_across_dataset", "variable_importance_chart"];
+var VALID_CHART_TOP_N = [10, 20, 25, 0];
+var VALID_CHART_GROUP_BY = ["class", "model"];
+var VALID_PAGE_SIZES = [10, 20, 30, 50];
+var VALID_SORT_BY = ["feature_name", "rank", "score_perc", "model_internal_id", "class_original"];
+var MAX_PERSISTED_FEATURES = 25;
+
+function firstQueryScalar(val) {
+    if (Array.isArray(val)) {
+        return val.length > 0 ? val[0] : undefined;
+    }
+    return val;
+}
+
+function arraySig(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) {
+        return "";
+    }
+    return arr
+        .map(function (v) {
+            return String(v);
+        })
+        .join(",");
+}
+
+function toCompactFeatureSnapshot(entry) {
+    if (!entry || typeof entry !== "object") {
+        return null;
+    }
+    if (typeof entry.id === "undefined" && !entry.feature_name && !entry.original) {
+        return null;
+    }
+    return {
+        id: entry.id,
+        feature_name: entry.feature_name || entry.original || "",
+        original: entry.original || entry.feature_name || "",
+        model_id: entry.model_id,
+        model_internal_id: entry.model_internal_id || "",
+        drm_id: entry.drm_id,
+        class_original: entry.class_original || "",
+        score_perc: entry.score_perc,
+        rank: entry.rank,
+    };
+}
 
 var EMPTY_CHART_DATA = Object.freeze({
     yAxis: { type: "category", data: [] },
@@ -259,6 +306,12 @@ export default {
         isActive: {
             type: Boolean,
             default: true,
+        },
+        jobDetailsData: {
+            type: Object,
+            default: function () {
+                return {};
+            },
         },
     },
     data() {
@@ -334,6 +387,11 @@ export default {
             var px = Math.max(260, Math.min(860, count * 30 + 100));
             return px + "px";
         },
+        effectiveQueueId() {
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
+            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.selectedQueueID) || 0;
+        },
         selectedQueueID: {
             get() {
                 return this.$store.getters.pandoraExplorationSelectedQueueID;
@@ -391,7 +449,14 @@ export default {
         this._tableSeq = 0;
         this._chartSeq = 0;
         this._chartCacheKey = "";
+        this._chartInFlightKey = "";
         this._rawChartRows = null;
+        this._pendingFeatureIds = [];
+        this._pendingFeatureSnapshots = [];
+        this._isHydratingVarImp = false;
+        this._didClampPageRetry = false;
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         this._debouncedRefresh = debounce(() => {
             if (!this._isViewActive || this.isTabDisabled) {
                 this._isDirty = true;
@@ -400,23 +465,34 @@ export default {
             this._isDirty = false;
             this.handleFetchVariableImp(true);
         }, 250);
+        this.hydrateVarImpState(true);
     },
     mounted() {
         this._isViewActive = Boolean(this.isActive);
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         if (this.paginateVariableImpData.selectedOutcomeOptionsIDs.length === 0 && this.selectedOutcomeOptionsIDs.length > 0) {
             this.paginateVariableImpData.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs.slice();
         }
         if (!this.isTabDisabled && this._isViewActive) {
+            this.syncChartRouteQuery();
             this.handleFetchVariableImp(true);
+            if (this.activeChartTab === "variable_importance_chart") {
+                this.ensureChartDataLoaded();
+            }
         } else if (!this.isTabDisabled) {
             this._isDirty = true;
         }
     },
     activated() {
         this._isViewActive = true;
+        this.syncChartRouteQuery();
         if (this._isDirty && !this.isTabDisabled) {
             this._isDirty = false;
             this.handleFetchVariableImp(true);
+            if (this.activeChartTab === "variable_importance_chart") {
+                this.ensureChartDataLoaded();
+            }
         } else if (this.activeChartTab === "variable_importance_chart" && !this.isTabDisabled) {
             this.ensureChartDataLoaded();
         }
@@ -433,6 +509,253 @@ export default {
         this._rawChartRows = null;
     },
     methods: {
+        getStorageScope() {
+            var qid = this.effectiveQueueId;
+            var sid = parsePositiveInt(this.selectedFeatureSetId);
+            if (!qid || !sid) {
+                return "";
+            }
+            return "exp:q" + String(qid) + ":s" + String(sid) + ":varImp";
+        },
+        syncChartRouteQuery() {
+            if (!this._isViewActive || this.isTabDisabled) {
+                return;
+            }
+            var p = this.$route && typeof this.$route.path === "string" ? this.$route.path.replace(/\/+$/, "") : "";
+            if (p !== EXPLORATION_ROUTE_PATH) {
+                return;
+            }
+            replaceRouteQuery(
+                this.$router,
+                this.$route,
+                {
+                    chart: this.activeChartTab || "features_across_dataset",
+                },
+                {
+                    chart: "features_across_dataset",
+                }
+            );
+        },
+        hydrateVarImpState(includeUrlQuery) {
+            this._isHydratingVarImp = true;
+            var scope = this.getStorageScope();
+            var saved = scope ? readSessionState(scope, null) : null;
+            var hasSaved = saved !== null && typeof saved === "object" && !Array.isArray(saved);
+
+            var rawUrlChart = includeUrlQuery && this.$route && this.$route.query ? firstQueryScalar(this.$route.query.chart) : undefined;
+            if (typeof rawUrlChart === "string" && VALID_CHART_TABS.indexOf(rawUrlChart) !== -1) {
+                this.activeChartTab = rawUrlChart;
+            } else if (hasSaved && typeof saved.activeChartTab === "string" && VALID_CHART_TABS.indexOf(saved.activeChartTab) !== -1) {
+                this.activeChartTab = saved.activeChartTab;
+            } else {
+                this.activeChartTab = "features_across_dataset";
+            }
+
+            if (hasSaved && saved.chartTopN === "all") {
+                this.chartTopN = 0;
+            } else if (hasSaved && typeof saved.chartTopN === "number" && VALID_CHART_TOP_N.indexOf(saved.chartTopN) !== -1) {
+                this.chartTopN = saved.chartTopN;
+            } else {
+                this.chartTopN = 20;
+            }
+
+            if (hasSaved && typeof saved.chartGroupBy === "string" && VALID_CHART_GROUP_BY.indexOf(saved.chartGroupBy) !== -1) {
+                this.chartGroupBy = saved.chartGroupBy;
+            } else {
+                this.chartGroupBy = "class";
+            }
+
+            var nextPage = hasSaved ? parsePositiveInt(saved.page) : null;
+            this.paginateVariableImpData.page = nextPage !== null ? nextPage : 1;
+
+            var nextPageSize = hasSaved ? parsePositiveInt(saved.page_size) : null;
+            this.paginateVariableImpData.page_size = nextPageSize !== null && VALID_PAGE_SIZES.indexOf(nextPageSize) !== -1 ? nextPageSize : 20;
+
+            this.paginateVariableImpData.sort = hasSaved && typeof saved.sort === "boolean" ? saved.sort : false;
+            this.paginateVariableImpData.sort_by =
+                hasSaved && typeof saved.sort_by === "string" && VALID_SORT_BY.indexOf(saved.sort_by) !== -1 ? saved.sort_by : "score_perc";
+
+            var fallbackOutcomes = Array.isArray(this.selectedOutcomeOptionsIDs) && this.selectedOutcomeOptionsIDs.length > 0
+                ? this.selectedOutcomeOptionsIDs.slice()
+                : [];
+            if (hasSaved && Array.isArray(saved.selectedOutcomeOptionsIDs) && saved.selectedOutcomeOptionsIDs.length > 0) {
+                var validOptMap = Object.create(null);
+                var opts = Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : [];
+                for (var o = 0; o < opts.length; o++) {
+                    if (opts[o] && typeof opts[o].id !== "undefined") {
+                        validOptMap[String(Number(opts[o].id))] = opts[o].id;
+                    }
+                }
+                var hasOpts = Object.keys(validOptMap).length > 0;
+                var restoredOutcomes = [];
+                var seenOut = Object.create(null);
+                for (var i = 0; i < saved.selectedOutcomeOptionsIDs.length; i++) {
+                    var numId = Number(saved.selectedOutcomeOptionsIDs[i]);
+                    if (!isFinite(numId) || numId < 0 || Math.floor(numId) !== numId) {
+                        continue;
+                    }
+                    var oKey = String(numId);
+                    if (seenOut[oKey]) {
+                        continue;
+                    }
+                    if (!hasOpts || Object.prototype.hasOwnProperty.call(validOptMap, oKey)) {
+                        seenOut[oKey] = true;
+                        restoredOutcomes.push(hasOpts ? validOptMap[oKey] : numId);
+                    }
+                }
+                this.paginateVariableImpData.selectedOutcomeOptionsIDs = restoredOutcomes.length > 0 ? restoredOutcomes : fallbackOutcomes;
+            } else {
+                this.paginateVariableImpData.selectedOutcomeOptionsIDs = fallbackOutcomes;
+            }
+
+            this._pendingFeatureIds =
+                hasSaved && Array.isArray(saved.selectedFeatureIds)
+                    ? saved.selectedFeatureIds.slice(0, MAX_PERSISTED_FEATURES).filter(function (id) {
+                          return id !== null && typeof id !== "undefined" && id !== "";
+                      })
+                    : [];
+            this._pendingFeatureSnapshots =
+                hasSaved && Array.isArray(saved.selectedFeatures)
+                    ? saved.selectedFeatures
+                          .slice(0, MAX_PERSISTED_FEATURES)
+                          .map(toCompactFeatureSnapshot)
+                          .filter(function (item) {
+                              return item !== null;
+                          })
+                    : [];
+            this._isHydratingVarImp = false;
+        },
+        persistVarImpState() {
+            if (this._isHydratingVarImp) {
+                return;
+            }
+            var scope = this.getStorageScope();
+            if (!scope) {
+                return;
+            }
+            var hasPending =
+                (Array.isArray(this._pendingFeatureIds) && this._pendingFeatureIds.length > 0) ||
+                (Array.isArray(this._pendingFeatureSnapshots) && this._pendingFeatureSnapshots.length > 0);
+            var featureIds = [];
+            var featureSnapshots = [];
+            if (hasPending && this.selectedVariableImp.length === 0) {
+                featureIds = this._pendingFeatureIds.slice(0, MAX_PERSISTED_FEATURES);
+                featureSnapshots = this._pendingFeatureSnapshots.slice(0, MAX_PERSISTED_FEATURES);
+            } else {
+                var sel = Array.isArray(this.selectedVariableImp) ? this.selectedVariableImp.slice(0, MAX_PERSISTED_FEATURES) : [];
+                for (var i = 0; i < sel.length; i++) {
+                    var snap = toCompactFeatureSnapshot(sel[i]);
+                    if (snap) {
+                        featureSnapshots.push(snap);
+                        if (typeof snap.id !== "undefined" && snap.id !== null && snap.id !== "") {
+                            featureIds.push(snap.id);
+                        }
+                    }
+                }
+            }
+            writeSessionState(scope, {
+                activeChartTab: this.activeChartTab || "features_across_dataset",
+                chartTopN: this.chartTopN,
+                chartGroupBy: this.chartGroupBy || "class",
+                page: this.paginateVariableImpData.page || 1,
+                page_size: this.paginateVariableImpData.page_size || 20,
+                sort: Boolean(this.paginateVariableImpData.sort),
+                sort_by: this.paginateVariableImpData.sort_by || "score_perc",
+                selectedOutcomeOptionsIDs: Array.isArray(this.paginateVariableImpData.selectedOutcomeOptionsIDs)
+                    ? this.paginateVariableImpData.selectedOutcomeOptionsIDs.slice()
+                    : [],
+                selectedFeatureIds: featureIds,
+                selectedFeatures: featureSnapshots,
+            });
+        },
+        restorePendingFeatureSelection() {
+            var pendingIds = Array.isArray(this._pendingFeatureIds) ? this._pendingFeatureIds : [];
+            var pendingSnaps = Array.isArray(this._pendingFeatureSnapshots) ? this._pendingFeatureSnapshots : [];
+            if (pendingIds.length === 0 && pendingSnaps.length === 0) {
+                return;
+            }
+            this._pendingFeatureIds = [];
+            this._pendingFeatureSnapshots = [];
+
+            var rows = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
+            var rowsById = Object.create(null);
+            var rowsByName = Object.create(null);
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i];
+                if (!r) {
+                    continue;
+                }
+                if (typeof r.id !== "undefined" && r.id !== null) {
+                    rowsById[String(r.id)] = r;
+                }
+                if (r.feature_name && !rowsByName[r.feature_name]) {
+                    rowsByName[r.feature_name] = r;
+                }
+            }
+
+            var activeModelMap = Object.create(null);
+            var modelIds = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs : [];
+            for (var m = 0; m < modelIds.length; m++) {
+                activeModelMap[String(modelIds[m])] = true;
+            }
+
+            var restored = [];
+            var seenFeature = Object.create(null);
+            var pushIfNew = function (item) {
+                if (!item || restored.length >= MAX_PERSISTED_FEATURES) {
+                    return;
+                }
+                var key = item.feature_name || item.original || String(item.id);
+                if (!key || seenFeature[key]) {
+                    return;
+                }
+                seenFeature[key] = true;
+                restored.push(item);
+            };
+
+            // Match by ID on the loaded page first
+            for (var p = 0; p < pendingIds.length; p++) {
+                var liveById = rowsById[String(pendingIds[p])];
+                if (liveById) {
+                    pushIfNew(liveById);
+                }
+            }
+
+            // Reconcile compact snapshots (prefer live row if present, else retain snapshot for multi-page selection)
+            for (var s = 0; s < pendingSnaps.length; s++) {
+                var snap = pendingSnaps[s];
+                if (!snap) {
+                    continue;
+                }
+                var live = typeof snap.id !== "undefined" && snap.id !== null ? rowsById[String(snap.id)] : null;
+                if (!live && snap.feature_name) {
+                    live = rowsByName[snap.feature_name] || null;
+                }
+                if (live) {
+                    pushIfNew(live);
+                } else {
+                    var modelValid =
+                        typeof snap.model_id === "undefined" ||
+                        snap.model_id === null ||
+                        modelIds.length === 0 ||
+                        Boolean(activeModelMap[String(snap.model_id)]);
+                    if (modelValid && snap.feature_name) {
+                        pushIfNew(snap);
+                    }
+                }
+            }
+
+            this.selectedVariableImp = restored;
+            this.$nextTick(() => {
+                if (this.$refs.variableImpTable) {
+                    this.$refs.variableImpTable.clearSelection();
+                    for (var j = 0; j < restored.length; j++) {
+                        this.$refs.variableImpTable.toggleRowSelection(restored[j], true);
+                    }
+                }
+            });
+            this.persistVarImpState();
+        },
         cancelTableRequest() {
             this._tableSeq += 1;
             if (this._tableCancelSource) {
@@ -442,6 +765,7 @@ export default {
         },
         cancelChartRequest() {
             this._chartSeq += 1;
+            this._chartInFlightKey = "";
             if (this._chartCancelSource) {
                 this._chartCancelSource.cancel("Variable importance chart request cancelled");
                 this._chartCancelSource = null;
@@ -452,17 +776,24 @@ export default {
             var outcomes = Array.isArray(this.paginateVariableImpData.selectedOutcomeOptionsIDs)
                 ? this.paginateVariableImpData.selectedOutcomeOptionsIDs.join(",")
                 : "";
-            return String(this.selectedQueueID) + "|" + String(this.selectedFeatureSetId) + "|" + models + "|" + outcomes;
+            return String(this.effectiveQueueId) + "|" + String(this.selectedFeatureSetId) + "|" + models + "|" + outcomes;
         },
-        scheduleDirtyOrRefresh() {
+        scheduleDirtyOrRefresh(preserveHydratedPagination) {
             this.selectedVariableImp = [];
             this._chartCacheKey = "";
+            this._chartInFlightKey = "";
             this._rawChartRows = null;
             this.categoryStackData = EMPTY_CHART_DATA;
             this.totalChartFeatureCount = 0;
             this.visibleChartFeatureCount = 0;
             this.distinctChartModelCount = 0;
-            this.paginateVariableImpData.page = 1;
+
+            if (preserveHydratedPagination !== true) {
+                this._pendingFeatureIds = [];
+                this._pendingFeatureSnapshots = [];
+                this.paginateVariableImpData.page = 1;
+                this.persistVarImpState();
+            }
 
             if (this.$refs.variableImpTable) {
                 this.$refs.variableImpTable.clearSelection();
@@ -480,18 +811,27 @@ export default {
             this._debouncedRefresh();
         },
         deselectVariableImp(feature) {
+            this._pendingFeatureIds = [];
+            this._pendingFeatureSnapshots = [];
             this.selectedVariableImp = this.selectedVariableImp.filter((item) => {
                 return item.feature_name !== feature.feature_name;
             });
             if (this.$refs.variableImpTable) {
-                this.$refs.variableImpTable.toggleRowSelection(feature, false);
+                var liveRow = (this.displayVariableImportance || []).find(function (r) {
+                    return r && (String(r.id) === String(feature.id) || r.feature_name === feature.feature_name);
+                });
+                this.$refs.variableImpTable.toggleRowSelection(liveRow || feature, false);
             }
+            this.persistVarImpState();
         },
         clearSelectedFeatures() {
+            this._pendingFeatureIds = [];
+            this._pendingFeatureSnapshots = [];
             this.selectedVariableImp = [];
             if (this.$refs.variableImpTable) {
                 this.$refs.variableImpTable.clearSelection();
             }
+            this.persistVarImpState();
         },
         selectTopFeatures(maxCount) {
             var limit = typeof maxCount === "number" && maxCount > 0 ? maxCount : 3;
@@ -516,6 +856,8 @@ export default {
             if (picked.length === 0) {
                 return;
             }
+            this._pendingFeatureIds = [];
+            this._pendingFeatureSnapshots = [];
             this.selectedVariableImp = picked;
             this.$nextTick(() => {
                 if (this.$refs.variableImpTable) {
@@ -525,8 +867,11 @@ export default {
                     }
                 }
             });
+            this.persistVarImpState();
         },
         handleVarImpSelection(selection) {
+            this._pendingFeatureIds = [];
+            this._pendingFeatureSnapshots = [];
             const seen = Object.create(null);
             const uniqueSelection = [];
             for (var i = 0; i < selection.length; i++) {
@@ -538,33 +883,42 @@ export default {
                 uniqueSelection.push(entry);
             }
             this.selectedVariableImp = uniqueSelection;
+            this.persistVarImpState();
         },
         handleOutcomeFilterChange() {
             this.paginateVariableImpData.page = 1;
             this._chartCacheKey = "";
+            this._chartInFlightKey = "";
             this._rawChartRows = null;
+            this.persistVarImpState();
             this.handleFetchVariableImp(true);
         },
         handleTableFilter() {
             this.paginateVariableImpData.page = 1;
+            this.persistVarImpState();
             // Table sorting/filtering does NOT refetch the 100k chart dataset
             this.handleFetchVariableImp(false);
         },
         handlePaginationPageSizeChange(val) {
             this.paginateVariableImpData.page_size = val;
             this.paginateVariableImpData.page = 1;
+            this.persistVarImpState();
             this.handleFetchVariableImp(false);
         },
         handlePaginationPageChange(val) {
             this.paginateVariableImpData.page = val;
+            this.persistVarImpState();
             this.handleFetchVariableImp(false);
         },
-        handleFetchVariableImp(allowChartRefresh) {
+        handleFetchVariableImp(allowChartRefresh, isPageClampRetry) {
             if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
                 this.displayVariableImportance = [];
                 this.paginateVariableImpData.total_items = 0;
                 this.listLoading = false;
                 return;
+            }
+            if (isPageClampRetry !== true) {
+                this._didClampPageRetry = false;
             }
 
             this.cancelTableRequest();
@@ -575,7 +929,7 @@ export default {
             this.listLoading = true;
             var query = Object.assign(
                 {
-                    pqid: this.selectedQueueID,
+                    pqid: this.effectiveQueueId || this.selectedQueueID,
                     resampleID: this.selectedFeatureSetId,
                     modelsID: this.selectedModelsIDs,
                 },
@@ -589,8 +943,20 @@ export default {
                     }
                     this._tableCancelSource = null;
                     if (response && response.data && response.data.success === true) {
-                        this.displayVariableImportance = Array.isArray(response.data.data) ? response.data.data : [];
-                        this.paginateVariableImpData.total_items = Number(response.data.total) || 0;
+                        var rows = Array.isArray(response.data.data) ? response.data.data : [];
+                        var total = Number(response.data.total) || 0;
+                        var maxPage = Math.max(1, Math.ceil(total / (this.paginateVariableImpData.page_size || 20)));
+                        if (total > 0 && this.paginateVariableImpData.page > maxPage && !this._didClampPageRetry) {
+                            this._didClampPageRetry = true;
+                            this.paginateVariableImpData.page = maxPage;
+                            this.persistVarImpState();
+                            this.handleFetchVariableImp(allowChartRefresh, true);
+                            return;
+                        }
+
+                        this.displayVariableImportance = rows;
+                        this.paginateVariableImpData.total_items = total;
+                        this.restorePendingFeatureSelection();
 
                         // Only load the full 100k chart dataset when the user is actually on the chart tab
                         if (allowChartRefresh !== false && this.activeChartTab === "variable_importance_chart") {
@@ -623,6 +989,9 @@ export default {
                 this.rebuildChartFromCache();
                 return;
             }
+            if (this._chartInFlightKey === nextKey && this._chartCancelSource) {
+                return;
+            }
             this.prepareDataForChart(nextKey);
         },
         prepareDataForChart(cacheKey) {
@@ -630,12 +999,13 @@ export default {
             this.cancelChartRequest();
             var source = axios.CancelToken.source();
             this._chartCancelSource = source;
+            this._chartInFlightKey = targetKey;
             var reqSeq = this._chartSeq;
 
             this.chartLoading = true;
             getVariableImportance(
                 {
-                    pqid: this.selectedQueueID,
+                    pqid: this.effectiveQueueId || this.selectedQueueID,
                     resampleID: this.selectedFeatureSetId,
                     modelsID: this.selectedModelsIDs,
                     selectedOutcomeOptionsIDs: this.paginateVariableImpData.selectedOutcomeOptionsIDs,
@@ -652,6 +1022,7 @@ export default {
                         return;
                     }
                     this._chartCancelSource = null;
+                    this._chartInFlightKey = "";
                     if (response && response.data && response.data.success === true) {
                         var rows = Array.isArray(response.data.data) ? response.data.data : [];
                         this._rawChartRows = Object.freeze(rows);
@@ -668,6 +1039,7 @@ export default {
                         return;
                     }
                     this._chartCancelSource = null;
+                    this._chartInFlightKey = "";
                     console.error("Error fetching variable importance:", error);
                     this.$message({
                         message: "Error fetching variable importance data.",
@@ -903,14 +1275,34 @@ export default {
     watch: {
         isActive(active) {
             this._isViewActive = Boolean(active);
+            if (active) {
+                this.syncChartRouteQuery();
+            }
             if (active && this._isDirty && !this.isTabDisabled) {
                 this._isDirty = false;
                 this.handleFetchVariableImp(true);
+                if (this.activeChartTab === "variable_importance_chart") {
+                    this.ensureChartDataLoaded();
+                }
             }
         },
         activeChartTab(nextTab) {
-            if (nextTab === "variable_importance_chart" && !this.isTabDisabled) {
+            if (!this._isHydratingVarImp) {
+                this.persistVarImpState();
+                this.syncChartRouteQuery();
+            }
+            if (nextTab === "variable_importance_chart" && !this.isTabDisabled && this._isViewActive) {
                 this.ensureChartDataLoaded();
+            }
+        },
+        chartTopN() {
+            if (!this._isHydratingVarImp) {
+                this.persistVarImpState();
+            }
+        },
+        chartGroupBy() {
+            if (!this._isHydratingVarImp) {
+                this.persistVarImpState();
             }
         },
         isMobile() {
@@ -921,16 +1313,31 @@ export default {
             });
         },
         /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
-        selectedModelsIDs() {
-            this.scheduleDirtyOrRefresh();
+        selectedModelsIDs(newVal) {
+            var prevSig = this._lastModelsSig;
+            var nextSig = arraySig(newVal);
+            if (nextSig === prevSig) {
+                return;
+            }
+            this._lastModelsSig = nextSig;
+            var preserveHydrated = !prevSig || !nextSig;
+            this.scheduleDirtyOrRefresh(preserveHydrated);
         },
-        selectedFeatureSetId() {
-            this.scheduleDirtyOrRefresh();
+        selectedFeatureSetId(newVal) {
+            var nextSplit = Number(newVal) || 0;
+            if (nextSplit === this._lastSplitId) {
+                return;
+            }
+            this._lastSplitId = nextSplit;
+            this.hydrateVarImpState(false);
+            this.syncChartRouteQuery();
+            this.scheduleDirtyOrRefresh(true);
         },
         /** Once tab is enabled lets load the data */
         isTabDisabled(newVal) {
             if (newVal === false) {
-                this.scheduleDirtyOrRefresh();
+                this.syncChartRouteQuery();
+                this.scheduleDirtyOrRefresh(true);
             }
         },
     },

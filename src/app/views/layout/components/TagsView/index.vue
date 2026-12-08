@@ -6,7 +6,7 @@
                 class="tags-view-item"
                 :class="isActive(tag) ? 'active' : ''"
                 v-for="tag in visitedViews"
-                :to="tag.path"
+                :to="tag.fullPath || tag.path"
                 :key="tag.path"
                 @contextmenu.prevent.native="openMenu(tag, $event)"
             >
@@ -78,6 +78,7 @@ export default {
     },
     mounted() {
         this.addViewTags();
+        this.moveToCurrentTag();
     },
     beforeDestroy() {
         window.removeEventListener("click", this.closeMenu);
@@ -106,7 +107,7 @@ export default {
             return false;
         },
         isActive(route) {
-            return route.path === this.$route.path || route.name === this.$route.name;
+            return route.path === this.$route.path || (Boolean(route.name) && route.name === this.$route.name);
         },
         addViewTags() {
             const route = this.generateRoute();
@@ -121,8 +122,12 @@ export default {
                 if (!tags || !tags.length || !this.$refs.scrollPane) {
                     return;
                 }
-                for (const tag of tags) {
-                    if (tag.to === this.$route.path) {
+                for (var i = 0; i < tags.length; i++) {
+                    var tag = tags[i];
+                    var tagPath = typeof tag.to === "string"
+                        ? tag.to.split("?")[0].split("#")[0]
+                        : (tag.to && tag.to.path ? tag.to.path : "");
+                    if (tagPath === this.$route.path) {
                         this.$refs.scrollPane.moveToTarget(tag.$el);
                         break;
                     }
@@ -134,7 +139,7 @@ export default {
                 if (this.isActive(view)) {
                     const latestView = views.slice(-1)[0];
                     if (latestView) {
-                        this.$router.push(latestView.path);
+                        this.$router.push(latestView.fullPath || latestView.path);
                     } else if (this.$route.path === "/dashboard") {
                         this.addViewTags();
                     } else {
@@ -145,7 +150,7 @@ export default {
         },
         closeOthersTags() {
             if (this.selectedTag && this.selectedTag.path && this.selectedTag.path !== this.$route.path) {
-                this.$router.push(this.selectedTag.path);
+                this.$router.push(this.selectedTag.fullPath || this.selectedTag.path);
             }
             this.$store.dispatch("delOthersViews", this.selectedTag).then(() => {
                 this.moveToCurrentTag();

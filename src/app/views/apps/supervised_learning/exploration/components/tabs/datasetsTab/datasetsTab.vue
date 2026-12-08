@@ -354,11 +354,61 @@ import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { parseTime } from "@/filters";
 import { tableSorting } from "@/utils/helpers";
+import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, parseIntList } from "@/utils/viewState";
 
 import subTabPane from "./components/subTabPane";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 
 import { firstBy } from "thenby";
+
+var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
+var CORE_SUB_TAB_KEYS = ["varImp", "summaryTab", "rocAnalysisTab", "modelInterpretationTab", "samrAnalysisTab"];
+var VALID_RESAMPLE_PAGE_SIZES = [5, 10, 25, 50];
+
+function patchQueueSessionState(queueId, patch) {
+    if (!queueId || !patch || typeof patch !== "object") {
+        return;
+    }
+    var scope = "exp:q" + String(queueId);
+    var existing = readSessionState(scope, {});
+    var base = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
+    writeSessionState(scope, Object.assign({}, base, patch));
+}
+
+function firstQueryScalar(val) {
+    if (Array.isArray(val)) {
+        return val.length > 0 ? val[0] : undefined;
+    }
+    return val;
+}
+
+function queryToCsv(val) {
+    if (Array.isArray(val)) {
+        return val.join(",");
+    }
+    return val;
+}
+
+function clampPage(pageNumber, totalItems, pageSize) {
+    var safeSize = typeof pageSize === "number" && pageSize > 0 ? pageSize : 5;
+    var maxPage = Math.max(1, Math.ceil((Number(totalItems) || 0) / safeSize));
+    var parsed = parsePositiveInt(pageNumber);
+    if (parsed === null) {
+        return 1;
+    }
+    return Math.min(parsed, maxPage);
+}
+
+function intArraySig(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) {
+        return "";
+    }
+    return arr
+        .map(function (v) {
+            return String(v);
+        })
+        .join(",");
+}
 
 function computeNonMutatingMinMax(rows, propName, isPerformance, decimalPoint) {
     if (!Array.isArray(rows) || rows.length === 0) {
@@ -542,6 +592,7 @@ export default {
             displayModels: [],
 
             selectedModels: [],
+            modelsExplicitlyCleared: false,
             datasetsTabMapOptionsTemplate: [
                 {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.variableImportanceTab.title"),
@@ -658,7 +709,7 @@ export default {
                 return [];
             }
             return models.filter(function (model) {
-                return model && model.resampleID === targetId;
+                return model && Number(model.resampleID) === Number(targetId);
             });
         },
         /** Precomputed min/max/step per table + column property (zero render-time cloning or $set) */
@@ -715,21 +766,52 @@ export default {
         this._autoSelectedResampleId = null;
         this._userClearedResampleForQueue = null;
         this._lastQueueId = null;
+        this._hydratedQueueId = null;
+        this._isHydratingQueue = true;
+        this._pendingDesiredSubTab = null;
+        this._pendingResamplePage = null;
+        this._hadExplicitResamplePage = false;
+        this._pendingModelsPage = null;
+        this._isDeactivated = false;
+        this._lastSyncedModelsSig = "";
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
+        this._isDeactivated = false;
         this.datasetsTabMapOptions = this.syncCoreTabsMetadata(this.datasetsTabMapOptions);
-        if (this.jobDetailsData && this.jobDetailsData.queueDetails && this.jobDetailsData.queueDetails.id) {
-            this._lastQueueId = this.jobDetailsData.queueDetails.id;
+        var loadedQid = this.jobDetailsData && this.jobDetailsData.queueDetails ? parsePositiveInt(this.jobDetailsData.queueDetails.id) : null;
+        var routeQid = this.$route && this.$route.query ? parsePositiveInt(firstQueryScalar(this.$route.query.queue)) : null;
+        var storeQid = parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID);
+        var initialQid = loadedQid || routeQid || storeQid;
+
+        if (loadedQid !== null) {
+            this._lastQueueId = loadedQid;
         }
+        this.hydrateQueueLocalState(initialQid);
+
         if (this.jobDetailsData && Array.isArray(this.jobDetailsData.resamplesList) && this.jobDetailsData.resamplesList.length > 0) {
             this.activeResamplesList = this.jobDetailsData.resamplesList.slice();
-            this.paginateResamples(1);
+            this._hadExplicitResamplePage = this._pendingResamplePage !== null;
+            var initialPage = clampPage(this._pendingResamplePage || 1, this.activeResamplesList.length, this.paginateResamplesData.page_size);
+            this._pendingResamplePage = null;
+            this.paginateResamples(initialPage, true);
             this.initSelectedResample(this.activeResamplesList);
         }
     },
     activated() {
         console.log("activated: " + this.$options.name);
+        this._isDeactivated = false;
+        if (!this._isHydratingQueue && this._lastQueueId && this.isOnExplorationRoute()) {
+            var urlQ = this.$route && this.$route.query ? parsePositiveInt(firstQueryScalar(this.$route.query.queue)) : null;
+            var storeQ = this.$store.getters.pandoraExplorationSelectedQueueID;
+            var targetQ = urlQ !== null ? String(urlQ) : String(storeQ || "");
+            if (targetQ && targetQ === String(this._lastQueueId)) {
+                this.syncQueueRouteQuery();
+            }
+        }
+    },
+    deactivated() {
+        this._isDeactivated = true;
     },
     methods: {
         ensureTableFilterEntry(tableReference, columnProperty, minMax) {
@@ -1007,7 +1089,173 @@ export default {
             }
             return "Select a dataset split in Step 1 to unlock " + item.label;
         },
+        isOnExplorationRoute() {
+            var p = this.$route && typeof this.$route.path === "string" ? this.$route.path.replace(/\/+$/, "") : "";
+            return p === EXPLORATION_ROUTE_PATH;
+        },
+        getActiveQueueId() {
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var parsed = parsePositiveInt(qdId);
+            if (parsed !== null) {
+                return parsed;
+            }
+            return parsePositiveInt(this._lastQueueId);
+        },
+        isAllowedSubTabKey(key) {
+            if (typeof key !== "string" || !key) {
+                return false;
+            }
+            if (CORE_SUB_TAB_KEYS.indexOf(key) !== -1) {
+                return true;
+            }
+            return this.allDatasetSubTabs.some(function (item) {
+                return item && item.key === key;
+            });
+        },
+        readCurrentQueueSessionState(explicitQueueId) {
+            var qid = parsePositiveInt(explicitQueueId) || this.getActiveQueueId();
+            if (!qid) {
+                return null;
+            }
+            var saved = readSessionState("exp:q" + String(qid), null);
+            return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : null;
+        },
+        canReadRouteQueryForQueue(queueId) {
+            if (!this.$route || !this.$route.query) {
+                return false;
+            }
+            var urlQ = parsePositiveInt(firstQueryScalar(this.$route.query.queue));
+            return urlQ === null || !queueId || String(urlQ) === String(queueId);
+        },
+        hydrateQueueLocalState(queueId) {
+            this._isHydratingQueue = true;
+            this._hydratedQueueId = queueId ? String(queueId) : null;
+
+            var saved = queueId ? this.readCurrentQueueSessionState(queueId) : null;
+            var canUseUrl = this.canReadRouteQueryForQueue(queueId);
+            var query = canUseUrl && this.$route && this.$route.query ? this.$route.query : {};
+
+            var rawUrlTab = firstQueryScalar(query.tab);
+            var desiredTab = "varImp";
+            if (typeof rawUrlTab === "string" && this.isAllowedSubTabKey(rawUrlTab)) {
+                desiredTab = rawUrlTab;
+            } else if (saved && typeof saved.tab === "string" && this.isAllowedSubTabKey(saved.tab)) {
+                desiredTab = saved.tab;
+            }
+            this._pendingDesiredSubTab = desiredTab;
+            this.activeDatasetSubTabName = desiredTab;
+
+            var rawUrlModels = queryToCsv(query.models);
+            var urlModelsParsed = rawUrlModels && rawUrlModels !== "none" ? parseIntList(rawUrlModels, false) : null;
+            if (rawUrlModels === "none") {
+                this.modelsExplicitlyCleared = true;
+            } else if (urlModelsParsed !== null && urlModelsParsed.length > 0) {
+                this.modelsExplicitlyCleared = false;
+            } else if (saved && saved.modelsExplicitlyCleared === true) {
+                this.modelsExplicitlyCleared = true;
+            } else {
+                this.modelsExplicitlyCleared = false;
+            }
+
+            var savedPageSize = saved && parsePositiveInt(saved.resamplesPageSize);
+            this.paginateResamplesData.page_size = savedPageSize !== null && VALID_RESAMPLE_PAGE_SIZES.indexOf(savedPageSize) !== -1 ? savedPageSize : 5;
+            this._pendingResamplePage = saved && parsePositiveInt(saved.resamplesPage) !== null ? parsePositiveInt(saved.resamplesPage) : null;
+            this._hadExplicitResamplePage = false;
+            this._pendingModelsPage = saved && parsePositiveInt(saved.modelsPage) !== null ? parsePositiveInt(saved.modelsPage) : null;
+        },
+        persistQueueState() {
+            var qid = this.getActiveQueueId();
+            if (!qid) {
+                return;
+            }
+            patchQueueSessionState(qid, {
+                tab: this.activeDatasetSubTabName || "varImp",
+                split: this.selectedFeatureSetId > 0 ? this.selectedFeatureSetId : 0,
+                models: Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs.slice() : [],
+                modelsExplicitlyCleared: Boolean(this.modelsExplicitlyCleared),
+                resamplesPage: this.paginateResamplesData.currentPage || 1,
+                resamplesPageSize: this.paginateResamplesData.page_size || 5,
+                modelsPage: this.paginateModelsData.currentPage || 1,
+            });
+        },
+        syncQueueRouteQuery() {
+            if (this._isHydratingQueue || this._isDeactivated || !this.isOnExplorationRoute()) {
+                return;
+            }
+            var qid = this.getActiveQueueId();
+            if (!qid) {
+                return;
+            }
+            var activeTab = this.activeDatasetSubTabName || "varImp";
+            var modelsArr = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs : [];
+            var modelsParam = this.modelsExplicitlyCleared
+                ? "none"
+                : modelsArr.length > 0
+                ? modelsArr.join(",")
+                : "";
+            var patch = {
+                queue: String(qid),
+                tab: activeTab,
+                split: this.selectedFeatureSetId > 0 ? String(this.selectedFeatureSetId) : "",
+                models: modelsParam,
+            };
+            if (activeTab !== "varImp") {
+                patch.chart = "";
+            }
+            if (activeTab !== "rocAnalysisTab") {
+                patch.view = "";
+            }
+            this._lastSyncedModelsSig = intArraySig(modelsArr);
+            replaceRouteQuery(this.$router, this.$route, patch, {
+                tab: "varImp",
+            });
+        },
+        finishQueueHydration() {
+            var desired = this._pendingDesiredSubTab;
+            this._isHydratingQueue = false;
+            this._pendingDesiredSubTab = null;
+            this._pendingResamplePage = null;
+            this._hadExplicitResamplePage = false;
+            this._pendingModelsPage = null;
+
+            var tabs = this.allDatasetSubTabs;
+            if (desired) {
+                var desiredTab = tabs.find((tab) => tab && tab.key === desired);
+                if (desiredTab && !this.isSubTabDisabled(desiredTab)) {
+                    this.activeDatasetSubTabName = desiredTab.key;
+                } else {
+                    this.ensureValidActiveSubTab(this.selectedModels.length);
+                }
+            } else {
+                this.ensureValidActiveSubTab(this.selectedModels.length);
+            }
+
+            this.persistQueueState();
+            this.syncQueueRouteQuery();
+        },
+        matchSelectableModelsByIds(candidateIds) {
+            if (!Array.isArray(candidateIds) || candidateIds.length === 0) {
+                return [];
+            }
+            var idMap = Object.create(null);
+            for (var i = 0; i < candidateIds.length; i++) {
+                var parsed = parsePositiveInt(candidateIds[i]);
+                if (parsed !== null) {
+                    idMap[String(parsed)] = true;
+                }
+            }
+            return this.activeModelsList.filter(function (model) {
+                if (!isModelSelectable(model)) {
+                    return false;
+                }
+                var mId = parsePositiveInt(model.modelID);
+                return mId !== null && Boolean(idMap[String(mId)]);
+            });
+        },
         ensureValidActiveSubTab(prevCount) {
+            if (this._isHydratingQueue && this.activeModelsList.length === 0) {
+                return;
+            }
             var tabs = this.allDatasetSubTabs;
             var activeTabObj = tabs.find((tab) => tab.key === this.activeDatasetSubTabName);
             if (!activeTabObj || this.isSubTabDisabled(activeTabObj)) {
@@ -1044,66 +1292,172 @@ export default {
                 seen[m.modelID] = true;
                 filtered.push(m);
             }
+            if (filtered.length > 0) {
+                this.modelsExplicitlyCleared = false;
+            }
             this.selectedModels = filtered;
             this.selectedModelsIDs = filtered.map(function (model) {
                 return model.modelID;
             });
             this.syncModelTableCheckboxes(filtered);
             this.ensureValidActiveSubTab(autoSwitchFromSam ? 0 : prevCount);
+            if (!this._isHydratingQueue) {
+                this.persistQueueState();
+                this.syncQueueRouteQuery();
+            }
         },
         selectTopModels(maxCount) {
             var perfMetrics = this.jobDetailsData && Array.isArray(this.jobDetailsData.performance) ? this.jobDetailsData.performance : [];
             var topModels = pickTopValidModels(this.activeModelsList, perfMetrics, maxCount || 3);
             this._autoSelectedResampleId = this.selectedFeatureSetId;
+            if (topModels.length > 0) {
+                this.modelsExplicitlyCleared = false;
+            }
             this.applyModelSelection(topModels, true);
         },
         toggleSelectAllModels() {
             this._autoSelectedResampleId = this.selectedFeatureSetId;
             if (this.allValidModelsSelected) {
+                this.modelsExplicitlyCleared = true;
                 this.applyModelSelection([], false);
             } else {
+                this.modelsExplicitlyCleared = false;
                 this.applyModelSelection(this.validActiveModels, true);
             }
         },
         clearSelectedModels() {
             this._autoSelectedResampleId = this.selectedFeatureSetId;
+            this.modelsExplicitlyCleared = true;
             this.applyModelSelection([], false);
         },
         // Restore user selection of models for specific feature set, or auto-select top 3 valid models once per resample
-        initSelectedModels() {
+        initSelectedModels(fromHydration) {
+            var hydrating = Boolean(fromHydration === true);
             if (this.selectedFeatureSetId <= 0 || !Array.isArray(this.activeModelsList) || this.activeModelsList.length === 0) {
+                if (hydrating || this._isHydratingQueue) {
+                    this.finishQueueHydration();
+                }
                 return;
             }
-            var selectedIdSet = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs : [];
-            if (selectedIdSet.length > 0) {
-                var matched = this.activeModelsList.filter(function (model) {
-                    return isModelSelectable(model) && selectedIdSet.indexOf(model.modelID) !== -1;
-                });
-                if (matched.length > 0) {
-                    this._autoSelectedResampleId = this.selectedFeatureSetId;
-                    this.selectedModels = matched;
-                    if (matched.length !== selectedIdSet.length) {
-                        this.selectedModelsIDs = matched.map(function (m) {
+
+            var queueId = this.getActiveQueueId();
+            var saved = this.readCurrentQueueSessionState(queueId);
+            var canUseUrl = this.canReadRouteQueryForQueue(queueId);
+            var rawUrlModels = canUseUrl && this.$route && this.$route.query ? queryToCsv(this.$route.query.models) : undefined;
+            var prevCount = this.selectedModels.length;
+
+            // 1. Explicit URL ?models=none -> keep empty & skip auto-select
+            if (hydrating && rawUrlModels === "none") {
+                this.modelsExplicitlyCleared = true;
+                this._autoSelectedResampleId = this.selectedFeatureSetId;
+                this.selectedModels = [];
+                this.selectedModelsIDs = [];
+                this.syncModelTableCheckboxes([]);
+                this.finishQueueHydration();
+                return;
+            }
+
+            // 2. Explicit URL numeric ?models=14,13 -> select exact matching valid models
+            if (hydrating && rawUrlModels) {
+                var urlModelIds = parseIntList(rawUrlModels, false);
+                if (urlModelIds !== null && urlModelIds.length > 0) {
+                    var urlMatched = this.matchSelectableModelsByIds(urlModelIds);
+                    if (urlMatched.length > 0) {
+                        this.modelsExplicitlyCleared = false;
+                        this._autoSelectedResampleId = this.selectedFeatureSetId;
+                        this.selectedModels = urlMatched;
+                        var nextUrlIds = urlMatched.map(function (m) {
                             return m.modelID;
                         });
+                        if (intArraySig(nextUrlIds) !== intArraySig(this.selectedModelsIDs)) {
+                            this.selectedModelsIDs = nextUrlIds;
+                        }
+                        this.syncModelTableCheckboxes(urlMatched);
+                        this.finishQueueHydration();
+                        return;
+                    }
+                }
+            }
+
+            var savedMatchesSplit = Boolean(
+                saved && (!parsePositiveInt(saved.split) || Number(saved.split) === Number(this.selectedFeatureSetId))
+            );
+
+            // 3. Session explicitly cleared -> keep empty & skip auto-select
+            if (hydrating && savedMatchesSplit && saved.modelsExplicitlyCleared === true) {
+                this.modelsExplicitlyCleared = true;
+                this._autoSelectedResampleId = this.selectedFeatureSetId;
+                this.selectedModels = [];
+                this.selectedModelsIDs = [];
+                this.syncModelTableCheckboxes([]);
+                this.finishQueueHydration();
+                return;
+            }
+
+            // 4. Saved per-tab sessionStorage models (preferred during hydration) or current Vuex selectedModelsIDs
+            var candidateIds = [];
+            if (hydrating && savedMatchesSplit && Array.isArray(saved.models) && saved.models.length > 0) {
+                candidateIds = saved.models;
+            } else if (Array.isArray(this.selectedModelsIDs) && this.selectedModelsIDs.length > 0) {
+                candidateIds = this.selectedModelsIDs;
+            }
+
+            if (candidateIds.length > 0) {
+                var matched = this.matchSelectableModelsByIds(candidateIds);
+                if (matched.length > 0) {
+                    this.modelsExplicitlyCleared = false;
+                    this._autoSelectedResampleId = this.selectedFeatureSetId;
+                    this.selectedModels = matched;
+                    var matchedIds = matched.map(function (m) {
+                        return m.modelID;
+                    });
+                    if (intArraySig(matchedIds) !== intArraySig(this.selectedModelsIDs)) {
+                        this.selectedModelsIDs = matchedIds;
                     }
                     this.syncModelTableCheckboxes(matched);
-                    this.ensureValidActiveSubTab(0);
+                    if (hydrating || this._isHydratingQueue) {
+                        this.finishQueueHydration();
+                    } else {
+                        this.ensureValidActiveSubTab(prevCount);
+                        this.persistQueueState();
+                        this.syncQueueRouteQuery();
+                    }
                     return;
                 }
             }
 
-            // Do not re-force auto-selection if the user explicitly unchecked all models on this resample
-            if (this._autoSelectedResampleId === this.selectedFeatureSetId) {
+            // 5. Do not re-force auto-selection if the user explicitly unchecked all models on this resample
+            if (this.modelsExplicitlyCleared || Number(this._autoSelectedResampleId) === Number(this.selectedFeatureSetId)) {
                 this.selectedModels = [];
-                this.ensureValidActiveSubTab(0);
+                if (Array.isArray(this.selectedModelsIDs) && this.selectedModelsIDs.length > 0) {
+                    this.selectedModelsIDs = [];
+                }
+                this.syncModelTableCheckboxes([]);
+                if (hydrating || this._isHydratingQueue) {
+                    this.finishQueueHydration();
+                } else {
+                    this.ensureValidActiveSubTab(prevCount);
+                    this.persistQueueState();
+                    this.syncQueueRouteQuery();
+                }
                 return;
             }
 
+            // 6. Auto-select top min(3, valid) models when no explicit selection & not cleared
+            this.modelsExplicitlyCleared = false;
             this._autoSelectedResampleId = this.selectedFeatureSetId;
             var perfMetrics = this.jobDetailsData && Array.isArray(this.jobDetailsData.performance) ? this.jobDetailsData.performance : [];
             var topModels = pickTopValidModels(this.activeModelsList, perfMetrics, 3);
-            this.applyModelSelection(topModels, topModels.length > 0);
+            if (hydrating || this._isHydratingQueue) {
+                this.selectedModels = topModels;
+                this.selectedModelsIDs = topModels.map(function (model) {
+                    return model.modelID;
+                });
+                this.syncModelTableCheckboxes(topModels);
+                this.finishQueueHydration();
+            } else {
+                this.applyModelSelection(topModels, topModels.length > 0);
+            }
         },
         /**
          * Check if Tab should be disabled based on restriction property in datasetsTabMapOptions
@@ -1174,6 +1528,7 @@ export default {
                 }
             }
 
+            this.modelsExplicitlyCleared = filteredSelection.length === 0;
             this.selectedModels = filteredSelection;
             this.selectedModelsIDs = filteredSelection.map(function (model) {
                 return model.modelID;
@@ -1188,62 +1543,108 @@ export default {
 
             // Keep user on current sub-tab if still valid; switch only if disabled or coming from 0 selected models
             this.ensureValidActiveSubTab(prevCount);
+            if (!this._isHydratingQueue) {
+                this.persistQueueState();
+                this.syncQueueRouteQuery();
+            }
         },
         paginateResamplesSizeChange(val) {
             this.paginateResamplesData.page_size = val;
             this.paginateResamples(1);
         },
         // Initialize Pagination of Resamples
-        paginateResamples(pageNumber) {
+        paginateResamples(pageNumber, skipPersist) {
             if (this.selectedFeatureSetId <= 0 && this.$refs.resamplesTable) {
                 this.$refs.resamplesTable.clearSelection();
             }
-            this.paginateResamplesData.currentPage = pageNumber;
+            var total = this.activeResamplesList.length;
+            var safePage = clampPage(pageNumber, total, this.paginateResamplesData.page_size);
+            this.paginateResamplesData.currentPage = safePage;
             // because pages logically start with 1, but technically with 0
-            var zeroIdx = pageNumber - 1;
-            this.paginateResamplesData.total_items = this.activeResamplesList.length;
+            var zeroIdx = safePage - 1;
+            this.paginateResamplesData.total_items = total;
 
             this.displayResamples = this.activeResamplesList.slice(
                 zeroIdx * this.paginateResamplesData.page_size,
                 (zeroIdx + 1) * this.paginateResamplesData.page_size
             );
+            if (skipPersist !== true && !this._isHydratingQueue && this.getActiveQueueId()) {
+                this.persistQueueState();
+            }
         },
         // Initialize Pagination of Models
-        paginateModels(pageNumber) {
-            this.paginateModelsData.currentPage = pageNumber;
+        paginateModels(pageNumber, skipPersist) {
+            var total = this.activeModelsList.length;
+            var safePage = clampPage(pageNumber, total, this.paginateModelsData.page_size);
+            this.paginateModelsData.currentPage = safePage;
             // because pages logically start with 1, but technically with 0
-            var zeroIdx = pageNumber - 1;
-            this.paginateModelsData.total_items = this.activeModelsList.length;
+            var zeroIdx = safePage - 1;
+            this.paginateModelsData.total_items = total;
 
             this.displayModels = this.activeModelsList.slice(
                 zeroIdx * this.paginateModelsData.page_size,
                 (zeroIdx + 1) * this.paginateModelsData.page_size
             );
+            if (skipPersist !== true && !this._isHydratingQueue && this.getActiveQueueId()) {
+                this.persistQueueState();
+            }
         },
         initSelectedResample(resamplesList) {
             var list = Array.isArray(resamplesList) ? resamplesList : [];
             if (list.length === 0) {
+                if (this._isHydratingQueue && this.getActiveQueueId()) {
+                    this.finishQueueHydration();
+                }
                 return;
             }
-            var queueId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var queueId = this.getActiveQueueId();
+            var desiredSplitId = null;
+            if (this._isHydratingQueue) {
+                var canUseUrl = this.canReadRouteQueryForQueue(queueId);
+                var urlSplit = canUseUrl && this.$route && this.$route.query ? parsePositiveInt(firstQueryScalar(this.$route.query.split)) : null;
+                var saved = this.readCurrentQueueSessionState(queueId);
+                var savedSplit = saved ? parsePositiveInt(saved.split) : null;
+                desiredSplitId = urlSplit || savedSplit || parsePositiveInt(this.selectedFeatureSetId);
+            } else {
+                desiredSplitId = parsePositiveInt(this.selectedFeatureSetId);
+            }
+
             var targetRow = null;
-            if (this.selectedFeatureSetId > 0) {
+            var targetIdx = -1;
+            if (desiredSplitId !== null && desiredSplitId > 0) {
                 for (var i = 0; i < list.length; i++) {
-                    if (list[i] && list[i].resampleID === this.selectedFeatureSetId && isResampleSelectable(list[i])) {
+                    if (list[i] && Number(list[i].resampleID) === Number(desiredSplitId) && isResampleSelectable(list[i])) {
                         targetRow = list[i];
+                        targetIdx = i;
                         break;
                     }
                 }
             }
             if (!targetRow) {
-                if (this._userClearedResampleForQueue !== null && this._userClearedResampleForQueue === queueId) {
+                if (this._userClearedResampleForQueue !== null && String(this._userClearedResampleForQueue) === String(queueId)) {
+                    if (this._isHydratingQueue) {
+                        this.finishQueueHydration();
+                    }
                     return;
                 }
                 targetRow = pickDefaultResample(list);
+                targetIdx = targetRow ? list.indexOf(targetRow) : -1;
             }
             if (!targetRow) {
+                if (this._isHydratingQueue) {
+                    this.finishQueueHydration();
+                }
                 return;
             }
+
+            // On deep-link without explicit saved page, navigate pagination to show the restored split
+            if (this._isHydratingQueue && !this._hadExplicitResamplePage && targetIdx >= 0) {
+                var pageForRow = Math.floor(targetIdx / this.paginateResamplesData.page_size) + 1;
+                if (pageForRow !== this.paginateResamplesData.currentPage) {
+                    this.paginateResamples(pageForRow, true);
+                }
+            }
+
             this.$nextTick(() => {
                 if (this.$refs.resamplesTable) {
                     this.$refs.resamplesTable.clearSelection();
@@ -1253,21 +1654,27 @@ export default {
             });
         },
         selectResample(selection, row, init = false) {
-            var currentQueueId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var currentQueueId = this.getActiveQueueId();
             // In-case "select all" check-box is pressed, row is undefined
             if (typeof row === "undefined") {
                 this._userClearedResampleForQueue = currentQueueId;
                 this._autoSelectedResampleId = null;
+                this.modelsExplicitlyCleared = false;
                 this.selectedFeatureSetId = 0;
                 this.activeModelsList = [];
                 this.displayModels = [];
                 this.selectedModels = [];
                 this.selectedModelsIDs = [];
                 this.paginateModelsData.total_items = 0;
+                this.paginateModelsData.currentPage = 1;
 
                 if (this.$refs.resamplesTable) {
                     this.$refs.resamplesTable.setCurrentRow();
                     this.$refs.resamplesTable.clearSelection();
+                }
+                if (!this._isHydratingQueue) {
+                    this.persistQueueState();
+                    this.syncQueueRouteQuery();
                 }
                 return;
             }
@@ -1310,13 +1717,17 @@ export default {
                 }
             }
 
-            if (row.resampleID !== this.selectedFeatureSetId || init === true) {
+            if (Number(row.resampleID) !== Number(this.selectedFeatureSetId) || init === true) {
+                var wasHydrating = Boolean(init === true && this._isHydratingQueue);
                 this._userClearedResampleForQueue = null;
                 this.selectedFeatureSetId = row.resampleID;
                 this.$set(this.tableFilters, "modelDetailsTable", {});
                 this.$set(this.tableFiltersOrder, "modelDetailsTable", []);
 
                 if (init === false) {
+                    this.modelsExplicitlyCleared = false;
+                    this._pendingModelsPage = null;
+                    this._autoSelectedResampleId = null;
                     this.selectedModels = [];
                     this.selectedModelsIDs = [];
                     if (this.$refs.modelDetailsTable) {
@@ -1325,15 +1736,25 @@ export default {
                 }
 
                 // Select only models with that feature set ID
-                this.activeModelsList = (this.jobDetailsData.modelsList || []).filter((model) => model.resampleID === this.selectedFeatureSetId);
+                this.activeModelsList = (this.jobDetailsData.modelsList || []).filter(
+                    (model) => model && Number(model.resampleID) === Number(this.selectedFeatureSetId)
+                );
 
                 if (this.$refs.resamplesTable) {
                     this.$refs.resamplesTable.setCurrentRow(row);
                 }
-                this.paginateModels(1);
+
+                var targetModelsPage = 1;
+                if (wasHydrating) {
+                    targetModelsPage = clampPage(this._pendingModelsPage || 1, this.activeModelsList.length, this.paginateModelsData.page_size);
+                    this._pendingModelsPage = null;
+                } else if (init === true) {
+                    targetModelsPage = clampPage(this.paginateModelsData.currentPage || 1, this.activeModelsList.length, this.paginateModelsData.page_size);
+                }
+                this.paginateModels(targetModelsPage, true);
 
                 this.$nextTick(() => {
-                    this.initSelectedModels();
+                    this.initSelectedModels(wasHydrating);
                     if (this.$refs.modelDetailsTable) {
                         this.$refs.modelDetailsTable.doLayout();
                     }
@@ -1342,14 +1763,20 @@ export default {
                 // Nothing is selected
                 this._userClearedResampleForQueue = currentQueueId;
                 this._autoSelectedResampleId = null;
+                this.modelsExplicitlyCleared = false;
                 this.selectedFeatureSetId = 0;
                 this.activeModelsList = [];
                 this.displayModels = [];
                 this.selectedModels = [];
                 this.selectedModelsIDs = [];
                 this.paginateModelsData.total_items = 0;
+                this.paginateModelsData.currentPage = 1;
                 if (this.$refs.resamplesTable) {
                     this.$refs.resamplesTable.setCurrentRow();
+                }
+                if (!this._isHydratingQueue) {
+                    this.persistQueueState();
+                    this.syncQueueRouteQuery();
                 }
             }
         },
@@ -1724,6 +2151,31 @@ export default {
         },
     },
     watch: {
+        activeDatasetSubTabName() {
+            if (this._isHydratingQueue || this._isDeactivated || !this.getActiveQueueId()) {
+                return;
+            }
+            this.persistQueueState();
+            this.syncQueueRouteQuery();
+        },
+        selectedFeatureSetId() {
+            if (this._isHydratingQueue || this._isDeactivated || !this.getActiveQueueId()) {
+                return;
+            }
+            this.persistQueueState();
+            this.syncQueueRouteQuery();
+        },
+        selectedModelsIDs(newVal) {
+            if (this._isHydratingQueue || this._isDeactivated || !this.getActiveQueueId()) {
+                return;
+            }
+            var sig = intArraySig(newVal);
+            if (sig === this._lastSyncedModelsSig) {
+                return;
+            }
+            this.persistQueueState();
+            this.syncQueueRouteQuery();
+        },
         isMobile() {
             this.$nextTick(() => {
                 if (this.$refs.resamplesTable) {
@@ -1735,11 +2187,23 @@ export default {
             });
         },
         "jobDetailsData.queueDetails": function (newVal) {
-            var nextQueueId = newVal && newVal.id ? newVal.id : null;
-            if (nextQueueId !== this._lastQueueId) {
+            var nextQueueId = newVal && newVal.id ? parsePositiveInt(newVal.id) : null;
+            if (nextQueueId === null) {
+                // Transitioning to a new queue while loading — hold hydration so empty state does not overwrite persisted state
+                this._isHydratingQueue = true;
+                this._lastQueueId = null;
+                this._hydratedQueueId = null;
+                this._autoSelectedResampleId = null;
+                this._userClearedResampleForQueue = null;
+                return;
+            }
+            if (String(nextQueueId) !== String(this._lastQueueId || "")) {
                 this._lastQueueId = nextQueueId;
                 this._autoSelectedResampleId = null;
                 this._userClearedResampleForQueue = null;
+                if (this._hydratedQueueId !== String(nextQueueId)) {
+                    this.hydrateQueueLocalState(nextQueueId);
+                }
             }
             if (newVal && typeof newVal.selectedOptions !== "undefined") {
                 this.queueClassesDisplay = Array.isArray(newVal.selectedOptions.classes) ? newVal.selectedOptions.classes : [];
@@ -1764,7 +2228,15 @@ export default {
             var list = Array.isArray(newVal) ? newVal.slice() : [];
             this.activeResamplesList = list;
 
-            this.paginateResamples(1);
+            var targetPage = 1;
+            if (this._isHydratingQueue) {
+                this._hadExplicitResamplePage = this._pendingResamplePage !== null;
+                targetPage = clampPage(this._pendingResamplePage || 1, list.length, this.paginateResamplesData.page_size);
+                this._pendingResamplePage = null;
+            } else {
+                targetPage = clampPage(this.paginateResamplesData.currentPage || 1, list.length, this.paginateResamplesData.page_size);
+            }
+            this.paginateResamples(targetPage, true);
             if (this.$refs.resamplesTable) {
                 this.$refs.resamplesTable.doLayout();
             }
@@ -1777,6 +2249,9 @@ export default {
                     this.activeModelsList = [];
                     this.displayModels = [];
                     this.selectedModels = [];
+                    if (this._isHydratingQueue && this.getActiveQueueId()) {
+                        this.finishQueueHydration();
+                    }
                     return;
                 }
                 this.initSelectedResample(list);

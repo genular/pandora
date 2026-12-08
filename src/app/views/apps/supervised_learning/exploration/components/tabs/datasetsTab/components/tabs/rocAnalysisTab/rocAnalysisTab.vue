@@ -366,8 +366,54 @@ import { openaiApi } from "@/api/backend";
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce } from "@/utils/helpers";
+import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload, stripBase64Prefix } from "@/utils/plotMedia";
+
+var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
+var VALID_VIEW_MODES = ["training", "testing", "side-by-side"];
+var VALID_INNER_TABS = ["single", "multi", "comparison"];
+var DEFAULT_ROC_SETTINGS = {
+    theme: "theme_bw",
+    colorPalette: "Set1",
+    aspect_ratio: 1,
+    plot_size: 8,
+    fontSize: 15,
+    pointSize: 0.5,
+    labelSize: 3.88,
+    selectedOutcomeOptionsIDs: [],
+};
+
+function firstQueryScalar(val) {
+    if (Array.isArray(val)) {
+        return val.length > 0 ? val[0] : undefined;
+    }
+    return val;
+}
+
+function arraySig(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) {
+        return "";
+    }
+    return arr
+        .map(function (v) {
+            return String(v);
+        })
+        .join(",");
+}
+
+function clampFinite(val, min, max, fallback) {
+    if (typeof val !== "number" || !isFinite(val)) {
+        return fallback;
+    }
+    if (val < min) {
+        return min;
+    }
+    if (val > max) {
+        return max;
+    }
+    return val;
+}
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -471,6 +517,11 @@ export default {
         renderedDescribeResult() {
             return this.describeResult ? MD_PARSER.render(String(this.describeResult)) : "";
         },
+        effectiveQueueId() {
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
+            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID) || 0;
+        },
         selectedFeatureSetId: {
             get() {
                 return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
@@ -521,7 +572,19 @@ export default {
         this._reqSeq = 0;
         this._isViewActive = Boolean(this.isActive);
         this._isDirty = false;
+        this._isHydratingRoc = false;
+        this._savedActiveTabTraining = "";
+        this._savedActiveTabTesting = "";
+        this._savedTrainingTabsInner = "single";
+        this._savedTestingTabsInner = "single";
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         this.evalViewMode = this.isNarrowDesktop ? "testing" : "side-by-side";
+
+        this._debouncedPersist = debounce(() => {
+            this.persistRocState();
+        }, 150);
 
         this._debouncedFetch = debounce(() => {
             if (!this._isViewActive || this.isTabDisabled || this.selectedModelsIDs.length === 0) {
@@ -531,11 +594,23 @@ export default {
             this._isDirty = false;
             this.handleFetchSummaryPlots();
         }, 250);
+
+        this.hydrateRocState(true);
     },
     mounted() {
         this._isViewActive = Boolean(this.isActive);
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         if (this.settingsForm.selectedOutcomeOptionsIDs.length === 0 && this.selectedOutcomeOptionsIDs.length > 0) {
+            this._isHydratingRoc = true;
             this.settingsForm.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs.slice();
+            this.$nextTick(() => {
+                this._isHydratingRoc = false;
+            });
+        }
+        if (this.isTabDisabled === false && this._isViewActive) {
+            this.syncViewRouteQuery();
         }
         if (this.isTabDisabled === false && this.selectedModelsIDs.length > 0) {
             if (this._isViewActive) {
@@ -547,6 +622,7 @@ export default {
     },
     activated() {
         this._isViewActive = true;
+        this.syncViewRouteQuery();
         if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
             this._isDirty = false;
             this.handleFetchSummaryPlots();
@@ -556,6 +632,9 @@ export default {
         this._isViewActive = false;
     },
     beforeDestroy() {
+        if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
+            this._debouncedPersist.clear();
+        }
         if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
             this._debouncedFetch.clear();
         }
@@ -573,6 +652,176 @@ export default {
         this._pngStore = null;
     },
     methods: {
+        getStorageScope() {
+            var qid = this.effectiveQueueId;
+            var sid = parsePositiveInt(this.selectedFeatureSetId);
+            if (!qid || !sid) {
+                return "";
+            }
+            return "exp:q" + String(qid) + ":s" + String(sid) + ":roc";
+        },
+        syncViewRouteQuery() {
+            if (!this._isViewActive || this.isTabDisabled) {
+                return;
+            }
+            var p = this.$route && typeof this.$route.path === "string" ? this.$route.path.replace(/\/+$/, "") : "";
+            if (p !== EXPLORATION_ROUTE_PATH) {
+                return;
+            }
+            replaceRouteQuery(
+                this.$router,
+                this.$route,
+                {
+                    view: this.evalViewMode || "side-by-side",
+                },
+                {
+                    view: "side-by-side",
+                }
+            );
+        },
+        hydrateRocState(includeUrlQuery) {
+            this._isHydratingRoc = true;
+            var scope = this.getStorageScope();
+            var saved = scope ? readSessionState(scope, null) : null;
+            var hasSaved = saved !== null && typeof saved === "object" && !Array.isArray(saved);
+
+            var rawUrlView = includeUrlQuery && this.$route && this.$route.query ? firstQueryScalar(this.$route.query.view) : undefined;
+            if (typeof rawUrlView === "string" && VALID_VIEW_MODES.indexOf(rawUrlView) !== -1) {
+                this.evalViewMode = rawUrlView;
+            } else if (hasSaved && typeof saved.evalViewMode === "string" && VALID_VIEW_MODES.indexOf(saved.evalViewMode) !== -1) {
+                this.evalViewMode = saved.evalViewMode;
+            } else {
+                this.evalViewMode = this.isNarrowDesktop ? "testing" : "side-by-side";
+            }
+
+            var savedTr = hasSaved && typeof saved.activeTabTraining === "string" ? saved.activeTabTraining : "";
+            var savedTe = hasSaved && typeof saved.activeTabTesting === "string" ? saved.activeTabTesting : "";
+            var savedTrInner =
+                hasSaved && typeof saved.trainingTabsInner === "string" && VALID_INNER_TABS.indexOf(saved.trainingTabsInner) !== -1
+                    ? saved.trainingTabsInner
+                    : "single";
+            var savedTeInner =
+                hasSaved && typeof saved.testingTabsInner === "string" && VALID_INNER_TABS.indexOf(saved.testingTabsInner) !== -1
+                    ? saved.testingTabsInner
+                    : "single";
+
+            this._savedActiveTabTraining = savedTr;
+            this._savedActiveTabTesting = savedTe;
+            this._savedTrainingTabsInner = savedTrInner;
+            this._savedTestingTabsInner = savedTeInner;
+            this.activeTabTraining = savedTr;
+            this.activeTabTesting = savedTe;
+            this.trainingTabsInner = savedTrInner;
+            this.testingTabsInner = savedTeInner;
+
+            var fallbackOutcomes =
+                Array.isArray(this.selectedOutcomeOptionsIDs) && this.selectedOutcomeOptionsIDs.length > 0
+                    ? this.selectedOutcomeOptionsIDs.slice()
+                    : [];
+            var savedForm =
+                hasSaved && saved.settingsForm && typeof saved.settingsForm === "object"
+                    ? sanitizeScalarObject(saved.settingsForm, 60)
+                    : {};
+            var nextForm = Object.assign({}, DEFAULT_ROC_SETTINGS, {
+                selectedOutcomeOptionsIDs: fallbackOutcomes,
+            });
+            if (typeof savedForm.theme === "string" && savedForm.theme.length > 0) {
+                nextForm.theme = savedForm.theme;
+            }
+            if (typeof savedForm.colorPalette === "string" && savedForm.colorPalette.length > 0) {
+                nextForm.colorPalette = savedForm.colorPalette;
+            }
+            nextForm.aspect_ratio = clampFinite(savedForm.aspect_ratio, 1, 4, DEFAULT_ROC_SETTINGS.aspect_ratio);
+            nextForm.plot_size = clampFinite(savedForm.plot_size, 1, 48, DEFAULT_ROC_SETTINGS.plot_size);
+            nextForm.fontSize = clampFinite(savedForm.fontSize, 8, 124, DEFAULT_ROC_SETTINGS.fontSize);
+            nextForm.pointSize = clampFinite(savedForm.pointSize, 0.1, 12, DEFAULT_ROC_SETTINGS.pointSize);
+            nextForm.labelSize = clampFinite(savedForm.labelSize, 0.1, 124, DEFAULT_ROC_SETTINGS.labelSize);
+
+            if (Array.isArray(savedForm.selectedOutcomeOptionsIDs) && savedForm.selectedOutcomeOptionsIDs.length > 0) {
+                var validOptMap = Object.create(null);
+                var opts = Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : [];
+                for (var o = 0; o < opts.length; o++) {
+                    if (opts[o] && typeof opts[o].id !== "undefined") {
+                        validOptMap[String(Number(opts[o].id))] = opts[o].id;
+                    }
+                }
+                var hasOpts = Object.keys(validOptMap).length > 0;
+                var restoredOut = [];
+                var seenOut = Object.create(null);
+                for (var i = 0; i < savedForm.selectedOutcomeOptionsIDs.length; i++) {
+                    var numId = Number(savedForm.selectedOutcomeOptionsIDs[i]);
+                    if (!isFinite(numId) || numId < 0 || Math.floor(numId) !== numId) {
+                        continue;
+                    }
+                    var k = String(numId);
+                    if (seenOut[k]) {
+                        continue;
+                    }
+                    if (!hasOpts || Object.prototype.hasOwnProperty.call(validOptMap, k)) {
+                        seenOut[k] = true;
+                        restoredOut.push(hasOpts ? validOptMap[k] : numId);
+                    }
+                }
+                if (restoredOut.length > 0) {
+                    nextForm.selectedOutcomeOptionsIDs = restoredOut;
+                }
+            }
+            this.settingsForm = nextForm;
+            this.$nextTick(() => {
+                this._isHydratingRoc = false;
+            });
+        },
+        persistRocState() {
+            if (this._isHydratingRoc) {
+                return;
+            }
+            var scope = this.getStorageScope();
+            if (!scope) {
+                return;
+            }
+            var cleanForm = sanitizeScalarObject(
+                {
+                    theme: this.settingsForm.theme,
+                    colorPalette: this.settingsForm.colorPalette,
+                    aspect_ratio: this.settingsForm.aspect_ratio,
+                    plot_size: this.settingsForm.plot_size,
+                    fontSize: this.settingsForm.fontSize,
+                    pointSize: this.settingsForm.pointSize,
+                    labelSize: this.settingsForm.labelSize,
+                    selectedOutcomeOptionsIDs: Array.isArray(this.settingsForm.selectedOutcomeOptionsIDs)
+                        ? this.settingsForm.selectedOutcomeOptionsIDs.slice()
+                        : [],
+                },
+                60
+            );
+            writeSessionState(scope, {
+                evalViewMode: this.evalViewMode || "side-by-side",
+                activeTabTraining: this._savedActiveTabTraining || "",
+                activeTabTesting: this._savedActiveTabTesting || "",
+                trainingTabsInner: this._savedTrainingTabsInner || "single",
+                testingTabsInner: this._savedTestingTabsInner || "single",
+                settingsForm: cleanForm,
+            });
+        },
+        resolveValidInnerTab(section, modelKey, desiredInner) {
+            var candidate = VALID_INNER_TABS.indexOf(desiredInner) !== -1 ? desiredInner : "single";
+            if (!modelKey) {
+                return "single";
+            }
+            if (candidate === "multi" && this.isOneVsOneDisabled(section, modelKey)) {
+                candidate = "single";
+            } else if (candidate === "comparison" && !this.getPlotUrl(section, "comparison", "comparison")) {
+                candidate = "single";
+            }
+            if (candidate === "single" && !this.getPlotUrl(section, "auc_roc", modelKey)) {
+                if (this.getPlotUrl(section, "comparison", "comparison")) {
+                    candidate = "comparison";
+                } else if (!this.isOneVsOneDisabled(section, modelKey)) {
+                    candidate = "multi";
+                }
+            }
+            return candidate;
+        },
         getPlotUrl(section, kind, modelKey) {
             var secObj = this.plotUrls && this.plotUrls[section];
             var kindObj = secObj && secObj[kind];
@@ -926,6 +1175,12 @@ export default {
                     this._cancelSource = null;
                     var respData = response && response.data ? response.data.message : null;
 
+                    // Snapshot preferred model & inner sub-tabs BEFORE clearing plot assets
+                    var desiredTr = this.activeTabTraining || this._savedActiveTabTraining || "";
+                    var desiredTe = this.activeTabTesting || this._savedActiveTabTesting || "";
+                    var desiredTrInner = this.trainingTabsInner || this._savedTrainingTabsInner || "single";
+                    var desiredTeInner = this.testingTabsInner || this._savedTestingTabsInner || "single";
+
                     // Clear stale model keys & revoke old Blob URLs before populating new response
                     this.clearPlotAssets();
 
@@ -945,21 +1200,27 @@ export default {
                             typeof respData.saveObjectHash === "string" && respData.saveObjectHash.length > 0 ? respData.saveObjectHash : "";
 
                         this.activeTabTraining =
-                            trParsed.modelKeys.indexOf(this.activeTabTraining) !== -1
-                                ? this.activeTabTraining
+                            desiredTr && trParsed.modelKeys.indexOf(desiredTr) !== -1
+                                ? desiredTr
                                 : trParsed.modelKeys[0] || "";
                         this.activeTabTesting =
-                            teParsed.modelKeys.indexOf(this.activeTabTesting) !== -1
-                                ? this.activeTabTesting
+                            desiredTe && teParsed.modelKeys.indexOf(desiredTe) !== -1
+                                ? desiredTe
                                 : teParsed.modelKeys[0] || "";
 
-                        // Ensure active inner sub-tab isn't stuck on a disabled pane
-                        if (this.activeTabTraining && this.trainingTabsInner === "multi" && this.isOneVsOneDisabled("training", this.activeTabTraining)) {
-                            this.trainingTabsInner = "single";
+                        // Restore active inner sub-tab when valid and never leave it stuck on a disabled pane
+                        this.trainingTabsInner = this.resolveValidInnerTab("training", this.activeTabTraining, desiredTrInner);
+                        this.testingTabsInner = this.resolveValidInnerTab("testing", this.activeTabTesting, desiredTeInner);
+                        if (this.activeTabTraining) {
+                            this._savedActiveTabTraining = this.activeTabTraining;
                         }
-                        if (this.activeTabTesting && this.testingTabsInner === "multi" && this.isOneVsOneDisabled("testing", this.activeTabTesting)) {
-                            this.testingTabsInner = "single";
+                        if (this.activeTabTesting) {
+                            this._savedActiveTabTesting = this.activeTabTesting;
                         }
+                        this._savedTrainingTabsInner = this.trainingTabsInner;
+                        this._savedTestingTabsInner = this.testingTabsInner;
+                        this.persistRocState();
+
                         if (trParsed.modelKeys.length === 0 && teParsed.modelKeys.length === 0) {
                             this.plotErrorMessage = "No ROC plots could be generated for the selected models.";
                         }
@@ -1004,25 +1265,97 @@ export default {
     watch: {
         isActive(active) {
             this._isViewActive = Boolean(active);
+            if (active) {
+                this.syncViewRouteQuery();
+            }
             if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
                 this._isDirty = false;
                 this.handleFetchSummaryPlots();
             }
         },
+        evalViewMode() {
+            if (!this._isHydratingRoc) {
+                this.persistRocState();
+                this.syncViewRouteQuery();
+            }
+        },
+        activeTabTraining(val) {
+            if (this._isHydratingRoc) {
+                return;
+            }
+            if (typeof val === "string" && val && this.trainingModelKeys.indexOf(val) !== -1) {
+                this._savedActiveTabTraining = val;
+                this.persistRocState();
+            }
+        },
+        activeTabTesting(val) {
+            if (this._isHydratingRoc) {
+                return;
+            }
+            if (typeof val === "string" && val && this.testingModelKeys.indexOf(val) !== -1) {
+                this._savedActiveTabTesting = val;
+                this.persistRocState();
+            }
+        },
+        trainingTabsInner(val) {
+            if (this._isHydratingRoc) {
+                return;
+            }
+            if (typeof val === "string" && VALID_INNER_TABS.indexOf(val) !== -1) {
+                this._savedTrainingTabsInner = val;
+                this.persistRocState();
+            }
+        },
+        testingTabsInner(val) {
+            if (this._isHydratingRoc) {
+                return;
+            }
+            if (typeof val === "string" && VALID_INNER_TABS.indexOf(val) !== -1) {
+                this._savedTestingTabsInner = val;
+                this.persistRocState();
+            }
+        },
+        settingsForm: {
+            deep: true,
+            handler() {
+                if (!this._isHydratingRoc && this._debouncedPersist) {
+                    this._debouncedPersist();
+                }
+            },
+        },
         /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
-        selectedModelsIDs() {
+        selectedModelsIDs(newVal) {
+            var nextSig = arraySig(newVal);
+            if (nextSig === this._lastModelsSig) {
+                return;
+            }
+            this._lastModelsSig = nextSig;
             this.scheduleDirtyOrRefresh();
         },
-        selectedFeatureSetId() {
+        selectedFeatureSetId(newVal) {
+            var nextSplit = Number(newVal) || 0;
+            if (nextSplit === this._lastSplitId) {
+                return;
+            }
+            this._lastSplitId = nextSplit;
+            this.hydrateRocState(false);
+            this.syncViewRouteQuery();
             this.scheduleDirtyOrRefresh();
         },
         selectedOutcomeOptionsIDs(newVal) {
+            var nextSig = arraySig(newVal);
+            if (nextSig === this._lastOutcomeSig) {
+                return;
+            }
+            this._lastOutcomeSig = nextSig;
             this.settingsForm.selectedOutcomeOptionsIDs = Array.isArray(newVal) && newVal.length > 0 ? newVal.slice() : [0];
+            this.persistRocState();
             this.scheduleDirtyOrRefresh();
         },
         /** Once tab is enabled lets load the data */
         isTabDisabled(newVal) {
             if (newVal === false) {
+                this.syncViewRouteQuery();
                 this.scheduleDirtyOrRefresh();
             }
         },

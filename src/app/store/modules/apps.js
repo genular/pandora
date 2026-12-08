@@ -164,6 +164,7 @@ const apps = {
             exploration: {
                 queueIDs: estore.get("apps-pandora-exploration-queueIDs") || [],
                 selectedQueueID: estore.get("apps-pandora-exploration-selected-queueID") || "",
+                lastLoadedQueueID: estore.get("apps-pandora-exploration-lastLoadedQueueID") || "",
                 selectedFeatureSetId: estore.get("apps-pandora-exploration-selectedFeatureSetId") || 0,
                 selectedModelsIDs: estore.get("apps-pandora-exploration-selectedModelsIDs") || [],
 
@@ -182,6 +183,7 @@ const apps = {
                 datasetsTabMapOptions: estore.get("apps-pandora-exploration-datasetsTabMapOptions") || [],
             },
             editing: {
+                lastFileId: typeof estore.get("apps-pandora-editing-lastFileId") !== "undefined" ? estore.get("apps-pandora-editing-lastFileId") : null,
                 activeTabName: estore.get("apps-pandora-editing-activeTabName") || "overviewTab",
 
                 selectedColumns: estore.get("apps-pandora-editing-selectedColumns") || [],
@@ -229,6 +231,10 @@ const apps = {
             state.pandora.exploration.selectedQueueID = selectedQueueID;
             estore.set("apps-pandora-exploration-selected-queueID", selectedQueueID);
         },
+        SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID: (state, lastLoadedQueueID) => {
+            state.pandora.exploration.lastLoadedQueueID = lastLoadedQueueID;
+            estore.set("apps-pandora-exploration-lastLoadedQueueID", lastLoadedQueueID);
+        },
         SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID: (state, selectedFeatureSetId) => {
             state.pandora.exploration.selectedFeatureSetId = selectedFeatureSetId;
             estore.set("apps-pandora-exploration-selectedFeatureSetId", selectedFeatureSetId);
@@ -259,6 +265,10 @@ const apps = {
         },
 
         // editing
+        SET_PANDORA_EDITING_LAST_FILE_ID: (state, lastFileId) => {
+            state.pandora.editing.lastFileId = lastFileId;
+            estore.set("apps-pandora-editing-lastFileId", lastFileId);
+        },
         SET_PANDORA_EDITING_ACTIVE_TAB_NAME: (state, activeTabName) => {
             state.pandora.editing.activeTabName = activeTabName;
             estore.set("apps-pandora-editing-activeTabName", activeTabName);
@@ -362,6 +372,7 @@ const apps = {
         resetPandoraSelectedQueue({ commit, state }) {
             commit("SET_PANDORA_EXPLORATION_QUEUE_IDS", []);
             commit("SET_PANDORA_EXPLORATION_SELECTED_QUEUE_ID", "");
+            commit("SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID", "");
             commit("SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID", 0);
             commit("SET_PANDORA_EXPLORATION_SELECTED_MODEL_ID", []);
             commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS", [{
@@ -404,9 +415,11 @@ const apps = {
                         if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
                             var allPkgs = response.data.message;
                             var savedIds = state.pandora.selectedPackageIds;
-                            var hasSaved = Array.isArray(savedIds) && savedIds.length > 0;
+                            // Distinguish [] (explicitly cleared by user) from null (first visit -> use preselected defaults)
+                            var hasSaved = Array.isArray(savedIds);
+                            var hasNonEmptySaved = hasSaved && savedIds.length > 0;
                             var savedMap = Object.create(null);
-                            if (hasSaved) {
+                            if (hasNonEmptySaved) {
                                 for (var i = 0; i < savedIds.length; i++) {
                                     savedMap[String(savedIds[i])] = true;
                                 }
@@ -416,15 +429,15 @@ const apps = {
                             for (var j = 0; j < allPkgs.length; j++) {
                                 var pkg = allPkgs[j];
                                 var pkgKey = getPackageKey(pkg);
-                                var isSel = hasSaved ? Boolean(pkgKey !== null && savedMap[pkgKey]) : pkg.preselected === 1;
+                                var isSel = hasSaved ? Boolean(hasNonEmptySaved && pkgKey !== null && savedMap[pkgKey]) : pkg.preselected === 1;
                                 if (isSel) {
                                     selected.push(pkg);
                                 } else {
                                     available.push(pkg);
                                 }
                             }
-                            if (hasSaved && selected.length === 0) {
-                                // Fallback to preselected defaults if persisted IDs no longer exist
+                            if (hasNonEmptySaved && selected.length === 0) {
+                                // Fallback to preselected defaults only if non-empty persisted IDs no longer exist
                                 available = allPkgs.filter(function (obj) { return obj.preselected === 0; });
                                 selected = allPkgs.filter(function (obj) { return obj.preselected === 1; });
                             }
@@ -555,6 +568,9 @@ const apps = {
         setSimonExplorationSelectedQueueID({ commit }, selectedQueueID) {
             commit("SET_PANDORA_EXPLORATION_SELECTED_QUEUE_ID", selectedQueueID);
         },
+        setPandoraExplorationLastLoadedQueueID({ commit }, lastLoadedQueueID) {
+            commit("SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID", lastLoadedQueueID);
+        },
         setSimonExplorationSelectedFeatureSetId({ commit }, selectedFeatureSetId) {
             commit("SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID", selectedFeatureSetId);
         },
@@ -579,6 +595,9 @@ const apps = {
             commit("SET_PANDORA_EXPLORATION_ACTIVE_DATASETS_TAB_MAP_OPTIONS", datasetsTabMapOptions);
         },
         // editing
+        setPandoraEditingLastFileId({ commit }, lastFileId) {
+            commit("SET_PANDORA_EDITING_LAST_FILE_ID", lastFileId);
+        },
         setSimonEditingActiveTabName({ commit }, activeTabName) {
             commit("SET_PANDORA_EDITING_ACTIVE_TAB_NAME", activeTabName);
         },

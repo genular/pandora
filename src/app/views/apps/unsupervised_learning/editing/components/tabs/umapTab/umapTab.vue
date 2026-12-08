@@ -345,6 +345,7 @@ import { fetchUmapPlot } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -354,7 +355,55 @@ import responsiveMixin from "@/utils/responsiveMixin";
 
 const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
+const PARENT_TAB_KEY = "umapTab";
+const TAB_STATE_KEY = "umap";
+const DEFAULT_SUB_TAB = "umap_plot";
+const ALLOWED_SUB_TABS = ["umap_plot"];
 const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
+
+function isValidSubTab(name) {
+    return typeof name === "string" && ALLOWED_SUB_TABS.indexOf(name) !== -1;
+}
+
+function extractColumnKeys(list, maxLen) {
+    if (!Array.isArray(list)) {
+        return [];
+    }
+    var limit = typeof maxLen === "number" && maxLen > 0 ? maxLen : 80;
+    var out = [];
+    for (var i = 0; i < list.length && out.length < limit; i++) {
+        var item = list[i];
+        var key = item && typeof item === "object" ? item.remapped : item;
+        if (typeof key === "string" && key) {
+            out.push(key);
+        }
+    }
+    return out;
+}
+
+function resolveColumnsByKeys(keys, availableColumns) {
+    if (!Array.isArray(keys) || keys.length === 0 || !Array.isArray(availableColumns) || availableColumns.length === 0) {
+        return [];
+    }
+    var byKey = Object.create(null);
+    for (var i = 0; i < availableColumns.length; i++) {
+        var col = availableColumns[i];
+        if (col && col.remapped) {
+            byKey[col.remapped] = col;
+        }
+    }
+    var out = [];
+    var seen = Object.create(null);
+    for (var j = 0; j < keys.length; j++) {
+        var k = keys[j];
+        if (typeof k === "string" && byKey[k] && !seen[k]) {
+            seen[k] = true;
+            out.push(byKey[k]);
+        }
+    }
+    return out;
+}
 const PREPROCESS_RULES = [
     { value: "center", incompatible: [] },
     { value: "scale", incompatible: [] },
@@ -514,28 +563,51 @@ export default {
         this._reqSeq = 0;
         this._isActive = true;
         this._fileDirty = false;
+        this._skipNextActivate = false;
+        this._saveTimer = null;
+        this._pendingSaveFileId = null;
+        this._suppressSave = false;
         this._lastFileId = this.selectedFileId;
+        if (this.selectedFileId !== null) {
+            this.restoreTabState(this.selectedFileId);
+        }
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
         this._isActive = true;
+        this._skipNextActivate = true;
         this.isTabEnabled();
+        if (this.selectedFileId !== null) {
+            this.syncSubTabToUrl();
+        }
     },
     activated() {
         console.log("activated: " + this.$options.name);
         this._isActive = true;
-        if (this._fileDirty || this._lastFileId !== this.selectedFileId) {
-            this._fileDirty = false;
-            this._lastFileId = this.selectedFileId;
-            this.cancelActiveRequest(true);
-            this.resetVariables();
+        if (this._skipNextActivate) {
+            this._skipNextActivate = false;
+            return;
         }
-        this.isTabEnabled();
+        var currentId = this.selectedFileId;
+        if (this._fileDirty || (currentId !== null && (this._lastFileId === null || String(currentId) !== String(this._lastFileId)))) {
+            this._fileDirty = false;
+            this.handleFileIdTransition(currentId);
+        } else {
+            this.isTabEnabled();
+            this.applyUrlSubTabIfPresent();
+            this.syncSubTabToUrl();
+        }
     },
     deactivated() {
+        if (this._saveTimer && this._pendingSaveFileId !== null && String(this._pendingSaveFileId) === String(this._lastFileId)) {
+            this.persistTabStateNow(this._pendingSaveFileId);
+        }
+        this.clearSaveTimer();
         this._isActive = false;
+        this._skipNextActivate = false;
     },
     beforeDestroy() {
+        this.clearSaveTimer();
         this.cancelActiveRequest(true);
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
@@ -543,6 +615,195 @@ export default {
         this._svgStore = Object.create(null);
     },
     methods: {
+        getSessionScope(fileId) {
+            if (fileId === null || typeof fileId === "undefined" || fileId === "") {
+                return null;
+            }
+            return "disc:f" + fileId + ":" + TAB_STATE_KEY;
+        },
+        isOnEditingRoute() {
+            return Boolean(this.$route && this.$route.path === EDITING_ROUTE_PATH);
+        },
+        isParentTabActive() {
+            return Boolean(this.$store && this.$store.getters && this.$store.getters.pandoraEditingActiveTabName === PARENT_TAB_KEY);
+        },
+        clearSaveTimer() {
+            if (this._saveTimer) {
+                clearTimeout(this._saveTimer);
+                this._saveTimer = null;
+            }
+            this._pendingSaveFileId = null;
+        },
+        buildSessionSnapshot() {
+            return {
+                activeTab: isValidSubTab(this.activeTab) ? this.activeTab : DEFAULT_SUB_TAB,
+                activeUmapGroupTab:
+                    typeof this.activeUmapGroupTab === "string" && /^tab_umap_grouped_\d+$/.test(this.activeUmapGroupTab)
+                        ? this.activeUmapGroupTab
+                        : "tab_umap_grouped_0",
+                settings: sanitizeScalarObject(this.settingsForm, 80),
+                selectedColumnKeys: extractColumnKeys(this.settingsForm.selectedColumns, 80),
+                excludedColumnKeys: extractColumnKeys(this.settingsForm.excludedColumns, 80),
+                groupingVariableKeys: extractColumnKeys(this.settingsForm.groupingVariables, 80),
+            };
+        },
+        persistTabStateNow(fileId) {
+            this.clearSaveTimer();
+            var scope = this.getSessionScope(fileId);
+            if (!scope) {
+                return;
+            }
+            writeSessionState(scope, this.buildSessionSnapshot());
+        },
+        scheduleSaveTabState() {
+            if (this._suppressSave) {
+                return;
+            }
+            var targetId = this._lastFileId !== null ? this._lastFileId : this.selectedFileId;
+            if (targetId === null || typeof targetId === "undefined") {
+                return;
+            }
+            this.clearSaveTimer();
+            this._pendingSaveFileId = targetId;
+            var self = this;
+            this._saveTimer = setTimeout(function () {
+                self._saveTimer = null;
+                var fid = self._pendingSaveFileId;
+                self._pendingSaveFileId = null;
+                if (fid !== null && !self._suppressSave) {
+                    var scope = self.getSessionScope(fid);
+                    if (scope) {
+                        writeSessionState(scope, self.buildSessionSnapshot());
+                    }
+                }
+            }, 250);
+        },
+        syncSubTabToUrl() {
+            if (!this._isActive || !this.isOnEditingRoute() || !this.isParentTabActive()) {
+                return;
+            }
+            if (this.selectedFileId === null || String(this.selectedFileId) !== String(this.primaryFileId)) {
+                return;
+            }
+            var routeFile = this.$route && this.$route.query ? this.$route.query.file : null;
+            if (routeFile !== null && typeof routeFile !== "undefined" && String(routeFile) !== "" && String(routeFile) !== String(this.selectedFileId)) {
+                return;
+            }
+            var safeSub = isValidSubTab(this.activeTab) ? this.activeTab : DEFAULT_SUB_TAB;
+            replaceRouteQuery(this.$router, this.$route, { sub: safeSub }, { sub: DEFAULT_SUB_TAB });
+        },
+        applyUrlSubTabIfPresent() {
+            if (!this.isOnEditingRoute() || !this.isParentTabActive()) {
+                return false;
+            }
+            var rawSub = this.$route && this.$route.query ? this.$route.query.sub : null;
+            if (isValidSubTab(rawSub)) {
+                if (this.activeTab !== rawSub) {
+                    this._suppressSave = true;
+                    this.activeTab = rawSub;
+                    this.$nextTick(() => {
+                        this._suppressSave = false;
+                    });
+                }
+                return true;
+            }
+            return false;
+        },
+        restoreTabState(fileId) {
+            var scope = this.getSessionScope(fileId);
+            var saved = scope ? readSessionState(scope, null) : null;
+            var defaults = createDefaultSettings();
+            var nextSettings = createDefaultSettings();
+
+            if (saved && typeof saved === "object" && saved.settings && typeof saved.settings === "object") {
+                var keys = Object.keys(defaults);
+                for (var i = 0; i < keys.length; i++) {
+                    var k = keys[i];
+                    if (k === "selectedColumns" || k === "excludedColumns" || k === "groupingVariables" || k === "preProcessDataset") {
+                        continue;
+                    }
+                    var sv = saved.settings[k];
+                    if (typeof sv !== "undefined" && sv !== null && typeof sv === typeof defaults[k]) {
+                        if (typeof sv === "number" && !isFinite(sv)) {
+                            continue;
+                        }
+                        nextSettings[k] = sv;
+                    }
+                }
+            }
+            if (saved && typeof saved === "object") {
+                if (Array.isArray(saved.selectedColumnKeys)) {
+                    nextSettings.selectedColumns = resolveColumnsByKeys(saved.selectedColumnKeys, this.availableColumns);
+                }
+                if (Array.isArray(saved.excludedColumnKeys)) {
+                    nextSettings.excludedColumns = resolveColumnsByKeys(saved.excludedColumnKeys, this.availableColumns);
+                }
+                if (Array.isArray(saved.groupingVariableKeys)) {
+                    nextSettings.groupingVariables = resolveColumnsByKeys(saved.groupingVariableKeys, this.availableColumns);
+                }
+            }
+
+            if (nextSettings.groupingVariables.length === 0 && nextSettings.selectedPartitionSplit !== 100) {
+                nextSettings.selectedPartitionSplit = 100;
+            }
+
+            var urlSub = this.isOnEditingRoute() && this.$route && this.$route.query ? this.$route.query.sub : null;
+            var nextSub = DEFAULT_SUB_TAB;
+            if (isValidSubTab(urlSub)) {
+                nextSub = urlSub;
+            } else if (saved && typeof saved === "object" && isValidSubTab(saved.activeTab)) {
+                nextSub = saved.activeTab;
+            }
+
+            var nextGroupTab =
+                saved && typeof saved === "object" && typeof saved.activeUmapGroupTab === "string" && /^tab_umap_grouped_\d+$/.test(saved.activeUmapGroupTab)
+                    ? saved.activeUmapGroupTab
+                    : "tab_umap_grouped_0";
+
+            this._suppressSave = true;
+            this.settingsForm = nextSettings;
+            this.activeTab = nextSub;
+            this.activeUmapGroupTab = nextGroupTab;
+            this.$nextTick(() => {
+                this._suppressSave = false;
+            });
+        },
+        handleFileIdTransition(newId) {
+            if (newId === null || typeof newId === "undefined") {
+                this.isTabEnabled();
+                return;
+            }
+            if (this._lastFileId === null) {
+                this._lastFileId = newId;
+                this.restoreTabState(newId);
+                this.isTabEnabled();
+                this.syncSubTabToUrl();
+                return;
+            }
+            if (String(newId) !== String(this._lastFileId)) {
+                this.clearSaveTimer();
+                this._lastFileId = newId;
+                this.cancelActiveRequest(true);
+                this._suppressSave = true;
+                this.resetVariables();
+                var nextScope = this.getSessionScope(newId);
+                if (nextScope) {
+                    removeSessionState(nextScope);
+                }
+                var appliedUrlSub = this.applyUrlSubTabIfPresent();
+                this.$nextTick(() => {
+                    this._suppressSave = false;
+                    if (appliedUrlSub) {
+                        this.persistTabStateNow(newId);
+                    }
+                });
+                this.isTabEnabled();
+                this.syncSubTabToUrl();
+                return;
+            }
+            this.isTabEnabled();
+            this.syncSubTabToUrl();
+        },
         getBaseFilename() {
             var base =
                 Array.isArray(this.selectedFiles) && this.selectedFiles[0] && this.selectedFiles[0].basename
@@ -911,34 +1172,73 @@ export default {
                 });
         },
         resetSettings() {
+            this.clearSaveTimer();
+            this._suppressSave = true;
             this.settingsForm = createDefaultSettings();
+            var scope = this.getSessionScope(this._lastFileId !== null ? this._lastFileId : this.selectedFileId);
+            if (scope) {
+                removeSessionState(scope);
+            }
+            this.$nextTick(() => {
+                this._suppressSave = false;
+            });
         },
         resetVariables() {
-            this.activeTab = "umap_plot";
+            this.activeTab = DEFAULT_SUB_TAB;
             this.plotError = "";
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
         },
     },
     watch: {
+        activeTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+            this.syncSubTabToUrl();
+        },
+        activeUmapGroupTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+        },
+        settingsForm: {
+            handler() {
+                this.scheduleSaveTabState();
+            },
+            deep: true,
+        },
+        "$route.query.sub"(next, prev) {
+            if (!this._isActive || !this.isOnEditingRoute() || !this.isParentTabActive() || next === prev) {
+                return;
+            }
+            if (isValidSubTab(next)) {
+                if (this.activeTab !== next) {
+                    this.activeTab = next;
+                }
+            } else if ((typeof next === "undefined" || next === null || next === "") && isValidSubTab(prev)) {
+                if (this.activeTab !== DEFAULT_SUB_TAB) {
+                    this.activeTab = DEFAULT_SUB_TAB;
+                }
+            }
+        },
         hasGroupingSelected(hasGrp) {
             if (!hasGrp && this.settingsForm.selectedPartitionSplit !== 100) {
                 this.settingsForm.selectedPartitionSplit = 100;
             }
         },
         selectedFileId(newId) {
-            if (newId === this._lastFileId) {
+            if (newId === this._lastFileId || (newId !== null && this._lastFileId !== null && String(newId) === String(this._lastFileId))) {
                 return;
             }
             if (!this._isActive) {
-                this._fileDirty = true;
+                if (newId !== null) {
+                    this._fileDirty = true;
+                }
                 return;
             }
-            this._lastFileId = newId;
             this._fileDirty = false;
-            this.cancelActiveRequest(true);
-            this.resetVariables();
-            this.isTabEnabled();
+            this.handleFileIdTransition(newId);
         },
         primaryFileId() {
             if (this._isActive) {

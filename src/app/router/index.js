@@ -23,6 +23,28 @@ Router.prototype.push = function push(location, onResolve, onReject) {
     return result;
 };
 
+const originalReplace = Router.prototype.replace;
+Router.prototype.replace = function replace(location, onResolve, onReject) {
+    if (onResolve || onReject) {
+        return originalReplace.call(this, location, onResolve, onReject);
+    }
+    const result = originalReplace.call(this, location);
+    if (result && typeof result.catch === "function") {
+        return result.catch(function (err) {
+            if (
+                err &&
+                (err.name === "NavigationDuplicated" ||
+                    (err.message && err.message.indexOf("Redirected when going from") !== -1) ||
+                    (err.message && err.message.indexOf("redundant navigation") !== -1))
+            ) {
+                return err;
+            }
+            return Promise.reject(err);
+        });
+    }
+    return result;
+};
+
 /* Layout */
 import Layout from "../views/layout/Layout";
 

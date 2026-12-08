@@ -7,6 +7,7 @@ import {
 } from "@/api/backend";
 
 import estore from "@/utils/storage/settings";
+import { clearAllSessionViewStates } from "@/utils/viewState";
 
 const user = {
     state: {
@@ -132,18 +133,27 @@ const user = {
                     });
             });
         },
-        userLogout({ commit, state }) {
-            return new Promise((resolve, reject) => {
+        userLogout({ commit, state, dispatch }) {
+            var resetClientSession = function () {
+                commit("SET_AUTH_TOKEN", "");
+                commit("SET_ROLE", 0);
+                commit("SET_USERID", 0);
+                commit("SET_USERNAME", "");
+                commit("DEL_ALL_VIEWS");
+                clearAllSessionViewStates();
+                estore.clearAll();
+            };
+            return new Promise((resolve) => {
                 ApiBackendUserLogout(state.auth_token)
-                    .then(response => {
+                    .then(() => {
                         // Clear all keys in store
-                        estore.clearAll();
+                        resetClientSession();
                         resolve(true);
                     })
                     .catch(error => {
                         console.log(error);
 
-                        estore.clearAll();
+                        resetClientSession();
                         resolve(true);
                     });
             });

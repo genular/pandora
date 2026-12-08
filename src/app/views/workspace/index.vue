@@ -193,8 +193,12 @@ import { readFilesInUserDirectory as ApiReadFilesInUserDirectory, deleteFile as 
 import { md5String } from "@/utils";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { readSessionState, writeSessionState, replaceRouteQuery, sanitizeWorkspaceDir } from "@/utils/viewState";
 
 const DELETE_BATCH_SIZE = 50;
+const ALLOWED_SORT_BY = ["display_filename", "created", "size", "item_type"];
+const WS_SESSION_SCOPE = "ws";
+const WS_QUERY_DEFAULTS = { dir: "uploads", sortBy: "created", order: "asc" };
 
 function escapeHtmlText(str) {
     return String(str === null || typeof str === "undefined" ? "" : str)
@@ -250,8 +254,12 @@ export default {
             },
         };
     },
+    created() {
+        this.hydrateWorkspaceState();
+    },
     mounted() {
         this.contextmenu.element = document.querySelector(".dropzone-context-menu");
+        this.syncWorkspaceState();
         this.fetchReadFilesInDirectory();
     },
     computed: {
@@ -297,17 +305,85 @@ export default {
         },
     },
     methods: {
+        hydrateWorkspaceState() {
+            var rawSaved = readSessionState(WS_SESSION_SCOPE, {});
+            var saved = rawSaved && typeof rawSaved === "object" && !Array.isArray(rawSaved) ? rawSaved : {};
+            var isWs = Boolean(this.$route && this.$route.path === "/workspace/index");
+            var q = isWs && this.$route.query && typeof this.$route.query === "object" ? this.$route.query : {};
+
+            var targetDir = "uploads";
+            if (typeof q.dir === "string" && q.dir.trim() !== "") {
+                targetDir = sanitizeWorkspaceDir(q.dir, "uploads");
+            } else if (typeof this.workspace_current_directory === "string" && this.workspace_current_directory.trim() !== "") {
+                targetDir = sanitizeWorkspaceDir(this.workspace_current_directory, "uploads");
+            }
+            if (targetDir !== this.workspace_current_directory) {
+                this.workspace_current_directory = targetDir;
+            }
+
+            var resolvedSortBy = "created";
+            if (typeof q.sortBy === "string" && ALLOWED_SORT_BY.indexOf(q.sortBy) !== -1) {
+                resolvedSortBy = q.sortBy;
+            } else if (typeof saved.sortBy === "string" && ALLOWED_SORT_BY.indexOf(saved.sortBy) !== -1) {
+                resolvedSortBy = saved.sortBy;
+            }
+            this.fetchSettings.args.sort_by = resolvedSortBy;
+
+            var resolvedSort = true;
+            if (q.order === "desc") {
+                resolvedSort = false;
+            } else if (q.order === "asc") {
+                resolvedSort = true;
+            } else if (saved.order === "desc") {
+                resolvedSort = false;
+            } else if (saved.order === "asc") {
+                resolvedSort = true;
+            }
+            this.fetchSettings.args.sort = resolvedSort;
+        },
+        syncWorkspaceState() {
+            var dir = sanitizeWorkspaceDir(this.workspace_current_directory, "uploads");
+            var sortBy = ALLOWED_SORT_BY.indexOf(this.fetchSettings.args.sort_by) !== -1
+                ? this.fetchSettings.args.sort_by
+                : "created";
+            var order = this.fetchSettings.args.sort === false ? "desc" : "asc";
+            writeSessionState(WS_SESSION_SCOPE, {
+                dir: dir,
+                sortBy: sortBy,
+                order: order,
+            });
+            if (this.$route && this.$route.path === "/workspace/index") {
+                replaceRouteQuery(
+                    this.$router,
+                    this.$route,
+                    {
+                        dir: dir,
+                        sortBy: sortBy,
+                        order: order,
+                    },
+                    WS_QUERY_DEFAULTS
+                );
+            }
+        },
         navigateToModule(path) {
             if (path && this.$router && (!this.$route || this.$route.path !== path)) {
-                this.$router.push(path);
+                if (Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0] && this.selectedFiles[0].id) {
+                    this.$router.push({
+                        path: path,
+                        query: { file: String(this.selectedFiles[0].id) },
+                    });
+                } else {
+                    this.$router.push(path);
+                }
             }
         },
         changeDirectory(newDirectory) {
             console.log("Current directory: " + this.workspace_current_directory);
             console.log("New directory: " + newDirectory);
+            var safeDir = sanitizeWorkspaceDir(newDirectory, "uploads");
 
-            if (newDirectory !== this.workspace_current_directory) {
-                this.workspace_current_directory = newDirectory;
+            if (safeDir !== this.workspace_current_directory) {
+                this.workspace_current_directory = safeDir;
                 this.refreshFilesInDirectory();
             }
         },
@@ -837,6 +913,7 @@ export default {
                 });
         },
         refreshFilesInDirectory() {
+            this.syncWorkspaceState();
             this.refreshLoading = true;
             this.directoryFilesHash = "";
             if (this.$refs.workspaceDropzone) {

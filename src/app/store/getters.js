@@ -73,6 +73,7 @@ const getters = {
     // exploration
     pandoraExplorationQueueIDs: (state) => state.apps.pandora.exploration.queueIDs,
     pandoraExplorationSelectedQueueID: (state) => state.apps.pandora.exploration.selectedQueueID,
+    pandoraExplorationLastLoadedQueueID: (state) => state.apps.pandora.exploration.lastLoadedQueueID,
     pandoraExplorationSelectedFeatureSetId: (state) => state.apps.pandora.exploration.selectedFeatureSetId,
     pandoraExplorationSelectedModelId: (state) => state.apps.pandora.exploration.selectedModelsIDs,
     pandoraExplorationDisplayVariableImportance: (state) => state.apps.pandora.exploration.displayVariableImportance,
@@ -83,6 +84,7 @@ const getters = {
     pandoraExplorationActiveTabName: (state) => state.apps.pandora.exploration.activeTabName,
     datasetsTabMapOptions: (state) => state.apps.pandora.exploration.datasetsTabMapOptions,
     // editing
+    pandoraEditingLastFileId: (state) => state.apps.pandora.editing.lastFileId,
     pandoraEditingActiveTabName: (state) => state.apps.pandora.editing.activeTabName,
     pandoraEditingSelectedColumns: (state) => state.apps.pandora.editing.selectedColumns,
     pandoraEditingSelectedPreProcess: (state) => state.apps.pandora.editing.selectedPreProcess,

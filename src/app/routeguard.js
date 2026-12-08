@@ -1,6 +1,7 @@
 import router from "./router";
 import { store } from "@/store";
 import estore from "@/utils/storage/settings";
+import { isAuthRouteAllowed, getSafeRedirect, buildLoginLocation } from "@/utils/viewState";
 
 import { Message } from "element-ui";
 import NProgress from "nprogress"; // progress bar
@@ -17,12 +18,77 @@ function hasInAppPermission(role, permissionRoles) {
     }
     return permissionRoles.indexOf(role) >= 0;
 }
-// Check if URL is publicly accessible
-function hasOutAppPermission(whiteListURLs, currentURL) {
-    return whiteListURLs.some((url) => currentURL.startsWith(url));
+
+function isAuthenticatePath(path) {
+    return path === "/authenticate" || path === "/authenticate/";
 }
 
-const whiteList = ["/authenticate/?action=login", "/authenticate/?action=register", "/authenticate/?action=reset", "/404", "/401"];
+function buildReplaceLocation(rawRedirect, fallbackPath) {
+    var target = getSafeRedirect(rawRedirect) || fallbackPath || "/dashboard";
+    try {
+        var resolved = router.resolve(target);
+        if (resolved && resolved.location && resolved.location.path) {
+            var resolvedLoc = {
+                path: resolved.location.path,
+                query: resolved.location.query || {},
+                replace: true,
+            };
+            if (resolved.location.hash) {
+                resolvedLoc.hash = resolved.location.hash;
+            }
+            return resolvedLoc;
+        }
+    } catch (e) {
+        // Fall back to manual path/query split below
+    }
+    var hash = "";
+    var hashIdx = target.indexOf("#");
+    if (hashIdx !== -1) {
+        hash = target.slice(hashIdx);
+        target = target.slice(0, hashIdx);
+    }
+    var query = {};
+    var qIdx = target.indexOf("?");
+    var path = target;
+    if (qIdx !== -1) {
+        path = target.slice(0, qIdx) || "/dashboard";
+        var search = target.slice(qIdx + 1);
+        if (search) {
+            var pairs = search.split("&");
+            for (var i = 0; i < pairs.length; i++) {
+                var pair = pairs[i];
+                if (!pair) {
+                    continue;
+                }
+                var eqIdx = pair.indexOf("=");
+                var rawKey = eqIdx !== -1 ? pair.slice(0, eqIdx) : pair;
+                var rawVal = eqIdx !== -1 ? pair.slice(eqIdx + 1) : "";
+                try {
+                    var key = decodeURIComponent(rawKey);
+                    var val = decodeURIComponent(rawVal);
+                    if (key) {
+                        if (Object.prototype.hasOwnProperty.call(query, key)) {
+                            if (Array.isArray(query[key])) {
+                                query[key].push(val);
+                            } else {
+                                query[key] = [query[key], val];
+                            }
+                        } else {
+                            query[key] = val;
+                        }
+                    }
+                } catch (err) {
+                    // Skip malformed query parameter
+                }
+            }
+        }
+    }
+    var loc = { path: path, query: query, replace: true };
+    if (hash) {
+        loc.hash = hash;
+    }
+    return loc;
+}
 
 router.beforeEach((to, from, next) => {
     NProgress.start();
@@ -36,10 +102,12 @@ router.beforeEach((to, from, next) => {
     const isConfigured = estore.get("main-is_configured");
     const userAuthToken = estore.get("user-auth_token");
     const hasAuthToken = typeof userAuthToken !== "undefined" && userAuthToken !== null && userAuthToken !== "";
+    const onAuthPath = isAuthenticatePath(to.path);
+    const pendingRedirect = to.query && typeof to.query.redirect === "string" ? to.query.redirect : "";
 
     // 1st check if Settings are configured if not always redirect to login page where they will be configured
     if (typeof isConfigured === "undefined" || isConfigured === false) {
-        if (to.path.startsWith("/authenticate")) {
+        if (isAuthRouteAllowed(to)) {
             console.log("Allow authentication");
             next();
             return;
@@ -56,10 +124,20 @@ router.beforeEach((to, from, next) => {
                         // Not used all routes are already defined in Router
                         store.dispatch("generateUserSpecificRoutes", response.account_type).then(() => {
                             console.log("Adding user / application routes");
-                            next({ ...to, replace: true });
+                            if (onAuthPath) {
+                                next(buildReplaceLocation(pendingRedirect, "/dashboard"));
+                                NProgress.done();
+                            } else {
+                                next(Object.assign({}, to, { replace: true }));
+                            }
                         });
                     } else {
-                        next({ path: "/authenticate/?action=login", replace: true });
+                        // Clear rejected token so redirecting to /authenticate cannot loop
+                        store.commit("SET_AUTH_TOKEN", "");
+                        store.commit("SET_ROLE", 0);
+                        store.commit("SET_USERID", 0);
+                        store.commit("SET_USERNAME", "");
+                        next(Object.assign({}, buildLoginLocation(onAuthPath ? pendingRedirect : to.fullPath, "login"), { replace: true }));
                         NProgress.done();
                     }
                 })
@@ -67,19 +145,24 @@ router.beforeEach((to, from, next) => {
                     console.log("Auth error: store.getters.user_role 1:");
                     console.log(error);
 
+                    var loginTarget = Object.assign({}, buildLoginLocation(onAuthPath ? pendingRedirect : to.fullPath, "login"), { replace: true });
                     store
                         .dispatch("userLogout")
                         .then(() => {
                             Message.error("Verification failed, please authenticate again");
-                            next({ path: "/authenticate/?action=login" });
+                            next(loginTarget);
+                            NProgress.done();
                         })
                         .catch((logoutError) => {
                             console.log("Auth error: store.getters.user_role 2:");
                             console.log(logoutError);
-                            next({ path: "/authenticate/?action=login" });
+                            next(loginTarget);
                             NProgress.done();
                         });
                 });
+        } else if (onAuthPath) {
+            next(buildReplaceLocation(pendingRedirect, "/dashboard"));
+            NProgress.done();
         } else {
             // 3rd check some app specific restrictions
             const requiredRoles = to.meta ? to.meta.roles : undefined;
@@ -95,10 +178,10 @@ router.beforeEach((to, from, next) => {
         }
     } else {
         /* has no token*/
-        if (hasOutAppPermission(whiteList, to.fullPath) === true) {
+        if (isAuthRouteAllowed(to)) {
             next();
         } else {
-            next("/authenticate/?action=login");
+            next(Object.assign({}, buildLoginLocation(onAuthPath ? pendingRedirect : to.fullPath, "login"), { replace: true }));
             NProgress.done();
         }
     }

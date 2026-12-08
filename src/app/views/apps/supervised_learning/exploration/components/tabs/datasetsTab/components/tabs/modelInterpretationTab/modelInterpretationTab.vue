@@ -237,6 +237,8 @@ import axios from "axios";
 import { fetchModelInterpretationPlot } from "@/api/plots";
 import { getVariableImportance } from "@/api/backend";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { debounce } from "@/utils/helpers";
+import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 
@@ -245,6 +247,61 @@ import plotThemes from "@/assets/plots/themes.json";
 
 var PAIRWISE_OR_INTERACTION_PLOTS = ["heatmap", "iml_interaction", "iml_featureeffect_ale"];
 var TWO_DIM_PLOTS = ["heatmap", "iml_featureeffect_ale"];
+var DEFAULT_IML_SETTINGS = {
+    theme: "theme_bw",
+    colorPalette: "Set1",
+    aspect_ratio: 1,
+    plot_size: 12,
+    fontSize: 24,
+    pointSize: 0.5,
+    labelSize: 4,
+    displayVariableImportance: [],
+    selectedPlots: ["iml_featureimp"],
+};
+
+function firstQueryScalar(val) {
+    if (Array.isArray(val)) {
+        return val.length > 0 ? val[0] : undefined;
+    }
+    return val;
+}
+
+function arraySig(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) {
+        return "";
+    }
+    return arr
+        .map(function (v) {
+            return String(v);
+        })
+        .join(",");
+}
+
+function clampFinite(val, min, max, fallback) {
+    if (typeof val !== "number" || !isFinite(val)) {
+        return fallback;
+    }
+    if (val < min) {
+        return min;
+    }
+    if (val > max) {
+        return max;
+    }
+    return val;
+}
+
+function sanitizeStringMap(obj) {
+    var clean = sanitizeScalarObject(obj);
+    var out = {};
+    var keys = Object.keys(clean);
+    for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (typeof clean[k] === "string" && clean[k].length > 0) {
+            out[k] = clean[k];
+        }
+    }
+    return out;
+}
 
 function buildAssetKey(imageType, methodName, featureName) {
     return imageType + "|" + methodName + "|" + featureName;
@@ -283,6 +340,12 @@ export default {
         isActive: {
             type: Boolean,
             default: true,
+        },
+        jobDetailsData: {
+            type: Object,
+            default: function () {
+                return {};
+            },
         },
     },
     data() {
@@ -361,6 +424,11 @@ export default {
         };
     },
     computed: {
+        effectiveQueueId() {
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
+            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.selectedQueueID) || 0;
+        },
         selectedQueueID() {
             return this.$store.getters.pandoraExplorationSelectedQueueID;
         },
@@ -467,9 +535,24 @@ export default {
         this._varsCacheKey = "";
         this._isViewActive = Boolean(this.isActive);
         this._varsDirty = false;
+        this._isHydratingIml = false;
+        this._isClearingPlots = false;
+        this._savedActiveModelTab = "";
+        this._savedActiveModelTabPlots = {};
+        this._savedActiveModelTabPlotsFeature = {};
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
+        this._debouncedPersist = debounce(() => {
+            this.persistImlState();
+        }, 150);
+        this.hydrateImlState();
     },
     mounted() {
         this._isViewActive = Boolean(this.isActive);
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         if (!this.isTabDisabled && this._isViewActive) {
             this.ensureFullImportanceVarsLoaded();
         } else if (!this.isTabDisabled) {
@@ -487,6 +570,9 @@ export default {
         this._isViewActive = false;
     },
     beforeDestroy() {
+        if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
+            this._debouncedPersist.clear();
+        }
         this._reqSeq += 1;
         this._varsSeq += 1;
         if (this._cancelSource) {
@@ -504,6 +590,85 @@ export default {
         this._svgStore = null;
     },
     methods: {
+        getStorageScope() {
+            var qid = this.effectiveQueueId;
+            var sid = parsePositiveInt(this.selectedFeatureSetId);
+            if (!qid || !sid) {
+                return "";
+            }
+            return "exp:q" + String(qid) + ":s" + String(sid) + ":iml";
+        },
+        hydrateImlState() {
+            this._isHydratingIml = true;
+            var scope = this.getStorageScope();
+            var saved = scope ? readSessionState(scope, null) : null;
+            var hasSaved = saved !== null && typeof saved === "object" && !Array.isArray(saved);
+
+            this._savedActiveModelTab = hasSaved && typeof saved.activeModelTab === "string" ? saved.activeModelTab : "";
+            this._savedActiveModelTabPlots =
+                hasSaved && saved.activeModelTabPlots && typeof saved.activeModelTabPlots === "object"
+                    ? sanitizeStringMap(saved.activeModelTabPlots)
+                    : {};
+            this._savedActiveModelTabPlotsFeature =
+                hasSaved && saved.activeModelTabPlotsFeature && typeof saved.activeModelTabPlotsFeature === "object"
+                    ? sanitizeStringMap(saved.activeModelTabPlotsFeature)
+                    : {};
+
+            var savedForm =
+                hasSaved && saved.settingsForm && typeof saved.settingsForm === "object"
+                    ? sanitizeScalarObject(saved.settingsForm, 60)
+                    : {};
+            var nextForm = Object.assign({}, DEFAULT_IML_SETTINGS, {
+                displayVariableImportance: [],
+                selectedPlots: DEFAULT_IML_SETTINGS.selectedPlots.slice(),
+            });
+            if (typeof savedForm.theme === "string" && savedForm.theme.length > 0) {
+                nextForm.theme = savedForm.theme;
+            }
+            if (typeof savedForm.colorPalette === "string" && savedForm.colorPalette.length > 0) {
+                nextForm.colorPalette = savedForm.colorPalette;
+            }
+            nextForm.aspect_ratio = clampFinite(savedForm.aspect_ratio, 1, 4, DEFAULT_IML_SETTINGS.aspect_ratio);
+            nextForm.plot_size = clampFinite(savedForm.plot_size, 1, 48, DEFAULT_IML_SETTINGS.plot_size);
+            nextForm.fontSize = clampFinite(savedForm.fontSize, 8, 124, DEFAULT_IML_SETTINGS.fontSize);
+            nextForm.pointSize = clampFinite(savedForm.pointSize, 0.1, 12, DEFAULT_IML_SETTINGS.pointSize);
+            nextForm.labelSize = clampFinite(savedForm.labelSize, 0.1, 124, DEFAULT_IML_SETTINGS.labelSize);
+
+            if (Array.isArray(savedForm.displayVariableImportance)) {
+                nextForm.displayVariableImportance = savedForm.displayVariableImportance.filter(function (v) {
+                    return typeof v === "string" && v.length > 0;
+                });
+            }
+            if (Array.isArray(savedForm.selectedPlots)) {
+                var plotDefs = this.plotDescriptions || {};
+                var validPlots = savedForm.selectedPlots.filter(function (p) {
+                    return typeof p === "string" && Object.prototype.hasOwnProperty.call(plotDefs, p);
+                });
+                nextForm.selectedPlots = validPlots.length > 0 || savedForm.selectedPlots.length === 0
+                    ? validPlots
+                    : DEFAULT_IML_SETTINGS.selectedPlots.slice();
+            }
+
+            this.settingsForm = nextForm;
+            this.$nextTick(() => {
+                this._isHydratingIml = false;
+            });
+        },
+        persistImlState() {
+            if (this._isHydratingIml || this._isClearingPlots) {
+                return;
+            }
+            var scope = this.getStorageScope();
+            if (!scope) {
+                return;
+            }
+            writeSessionState(scope, {
+                activeModelTab: this._savedActiveModelTab || "",
+                activeModelTabPlots: sanitizeStringMap(this._savedActiveModelTabPlots),
+                activeModelTabPlotsFeature: sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
+                settingsForm: sanitizeScalarObject(this.settingsForm, 60),
+            });
+        },
         formatVarScore(item) {
             var perc = parseFloat(item && item.score_perc);
             if (isFinite(perc)) {
@@ -513,7 +678,7 @@ export default {
         },
         buildVarsCacheKey() {
             var models = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs.join(",") : "";
-            return String(this.selectedQueueID) + "|" + String(this.selectedFeatureSetId) + "|" + models;
+            return String(this.effectiveQueueId) + "|" + String(this.selectedFeatureSetId) + "|" + models;
         },
         ensureFullImportanceVarsLoaded() {
             if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
@@ -536,7 +701,7 @@ export default {
 
             getVariableImportance(
                 {
-                    pqid: this.selectedQueueID,
+                    pqid: this.effectiveQueueId || this.selectedQueueID,
                     resampleID: this.selectedFeatureSetId,
                     modelsID: this.selectedModelsIDs,
                     selectedOutcomeOptionsIDs: this.selectedOutcomeOptionsIDs,
@@ -594,6 +759,7 @@ export default {
             return Boolean(this.svgAvailability && this.svgAvailability[buildAssetKey(imageType, methodName, featureName)]);
         },
         clearPlotAssets() {
+            this._isClearingPlots = true;
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
@@ -606,6 +772,9 @@ export default {
             this.responseMethods = [];
             this.saveObjectHash = "";
             this.plotsStale = false;
+            this.$nextTick(() => {
+                this._isClearingPlots = false;
+            });
         },
         cancelPlotRequest() {
             this._reqSeq += 1;
@@ -716,6 +885,19 @@ export default {
                     }
                     this._cancelSource = null;
                     const respData = response && response.data ? response.data.message : null;
+
+                    // Snapshot preferred tabs before clearing existing plot assets
+                    var desiredModelTab = this.activeModelTab || this._savedActiveModelTab || "";
+                    var desiredModelTabPlots = Object.assign(
+                        {},
+                        sanitizeStringMap(this._savedActiveModelTabPlots),
+                        sanitizeStringMap(this.activeModelTabPlots)
+                    );
+                    var desiredModelTabPlotsFeature = Object.assign(
+                        {},
+                        sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
+                        sanitizeStringMap(this.activeModelTabPlotsFeature)
+                    );
 
                     this.clearPlotAssets();
 
@@ -836,9 +1018,53 @@ export default {
                     this.plotUrls = Object.freeze(nextUrls);
                     this.svgAvailability = Object.freeze(svgAvailMap);
                     this.responseMethods = methods;
-                    this.activeModelTab = methods[0] || "";
+
+                    // Re-apply preferred method / plot / feature tabs when still available in the response
+                    var resolvedModelTab =
+                        desiredModelTab && methods.indexOf(desiredModelTab) !== -1 ? desiredModelTab : methods[0] || "";
+                    var allPlotTypes = Object.keys(nextUrls);
+                    for (var mi = 0; mi < methods.length; mi++) {
+                        var mName = methods[mi];
+                        var availablePlotTabs = [];
+                        for (var ti = 0; ti < allPlotTypes.length; ti++) {
+                            var pType = allPlotTypes[ti];
+                            var byMethodObj = nextUrls[pType] && nextUrls[pType][mName];
+                            if (byMethodObj && Object.keys(byMethodObj).length > 0) {
+                                var pTabKey = pType + "_" + mName;
+                                availablePlotTabs.push(pTabKey);
+                                var availableFeatTabs = Object.keys(byMethodObj).map(function (fn) {
+                                    return pTabKey + "_" + fn;
+                                });
+                                var prefFeat = desiredModelTabPlotsFeature[pTabKey];
+                                if (prefFeat && availableFeatTabs.indexOf(prefFeat) !== -1) {
+                                    nextActiveFeatures[pTabKey] = prefFeat;
+                                }
+                            }
+                        }
+                        var prefPlot = desiredModelTabPlots[mName];
+                        if (prefPlot && availablePlotTabs.indexOf(prefPlot) !== -1) {
+                            nextActivePlots[mName] = prefPlot;
+                        }
+                    }
+
+                    this.activeModelTab = resolvedModelTab;
                     this.activeModelTabPlots = nextActivePlots;
                     this.activeModelTabPlotsFeature = nextActiveFeatures;
+                    if (resolvedModelTab) {
+                        this._savedActiveModelTab = resolvedModelTab;
+                    }
+                    this._savedActiveModelTabPlots = Object.assign(
+                        {},
+                        sanitizeStringMap(this._savedActiveModelTabPlots),
+                        sanitizeStringMap(nextActivePlots)
+                    );
+                    this._savedActiveModelTabPlotsFeature = Object.assign(
+                        {},
+                        sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
+                        sanitizeStringMap(nextActiveFeatures)
+                    );
+                    this._isClearingPlots = false;
+                    this.persistImlState();
 
                     if (methods.length === 0) {
                         this.plotErrorMessage = "No interpretation plots were returned for the selected models and options.";
@@ -886,7 +1112,55 @@ export default {
                 this.ensureFullImportanceVarsLoaded();
             }
         },
-        selectedModelsIDs() {
+        activeModelTab(val) {
+            if (this._isHydratingIml || this._isClearingPlots) {
+                return;
+            }
+            if (typeof val === "string" && val && this.responseMethods.indexOf(val) !== -1) {
+                this._savedActiveModelTab = val;
+                this.persistImlState();
+            }
+        },
+        activeModelTabPlots: {
+            deep: true,
+            handler(val) {
+                if (this._isHydratingIml || this._isClearingPlots || this.responseMethods.length === 0) {
+                    return;
+                }
+                var clean = sanitizeStringMap(val);
+                if (Object.keys(clean).length > 0) {
+                    this._savedActiveModelTabPlots = Object.assign({}, sanitizeStringMap(this._savedActiveModelTabPlots), clean);
+                    this.persistImlState();
+                }
+            },
+        },
+        activeModelTabPlotsFeature: {
+            deep: true,
+            handler(val) {
+                if (this._isHydratingIml || this._isClearingPlots || this.responseMethods.length === 0) {
+                    return;
+                }
+                var clean = sanitizeStringMap(val);
+                if (Object.keys(clean).length > 0) {
+                    this._savedActiveModelTabPlotsFeature = Object.assign({}, sanitizeStringMap(this._savedActiveModelTabPlotsFeature), clean);
+                    this.persistImlState();
+                }
+            },
+        },
+        settingsForm: {
+            deep: true,
+            handler() {
+                if (!this._isHydratingIml && this._debouncedPersist) {
+                    this._debouncedPersist();
+                }
+            },
+        },
+        selectedModelsIDs(newVal) {
+            var nextSig = arraySig(newVal);
+            if (nextSig === this._lastModelsSig) {
+                return;
+            }
+            this._lastModelsSig = nextSig;
             this._varsCacheKey = "";
             if (this.responseMethods.length > 0) {
                 this.plotsStale = true;
@@ -897,7 +1171,12 @@ export default {
                 this._varsDirty = true;
             }
         },
-        selectedOutcomeOptionsIDs() {
+        selectedOutcomeOptionsIDs(newVal) {
+            var nextSig = arraySig(newVal);
+            if (nextSig === this._lastOutcomeSig) {
+                return;
+            }
+            this._lastOutcomeSig = nextSig;
             this._varsCacheKey = "";
             if (this.responseMethods.length > 0) {
                 this.plotsStale = true;
@@ -908,12 +1187,17 @@ export default {
                 this._varsDirty = true;
             }
         },
-        selectedFeatureSetId() {
+        selectedFeatureSetId(newVal) {
+            var nextSplit = Number(newVal) || 0;
+            if (nextSplit === this._lastSplitId) {
+                return;
+            }
+            this._lastSplitId = nextSplit;
             this._varsCacheKey = "";
             this.fullImportanceRows = [];
-            this.settingsForm.displayVariableImportance = [];
             this.clearPlotAssets();
             this.plotErrorMessage = "";
+            this.hydrateImlState();
             if (this._isViewActive && !this.isTabDisabled) {
                 this.ensureFullImportanceVarsLoaded();
             } else {

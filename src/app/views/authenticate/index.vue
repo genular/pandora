@@ -51,6 +51,7 @@
 <script>
 import LangSelect from "@/components/LangSelect";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { getSafeRedirect } from "@/utils/viewState";
 
 import { Login, Register, Reset } from "./components";
 
@@ -196,9 +197,11 @@ export default {
                     if (status === true) {
                         this.isConfigured = true;
                         this.loadingWizard = false;
-                        this.$router.push({
-                            path: "/"
-                        });
+                        var hasToken = Boolean(this.$store && this.$store.getters && this.$store.getters.auth_token);
+                        if (hasToken) {
+                            var safeTarget = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
+                            this.$router.replace(safeTarget || "/");
+                        }
                     } else {
                         this.loadingWizard = false;
                         this.backendServersError = true;
@@ -213,8 +216,10 @@ export default {
         },
         navigateTo(action) {
             console.log("navigateTo" + action);
+            var redirect = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
             this.$router.push({
-                path: "/authenticate/?action=" + action
+                path: "/authenticate/",
+                query: Object.assign({ action: action }, redirect ? { redirect: redirect } : {})
             });
         },
         redirectToHomepage() {

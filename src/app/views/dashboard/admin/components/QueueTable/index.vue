@@ -571,11 +571,12 @@
         </el-table>
         <div class="pagination-container queue-pagination-container">
             <el-pagination
+                ref="queuePagination"
                 background
                 :small="isMobile"
                 @size-change="handleSizeChange"
                 @current-change="handleCurrentChange"
-                :current-page.sync="queueFilterQuery.page"
+                :current-page="queueFilterQuery.page"
                 :page-sizes="[10, 20, 30, 50]"
                 :page-size="queueFilterQuery.limit"
                 :layout="paginationLayout"
@@ -893,10 +894,24 @@ import { downloadItemsTemplate } from "@/utils/templates.js";
 import { createVisibilityPoller } from "@/utils/visibilityPoll";
 import handleClipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 
 const ACTIVE_POLL_STATUSES = [0, 1, 3, 4, 8];
 const ACTIVE_RUNNING_STATUSES = [3, 4, 8];
 const CANCELABLE_STATUSES = [0, 1, 3, 7];
+const ALLOWED_PAGE_SIZES = [10, 20, 30, 50];
+const DASH_SESSION_SCOPE = "dash";
+const DASH_QUERY_DEFAULTS = { page: "1", limit: "20", sort: "desc" };
+
+function parseSortToken(raw) {
+    if (raw === "asc" || raw === "+") {
+        return "+";
+    }
+    if (raw === "desc" || raw === "-") {
+        return "-";
+    }
+    return null;
+}
 
 function parseNumericMetric(val) {
     if (val === null || typeof val === "undefined" || val === "") {
@@ -1039,8 +1054,14 @@ export default {
         this._resamplesCancelSource = null;
         this._modelsReqSeq = 0;
         this._modelsCancelSource = null;
+        this._pendingDetailsQueueID = null;
+        this._activeDetailsQueueID = null;
+        this.hydrateDashboardState();
     },
     mounted() {
+        // Reflect hydrated state into URL/sessionStorage while on /dashboard
+        this.syncDashboardState();
+
         // Initial Items request
         if (this.queueListHash === "") {
             this.selectedQueueIDs = [];
@@ -1081,6 +1102,96 @@ export default {
         this.cancelRequestSource("_modelsCancelSource");
     },
     methods: {
+        hydrateDashboardState() {
+            var rawSaved = readSessionState(DASH_SESSION_SCOPE, {});
+            var saved = rawSaved && typeof rawSaved === "object" && !Array.isArray(rawSaved) ? rawSaved : {};
+            var isDash = Boolean(this.$route && this.$route.path === "/dashboard");
+            var q = isDash && this.$route.query && typeof this.$route.query === "object" ? this.$route.query : {};
+
+            var hasUrlQ = Object.prototype.hasOwnProperty.call(q, "q");
+            var resolvedQ = "";
+            if (hasUrlQ && typeof q.q === "string") {
+                resolvedQ = q.q.trim();
+            } else if (!hasUrlQ && typeof saved.q === "string") {
+                resolvedQ = saved.q.trim();
+            }
+
+            var urlSort = parseSortToken(q.sort);
+            var savedSort = parseSortToken(saved.sort);
+            var resolvedSort = urlSort !== null ? urlSort : (savedSort !== null ? savedSort : "-");
+
+            var urlPage = parsePositiveInt(q.page);
+            var savedPage = parsePositiveInt(saved.page);
+            var resolvedPage = urlPage !== null ? urlPage : (savedPage !== null ? savedPage : 1);
+
+            var urlLimit = parsePositiveInt(q.limit);
+            var savedLimit = parsePositiveInt(saved.limit);
+            var resolvedLimit = 20;
+            if (urlLimit !== null && ALLOWED_PAGE_SIZES.indexOf(urlLimit) !== -1) {
+                resolvedLimit = urlLimit;
+            } else if (savedLimit !== null && ALLOWED_PAGE_SIZES.indexOf(savedLimit) !== -1) {
+                resolvedLimit = savedLimit;
+            }
+
+            this.queueFilterQuery.queueID = resolvedQ !== "" ? resolvedQ : undefined;
+            this.queueFilterQuery.sort = resolvedSort;
+            this.queueFilterQuery.page = resolvedPage;
+            this.queueFilterQuery.limit = resolvedLimit;
+
+            var hasUrlDetails = Object.prototype.hasOwnProperty.call(q, "details");
+            var urlDetails = hasUrlDetails ? parsePositiveInt(q.details) : null;
+            var savedDetails = parsePositiveInt(saved.detailsQueueID);
+            this._pendingDetailsQueueID = urlDetails !== null ? urlDetails : (!hasUrlDetails ? savedDetails : null);
+        },
+        syncDashboardState(detailsOverride) {
+            var detailsVal = null;
+            if (typeof detailsOverride !== "undefined") {
+                detailsVal = parsePositiveInt(detailsOverride);
+            } else if (this.dialogQueueDetails && this._activeDetailsQueueID !== null) {
+                detailsVal = this._activeDetailsQueueID;
+            } else if (this._pendingDetailsQueueID !== null) {
+                detailsVal = this._pendingDetailsQueueID;
+            }
+
+            var trimmedQ = typeof this.queueFilterQuery.queueID === "string"
+                ? this.queueFilterQuery.queueID.trim()
+                : (this.hasMetricValue(this.queueFilterQuery.queueID) ? String(this.queueFilterQuery.queueID).trim() : "");
+            var sortStr = this.queueFilterQuery.sort === "+" ? "asc" : "desc";
+            var pageNum = parsePositiveInt(this.queueFilterQuery.page) || 1;
+            var rawLimit = parsePositiveInt(this.queueFilterQuery.limit);
+            var limitNum = rawLimit !== null && ALLOWED_PAGE_SIZES.indexOf(rawLimit) !== -1 ? rawLimit : 20;
+
+            writeSessionState(DASH_SESSION_SCOPE, {
+                q: trimmedQ,
+                sort: sortStr,
+                page: pageNum,
+                limit: limitNum,
+                detailsQueueID: detailsVal,
+            });
+
+            if (this.$route && this.$route.path === "/dashboard") {
+                replaceRouteQuery(
+                    this.$router,
+                    this.$route,
+                    {
+                        q: trimmedQ || null,
+                        sort: sortStr,
+                        page: String(pageNum),
+                        limit: String(limitNum),
+                        details: detailsVal !== null ? String(detailsVal) : null,
+                    },
+                    DASH_QUERY_DEFAULTS
+                );
+            }
+        },
+        syncPaginationControl() {
+            this.$nextTick(() => {
+                var pager = this.$refs.queuePagination;
+                if (pager && typeof pager.getValidCurrentPage === "function") {
+                    pager.internalCurrentPage = pager.getValidCurrentPage(this.queueFilterQuery.page);
+                }
+            });
+        },
         tOr(key, fallback) {
             return this.$te && this.$te(key) ? this.$t(key) : fallback;
         },
@@ -1353,6 +1464,9 @@ export default {
             this.selectedPerformace = [];
             // Close dialog
             this.dialogQueueDetails = false;
+            this._activeDetailsQueueID = null;
+            this._pendingDetailsQueueID = null;
+            this.syncDashboardState(null);
 
             if (typeof done === "function") {
                 done();
@@ -1682,6 +1796,7 @@ export default {
                 this.$store.dispatch("setSimonExplorationSelectedQueueID", qid).then(() => {
                     this.$router.push({
                         path: "/apps/supervised-learning/start-exploration",
+                        query: { queue: String(qid) },
                     });
                 });
             } else if (clickAction === "download") {
@@ -1854,6 +1969,7 @@ export default {
                         // If we just deleted the last row on a later page, step back to page 1 once
                         if (fallbackToFirstPage && this.queueFilterQuery.page > 1) {
                             this.queueFilterQuery.page = 1;
+                            this.syncDashboardState();
                             return this.getDatasetQueueList({ silent: false, fallbackToFirstPage: false });
                         }
                         // Explicitly clear stale rows on empty search or after deleting last row
@@ -1866,6 +1982,28 @@ export default {
                             this.queueListHash = queueListHash;
                             this.queueList = queueData.queueList;
                             this.queueTotalItems = Number(queueData.queueTotalItems) || queueData.queueList.length;
+                        }
+                    }
+
+                    this.syncPaginationControl();
+
+                    // Reopen Queue Details modal once on mount if requested via ?details= or sessionStorage
+                    if (this._pendingDetailsQueueID !== null) {
+                        var pendingId = this._pendingDetailsQueueID;
+                        this._pendingDetailsQueueID = null;
+                        var matchRow = null;
+                        for (var ri = 0; ri < this.queueList.length; ri++) {
+                            var candidateRow = this.queueList[ri];
+                            if (candidateRow && String(this.getRowQueueID(candidateRow)) === String(pendingId)) {
+                                matchRow = candidateRow;
+                                break;
+                            }
+                        }
+                        if (matchRow && Number(matchRow.status) >= 3) {
+                            this.getDatasetResamples(this.getRowQueueID(matchRow), matchRow.status);
+                        } else {
+                            this._activeDetailsQueueID = null;
+                            this.syncDashboardState(null);
                         }
                     }
 
@@ -1933,6 +2071,9 @@ export default {
             this.modelsList = [];
             this.selectedPerformace = [];
             this.dialogQueueDetails = true;
+            this._activeDetailsQueueID = parsePositiveInt(pqid);
+            this._pendingDetailsQueueID = null;
+            this.syncDashboardState(this._activeDetailsQueueID);
 
             const shouldRefetch =
                 ACTIVE_RUNNING_STATUSES.indexOf(numericStatus) !== -1 ||
@@ -2163,17 +2304,20 @@ export default {
         handleFilter() {
             this.queueFilterQuery.page = 1;
             this.queueListHash = "";
+            this.syncDashboardState();
             this.getDatasetQueueList({ silent: false });
         },
         handleSizeChange(val) {
             this.queueFilterQuery.limit = val;
             this.queueFilterQuery.page = 1;
             this.queueListHash = "";
+            this.syncDashboardState();
             this.getDatasetQueueList({ silent: false });
         },
         handleCurrentChange(val) {
             this.queueFilterQuery.page = val;
             this.queueListHash = "";
+            this.syncDashboardState();
             this.getDatasetQueueList({ silent: false });
         },
         handleDownload() {

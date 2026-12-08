@@ -386,13 +386,76 @@ import { fetchEditingClusteringPlotImage } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { readSessionState, writeSessionState, removeSessionState, sanitizeScalarObject } from "@/utils/viewState";
 
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
 const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+const TAB_STATE_KEY = "clustering";
 const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
+
+function extractColumnKeys(list, maxLen) {
+    if (!Array.isArray(list)) {
+        return [];
+    }
+    var limit = typeof maxLen === "number" && maxLen > 0 ? maxLen : 80;
+    var out = [];
+    for (var i = 0; i < list.length && out.length < limit; i++) {
+        var item = list[i];
+        var key = item && typeof item === "object" ? item.remapped : item;
+        if (typeof key === "string" && key) {
+            out.push(key);
+        }
+    }
+    return out;
+}
+
+function resolveColumnsByKeys(keys, availableColumns) {
+    if (!Array.isArray(keys) || keys.length === 0 || !Array.isArray(availableColumns) || availableColumns.length === 0) {
+        return [];
+    }
+    var byKey = Object.create(null);
+    for (var i = 0; i < availableColumns.length; i++) {
+        var col = availableColumns[i];
+        if (col && col.remapped) {
+            byKey[col.remapped] = col;
+        }
+    }
+    var out = [];
+    var seen = Object.create(null);
+    for (var j = 0; j < keys.length; j++) {
+        var k = keys[j];
+        if (typeof k === "string" && byKey[k] && !seen[k]) {
+            seen[k] = true;
+            out.push(byKey[k]);
+        }
+    }
+    return out;
+}
+
+function extractSingleColumnKey(val) {
+    if (val && typeof val === "object" && typeof val.remapped === "string" && val.remapped) {
+        return val.remapped;
+    }
+    if (typeof val === "string" && val) {
+        return val;
+    }
+    return null;
+}
+
+function resolveSingleColumnByKey(key, availableColumns) {
+    if (typeof key !== "string" || !key || !Array.isArray(availableColumns) || availableColumns.length === 0) {
+        return null;
+    }
+    for (var i = 0; i < availableColumns.length; i++) {
+        if (availableColumns[i] && availableColumns[i].remapped === key) {
+            return availableColumns[i];
+        }
+    }
+    return null;
+}
 const PREPROCESS_RULES = [
     { value: "center", incompatible: [] },
     { value: "scale", incompatible: [] },
@@ -603,29 +666,47 @@ export default {
         this._reqSeq = 0;
         this._isActive = true;
         this._fileDirty = false;
+        this._skipNextActivate = false;
+        this._saveTimer = null;
+        this._pendingSaveFileId = null;
+        this._suppressSave = false;
         this._lastFileId = this.selectedFileId;
         this._fontSizesManual = false;
+        if (this.selectedFileId !== null) {
+            this.restoreTabState(this.selectedFileId);
+        }
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
         this._isActive = true;
+        this._skipNextActivate = true;
         this.isTabEnabled();
     },
     activated() {
         console.log("activated: " + this.$options.name);
         this._isActive = true;
-        if (this._fileDirty || this._lastFileId !== this.selectedFileId) {
-            this._fileDirty = false;
-            this._lastFileId = this.selectedFileId;
-            this.cancelActiveRequest(true);
-            this.resetVariables();
+        if (this._skipNextActivate) {
+            this._skipNextActivate = false;
+            return;
         }
-        this.isTabEnabled();
+        var currentId = this.selectedFileId;
+        if (this._fileDirty || (currentId !== null && (this._lastFileId === null || String(currentId) !== String(this._lastFileId)))) {
+            this._fileDirty = false;
+            this.handleFileIdTransition(currentId);
+        } else {
+            this.isTabEnabled();
+        }
     },
     deactivated() {
+        if (this._saveTimer && this._pendingSaveFileId !== null && String(this._pendingSaveFileId) === String(this._lastFileId)) {
+            this.persistTabStateNow(this._pendingSaveFileId);
+        }
+        this.clearSaveTimer();
         this._isActive = false;
+        this._skipNextActivate = false;
     },
     beforeDestroy() {
+        this.clearSaveTimer();
         this.cancelActiveRequest(true);
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
@@ -633,6 +714,137 @@ export default {
         this._svgStore = Object.create(null);
     },
     methods: {
+        getSessionScope(fileId) {
+            if (fileId === null || typeof fileId === "undefined" || fileId === "") {
+                return null;
+            }
+            return "disc:f" + fileId + ":" + TAB_STATE_KEY;
+        },
+        clearSaveTimer() {
+            if (this._saveTimer) {
+                clearTimeout(this._saveTimer);
+                this._saveTimer = null;
+            }
+            this._pendingSaveFileId = null;
+        },
+        buildSessionSnapshot() {
+            return {
+                settings: sanitizeScalarObject(this.settingsForm, 80),
+                selectedColumnKeys: extractColumnKeys(this.settingsForm.selectedColumns, 80),
+                selectedRowKeys: extractColumnKeys(this.settingsForm.selectedRows, 80),
+                groupedColumnKey: extractSingleColumnKey(this.settingsForm.datasetAnalysisGroupedColumn),
+                fontSizesManual: Boolean(this._fontSizesManual),
+            };
+        },
+        persistTabStateNow(fileId) {
+            this.clearSaveTimer();
+            var scope = this.getSessionScope(fileId);
+            if (!scope) {
+                return;
+            }
+            writeSessionState(scope, this.buildSessionSnapshot());
+        },
+        scheduleSaveTabState() {
+            if (this._suppressSave) {
+                return;
+            }
+            var targetId = this._lastFileId !== null ? this._lastFileId : this.selectedFileId;
+            if (targetId === null || typeof targetId === "undefined") {
+                return;
+            }
+            this.clearSaveTimer();
+            this._pendingSaveFileId = targetId;
+            var self = this;
+            this._saveTimer = setTimeout(function () {
+                self._saveTimer = null;
+                var fid = self._pendingSaveFileId;
+                self._pendingSaveFileId = null;
+                if (fid !== null && !self._suppressSave) {
+                    var scope = self.getSessionScope(fid);
+                    if (scope) {
+                        writeSessionState(scope, self.buildSessionSnapshot());
+                    }
+                }
+            }, 250);
+        },
+        restoreTabState(fileId) {
+            var scope = this.getSessionScope(fileId);
+            var saved = scope ? readSessionState(scope, null) : null;
+            if (!saved || typeof saved !== "object") {
+                return;
+            }
+            var defaults = createDefaultSettings();
+            var nextSettings = createDefaultSettings();
+
+            if (saved.settings && typeof saved.settings === "object") {
+                var keys = Object.keys(defaults);
+                for (var i = 0; i < keys.length; i++) {
+                    var k = keys[i];
+                    if (k === "selectedColumns" || k === "selectedRows" || k === "datasetAnalysisGroupedColumn" || k === "preProcessDataset") {
+                        continue;
+                    }
+                    var sv = saved.settings[k];
+                    if (typeof sv === "undefined" || sv === null) {
+                        continue;
+                    }
+                    if (Array.isArray(defaults[k])) {
+                        if (Array.isArray(sv)) {
+                            nextSettings[k] = sv.slice();
+                        }
+                    } else if (typeof sv === typeof defaults[k]) {
+                        if (typeof sv === "number" && !isFinite(sv)) {
+                            continue;
+                        }
+                        nextSettings[k] = sv;
+                    }
+                }
+            }
+            if (Array.isArray(saved.selectedColumnKeys)) {
+                nextSettings.selectedColumns = resolveColumnsByKeys(saved.selectedColumnKeys, this.availableColumns);
+            }
+            if (Array.isArray(saved.selectedRowKeys)) {
+                nextSettings.selectedRows = resolveColumnsByKeys(saved.selectedRowKeys, this.availableColumns);
+            }
+            if (typeof saved.groupedColumnKey === "string") {
+                nextSettings.datasetAnalysisGroupedColumn = resolveSingleColumnByKey(saved.groupedColumnKey, this.availableColumns);
+            }
+
+            this._suppressSave = true;
+            this._fontSizesManual = Boolean(saved.fontSizesManual);
+            this.settingsForm = nextSettings;
+            this.$nextTick(() => {
+                this._suppressSave = false;
+            });
+        },
+        handleFileIdTransition(newId) {
+            if (newId === null || typeof newId === "undefined") {
+                this.isTabEnabled();
+                return;
+            }
+            if (this._lastFileId === null) {
+                this._lastFileId = newId;
+                this.restoreTabState(newId);
+                this.isTabEnabled();
+                return;
+            }
+            if (String(newId) !== String(this._lastFileId)) {
+                this.clearSaveTimer();
+                this._lastFileId = newId;
+                this.cancelActiveRequest(true);
+                this._suppressSave = true;
+                this.resetVariables();
+                var nextScope = this.getSessionScope(newId);
+                if (nextScope) {
+                    removeSessionState(nextScope);
+                }
+                this.$nextTick(() => {
+                    this._suppressSave = false;
+                });
+                this.isTabEnabled();
+                return;
+            }
+            this.isTabEnabled();
+        },
         getBaseFilename() {
             var base =
                 Array.isArray(this.selectedFiles) && this.selectedFiles[0] && this.selectedFiles[0].basename
@@ -970,8 +1182,17 @@ export default {
                 });
         },
         resetSettings() {
+            this.clearSaveTimer();
+            this._suppressSave = true;
             this._fontSizesManual = false;
             this.settingsForm = createDefaultSettings();
+            var scope = this.getSessionScope(this._lastFileId !== null ? this._lastFileId : this.selectedFileId);
+            if (scope) {
+                removeSessionState(scope);
+            }
+            this.$nextTick(() => {
+                this._suppressSave = false;
+            });
         },
         resetVariables() {
             this._fontSizesManual = false;
@@ -981,19 +1202,24 @@ export default {
         },
     },
     watch: {
+        settingsForm: {
+            handler() {
+                this.scheduleSaveTabState();
+            },
+            deep: true,
+        },
         selectedFileId(newId) {
-            if (newId === this._lastFileId) {
+            if (newId === this._lastFileId || (newId !== null && this._lastFileId !== null && String(newId) === String(this._lastFileId))) {
                 return;
             }
             if (!this._isActive) {
-                this._fileDirty = true;
+                if (newId !== null) {
+                    this._fileDirty = true;
+                }
                 return;
             }
-            this._lastFileId = newId;
             this._fileDirty = false;
-            this.cancelActiveRequest(true);
-            this.resetVariables();
-            this.isTabEnabled();
+            this.handleFileIdTransition(newId);
         },
         primaryFileId() {
             if (this._isActive) {

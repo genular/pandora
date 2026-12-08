@@ -36,7 +36,7 @@
                 </div>
             </div>
 
-            <div class="context-bar-controls">
+            <div v-if="hasSelectedQueue" class="context-bar-controls">
                 <div class="control-group">
                     <label class="control-label">Outcome</label>
                     <el-select
@@ -72,37 +72,116 @@
             </div>
         </div>
 
-        <div v-if="tabMapOptions.length <= 1" class="exploration-single-pane">
-            <keep-alive>
-                <tab-pane
-                    v-if="tabMapOptions.length === 1"
-                    :currentView="tabMapOptions[0].key"
-                    :jobDetailsData="jobDetailsData"
-                    @refresh-queue="getDatasetResamples"
-                ></tab-pane>
-            </keep-alive>
+        <div v-if="!hasSelectedQueue" class="exploration-state-alert">
+            <el-alert
+                type="warning"
+                title="No analysis queue selected"
+                show-icon
+                :closable="false"
+            >
+                <div class="alert-body-content">
+                    <span>Select a completed supervised learning queue from the Dashboard to explore dataset splits, trained models, and evaluation plots.</span>
+                    <div class="alert-action-row">
+                        <el-button type="primary" size="small" icon="el-icon-back" @click="goToDashboard">
+                            Go to Dashboard
+                        </el-button>
+                    </div>
+                </div>
+            </el-alert>
         </div>
-        <el-tabs v-else v-model="activeTabName" type="border-card" class="tab-container">
-            <el-tab-pane v-for="item in tabMapOptions" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
-                <span slot="label">
-                    <i :class="item.icon"></i>
-                    {{ item.label }}
-                </span>
+
+        <div v-else-if="loadError" class="exploration-state-alert">
+            <el-alert
+                type="error"
+                title="Unable to load queue exploration results"
+                show-icon
+                :closable="false"
+            >
+                <div class="alert-body-content">
+                    <span>{{ loadError }}</span>
+                    <div class="alert-action-row">
+                        <el-button type="primary" size="small" icon="el-icon-back" @click="goToDashboard">
+                            Back to Dashboard
+                        </el-button>
+                    </div>
+                </div>
+            </el-alert>
+        </div>
+
+        <template v-else>
+            <div v-if="tabMapOptions.length <= 1" class="exploration-single-pane">
                 <keep-alive>
-                    <tab-pane v-if="activeTabName == item.key" :currentView="item.key" :jobDetailsData="jobDetailsData" @refresh-queue="getDatasetResamples"></tab-pane>
-                    <!-- inactive components will be cached! -->
+                    <tab-pane
+                        v-if="tabMapOptions.length === 1"
+                        :currentView="tabMapOptions[0].key"
+                        :jobDetailsData="jobDetailsData"
+                        @refresh-queue="getDatasetResamples"
+                    ></tab-pane>
                 </keep-alive>
-            </el-tab-pane>
-        </el-tabs>
+            </div>
+            <el-tabs v-else v-model="activeTabName" type="border-card" class="tab-container">
+                <el-tab-pane v-for="item in tabMapOptions" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
+                    <span slot="label">
+                        <i :class="item.icon"></i>
+                        {{ item.label }}
+                    </span>
+                    <keep-alive>
+                        <tab-pane v-if="activeTabName == item.key" :currentView="item.key" :jobDetailsData="jobDetailsData" @refresh-queue="getDatasetResamples"></tab-pane>
+                        <!-- inactive components will be cached! -->
+                    </keep-alive>
+                </el-tab-pane>
+            </el-tabs>
+        </template>
     </div>
 </template>
 <script>
 import axios from "axios";
 import clipboard from "@/utils/clipboard";
+import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, parseIntList } from "@/utils/viewState";
 
 import { fetchQueueExplorationDetails as ApiFetchQueueExplorationDetails } from "@/api/backend";
 
 import tabPane from "./components/tabPane";
+
+var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
+
+function createEmptyJobDetailsData() {
+    return {
+        // Returned from server
+        resamplesList: [],
+        modelsList: [],
+        queueDetails: {},
+        performaceVariables: [],
+        // In the JS
+        resampleModels: [],
+        // Array of selected performaceVariables
+        performance: [],
+    };
+}
+
+function patchQueueSessionState(queueId, patch) {
+    if (!queueId || !patch || typeof patch !== "object") {
+        return;
+    }
+    var scope = "exp:q" + String(queueId);
+    var existing = readSessionState(scope, {});
+    var base = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
+    writeSessionState(scope, Object.assign({}, base, patch));
+}
+
+function firstQueryScalar(val) {
+    if (Array.isArray(val)) {
+        return val.length > 0 ? val[0] : undefined;
+    }
+    return val;
+}
+
+function queryToCsv(val) {
+    if (Array.isArray(val)) {
+        return val.join(",");
+    }
+    return val;
+}
 
 export default {
     name: "exploration",
@@ -110,6 +189,7 @@ export default {
     data() {
         return {
             explorationLoading: true,
+            loadError: "",
             tabMapOptions: [
                 { label: "Datasets", key: "datasetsTab", icon: "el-icon-date", restriction: ["jobDetailsData", "resamplesList"] },
                 // {
@@ -134,20 +214,13 @@ export default {
 
             initialMeasurements: [],
 
-            jobDetailsData: {
-                // Returned from server
-                resamplesList: [],
-                modelsList: [],
-                queueDetails: {},
-                performaceVariables: [],
-                // In the JS
-                resampleModels: [],
-                // Array of selected performaceVariables
-                performance: [],
-            },
+            jobDetailsData: createEmptyJobDetailsData(),
         };
     },
     computed: {
+        hasSelectedQueue() {
+            return Boolean(this.selectedQueueID && String(this.selectedQueueID).trim() !== "");
+        },
         activeTabName: {
             get() {
                 return this.$store.getters.pandoraExplorationActiveTabName;
@@ -162,6 +235,14 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedQueueID", value);
+            },
+        },
+        lastLoadedQueueID: {
+            get() {
+                return this.$store.getters.pandoraExplorationLastLoadedQueueID;
+            },
+            set(value) {
+                this.$store.dispatch("setPandoraExplorationLastLoadedQueueID", value);
             },
         },
         selectedFeatureSetId: {
@@ -199,29 +280,46 @@ export default {
     },
     created() {
         this._loadedQueueID = null;
+        this._activeQueueID = null;
         this._reqSeq = 0;
         this._cancelSource = null;
         this._hasMounted = false;
+        this._isActiveView = false;
+        this._isHydratingState = false;
+        this._didRetryInvalidOutcomes = false;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
         this._hasMounted = true;
+        this._isActiveView = true;
+        this.resolveQueueFromRoute();
         this.resetExploration();
     },
     activated() {
         console.log("activated: " + this.$options.name);
+        this._isActiveView = true;
         if (this._hasMounted) {
             this._hasMounted = false;
             return;
         }
+        this.resolveQueueFromRoute();
+        if (!this.hasSelectedQueue) {
+            this._activeQueueID = null;
+            this._loadedQueueID = null;
+            this.loadError = "";
+            this.explorationLoading = false;
+            return;
+        }
         // Preserve scroll, selected models & cached charts when hopping back to the same loaded queue
-        if (this._loadedQueueID !== null && this.selectedQueueID === this._loadedQueueID) {
+        if (this._loadedQueueID !== null && String(this.selectedQueueID) === String(this._loadedQueueID) && !this.loadError) {
+            this.syncExplorationRouteQuery(this._loadedQueueID);
             return;
         }
         this.resetExploration();
     },
     deactivated() {
         this._hasMounted = false;
+        this._isActiveView = false;
     },
     beforeDestroy() {
         this._reqSeq += 1;
@@ -231,55 +329,242 @@ export default {
         }
     },
     methods: {
+        isOnExplorationRoute() {
+            var p = this.$route && typeof this.$route.path === "string" ? this.$route.path.replace(/\/+$/, "") : "";
+            return p === EXPLORATION_ROUTE_PATH;
+        },
+        goToDashboard() {
+            if (this.$router) {
+                this.$router.push({ path: "/dashboard" });
+            }
+        },
+        resolveQueueFromRoute() {
+            var rawQueue = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
+            var urlQueueId = parsePositiveInt(rawQueue);
+            if (urlQueueId !== null && String(urlQueueId) !== String(this.selectedQueueID || "")) {
+                this.selectedQueueID = urlQueueId;
+            }
+            return urlQueueId;
+        },
+        syncExplorationRouteQuery(queueId) {
+            if (!this._isActiveView || !this.isOnExplorationRoute()) {
+                return;
+            }
+            var qid = queueId || this.selectedQueueID;
+            if (!qid) {
+                return;
+            }
+            var outcomeIds = Array.isArray(this.selectedOutcomeOptionsIDs) && this.selectedOutcomeOptionsIDs.length > 0
+                ? this.selectedOutcomeOptionsIDs
+                : [0];
+            var outcomeParam = outcomeIds
+                .map(function (id) {
+                    return String(id);
+                })
+                .join(",");
+            replaceRouteQuery(
+                this.$router,
+                this.$route,
+                {
+                    queue: String(qid),
+                    outcome: outcomeParam,
+                },
+                {
+                    outcome: "0",
+                }
+            );
+        },
         resetExploration() {
             this._loadedQueueID = null;
-            // Check if new queue is selected if we already have loaded queue details
-            if (typeof this.jobDetailsData.queueDetails.id !== "undefined") {
-                // If completely new queue is selected
-                if (this.selectedQueueID !== this.jobDetailsData.queueDetails.id) {
-                    this.selectedFeatureSetId = 0;
-                    this.jobDetailsData = {
-                        // Returned from server
-                        resamplesList: [],
-                        modelsList: [],
-                        queueDetails: {},
-                        performaceVariables: [],
-                        // In the JS
-                        resampleModels: [],
-                        // Array of selected performaceVariables
-                        performance: [],
-                    };
-                    // Reset any selected models for the resample
-                    this.selectedModelsIDs = [];
+            this.loadError = "";
+            this._didRetryInvalidOutcomes = false;
+
+            if (!this.hasSelectedQueue) {
+                this._activeQueueID = null;
+                this.explorationLoading = false;
+                if (this._cancelSource) {
+                    this._cancelSource.cancel("No queue selected");
+                    this._cancelSource = null;
+                }
+                return;
+            }
+
+            var currentQid = String(this.selectedQueueID);
+            this._activeQueueID = currentQid;
+            var prevLoadedQid = String(this.lastLoadedQueueID || "");
+            var savedQueueState = readSessionState("exp:q" + currentQid, null);
+            var hasSavedState = savedQueueState !== null && typeof savedQueueState === "object" && !Array.isArray(savedQueueState);
+
+            var query = this.$route && this.$route.query ? this.$route.query : {};
+            var urlQueueId = parsePositiveInt(firstQueryScalar(query.queue));
+            var urlMatchesCurrentQueue = urlQueueId !== null && String(urlQueueId) === currentQid;
+
+            var urlSplit = parsePositiveInt(firstQueryScalar(query.split));
+            var rawUrlModels = queryToCsv(query.models);
+            var urlModelsIsNone = rawUrlModels === "none";
+            var urlModelsParsed = !urlModelsIsNone ? parseIntList(rawUrlModels, false) : null;
+            var urlHasExplicitModels = urlModelsIsNone || (urlModelsParsed !== null && urlModelsParsed.length > 0);
+            var urlOutcomeParsed = parseIntList(queryToCsv(query.outcome), true);
+            var urlHasExplicitOutcome = urlOutcomeParsed !== null && urlOutcomeParsed.length > 0;
+            var urlHasExplicitSplitOrModels = urlSplit !== null || urlHasExplicitModels;
+
+            var isFirstMount = typeof this.jobDetailsData.queueDetails.id === "undefined";
+            var isSameQueueInMemory = !isFirstMount && String(this.jobDetailsData.queueDetails.id) === currentQid;
+            var isSameQueueAsVuex = prevLoadedQid !== "" && prevLoadedQid === currentQid;
+
+            // Clear stale in-memory rows when switching away from a different loaded queue
+            if (!isFirstMount && !isSameQueueInMemory) {
+                this.jobDetailsData = createEmptyJobDetailsData();
+            }
+
+            var isSameQueueReload = isFirstMount && (isSameQueueAsVuex || hasSavedState || urlHasExplicitSplitOrModels);
+            var shouldHydrate = isSameQueueReload || isSameQueueInMemory || hasSavedState || urlHasExplicitSplitOrModels || urlHasExplicitOutcome;
+
+            this._isHydratingState = true;
+
+            if (shouldHydrate) {
+                // Hydrate selectedFeatureSetId: URL -> sessionStorage -> (existing Vuex if same queue) -> 0
+                var nextSplit = 0;
+                if (urlSplit !== null) {
+                    nextSplit = urlSplit;
+                } else if (hasSavedState && parsePositiveInt(savedQueueState.split) !== null) {
+                    nextSplit = parsePositiveInt(savedQueueState.split);
+                } else if ((isSameQueueAsVuex || isSameQueueInMemory) && parsePositiveInt(this.selectedFeatureSetId) !== null) {
+                    nextSplit = parsePositiveInt(this.selectedFeatureSetId);
+                }
+                this.selectedFeatureSetId = nextSplit;
+
+                // Hydrate selectedModelsIDs: URL ("none" or numeric list) -> sessionStorage -> (existing Vuex if same queue) -> []
+                var nextModels = [];
+                if (urlModelsIsNone) {
+                    nextModels = [];
+                    patchQueueSessionState(currentQid, {
+                        modelsExplicitlyCleared: true,
+                        models: [],
+                    });
+                } else if (urlModelsParsed !== null && urlModelsParsed.length > 0) {
+                    nextModels = urlModelsParsed.slice();
+                } else if (hasSavedState && savedQueueState.modelsExplicitlyCleared === true) {
+                    nextModels = [];
+                } else if (hasSavedState && Array.isArray(savedQueueState.models) && savedQueueState.models.length > 0) {
+                    nextModels = savedQueueState.models
+                        .map(function (m) {
+                            return parsePositiveInt(m);
+                        })
+                        .filter(function (m) {
+                            return m !== null;
+                        });
+                } else if ((isSameQueueAsVuex || isSameQueueInMemory) && Array.isArray(this.selectedModelsIDs) && this.selectedModelsIDs.length > 0) {
+                    nextModels = this.selectedModelsIDs
+                        .map(function (m) {
+                            return parsePositiveInt(m);
+                        })
+                        .filter(function (m) {
+                            return m !== null;
+                        });
+                }
+                this.selectedModelsIDs = nextModels;
+
+                // Hydrate selectedOutcomeOptionsIDs: URL -> sessionStorage -> (existing Vuex if same queue) -> [0]
+                var nextOutcomes = [0];
+                if (urlHasExplicitOutcome) {
+                    nextOutcomes = urlOutcomeParsed.slice();
+                } else if (hasSavedState && Array.isArray(savedQueueState.outcome) && savedQueueState.outcome.length > 0) {
+                    nextOutcomes = savedQueueState.outcome
+                        .map(function (id) {
+                            return Number(id);
+                        })
+                        .filter(function (id) {
+                            return isFinite(id) && id >= 0 && Math.floor(id) === id;
+                        });
+                    if (nextOutcomes.length === 0) {
+                        nextOutcomes = [0];
+                    }
+                } else if ((isSameQueueAsVuex || isSameQueueInMemory) && Array.isArray(this.selectedOutcomeOptionsIDs) && this.selectedOutcomeOptionsIDs.length > 0) {
+                    nextOutcomes = this.selectedOutcomeOptionsIDs.slice();
+                }
+                if (nextOutcomes.length > 1 && nextOutcomes.some(function (id) { return Number(id) === 0; })) {
+                    nextOutcomes = nextOutcomes.filter(function (id) {
+                        return Number(id) !== 0;
+                    });
+                }
+                this.selectedOutcomeOptionsIDs = nextOutcomes;
+
+                // Hydrate jobDetailsData.performance from per-tab sessionStorage if available
+                if (hasSavedState && Array.isArray(savedQueueState.performance) && savedQueueState.performance.length > 0) {
+                    this.jobDetailsData.performance = savedQueueState.performance.filter(function (item) {
+                        return typeof item === "string" && item.length > 0;
+                    });
+                }
+
+                if (!this.activeTabName) {
+                    this.activeTabName = "datasetsTab";
                 }
             } else {
-                // First load
+                // Switching to a genuinely different queue without URL/session state for it
                 this.selectedFeatureSetId = 0;
                 this.selectedModelsIDs = [];
+                this.selectedOutcomeOptionsIDs = [0];
+                this.jobDetailsData.performance = [];
+                this.activeTabName = "datasetsTab";
+
+                if (this._isActiveView && this.isOnExplorationRoute()) {
+                    if (isFirstMount && urlMatchesCurrentQueue) {
+                        // Preserve deep-linked tab/chart/view on first-mount URL (e.g. ?queue=6&tab=summaryTab)
+                        replaceRouteQuery(this.$router, this.$route, {
+                            queue: currentQid,
+                            split: "",
+                            models: "",
+                            outcome: "",
+                        });
+                    } else {
+                        replaceRouteQuery(this.$router, this.$route, {
+                            queue: currentQid,
+                            split: "",
+                            models: "",
+                            tab: "",
+                            chart: "",
+                            view: "",
+                            outcome: "",
+                        });
+                    }
+                }
             }
 
             this.$nextTick(() => {
-                this.activeTabName = "datasetsTab";
-                this.selectedOutcomeOptionsIDs = [0];
-                this.getDatasetResamples();
+                this._isHydratingState = false;
+                this.getDatasetResamples(false);
             });
         },
         handleOutcomeSelectionChange(val) {
             var list = Array.isArray(val) ? val.slice() : [];
+            var nextList = list;
             if (list.length === 0) {
-                this.selectedOutcomeOptionsIDs = [0];
-            } else if (list.length > 1 && list[list.length - 1] === 0) {
+                nextList = [0];
+            } else if (list.length > 1 && Number(list[list.length - 1]) === 0) {
                 // User explicitly clicked "Outcome: Overall" -> clear specific classes
-                this.selectedOutcomeOptionsIDs = [0];
-            } else if (list.length > 1 && list.indexOf(0) !== -1) {
+                nextList = [0];
+            } else if (list.length > 1 && list.some(function (id) { return Number(id) === 0; })) {
                 // "Overall" was active and user picked specific class(es) -> drop 0
-                this.selectedOutcomeOptionsIDs = list.filter(function (id) {
+                nextList = list.filter(function (id) {
                     return Number(id) !== 0;
                 });
             }
-            this.getDatasetResamples();
+            this.selectedOutcomeOptionsIDs = nextList;
+            if (this.hasSelectedQueue) {
+                patchQueueSessionState(this.selectedQueueID, { outcome: nextList.slice() });
+                this.syncExplorationRouteQuery(this.selectedQueueID);
+            }
+            this.getDatasetResamples(false);
         },
-        getDatasetResamples() {
+        getDatasetResamples(isOutcomeFallbackRetry) {
+            if (!this.hasSelectedQueue) {
+                this.explorationLoading = false;
+                return;
+            }
+            if (isOutcomeFallbackRetry !== true) {
+                this._didRetryInvalidOutcomes = false;
+            }
             if (this._cancelSource) {
                 this._cancelSource.cancel("Superseded exploration details request");
             }
@@ -288,13 +573,17 @@ export default {
             var reqSeq = this._reqSeq + 1;
             this._reqSeq = reqSeq;
             var requestedQueueID = this.selectedQueueID;
+            var requestedOutcomes = Array.isArray(this.selectedOutcomeOptionsIDs) && this.selectedOutcomeOptionsIDs.length > 0
+                ? this.selectedOutcomeOptionsIDs.slice()
+                : [0];
 
+            this.loadError = "";
             this.explorationLoading = true;
             ApiFetchQueueExplorationDetails(
                 {
                     queueID: requestedQueueID,
                     measurements: this.initialMeasurements,
-                    selectedOutcomeOptionsIDs: this.selectedOutcomeOptionsIDs,
+                    selectedOutcomeOptionsIDs: requestedOutcomes,
                 },
                 { cancelToken: source.token }
             )
@@ -305,23 +594,29 @@ export default {
                     this._cancelSource = null;
                     if (response && response.data && response.data.success === true) {
                         var msg = response.data.message || {};
+                        var nextQueueDetails = msg.queueDetails || {};
                         var availVars = Array.isArray(msg.performaceVariables) ? msg.performaceVariables : [];
-                        this.jobDetailsData.resamplesList = Array.isArray(msg.resamplesList) ? msg.resamplesList : [];
-                        this.jobDetailsData.modelsList = Array.isArray(msg.modelsList) ? msg.modelsList : [];
-                        this.jobDetailsData.queueDetails = msg.queueDetails || {};
-                        this.jobDetailsData.performaceVariables = availVars;
-                        this._loadedQueueID = requestedQueueID;
 
-                        if (this.jobDetailsData.queueDetails.outcomeMappings && this.jobDetailsData.queueDetails.outcomeMappings.length > 0) {
+                        var mappedOptions = [
+                            {
+                                id: 0,
+                                drid: 0,
+                                class_column: "",
+                                class_type: 2,
+                                class_original: "Overall",
+                                class_remapped: "overall",
+                            },
+                        ];
+                        if (nextQueueDetails.outcomeMappings && nextQueueDetails.outcomeMappings.length > 0) {
                             // Copy the first outcomeMapping and modify it as needed
-                            var newOutcomeOption = Object.assign({}, this.jobDetailsData.queueDetails.outcomeMappings[0], {
+                            var newOutcomeOption = Object.assign({}, nextQueueDetails.outcomeMappings[0], {
                                 id: 0,
                                 class_original: "Overall",
                                 class_remapped: "overall",
                             });
 
                             // Prepare selectedOutcomeOptions by mapping outcomeMappings
-                            var mappedOptions = this.jobDetailsData.queueDetails.outcomeMappings.map(function (mapping) {
+                            mappedOptions = nextQueueDetails.outcomeMappings.map(function (mapping) {
                                 return {
                                     id: mapping.id,
                                     drid: mapping.drid,
@@ -333,13 +628,54 @@ export default {
                             });
 
                             mappedOptions.unshift(newOutcomeOption);
-                            this.selectedOutcomeOptions = mappedOptions;
+                        }
+                        this.selectedOutcomeOptions = mappedOptions;
+
+                        // Validate selectedOutcomeOptionsIDs against returned mappedOptions IDs; re-fetch once if invalid
+                        var validIdMap = Object.create(null);
+                        for (var oi = 0; oi < mappedOptions.length; oi++) {
+                            var optIdNum = Number(mappedOptions[oi].id);
+                            if (isFinite(optIdNum)) {
+                                validIdMap[String(optIdNum)] = mappedOptions[oi].id;
+                            }
+                        }
+                        var validatedOutcomes = [];
+                        var seenOutcome = Object.create(null);
+                        for (var ro = 0; ro < requestedOutcomes.length; ro++) {
+                            var key = String(Number(requestedOutcomes[ro]));
+                            if (Object.prototype.hasOwnProperty.call(validIdMap, key) && !seenOutcome[key]) {
+                                seenOutcome[key] = true;
+                                validatedOutcomes.push(validIdMap[key]);
+                            }
+                        }
+                        if (validatedOutcomes.length === 0) {
+                            validatedOutcomes = [0];
+                        } else if (validatedOutcomes.length > 1 && validatedOutcomes.some(function (id) { return Number(id) === 0; })) {
+                            validatedOutcomes = validatedOutcomes.filter(function (id) {
+                                return Number(id) !== 0;
+                            });
+                        }
+                        var hadInvalidOutcome =
+                            validatedOutcomes.length !== requestedOutcomes.length ||
+                            validatedOutcomes.some(function (id, idx) {
+                                return Number(id) !== Number(requestedOutcomes[idx]);
+                            });
+                        if (hadInvalidOutcome) {
+                            this.selectedOutcomeOptionsIDs = validatedOutcomes;
+                            patchQueueSessionState(requestedQueueID, { outcome: validatedOutcomes.slice() });
+                            this.syncExplorationRouteQuery(requestedQueueID);
+                            if (!this._didRetryInvalidOutcomes) {
+                                this._didRetryInvalidOutcomes = true;
+                                this.getDatasetResamples(true);
+                                return;
+                            }
                         }
 
                         // Keep still-valid chosen performance variables; preselect defaults when empty
                         var keptPerformance = (this.jobDetailsData.performance || []).filter(function (item) {
                             return availVars.indexOf(item) !== -1;
                         });
+                        var nextPerformance = keptPerformance;
                         if (keptPerformance.length < 1) {
                             var preferredVariables = ["Accuracy", "PredictAUC", "Sensitivity", "Specificity", "Recall"];
                             var defaults = [];
@@ -357,12 +693,33 @@ export default {
                                     .slice(0, neededVars);
                                 defaults = defaults.concat(additionalVars);
                             }
-                            this.jobDetailsData.performance = defaults;
-                        } else {
-                            this.jobDetailsData.performance = keptPerformance;
+                            nextPerformance = defaults;
                         }
+
+                        this._isHydratingState = true;
+                        this.jobDetailsData.queueDetails = nextQueueDetails;
+                        this.jobDetailsData.modelsList = Array.isArray(msg.modelsList) ? msg.modelsList : [];
+                        this.jobDetailsData.performaceVariables = availVars;
+                        this.jobDetailsData.performance = nextPerformance;
+                        this.jobDetailsData.resamplesList = Array.isArray(msg.resamplesList) ? msg.resamplesList : [];
+                        this._loadedQueueID = requestedQueueID;
+                        this._activeQueueID = String(requestedQueueID);
+                        this.lastLoadedQueueID = requestedQueueID;
+                        this.loadError = "";
+
+                        patchQueueSessionState(requestedQueueID, {
+                            outcome: validatedOutcomes.slice(),
+                            performance: nextPerformance.slice(),
+                        });
+                        this.syncExplorationRouteQuery(requestedQueueID);
+                        this.$nextTick(() => {
+                            this._isHydratingState = false;
+                        });
                     } else {
                         this._loadedQueueID = null;
+                        this.jobDetailsData = createEmptyJobDetailsData();
+                        var serverMsg = response && response.data && typeof response.data.message === "string" ? response.data.message.trim() : "";
+                        this.loadError = serverMsg || ("Could not load Queue #" + String(requestedQueueID) + ". It may have been deleted or is unavailable.");
                         // Something went wrong, cannot fetch details from Server
                         this.$message({
                             message: this.$t("globals.errors.request_general"),
@@ -382,6 +739,8 @@ export default {
                     }
                     this._cancelSource = null;
                     this._loadedQueueID = null;
+                    this.jobDetailsData = createEmptyJobDetailsData();
+                    this.loadError = "Could not load Queue #" + String(requestedQueueID) + ". Please check your connection or return to the Dashboard.";
                     console.log(error);
                     this.explorationLoading = false;
                 });
@@ -437,6 +796,37 @@ export default {
         },
         copyToClipboard(content, event) {
             clipboard(content, event);
+        },
+    },
+    watch: {
+        "$route.query.queue": function () {
+            if (!this._isActiveView || !this.isOnExplorationRoute()) {
+                return;
+            }
+            var urlQueueId = this.resolveQueueFromRoute();
+            if (urlQueueId === null) {
+                return;
+            }
+            if (String(urlQueueId) !== String(this._activeQueueID || "")) {
+                this.resetExploration();
+            }
+        },
+        "jobDetailsData.performance": function (newVal) {
+            if (this._isHydratingState || this._loadedQueueID === null) {
+                return;
+            }
+            var qid = this.jobDetailsData && this.jobDetailsData.queueDetails && this.jobDetailsData.queueDetails.id
+                ? this.jobDetailsData.queueDetails.id
+                : this._loadedQueueID;
+            if (!qid) {
+                return;
+            }
+            var cleaned = Array.isArray(newVal)
+                ? newVal.filter(function (item) {
+                      return typeof item === "string" && item.length > 0;
+                  })
+                : [];
+            patchQueueSessionState(qid, { performance: cleaned });
         },
     },
 };
@@ -586,6 +976,26 @@ export default {
     .header-select {
         width: 100%;
         min-width: 0;
+    }
+}
+
+.exploration-state-alert {
+    margin-bottom: 14px;
+
+    /deep/ .el-alert {
+        border-radius: 10px;
+        padding: 14px 16px;
+        align-items: flex-start;
+    }
+
+    .alert-body-content {
+        margin-top: 4px;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .alert-action-row {
+        margin-top: 10px;
     }
 }
 

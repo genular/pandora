@@ -1025,6 +1025,7 @@ import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { debounce } from "@/utils/helpers";
+import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -1034,7 +1035,70 @@ import responsiveMixin from "@/utils/responsiveMixin";
 
 const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
+const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
+const PARENT_TAB_KEY = "tSNETab";
+const TAB_STATE_KEY = "tsne";
+const DEFAULT_SUB_TAB = "tsne_plot";
+const ALLOWED_SUB_TABS = ["tsne_plot", "tsne_cluster_plot", "tsne_cluster_heatmap_plot_png"];
+const ALLOWED_CTSNE_TABS = ["c_tsne_clusters", "c_tsne_features", "c_tsne_fold_change"];
 const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
+
+function isValidSubTab(name) {
+    return typeof name === "string" && ALLOWED_SUB_TABS.indexOf(name) !== -1;
+}
+
+function isValidCTsneTab(name) {
+    return typeof name === "string" && ALLOWED_CTSNE_TABS.indexOf(name) !== -1;
+}
+
+function extractColumnKeys(list, maxLen) {
+    if (!Array.isArray(list)) {
+        return [];
+    }
+    var limit = typeof maxLen === "number" && maxLen > 0 ? maxLen : 80;
+    var out = [];
+    for (var i = 0; i < list.length && out.length < limit; i++) {
+        var item = list[i];
+        var key = item && typeof item === "object" ? item.remapped : item;
+        if (typeof key === "string" && key) {
+            out.push(key);
+        }
+    }
+    return out;
+}
+
+function resolveColumnsByKeys(keys, availableColumns) {
+    if (!Array.isArray(keys) || keys.length === 0 || !Array.isArray(availableColumns) || availableColumns.length === 0) {
+        return [];
+    }
+    var byKey = Object.create(null);
+    for (var i = 0; i < availableColumns.length; i++) {
+        var col = availableColumns[i];
+        if (col && col.remapped) {
+            byKey[col.remapped] = col;
+        }
+    }
+    var out = [];
+    var seen = Object.create(null);
+    for (var j = 0; j < keys.length; j++) {
+        var k = keys[j];
+        if (typeof k === "string" && byKey[k] && !seen[k]) {
+            seen[k] = true;
+            out.push(byKey[k]);
+        }
+    }
+    return out;
+}
+
+function filterColumnsAgainstAvailable(list, availableColumns) {
+    if (!Array.isArray(list) || list.length === 0) {
+        return [];
+    }
+    if (!Array.isArray(availableColumns) || availableColumns.length === 0) {
+        return list.slice();
+    }
+    return resolveColumnsByKeys(extractColumnKeys(list, list.length), availableColumns);
+}
 const PREPROCESS_RULES = [
     { value: "center", incompatible: [] },
     { value: "scale", incompatible: [] },
@@ -1488,6 +1552,10 @@ export default {
         this._reqSeq = 0;
         this._isActive = true;
         this._fileDirty = false;
+        this._skipNextActivate = false;
+        this._saveTimer = null;
+        this._pendingSaveFileId = null;
+        this._suppressSave = false;
         this._lastFileId = this.selectedFileId;
         this._normalizingWeights = false;
 
@@ -1497,27 +1565,47 @@ export default {
                 self.$store.dispatch("setPandoraEditingTSNESettingsForm", snapshot);
             }
         }, 400);
+
+        if (this.selectedFileId !== null) {
+            this.restoreTabState(this.selectedFileId);
+        }
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
         this._isActive = true;
+        this._skipNextActivate = true;
         this.isTabEnabled();
+        if (this.selectedFileId !== null) {
+            this.syncSubTabToUrl();
+        }
     },
     activated() {
         console.log("activated: " + this.$options.name);
         this._isActive = true;
-        if (this._fileDirty || this._lastFileId !== this.selectedFileId) {
-            this._fileDirty = false;
-            this._lastFileId = this.selectedFileId;
-            this.cancelActiveRequest(true);
-            this.resetVariables();
+        if (this._skipNextActivate) {
+            this._skipNextActivate = false;
+            return;
         }
-        this.isTabEnabled();
+        var currentId = this.selectedFileId;
+        if (this._fileDirty || (currentId !== null && (this._lastFileId === null || String(currentId) !== String(this._lastFileId)))) {
+            this._fileDirty = false;
+            this.handleFileIdTransition(currentId);
+        } else {
+            this.isTabEnabled();
+            this.applyUrlSubTabIfPresent();
+            this.syncSubTabToUrl();
+        }
     },
     deactivated() {
+        if (this._saveTimer && this._pendingSaveFileId !== null && String(this._pendingSaveFileId) === String(this._lastFileId)) {
+            this.persistTabStateNow(this._pendingSaveFileId);
+        }
+        this.clearSaveTimer();
         this._isActive = false;
+        this._skipNextActivate = false;
     },
     beforeDestroy() {
+        this.clearSaveTimer();
         this.cancelActiveRequest(true);
         if (this._debouncedSaveSettings && this._debouncedSaveSettings.clear) {
             this._debouncedSaveSettings.clear();
@@ -1528,6 +1616,241 @@ export default {
         this._svgStore = Object.create(null);
     },
     methods: {
+        getSessionScope(fileId) {
+            if (fileId === null || typeof fileId === "undefined" || fileId === "") {
+                return null;
+            }
+            return "disc:f" + fileId + ":" + TAB_STATE_KEY;
+        },
+        isOnEditingRoute() {
+            return Boolean(this.$route && this.$route.path === EDITING_ROUTE_PATH);
+        },
+        isParentTabActive() {
+            return Boolean(this.$store && this.$store.getters && this.$store.getters.pandoraEditingActiveTabName === PARENT_TAB_KEY);
+        },
+        clearSaveTimer() {
+            if (this._saveTimer) {
+                clearTimeout(this._saveTimer);
+                this._saveTimer = null;
+            }
+            this._pendingSaveFileId = null;
+        },
+        buildSessionSnapshot() {
+            var form = this.settingsForm || createDefaultTsneSettings();
+            var w = form.weights && typeof form.weights === "object" ? form.weights : {};
+            return {
+                activeTab: isValidSubTab(this.activeTab) ? this.activeTab : DEFAULT_SUB_TAB,
+                activeTsneGroupTab:
+                    typeof this.activeTsneGroupTab === "string" && /^tab_tsne_grouped_\d+$/.test(this.activeTsneGroupTab)
+                        ? this.activeTsneGroupTab
+                        : "tab_tsne_grouped_0",
+                cTsneActiveTab: isValidCTsneTab(this.cTsneActiveTab) ? this.cTsneActiveTab : "c_tsne_clusters",
+                settings: sanitizeScalarObject(form, 80),
+                weights: {
+                    AUROC: isFinite(Number(w.AUROC)) ? Number(w.AUROC) : 1,
+                    modularity: isFinite(Number(w.modularity)) ? Number(w.modularity) : 0,
+                    silhouette: isFinite(Number(w.silhouette)) ? Number(w.silhouette) : 0,
+                },
+                selectedColumnKeys: extractColumnKeys(this.selectedColumns, 80),
+                excludedColumnKeys: extractColumnKeys(form.excludedColumns, 80),
+                groupingVariableKeys: extractColumnKeys(form.groupingVariables, 80),
+                colorVariableKeys: extractColumnKeys(form.colorVariables, 80),
+                selectedColumnsSIMONKeys: extractColumnKeys(form.selectedColumnsSIMON, 80),
+            };
+        },
+        persistTabStateNow(fileId) {
+            this.clearSaveTimer();
+            var scope = this.getSessionScope(fileId);
+            if (!scope) {
+                return;
+            }
+            writeSessionState(scope, this.buildSessionSnapshot());
+        },
+        scheduleSaveTabState() {
+            if (this._suppressSave) {
+                return;
+            }
+            var targetId = this._lastFileId !== null ? this._lastFileId : this.selectedFileId;
+            if (targetId === null || typeof targetId === "undefined") {
+                return;
+            }
+            this.clearSaveTimer();
+            this._pendingSaveFileId = targetId;
+            var self = this;
+            this._saveTimer = setTimeout(function () {
+                self._saveTimer = null;
+                var fid = self._pendingSaveFileId;
+                self._pendingSaveFileId = null;
+                if (fid !== null && !self._suppressSave) {
+                    var scope = self.getSessionScope(fid);
+                    if (scope) {
+                        writeSessionState(scope, self.buildSessionSnapshot());
+                    }
+                }
+            }, 250);
+        },
+        syncSubTabToUrl() {
+            if (!this._isActive || !this.isOnEditingRoute() || !this.isParentTabActive()) {
+                return;
+            }
+            if (this.selectedFileId === null || String(this.selectedFileId) !== String(this.primaryFileId)) {
+                return;
+            }
+            var routeFile = this.$route && this.$route.query ? this.$route.query.file : null;
+            if (routeFile !== null && typeof routeFile !== "undefined" && String(routeFile) !== "" && String(routeFile) !== String(this.selectedFileId)) {
+                return;
+            }
+            var safeSub = isValidSubTab(this.activeTab) ? this.activeTab : DEFAULT_SUB_TAB;
+            replaceRouteQuery(this.$router, this.$route, { sub: safeSub }, { sub: DEFAULT_SUB_TAB });
+        },
+        applyUrlSubTabIfPresent() {
+            if (!this.isOnEditingRoute() || !this.isParentTabActive()) {
+                return false;
+            }
+            var rawSub = this.$route && this.$route.query ? this.$route.query.sub : null;
+            if (isValidSubTab(rawSub)) {
+                if (this.activeTab !== rawSub) {
+                    this._suppressSave = true;
+                    this.activeTab = rawSub;
+                    this.$nextTick(() => {
+                        this._suppressSave = false;
+                    });
+                }
+                return true;
+            }
+            return false;
+        },
+        restoreTabState(fileId) {
+            var scope = this.getSessionScope(fileId);
+            var saved = scope ? readSessionState(scope, null) : null;
+            var available = this.availableColumns;
+            var hasAvailable = Array.isArray(available) && available.length > 0;
+
+            var nextSettings;
+            if (saved && typeof saved === "object" && saved.settings && typeof saved.settings === "object") {
+                var mergedInput = Object.assign({}, saved.settings);
+                if (saved.weights && typeof saved.weights === "object") {
+                    mergedInput.weights = saved.weights;
+                }
+                nextSettings = hydrateLocalTsneSettings(mergedInput);
+            } else {
+                var storeSettings = this.$store && this.$store.getters ? this.$store.getters.pandoraEditingTSNESettingsForm : null;
+                nextSettings = hydrateLocalTsneSettings(storeSettings);
+                // Preserve any already-populated local column selections while filtering against current dataset
+                nextSettings.excludedColumns = Array.isArray(this.settingsForm.excludedColumns)
+                    ? this.settingsForm.excludedColumns.slice()
+                    : [];
+                nextSettings.groupingVariables = Array.isArray(this.settingsForm.groupingVariables)
+                    ? this.settingsForm.groupingVariables.slice()
+                    : [];
+                nextSettings.colorVariables = Array.isArray(this.settingsForm.colorVariables)
+                    ? this.settingsForm.colorVariables.slice()
+                    : [];
+                nextSettings.selectedColumnsSIMON = Array.isArray(this.settingsForm.selectedColumnsSIMON)
+                    ? this.settingsForm.selectedColumnsSIMON.slice()
+                    : [];
+            }
+
+            var nextSelectedCols = this.selectedColumns.slice();
+            if (saved && typeof saved === "object" && Array.isArray(saved.selectedColumnKeys)) {
+                nextSelectedCols = hasAvailable ? resolveColumnsByKeys(saved.selectedColumnKeys, available) : nextSelectedCols;
+            } else if (hasAvailable) {
+                nextSelectedCols = filterColumnsAgainstAvailable(nextSelectedCols, available);
+            }
+
+            if (saved && typeof saved === "object" && Array.isArray(saved.excludedColumnKeys)) {
+                nextSettings.excludedColumns = hasAvailable ? resolveColumnsByKeys(saved.excludedColumnKeys, available) : [];
+            } else if (hasAvailable) {
+                nextSettings.excludedColumns = filterColumnsAgainstAvailable(nextSettings.excludedColumns, available);
+            }
+
+            if (saved && typeof saved === "object" && Array.isArray(saved.groupingVariableKeys)) {
+                nextSettings.groupingVariables = hasAvailable ? resolveColumnsByKeys(saved.groupingVariableKeys, available) : [];
+            } else if (hasAvailable) {
+                nextSettings.groupingVariables = filterColumnsAgainstAvailable(nextSettings.groupingVariables, available);
+            }
+
+            if (saved && typeof saved === "object" && Array.isArray(saved.colorVariableKeys)) {
+                nextSettings.colorVariables = hasAvailable ? resolveColumnsByKeys(saved.colorVariableKeys, available) : [];
+            } else if (hasAvailable) {
+                nextSettings.colorVariables = filterColumnsAgainstAvailable(nextSettings.colorVariables, available);
+            }
+
+            if (saved && typeof saved === "object" && Array.isArray(saved.selectedColumnsSIMONKeys)) {
+                nextSettings.selectedColumnsSIMON = hasAvailable ? resolveColumnsByKeys(saved.selectedColumnsSIMONKeys, available) : [];
+            } else if (hasAvailable) {
+                nextSettings.selectedColumnsSIMON = filterColumnsAgainstAvailable(nextSettings.selectedColumnsSIMON, available);
+            }
+
+            var urlSub = this.isOnEditingRoute() && this.$route && this.$route.query ? this.$route.query.sub : null;
+            var nextSub = DEFAULT_SUB_TAB;
+            if (isValidSubTab(urlSub)) {
+                nextSub = urlSub;
+            } else if (saved && typeof saved === "object" && isValidSubTab(saved.activeTab)) {
+                nextSub = saved.activeTab;
+            }
+
+            var nextGroupTab =
+                saved && typeof saved === "object" && typeof saved.activeTsneGroupTab === "string" && /^tab_tsne_grouped_\d+$/.test(saved.activeTsneGroupTab)
+                    ? saved.activeTsneGroupTab
+                    : "tab_tsne_grouped_0";
+            var nextCTsneTab =
+                saved && typeof saved === "object" && isValidCTsneTab(saved.cTsneActiveTab)
+                    ? saved.cTsneActiveTab
+                    : "c_tsne_clusters";
+
+            this._suppressSave = true;
+            var prevKeys = extractColumnKeys(this.selectedColumns, this.selectedColumns.length).join("\0");
+            var nextKeys = extractColumnKeys(nextSelectedCols, nextSelectedCols.length).join("\0");
+            if (prevKeys !== nextKeys) {
+                this.selectedColumns = nextSelectedCols;
+            }
+            this.settingsForm = nextSettings;
+            this.activeTab = nextSub;
+            this.activeTsneGroupTab = nextGroupTab;
+            this.cTsneActiveTab = nextCTsneTab;
+            this.$nextTick(() => {
+                this._suppressSave = false;
+            });
+        },
+        handleFileIdTransition(newId) {
+            if (newId === null || typeof newId === "undefined") {
+                this.isTabEnabled();
+                return;
+            }
+            if (this._lastFileId === null) {
+                // Initial hydration from null -> fileId: preserve & filter Vuex/session columns instead of wiping
+                this._lastFileId = newId;
+                this.restoreTabState(newId);
+                this.isTabEnabled();
+                this.syncSubTabToUrl();
+                return;
+            }
+            if (String(newId) !== String(this._lastFileId)) {
+                // Genuine dataset switch (e.g., cyclists.csv -> vast.csv): wipe stale columns cleanly
+                this.clearSaveTimer();
+                this._lastFileId = newId;
+                this.cancelActiveRequest(true);
+                this._suppressSave = true;
+                this.resetVariables();
+                var nextScope = this.getSessionScope(newId);
+                if (nextScope) {
+                    removeSessionState(nextScope);
+                }
+                var appliedUrlSub = this.applyUrlSubTabIfPresent();
+                this.$nextTick(() => {
+                    this._suppressSave = false;
+                    if (appliedUrlSub) {
+                        this.persistTabStateNow(newId);
+                    }
+                });
+                this.isTabEnabled();
+                this.syncSubTabToUrl();
+                return;
+            }
+            this.isTabEnabled();
+            this.syncSubTabToUrl();
+        },
         getBaseFilename() {
             var base =
                 Array.isArray(this.selectedFiles) && this.selectedFiles[0] && this.selectedFiles[0].basename
@@ -2224,6 +2547,16 @@ export default {
                             message: this.plotError,
                             type: "error",
                         });
+                    } else {
+                        var hasActivePlot =
+                            (this.activeTab === "tsne_plot" && normalizedTsne.length > 0) ||
+                            (this.activeTab === "tsne_cluster_plot" && Boolean(clustUrl)) ||
+                            (this.activeTab === "tsne_cluster_heatmap_plot_png" && Boolean(heatUrl));
+                        if (!hasActivePlot) {
+                            this.activeTab = normalizedTsne.length > 0
+                                ? "tsne_plot"
+                                : (clustUrl ? "tsne_cluster_plot" : "tsne_cluster_heatmap_plot_png");
+                        }
                     }
                     this.loadingPlot = false;
                 })
@@ -2250,6 +2583,8 @@ export default {
                 });
         },
         resetSettings() {
+            this.clearSaveTimer();
+            this._suppressSave = true;
             const defaults = createDefaultTsneSettings();
             this.settingsForm = defaults;
             this.selectedColumns = [];
@@ -2258,11 +2593,18 @@ export default {
                 this._debouncedSaveSettings.clear();
             }
             this.$store.dispatch("setPandoraEditingTSNESettingsForm", cloneTsneSettingsForStore(defaults));
+            var scope = this.getSessionScope(this._lastFileId !== null ? this._lastFileId : this.selectedFileId);
+            if (scope) {
+                removeSessionState(scope);
+            }
+            this.$nextTick(() => {
+                this._suppressSave = false;
+            });
         },
         resetVariables() {
             this.bottomBarOpen = false;
             this.machineLearningDialogVisible = false;
-            this.activeTab = "tsne_plot";
+            this.activeTab = DEFAULT_SUB_TAB;
             this.cTsneActiveTab = "c_tsne_clusters";
             this.plotError = "";
             this.selectedColumns = [];
@@ -2282,13 +2624,47 @@ export default {
         },
     },
     watch: {
+        activeTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+            this.syncSubTabToUrl();
+        },
+        activeTsneGroupTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+        },
+        cTsneActiveTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+        },
+        selectedColumns() {
+            this.scheduleSaveTabState();
+        },
         settingsForm: {
             handler(newVal) {
-                if (this._debouncedSaveSettings && newVal) {
+                if (!this._suppressSave && this._debouncedSaveSettings && newVal) {
                     this._debouncedSaveSettings(cloneTsneSettingsForStore(newVal));
                 }
+                this.scheduleSaveTabState();
             },
             deep: true,
+        },
+        "$route.query.sub"(next, prev) {
+            if (!this._isActive || !this.isOnEditingRoute() || !this.isParentTabActive() || next === prev) {
+                return;
+            }
+            if (isValidSubTab(next)) {
+                if (this.activeTab !== next) {
+                    this.activeTab = next;
+                }
+            } else if ((typeof next === "undefined" || next === null || next === "") && isValidSubTab(prev)) {
+                if (this.activeTab !== DEFAULT_SUB_TAB) {
+                    this.activeTab = DEFAULT_SUB_TAB;
+                }
+            }
         },
         datasetAnalysisSortColumnOptions(opts) {
             if (!Array.isArray(opts) || opts.length === 0) {
@@ -2303,18 +2679,17 @@ export default {
             }
         },
         selectedFileId(newId) {
-            if (newId === this._lastFileId) {
+            if (newId === this._lastFileId || (newId !== null && this._lastFileId !== null && String(newId) === String(this._lastFileId))) {
                 return;
             }
             if (!this._isActive) {
-                this._fileDirty = true;
+                if (newId !== null) {
+                    this._fileDirty = true;
+                }
                 return;
             }
-            this._lastFileId = newId;
             this._fileDirty = false;
-            this.cancelActiveRequest(true);
-            this.resetVariables();
-            this.isTabEnabled();
+            this.handleFileIdTransition(newId);
         },
         primaryFileId() {
             if (this._isActive) {

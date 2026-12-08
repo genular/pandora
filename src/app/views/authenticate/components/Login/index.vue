@@ -64,6 +64,7 @@
 </template>
 <script>
 import { isValidUsername, isValidPassword } from "@/utils/validate/forms";
+import { getSafeRedirect } from "@/utils/viewState";
 
 export default {
     name: "Login",
@@ -111,8 +112,23 @@ export default {
     methods: {
         navigateTo(action) {
             if (!this.$config.isDemoServer) {
+                var query = {};
+                var actionStr = typeof action === "string" ? action : "login";
+                var parts = actionStr.split("&");
+                query.action = parts[0] || "login";
+                for (var i = 1; i < parts.length; i++) {
+                    var kv = parts[i].split("=");
+                    if (kv[0]) {
+                        query[kv[0]] = kv.length > 1 ? kv.slice(1).join("=") : "";
+                    }
+                }
+                var redirect = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
+                if (redirect) {
+                    query.redirect = redirect;
+                }
                 this.$router.push({
-                    path: "/authenticate/?action=" + action,
+                    path: "/authenticate/",
+                    query: query,
                 });
             } else {
                 this.$message({
@@ -134,9 +150,8 @@ export default {
                         .then((status) => {
                             this.loadingWizard = false;
                             if (status === true) {
-                                this.$router.push({
-                                    path: "/",
-                                });
+                                var safeTarget = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
+                                this.$router.push(safeTarget || "/");
                             } else {
                                 console.log("Cannot login user!");
                             }

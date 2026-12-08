@@ -1,7 +1,27 @@
 <template>
     <div class="app-container">
+        <div v-if="missingFileId !== null" class="analysis-missing-file">
+            <el-alert
+                type="warning"
+                show-icon
+                :closable="false"
+                title="Dataset not available"
+                :description="missingFileMessage"
+            ></el-alert>
+            <div class="analysis-missing-file-actions">
+                <el-button type="primary" size="small" icon="el-icon-folder-opened" @click="goToWorkspace">
+                    Go to Workspace
+                </el-button>
+            </div>
+        </div>
         <div
-            v-if="selectedFiles.length > 0"
+            v-else-if="hydratingFile && selectedFiles.length === 0"
+            class="analysis-content-wrap"
+            v-loading="true"
+            :element-loading-text="$t('globals.page_loading')"
+        ></div>
+        <div
+            v-else-if="selectedFiles.length > 0"
             class="analysis-content-wrap"
             v-loading="isLoading"
             :element-loading-text="$t('globals.page_loading')"
@@ -82,8 +102,48 @@
 </template>
 <script>
 import { createHashFromArrayID } from "@/utils/helpers";
+import { replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
+import { readFilesInUserDirectory as ApiReadFilesInUserDirectory } from "@/api/backend";
 import { FileDetails, PackageSelection, StartButton } from "./components";
 import htmlentities from "@/utils/3rdparty/htmlentities";
+
+function buildSelectedFileRecord(file) {
+    if (!file || typeof file !== "object") {
+        return null;
+    }
+    var id = parsePositiveInt(file.id);
+    var itemType = parseInt(file.item_type, 10) || 1;
+    if (id === null || itemType === 3) {
+        return null;
+    }
+    var rawExt = file.extension ? String(file.extension) : "";
+    var cleanExt = rawExt.replace(/^\./, "");
+    var dispName = file.display_filename ? String(file.display_filename) : "";
+    var fullName = dispName;
+    if (rawExt) {
+        var dotExt = rawExt.charAt(0) === "." ? rawExt : "." + rawExt;
+        if (dispName.toLowerCase().slice(-dotExt.length) !== dotExt.toLowerCase()) {
+            fullName = dispName + dotExt;
+        }
+    }
+    return {
+        id: id,
+        basename: fullName,
+        extension: cleanExt,
+        item_type: itemType,
+    };
+}
+
+function isCsvFileRecord(record) {
+    if (!record) {
+        return false;
+    }
+    var ext = String(record.extension || "").replace(/^\./, "").toLowerCase();
+    if (ext === "csv") {
+        return true;
+    }
+    return /\.csv$/i.test(String(record.basename || ""));
+}
 
 function computePackageDisabled(pkg, uniqueCount) {
     if (!pkg || typeof pkg !== "object") {
@@ -132,6 +192,9 @@ export default {
     data() {
         return {
             loadingCount: 0,
+            hydratingFile: false,
+            missingFileId: null,
+            missingFileMessage: "",
             errorDialogVisible: false,
             errorDialogMessage: "",
             errorDialogType: "server_error",
@@ -204,29 +267,135 @@ export default {
     mounted() {
         console.log("mounted: analysis");
         this._hasMounted = true;
-        this.initFeatures();
+        this._fileHydrateSeq = 0;
+        this.ensureFileAndInit(false);
     },
     activated() {
         if (this._hasMounted) {
             this._hasMounted = false;
             return;
         }
-        if (this.selectedFiles.length === 0) {
-            return;
-        }
-        var currentHash = createHashFromArrayID(this.selectedFiles);
-        var hasPackages = this.avaliablePackages.length > 0 || this.selectedPackages.length > 0;
-        if (!hasPackages || this.selectedFilesHash !== currentHash) {
-            this.initFeatures(!hasPackages);
-        }
+        this.ensureFileAndInit(true);
     },
     deactivated() {
         this._hasMounted = false;
+        this._fileHydrateSeq = (this._fileHydrateSeq || 0) + 1;
+        this.hydratingFile = false;
     },
     beforeDestroy() {
+        this._fileHydrateSeq = (this._fileHydrateSeq || 0) + 1;
+        this.hydratingFile = false;
         this.loadingCount = 0;
     },
     methods: {
+        goToWorkspace() {
+            this.$router.push({
+                path: "/workspace/index",
+            });
+        },
+        syncFileQuery() {
+            if (!this.$route || this.$route.path !== "/apps/supervised-learning/start-analysis") {
+                return;
+            }
+            var first = Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+            var fileId = first ? parsePositiveInt(first.id) : null;
+            if (fileId !== null) {
+                replaceRouteQuery(this.$router, this.$route, { file: String(fileId) });
+            }
+        },
+        lookupFileByIdInDirectory(directory, targetId) {
+            return ApiReadFilesInUserDirectory({
+                selectedDirectory: directory,
+                settings: { sort_by: "created", sort: true },
+            }).then(function (response) {
+                if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
+                    var list = response.data.message;
+                    for (var i = 0; i < list.length; i++) {
+                        var item = list[i];
+                        if (item && parsePositiveInt(item.id) === targetId && parseInt(item.item_type, 10) !== 3) {
+                            return buildSelectedFileRecord(item);
+                        }
+                    }
+                }
+                return null;
+            });
+        },
+        ensureFileAndInit(isActivated) {
+            var seq = (this._fileHydrateSeq || 0) + 1;
+            this._fileHydrateSeq = seq;
+
+            var queryFileId = this.$route && this.$route.query ? parsePositiveInt(this.$route.query.file) : null;
+            var firstSelected = Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+            var currentFileId = firstSelected ? parsePositiveInt(firstSelected.id) : null;
+
+            if (queryFileId !== null && queryFileId !== currentFileId) {
+                this.hydratingFile = true;
+                this.missingFileId = null;
+                this.missingFileMessage = "";
+                var primaryDir = this.$store.getters.workspace_current_directory || "uploads";
+
+                this.lookupFileByIdInDirectory(primaryDir, queryFileId)
+                    .then((found) => {
+                        if (seq !== this._fileHydrateSeq) {
+                            return null;
+                        }
+                        if (found || primaryDir === "uploads") {
+                            return found;
+                        }
+                        return this.lookupFileByIdInDirectory("uploads", queryFileId);
+                    })
+                    .then((record) => {
+                        if (seq !== this._fileHydrateSeq) {
+                            return;
+                        }
+                        this.hydratingFile = false;
+                        if (!record) {
+                            this.missingFileId = queryFileId;
+                            this.missingFileMessage = "Dataset #" + queryFileId + " could not be found in your workspace. It may have been deleted or moved.";
+                            return;
+                        }
+                        if (!isCsvFileRecord(record)) {
+                            this.missingFileId = queryFileId;
+                            this.missingFileMessage = "Dataset #" + queryFileId + " is not a supported CSV file. Please select a CSV dataset in Workspace.";
+                            return;
+                        }
+                        this.missingFileId = null;
+                        this.missingFileMessage = "";
+                        this.selectedFiles = [record];
+                        this.syncFileQuery();
+                        this.initFeatures();
+                    })
+                    .catch((error) => {
+                        if (seq !== this._fileHydrateSeq) {
+                            return;
+                        }
+                        console.log("Failed to hydrate dataset #" + queryFileId + ":", error);
+                        this.hydratingFile = false;
+                        this.missingFileId = queryFileId;
+                        this.missingFileMessage = "Dataset #" + queryFileId + " could not be loaded from your workspace. Please return to Workspace and select a dataset.";
+                    });
+                return;
+            }
+
+            this.hydratingFile = false;
+            this.missingFileId = null;
+            this.missingFileMessage = "";
+
+            if (currentFileId === null) {
+                return;
+            }
+
+            this.syncFileQuery();
+            if (!isActivated) {
+                this.initFeatures();
+            } else {
+                var currentHash = createHashFromArrayID(this.selectedFiles);
+                var hasPackages = this.avaliablePackages.length > 0 || this.selectedPackages.length > 0;
+                if (!hasPackages || this.selectedFilesHash !== currentHash) {
+                    this.initFeatures(!hasPackages);
+                }
+            }
+        },
         loadingStart() {
             this.loadingCount += 1;
         },
@@ -362,10 +531,43 @@ export default {
         selectedOutcome: function (selectedOutcomes) {
             this.checkIsValidOutcome(selectedOutcomes);
         },
+        selectedFiles: function (newFiles) {
+            if (this.missingFileId === null && Array.isArray(newFiles) && newFiles.length > 0) {
+                this.syncFileQuery();
+            }
+        },
+        "$route.query.file": function (newVal) {
+            if (!this.$route || this.$route.path !== "/apps/supervised-learning/start-analysis") {
+                return;
+            }
+            var parsed = parsePositiveInt(newVal);
+            if (parsed === null) {
+                return;
+            }
+            var first = Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+            var currentId = first ? parsePositiveInt(first.id) : null;
+            if (parsed !== currentId && parsed !== this.missingFileId) {
+                this.ensureFileAndInit(false);
+            }
+        },
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+.analysis-missing-file {
+    max-width: 640px;
+    margin: 24px auto;
+    padding: 16px;
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+    .analysis-missing-file-actions {
+        margin-top: 14px;
+    }
+}
+
 .analysis-content-wrap {
     min-height: 240px;
 }

@@ -43,6 +43,8 @@
     </div>
 </template>
 <script>
+import { replaceRouteQuery } from "@/utils/viewState";
+
 export default {
     computed: {
         selectedFiles: {
@@ -72,15 +74,34 @@ export default {
     },
     methods: {
         closeSelectedQueue() {
+            if (this.$route && this.$route.query && typeof this.$route.query.queue !== "undefined") {
+                replaceRouteQuery(this.$router, this.$route, {
+                    queue: null,
+                    split: null,
+                    models: null,
+                    tab: null,
+                    chart: null,
+                    view: null,
+                    outcome: null,
+                });
+            }
             this.$store.dispatch("resetPandoraSelectedQueue");
         },
         closeSelectedFile(selectdFileID) {
-            if (this.selectedFiles.length === 1) {
+            var remaining = this.selectedFiles.filter(function (item) {
+                return selectdFileID !== item.id;
+            });
+            if (this.selectedFiles.length <= 1 || remaining.length === 0) {
+                if (this.$route && this.$route.query && typeof this.$route.query.file !== "undefined") {
+                    replaceRouteQuery(this.$router, this.$route, {
+                        file: null,
+                        tab: null,
+                        sub: null,
+                    });
+                }
                 this.$store.dispatch("resetPandoraSelectedFiles");
             } else {
-                this.selectedFiles = this.selectedFiles.filter(function (item) {
-                    return selectdFileID !== item.id;
-                });
+                this.selectedFiles = remaining;
                 this.selectedFileDetails = { id: null, columns: [], summary: [] };
             }
         },

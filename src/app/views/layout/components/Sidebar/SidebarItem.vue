@@ -46,6 +46,7 @@
 <script>
 import { generateRouteTitle } from "@/utils/i18n";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { parsePositiveInt } from "@/utils/viewState";
 
 export default {
     name: "SidebarItem",
@@ -188,7 +189,16 @@ export default {
             if (this.$route.path === "/" || this.$route.path === "/dashboard") {
                 return;
             }
-            if (this.getRestrictionFailure(this.$route) !== null) {
+            var restrictions = this.$route.meta.restrictions;
+            var query = this.$route.query || {};
+            var failure = this.getRestrictionFailure(this.$route);
+            if (failure === "action" && restrictions.actionType === "pandoraExplorationSelectedQueueID" && parsePositiveInt(query.queue) !== null) {
+                return;
+            }
+            if (failure === "file" && restrictions.file === true && parsePositiveInt(query.file) !== null) {
+                return;
+            }
+            if (failure !== null) {
                 this.$router.push({
                     path: "/",
                 });

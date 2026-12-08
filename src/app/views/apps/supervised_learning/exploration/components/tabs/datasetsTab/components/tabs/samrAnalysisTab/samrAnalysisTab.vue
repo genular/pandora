@@ -206,10 +206,60 @@
 import axios from "axios";
 import { fetchSamrFormOptions, submitSAMJob } from "@/api/analysis";
 import responsiveMixin from "@/utils/responsiveMixin";
-import { encodeJsonBase64 } from "@/utils/helpers";
+import { debounce, encodeJsonBase64 } from "@/utils/helpers";
+import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import { downloadTextBlob } from "@/utils/plotMedia";
 
 var NUMERIC_FIELDS = ["score", "fold_change", "q_value", "row", "numerator", "denominator"];
+
+function firstQueryScalar(val) {
+    if (Array.isArray(val)) {
+        return val.length > 0 ? val[0] : undefined;
+    }
+    return val;
+}
+
+function createDefaultSamSettings() {
+    return {
+        deltaInput: {
+            value: 0.01,
+        },
+        responseType_array: "Two class unpaired",
+        testStatistic: "standard",
+        centerArrays: "No",
+        analysisType: "Standard",
+        timeSummaryType: "slope",
+        numberOfNeighbors: {
+            value: 10,
+        },
+        nperms: {
+            value: 100,
+        },
+        random_seed: 6187,
+    };
+}
+
+function clampNumericOption(value, optObj, fallback) {
+    var num = typeof value === "number" && isFinite(value) ? value : fallback;
+    if (optObj && typeof optObj === "object") {
+        if (typeof optObj.min === "number" && isFinite(optObj.min) && num < optObj.min) {
+            num = optObj.min;
+        }
+        if (typeof optObj.max === "number" && isFinite(optObj.max) && num > optObj.max) {
+            num = optObj.max;
+        }
+    }
+    return num;
+}
+
+function hasOptionValue(optionsList, targetValue) {
+    if (!Array.isArray(optionsList) || optionsList.length === 0) {
+        return true;
+    }
+    return optionsList.some(function (opt) {
+        return opt && opt.value === targetValue;
+    });
+}
 
 function toFiniteNumber(val) {
     if (val === null || typeof val === "undefined" || val === "") {
@@ -295,6 +345,12 @@ export default {
             type: Boolean,
             default: true,
         },
+        jobDetailsData: {
+            type: Object,
+            default: function () {
+                return {};
+            },
+        },
     },
     data() {
         return {
@@ -353,6 +409,11 @@ export default {
         };
     },
     computed: {
+        effectiveQueueId() {
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
+            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID) || 0;
+        },
         isTimecourseResponse() {
             var resp = this.settingsForm && this.settingsForm.responseType_array ? String(this.settingsForm.responseType_array).toLowerCase() : "";
             return resp.indexOf("timecourse") !== -1;
@@ -379,14 +440,26 @@ export default {
         this._jobCancelSource = null;
         this._jobSeq = 0;
         this._elapsedTimer = null;
+        this._isHydratingSam = false;
+        this._isAutoSyncingResponse = false;
+        this._hasCustomResponseType = false;
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
+        this._debouncedPersist = debounce(() => {
+            this.persistSamState();
+        }, 150);
+        this.hydrateSamState();
     },
     mounted() {
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         this.syncDefaultResponseByClassCount();
         if (this.isTabDisabled === false) {
             this.handleFetchFormOptions();
         }
     },
     beforeDestroy() {
+        if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
+            this._debouncedPersist.clear();
+        }
         this.stopElapsedTimer();
         this._jobSeq += 1;
         if (this._optionsCancelSource) {
@@ -399,6 +472,77 @@ export default {
         }
     },
     methods: {
+        getStorageScope() {
+            var qid = this.effectiveQueueId;
+            var sid = parsePositiveInt(this.selectedFeatureSetId);
+            if (!qid || !sid) {
+                return "";
+            }
+            return "exp:q" + String(qid) + ":s" + String(sid) + ":sam";
+        },
+        hydrateSamState() {
+            this._isHydratingSam = true;
+            var scope = this.getStorageScope();
+            var saved = scope ? readSessionState(scope, null) : null;
+            var clean = saved && typeof saved === "object" && !Array.isArray(saved) ? sanitizeScalarObject(saved) : {};
+            var nextForm = createDefaultSamSettings();
+
+            if (typeof clean.deltaInputValue === "number" && isFinite(clean.deltaInputValue)) {
+                nextForm.deltaInput.value = clampNumericOption(clean.deltaInputValue, this.settingOptions.deltaInput, 0.01);
+            }
+            if (typeof clean.numberOfNeighborsValue === "number" && isFinite(clean.numberOfNeighborsValue)) {
+                nextForm.numberOfNeighbors.value = clampNumericOption(clean.numberOfNeighborsValue, this.settingOptions.numberOfNeighbors, 10);
+            }
+            if (typeof clean.npermsValue === "number" && isFinite(clean.npermsValue)) {
+                nextForm.nperms.value = clampNumericOption(clean.npermsValue, this.settingOptions.nperms, 100);
+            }
+            if (typeof clean.random_seed === "number" && isFinite(clean.random_seed) && clean.random_seed >= 1 && clean.random_seed <= 10000) {
+                nextForm.random_seed = Math.round(clean.random_seed);
+            }
+            if (typeof clean.responseType_array === "string" && clean.responseType_array.length > 0) {
+                nextForm.responseType_array = clean.responseType_array;
+            }
+            if (typeof clean.testStatistic === "string" && clean.testStatistic.length > 0) {
+                nextForm.testStatistic = clean.testStatistic;
+            }
+            if (typeof clean.centerArrays === "string" && clean.centerArrays.length > 0) {
+                nextForm.centerArrays = clean.centerArrays;
+            }
+            if (typeof clean.analysisType === "string" && clean.analysisType.length > 0) {
+                nextForm.analysisType = clean.analysisType;
+            }
+            if (typeof clean.timeSummaryType === "string" && clean.timeSummaryType.length > 0) {
+                nextForm.timeSummaryType = clean.timeSummaryType;
+            }
+
+            this._hasCustomResponseType = Boolean(clean.hasCustomResponseType === true);
+            this.settingsForm = nextForm;
+            this.$nextTick(() => {
+                this._isHydratingSam = false;
+            });
+        },
+        persistSamState() {
+            if (this._isHydratingSam) {
+                return;
+            }
+            var scope = this.getStorageScope();
+            if (!scope) {
+                return;
+            }
+            var payload = sanitizeScalarObject({
+                deltaInputValue: this.settingsForm.deltaInput ? Number(this.settingsForm.deltaInput.value) : 0.01,
+                responseType_array: this.settingsForm.responseType_array || "Two class unpaired",
+                testStatistic: this.settingsForm.testStatistic || "standard",
+                centerArrays: this.settingsForm.centerArrays || "No",
+                analysisType: this.settingsForm.analysisType || "Standard",
+                timeSummaryType: this.settingsForm.timeSummaryType || "slope",
+                numberOfNeighborsValue: this.settingsForm.numberOfNeighbors ? Number(this.settingsForm.numberOfNeighbors.value) : 10,
+                npermsValue: this.settingsForm.nperms ? Number(this.settingsForm.nperms.value) : 100,
+                random_seed: Number(this.settingsForm.random_seed),
+                hasCustomResponseType: Boolean(this._hasCustomResponseType),
+            });
+            writeSessionState(scope, payload);
+        },
         startElapsedTimer() {
             this.stopElapsedTimer();
             this.elapsedSec = 0;
@@ -532,14 +676,21 @@ export default {
                 });
         },
         syncDefaultResponseByClassCount() {
+            if (this._hasCustomResponseType) {
+                return;
+            }
             var nonZeroClasses = (Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : []).filter(function (opt) {
                 return opt && Number(opt.id) > 0;
             });
+            this._isAutoSyncingResponse = true;
             if (nonZeroClasses.length >= 3 && this.settingsForm.responseType_array === "Two class unpaired") {
                 this.settingsForm.responseType_array = "Multiclass";
             } else if (nonZeroClasses.length === 2 && this.settingsForm.responseType_array === "Multiclass") {
                 this.settingsForm.responseType_array = "Two class unpaired";
             }
+            this.$nextTick(() => {
+                this._isAutoSyncingResponse = false;
+            });
         },
         handleFetchFormOptions() {
             if (this._optionsCancelSource) {
@@ -554,18 +705,75 @@ export default {
                     this._optionsCancelSource = null;
                     if (response && response.data && response.data.status === "success" && response.data.message) {
                         this.settingOptions = response.data.message;
-                        if (!this.settingsForm.analysisType && Array.isArray(this.settingOptions.analysisType) && this.settingOptions.analysisType.length > 0) {
+                        this._isHydratingSam = true;
+                        if (
+                            Array.isArray(this.settingOptions.responseType_array) &&
+                            this.settingOptions.responseType_array.length > 0 &&
+                            (!this.settingsForm.responseType_array || !hasOptionValue(this.settingOptions.responseType_array, this.settingsForm.responseType_array))
+                        ) {
+                            this.settingsForm.responseType_array = this.settingOptions.responseType_array[0].value;
+                        }
+                        if (
+                            Array.isArray(this.settingOptions.testStatistic) &&
+                            this.settingOptions.testStatistic.length > 0 &&
+                            (!this.settingsForm.testStatistic || !hasOptionValue(this.settingOptions.testStatistic, this.settingsForm.testStatistic))
+                        ) {
+                            this.settingsForm.testStatistic = this.settingOptions.testStatistic[0].value;
+                        }
+                        if (
+                            Array.isArray(this.settingOptions.centerArrays) &&
+                            this.settingOptions.centerArrays.length > 0 &&
+                            (!this.settingsForm.centerArrays || !hasOptionValue(this.settingOptions.centerArrays, this.settingsForm.centerArrays))
+                        ) {
+                            this.settingsForm.centerArrays = this.settingOptions.centerArrays[0].value;
+                        }
+                        if (
+                            Array.isArray(this.settingOptions.analysisType) &&
+                            this.settingOptions.analysisType.length > 0 &&
+                            (!this.settingsForm.analysisType || !hasOptionValue(this.settingOptions.analysisType, this.settingsForm.analysisType))
+                        ) {
                             this.settingsForm.analysisType = this.settingOptions.analysisType[0].value;
                         }
-                        if (!this.settingsForm.timeSummaryType && Array.isArray(this.settingOptions.timeSummaryType) && this.settingOptions.timeSummaryType.length > 0) {
+                        if (
+                            Array.isArray(this.settingOptions.timeSummaryType) &&
+                            this.settingOptions.timeSummaryType.length > 0 &&
+                            (!this.settingsForm.timeSummaryType || !hasOptionValue(this.settingOptions.timeSummaryType, this.settingsForm.timeSummaryType))
+                        ) {
                             this.settingsForm.timeSummaryType = this.settingOptions.timeSummaryType[0].value;
                         }
                         if (typeof this.settingOptions.deltaInput === "object" && this.settingOptions.deltaInput !== null) {
-                            var minDelta = typeof this.settingOptions.deltaInput.min === "number" ? this.settingOptions.deltaInput.min : 0.01;
-                            if (!this.settingsForm.deltaInput.value || this.settingsForm.deltaInput.value < minDelta) {
-                                this.settingsForm.deltaInput.value = this.settingOptions.deltaInput.value || minDelta;
-                            }
+                            var fallbackDelta =
+                                typeof this.settingOptions.deltaInput.value === "number"
+                                    ? this.settingOptions.deltaInput.value
+                                    : typeof this.settingOptions.deltaInput.min === "number"
+                                    ? this.settingOptions.deltaInput.min
+                                    : 0.01;
+                            this.settingsForm.deltaInput.value = clampNumericOption(
+                                this.settingsForm.deltaInput.value,
+                                this.settingOptions.deltaInput,
+                                fallbackDelta
+                            );
                         }
+                        if (typeof this.settingOptions.numberOfNeighbors === "object" && this.settingOptions.numberOfNeighbors !== null) {
+                            var fallbackKnn =
+                                typeof this.settingOptions.numberOfNeighbors.value === "number" ? this.settingOptions.numberOfNeighbors.value : 10;
+                            this.settingsForm.numberOfNeighbors.value = clampNumericOption(
+                                this.settingsForm.numberOfNeighbors.value,
+                                this.settingOptions.numberOfNeighbors,
+                                fallbackKnn
+                            );
+                        }
+                        if (typeof this.settingOptions.nperms === "object" && this.settingOptions.nperms !== null) {
+                            var fallbackPerms = typeof this.settingOptions.nperms.value === "number" ? this.settingOptions.nperms.value : 100;
+                            this.settingsForm.nperms.value = clampNumericOption(
+                                this.settingsForm.nperms.value,
+                                this.settingOptions.nperms,
+                                fallbackPerms
+                            );
+                        }
+                        this.$nextTick(() => {
+                            this._isHydratingSam = false;
+                        });
                     } else {
                         console.log(response ? response.data : null);
                     }
@@ -637,7 +845,25 @@ export default {
         },
     },
     watch: {
-        selectedFeatureSetId() {
+        "settingsForm.responseType_array": function () {
+            if (!this._isHydratingSam && !this._isAutoSyncingResponse) {
+                this._hasCustomResponseType = true;
+            }
+        },
+        settingsForm: {
+            deep: true,
+            handler() {
+                if (!this._isHydratingSam && this._debouncedPersist) {
+                    this._debouncedPersist();
+                }
+            },
+        },
+        selectedFeatureSetId(newVal) {
+            var nextSplit = Number(newVal) || 0;
+            if (nextSplit === this._lastSplitId) {
+                return;
+            }
+            this._lastSplitId = nextSplit;
             if (this.loadingResults) {
                 this.cancelSAMJob(true);
             }
@@ -646,6 +872,7 @@ export default {
                 request: null,
                 contrast_info: null,
             };
+            this.hydrateSamState();
             this.syncDefaultResponseByClassCount();
         },
         selectedOutcomeOptions() {

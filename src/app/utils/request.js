@@ -4,6 +4,7 @@ import { Notification } from "element-ui";
 import { store } from "@/store";
 import { IsJsonString } from "@/utils/helpers";
 import { decodeBase64Utf8 } from "@/utils/plotMedia";
+import { buildLoginHashUrl } from "@/utils/viewState";
 
 import * as dataReceiver from "crypto-js";
 
@@ -154,7 +155,8 @@ service.interceptors.response.use(
 
                     var currentHash = window.location.hash || "";
                     if (currentHash.indexOf("#/authenticate") !== 0) {
-                        window.location.hash = "#/authenticate/?action=login";
+                        var currentPath = currentHash.indexOf("#") === 0 ? currentHash.slice(1) : "";
+                        window.location.hash = buildLoginHashUrl(currentPath, "login");
                     }
                     setTimeout(function () {
                         isRedirecting401 = false;

@@ -28,7 +28,7 @@
                         <span class="summary-section-title">Performance measurements</span>
                         <el-button size="mini" round type="success" icon="el-icon-document-copy" title="Copy to clipboard" @click="copyToClipboard(summaryInfo.differences, $event)"></el-button>
                     </div>
-                    <div class="code-output">
+                    <div ref="differencesOutput" class="code-output" @scroll.passive="onSummaryScroll">
                         <div class="highlight_code">{{ summaryInfo.differences }}</div>
                     </div>
                 </el-col>
@@ -37,7 +37,7 @@
                         <span class="summary-section-title">Model fitting result summaries</span>
                         <el-button size="mini" round type="success" icon="el-icon-document-copy" title="Copy to clipboard" @click="copyToClipboard(summaryInfo.summary, $event)"></el-button>
                     </div>
-                    <div class="code-output">
+                    <div ref="summaryOutput" class="code-output" @scroll.passive="onSummaryScroll">
                         <div class="highlight_code">{{ summaryInfo.summary }}</div>
                     </div>
                 </el-col>
@@ -55,8 +55,27 @@ import { fetchGraphSummary } from "@/api/plots";
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce } from "@/utils/helpers";
+import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+
+function firstQueryScalar(val) {
+    if (Array.isArray(val)) {
+        return val.length > 0 ? val[0] : undefined;
+    }
+    return val;
+}
+
+function arraySig(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) {
+        return "";
+    }
+    return arr
+        .map(function (v) {
+            return String(v);
+        })
+        .join(",");
+}
 
 var EMPTY_INFO = Object.freeze({
     summary: "",
@@ -82,6 +101,12 @@ export default {
             type: Boolean,
             default: true,
         },
+        jobDetailsData: {
+            type: Object,
+            default: function () {
+                return {};
+            },
+        },
     },
     data() {
         return {
@@ -93,6 +118,11 @@ export default {
         };
     },
     computed: {
+        effectiveQueueId() {
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
+            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID) || 0;
+        },
         differencesColSpan() {
             // If there is no summary, expand to full width
             return this.summaryInfo.summary ? 12 : 24;
@@ -141,6 +171,12 @@ export default {
         this._reqSeq = 0;
         this._isViewActive = Boolean(this.isActive);
         this._isDirty = false;
+        this._savedScrollState = { differencesScrollTop: 0, summaryScrollTop: 0 };
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
+        this._debouncedPersistScroll = debounce(() => {
+            this.persistSummaryState();
+        }, 150);
         this._debouncedFetch = debounce(() => {
             if (!this._isViewActive || this.isTabDisabled || this.selectedModelsIDs.length < 2) {
                 this._isDirty = true;
@@ -149,9 +185,12 @@ export default {
             this._isDirty = false;
             this.handleFetchSummaryPlots();
         }, 250);
+        this.hydrateSummaryState();
     },
     mounted() {
         this._isViewActive = Boolean(this.isActive);
+        this._lastModelsSig = arraySig(this.selectedModelsIDs);
+        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         if (this.isTabDisabled === false && this.selectedModelsIDs.length >= 2) {
             if (this._isViewActive) {
                 this.handleFetchSummaryPlots();
@@ -165,12 +204,17 @@ export default {
         if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= 2) {
             this._isDirty = false;
             this.handleFetchSummaryPlots();
+        } else {
+            this.restoreSummaryScroll();
         }
     },
     deactivated() {
         this._isViewActive = false;
     },
     beforeDestroy() {
+        if (this._debouncedPersistScroll && typeof this._debouncedPersistScroll.clear === "function") {
+            this._debouncedPersistScroll.clear();
+        }
         if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
             this._debouncedFetch.clear();
         }
@@ -186,6 +230,57 @@ export default {
         this._svgStore = null;
     },
     methods: {
+        getStorageScope() {
+            var qid = this.effectiveQueueId;
+            var sid = parsePositiveInt(this.selectedFeatureSetId);
+            if (!qid || !sid) {
+                return "";
+            }
+            return "exp:q" + String(qid) + ":s" + String(sid) + ":summary";
+        },
+        hydrateSummaryState() {
+            var scope = this.getStorageScope();
+            var saved = scope ? readSessionState(scope, null) : null;
+            var clean = saved && typeof saved === "object" ? sanitizeScalarObject(saved) : {};
+            this._savedScrollState = {
+                differencesScrollTop: typeof clean.differencesScrollTop === "number" && clean.differencesScrollTop > 0 ? clean.differencesScrollTop : 0,
+                summaryScrollTop: typeof clean.summaryScrollTop === "number" && clean.summaryScrollTop > 0 ? clean.summaryScrollTop : 0,
+            };
+        },
+        persistSummaryState() {
+            var scope = this.getStorageScope();
+            if (!scope) {
+                return;
+            }
+            var diffEl = this.$refs.differencesOutput;
+            var sumEl = this.$refs.summaryOutput;
+            var diffTop = diffEl ? Math.max(0, Math.round(diffEl.scrollTop || 0)) : this._savedScrollState.differencesScrollTop;
+            var sumTop = sumEl ? Math.max(0, Math.round(sumEl.scrollTop || 0)) : this._savedScrollState.summaryScrollTop;
+            this._savedScrollState = {
+                differencesScrollTop: diffTop,
+                summaryScrollTop: sumTop,
+            };
+            writeSessionState(scope, sanitizeScalarObject(this._savedScrollState));
+        },
+        onSummaryScroll() {
+            if (this._debouncedPersistScroll) {
+                this._debouncedPersistScroll();
+            }
+        },
+        restoreSummaryScroll() {
+            var saved = this._savedScrollState;
+            if (!saved || (saved.differencesScrollTop <= 0 && saved.summaryScrollTop <= 0)) {
+                return;
+            }
+            this.$nextTick(() => {
+                if (this.$refs.differencesOutput && saved.differencesScrollTop > 0) {
+                    this.$refs.differencesOutput.scrollTop = saved.differencesScrollTop;
+                }
+                if (this.$refs.summaryOutput && saved.summaryScrollTop > 0) {
+                    this.$refs.summaryOutput.scrollTop = saved.summaryScrollTop;
+                }
+            });
+        },
         copyToClipboard(content, event) {
             clipboard(content, event);
         },
@@ -317,6 +412,7 @@ export default {
                         summary: nextSummaryText,
                         differences: nextDiffText,
                     });
+                    this.restoreSummaryScroll();
                     this.loading = false;
                 })
                 .catch((error) => {
@@ -346,10 +442,21 @@ export default {
             }
         },
         /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
-        selectedModelsIDs() {
+        selectedModelsIDs(newVal) {
+            var nextSig = arraySig(newVal);
+            if (nextSig === this._lastModelsSig) {
+                return;
+            }
+            this._lastModelsSig = nextSig;
             this.scheduleDirtyOrRefresh();
         },
-        selectedFeatureSetId() {
+        selectedFeatureSetId(newVal) {
+            var nextSplit = Number(newVal) || 0;
+            if (nextSplit === this._lastSplitId) {
+                return;
+            }
+            this._lastSplitId = nextSplit;
+            this.hydrateSummaryState();
             this.scheduleDirtyOrRefresh();
         },
         /** Once tab is enabled lets load the data */
