@@ -12,7 +12,23 @@
                 ></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else :gutter="16" class="editing-split-row">
+        <discovery-smart-guide
+            v-if="tabEnabled !== false"
+            mode="correlation"
+            :columns="availableColumns"
+            :summary="selectedFileDetails ? selectedFileDetails.summary : null"
+            :selected-features="settingsForm.selectedColumns"
+            :current-pre-process="selectedPreProcess"
+            :current-corr-method="settingsForm.correlation_method"
+            :current-na-action="settingsForm.na_action"
+            :current-reorder="settingsForm.reorder_correlation"
+            @toggle-feature="onGuideToggleFeature"
+            @apply-feature-preset="onGuideApplyPreset"
+            @apply-corr-settings="onGuideApplyCorrSettings"
+            @apply-preprocess="onGuideApplyPreProcess"
+            @apply-starter="onGuideApplyStarter"
+        />
+        <el-row v-if="tabEnabled !== false" :gutter="16" class="editing-split-row">
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
@@ -417,6 +433,8 @@ import { fetchEditingCorrPlotImage } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
+import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import { toggleColumnItem } from "../../discoverySuggestions";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, sanitizeScalarObject } from "@/utils/viewState";
@@ -524,7 +542,8 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
-        PreprocessControls
+        PreprocessControls,
+        DiscoverySmartGuide
     },
     directives: {
         waves,
@@ -742,6 +761,61 @@ export default {
         this._svgStore = Object.create(null);
     },
     methods: {
+        onGuideToggleFeature(col) {
+            this.settingsForm.selectedColumns = toggleColumnItem(this.settingsForm.selectedColumns, col);
+        },
+        onGuideApplyPreset(preset) {
+            if (preset && Array.isArray(preset.items)) {
+                this.settingsForm.selectedColumns = preset.items.slice();
+                this.$message.success("Selected " + this.settingsForm.selectedColumns.length + " suggested numeric features.");
+            }
+        },
+        onGuideApplyCorrSettings(cfg) {
+            if (!cfg) {
+                return;
+            }
+            if (cfg.method) {
+                this.settingsForm.correlation_method = cfg.method;
+            }
+            if (cfg.naAction) {
+                this.settingsForm.na_action = cfg.naAction;
+            }
+            if (cfg.reorder) {
+                this.settingsForm.reorder_correlation = cfg.reorder;
+            }
+            this.$message.success("Updated correlation settings (" + cfg.method + ", " + cfg.reorder + ", " + cfg.naAction + ").");
+        },
+        onGuideApplyPreProcess(methods) {
+            this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
+            this.$message.success("Applied preprocessing: " + (this.selectedPreProcess.length ? this.selectedPreProcess.join(", ") : "none") + ".");
+        },
+        onGuideApplyStarter(payload) {
+            var s = payload && payload.starter ? payload.starter : null;
+            if (!s) {
+                return;
+            }
+            if (Array.isArray(s.columns)) {
+                this.settingsForm.selectedColumns = s.columns.slice();
+            }
+            if (s.correlationMethod) {
+                this.settingsForm.correlation_method = s.correlationMethod;
+            }
+            if (s.naAction) {
+                this.settingsForm.na_action = s.naAction;
+            }
+            if (s.reorderCorrelation) {
+                this.settingsForm.reorder_correlation = s.reorderCorrelation;
+            }
+            if (Array.isArray(s.preProcess)) {
+                this.selectedPreProcess = s.preProcess.slice();
+            }
+            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            if (payload.andPlot) {
+                this.$nextTick(() => {
+                    this.redrawImage();
+                });
+            }
+        },
         getSessionScope(fileId) {
             if (fileId === null || typeof fileId === "undefined" || fileId === "") {
                 return null;

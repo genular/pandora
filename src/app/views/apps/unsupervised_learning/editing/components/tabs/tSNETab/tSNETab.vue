@@ -12,7 +12,25 @@
                 ></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else :gutter="16" class="editing-split-row">
+        <discovery-smart-guide
+            v-if="tabEnabled !== false"
+            mode="tsne"
+            :columns="availableColumns"
+            :summary="selectedFileDetails ? selectedFileDetails.summary : null"
+            :selected-features="selectedColumns"
+            :selected-groups="settingsForm.groupingVariables"
+            :selected-colors="settingsForm.colorVariables"
+            :excluded-columns="settingsForm.excludedColumns"
+            :current-pre-process="selectedPreProcess"
+            @toggle-feature="onGuideToggleFeature"
+            @toggle-group="onGuideToggleGroup"
+            @toggle-color="onGuideToggleColor"
+            @apply-feature-preset="onGuideApplyPreset"
+            @exclude-columns="onGuideExcludeColumns"
+            @apply-preprocess="onGuideApplyPreProcess"
+            @apply-starter="onGuideApplyStarter"
+        />
+        <el-row v-if="tabEnabled !== false" :gutter="16" class="editing-split-row">
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
@@ -1177,6 +1195,8 @@ import { uploadTempToWorkspace, getSimonPreAnalysisDetails as ApiGetSimonPreAnal
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
+import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import { toggleColumnItem, mergeUniqueColumns, removeColumnsByKeys } from "../../discoverySuggestions";
 import ClusterMarkersPanel from "../../ClusterMarkersPanel";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
@@ -1521,6 +1541,7 @@ export default {
         PlotViewer,
         ColumnSelect,
         PreprocessControls,
+        DiscoverySmartGuide,
         ClusterMarkersPanel,
         InteractiveScatter: () => import("@/components/InteractiveScatter")
     },
@@ -1818,6 +1839,60 @@ export default {
         this._svgStore = Object.create(null);
     },
     methods: {
+        onGuideToggleFeature(col) {
+            this.selectedColumns = toggleColumnItem(this.selectedColumns, col);
+        },
+        onGuideToggleGroup(col) {
+            this.settingsForm.groupingVariables = toggleColumnItem(this.settingsForm.groupingVariables, col);
+            this.selectedColumns = removeColumnsByKeys(this.selectedColumns, this.settingsForm.groupingVariables);
+            this.settingsForm.excludedColumns = removeColumnsByKeys(this.settingsForm.excludedColumns, this.settingsForm.groupingVariables);
+        },
+        onGuideToggleColor(col) {
+            this.settingsForm.colorVariables = toggleColumnItem(this.settingsForm.colorVariables, col);
+        },
+        onGuideApplyPreset(preset) {
+            if (preset && Array.isArray(preset.items)) {
+                var filtered = removeColumnsByKeys(preset.items.slice(), this.settingsForm.groupingVariables);
+                this.selectedColumns = removeColumnsByKeys(filtered, this.settingsForm.excludedColumns);
+                this.$message.success("Selected " + this.selectedColumns.length + " clean numeric t-SNE columns.");
+            }
+        },
+        onGuideExcludeColumns(cols) {
+            var toDrop = removeColumnsByKeys(cols, this.settingsForm.groupingVariables);
+            this.settingsForm.excludedColumns = mergeUniqueColumns(this.settingsForm.excludedColumns, toDrop);
+            this.selectedColumns = removeColumnsByKeys(this.selectedColumns, toDrop);
+            this.$message.success("Excluded " + toDrop.length + " ID / constant column(s) from t-SNE.");
+        },
+        onGuideApplyPreProcess(methods) {
+            this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
+            this.$message.success("Applied preprocessing: " + this.selectedPreProcess.join(", ") + ".");
+        },
+        onGuideApplyStarter(payload) {
+            var s = payload && payload.starter ? payload.starter : null;
+            if (!s) {
+                return;
+            }
+            this.settingsForm.groupingVariables = Array.isArray(s.grouping) ? s.grouping.slice() : [];
+            this.settingsForm.excludedColumns = Array.isArray(s.excluded)
+                ? removeColumnsByKeys(s.excluded.slice(), this.settingsForm.groupingVariables)
+                : [];
+            if (Array.isArray(s.columns)) {
+                var cleaned = removeColumnsByKeys(s.columns.slice(), this.settingsForm.groupingVariables);
+                this.selectedColumns = removeColumnsByKeys(cleaned, this.settingsForm.excludedColumns);
+            }
+            if (Array.isArray(s.preProcess)) {
+                this.selectedPreProcess = s.preProcess.slice();
+            }
+            if (!this.settingsForm.autoTune && typeof s.perplexity === "number" && s.perplexity >= 5) {
+                this.settingsForm.perplexity = s.perplexity;
+            }
+            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            if (payload.andPlot) {
+                this.$nextTick(() => {
+                    this.redrawImage();
+                });
+            }
+        },
         getSessionScope(fileId) {
             if (fileId === null || typeof fileId === "undefined" || fileId === "") {
                 return null;

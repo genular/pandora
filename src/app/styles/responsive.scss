@@ -431,6 +431,104 @@
     }
 }
 
+/* Native finger-scrollable horizontal tab bars on mobile, compact viewports & touch devices */
+@media only screen and (max-width: 1023px), (hover: none) and (pointer: coarse) {
+    .el-tabs:not(.el-tabs--left):not(.el-tabs--right) > .el-tabs__header {
+        min-width: 0;
+        max-width: 100%;
+
+        .el-tabs__nav-wrap,
+        .el-tabs__nav-wrap.is-scrollable {
+            flex: 1 1 auto;
+            min-width: 0;
+            width: 100%;
+            max-width: 100%;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            overflow: hidden !important;
+            position: relative;
+        }
+
+        .el-tabs__nav-prev,
+        .el-tabs__nav-next {
+            display: none !important;
+        }
+
+        .el-tabs__nav-scroll {
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            touch-action: pan-x pan-y;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            scroll-padding-inline: 20px;
+
+            &::-webkit-scrollbar {
+                display: none;
+                width: 0;
+                height: 0;
+            }
+        }
+
+        .el-tabs__nav {
+            float: none !important;
+            display: inline-flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            align-items: center;
+            width: max-content;
+            min-width: max-content;
+            flex-shrink: 0;
+            white-space: nowrap !important;
+            transform: none !important;
+        }
+
+        .el-tabs__item {
+            flex: 0 0 auto !important;
+            white-space: nowrap !important;
+        }
+    }
+
+    .el-tabs__nav-scroll,
+    .admin-tab-nav,
+    .scroll-container {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x pan-y;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+
+        &::-webkit-scrollbar {
+            display: none;
+            width: 0;
+            height: 0;
+        }
+    }
+
+    /* Background-agnostic edge fade cue when more tabs extend offscreen */
+    .el-tabs__nav-scroll.is-can-scroll-right:not(.is-can-scroll-left),
+    .admin-tab-nav.is-can-scroll-right:not(.is-can-scroll-left) {
+        -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+        mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    }
+
+    .el-tabs__nav-scroll.is-can-scroll-left:not(.is-can-scroll-right),
+    .admin-tab-nav.is-can-scroll-left:not(.is-can-scroll-right) {
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 100%);
+        mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 100%);
+    }
+
+    .el-tabs__nav-scroll.is-can-scroll-left.is-can-scroll-right,
+    .admin-tab-nav.is-can-scroll-left.is-can-scroll-right {
+        -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 28px), transparent 100%);
+        mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 28px), transparent 100%);
+    }
+}
+
 /* Stack vertical tab rails above content on compact viewports so plots never get squeezed */
 @media only screen and (max-width: 900px) {
     .el-tabs.tab-container-third-vertical.el-tabs--left,
@@ -453,9 +551,7 @@
 
         > .el-tabs__header .el-tabs__nav-wrap.is-left,
         > .el-tabs__header .el-tabs__nav-wrap.is-right {
-            overflow-x: auto;
-            overflow-y: hidden;
-            -webkit-overflow-scrolling: touch;
+            overflow: hidden !important;
             padding: 0 !important;
         }
 
@@ -465,8 +561,13 @@
         }
 
         > .el-tabs__header .el-tabs__nav-scroll {
-            overflow-x: auto;
-            overflow-y: hidden;
+            width: 100%;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            touch-action: pan-x pan-y;
+            scrollbar-width: none;
         }
 
         > .el-tabs__header .el-tabs__nav.is-left,

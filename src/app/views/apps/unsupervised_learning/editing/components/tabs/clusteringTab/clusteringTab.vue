@@ -12,7 +12,21 @@
                 ></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else :gutter="16" class="editing-split-row">
+        <discovery-smart-guide
+            v-if="tabEnabled !== false"
+            mode="clustering"
+            :columns="availableColumns"
+            :summary="selectedFileDetails ? selectedFileDetails.summary : null"
+            :selected-features="settingsForm.selectedRows"
+            :selected-groups="settingsForm.selectedColumns"
+            :current-pre-process="selectedPreProcess"
+            @toggle-feature="onGuideToggleRow"
+            @toggle-group="onGuideToggleAnnotation"
+            @apply-feature-preset="onGuideApplyPreset"
+            @apply-preprocess="onGuideApplyPreProcess"
+            @apply-starter="onGuideApplyStarter"
+        />
+        <el-row v-if="tabEnabled !== false" :gutter="16" class="editing-split-row">
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
@@ -365,6 +379,8 @@ import { fetchEditingClusteringPlotImage } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
+import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import { toggleColumnItem, removeColumnsByKeys } from "../../discoverySuggestions";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, sanitizeScalarObject } from "@/utils/viewState";
@@ -490,7 +506,8 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
-        PreprocessControls
+        PreprocessControls,
+        DiscoverySmartGuide
     },
     data() {
         return {
@@ -676,6 +693,44 @@ export default {
         this._svgStore = Object.create(null);
     },
     methods: {
+        onGuideToggleAnnotation(col) {
+            this.settingsForm.selectedColumns = toggleColumnItem(this.settingsForm.selectedColumns, col);
+            this.settingsForm.selectedRows = removeColumnsByKeys(this.settingsForm.selectedRows, this.settingsForm.selectedColumns);
+        },
+        onGuideToggleRow(col) {
+            this.settingsForm.selectedRows = toggleColumnItem(this.settingsForm.selectedRows, col);
+        },
+        onGuideApplyPreset(preset) {
+            if (preset && Array.isArray(preset.items)) {
+                this.settingsForm.selectedRows = removeColumnsByKeys(preset.items.slice(), this.settingsForm.selectedColumns);
+                this.$message.success("Selected " + this.settingsForm.selectedRows.length + " suggested heatmap feature rows.");
+            }
+        },
+        onGuideApplyPreProcess(methods) {
+            this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
+            this.$message.success("Applied preprocessing: " + this.selectedPreProcess.join(", ") + ".");
+        },
+        onGuideApplyStarter(payload) {
+            var s = payload && payload.starter ? payload.starter : null;
+            if (!s) {
+                return;
+            }
+            if (Array.isArray(s.grouping)) {
+                this.settingsForm.selectedColumns = s.grouping.slice();
+            }
+            if (Array.isArray(s.rows)) {
+                this.settingsForm.selectedRows = removeColumnsByKeys(s.rows.slice(), this.settingsForm.selectedColumns);
+            }
+            if (Array.isArray(s.preProcess)) {
+                this.selectedPreProcess = s.preProcess.slice();
+            }
+            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            if (payload.andPlot) {
+                this.$nextTick(() => {
+                    this.redrawImage();
+                });
+            }
+        },
         getSessionScope(fileId) {
             if (fileId === null || typeof fileId === "undefined" || fileId === "") {
                 return null;

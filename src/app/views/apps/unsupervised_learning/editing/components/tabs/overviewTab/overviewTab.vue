@@ -12,7 +12,19 @@
                 ></el-alert>
             </el-col>
         </el-row>
-        <el-row v-else :gutter="16" class="editing-split-row">
+        <discovery-smart-guide
+            v-if="tabEnabled !== false"
+            mode="overview"
+            :columns="availableColumns"
+            :summary="selectedFileDetails ? selectedFileDetails.summary : null"
+            :selected-features="settingsForm.selectedColumns"
+            :selected-groups="settingsForm.groupingVariable"
+            @toggle-feature="onGuideToggleFeature"
+            @toggle-group="onGuideToggleGroup"
+            @apply-feature-preset="onGuideApplyPreset"
+            @apply-starter="onGuideApplyStarter"
+        />
+        <el-row v-if="tabEnabled !== false" :gutter="16" class="editing-split-row">
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
@@ -333,6 +345,8 @@ import axios from "axios";
 import { fetchOverViewPlot } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
+import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import { toggleColumnItem, removeColumnsByKeys } from "../../discoverySuggestions";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
@@ -446,6 +460,7 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
+        DiscoverySmartGuide,
     },
     directives: {
         waves,
@@ -582,6 +597,45 @@ export default {
         this._svgStore = Object.create(null);
     },
     methods: {
+        onGuideToggleFeature(col) {
+            this.settingsForm.selectedColumns = toggleColumnItem(this.settingsForm.selectedColumns, col);
+        },
+        onGuideToggleGroup(col) {
+            var cur = this.settingsForm.groupingVariable;
+            var curKey = cur && typeof cur === "object" ? cur.remapped : cur;
+            var nextKey = col && typeof col === "object" ? col.remapped : col;
+            if (curKey && nextKey && curKey === nextKey) {
+                this.settingsForm.groupingVariable = null;
+            } else {
+                this.settingsForm.groupingVariable = col;
+                this.settingsForm.selectedColumns = removeColumnsByKeys(this.settingsForm.selectedColumns, col);
+            }
+        },
+        onGuideApplyPreset(preset) {
+            if (preset && Array.isArray(preset.items)) {
+                this.settingsForm.selectedColumns = removeColumnsByKeys(preset.items.slice(), this.settingsForm.groupingVariable);
+                this.$message.success("Selected " + this.settingsForm.selectedColumns.length + " suggested columns.");
+            }
+        },
+        onGuideApplyStarter(payload) {
+            var s = payload && payload.starter ? payload.starter : null;
+            if (!s) {
+                return;
+            }
+            if (Array.isArray(s.columns)) {
+                this.settingsForm.selectedColumns = removeColumnsByKeys(s.columns.slice(), s.grouping);
+            }
+            this.settingsForm.groupingVariable = s.grouping || null;
+            if (typeof s.preProcessedData === "boolean") {
+                this.settingsForm.preProcessedData = s.preProcessedData;
+            }
+            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            if (payload.andPlot) {
+                this.$nextTick(() => {
+                    this.redrawImage();
+                });
+            }
+        },
         getSessionScope(fileId) {
             if (fileId === null || typeof fileId === "undefined" || fileId === "") {
                 return null;

@@ -22,11 +22,13 @@ import i18n from "./translations"; // Internationalization
 import "./errorLog"; // error log
 import "./routeguard"; // permission control
 import { attemptChunkReload } from "./utils/chunkRecovery";
+import { initTouchScrollableTabs } from "./utils/touchTabs";
 
 if (typeof window !== "undefined") {
 	if (typeof navigator !== "undefined" && typeof document !== "undefined" && /Android.+Firefox\//i.test(navigator.userAgent)) {
 		document.documentElement.classList.add("is-firefox-android");
 	}
+	initTouchScrollableTabs();
 	window.addEventListener("unhandledrejection", function (event) {
 		if (event && event.reason) {
 			attemptChunkReload(event.reason);
