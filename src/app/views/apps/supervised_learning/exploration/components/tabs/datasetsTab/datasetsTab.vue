@@ -41,10 +41,14 @@
                     <el-table ref="resamplesTable" v-loading="tableLoading.resamples" :data="displayResamples" :row-class-name="resamplesTableRowClass" @select-all="selectResample" @select="selectResample" row-key="resampleID" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
 
-                        <el-table-column :fixed="isMobile ? false : true" min-width="96" :label="'IDs'" prop="dataSource" :show-overflow-tooltip="true">
+                        <el-table-column :fixed="isMobile ? false : true" min-width="136" :label="'IDs'" prop="dataSource" :show-overflow-tooltip="true">
                             <template slot-scope="scope">
                                 <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.title')">
-                                    <span v-if="isRfePredictedResample(scope.row)">
+                                    <span v-if="isNullResample(scope.row)" class="null-twin-cell">
+                                        <el-tag size="mini" type="info" effect="plain">Permuted Null</el-tag>
+                                        <span v-if="scope.row.parentResampleID" class="null-parent-ref"> -&gt; #{{ scope.row.parentResampleID }}</span>
+                                    </span>
+                                    <span v-else-if="isRfePredictedResample(scope.row)">
                                         {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.predicted") }}
                                     </span>
                                     <span v-else-if="scope.row.dataSource == 2 || scope.row.dataSource == 0">Original RFE</span>
@@ -61,7 +65,7 @@
                             :prop="'performance|' + performanceItem"
                             :key="performanceItem + '_' + performanceIndex"
                             min-width="138"
-                            :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))"
+                            :label="getPerformanceVariableTitle(performanceItem)"
                             :show-overflow-tooltip="true"
                             :render-header="
                                 (h, { column, store }) => {
@@ -71,7 +75,7 @@
                         >
                             <template slot-scope="scope">
                                 <span v-if="typeof scope.row.performance !== 'undefined' && scope.row.performance !== null && scope.row.performance[performanceItem] !== undefined && scope.row.performance[performanceItem] !== null && scope.row.performance[performanceItem] !== ''">
-                                    {{ scope.row.performance[performanceItem] }}
+                                    {{ formatMetricValue(performanceItem, scope.row.performance[performanceItem]) }}
                                 </span>
                                 <span v-else style="font-weight: bold; color: red;">N/A</span>
                             </template>
@@ -200,6 +204,26 @@
                             </div>
                         </div>
                     </div>
+                    <div
+                        v-if="selectedResampleChanceBanner"
+                        class="chance-threshold-banner"
+                        role="status"
+                    >
+                        <div class="chance-banner-main">
+                            <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                            <span>
+                                <strong>Small-Sample Exact Chance Threshold (Combrisson-Jerbi)</strong>
+                                · Test N = {{ selectedResampleChanceBanner.nTest }}, Classes = {{ selectedResampleChanceBanner.numClasses }}
+                                · Theoretical Chance: <strong>{{ selectedResampleChanceBanner.theoreticalPct }}</strong>
+                                (p &lt; 0.05 cutoff: <strong>{{ selectedResampleChanceBanner.alpha05Pct }}</strong><span v-if="selectedResampleChanceBanner.alpha01Pct">, p &lt; 0.01: <strong>{{ selectedResampleChanceBanner.alpha01Pct }}</strong></span>)
+                                <span v-if="selectedResampleChanceBanner.nirPct">
+                                    · Majority-Class NIR: <strong>{{ selectedResampleChanceBanner.nirPct }}</strong>
+                                    (p &lt; 0.05 cutoff: <strong>{{ selectedResampleChanceBanner.nirAlpha05Pct }}</strong>)
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+
                     <!-- Model Details data -->
                     <el-table ref="modelDetailsTable" v-loading="tableLoading.models" :data="displayModels" @select-all="handleModelsSelectionChange" @select="handleModelsSelectionChange" row-key="modelID" :empty-text="modelsTableEmptyText" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection :selectable="checkModelsSelectionChange"></el-table-column>
@@ -221,7 +245,7 @@
                         </el-table-column>
                         <el-table-column
                             :fixed="isMobile ? false : true"
-                            min-width="150"
+                            min-width="190"
                             prop="modelName"
                             :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.header.model_name')"
                             :show-overflow-tooltip="true"
@@ -232,19 +256,32 @@
                             "
                         >
                             <template slot-scope="scope">
-                                <div v-if="scope.row.status > 0" style="float: left">
-                                    <span class="el-icon-success"></span>
-                                </div>
-                                <div v-else style="float: left">
-                                    <el-tooltip class="item" effect="dark" placement="top-start">
+                                <div class="model-name-cell">
+                                    <span v-if="scope.row.status > 0" class="el-icon-success"></span>
+                                    <el-tooltip v-else class="item" effect="dark" placement="top-start">
                                         <div slot="content">
                                             {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.messages.failed_model") }}
                                         </div>
                                         <span class="el-icon-warning"></span>
                                     </el-tooltip>
+                                    <span class="model-name-text">{{ scope.row.modelName || "N/A" }}</span>
+                                    <el-tooltip
+                                        v-if="scope.row.chanceStats && scope.row.chanceStats.smallSampleWarning === true"
+                                        placement="top"
+                                        :content="formatChanceTooltip(scope.row.chanceStats)"
+                                    >
+                                        <el-tag size="mini" type="warning" class="model-chance-tag">Small-sample chance</el-tag>
+                                    </el-tooltip>
+                                    <el-tooltip
+                                        v-else-if="scope.row.chanceStats && scope.row.chanceStats.passesSmallSampleAlpha05 === true"
+                                        placement="top"
+                                        :content="formatChanceTooltip(scope.row.chanceStats)"
+                                    >
+                                        <el-tag size="mini" type="success" class="model-chance-tag">
+                                            p={{ formatShortPValue(scope.row.chanceStats.binomPValueTheoretical) }}
+                                        </el-tag>
+                                    </el-tooltip>
                                 </div>
-                                <span v-if="scope.row.modelName" style="padding-left: 10px">{{ scope.row.modelName }}</span>
-                                <span v-else style="padding-left: 10px">N/A</span>
                             </template>
                         </el-table-column>
                         <el-table-column
@@ -252,7 +289,7 @@
                             :prop="'performance|' + performanceItem"
                             :key="performanceItem + '_' + performanceIndex"
                             min-width="138"
-                            :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))"
+                            :label="getPerformanceVariableTitle(performanceItem)"
                             :show-overflow-tooltip="true"
                             :render-header="
                                 (h, { column, store }) => {
@@ -262,9 +299,21 @@
                         >
                             <template slot-scope="scope">
                                 <span v-if="typeof scope.row.performance !== 'undefined' && scope.row.performance !== null && scope.row.performance[performanceItem] !== undefined && scope.row.performance[performanceItem] !== null && scope.row.performance[performanceItem] !== ''">
-                                    {{ scope.row.performance[performanceItem] }}
+                                    {{ formatMetricValue(performanceItem, scope.row.performance[performanceItem]) }}
                                 </span>
                                 <span v-else style="font-weight: bold; color: red;">N/A</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column
+                            v-if="hasAnyNullComparison"
+                            label="Delta vs. Null"
+                            min-width="155"
+                        >
+                            <template slot-scope="scope">
+                                <span v-if="scope.row.nullComparison" class="null-delta-text">
+                                    {{ formatNullDeltaSummary(scope.row.nullComparison) }}
+                                </span>
+                                <span v-else>-</span>
                             </template>
                         </el-table-column>
                         <el-table-column
@@ -289,7 +338,7 @@
                 </el-card>
             </el-col>
         </el-row>
-        <el-row v-if="selectedFeatureSetId > 0" class="analysis-step-section">
+        <el-row v-if="selectedFeatureSetId > 0" ref="analysisStepSection" class="analysis-step-section">
             <el-col :span="24">
                 <div class="analysis-section-header">
                     <div class="step-heading-group">
@@ -351,6 +400,11 @@
                                 :isTabDisabled="isSubTabDisabled(item)"
                                 :isActive="activeDatasetSubTabName === item.key"
                                 :jobDetailsData="jobDetailsData"
+                                :outcomeMode="resolvedOutcomeMode"
+                                :selectedResample="selectedResample"
+                                :selectedModelsIDs="selectedModelsIDs"
+                                :explainFeaturesRequest="explainFeaturesRequest"
+                                @explain-features="handleExplainFeatures"
                             ></sub-tab-pane>
                             <!-- inactive components will be cached! -->
                         </keep-alive>
@@ -365,6 +419,8 @@
             :queue-id="currentQueueIdForPredict"
             :selected-models="predictTargetModels"
             @saved-to-workspace="handlePredictionSavedToWorkspace"
+            @prediction-complete="$emit('external-cohort-complete', $event)"
+            @explain-features="handleExplainFeatures"
         ></predict-cohort-dialog>
     </div>
 </template>
@@ -376,6 +432,7 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { parseTime } from "@/filters";
 import { tableSorting } from "@/utils/helpers";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, parseIntList } from "@/utils/viewState";
+import { updateExplorationStage, consumePendingExplainFeatures } from "@/utils/closedLoopSession";
 
 import subTabPane from "./components/subTabPane";
 import { downloadItemsTemplate } from "@/utils/templates.js";
@@ -383,8 +440,19 @@ import { downloadItemsTemplate } from "@/utils/templates.js";
 import { firstBy } from "thenby";
 
 var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
-var CORE_SUB_TAB_KEYS = ["varImp", "summaryTab", "rocAnalysisTab", "modelInterpretationTab", "samrAnalysisTab"];
+var CORE_SUB_TAB_KEYS = ["varImp", "summaryTab", "rocAnalysisTab", "modelInterpretationTab", "samrAnalysisTab", "permutationChanceTab"];
 var VALID_RESAMPLE_PAGE_SIZES = [5, 10, 25, 50];
+var LOWER_IS_BETTER_METRICS = {
+    RMSE: true,
+    TrainRMSE: true,
+    MAE: true,
+    TrainMAE: true,
+    MedAE: true,
+    TrainlogLoss: true,
+    PredictLogLoss: true,
+    LogRankPValue: true,
+    IntegratedBrier: true
+};
 
 function patchQueueSessionState(queueId, patch) {
     if (!queueId || !patch || typeof patch !== "object") {
@@ -480,7 +548,7 @@ function isNumericMetricValid(value) {
         return false;
     }
     var num = Number(value);
-    return !isNaN(num) && isFinite(num) && num !== 0;
+    return !isNaN(num) && isFinite(num);
 }
 
 function isPerformanceValid(performance) {
@@ -500,28 +568,37 @@ function isResampleSelectable(row) {
     return Boolean(row && Number(row.modelsTotal) > 0 && Number(row.dataSource) !== 2);
 }
 
+function isNullTwinRow(row) {
+    return Boolean(row && (row.isPermutedNull === true || Number(row.dataSource) === 3));
+}
+
 function pickDefaultResample(resamplesList) {
     var list = Array.isArray(resamplesList) ? resamplesList : [];
-    var fallback = null;
+    var realFallback = null;
+    var nullFallback = null;
     for (var i = 0; i < list.length; i++) {
         var row = list[i];
         if (!isResampleSelectable(row)) {
             continue;
         }
-        if (Number(row.dataSource) === 1) {
+        var isNullRow = isNullTwinRow(row);
+        if (Number(row.dataSource) === 1 && !isNullRow) {
             return row;
         }
-        if (!fallback) {
-            fallback = row;
+        if (!isNullRow && !realFallback) {
+            realFallback = row;
+        } else if (!nullFallback) {
+            nullFallback = row;
         }
     }
-    return fallback;
+    return realFallback || nullFallback;
 }
 
 function pickTopValidModels(modelsList, perfMetrics, maxCount) {
     var list = Array.isArray(modelsList) ? modelsList : [];
     var limit = typeof maxCount === "number" && maxCount > 0 ? maxCount : 3;
     var primaryMetric = Array.isArray(perfMetrics) && perfMetrics.length > 0 ? perfMetrics[0] : null;
+    var lowerIsBetter = Boolean(primaryMetric && LOWER_IS_BETTER_METRICS[primaryMetric]);
     var valid = [];
 
     for (var i = 0; i < list.length; i++) {
@@ -529,7 +606,7 @@ function pickTopValidModels(modelsList, perfMetrics, maxCount) {
         if (!isModelSelectable(model)) {
             continue;
         }
-        var score = -Infinity;
+        var score = lowerIsBetter ? Infinity : -Infinity;
         if (primaryMetric && model.performance && model.performance[primaryMetric] !== undefined && model.performance[primaryMetric] !== null && model.performance[primaryMetric] !== "") {
             var parsed = parseFloat(model.performance[primaryMetric]);
             if (!isNaN(parsed) && isFinite(parsed)) {
@@ -541,12 +618,12 @@ function pickTopValidModels(modelsList, perfMetrics, maxCount) {
 
     if (primaryMetric && valid.length > 1) {
         var hasAnyScore = valid.some(function (entry) {
-            return entry.score > -Infinity;
+            return lowerIsBetter ? entry.score < Infinity : entry.score > -Infinity;
         });
         if (hasAnyScore) {
             valid.sort(function (a, b) {
                 if (b.score !== a.score) {
-                    return b.score - a.score;
+                    return lowerIsBetter ? a.score - b.score : b.score - a.score;
                 }
                 return a.idx - b.idx;
             });
@@ -569,8 +646,12 @@ export default {
             type: Object,
             default: function () {
                 return {};
-            },
+            }
         },
+        outcomeMode: {
+            type: String,
+            default: "classification"
+        }
     },
     components: {
         subTabPane,
@@ -581,6 +662,7 @@ export default {
             datasetsTabLoading: false,
             predictDialogVisible: false,
             predictTargetModels: [],
+            explainFeaturesRequest: null,
             tableLoading: {
                 resamples: false,
                 models: false,
@@ -658,22 +740,88 @@ export default {
                     view: "samrAnalysisTab",
                     key: "samrAnalysisTab",
                     icon: "el-icon-s-marketing",
-                    restriction: "selectedFeatureSetId",
+                    restriction: "selectedFeatureSetId"
                 },
-                // {
-                //     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.catBoostTab.title"),
-                //     view: "catBoostTab",
-                //     key: "catBoostTab",
-                //     icon: "el-icon-s-data",
-                //     restriction: "selectedModels",
-                //     restriction_details: 10000,
-                // },
+                {
+                    label: "Permutation & Chance",
+                    view: "permutationChanceTab",
+                    key: "permutationChanceTab",
+                    icon: "el-icon-s-opportunity",
+                    restriction: "selectedModels",
+                    restriction_details: 1
+                }
             ],
             queueClassesDisplay: [],
-            selectedClasses: [],
+            selectedClasses: []
         };
     },
     computed: {
+        resolvedOutcomeMode() {
+            if (this.outcomeMode === "regression" || this.outcomeMode === "survival" || this.outcomeMode === "classification") {
+                return this.outcomeMode;
+            }
+            var qd = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails : null;
+            if (qd && qd.selectedOptions && qd.selectedOptions.outcomeMode) {
+                return String(qd.selectedOptions.outcomeMode);
+            }
+            var resamples = this.jobDetailsData && Array.isArray(this.jobDetailsData.resamplesList) ? this.jobDetailsData.resamplesList : [];
+            if (resamples.length > 0 && resamples[0]) {
+                var pt = Number(resamples[0].problemType);
+                if (pt === 4) {
+                    return "survival";
+                }
+                if (pt === 2) {
+                    return "regression";
+                }
+            }
+            return "classification";
+        },
+        selectedResample() {
+            var resamples = this.jobDetailsData && Array.isArray(this.jobDetailsData.resamplesList) ? this.jobDetailsData.resamplesList : [];
+            var targetId = Number(this.selectedFeatureSetId || 0);
+            if (!targetId) {
+                return null;
+            }
+            for (var i = 0; i < resamples.length; i++) {
+                if (resamples[i] && Number(resamples[i].resampleID) === targetId) {
+                    return resamples[i];
+                }
+            }
+            return null;
+        },
+        selectedResampleChanceBanner() {
+            if (this.resolvedOutcomeMode !== "classification" || !this.selectedResample || !this.selectedResample.chanceStats) {
+                return null;
+            }
+            var cs = this.selectedResample.chanceStats;
+            if (!cs.nTest || !cs.theoreticalChance) {
+                return null;
+            }
+            var thresholds = cs.thresholds || {};
+            var theoTh = thresholds.theoretical || {};
+            var nirTh = thresholds.nir || {};
+            var pct = function(v) {
+                if (typeof v !== "number" || isNaN(v)) {
+                    return "";
+                }
+                return (v * 100).toFixed(1) + "%";
+            };
+            return {
+                nTest: cs.nTest,
+                numClasses: cs.numClasses || 2,
+                theoreticalPct: pct(cs.theoreticalChance),
+                alpha05Pct: pct(theoTh.alpha05),
+                alpha01Pct: pct(theoTh.alpha01),
+                nirPct: pct(cs.majorityClassNIR),
+                nirAlpha05Pct: pct(nirTh.alpha05)
+            };
+        },
+        hasAnyNullComparison() {
+            var models = Array.isArray(this.activeModelsList) ? this.activeModelsList : [];
+            return models.some(function(m) {
+                return Boolean(m && m.nullComparison && typeof m.nullComparison === "object");
+            });
+        },
         /** Hide exploration class selector unless dynamic distribution tab components are registered */
         hasDynamicDistributionTabs() {
             var comps = subTabPane && subTabPane.components ? subTabPane.components : null;
@@ -682,8 +830,19 @@ export default {
         /** Always keep core analysis tabs visible (upgrade stale persisted icons without dropping dynamic class tabs) */
         allDatasetSubTabs() {
             var stored = Array.isArray(this.datasetsTabMapOptions) ? this.datasetsTabMapOptions : [];
+            var mode = this.resolvedOutcomeMode;
             var coreTabs = this.datasetsTabMapOptionsTemplate.map(function (tpl) {
-                return Object.assign({}, tpl);
+                var cloned = Object.assign({}, tpl);
+                if (cloned.key === "summaryTab") {
+                    cloned.restriction_details = mode === "survival" ? 1 : 2;
+                } else if (cloned.key === "rocAnalysisTab") {
+                    if (mode === "survival") {
+                        cloned.label = "Survival Analysis";
+                    } else if (mode === "regression") {
+                        cloned.label = "Regression Diagnostics";
+                    }
+                }
+                return cloned;
             });
             var dynamicTabs = stored.filter(function (item) {
                 return item && item.isDynamicClass === true;
@@ -719,12 +878,19 @@ export default {
             return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.no_data");
         },
         activeSubTabDescription() {
+            var rocDesc = "Evaluate ROC curves, sensitivity/specificity trade-offs, and AUC scores.";
+            if (this.resolvedOutcomeMode === "survival") {
+                rocDesc = "Inspect Kaplan-Meier survival curves, Hazard Ratio forest plots, and Cox concordance.";
+            } else if (this.resolvedOutcomeMode === "regression") {
+                rocDesc = "Inspect observed vs. predicted scatter plots, residual diagnostics, and continuous error metrics.";
+            }
             var descriptions = {
-                varImp: "Rank top predictive features and inspect their value distributions across outcome classes.",
+                varImp: "Rank top predictive features, multi-model consensus rankings, Pareto panels, and BTM enrichment.",
                 summaryTab: "Compare cross-validation metric distributions and training summaries across selected models.",
-                rocAnalysisTab: "Evaluate ROC curves, sensitivity/specificity trade-offs, and AUC scores.",
+                rocAnalysisTab: rocDesc,
                 modelInterpretationTab: "Inspect model predictions, confusion matrices, and decision explanations.",
                 samrAnalysisTab: "Run Significance Analysis of Microarrays (SAM) to detect differentially expressed features.",
+                permutationChanceTab: "Run repeated outer-CV permutation / uniform random baselines and exact Combrisson-Jerbi binomial thresholds."
             };
             return descriptions[this.activeDatasetSubTabName] || "Explore class distribution patterns across the selected dataset split.";
         },
@@ -766,6 +932,9 @@ export default {
                 modelDetailsTable: modelsMap,
             };
         },
+        selectedQueueID() {
+            return this.$store.getters.pandoraExplorationSelectedQueueID;
+        },
         selectedFeatureSetId: {
             get() {
                 return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
@@ -803,6 +972,8 @@ export default {
         this._pendingModelsPage = null;
         this._isDeactivated = false;
         this._lastSyncedModelsSig = "";
+        this._explainReqCounter = 0;
+        this._lastClosedLoopSyncSig = "";
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
@@ -835,7 +1006,21 @@ export default {
             var storeQ = this.$store.getters.pandoraExplorationSelectedQueueID;
             var targetQ = urlQ !== null ? String(urlQ) : String(storeQ || "");
             if (targetQ && targetQ === String(this._lastQueueId)) {
+                var rawUrlTab = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.tab) : undefined;
+                if (typeof rawUrlTab === "string" && rawUrlTab && rawUrlTab !== this.activeDatasetSubTabName && this.isAllowedSubTabKey(rawUrlTab)) {
+                    var targetTabObj = this.allDatasetSubTabs.find(function (t) {
+                        return t && t.key === rawUrlTab;
+                    });
+                    if (targetTabObj && !this.isSubTabDisabled(targetTabObj)) {
+                        this.activeDatasetSubTabName = rawUrlTab;
+                    }
+                }
                 this.syncQueueRouteQuery();
+                this.syncClosedLoopExplorationStage();
+                this.$nextTick(() => {
+                    this.checkPendingExplainFeatures();
+                    this.tryConsumeOpenPredictQuery();
+                });
             }
         }
     },
@@ -1021,6 +1206,205 @@ export default {
         handlePredictionSavedToWorkspace() {
             // PredictCohortDialog displays the primary success toast after uploadTempToWorkspace resolves.
         },
+        handleExplainFeatures(payload) {
+            if (!this.selectedFeatureSetId || Number(this.selectedFeatureSetId) <= 0) {
+                this.$message({
+                    type: "warning",
+                    message: "Please select a dataset split in Step 1 to plot PDP / ICE explanations.",
+                });
+                return;
+            }
+            if (!Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
+                if (this.validModelsCount > 0) {
+                    this.selectTopModels(3);
+                } else {
+                    this.$message({
+                        type: "warning",
+                        message: "Please select at least one successfully trained model to plot PDP / ICE explanations.",
+                    });
+                    return;
+                }
+            }
+            var rawFeatures = Array.isArray(payload && payload.features) ? payload.features : [];
+            var cleanFeatures = [];
+            var seenFeat = Object.create(null);
+            for (var i = 0; i < rawFeatures.length; i++) {
+                var item = rawFeatures[i];
+                if (typeof item === "string") {
+                    var trimmed = item.trim();
+                    var lowerKey = trimmed.toLowerCase();
+                    if (trimmed && !seenFeat[lowerKey]) {
+                        seenFeat[lowerKey] = true;
+                        cleanFeatures.push(trimmed);
+                    }
+                }
+            }
+            var plotKeys =
+                Array.isArray(payload && payload.plotKeys) && payload.plotKeys.length > 0
+                    ? payload.plotKeys.filter(function (k) {
+                          return typeof k === "string" && k.length > 0;
+                      })
+                    : ["iml_featureeffect_pdp_ice", "iml_featureimp"];
+            if (plotKeys.length === 0) {
+                plotKeys = ["iml_featureeffect_pdp_ice", "iml_featureimp"];
+            }
+            var source = payload && typeof payload.source === "string" && payload.source ? payload.source : "manual";
+            this._explainReqCounter = (this._explainReqCounter || 0) + 1;
+            var reqId = Date.now() * 1000 + (this._explainReqCounter % 1000);
+
+            this.explainFeaturesRequest = {
+                id: reqId,
+                features: cleanFeatures,
+                plotKeys: plotKeys,
+                source: source,
+            };
+            if (this.predictDialogVisible) {
+                this.predictDialogVisible = false;
+            }
+            this.activeDatasetSubTabName = "modelInterpretationTab";
+            if (!this._isHydratingQueue && !this._isDeactivated && this.getActiveQueueId()) {
+                this.persistQueueState();
+                this.syncQueueRouteQuery();
+            }
+            this.$nextTick(() => {
+                var stepRef = this.$refs.analysisStepSection;
+                var domEl = stepRef && stepRef.$el ? stepRef.$el : stepRef;
+                if (domEl && typeof domEl.scrollIntoView === "function") {
+                    try {
+                        domEl.scrollIntoView({ behavior: "smooth", block: "start" });
+                    } catch (e) {
+                        domEl.scrollIntoView(true);
+                    }
+                }
+            });
+        },
+        checkPendingExplainFeatures() {
+            if (this._isHydratingQueue || this._isDeactivated || !this.isOnExplorationRoute()) {
+                return;
+            }
+            var qid = this.getActiveQueueId();
+            if (!qid || typeof consumePendingExplainFeatures !== "function") {
+                return;
+            }
+            var pending = consumePendingExplainFeatures(qid);
+            if (pending && typeof pending === "object") {
+                this.handleExplainFeatures(pending);
+            }
+        },
+        tryConsumeOpenPredictQuery() {
+            if (this._isHydratingQueue || this._isDeactivated || !this.isOnExplorationRoute()) {
+                return;
+            }
+            var raw = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.openPredict) : undefined;
+            if (String(raw || "") !== "1") {
+                return;
+            }
+            if (!Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
+                return;
+            }
+            if (!this.predictDialogVisible) {
+                this.openPredictDialog(null);
+            }
+            replaceRouteQuery(this.$router, this.$route, { openPredict: "" });
+        },
+        syncClosedLoopExplorationStage() {
+            var qid = parsePositiveInt(this.currentQueueIdForPredict) || this.getActiveQueueId();
+            if (!qid || typeof updateExplorationStage !== "function") {
+                return;
+            }
+            var resampleId = Number(this.selectedFeatureSetId) > 0 ? Number(this.selectedFeatureSetId) : null;
+            var selectedIds = Array.isArray(this.selectedModelsIDs)
+                ? this.selectedModelsIDs
+                      .map(function (id) {
+                          return Number(id);
+                      })
+                      .filter(function (id) {
+                          return isFinite(id) && id > 0;
+                      })
+                : [];
+            var resampleModels = Array.isArray(this.currentResampleModels) ? this.currentResampleModels : [];
+            var byId = Object.create(null);
+            for (var i = 0; i < resampleModels.length; i++) {
+                var row = resampleModels[i];
+                if (row && typeof row.modelID !== "undefined" && row.modelID !== null) {
+                    byId[String(row.modelID)] = row;
+                }
+            }
+            var selectedRows = [];
+            var selectedModelNames = [];
+            for (var j = 0; j < selectedIds.length; j++) {
+                var modelRow = byId[String(selectedIds[j])];
+                if (modelRow) {
+                    selectedRows.push(modelRow);
+                    var label =
+                        modelRow.modelName ||
+                        (modelRow.packageDetails && modelRow.packageDetails.internal_id) ||
+                        "Model #" + String(modelRow.modelID);
+                    selectedModelNames.push(String(label));
+                }
+            }
+            var perfMetrics = this.jobDetailsData && Array.isArray(this.jobDetailsData.performance) ? this.jobDetailsData.performance : [];
+            var mode = this.resolvedOutcomeMode;
+            var preferredOrder =
+                mode === "survival"
+                    ? ["CIndex", "IntegratedBrier"]
+                    : mode === "regression"
+                    ? ["RMSE", "Rsquared", "MAE", "TrainRMSE"]
+                    : ["PredictAUC", "TrainAUC", "AUROC", "ROC", "AUC", "Accuracy", "BalancedAccuracy"];
+            var metricPool = preferredOrder.concat(perfMetrics);
+            var seenMetric = Object.create(null);
+            var rowsForMetric = selectedRows.length > 0 ? selectedRows : this.validActiveModels;
+            var cvBestMetricName = "";
+            var cvBestMetricValue = null;
+            for (var mi = 0; mi < metricPool.length; mi++) {
+                var metricKey = metricPool[mi];
+                if (!metricKey || seenMetric[metricKey]) {
+                    continue;
+                }
+                seenMetric[metricKey] = true;
+                var lowerIsBetter = Boolean(LOWER_IS_BETTER_METRICS[metricKey]);
+                var best = null;
+                for (var ri = 0; ri < rowsForMetric.length; ri++) {
+                    var mr = rowsForMetric[ri];
+                    if (!mr || !mr.performance || typeof mr.performance !== "object") {
+                        continue;
+                    }
+                    var rawVal = mr.performance[metricKey];
+                    if (!isNumericMetricValid(rawVal)) {
+                        continue;
+                    }
+                    var numVal = Number(rawVal);
+                    if (best === null || (lowerIsBetter ? numVal < best : numVal > best)) {
+                        best = numVal;
+                    }
+                }
+                if (best !== null) {
+                    cvBestMetricName = metricKey;
+                    cvBestMetricValue = best;
+                    break;
+                }
+            }
+            var sig = [
+                String(qid),
+                String(resampleId || ""),
+                selectedIds.join(","),
+                selectedModelNames.join("|"),
+                cvBestMetricName || "",
+                cvBestMetricValue !== null ? String(cvBestMetricValue) : "",
+            ].join("::");
+            if (sig === this._lastClosedLoopSyncSig) {
+                return;
+            }
+            this._lastClosedLoopSyncSig = sig;
+            updateExplorationStage({
+                queueId: qid,
+                resampleId: resampleId,
+                selectedModelIds: selectedIds,
+                selectedModelNames: selectedModelNames,
+                cvBestMetricName: cvBestMetricName,
+                cvBestMetricValue: cvBestMetricValue,
+            });
+        },
         // Filter and display classes on user typing!
         filterAvaliableClasses(userInput) {
             var classes =
@@ -1158,17 +1542,35 @@ export default {
             }
             return "Select a dataset split in Step 1 to unlock " + item.label;
         },
+        resetForQueueSwitch() {
+            this._isHydratingQueue = true;
+            this._lastQueueId = null;
+            this._hydratedQueueId = null;
+            this._autoSelectedResampleId = null;
+            this._userClearedResampleForQueue = null;
+            this._lastClosedLoopSyncSig = "";
+            this.explainFeaturesRequest = null;
+        },
         isOnExplorationRoute() {
             var p = this.$route && typeof this.$route.path === "string" ? this.$route.path.replace(/\/+$/, "") : "";
             return p === EXPLORATION_ROUTE_PATH;
         },
         getActiveQueueId() {
-            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
-            var parsed = parsePositiveInt(qdId);
-            if (parsed !== null) {
-                return parsed;
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? parsePositiveInt(this.jobDetailsData.queueDetails.id) : null;
+            var routeQid = this.$route && this.$route.query ? parsePositiveInt(firstQueryScalar(this.$route.query.queue)) : null;
+            var storeQid = parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID);
+            var expectedQid = routeQid !== null ? routeQid : storeQid;
+            if (qdId !== null) {
+                if (expectedQid !== null && String(qdId) !== String(expectedQid)) {
+                    return null;
+                }
+                return qdId;
             }
-            return parsePositiveInt(this._lastQueueId);
+            var lastQid = parsePositiveInt(this._lastQueueId);
+            if (lastQid !== null && expectedQid !== null && String(lastQid) !== String(expectedQid)) {
+                return null;
+            }
+            return lastQid;
         },
         isAllowedSubTabKey(key) {
             if (typeof key !== "string" || !key) {
@@ -1255,6 +1657,11 @@ export default {
             if (!qid) {
                 return;
             }
+            var routeQid = this.$route && this.$route.query ? parsePositiveInt(firstQueryScalar(this.$route.query.queue)) : null;
+            var storeQid = parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID);
+            if ((routeQid !== null && String(routeQid) !== String(qid)) || (storeQid !== null && String(storeQid) !== String(qid))) {
+                return;
+            }
             var activeTab = this.activeDatasetSubTabName || "varImp";
             var modelsArr = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs : [];
             var modelsParam = this.modelsExplicitlyCleared
@@ -1301,6 +1708,11 @@ export default {
 
             this.persistQueueState();
             this.syncQueueRouteQuery();
+            this.syncClosedLoopExplorationStage();
+            this.$nextTick(() => {
+                this.checkPendingExplainFeatures();
+                this.tryConsumeOpenPredictQuery();
+            });
         },
         matchSelectableModelsByIds(candidateIds) {
             if (!Array.isArray(candidateIds) || candidateIds.length === 0) {
@@ -1373,6 +1785,12 @@ export default {
             if (!this._isHydratingQueue) {
                 this.persistQueueState();
                 this.syncQueueRouteQuery();
+                this.syncClosedLoopExplorationStage();
+                if (filtered.length > 0) {
+                    this.$nextTick(() => {
+                        this.tryConsumeOpenPredictQuery();
+                    });
+                }
             }
         },
         selectTopModels(maxCount) {
@@ -1849,22 +2267,102 @@ export default {
                 }
             }
         },
-        resamplesTableRowClass({ row }) {
-            const perfValues = ["Accuracy"];
-            let cssClass = "";
-            if (!row || typeof row.performance === "undefined" || row.performance === null) {
-                return cssClass;
+        isNullResample(row) {
+            return isNullTwinRow(row);
+        },
+        getPerformanceVariableTitle(item) {
+            var key = "globals.performanceVariables.options." + String(item) + ".title";
+            if (item && this.$te(key)) {
+                return this.$t(key);
             }
-
-            perfValues.forEach(function (pref) {
-                if (typeof row.performance[pref] !== "undefined" && row.performance[pref] !== null && row.performance[pref] !== "") {
-                    if (Number(row.performance[pref]) > 0.6) {
-                        cssClass = "success-row";
+            var fallbackMap = {
+                RMSE: "RMSE",
+                Rsquared: "R-squared (R2)",
+                MAE: "MAE",
+                PearsonR: "Pearson r",
+                SpearmanRho: "Spearman rho",
+                MedAE: "Median AE",
+                ExplainedVariance: "Explained Variance",
+                CIndex: "Harrell's C-Index",
+                LogRankPValue: "Log-rank p-value",
+                HazardRatio: "Hazard Ratio (HR)",
+                IntegratedBrier: "Integrated Brier Score",
+                MedianSurvival: "Median Survival"
+            };
+            return fallbackMap[item] || String(item || "");
+        },
+        formatMetricValue(metricName, val) {
+            if (val === undefined || val === null || val === "") {
+                return "N/A";
+            }
+            if (metricName === "LogRankPValue") {
+                var num = Number(val);
+                if (!isNaN(num) && isFinite(num)) {
+                    if (num < 0.0001) {
+                        return num.toExponential(2);
                     }
+                    return num.toFixed(4);
                 }
-            });
-
-            return cssClass;
+            }
+            return val;
+        },
+        formatShortPValue(pVal) {
+            if (pVal === undefined || pVal === null || pVal === "" || isNaN(Number(pVal))) {
+                return "-";
+            }
+            var num = Number(pVal);
+            if (num < 0.001) {
+                return num.toExponential(1);
+            }
+            return num.toFixed(3);
+        },
+        formatChanceTooltip(cs) {
+            if (!cs || typeof cs !== "object") {
+                return "";
+            }
+            var accPct = typeof cs.accuracy === "number" ? (cs.accuracy * 100).toFixed(1) + "%" : "-";
+            var thPct = typeof cs.thresholdTheoreticalAlpha05 === "number" ? (cs.thresholdTheoreticalAlpha05 * 100).toFixed(1) + "%" : "-";
+            var pTxt = this.formatShortPValue(cs.binomPValueTheoretical);
+            return "Test accuracy: " + accPct + " vs. p=0.05 threshold (" + thPct + "), exact binomial p=" + pTxt + " (n=" + String(cs.nTest || "-") + ")";
+        },
+        formatNullDeltaSummary(nc) {
+            if (!nc || typeof nc !== "object") {
+                return "-";
+            }
+            var parts = [];
+            var fmtDelta = function(label, val) {
+                if (typeof val !== "number" || isNaN(val)) {
+                    return;
+                }
+                var sign = val >= 0 ? "+" : "";
+                parts.push(label + " " + sign + val.toFixed(3));
+            };
+            fmtDelta("Acc", nc.deltaAccuracy);
+            fmtDelta("BalAcc", nc.deltaBalancedAccuracy);
+            fmtDelta("AUC", nc.deltaPredictAUC);
+            return parts.length > 0 ? parts.join(" | ") : "-";
+        },
+        resamplesTableRowClass({ row }) {
+            var classes = [];
+            if (isNullTwinRow(row)) {
+                classes.push("is-null-resample-row");
+                return classes.join(" ");
+            }
+            if (!row || typeof row.performance === "undefined" || row.performance === null) {
+                return "";
+            }
+            if (this.resolvedOutcomeMode === "survival") {
+                if (isNumericMetricValid(row.performance.CIndex) && Number(row.performance.CIndex) > 0.7) {
+                    classes.push("success-row");
+                }
+            } else if (this.resolvedOutcomeMode === "regression") {
+                if (isNumericMetricValid(row.performance.Rsquared) && Number(row.performance.Rsquared) > 0.5) {
+                    classes.push("success-row");
+                }
+            } else if (isNumericMetricValid(row.performance.Accuracy) && Number(row.performance.Accuracy) > 0.6) {
+                classes.push("success-row");
+            }
+            return classes.join(" ");
         },
         /**
          * Render header filter popovers using precomputed columnMinMaxMap (zero render-time cloning or $set)
@@ -2220,6 +2718,11 @@ export default {
         },
     },
     watch: {
+        selectedQueueID(newVal, oldVal) {
+            if (String(newVal || "") !== String(oldVal || "")) {
+                this.resetForQueueSwitch();
+            }
+        },
         activeDatasetSubTabName() {
             if (this._isHydratingQueue || this._isDeactivated || !this.getActiveQueueId()) {
                 return;
@@ -2227,16 +2730,28 @@ export default {
             this.persistQueueState();
             this.syncQueueRouteQuery();
         },
+        currentQueueIdForPredict(newVal) {
+            if (newVal) {
+                this.syncClosedLoopExplorationStage();
+            }
+        },
         selectedFeatureSetId() {
             if (this._isHydratingQueue || this._isDeactivated || !this.getActiveQueueId()) {
                 return;
             }
             this.persistQueueState();
             this.syncQueueRouteQuery();
+            this.syncClosedLoopExplorationStage();
         },
         selectedModelsIDs(newVal) {
             if (this._isHydratingQueue || this._isDeactivated || !this.getActiveQueueId()) {
                 return;
+            }
+            this.syncClosedLoopExplorationStage();
+            if (Array.isArray(newVal) && newVal.length > 0) {
+                this.$nextTick(() => {
+                    this.tryConsumeOpenPredictQuery();
+                });
             }
             var sig = intArraySig(newVal);
             if (sig === this._lastSyncedModelsSig) {
@@ -2244,6 +2759,29 @@ export default {
             }
             this.persistQueueState();
             this.syncQueueRouteQuery();
+        },
+        "$route.query.openPredict": function (newVal) {
+            if (String(firstQueryScalar(newVal) || "") === "1") {
+                this.$nextTick(() => {
+                    this.tryConsumeOpenPredictQuery();
+                });
+            }
+        },
+        "$route.query.tab": function (newVal) {
+            if (this._isHydratingQueue || this._isDeactivated || !this.isOnExplorationRoute()) {
+                return;
+            }
+            var rawTab = firstQueryScalar(newVal);
+            var targetKey = typeof rawTab === "string" && rawTab ? rawTab : "";
+            if (!targetKey || targetKey === this.activeDatasetSubTabName || !this.isAllowedSubTabKey(targetKey)) {
+                return;
+            }
+            var targetObj = this.allDatasetSubTabs.find(function (t) {
+                return t && t.key === targetKey;
+            });
+            if (targetObj && !this.isSubTabDisabled(targetObj)) {
+                this.activeDatasetSubTabName = targetKey;
+            }
         },
         isMobile() {
             this.$nextTick(() => {
@@ -2658,6 +3196,34 @@ export default {
             padding: 0 10px;
             font-size: 12.5px;
         }
+    }
+
+    .null-twin-cell {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .null-parent-ref {
+        font-size: 11px;
+        color: #64748b;
+    }
+
+    .model-name-cell {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .model-chance-tag {
+        margin-left: 2px;
+    }
+
+    .null-delta-text {
+        font-size: 11.5px;
+        font-family: monospace;
+        color: #334155;
     }
 }
 </style>

@@ -398,3 +398,25 @@ export function tableSorting(v1, v2, columnIds) {
     }
     return n1 < n2 ? -1 : 1;
 }
+
+/**
+ * Safely normalize R jsonlite unboxed values (scalars, {}, null) into arrays.
+ * @param  {*} val
+ * @return {Array}
+ */
+export function normalizeArray(val) {
+    if (Array.isArray(val)) {
+        return val;
+    }
+    if (val === null || typeof val === "undefined" || val === false || val === "") {
+        return [];
+    }
+    if (typeof val === "object") {
+        if (Object.keys(val).length === 0) {
+            return [];
+        }
+        return [val];
+    }
+    return [val];
+}
+

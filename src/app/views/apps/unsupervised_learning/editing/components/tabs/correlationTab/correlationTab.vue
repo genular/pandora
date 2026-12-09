@@ -103,35 +103,11 @@
 
                         <!-- Preprocessing Section -->
                         <el-collapse-item title="Preprocessing" name="preprocessing">
-                            <el-form-item>
-                                <div class="field-label-row">
-                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Apply caret preprocessing (imputation, center/scale, zero-/near-zero-variance, high-correlation filter) before correlation. Incompatible pairs (knnImpute vs center/scale, bagImpute vs medianImpute) are disabled automatically.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
-                                </div>
-                                <el-select
-                                    size="small"
-                                    :value="selectedPreProcess"
-                                    clearable
-                                    collapse-tags
-                                    multiple
-                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')"
-                                    @input="handlePreProcessChange"
-                                >
-                                    <el-option v-for="item in computedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
-                                        <div class="preprocess-option-row">
-                                            <span class="preprocess-option-key">{{ item.value }}</span>
-                                            <span class="preprocess-option-label">
-                                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                            </span>
-                                        </div>
-                                    </el-option>
-                                </el-select>
-                            </el-form-item>
+                            <preprocess-controls
+                                v-model="selectedPreProcess"
+                                :has-na="datasetHasNa"
+                                tooltip-text="Apply assay transforms and caret preprocessing (imputation, center/scale/pareto/range, zero-/near-zero-variance, high-correlation filter) before correlation. Incompatible pairs are guarded automatically."
+                            />
                         </el-collapse-item>
 
                         <!-- Correlation and Plot Settings Section -->
@@ -440,9 +416,11 @@ import axios from "axios";
 import { fetchEditingCorrPlotImage } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
+import PreprocessControls from "../../PreprocessControls";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, sanitizeScalarObject } from "@/utils/viewState";
+import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preprocessing";
 
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
@@ -451,7 +429,6 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/correlation/render-plot";
 const TAB_STATE_KEY = "correlation";
-const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
 
 function extractColumnKeys(list, maxLen) {
     if (!Array.isArray(list)) {
@@ -491,16 +468,6 @@ function resolveColumnsByKeys(keys, availableColumns) {
     }
     return out;
 }
-const PREPROCESS_RULES = [
-    { value: "center", incompatible: [] },
-    { value: "scale", incompatible: [] },
-    { value: "knnImpute", incompatible: ["bagImpute", "medianImpute"] },
-    { value: "bagImpute", incompatible: ["medianImpute", "knnImpute"] },
-    { value: "medianImpute", incompatible: ["bagImpute", "knnImpute"] },
-    { value: "corr", incompatible: [] },
-    { value: "zv", incompatible: [] },
-    { value: "nzv", incompatible: [] },
-];
 
 function createDefaultSettings() {
     return {
@@ -557,6 +524,7 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
+        PreprocessControls
     },
     directives: {
         waves,
@@ -668,31 +636,16 @@ export default {
                 this.$store.dispatch("setSimonEditingSelectedPreProcess", value);
             },
         },
-        computedPreProcessOptions() {
-            var selected = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
-            return PREPROCESS_RULES.map(function (rule) {
-                var isSelected = selected.indexOf(rule.value) !== -1;
-                var disabled = false;
-                if (!isSelected && rule.incompatible.length > 0) {
-                    for (var i = 0; i < rule.incompatible.length; i++) {
-                        if (selected.indexOf(rule.incompatible[i]) !== -1) {
-                            disabled = true;
-                            break;
-                        }
-                    }
-                }
-                return {
-                    value: rule.value,
-                    incompatible: rule.incompatible,
-                    disabled: disabled,
-                };
+        datasetHasNa() {
+            if (this.selectedFileDetails && this.selectedFileDetails.summary && Number(this.selectedFileDetails.summary.overall_na_pct) > 0) {
+                return true;
+            }
+            return (this.availableColumns || []).some(function(c) {
+                return c && Number(c.na_percentage) > 0;
             });
         },
         hasImputation() {
-            var list = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
-            return list.some(function (m) {
-                return IMPUTATION_METHODS.indexOf(m) !== -1;
-            });
+            return hasImputationMethod(this.selectedPreProcess);
         },
         effectiveColumns() {
             if (Array.isArray(this.settingsForm.selectedColumns) && this.settingsForm.selectedColumns.length > 0) {
@@ -990,21 +943,6 @@ export default {
         isColumnDisabled(item) {
             return !item || item.valid_zv !== 1;
         },
-        handlePreProcessChange(nextVals) {
-            var list = Array.isArray(nextVals) ? nextVals.slice() : [];
-            if (list.length > 1) {
-                var latest = list[list.length - 1];
-                var latestRule = PREPROCESS_RULES.find(function (r) {
-                    return r.value === latest;
-                });
-                if (latestRule && latestRule.incompatible.length > 0) {
-                    list = list.filter(function (v) {
-                        return v === latest || latestRule.incompatible.indexOf(v) === -1;
-                    });
-                }
-            }
-            this.selectedPreProcess = list;
-        },
         downloadTable() {
             const exportData = this.availableColumns;
             if (!exportData.length) {
@@ -1132,7 +1070,7 @@ export default {
                 return null;
             }
 
-            const preProcessList = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+            const preProcessList = resolvePreProcessSelection(this.selectedPreProcess, { sort: true });
             if (this.naWarningCount > 0 && !this.hasImputation && this.settingsForm.na_action === "all.obs") {
                 if (!silent) {
                     this.$message({

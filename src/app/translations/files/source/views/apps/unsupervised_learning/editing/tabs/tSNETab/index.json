@@ -81,6 +81,10 @@
                 "buttons": {
                   "plot_image": "Plot image",
                   "download": "Download plot"
+                },
+                "tabs": {
+                  "markers": "Cluster Markers",
+                  "marker_heatmap": "Top Cluster Marker Heatmap"
                 }
               }
             }

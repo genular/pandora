@@ -86,12 +86,19 @@
                         <span class="sys-pop__item-text">About PANDORA</span>
                     </button>
 
+                    <button v-if="isGlobalAdmin" type="button" class="sys-pop__item" @click="navigateToAdminCenter">
+                        <span class="sys-pop__item-icon">
+                            <i class="fa fa-shield" aria-hidden="true"></i>
+                        </span>
+                        <span class="sys-pop__item-text">Administration Center</span>
+                        <span v-if="isBehind" class="sys-pop__item-badge is-alert">Update</span>
+                    </button>
+
                     <button type="button" class="sys-pop__item" @click="navigateToSettings">
                         <span class="sys-pop__item-icon">
                             <i class="el-icon-setting" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">System &amp; Update Settings</span>
-                        <span v-if="isBehind" class="sys-pop__item-badge is-alert">Update</span>
+                        <span class="sys-pop__item-text">{{ isGlobalAdmin ? "Account &amp; Profile Settings" : "Account Settings" }}</span>
                     </button>
 
                     <button type="button" class="sys-pop__item" @click="toggleServerTerminal">
@@ -176,6 +183,10 @@ export default {
             return Boolean(
                 this.$store && this.$store.getters && this.$store.getters.terminalIsOpen
             );
+        },
+        isGlobalAdmin() {
+            var rawRole = this.$store && this.$store.getters ? this.$store.getters.user_role : 0;
+            return parseInt(rawRole, 10) === 1;
         },
         formattedServerLoad() {
             const info = this.backendServerLoad;
@@ -420,9 +431,13 @@ export default {
             this.closePopover();
             this.$root.$emit("pandora:open-about");
         },
+        navigateToAdminCenter() {
+            this.closePopover();
+            this.$router.push(this.isBehind ? "/admin/index?tab=system" : "/admin/index");
+        },
         navigateToSettings() {
             this.closePopover();
-            this.$router.push("/settings/index?startIndex=1");
+            this.$router.push(this.isGlobalAdmin ? "/settings/index?startIndex=1" : "/settings/index");
         },
         toggleServerTerminal() {
             this.closePopover();

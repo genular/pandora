@@ -191,6 +191,29 @@ export const constantRouterMap = [
             },
         ],
     },
+    {
+        path: "/admin",
+        component: Layout,
+        redirect: "/admin/index",
+        meta: {
+            title: "administration",
+            icon: "fa fa-icon fa-shield",
+            roles: [1],
+        },
+        children: [
+            {
+                path: "index",
+                component: _import("admin/index"),
+                name: "administration",
+                meta: {
+                    title: "administration",
+                    icon: "fa fa-icon fa-shield",
+                    noCache: true,
+                    roles: [1],
+                },
+            },
+        ],
+    },
     // {
     //     path: "/apps/modules",
     //     component: Layout,

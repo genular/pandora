@@ -10,13 +10,14 @@ NProgress.configure({ showSpinner: false }); // NProgress Configuration
 
 // Permission judge function
 function hasInAppPermission(role, permissionRoles) {
-    if (role === 1) {
+    var roleNum = parseInt(role, 10) || 0;
+    if (roleNum === 1) {
         return true;
     } // admin permission passed directly
-    if (!permissionRoles) {
+    if (!permissionRoles || !Array.isArray(permissionRoles) || permissionRoles.length === 0) {
         return true;
     }
-    return permissionRoles.indexOf(role) >= 0;
+    return permissionRoles.indexOf(roleNum) >= 0;
 }
 
 function isAuthenticatePath(path) {
@@ -164,12 +165,14 @@ router.beforeEach((to, from, next) => {
             next(buildReplaceLocation(pendingRedirect, "/dashboard"));
             NProgress.done();
         } else {
-            // Ensure sidebar routes are populated after page reloads where user_role is restored from storage
+            // Ensure sidebar routes are populated for the active numeric user_role after login or page reloads
             var existingRoutes = store.getters.permission_routers;
+            var currentNumericRole = parseInt(store.getters.user_role, 10) || 0;
+            var generatedRole = store.state && store.state.permission ? store.state.permission.generatedForRole : null;
             var ensureRoutes =
-                Array.isArray(existingRoutes) && existingRoutes.length > 0
+                Array.isArray(existingRoutes) && existingRoutes.length > 0 && generatedRole === currentNumericRole
                     ? Promise.resolve()
-                    : store.dispatch("generateUserSpecificRoutes", store.getters.user_role);
+                    : store.dispatch("generateUserSpecificRoutes", currentNumericRole);
 
             ensureRoutes.then(() => {
                 // 3rd check some app specific restrictions

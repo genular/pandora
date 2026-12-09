@@ -159,6 +159,8 @@ import axios from "axios";
 import Fuse from "fuse.js";
 import { readFilesInUserDirectory, fetchQueueList } from "@/api/backend";
 import { clearAllCachedPlots } from "@/utils/plotCache";
+import { requestOpenFigurePack } from "@/utils/closedLoopSession";
+import { getFigureCount } from "@/utils/figurePack";
 import queueWatcherBus from "@/utils/queueWatcherBus";
 import { readSessionState, writeSessionState, parsePositiveInt } from "@/utils/viewState";
 
@@ -244,6 +246,7 @@ export default {
             isFetching: false,
             datasetItems: [],
             queueItems: [],
+            figurePackCount: 0,
         };
     },
     computed: {
@@ -266,6 +269,10 @@ export default {
         terminalIsOpen: function () {
             return Boolean(this.$store && this.$store.getters && this.$store.getters.terminalIsOpen);
         },
+        isGlobalAdmin: function () {
+            var r = this.$store && this.$store.getters ? this.$store.getters.user_role : 0;
+            return parseInt(r, 10) === 1;
+        },
         viewItems: function () {
             var activeFileName =
                 Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]
@@ -274,7 +281,7 @@ export default {
             var queueTag = this.selectedQueueID ? "Queue #" + this.selectedQueueID : "Requires queue";
             var fileTag = activeFileName ? activeFileName : "Requires CSV";
 
-            return [
+            var items = [
                 {
                     id: "view:dashboard",
                     group: "views",
@@ -452,17 +459,107 @@ export default {
                     id: "view:settings",
                     group: "views",
                     icon: "el-icon-setting",
-                    title: "System Settings",
-                    subtitle: "Account profile, server configuration, and preferences",
-                    keywords: "settings profile preferences system configuration api",
+                    title: "Account Settings",
+                    subtitle: "Account profile, personal recovery key, and preferences",
+                    keywords: "settings profile preferences system configuration api recovery",
                     actionType: "route",
                     path: "/settings/index",
-                    query: { startIndex: "1" },
+                    query: this.isGlobalAdmin ? { startIndex: "1" } : {},
                 },
             ];
+
+            if (this.isGlobalAdmin) {
+                items = items.concat([
+                    {
+                        id: "view:admin:overview",
+                        group: "views",
+                        icon: "fa fa-shield",
+                        title: "Administration Center",
+                        subtitle: "Platform KPIs, R worker pool, users, SIMON tasks, storage & audit log",
+                        keywords: "admin administration center governance overview health",
+                        tag: "Admin",
+                        actionType: "route",
+                        path: "/admin/index",
+                        query: { tab: "overview" },
+                    },
+                    {
+                        id: "view:admin:users",
+                        group: "views",
+                        icon: "el-icon-user-solid",
+                        title: "Admin: Users, Roles & Invites",
+                        subtitle: "Manage user accounts, Global Admin roles, active sessions & invite codes",
+                        keywords: "admin users roles sessions invites registration suspend password",
+                        tag: "Admin",
+                        actionType: "route",
+                        path: "/admin/index",
+                        query: { tab: "users" },
+                    },
+                    {
+                        id: "view:admin:queues",
+                        group: "views",
+                        icon: "el-icon-cpu",
+                        title: "Admin: Global SIMON Tasks",
+                        subtitle: "Monitor, inspect, pause/cancel, or explore all users' ML queues",
+                        keywords: "admin queues simon tasks compute inspect pause cancel locks",
+                        tag: "Admin",
+                        actionType: "route",
+                        path: "/admin/index",
+                        query: { tab: "queues" },
+                    },
+                    {
+                        id: "view:admin:storage",
+                        group: "views",
+                        icon: "el-icon-coin",
+                        title: "Admin: Storage & Datasets",
+                        subtitle: "Cross-user file usage, CSV previews, and orphan artifact cleanup",
+                        keywords: "admin storage files datasets disk preview orphans cleanup",
+                        tag: "Admin",
+                        actionType: "route",
+                        path: "/admin/index",
+                        query: { tab: "storage" },
+                    },
+                    {
+                        id: "view:admin:catalog",
+                        group: "views",
+                        icon: "el-icon-collection",
+                        title: "Admin: ML Packages & Public Datasets",
+                        subtitle: "Enable/disable SIMON ML algorithms and curate Public Datasets",
+                        keywords: "admin packages algorithms catalog public datasets sync",
+                        tag: "Admin",
+                        actionType: "route",
+                        path: "/admin/index",
+                        query: { tab: "catalog" },
+                    },
+                    {
+                        id: "view:admin:system",
+                        group: "views",
+                        icon: "el-icon-document-checked",
+                        title: "Admin: System Operations & Audit Log",
+                        subtitle: "R worker pool telemetry, repository updates, and admin audit trail",
+                        keywords: "admin system health update git logs audit trail",
+                        tag: "Admin",
+                        actionType: "route",
+                        path: "/admin/index",
+                        query: { tab: "system" },
+                    },
+                ]);
+            }
+
+            return items;
         },
         actionItems: function () {
+            var figCount = this.figurePackCount;
             return [
+                {
+                    id: "action:figure-pack",
+                    group: "actions",
+                    icon: "el-icon-collection-tag",
+                    title: "Open Publication Figure Pack (.zip)",
+                    subtitle: "Review pinned vector SVGs, copy auto-generated Methods, and export ZIP bundle",
+                    keywords: "figure pack pin svg zip publication bundle methods reproducibility manuscript export",
+                    tag: figCount > 0 ? figCount + " pinned" : "Empty",
+                    actionType: "open-figure-pack",
+                },
                 {
                     id: "action:terminal",
                     group: "actions",
@@ -640,6 +737,7 @@ export default {
                 typeof document !== "undefined" && document.activeElement ? document.activeElement : null;
             this.query = "";
             this.activeIndex = 0;
+            this.figurePackCount = getFigureCount();
             this.$nextTick(function () {
                 if (this.$refs.searchInput && typeof this.$refs.searchInput.focus === "function") {
                     this.$refs.searchInput.focus();
@@ -1009,6 +1107,12 @@ export default {
                         query: { details: String(targetQueueId) },
                     });
                 }
+                return;
+            }
+
+            if (type === "open-figure-pack") {
+                this.close();
+                requestOpenFigurePack();
                 return;
             }
 

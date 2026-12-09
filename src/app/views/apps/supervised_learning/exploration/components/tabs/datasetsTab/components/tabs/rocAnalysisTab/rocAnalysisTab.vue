@@ -15,7 +15,7 @@
         <el-row v-else :gutter="16" class="editing-split-row">
             <el-col :xs="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
-                    <el-form-item label="Class">
+                    <el-form-item v-if="resolvedPlotMode === 'classification'" label="Class">
                         <el-select v-model="settingsForm.selectedOutcomeOptionsIDs" collapse-tags multiple placeholder="Outcome class">
                             <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
                             </el-option>
@@ -85,6 +85,11 @@
                                 <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
                             </el-form-item>
                         </el-col>
+                        <el-col v-if="resolvedPlotMode === 'classification'" :span="12">
+                            <el-form-item label="95% CI Ribbon">
+                                <el-switch v-model="settingsForm.showCiRibbon"></el-switch>
+                            </el-form-item>
+                        </el-col>
                     </el-row>
                     <div class="pandora-action-buttons">
                         <el-tooltip v-if="saveObjectHash" placement="top">
@@ -112,12 +117,22 @@
                             <el-radio-button label="testing">Testing</el-radio-button>
                             <el-radio-button label="side-by-side">Side-by-Side</el-radio-button>
                         </el-radio-group>
+                        <el-radio-group
+                            v-if="resolvedPlotMode === 'classification'"
+                            v-model="classificationDisplayMode"
+                            size="mini"
+                            style="margin-left: 8px;"
+                        >
+                            <el-radio-button label="roc">ROC Curves</el-radio-button>
+                            <el-radio-button label="pr">PR Curves</el-radio-button>
+                            <el-radio-button label="cutoff">Cutoff Explorer</el-radio-button>
+                        </el-radio-group>
                     </div>
                     <div class="roc-toolbar-actions">
                         <el-button size="mini" plain round icon="el-icon-question" @click="showHelpDialog = true">Help</el-button>
                         <el-tooltip
                             :disabled="hasAnyRenderedPlot && !loadingPlot"
-                            content="Generate ROC plots first to request an AI description for the active model."
+                            content="Generate evaluation plots first to request an AI description for the active model."
                             placement="top"
                         >
                             <span>
@@ -141,12 +156,12 @@
                 <div v-if="!hasAnyRenderedPlot">
                     <plot-viewer
                         src=""
-                        title="ROC Curve Analysis"
+                        :title="resolvedPlotMode === 'survival' ? 'Survival Analysis' : (resolvedPlotMode === 'regression' ? 'Regression Diagnostics' : 'ROC Curve Analysis')"
                         :loading="loadingPlot"
-                        loading-text="Rendering ROC evaluation curves..."
+                        loading-text="Rendering evaluation curves..."
                         :error-message="plotErrorMessage"
-                        empty-title="No ROC curves generated yet"
-                        empty-description="Select one or more models and click Plot image to render Training & Testing ROC curves."
+                        empty-title="No evaluation plots generated yet"
+                        empty-description="Select one or more models and click Plot image to render Training & Testing evaluation charts."
                         :show-empty-action="true"
                         empty-action-text="Plot image"
                         @cancel="cancelPlotRequest"
@@ -154,171 +169,621 @@
                     ></plot-viewer>
                 </div>
 
-                <el-row v-else :gutter="16" class="roc-eval-row">
-                    <!-- Training Panel -->
-                    <el-col
-                        v-if="showTrainingPanel"
-                        :xs="24"
-                        :lg="evalViewMode === 'side-by-side' ? 12 : 24"
-                    >
-                        <div class="roc-panel-card">
-                            <div class="roc-section-title">Training Evaluation: ROC Curve Analysis</div>
-                            <template v-if="trainingModelKeys.length > 0">
-                                <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
-                                    <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'tr_' + modelKey" :label="modelKey" :name="modelKey">
-                                        <el-tabs v-model="trainingTabsInner" tab-position="top" class="roc-inner-tabs">
-                                            <el-tab-pane :disabled="!getPlotUrl('training', 'auc_roc', modelKey)" name="single">
-                                                <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
-                                                <plot-viewer
-                                                    :src="getPlotUrl('training', 'auc_roc', modelKey)"
-                                                    :title="'Training · ' + modelKey + ' (One-vs-All)'"
-                                                    :filename="'roc_training_auc_roc_' + modelKey"
-                                                    :loading="loadingPlot"
-                                                    loading-text="Updating ROC curves..."
-                                                    :show-svg-download="hasSvgAsset('training', 'auc_roc', modelKey)"
-                                                    :cached="isPlotCached"
-                                                    :cached-at="plotCachedAt"
-                                                    compact
-                                                    @cancel="cancelPlotRequest"
-                                                    @rerender="redrawImage(true)"
-                                                    @download-svg="downloadPlotImage('training', 'auc_roc', modelKey)"
-                                                ></plot-viewer>
-                                            </el-tab-pane>
-                                            <el-tab-pane :disabled="isOneVsOneDisabled('training', modelKey)" name="multi">
-                                                <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
-                                                <plot-viewer
-                                                    :src="getPlotUrl('training', 'auc_roc_multiclass', modelKey)"
-                                                    :title="'Training · ' + modelKey + ' (One-vs-One)'"
-                                                    :filename="'roc_training_auc_roc_multiclass_' + modelKey"
-                                                    :loading="loadingPlot"
-                                                    loading-text="Updating ROC curves..."
-                                                    :show-svg-download="hasSvgAsset('training', 'auc_roc_multiclass', modelKey)"
-                                                    :cached="isPlotCached"
-                                                    :cached-at="plotCachedAt"
-                                                    empty-title="One-vs-One unavailable"
-                                                    empty-description="Available for multiclass outcomes with 3 or more classes."
-                                                    compact
-                                                    @cancel="cancelPlotRequest"
-                                                    @rerender="redrawImage(true)"
-                                                    @download-svg="downloadPlotImage('training', 'auc_roc_multiclass', modelKey)"
-                                                ></plot-viewer>
-                                            </el-tab-pane>
-                                            <el-tab-pane :disabled="!getPlotUrl('training', 'comparison', 'comparison')" name="comparison">
-                                                <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
-                                                <plot-viewer
-                                                    :src="getPlotUrl('training', 'comparison', 'comparison')"
-                                                    title="Training · Model Comparison"
-                                                    filename="roc_training_comparison"
-                                                    :loading="loadingPlot"
-                                                    loading-text="Updating ROC curves..."
-                                                    :show-svg-download="hasSvgAsset('training', 'comparison', 'comparison')"
-                                                    :cached="isPlotCached"
-                                                    :cached-at="plotCachedAt"
-                                                    compact
-                                                    @cancel="cancelPlotRequest"
-                                                    @rerender="redrawImage(true)"
-                                                    @download-svg="downloadPlotImage('training', 'comparison', 'comparison')"
-                                                ></plot-viewer>
-                                            </el-tab-pane>
-                                        </el-tabs>
-                                    </el-tab-pane>
-                                </el-tabs>
-                            </template>
-                            <plot-viewer
-                                v-else
-                                src=""
-                                :loading="loadingPlot"
-                                loading-text="Rendering training ROC..."
-                                empty-title="No training ROC plot available"
-                                empty-description="Training ROC curve could not be generated for the current selection."
-                                compact
-                                @cancel="cancelPlotRequest"
-                            ></plot-viewer>
-                        </div>
-                    </el-col>
+                <!-- SURVIVAL MODE -->
+                <template v-else-if="resolvedPlotMode === 'survival'">
+                    <el-card v-if="survivalMetricsRows.length > 0" shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">Survival Concordance &amp; Cox Summary</div>
+                        <el-table :data="survivalMetricsRows" size="mini" border stripe style="width: 100%;">
+                            <el-table-column prop="model" label="Model" min-width="110"></el-table-column>
+                            <el-table-column prop="engine" label="Engine" width="110"></el-table-column>
+                            <el-table-column label="Train C-Index" width="110" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.trainCIndex, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Test C-Index" width="110" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.testCIndex, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Log-rank p" width="105" align="center">
+                                <template slot-scope="scope">{{ formatEvalP(scope.row.logRankPValue) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Hazard Ratio (95% CI)" min-width="160" align="center">
+                                <template slot-scope="scope">{{ formatHrCi(scope.row) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Risk Median (Train)" width="130" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.riskMedianTrain, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column prop="nActiveFeatures" label="Features" width="85" align="center"></el-table-column>
+                        </el-table>
+                    </el-card>
 
-                    <!-- Testing Panel -->
-                    <el-col
-                        v-if="showTestingPanel"
-                        :xs="24"
-                        :lg="evalViewMode === 'side-by-side' ? 12 : 24"
-                    >
-                        <div class="roc-panel-card">
-                            <div class="roc-section-title">Testing Evaluation: ROC Curve Analysis</div>
-                            <template v-if="testingModelKeys.length > 0">
-                                <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
-                                    <el-tab-pane v-for="modelKey in testingModelKeys" :key="'te_' + modelKey" :label="modelKey" :name="modelKey">
-                                        <el-tabs v-model="testingTabsInner" tab-position="top" class="roc-inner-tabs">
-                                            <el-tab-pane :disabled="!getPlotUrl('testing', 'auc_roc', modelKey)" name="single">
-                                                <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
-                                                <plot-viewer
-                                                    :src="getPlotUrl('testing', 'auc_roc', modelKey)"
-                                                    :title="'Testing · ' + modelKey + ' (One-vs-All)'"
-                                                    :filename="'roc_testing_auc_roc_' + modelKey"
-                                                    :loading="loadingPlot"
-                                                    loading-text="Updating ROC curves..."
-                                                    :show-svg-download="hasSvgAsset('testing', 'auc_roc', modelKey)"
-                                                    :cached="isPlotCached"
-                                                    :cached-at="plotCachedAt"
-                                                    compact
-                                                    @cancel="cancelPlotRequest"
-                                                    @rerender="redrawImage(true)"
-                                                    @download-svg="downloadPlotImage('testing', 'auc_roc', modelKey)"
-                                                ></plot-viewer>
-                                            </el-tab-pane>
-                                            <el-tab-pane :disabled="isOneVsOneDisabled('testing', modelKey)" name="multi">
-                                                <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
-                                                <plot-viewer
-                                                    :src="getPlotUrl('testing', 'auc_roc_multiclass', modelKey)"
-                                                    :title="'Testing · ' + modelKey + ' (One-vs-One)'"
-                                                    :filename="'roc_testing_auc_roc_multiclass_' + modelKey"
-                                                    :loading="loadingPlot"
-                                                    loading-text="Updating ROC curves..."
-                                                    :show-svg-download="hasSvgAsset('testing', 'auc_roc_multiclass', modelKey)"
-                                                    :cached="isPlotCached"
-                                                    :cached-at="plotCachedAt"
-                                                    empty-title="One-vs-One unavailable"
-                                                    empty-description="Available for multiclass outcomes with 3 or more classes."
-                                                    compact
-                                                    @cancel="cancelPlotRequest"
-                                                    @rerender="redrawImage(true)"
-                                                    @download-svg="downloadPlotImage('testing', 'auc_roc_multiclass', modelKey)"
-                                                ></plot-viewer>
-                                            </el-tab-pane>
-                                            <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison')" name="comparison">
-                                                <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
-                                                <plot-viewer
-                                                    :src="getPlotUrl('testing', 'comparison', 'comparison')"
-                                                    title="Testing · Model Comparison"
-                                                    filename="roc_testing_comparison"
-                                                    :loading="loadingPlot"
-                                                    loading-text="Updating ROC curves..."
-                                                    :show-svg-download="hasSvgAsset('testing', 'comparison', 'comparison')"
-                                                    :cached="isPlotCached"
-                                                    :cached-at="plotCachedAt"
-                                                    compact
-                                                    @cancel="cancelPlotRequest"
-                                                    @rerender="redrawImage(true)"
-                                                    @download-svg="downloadPlotImage('testing', 'comparison', 'comparison')"
-                                                ></plot-viewer>
-                                            </el-tab-pane>
-                                        </el-tabs>
-                                    </el-tab-pane>
-                                </el-tabs>
-                            </template>
-                            <plot-viewer
-                                v-else
-                                src=""
-                                :loading="loadingPlot"
-                                loading-text="Rendering testing ROC..."
-                                empty-title="No testing ROC plot available"
-                                empty-description="Testing ROC curve could not be generated for the current selection."
-                                compact
-                                @cancel="cancelPlotRequest"
-                            ></plot-viewer>
+                    <el-row :gutter="16" class="roc-eval-row">
+                        <el-col v-if="showTrainingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Training Evaluation: Survival Curves</div>
+                                <template v-if="trainingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'surv_tr_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <plot-viewer
+                                                v-if="getPlotUrl('training', 'km_curve', modelKey)"
+                                                :src="getPlotUrl('training', 'km_curve', modelKey)"
+                                                :title="'Training KM · ' + modelKey"
+                                                :filename="'surv_training_km_' + modelKey"
+                                                :loading="loadingPlot"
+                                                :show-svg-download="hasSvgAsset('training', 'km_curve', modelKey)"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                compact
+                                                @rerender="redrawImage(true)"
+                                                @download-svg="downloadPlotImage('training', 'km_curve', modelKey)"
+                                            ></plot-viewer>
+                                            <plot-viewer
+                                                v-if="getPlotUrl('training', 'comparison', 'comparison')"
+                                                :src="getPlotUrl('training', 'comparison', 'comparison')"
+                                                title="Training · Survival Model Comparison"
+                                                filename="surv_training_comparison"
+                                                :loading="loadingPlot"
+                                                :show-svg-download="hasSvgAsset('training', 'comparison', 'comparison')"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                compact
+                                                style="margin-top: 10px;"
+                                                @rerender="redrawImage(true)"
+                                                @download-svg="downloadPlotImage('training', 'comparison', 'comparison')"
+                                            ></plot-viewer>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No training survival plot available" compact></plot-viewer>
+                            </div>
+                        </el-col>
+                        <el-col v-if="showTestingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Testing Evaluation: KM &amp; Hazard Ratios</div>
+                                <template v-if="testingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'surv_te_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <el-tabs v-model="survivalInnerTab" tab-position="top" class="roc-inner-tabs">
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'km_curve', modelKey)" label="Kaplan-Meier" name="km_curve">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'km_curve', modelKey)"
+                                                        :title="'Testing KM · ' + modelKey"
+                                                        :filename="'surv_testing_km_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('testing', 'km_curve', modelKey)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'km_curve', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'hr_forest', modelKey)" label="HR Forest Plot" name="hr_forest">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'hr_forest', modelKey)"
+                                                        :title="'Testing HR Forest · ' + modelKey"
+                                                        :filename="'surv_testing_hr_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('testing', 'hr_forest', modelKey)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'hr_forest', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison') && !getPlotUrl('testing', 'comparison', 'km_curve')" label="Comparison" name="comparison">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'comparison', 'km_curve') || getPlotUrl('testing', 'comparison', 'comparison')"
+                                                        title="Testing · Survival Model Comparison"
+                                                        filename="surv_testing_comparison"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('testing', 'comparison', 'km_curve') || hasSvgAsset('testing', 'comparison', 'comparison')"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'comparison', getPlotUrl('testing', 'comparison', 'km_curve') ? 'km_curve' : 'comparison')"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                            </el-tabs>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No testing survival plot available" compact></plot-viewer>
+                            </div>
+                        </el-col>
+                    </el-row>
+                </template>
+
+                <!-- REGRESSION MODE -->
+                <template v-else-if="resolvedPlotMode === 'regression'">
+                    <el-card v-if="regressionMetricsRows.length > 0" shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">Continuous Regression Evaluation Summary</div>
+                        <el-table :data="regressionMetricsRows" size="mini" border stripe style="width: 100%;">
+                            <el-table-column prop="split" label="Split" width="95"></el-table-column>
+                            <el-table-column prop="model" label="Model" min-width="110"></el-table-column>
+                            <el-table-column prop="n" label="N" width="75" align="center"></el-table-column>
+                            <el-table-column label="RMSE" width="95" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.RMSE, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="MAE" width="95" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.MAE, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="R-squared" width="100" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.Rsquared, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Pearson r" width="100" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.PearsonR, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Spearman rho" width="110" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.SpearmanRho, 3) }}</template>
+                            </el-table-column>
+                        </el-table>
+                    </el-card>
+
+                    <el-row :gutter="16" class="roc-eval-row">
+                        <el-col v-if="showTrainingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Training Evaluation: Observed vs. Predicted &amp; Residuals</div>
+                                <template v-if="trainingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'reg_tr_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <el-tabs v-model="regressionInnerTab" tab-position="top" class="roc-inner-tabs">
+                                                <el-tab-pane :disabled="!getPlotUrl('training', 'obs_pred', modelKey)" label="Obs vs. Pred" name="obs_pred">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('training', 'obs_pred', modelKey)"
+                                                        :title="'Training Obs vs Pred · ' + modelKey"
+                                                        :filename="'reg_training_obspred_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('training', 'obs_pred', modelKey)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('training', 'obs_pred', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('training', 'residuals_pred', modelKey)" label="Residuals" name="residuals_pred">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('training', 'residuals_pred', modelKey)"
+                                                        :title="'Training Residuals · ' + modelKey"
+                                                        :filename="'reg_training_residuals_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('training', 'residuals_pred', modelKey)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('training', 'residuals_pred', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('training', 'comparison', 'comparison') && !getPlotUrl('training', 'comparison', 'obs_pred')" label="Comparison" name="comparison">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('training', 'comparison', 'obs_pred') || getPlotUrl('training', 'comparison', 'comparison')"
+                                                        title="Training · Regression Model Comparison"
+                                                        filename="reg_training_comparison"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('training', 'comparison', 'obs_pred') || hasSvgAsset('training', 'comparison', 'comparison')"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('training', 'comparison', getPlotUrl('training', 'comparison', 'obs_pred') ? 'obs_pred' : 'comparison')"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                            </el-tabs>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No training regression plot available" compact></plot-viewer>
+                            </div>
+                        </el-col>
+                        <el-col v-if="showTestingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Testing Evaluation: Observed vs. Predicted &amp; Residuals</div>
+                                <template v-if="testingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'reg_te_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <el-tabs v-model="regressionInnerTab" tab-position="top" class="roc-inner-tabs">
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'obs_pred', modelKey)" label="Obs vs. Pred" name="obs_pred">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'obs_pred', modelKey)"
+                                                        :title="'Testing Obs vs Pred · ' + modelKey"
+                                                        :filename="'reg_testing_obspred_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('testing', 'obs_pred', modelKey)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'obs_pred', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'residuals_pred', modelKey)" label="Residuals" name="residuals_pred">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'residuals_pred', modelKey)"
+                                                        :title="'Testing Residuals · ' + modelKey"
+                                                        :filename="'reg_testing_residuals_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('testing', 'residuals_pred', modelKey)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'residuals_pred', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison') && !getPlotUrl('testing', 'comparison', 'obs_pred')" label="Comparison" name="comparison">
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'comparison', 'obs_pred') || getPlotUrl('testing', 'comparison', 'comparison')"
+                                                        title="Testing · Regression Model Comparison"
+                                                        filename="reg_testing_comparison"
+                                                        :loading="loadingPlot"
+                                                        :show-svg-download="hasSvgAsset('testing', 'comparison', 'obs_pred') || hasSvgAsset('testing', 'comparison', 'comparison')"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'comparison', getPlotUrl('testing', 'comparison', 'obs_pred') ? 'obs_pred' : 'comparison')"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                            </el-tabs>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No testing regression plot available" compact></plot-viewer>
+                            </div>
+                        </el-col>
+                    </el-row>
+                </template>
+
+                <!-- CLASSIFICATION: INTERACTIVE CUTOFF EXPLORER -->
+                <template v-else-if="classificationDisplayMode === 'cutoff'">
+                    <el-card shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">Interactive Probability Cutoff Explorer</div>
+                        <div v-if="cutoffModelOptions.length === 0">
+                            <el-empty description="No threshold grid returned by backend for the selected models."></el-empty>
                         </div>
-                    </el-col>
-                </el-row>
+                        <template v-else>
+                            <div class="cutoff-controls-row">
+                                <el-select v-model="cutoffSplit" size="mini" style="width: 110px;">
+                                    <el-option label="Testing" value="testing"></el-option>
+                                    <el-option label="Training" value="training"></el-option>
+                                </el-select>
+                                <el-select v-model="cutoffModel" size="mini" style="width: 160px;">
+                                    <el-option v-for="mk in cutoffModelOptions" :key="'cm-' + mk" :label="mk" :value="mk"></el-option>
+                                </el-select>
+                                <el-select v-if="cutoffClassOptions.length > 0" v-model="cutoffClass" size="mini" style="width: 150px;">
+                                    <el-option v-for="ck in cutoffClassOptions" :key="'cc-' + ck" :label="ck" :value="ck"></el-option>
+                                </el-select>
+                                <div class="cutoff-preset-btns">
+                                    <el-button size="mini" plain @click="applyCutoffPreset('default_050')">0.50 Default</el-button>
+                                    <el-button size="mini" plain @click="applyCutoffPreset('youden')">Youden J</el-button>
+                                    <el-button size="mini" plain @click="applyCutoffPreset('f1')">Max F1</el-button>
+                                    <el-button size="mini" plain @click="applyCutoffPreset('sens90')">Sens &gt;= 90%</el-button>
+                                    <el-button size="mini" plain @click="applyCutoffPreset('spec90')">Spec &gt;= 90%</el-button>
+                                </div>
+                            </div>
+
+                            <div class="cutoff-slider-row">
+                                <span class="slider-lbl">Decision Threshold: <strong>{{ Number(cutoffThreshold).toFixed(2) }}</strong></span>
+                                <el-slider
+                                    v-model="cutoffThreshold"
+                                    :min="0.01"
+                                    :max="0.99"
+                                    :step="0.01"
+                                    show-input
+                                    input-size="mini"
+                                    style="flex: 1;"
+                                ></el-slider>
+                            </div>
+
+                            <div v-if="activeCutoffPoint" class="cutoff-result-layout">
+                                <div class="confusion-matrix-2x2">
+                                    <div class="cm-cell cm-hdr"></div>
+                                    <div class="cm-cell cm-hdr">Actual Pos</div>
+                                    <div class="cm-cell cm-hdr">Actual Neg</div>
+                                    <div class="cm-cell cm-hdr">Pred Pos</div>
+                                    <div class="cm-cell cm-tp">TP: {{ activeCutoffPoint.tp }}</div>
+                                    <div class="cm-cell cm-fp">FP: {{ activeCutoffPoint.fp }}</div>
+                                    <div class="cm-cell cm-hdr">Pred Neg</div>
+                                    <div class="cm-cell cm-fn">FN: {{ activeCutoffPoint.fn }}</div>
+                                    <div class="cm-cell cm-tn">TN: {{ activeCutoffPoint.tn }}</div>
+                                </div>
+                                <div class="cutoff-metric-grid">
+                                    <div class="cm-metric-pill"><span>Sensitivity</span><strong>{{ formatEvalPct(activeCutoffPoint.sensitivity) }}</strong></div>
+                                    <div class="cm-metric-pill"><span>Specificity</span><strong>{{ formatEvalPct(activeCutoffPoint.specificity) }}</strong></div>
+                                    <div class="cm-metric-pill"><span>PPV</span><strong>{{ formatEvalPct(activeCutoffPoint.ppv) }}</strong></div>
+                                    <div class="cm-metric-pill"><span>NPV</span><strong>{{ formatEvalPct(activeCutoffPoint.npv) }}</strong></div>
+                                    <div class="cm-metric-pill"><span>F1 Score</span><strong>{{ formatEvalNum(activeCutoffPoint.f1, 3) }}</strong></div>
+                                    <div class="cm-metric-pill"><span>Accuracy</span><strong>{{ formatEvalPct(activeCutoffPoint.accuracy) }}</strong></div>
+                                    <div class="cm-metric-pill"><span>Balanced Acc</span><strong>{{ formatEvalPct(activeCutoffPoint.balancedAccuracy) }}</strong></div>
+                                    <div class="cm-metric-pill"><span>Youden's J</span><strong>{{ formatEvalNum(activeCutoffPoint.youdenJ, 3) }}</strong></div>
+                                </div>
+                            </div>
+                        </template>
+                    </el-card>
+                </template>
+
+                <!-- CLASSIFICATION: PR CURVES MODE -->
+                <template v-else-if="classificationDisplayMode === 'pr'">
+                    <el-row :gutter="16" class="roc-eval-row">
+                        <el-col v-if="showTrainingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Training Evaluation: Precision-Recall Curves</div>
+                                <template v-if="trainingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'pr_tr_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <plot-viewer
+                                                v-if="getPlotUrl('training', 'pr_curves', modelKey)"
+                                                :src="getPlotUrl('training', 'pr_curves', modelKey)"
+                                                :title="'Training PR · ' + modelKey"
+                                                :filename="'pr_training_' + modelKey"
+                                                :loading="loadingPlot"
+                                                :show-svg-download="hasSvgAsset('training', 'pr_curves', modelKey)"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                compact
+                                                @rerender="redrawImage(true)"
+                                                @download-svg="downloadPlotImage('training', 'pr_curves', modelKey)"
+                                            ></plot-viewer>
+                                            <plot-viewer
+                                                v-if="getPlotUrl('training', 'pr_comparison', 'comparison')"
+                                                :src="getPlotUrl('training', 'pr_comparison', 'comparison')"
+                                                title="Training · PR Comparison"
+                                                filename="pr_training_comparison"
+                                                :loading="loadingPlot"
+                                                :show-svg-download="hasSvgAsset('training', 'pr_comparison', 'comparison')"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                compact
+                                                style="margin-top: 10px;"
+                                                @rerender="redrawImage(true)"
+                                                @download-svg="downloadPlotImage('training', 'pr_comparison', 'comparison')"
+                                            ></plot-viewer>
+                                            <el-empty v-if="!getPlotUrl('training', 'pr_curves', modelKey) && !getPlotUrl('training', 'pr_comparison', 'comparison')" description="No training PR curve available for this model."></el-empty>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No training PR plots available" compact></plot-viewer>
+                            </div>
+                        </el-col>
+                        <el-col v-if="showTestingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Testing Evaluation: Precision-Recall Curves</div>
+                                <template v-if="testingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'pr_te_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <plot-viewer
+                                                v-if="getPlotUrl('testing', 'pr_curves', modelKey)"
+                                                :src="getPlotUrl('testing', 'pr_curves', modelKey)"
+                                                :title="'Testing PR · ' + modelKey"
+                                                :filename="'pr_testing_' + modelKey"
+                                                :loading="loadingPlot"
+                                                :show-svg-download="hasSvgAsset('testing', 'pr_curves', modelKey)"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                compact
+                                                @rerender="redrawImage(true)"
+                                                @download-svg="downloadPlotImage('testing', 'pr_curves', modelKey)"
+                                            ></plot-viewer>
+                                            <plot-viewer
+                                                v-if="getPlotUrl('testing', 'pr_comparison', 'comparison')"
+                                                :src="getPlotUrl('testing', 'pr_comparison', 'comparison')"
+                                                title="Testing · PR Comparison"
+                                                filename="pr_testing_comparison"
+                                                :loading="loadingPlot"
+                                                :show-svg-download="hasSvgAsset('testing', 'pr_comparison', 'comparison')"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                compact
+                                                style="margin-top: 10px;"
+                                                @rerender="redrawImage(true)"
+                                                @download-svg="downloadPlotImage('testing', 'pr_comparison', 'comparison')"
+                                            ></plot-viewer>
+                                            <el-empty v-if="!getPlotUrl('testing', 'pr_curves', modelKey) && !getPlotUrl('testing', 'pr_comparison', 'comparison')" description="No testing PR curve available for this model."></el-empty>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No testing PR plots available" compact></plot-viewer>
+                            </div>
+                        </el-col>
+                    </el-row>
+                </template>
+
+                <!-- CLASSIFICATION: ROC CURVES MODE (+ DELONG 95% CI TABLE) -->
+                <template v-else>
+                    <el-card v-if="delongRows.length > 0" shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">DeLong 95% AUC Confidence Intervals</div>
+                        <el-table :data="delongRows" size="mini" border stripe max-height="220" style="width: 100%;">
+                            <el-table-column prop="split" label="Split" width="90"></el-table-column>
+                            <el-table-column prop="model" label="Model" min-width="110"></el-table-column>
+                            <el-table-column prop="classLabel" label="Class" min-width="100"></el-table-column>
+                            <el-table-column label="AUC" width="85" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.auc, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="95% DeLong CI" min-width="150" align="center">
+                                <template slot-scope="scope">{{ scope.row.ciRange }}</template>
+                            </el-table-column>
+                            <el-table-column prop="countsLabel" label="Pos / Neg" width="110" align="center"></el-table-column>
+                        </el-table>
+                    </el-card>
+
+                    <el-row :gutter="16" class="roc-eval-row">
+                        <!-- Training Panel -->
+                        <el-col
+                            v-if="showTrainingPanel"
+                            :xs="24"
+                            :lg="evalViewMode === 'side-by-side' ? 12 : 24"
+                        >
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Training Evaluation: ROC Curve Analysis</div>
+                                <template v-if="trainingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'tr_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <el-tabs v-model="trainingTabsInner" tab-position="top" class="roc-inner-tabs">
+                                                <el-tab-pane :disabled="!getPlotUrl('training', 'auc_roc', modelKey)" name="single">
+                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('training', 'auc_roc', modelKey)"
+                                                        :title="'Training · ' + modelKey + ' (One-vs-All)'"
+                                                        :filename="'roc_training_auc_roc_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        loading-text="Updating ROC curves..."
+                                                        :show-svg-download="hasSvgAsset('training', 'auc_roc', modelKey)"
+                                                        :resolve-svg="getSvgResolver('training', 'auc_roc', modelKey)"
+                                                        stage="exploration"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @cancel="cancelPlotRequest"
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('training', 'auc_roc', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="isOneVsOneDisabled('training', modelKey)" name="multi">
+                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('training', 'auc_roc_multiclass', modelKey)"
+                                                        :title="'Training · ' + modelKey + ' (One-vs-One)'"
+                                                        :filename="'roc_training_auc_roc_multiclass_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        loading-text="Updating ROC curves..."
+                                                        :show-svg-download="hasSvgAsset('training', 'auc_roc_multiclass', modelKey)"
+                                                        :resolve-svg="getSvgResolver('training', 'auc_roc_multiclass', modelKey)"
+                                                        stage="exploration"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        empty-title="One-vs-One unavailable"
+                                                        empty-description="Available for multiclass outcomes with 3 or more classes."
+                                                        compact
+                                                        @cancel="cancelPlotRequest"
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('training', 'auc_roc_multiclass', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('training', 'comparison', 'comparison')" name="comparison">
+                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('training', 'comparison', 'comparison')"
+                                                        title="Training · Model Comparison"
+                                                        filename="roc_training_comparison"
+                                                        :loading="loadingPlot"
+                                                        loading-text="Updating ROC curves..."
+                                                        :show-svg-download="hasSvgAsset('training', 'comparison', 'comparison')"
+                                                        :resolve-svg="getSvgResolver('training', 'comparison', 'comparison')"
+                                                        stage="exploration"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @cancel="cancelPlotRequest"
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('training', 'comparison', 'comparison')"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                            </el-tabs>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer
+                                    v-else
+                                    src=""
+                                    :loading="loadingPlot"
+                                    loading-text="Rendering training ROC..."
+                                    empty-title="No training ROC plot available"
+                                    empty-description="Training ROC curve could not be generated for the current selection."
+                                    compact
+                                    @cancel="cancelPlotRequest"
+                                ></plot-viewer>
+                            </div>
+                        </el-col>
+
+                        <!-- Testing Panel -->
+                        <el-col
+                            v-if="showTestingPanel"
+                            :xs="24"
+                            :lg="evalViewMode === 'side-by-side' ? 12 : 24"
+                        >
+                            <div class="roc-panel-card">
+                                <div class="roc-section-title">Testing Evaluation: ROC Curve Analysis</div>
+                                <template v-if="testingModelKeys.length > 0">
+                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
+                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'te_' + modelKey" :label="modelKey" :name="modelKey">
+                                            <el-tabs v-model="testingTabsInner" tab-position="top" class="roc-inner-tabs">
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'auc_roc', modelKey)" name="single">
+                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'auc_roc', modelKey)"
+                                                        :title="'Testing · ' + modelKey + ' (One-vs-All)'"
+                                                        :filename="'roc_testing_auc_roc_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        loading-text="Updating ROC curves..."
+                                                        :show-svg-download="hasSvgAsset('testing', 'auc_roc', modelKey)"
+                                                        :resolve-svg="getSvgResolver('testing', 'auc_roc', modelKey)"
+                                                        stage="exploration"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @cancel="cancelPlotRequest"
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'auc_roc', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="isOneVsOneDisabled('testing', modelKey)" name="multi">
+                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'auc_roc_multiclass', modelKey)"
+                                                        :title="'Testing · ' + modelKey + ' (One-vs-One)'"
+                                                        :filename="'roc_testing_auc_roc_multiclass_' + modelKey"
+                                                        :loading="loadingPlot"
+                                                        loading-text="Updating ROC curves..."
+                                                        :show-svg-download="hasSvgAsset('testing', 'auc_roc_multiclass', modelKey)"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        empty-title="One-vs-One unavailable"
+                                                        empty-description="Available for multiclass outcomes with 3 or more classes."
+                                                        compact
+                                                        @cancel="cancelPlotRequest"
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'auc_roc_multiclass', modelKey)"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison')" name="comparison">
+                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
+                                                    <plot-viewer
+                                                        :src="getPlotUrl('testing', 'comparison', 'comparison')"
+                                                        title="Testing · Model Comparison"
+                                                        filename="roc_testing_comparison"
+                                                        :loading="loadingPlot"
+                                                        loading-text="Updating ROC curves..."
+                                                        :show-svg-download="hasSvgAsset('testing', 'comparison', 'comparison')"
+                                                        :resolve-svg="getSvgResolver('testing', 'comparison', 'comparison')"
+                                                        stage="exploration"
+                                                        :cached="isPlotCached"
+                                                        :cached-at="plotCachedAt"
+                                                        compact
+                                                        @cancel="cancelPlotRequest"
+                                                        @rerender="redrawImage(true)"
+                                                        @download-svg="downloadPlotImage('testing', 'comparison', 'comparison')"
+                                                    ></plot-viewer>
+                                                </el-tab-pane>
+                                            </el-tabs>
+                                        </el-tab-pane>
+                                    </el-tabs>
+                                </template>
+                                <plot-viewer
+                                    v-else
+                                    src=""
+                                    :loading="loadingPlot"
+                                    loading-text="Rendering testing ROC..."
+                                    empty-title="No testing ROC plot available"
+                                    empty-description="Testing ROC curve could not be generated for the current selection."
+                                    compact
+                                    @cancel="cancelPlotRequest"
+                                ></plot-viewer>
+                            </div>
+                        </el-col>
+                    </el-row>
+                </template>
 
                 <el-dialog title="ROC Curve Analysis" :visible.sync="showHelpDialog" width="600px">
                     <div class="help-dialog-content">
@@ -383,7 +848,7 @@ import { openaiApi } from "@/api/backend";
 
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
-import { debounce } from "@/utils/helpers";
+import { debounce, normalizeArray } from "@/utils/helpers";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload, stripBase64Prefix } from "@/utils/plotMedia";
@@ -400,7 +865,8 @@ var DEFAULT_ROC_SETTINGS = {
     fontSize: 15,
     pointSize: 0.5,
     labelSize: 3.88,
-    selectedOutcomeOptionsIDs: [],
+    showCiRibbon: true,
+    selectedOutcomeOptionsIDs: []
 };
 
 function firstQueryScalar(val) {
@@ -444,14 +910,14 @@ import markdownItAnchor from "markdown-it-anchor";
 var MD_PARSER = new MarkdownIt({
     html: false,
     linkify: true,
-    typographer: true,
+    typographer: true
 }).use(markdownItAnchor, {
-    permalink: markdownItAnchor.permalink.headerLink(),
+    permalink: markdownItAnchor.permalink.headerLink()
 });
 
 var EMPTY_PLOT_URLS = Object.freeze({
     training: {},
-    testing: {},
+    testing: {}
 });
 
 function buildAssetKey(section, kind, modelKey) {
@@ -462,27 +928,31 @@ export default {
     name: "rocAnalysisTab",
     mixins: [responsiveMixin],
     components: {
-        PlotViewer,
+        PlotViewer
     },
     props: {
         columnName: {
             type: String,
-            default: "",
+            default: ""
         },
         isTabDisabled: {
             type: Boolean,
-            default: true,
+            default: true
         },
         isActive: {
             type: Boolean,
-            default: true,
+            default: true
         },
         jobDetailsData: {
             type: Object,
             default: function () {
                 return {};
-            },
+            }
         },
+        outcomeMode: {
+            type: String,
+            default: "classification"
+        }
     },
     data() {
         return {
@@ -491,6 +961,9 @@ export default {
             isPlotCached: false,
             plotCachedAt: 0,
             evalViewMode: "side-by-side",
+            classificationDisplayMode: "roc",
+            regressionInnerTab: "obs_pred",
+            survivalInnerTab: "km_curve",
 
             activeTabTraining: "",
             activeTabTesting: "",
@@ -503,10 +976,16 @@ export default {
             trainingModelKeys: [],
             testingModelKeys: [],
             saveObjectHash: "",
+            rawResponseData: null,
+
+            cutoffSplit: "testing",
+            cutoffModel: "",
+            cutoffClass: "",
+            cutoffThreshold: 0.5,
 
             selectedOptions: {
                 theme: plotThemes,
-                colorPalette: plotColorPalettes,
+                colorPalette: plotColorPalettes
             },
             settingsForm: {
                 theme: "theme_bw",
@@ -516,16 +995,176 @@ export default {
                 fontSize: 15,
                 pointSize: 0.5,
                 labelSize: 3.88,
-                selectedOutcomeOptionsIDs: [],
+                showCiRibbon: true,
+                selectedOutcomeOptionsIDs: []
             },
             showHelpDialog: false,
             showDescribeDialog: false,
             describeLoading: false,
             describeError: "",
-            describeResult: null,
+            describeResult: null
         };
     },
     computed: {
+        resolvedPlotMode() {
+            if (this.rawResponseData && this.rawResponseData.outcomeMode) {
+                return String(this.rawResponseData.outcomeMode);
+            }
+            if (this.outcomeMode === "regression" || this.outcomeMode === "survival") {
+                return this.outcomeMode;
+            }
+            return "classification";
+        },
+        delongRows() {
+            if (!this.rawResponseData || !this.rawResponseData.delongCI || typeof this.rawResponseData.delongCI !== "object") {
+                return [];
+            }
+            var rows = [];
+            var ciObj = this.rawResponseData.delongCI;
+            var splits = ["testing", "training"];
+            for (var s = 0; s < splits.length; s++) {
+                var splitName = splits[s];
+                var sec = ciObj[splitName];
+                if (!sec || typeof sec !== "object") {
+                    continue;
+                }
+                var models = Object.keys(sec);
+                for (var m = 0; m < models.length; m++) {
+                    var mk = models[m];
+                    var entry = sec[mk];
+                    if (!entry || typeof entry !== "object") {
+                        continue;
+                    }
+                    if (typeof entry.auc !== "undefined" && entry.auc !== null) {
+                        rows.push({
+                            split: splitName === "testing" ? "Testing" : "Training",
+                            model: mk,
+                            classLabel: "Overall",
+                            auc: entry.auc,
+                            ciRange: this.formatCiBracket(entry.lower95, entry.upper95),
+                            countsLabel: entry.nPos != null && entry.nNeg != null ? String(entry.nPos) + " / " + String(entry.nNeg) : "-"
+                        });
+                    } else {
+                        var subKeys = Object.keys(entry);
+                        for (var k = 0; k < subKeys.length; k++) {
+                            var sub = entry[subKeys[k]];
+                            if (sub && typeof sub === "object" && typeof sub.auc !== "undefined") {
+                                rows.push({
+                                    split: splitName === "testing" ? "Testing" : "Training",
+                                    model: mk,
+                                    classLabel: subKeys[k],
+                                    auc: sub.auc,
+                                    ciRange: this.formatCiBracket(sub.lower95, sub.upper95),
+                                    countsLabel: sub.nPos != null && sub.nNeg != null ? String(sub.nPos) + " / " + String(sub.nNeg) : "-"
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            return rows;
+        },
+        regressionMetricsRows() {
+            if (!this.rawResponseData || !this.rawResponseData.regressionMetrics || typeof this.rawResponseData.regressionMetrics !== "object") {
+                return [];
+            }
+            var rm = this.rawResponseData.regressionMetrics;
+            var rows = [];
+            var splits = ["testing", "training"];
+            for (var s = 0; s < splits.length; s++) {
+                var sp = splits[s];
+                var sec = rm[sp];
+                if (!sec || typeof sec !== "object") {
+                    continue;
+                }
+                var mKeys = Object.keys(sec);
+                for (var i = 0; i < mKeys.length; i++) {
+                    var mk = mKeys[i];
+                    var entry = sec[mk];
+                    if (entry && typeof entry === "object") {
+                        rows.push(
+                            Object.assign(
+                                {
+                                    split: sp === "testing" ? "Testing" : "Training",
+                                    model: mk
+                                },
+                                entry
+                            )
+                        );
+                    }
+                }
+            }
+            return rows;
+        },
+        survivalMetricsRows() {
+            if (!this.rawResponseData || !this.rawResponseData.survivalMetrics || typeof this.rawResponseData.survivalMetrics !== "object") {
+                return [];
+            }
+            var sm = this.rawResponseData.survivalMetrics;
+            var rows = [];
+            var mKeys = Object.keys(sm);
+            for (var i = 0; i < mKeys.length; i++) {
+                var mk = mKeys[i];
+                var entry = sm[mk];
+                if (entry && typeof entry === "object") {
+                    rows.push(
+                        Object.assign(
+                            {
+                                model: mk
+                            },
+                            entry
+                        )
+                    );
+                }
+            }
+            return rows;
+        },
+        cutoffModelOptions() {
+            var te = this.rawResponseData && this.rawResponseData.thresholdExplorer ? this.rawResponseData.thresholdExplorer : null;
+            var sec = te && te[this.cutoffSplit] ? te[this.cutoffSplit] : null;
+            return sec && typeof sec === "object" ? Object.keys(sec) : [];
+        },
+        cutoffClassOptions() {
+            var te = this.rawResponseData && this.rawResponseData.thresholdExplorer ? this.rawResponseData.thresholdExplorer : null;
+            var sec = te && te[this.cutoffSplit] ? te[this.cutoffSplit] : null;
+            var modelObj = sec && this.cutoffModel && sec[this.cutoffModel] ? sec[this.cutoffModel] : null;
+            if (!modelObj || typeof modelObj !== "object" || modelObj.grid || modelObj.presets) {
+                return [];
+            }
+            return normalizeArray(Object.keys(modelObj));
+        },
+        activeCutoffConfig() {
+            var te = this.rawResponseData && this.rawResponseData.thresholdExplorer ? this.rawResponseData.thresholdExplorer : null;
+            var sec = te && te[this.cutoffSplit] ? te[this.cutoffSplit] : null;
+            var modelObj = sec && this.cutoffModel && sec[this.cutoffModel] ? sec[this.cutoffModel] : null;
+            if (!modelObj) {
+                return null;
+            }
+            if (normalizeArray(modelObj.grid).length > 0) {
+                return modelObj;
+            }
+            var classOpts = normalizeArray(this.cutoffClassOptions);
+            var cls = this.cutoffClass && modelObj[this.cutoffClass] ? this.cutoffClass : (classOpts[0] || "");
+            return cls ? modelObj[cls] : null;
+        },
+        activeCutoffPoint() {
+            var cfg = this.activeCutoffConfig;
+            var grid = cfg ? normalizeArray(cfg.grid) : [];
+            if (!cfg || grid.length === 0) {
+                return null;
+            }
+            var target = Number(this.cutoffThreshold || 0.5);
+            var best = grid[0];
+            var bestDiff = Math.abs(Number(best.threshold) - target);
+            for (var i = 1; i < grid.length; i++) {
+                var diff = Math.abs(Number(grid[i].threshold) - target);
+                if (diff < bestDiff) {
+                    best = grid[i];
+                    bestDiff = diff;
+                }
+            }
+            return best;
+        },
         showTrainingPanel() {
             return this.evalViewMode === "training" || this.evalViewMode === "side-by-side";
         },
@@ -757,6 +1396,7 @@ export default {
             nextForm.fontSize = clampFinite(savedForm.fontSize, 8, 124, DEFAULT_ROC_SETTINGS.fontSize);
             nextForm.pointSize = clampFinite(savedForm.pointSize, 0.1, 12, DEFAULT_ROC_SETTINGS.pointSize);
             nextForm.labelSize = clampFinite(savedForm.labelSize, 0.1, 124, DEFAULT_ROC_SETTINGS.labelSize);
+            nextForm.showCiRibbon = typeof savedForm.showCiRibbon === "boolean" ? savedForm.showCiRibbon : DEFAULT_ROC_SETTINGS.showCiRibbon;
 
             if (Array.isArray(savedForm.selectedOutcomeOptionsIDs) && savedForm.selectedOutcomeOptionsIDs.length > 0) {
                 var validOptMap = Object.create(null);
@@ -809,9 +1449,10 @@ export default {
                     fontSize: this.settingsForm.fontSize,
                     pointSize: this.settingsForm.pointSize,
                     labelSize: this.settingsForm.labelSize,
+                    showCiRibbon: Boolean(this.settingsForm.showCiRibbon),
                     selectedOutcomeOptionsIDs: Array.isArray(this.settingsForm.selectedOutcomeOptionsIDs)
                         ? this.settingsForm.selectedOutcomeOptionsIDs.slice()
-                        : [],
+                        : []
                 },
                 60
             );
@@ -821,7 +1462,7 @@ export default {
                 activeTabTesting: this._savedActiveTabTesting || "",
                 trainingTabsInner: this._savedTrainingTabsInner || "single",
                 testingTabsInner: this._savedTestingTabsInner || "single",
-                settingsForm: cleanForm,
+                settingsForm: cleanForm
             });
         },
         resolveValidInnerTab(section, modelKey, desiredInner) {
@@ -867,6 +1508,7 @@ export default {
             this.trainingModelKeys = [];
             this.testingModelKeys = [];
             this.saveObjectHash = "";
+            this.rawResponseData = null;
             this.isPlotCached = false;
             this.plotCachedAt = 0;
         },
@@ -1097,12 +1739,28 @@ export default {
                 auc_roc: {},
                 auc_roc_multiclass: {},
                 comparison: {},
+                pr_curves: {},
+                pr_comparison: {},
+                obs_pred: {},
+                residuals_pred: {},
+                km_curve: {},
+                hr_forest: {}
             };
             if (!sectionObj || typeof sectionObj !== "object") {
                 return { urls: kindUrls, modelKeys: [] };
             }
 
-            var kindNames = ["auc_roc", "auc_roc_multiclass", "comparison"];
+            var kindNames = [
+                "auc_roc",
+                "auc_roc_multiclass",
+                "comparison",
+                "pr_curves",
+                "pr_comparison",
+                "obs_pred",
+                "residuals_pred",
+                "km_curve",
+                "hr_forest"
+            ];
             for (var k = 0; k < kindNames.length; k++) {
                 var baseKind = kindNames[k];
                 var svgGroup = sectionObj[baseKind];
@@ -1162,7 +1820,12 @@ export default {
             };
             pushKeys(kindUrls.auc_roc);
             pushKeys(kindUrls.auc_roc_multiclass);
-            if (modelKeys.length === 0 && kindUrls.comparison.comparison) {
+            pushKeys(kindUrls.pr_curves);
+            pushKeys(kindUrls.obs_pred);
+            pushKeys(kindUrls.residuals_pred);
+            pushKeys(kindUrls.km_curve);
+            pushKeys(kindUrls.hr_forest);
+            if (modelKeys.length === 0 && (kindUrls.comparison.comparison || kindUrls.comparison.obs_pred || kindUrls.comparison.km_curve || kindUrls.pr_comparison.comparison)) {
                 modelKeys.push("comparison");
             }
 
@@ -1188,18 +1851,25 @@ export default {
                 resampleID: this.selectedFeatureSetId,
                 modelsIDs: JSON.stringify(this.selectedModelsIDs),
                 settings: Object.assign({}, this.settingsForm, {
+                    showCiRibbon: Boolean(this.settingsForm.showCiRibbon),
                     selectedOutcomeOptionsIDs: Array.isArray(this.settingsForm.selectedOutcomeOptionsIDs)
                         ? this.settingsForm.selectedOutcomeOptionsIDs.slice()
-                        : [],
-                }),
+                        : []
+                })
             };
+            var requestQuery = shouldForce
+                ? Object.assign({}, query, {
+                    forceRefresh: true,
+                    settings: Object.assign({}, query.settings, { forceRefresh: true })
+                })
+                : query;
             var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
 
             withPlotCache(
                 "/plots/model-summary/render-plot/multi-class",
                 query,
-                function () {
-                    return fetchGraphModelSummaryMultiClass(query, { cancelToken: source.token });
+                function() {
+                    return fetchGraphModelSummaryMultiClass(requestQuery, { cancelToken: source.token });
                 },
                 { forceRefresh: shouldForce, userId: userId }
             )
@@ -1224,12 +1894,13 @@ export default {
 
                     var svgAvailMap = {};
                     if (respData && typeof respData === "object") {
+                        this.rawResponseData = respData;
                         var trParsed = this.parseSectionPlots("training", respData.training, svgAvailMap);
                         var teParsed = this.parseSectionPlots("testing", respData.testing, svgAvailMap);
 
                         this.plotUrls = Object.freeze({
                             training: Object.freeze(trParsed.urls),
-                            testing: Object.freeze(teParsed.urls),
+                            testing: Object.freeze(teParsed.urls)
                         });
                         this.svgAvailability = Object.freeze(svgAvailMap);
                         this.trainingModelKeys = trParsed.modelKeys;
@@ -1261,11 +1932,14 @@ export default {
                         this._savedTestingTabsInner = this.testingTabsInner;
                         this.persistRocState();
 
+                        // Initialize interactive cutoff explorer defaults when present
+                        this.syncCutoffDefaults();
+
                         if (trParsed.modelKeys.length === 0 && teParsed.modelKeys.length === 0) {
-                            this.plotErrorMessage = "No ROC plots could be generated for the selected models.";
+                            this.plotErrorMessage = "No evaluation plots could be generated for the selected models.";
                         }
                     } else {
-                        this.plotErrorMessage = "No ROC plot data returned by the server.";
+                        this.plotErrorMessage = "No evaluation plot data returned by the server.";
                     }
 
                     this.loadingPlot = false;
@@ -1281,11 +1955,24 @@ export default {
                     this.plotErrorMessage = this.$t("globals.errors.request_general");
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
-                        type: "error",
+                        type: "error"
                     });
                     console.log(error);
                     this.loadingPlot = false;
                 });
+        },
+        getSvgResolver(section, kind, modelKey) {
+            var self = this;
+            var key = buildAssetKey(section, kind, modelKey);
+            if (!this._svgResolvers) {
+                this._svgResolvers = Object.create(null);
+            }
+            if (!this._svgResolvers[key]) {
+                this._svgResolvers[key] = function () {
+                    return self._svgStore ? self._svgStore[key] || "" : "";
+                };
+            }
+            return this._svgResolvers[key];
         },
         downloadPlotImage(section, kind, modelKey) {
             if (!this._svgStore) {
@@ -1301,6 +1988,77 @@ export default {
                 this.$message.error("Unable to export SVG file.");
             }
         },
+        syncCutoffDefaults() {
+            var models = this.cutoffModelOptions;
+            if (models.length === 0 && this.cutoffSplit === "testing") {
+                this.cutoffSplit = "training";
+                models = this.cutoffModelOptions;
+            }
+            if (models.length > 0 && models.indexOf(this.cutoffModel) === -1) {
+                this.cutoffModel = models[0];
+            }
+            var classes = this.cutoffClassOptions;
+            if (classes.length > 0 && classes.indexOf(this.cutoffClass) === -1) {
+                this.cutoffClass = classes[0];
+            }
+        },
+        applyCutoffPreset(presetKey) {
+            var cfg = this.activeCutoffConfig;
+            if (!cfg) {
+                return;
+            }
+            var presets = cfg.presets || {};
+            var target = presets[presetKey];
+            if (typeof target === "number" && !isNaN(target)) {
+                this.cutoffThreshold = Number(target.toFixed(2));
+            } else if (target && typeof target === "object" && typeof target.threshold === "number") {
+                this.cutoffThreshold = Number(target.threshold.toFixed(2));
+            } else if (presetKey === "default_050") {
+                this.cutoffThreshold = 0.5;
+            }
+        },
+        formatCiBracket(lo, hi) {
+            if (lo === null || typeof lo === "undefined" || hi === null || typeof hi === "undefined") {
+                return "-";
+            }
+            if (isNaN(Number(lo)) || isNaN(Number(hi))) {
+                return "-";
+            }
+            return "[" + Number(lo).toFixed(3) + ", " + Number(hi).toFixed(3) + "]";
+        },
+        formatEvalNum(val, decimals) {
+            if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
+                return "-";
+            }
+            return Number(val).toFixed(decimals || 3);
+        },
+        formatEvalPct(val) {
+            if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
+                return "-";
+            }
+            var n = Number(val);
+            return (n <= 1 ? n * 100 : n).toFixed(1) + "%";
+        },
+        formatEvalP(val) {
+            if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
+                return "-";
+            }
+            var n = Number(val);
+            if (n < 0.0001) {
+                return n.toExponential(2);
+            }
+            return n.toFixed(4);
+        },
+        formatHrCi(row) {
+            if (!row || typeof row.hazardRatio !== "number" || isNaN(row.hazardRatio)) {
+                return "-";
+            }
+            var base = row.hazardRatio.toFixed(2);
+            if (typeof row.hrLower95 === "number" && typeof row.hrUpper95 === "number" && !isNaN(row.hrLower95) && !isNaN(row.hrUpper95)) {
+                return base + " (" + row.hrLower95.toFixed(2) + " - " + row.hrUpper95.toFixed(2) + ")";
+            }
+            return base;
+        }
     },
     watch: {
         isActive(active) {
@@ -1361,7 +2119,13 @@ export default {
                 if (!this._isHydratingRoc && this._debouncedPersist) {
                     this._debouncedPersist();
                 }
-            },
+            }
+        },
+        cutoffSplit() {
+            this.syncCutoffDefaults();
+        },
+        cutoffModel() {
+            this.syncCutoffDefaults();
         },
         /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
         selectedModelsIDs(newVal) {
@@ -1494,6 +2258,68 @@ export default {
     padding: 32px 16px;
     font-size: 14px;
     color: #6b7280;
+}
+
+.mode-metrics-card {
+    margin-bottom: 14px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.mode-metrics-header {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.cutoff-controls-row,
+.cutoff-preset-btns,
+.cutoff-slider-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.slider-lbl {
+    font-size: 12.5px;
+    color: #334155;
+    min-width: 175px;
+}
+
+.cutoff-result-layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.cutoff-metric-grid {
+    flex: 1 1 280px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 8px;
+}
+
+.cm-metric-pill {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+
+    span {
+        font-size: 11px;
+        color: #64748b;
+    }
+
+    strong {
+        font-size: 14px;
+        color: #0f172a;
+    }
 }
 </style>
 <style rel="stylesheet/scss" lang="scss">

@@ -13,6 +13,7 @@ var STORAGE_ACTIVE_PREFIX = "pandora:active_queue_tasks:";
 var STORAGE_NOTIFIED_PREFIX = "pandora:notified_queue_tasks:";
 var MAX_NOTIFIED_HISTORY = 40;
 var MAX_MISSING_FULL_POLLS = 2;
+var FAST_POLL_WINDOW_MS = 180000;
 
 var _activeMap = Object.create(null);
 var _notifiedKeys = [];
@@ -76,9 +77,14 @@ function ensureHydrated() {
                     var k = aKeys[i];
                     var entry = parsedActive[k];
                     if (entry && typeof entry === "object") {
+                        var actAt =
+                            typeof entry.activatedAt === "number" && isFinite(entry.activatedAt) && entry.activatedAt > 0
+                                ? entry.activatedAt
+                                : 0;
                         _activeMap[String(k)] = {
                             id: String(k),
                             name: typeof entry.name === "string" ? entry.name : "",
+                            activatedAt: actAt,
                             missingPolls: 0,
                         };
                     }
@@ -123,6 +129,7 @@ function persistState(userKey) {
                 var id = activeKeys[i];
                 compact[id] = {
                     name: _activeMap[id] && _activeMap[id].name ? _activeMap[id].name : "",
+                    activatedAt: _activeMap[id] && typeof _activeMap[id].activatedAt === "number" ? _activeMap[id].activatedAt : 0,
                 };
             }
             storage.setItem(STORAGE_ACTIVE_PREFIX + userKey, JSON.stringify(compact));
@@ -231,6 +238,42 @@ export function getLastSnapshotAt() {
 }
 
 /**
+ * Return true when any tracked active task was registered less than 180,000 ms (3 min) ago.
+ * @returns {boolean}
+ */
+export function getFastPollRecommended() {
+    ensureHydrated();
+    var now = Date.now();
+    var keys = Object.keys(_activeMap);
+    for (var i = 0; i < keys.length; i++) {
+        var entry = _activeMap[keys[i]];
+        if (entry && typeof entry.activatedAt === "number" && entry.activatedAt > 0 && now - entry.activatedAt < FAST_POLL_WINDOW_MS) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Return the earliest positive activation timestamp (ms) among tracked active tasks (or 0).
+ * @returns {number}
+ */
+export function getEarliestActivatedAt() {
+    ensureHydrated();
+    var earliest = 0;
+    var keys = Object.keys(_activeMap);
+    for (var i = 0; i < keys.length; i++) {
+        var entry = _activeMap[keys[i]];
+        if (entry && typeof entry.activatedAt === "number" && entry.activatedAt > 0) {
+            if (earliest === 0 || entry.activatedAt < earliest) {
+                earliest = entry.activatedAt;
+            }
+        }
+    }
+    return earliest;
+}
+
+/**
  * Register a task as active immediately upon submission or resume.
  * @param {string|number} queueId
  * @param {string} [queueName]
@@ -246,15 +289,20 @@ export function notifyTaskActive(queueId, queueName) {
     var userKey = ensureHydrated();
     var existing = _activeMap[id];
     var cleanName = typeof queueName === "string" ? queueName.trim() : "";
+    var now = Date.now();
     _activeMap[id] = {
         id: id,
         name: cleanName || (existing && existing.name ? existing.name : ""),
+        activatedAt: now,
         missingPolls: 0,
     };
     clearNotifiedForId(id);
     persistState(userKey);
     emitEvent({
         type: "active",
+        taskId: id,
+        taskName: _activeMap[id].name,
+        activatedAt: now,
         activeIds: Object.keys(_activeMap),
         transitions: [],
     });
@@ -292,6 +340,10 @@ export function updateSnapshot(rows, options) {
             _activeMap[id] = {
                 id: id,
                 name: cleanName || (prevActive && prevActive.name ? prevActive.name : ""),
+                activatedAt:
+                    prevActive && typeof prevActive.activatedAt === "number" && prevActive.activatedAt > 0
+                        ? prevActive.activatedAt
+                        : _lastSnapshotAt,
                 missingPolls: 0,
             };
         } else if (status === TERMINAL_SUCCESS || status === TERMINAL_ERROR) {
@@ -377,6 +429,8 @@ var queueWatcherBus = {
     notifyTaskActive: notifyTaskActive,
     getActiveTaskIds: getActiveTaskIds,
     getLastSnapshotAt: getLastSnapshotAt,
+    getFastPollRecommended: getFastPollRecommended,
+    getEarliestActivatedAt: getEarliestActivatedAt,
     clear: clear,
 };
 

@@ -95,6 +95,18 @@
                         <div v-if="resultsData.sig_table.length > 0" class="results-export-btns">
                             <el-button
                                 size="mini"
+                                type="primary"
+                                plain
+                                round
+                                icon="el-icon-data-line"
+                                :disabled="topSamrFeatureNames.length === 0"
+                                title="Explain top significant SAMR features in PDP / ICE"
+                                @click="explainTopSamrInPdp"
+                            >
+                                Explain Top Features in PDP &rarr;
+                            </el-button>
+                            <el-button
+                                size="mini"
                                 plain
                                 round
                                 icon="el-icon-document"
@@ -422,6 +434,63 @@ export default {
             var mins = Math.floor(this.elapsedSec / 60);
             var secs = this.elapsedSec % 60;
             return mins + ":" + (secs < 10 ? "0" + secs : String(secs));
+        },
+        topSamrFeatureNames() {
+            var rows = this.resultsData && Array.isArray(this.resultsData.sig_table) ? this.resultsData.sig_table : [];
+            if (rows.length === 0) {
+                return [];
+            }
+            var candidateKeys = ["gene_name", "Gene Name", "feature_name", "original", "feature", "name", "gene_id", "Gene ID"];
+            var ranked = rows.map(function (row, idx) {
+                var qRaw = row && typeof row === "object" ? parseFloat(row.q_value) : NaN;
+                var sRaw = row && typeof row === "object" ? parseFloat(row.score) : NaN;
+                return {
+                    row: row,
+                    idx: idx,
+                    qVal: isFinite(qRaw) ? qRaw : Infinity,
+                    absScore: isFinite(sRaw) ? Math.abs(sRaw) : -Infinity,
+                };
+            });
+            ranked.sort(function (a, b) {
+                if (a.qVal !== b.qVal) {
+                    return a.qVal - b.qVal;
+                }
+                if (b.absScore !== a.absScore) {
+                    return b.absScore - a.absScore;
+                }
+                return a.idx - b.idx;
+            });
+            var out = [];
+            var seen = Object.create(null);
+            for (var i = 0; i < ranked.length; i++) {
+                var r = ranked[i].row;
+                if (!r || typeof r !== "object") {
+                    continue;
+                }
+                var label = "";
+                for (var k = 0; k < candidateKeys.length; k++) {
+                    var val = r[candidateKeys[k]];
+                    if (val !== null && typeof val !== "undefined") {
+                        var str = String(val).trim();
+                        if (str && str.toUpperCase() !== "NA" && str.toLowerCase() !== "null") {
+                            label = str;
+                            break;
+                        }
+                    }
+                }
+                if (!label) {
+                    continue;
+                }
+                var lk = label.toLowerCase();
+                if (!seen[lk]) {
+                    seen[lk] = true;
+                    out.push(label);
+                    if (out.length >= 4) {
+                        break;
+                    }
+                }
+            }
+            return out;
         },
         selectedFeatureSetId: {
             get() {
@@ -819,6 +888,21 @@ export default {
             }
             var filename = "samr_resample_" + this.selectedFeatureSetId + ".csv";
             downloadTextBlob(lines.join("\r\n"), filename, "text/csv;charset=utf-8");
+        },
+        explainTopSamrInPdp() {
+            var feats = this.topSamrFeatureNames;
+            if (!Array.isArray(feats) || feats.length === 0) {
+                this.$message({
+                    type: "info",
+                    message: "No explainable feature names were found in the SAMR results table.",
+                });
+                return;
+            }
+            this.$emit("explain-features", {
+                features: feats.slice(0, 4),
+                plotKeys: ["iml_featureeffect_pdp_ice"],
+                source: "SAMR",
+            });
         },
         exportResultsExcel() {
             var rows = this.resultsData.sig_table || [];

@@ -24,6 +24,9 @@
                             clearable
                             :loading="loadingVars"
                             placeholder="Ranked by importance (desc)"
+                            @clear="handleVarsCleared"
+                            @remove-tag="handleVarsRemoveTag"
+                            @change="handleVarsChange"
                         >
                             <el-option
                                 v-for="item in uniqueDisplayVariableImportance"
@@ -148,6 +151,21 @@
             </el-col>
 
             <el-col :xs="24" :md="16" :lg="18" :xl="19">
+                <div v-if="explainBannerText" class="iml-explain-banner" role="status">
+                    <div class="iml-explain-banner-main">
+                        <i class="el-icon-data-line" aria-hidden="true"></i>
+                        <span>{{ explainBannerText }}</span>
+                    </div>
+                    <el-button
+                        type="text"
+                        size="mini"
+                        icon="el-icon-close"
+                        class="iml-explain-banner-close"
+                        aria-label="Dismiss explanation notice"
+                        @click="explainBannerText = ''"
+                    ></el-button>
+                </div>
+
                 <el-alert
                     v-if="plotsStale && responseMethods.length > 0"
                     type="warning"
@@ -219,6 +237,8 @@
                                                         :loading="loadingPlot"
                                                         loading-text="Updating interpretation plot..."
                                                         :show-svg-download="hasSvgAsset(imageType, methodName, featureName)"
+                                                        :resolve-svg="getSvgResolver(imageType, methodName, featureName)"
+                                                        stage="exploration"
                                                         :cached="isPlotCached"
                                                         :cached-at="plotCachedAt"
                                                         @cancel="cancelPlotRequest"
@@ -263,7 +283,7 @@ var DEFAULT_IML_SETTINGS = {
     pointSize: 0.5,
     labelSize: 4,
     displayVariableImportance: [],
-    selectedPlots: ["iml_featureimp"],
+    selectedPlots: ["iml_featureeffect_pdp_ice"],
 };
 
 function firstQueryScalar(val) {
@@ -386,12 +406,17 @@ export default {
                 return {};
             },
         },
+        explainFeaturesRequest: {
+            type: Object,
+            default: null,
+        },
     },
     data() {
         return {
             loadingPlot: false,
             loadingVars: false,
             plotErrorMessage: "",
+            explainBannerText: "",
             plotsStale: false,
             isPlotCached: false,
             plotCachedAt: 0,
@@ -460,7 +485,7 @@ export default {
                 pointSize: 0.5,
                 labelSize: 4,
                 displayVariableImportance: [],
-                selectedPlots: ["iml_featureimp"],
+                selectedPlots: ["iml_featureeffect_pdp_ice"],
             },
         };
     },
@@ -569,17 +594,25 @@ export default {
     created() {
         this._blobRegistry = createBlobRegistry();
         this._svgStore = Object.create(null);
+        this._svgResolvers = Object.create(null);
         this._cancelSource = null;
         this._varsCancelSource = null;
         this._reqSeq = 0;
         this._peekSeq = 0;
         this._varsSeq = 0;
         this._varsCacheKey = "";
+        this._varsInFlightKey = "";
         this._isViewActive = Boolean(this.isActive);
         this._varsDirty = false;
         this._cachePeekDirty = false;
         this._isHydratingIml = false;
         this._isClearingPlots = false;
+        this._pendingExplainReq = null;
+        this._lastHandledExplainReqId = null;
+        this._preferredPlotTypeOnce = "";
+        this._userClearedVars = false;
+        this._hasSavedExplicitEmptyVars = false;
+        this._autoSeededKey = "";
         this._savedActiveModelTab = "";
         this._savedActiveModelTabPlots = {};
         this._savedActiveModelTabPlotsFeature = {};
@@ -596,7 +629,9 @@ export default {
         this._lastModelsSig = arraySig(this.selectedModelsIDs);
         this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
-        if (!this.isTabDisabled && this._isViewActive) {
+        if (this.explainFeaturesRequest && typeof this.explainFeaturesRequest === "object") {
+            this.queueExplainFeaturesRequest(this.explainFeaturesRequest);
+        } else if (!this.isTabDisabled && this._isViewActive) {
             this.ensureFullImportanceVarsLoaded();
             this.peekCachedPlot();
         } else if (!this.isTabDisabled) {
@@ -606,8 +641,25 @@ export default {
     },
     activated() {
         this._isViewActive = true;
+        if (this.explainFeaturesRequest && typeof this.explainFeaturesRequest === "object") {
+            var propId =
+                typeof this.explainFeaturesRequest.id !== "undefined" && this.explainFeaturesRequest.id !== null
+                    ? String(this.explainFeaturesRequest.id)
+                    : "";
+            if (!propId || propId !== this._lastHandledExplainReqId) {
+                this.queueExplainFeaturesRequest(this.explainFeaturesRequest);
+                return;
+            }
+        }
+        if (this._pendingExplainReq && !this.isTabDisabled) {
+            this._varsDirty = false;
+            this.ensureFullImportanceVarsLoaded();
+            return;
+        }
         if (this._varsDirty && !this.isTabDisabled) {
             this._varsDirty = false;
+            this.ensureFullImportanceVarsLoaded();
+        } else if (!this.isTabDisabled && this.responseMethods.length === 0 && !this.loadingVars) {
             this.ensureFullImportanceVarsLoaded();
         }
         if (!this.isTabDisabled && (this._cachePeekDirty || this.responseMethods.length === 0)) {
@@ -638,6 +690,7 @@ export default {
             this._blobRegistry = null;
         }
         this._svgStore = null;
+        this._svgResolvers = null;
     },
     methods: {
         getStorageScope() {
@@ -699,6 +752,14 @@ export default {
                     : DEFAULT_IML_SETTINGS.selectedPlots.slice();
             }
 
+            this._userClearedVars = Boolean(hasSaved && saved.userClearedVars === true);
+            this._hasSavedExplicitEmptyVars = Boolean(
+                hasSaved &&
+                    saved.userClearedVars === true &&
+                    Array.isArray(savedForm.displayVariableImportance) &&
+                    savedForm.displayVariableImportance.length === 0
+            );
+
             this.settingsForm = nextForm;
             this.$nextTick(() => {
                 this._isHydratingIml = false;
@@ -716,8 +777,281 @@ export default {
                 activeModelTab: this._savedActiveModelTab || "",
                 activeModelTabPlots: sanitizeStringMap(this._savedActiveModelTabPlots),
                 activeModelTabPlotsFeature: sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
+                userClearedVars: Boolean(this._userClearedVars),
                 settingsForm: sanitizeScalarObject(this.settingsForm, 60),
             });
+        },
+        handleVarsCleared() {
+            this._userClearedVars = true;
+            this._hasSavedExplicitEmptyVars = true;
+            this.explainBannerText = "";
+            this.persistImlState();
+        },
+        handleVarsRemoveTag() {
+            if (!Array.isArray(this.settingsForm.displayVariableImportance) || this.settingsForm.displayVariableImportance.length === 0) {
+                this._userClearedVars = true;
+                this._hasSavedExplicitEmptyVars = true;
+            }
+        },
+        handleVarsChange(val) {
+            if (this._isHydratingIml) {
+                return;
+            }
+            if (Array.isArray(val) && val.length > 0) {
+                this._userClearedVars = false;
+                this._hasSavedExplicitEmptyVars = false;
+            } else {
+                this._userClearedVars = true;
+                this._hasSavedExplicitEmptyVars = true;
+            }
+        },
+        queueExplainFeaturesRequest(req) {
+            if (!req || typeof req !== "object") {
+                return;
+            }
+            var reqId = typeof req.id !== "undefined" && req.id !== null ? String(req.id) : "";
+            if (reqId && this._lastHandledExplainReqId === reqId) {
+                return;
+            }
+            this._pendingExplainReq = {
+                id: reqId || String(Date.now()),
+                features: Array.isArray(req.features) ? req.features.slice() : [],
+                plotKeys: Array.isArray(req.plotKeys) ? req.plotKeys.slice() : [],
+                source: typeof req.source === "string" && req.source ? req.source : "manual",
+            };
+            if (!this._isViewActive || this.isTabDisabled) {
+                this._varsDirty = true;
+                return;
+            }
+            var nextKey = this.buildVarsCacheKey();
+            if (this._varsCacheKey === nextKey && !this.loadingVars && this.uniqueDisplayVariableImportance.length > 0) {
+                this.applyExplainFeaturesRequest(this._pendingExplainReq);
+            } else {
+                this.ensureFullImportanceVarsLoaded();
+            }
+        },
+        applyExplainFeaturesRequest(req) {
+            if (!req || typeof req !== "object") {
+                return;
+            }
+            this._pendingExplainReq = null;
+            if (req.id !== undefined && req.id !== null) {
+                this._lastHandledExplainReqId = String(req.id);
+            }
+            if (this.isTabDisabled) {
+                return;
+            }
+
+            var pool = Array.isArray(this.uniqueDisplayVariableImportance) ? this.uniqueDisplayVariableImportance : [];
+            var normalizeKey = function (str) {
+                return String(str || "")
+                    .trim()
+                    .toLowerCase()
+                    .replace(/[`]/g, "")
+                    .replace(/[\s/]+/g, "_");
+            };
+            var byExactLower = Object.create(null);
+            var byNormalized = Object.create(null);
+            for (var i = 0; i < pool.length; i++) {
+                var item = pool[i];
+                if (!item || !item.feature_name) {
+                    continue;
+                }
+                var fn = String(item.feature_name).trim();
+                var orig = item.original ? String(item.original).trim() : "";
+                if (fn && !byExactLower[fn.toLowerCase()]) {
+                    byExactLower[fn.toLowerCase()] = fn;
+                }
+                if (orig && !byExactLower[orig.toLowerCase()]) {
+                    byExactLower[orig.toLowerCase()] = fn;
+                }
+                var nfn = normalizeKey(fn);
+                if (nfn && !byNormalized[nfn]) {
+                    byNormalized[nfn] = fn;
+                }
+                if (orig) {
+                    var norig = normalizeKey(orig);
+                    if (norig && !byNormalized[norig]) {
+                        byNormalized[norig] = fn;
+                    }
+                }
+            }
+
+            var rawReqFeats = Array.isArray(req.features) ? req.features : [];
+            var matched = [];
+            var seenMatched = Object.create(null);
+            for (var j = 0; j < rawReqFeats.length; j++) {
+                var rf = typeof rawReqFeats[j] === "string" ? rawReqFeats[j].trim() : "";
+                if (!rf) {
+                    continue;
+                }
+                var resolved = byExactLower[rf.toLowerCase()] || byNormalized[normalizeKey(rf)] || "";
+                if (resolved && !seenMatched[resolved]) {
+                    seenMatched[resolved] = true;
+                    matched.push(resolved);
+                    if (matched.length >= 5) {
+                        break;
+                    }
+                }
+            }
+
+            var hadRequestedFeatures = rawReqFeats.length > 0;
+            var usedFallbackTop = false;
+            if (matched.length === 0 && pool.length > 0) {
+                usedFallbackTop = true;
+                var topCount = Math.min(3, pool.length);
+                for (var t = 0; t < topCount; t++) {
+                    var topFn = String(pool[t].feature_name);
+                    if (topFn && !seenMatched[topFn]) {
+                        seenMatched[topFn] = true;
+                        matched.push(topFn);
+                    }
+                }
+            }
+            matched = matched.slice(0, 5);
+
+            var plotDefs = this.plotDescriptions || {};
+            var requestedPlots =
+                Array.isArray(req.plotKeys) && req.plotKeys.length > 0
+                    ? req.plotKeys
+                    : ["iml_featureeffect_pdp_ice", "iml_featureimp"];
+            var validPlotKeys = [];
+            var seenPlots = Object.create(null);
+            for (var p = 0; p < requestedPlots.length; p++) {
+                var pk = requestedPlots[p];
+                if (typeof pk === "string" && Object.prototype.hasOwnProperty.call(plotDefs, pk) && !seenPlots[pk]) {
+                    seenPlots[pk] = true;
+                    validPlotKeys.push(pk);
+                }
+            }
+            if (validPlotKeys.length === 0) {
+                validPlotKeys = ["iml_featureeffect_pdp_ice", "iml_featureimp"];
+            }
+
+            this._isHydratingIml = true;
+            this.settingsForm.displayVariableImportance = matched;
+            this.settingsForm.selectedPlots = validPlotKeys;
+            this._userClearedVars = false;
+            this._hasSavedExplicitEmptyVars = false;
+            this._autoSeededKey = this.buildVarsCacheKey();
+            this.plotsStale = false;
+            this._preferredPlotTypeOnce =
+                validPlotKeys.indexOf("iml_featureeffect_pdp_ice") !== -1
+                    ? "iml_featureeffect_pdp_ice"
+                    : validPlotKeys[0];
+
+            var sourceLabelMap = {
+                variableImportance: "Variable Importance",
+                varImp: "Variable Importance",
+                "Variable Importance": "Variable Importance",
+                samr: "SAMR",
+                SAMR: "SAMR",
+                predict: "External Validation",
+                "predict-cohort": "External Validation",
+                PredictCohortDialog: "External Validation",
+                "External Validation": "External Validation",
+            };
+            var rawSrc = typeof req.source === "string" && req.source ? req.source : "";
+            var srcLabel = sourceLabelMap[rawSrc] || (rawSrc && rawSrc !== "manual" ? rawSrc : "");
+            var noun = matched.length === 1 ? "feature" : "features";
+            if (matched.length > 0) {
+                if (hadRequestedFeatures && usedFallbackTop) {
+                    this.explainBannerText =
+                        "Requested " +
+                        (srcLabel ? srcLabel + " " : "") +
+                        "features were not present in the selected models — showing top " +
+                        matched.length +
+                        " consensus " +
+                        noun;
+                } else if (usedFallbackTop) {
+                    this.explainBannerText =
+                        "Explaining top " +
+                        matched.length +
+                        " consensus " +
+                        noun +
+                        (srcLabel ? " from " + srcLabel : "");
+                } else {
+                    this.explainBannerText =
+                        "Explaining " +
+                        matched.length +
+                        " " +
+                        noun +
+                        (srcLabel ? " from " + srcLabel : "");
+                }
+            } else {
+                this.explainBannerText = srcLabel ? "Explaining model features from " + srcLabel : "";
+            }
+
+            this.$nextTick(() => {
+                this._isHydratingIml = false;
+                this.persistImlState();
+            });
+            this.handleFetchModelInterpretationPlot(false);
+        },
+        maybeAutoSeedDefaultPlot() {
+            if (
+                this.isTabDisabled ||
+                !this._isViewActive ||
+                this.loadingPlot ||
+                this._pendingExplainReq ||
+                this._userClearedVars ||
+                this._hasSavedExplicitEmptyVars
+            ) {
+                return;
+            }
+            if (Array.isArray(this.responseMethods) && this.responseMethods.length > 0) {
+                return;
+            }
+            if (Array.isArray(this.settingsForm.displayVariableImportance) && this.settingsForm.displayVariableImportance.length > 0) {
+                return;
+            }
+            var pool = Array.isArray(this.uniqueDisplayVariableImportance) ? this.uniqueDisplayVariableImportance : [];
+            if (pool.length === 0) {
+                return;
+            }
+            var cacheKey = this.buildVarsCacheKey();
+            if (!cacheKey || this._autoSeededKey === cacheKey) {
+                return;
+            }
+            this._autoSeededKey = cacheKey;
+
+            var topCount = Math.min(3, pool.length);
+            var topFeats = [];
+            for (var i = 0; i < topCount; i++) {
+                if (pool[i] && pool[i].feature_name) {
+                    topFeats.push(String(pool[i].feature_name));
+                }
+            }
+            if (topFeats.length === 0) {
+                return;
+            }
+
+            this._isHydratingIml = true;
+            this.settingsForm.displayVariableImportance = topFeats;
+            this.settingsForm.selectedPlots = ["iml_featureeffect_pdp_ice"];
+            this.plotsStale = false;
+            this._preferredPlotTypeOnce = "iml_featureeffect_pdp_ice";
+            this.explainBannerText =
+                "Auto-seeded top " +
+                topFeats.length +
+                " consensus " +
+                (topFeats.length === 1 ? "feature" : "features") +
+                " (PDP + ICE)";
+            this.$nextTick(() => {
+                this._isHydratingIml = false;
+                this.persistImlState();
+            });
+            this.handleFetchModelInterpretationPlot(false);
+        },
+        handleVarsReady() {
+            if (this.isTabDisabled || !this._isViewActive) {
+                return;
+            }
+            if (this._pendingExplainReq) {
+                this.applyExplainFeaturesRequest(this._pendingExplainReq);
+                return;
+            }
+            this.maybeAutoSeedDefaultPlot();
         },
         formatVarScore(item) {
             var perc = parseFloat(item && item.score_perc);
@@ -734,10 +1068,15 @@ export default {
             if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
                 this.fullImportanceRows = [];
                 this._varsCacheKey = "";
+                this._varsInFlightKey = "";
                 return;
             }
             var nextKey = this.buildVarsCacheKey();
             if (this._varsCacheKey === nextKey && this.fullImportanceRows.length > 0) {
+                this.handleVarsReady();
+                return;
+            }
+            if (this.loadingVars && this._varsInFlightKey === nextKey && this._varsCancelSource) {
                 return;
             }
             if (this._varsCancelSource) {
@@ -745,6 +1084,7 @@ export default {
             }
             var source = axios.CancelToken.source();
             this._varsCancelSource = source;
+            this._varsInFlightKey = nextKey;
             var seq = this._varsSeq + 1;
             this._varsSeq = seq;
             this.loadingVars = true;
@@ -767,11 +1107,13 @@ export default {
                         return;
                     }
                     this._varsCancelSource = null;
+                    this._varsInFlightKey = "";
                     if (response && response.data && response.data.success === true && Array.isArray(response.data.data)) {
                         this.fullImportanceRows = Object.freeze(response.data.data);
                         this._varsCacheKey = nextKey;
                     }
                     this.loadingVars = false;
+                    this.handleVarsReady();
                 })
                 .catch((error) => {
                     if (axios.isCancel(error)) {
@@ -779,7 +1121,11 @@ export default {
                     }
                     if (seq === this._varsSeq) {
                         this._varsCancelSource = null;
+                        this._varsInFlightKey = "";
                         this.loadingVars = false;
+                        if (this._pendingExplainReq) {
+                            this.handleVarsReady();
+                        }
                     }
                 });
         },
@@ -808,12 +1154,33 @@ export default {
         hasSvgAsset(imageType, methodName, featureName) {
             return Boolean(this.svgAvailability && this.svgAvailability[buildAssetKey(imageType, methodName, featureName)]);
         },
+        getSvgBase64ForAsset(imageType, methodName, featureName) {
+            if (!this._svgStore) {
+                return "";
+            }
+            var raw = this._svgStore[buildAssetKey(imageType, methodName, featureName)];
+            return typeof raw === "string" ? raw : "";
+        },
+        getSvgResolver(imageType, methodName, featureName) {
+            var key = buildAssetKey(imageType, methodName, featureName);
+            if (!this._svgResolvers) {
+                this._svgResolvers = Object.create(null);
+            }
+            if (!this._svgResolvers[key]) {
+                var self = this;
+                this._svgResolvers[key] = function () {
+                    return self.getSvgBase64ForAsset(imageType, methodName, featureName);
+                };
+            }
+            return this._svgResolvers[key];
+        },
         clearPlotAssets() {
             this._isClearingPlots = true;
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
+            this._svgResolvers = Object.create(null);
             this.plotUrls = Object.freeze({});
             this.svgAvailability = Object.freeze({});
             this.activeModelTab = "";
@@ -887,6 +1254,7 @@ export default {
                     }
                 )
                     .then(() => {
+                        this.explainBannerText = "";
                         this.handleFetchModelInterpretationPlot(shouldForce);
                     })
                     .catch(() => {
@@ -896,6 +1264,7 @@ export default {
                         });
                     });
             } else {
+                this.explainBannerText = "";
                 this.handleFetchModelInterpretationPlot(shouldForce);
             }
         },
@@ -1118,6 +1487,8 @@ export default {
             // Re-apply preferred method / plot / feature tabs when still available in the response
             var resolvedModelTab =
                 desiredModelTab && methods.indexOf(desiredModelTab) !== -1 ? desiredModelTab : methods[0] || "";
+            var preferredPlotTypeOnce = this._preferredPlotTypeOnce || "";
+            this._preferredPlotTypeOnce = "";
             var allPlotTypes = Object.keys(nextUrls);
             for (var mi = 0; mi < methods.length; mi++) {
                 var mName = methods[mi];
@@ -1137,8 +1508,11 @@ export default {
                         }
                     }
                 }
+                var forcedPlotTab = preferredPlotTypeOnce ? preferredPlotTypeOnce + "_" + mName : "";
                 var prefPlot = desiredModelTabPlots[mName];
-                if (prefPlot && availablePlotTabs.indexOf(prefPlot) !== -1) {
+                if (forcedPlotTab && availablePlotTabs.indexOf(forcedPlotTab) !== -1) {
+                    nextActivePlots[mName] = forcedPlotTab;
+                } else if (prefPlot && availablePlotTabs.indexOf(prefPlot) !== -1) {
                     nextActivePlots[mName] = prefPlot;
                 }
             }
@@ -1237,13 +1611,43 @@ export default {
         },
     },
     watch: {
+        explainFeaturesRequest(newReq) {
+            if (!newReq || typeof newReq !== "object") {
+                return;
+            }
+            var nextId = typeof newReq.id !== "undefined" && newReq.id !== null ? String(newReq.id) : "";
+            if (nextId && nextId === this._lastHandledExplainReqId) {
+                return;
+            }
+            this.queueExplainFeaturesRequest(newReq);
+        },
         isActive(active) {
             this._isViewActive = Boolean(active);
-            if (active && this._varsDirty && !this.isTabDisabled) {
+            if (!active || this.isTabDisabled) {
+                return;
+            }
+            if (this.explainFeaturesRequest && typeof this.explainFeaturesRequest === "object") {
+                var propId =
+                    typeof this.explainFeaturesRequest.id !== "undefined" && this.explainFeaturesRequest.id !== null
+                        ? String(this.explainFeaturesRequest.id)
+                        : "";
+                if (!propId || propId !== this._lastHandledExplainReqId) {
+                    this.queueExplainFeaturesRequest(this.explainFeaturesRequest);
+                    return;
+                }
+            }
+            if (this._pendingExplainReq) {
                 this._varsDirty = false;
                 this.ensureFullImportanceVarsLoaded();
+                return;
             }
-            if (active && !this.isTabDisabled && (this._cachePeekDirty || this.responseMethods.length === 0)) {
+            if (this._varsDirty) {
+                this._varsDirty = false;
+                this.ensureFullImportanceVarsLoaded();
+            } else if (this.responseMethods.length === 0 && !this.loadingVars) {
+                this.ensureFullImportanceVarsLoaded();
+            }
+            if (this._cachePeekDirty || this.responseMethods.length === 0) {
                 this._cachePeekDirty = false;
                 this.peekCachedPlot();
             }
@@ -1298,12 +1702,15 @@ export default {
             }
             this._lastModelsSig = nextSig;
             this._varsCacheKey = "";
+            this._varsInFlightKey = "";
             if (this.responseMethods.length > 0) {
                 this.plotsStale = true;
             }
             if (this._isViewActive && !this.isTabDisabled) {
                 this.ensureFullImportanceVarsLoaded();
-                this.peekCachedPlot();
+                if (!this._pendingExplainReq) {
+                    this.peekCachedPlot();
+                }
             } else {
                 this._varsDirty = true;
                 this._cachePeekDirty = true;
@@ -1316,12 +1723,15 @@ export default {
             }
             this._lastOutcomeSig = nextSig;
             this._varsCacheKey = "";
+            this._varsInFlightKey = "";
             if (this.responseMethods.length > 0) {
                 this.plotsStale = true;
             }
             if (this._isViewActive && !this.isTabDisabled) {
                 this.ensureFullImportanceVarsLoaded();
-                this.peekCachedPlot();
+                if (!this._pendingExplainReq) {
+                    this.peekCachedPlot();
+                }
             } else {
                 this._varsDirty = true;
                 this._cachePeekDirty = true;
@@ -1334,13 +1744,20 @@ export default {
             }
             this._lastSplitId = nextSplit;
             this._varsCacheKey = "";
+            this._varsInFlightKey = "";
+            this._autoSeededKey = "";
             this.fullImportanceRows = [];
             this.clearPlotAssets();
             this.plotErrorMessage = "";
+            if (!this._pendingExplainReq) {
+                this.explainBannerText = "";
+            }
             this.hydrateImlState();
             if (this._isViewActive && !this.isTabDisabled) {
                 this.ensureFullImportanceVarsLoaded();
-                this.peekCachedPlot();
+                if (!this._pendingExplainReq) {
+                    this.peekCachedPlot();
+                }
             } else {
                 this._varsDirty = true;
                 this._cachePeekDirty = true;
@@ -1350,7 +1767,9 @@ export default {
             if (!disabled) {
                 if (this._isViewActive) {
                     this.ensureFullImportanceVarsLoaded();
-                    this.peekCachedPlot();
+                    if (!this._pendingExplainReq) {
+                        this.peekCachedPlot();
+                    }
                 } else {
                     this._varsDirty = true;
                     this._cachePeekDirty = true;
@@ -1369,6 +1788,39 @@ export default {
 .iml-inline-hint {
     margin-bottom: 12px;
     line-height: 1.4;
+}
+
+.iml-explain-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    color: #1e40af;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.35;
+
+    .iml-explain-banner-main {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .iml-explain-banner-close {
+        padding: 2px;
+        color: #3b82f6;
+        flex-shrink: 0;
+
+        &:hover {
+            color: #1d4ed8;
+        }
+    }
 }
 
 .iml-stale-banner {

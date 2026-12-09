@@ -1,9 +1,15 @@
 <script>
 import axios from "axios";
 import { fetchQueueList } from "@/api/backend";
-import queueWatcherBus, { TERMINAL_SUCCESS, TERMINAL_ERROR } from "@/utils/queueWatcherBus";
+import queueWatcherBus, {
+    ACTIVE_POLL_STATUSES,
+    TERMINAL_SUCCESS,
+    TERMINAL_ERROR,
+} from "@/utils/queueWatcherBus";
+import { getSessionState, updateTrainingStage } from "@/utils/closedLoopSession";
 
 var INITIAL_SNAPSHOT_FRESH_MS = 5000;
+var FAST_POLL_INTERVAL_MS = 3000;
 var BACKGROUND_POLL_INTERVAL_MS = 12000;
 var TOAST_DURATION_MS = 9000;
 
@@ -41,6 +47,7 @@ export default {
     },
     created: function () {
         this._pollTimer = null;
+        this._pollIntervalMs = null;
         this._cancelSource = null;
         this._inFlight = false;
         this._destroyed = false;
@@ -93,6 +100,7 @@ export default {
                 clearTimeout(this._pollTimer);
                 this._pollTimer = null;
             }
+            this._pollIntervalMs = null;
         },
         cancelInFlight: function () {
             if (this._cancelSource) {
@@ -108,6 +116,108 @@ export default {
             }
             this.syncPollTimer();
         },
+        syncTrainingFromBusEvent: function (event) {
+            if (!event || event.type === "clear") {
+                return;
+            }
+            var session = getSessionState();
+            var training = session && session.training ? session.training : {};
+            var curQueueId =
+                training.queueId !== null && typeof training.queueId !== "undefined"
+                    ? String(training.queueId).trim()
+                    : "";
+            var now = Date.now();
+
+            if (event.type === "active") {
+                var actId = event.taskId
+                    ? String(event.taskId).trim()
+                    : Array.isArray(event.activeIds) && event.activeIds.length > 0
+                    ? String(event.activeIds[0]).trim()
+                    : "";
+                if (actId) {
+                    var sameQueue = curQueueId === actId;
+                    var curStatus = training.status !== null && typeof training.status !== "undefined" ? Number(training.status) : null;
+                    var nextStatus = sameQueue && ACTIVE_POLL_STATUSES.indexOf(curStatus) !== -1 ? curStatus : 3;
+                    var startTs =
+                        sameQueue && typeof training.startedAt === "number" && training.startedAt > 0
+                            ? training.startedAt
+                            : typeof event.activatedAt === "number" && event.activatedAt > 0
+                            ? event.activatedAt
+                            : now;
+                    updateTrainingStage({
+                        queueId: actId,
+                        status: nextStatus,
+                        startedAt: startTs,
+                        completedAt: 0,
+                    });
+                }
+                return;
+            }
+
+            if (Array.isArray(event.transitions) && event.transitions.length > 0) {
+                for (var i = 0; i < event.transitions.length; i++) {
+                    var tr = event.transitions[i];
+                    if (!tr) {
+                        continue;
+                    }
+                    var tid = String(tr.id || "").trim();
+                    var tStatus = Number(tr.status);
+                    if (!tid || (tStatus !== TERMINAL_SUCCESS && tStatus !== TERMINAL_ERROR)) {
+                        continue;
+                    }
+                    if (!curQueueId || curQueueId === tid || tStatus === TERMINAL_SUCCESS) {
+                        updateTrainingStage({
+                            queueId: tid,
+                            status: tStatus,
+                            completedAt: now,
+                        });
+                        curQueueId = tid;
+                    }
+                }
+            }
+        },
+        syncTrainingFromRows: function (rows) {
+            if (!Array.isArray(rows) || rows.length === 0) {
+                return;
+            }
+            var session = getSessionState();
+            var training = session && session.training ? session.training : {};
+            var curQueueId =
+                training.queueId !== null && typeof training.queueId !== "undefined"
+                    ? String(training.queueId).trim()
+                    : "";
+            if (!curQueueId) {
+                return;
+            }
+            for (var i = 0; i < rows.length; i++) {
+                var row = rows[i];
+                if (!row) {
+                    continue;
+                }
+                var rid = typeof row.queueID !== "undefined" && row.queueID !== null ? String(row.queueID).trim() : String(row.id || "").trim();
+                if (rid !== curQueueId) {
+                    continue;
+                }
+                var rStatus = Number(row.status);
+                if (!isFinite(rStatus) || Number(training.status) === rStatus) {
+                    break;
+                }
+                if (ACTIVE_POLL_STATUSES.indexOf(rStatus) !== -1) {
+                    updateTrainingStage({
+                        queueId: curQueueId,
+                        status: rStatus,
+                        startedAt: training.startedAt > 0 ? training.startedAt : Date.now(),
+                    });
+                } else if (rStatus === TERMINAL_SUCCESS || rStatus === TERMINAL_ERROR) {
+                    updateTrainingStage({
+                        queueId: curQueueId,
+                        status: rStatus,
+                        completedAt: Date.now(),
+                    });
+                }
+                break;
+            }
+        },
         handleBusEvent: function (event) {
             if (this._destroyed) {
                 return;
@@ -115,6 +225,7 @@ export default {
             if (event && event.type === "clear") {
                 this._emittedKeys = Object.create(null);
             }
+            this.syncTrainingFromBusEvent(event);
             if (event && Array.isArray(event.transitions) && event.transitions.length > 0) {
                 for (var i = 0; i < event.transitions.length; i++) {
                     this.emitCompletionToast(event.transitions[i]);
@@ -132,10 +243,19 @@ export default {
                 this.clearPollTimer();
                 return;
             }
+            var desiredInterval = queueWatcherBus.getFastPollRecommended()
+                ? FAST_POLL_INTERVAL_MS
+                : BACKGROUND_POLL_INTERVAL_MS;
+            // Shorten immediately if a fresh task was registered while a 12s timer was pending
+            if (this._pollTimer !== null && this._pollIntervalMs !== null && this._pollIntervalMs > desiredInterval) {
+                this.clearPollTimer();
+            }
             if (this._pollTimer === null && !this._inFlight) {
                 var self = this;
+                this._pollIntervalMs = desiredInterval;
                 this._pollTimer = setTimeout(function () {
                     self._pollTimer = null;
+                    self._pollIntervalMs = null;
                     if (self._destroyed || !self.isAuthenticated || self.isOnDashboard() || !self.isDocumentVisible()) {
                         return;
                     }
@@ -143,7 +263,7 @@ export default {
                         return;
                     }
                     self.fetchSnapshot();
-                }, BACKGROUND_POLL_INTERVAL_MS);
+                }, desiredInterval);
             }
         },
         fetchSnapshot: function () {
@@ -176,6 +296,7 @@ export default {
                                 ? Number(msg.queueTotalItems) || rows.length
                                 : rows.length;
                         queueWatcherBus.updateSnapshot(rows, { complete: true, total: total });
+                        self.syncTrainingFromRows(rows);
                     } else {
                         self.syncPollTimer();
                     }

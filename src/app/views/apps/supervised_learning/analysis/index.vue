@@ -73,7 +73,7 @@
                     </span>
                 </div>
             </nav>
-            <file-details></file-details>
+            <file-details ref="fileDetails" @apply-preset-hint="handlePendingPresetHint"></file-details>
             <package-selection :preselectPackages="preselectPackages"></package-selection>
             <start-button></start-button>
         </div>
@@ -101,7 +101,7 @@
     </div>
 </template>
 <script>
-import { createHashFromArrayID } from "@/utils/helpers";
+import { createHashFromArrayID, normalizeArray, removeDuplicateObjectsByKey, orderBy } from "@/utils/helpers";
 import { replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 import { readFilesInUserDirectory as ApiReadFilesInUserDirectory } from "@/api/backend";
 import { FileDetails, PackageSelection, StartButton } from "./components";
@@ -145,16 +145,39 @@ function isCsvFileRecord(record) {
     return /\.csv$/i.test(String(record.basename || ""));
 }
 
-function computePackageDisabled(pkg, uniqueCount) {
+var HANDOFF_PRESET_IDS = {
+    fast_baseline: ["rpart", "lda", "glmnet", "nb", "rf"],
+    interpretable: ["glm", "glmnet", "bayesglm", "lda", "rpart", "C5.0"],
+    tree_boosting: ["rf", "ranger", "xgbTree", "gbm", "C5.0", "rpart"],
+};
+
+function checkPkgBoolFlag(val) {
+    return val === true || val === 1 || val === "1";
+}
+
+function computePackageDisabled(pkg, outcomeMode, uniqueCount) {
     if (!pkg || typeof pkg !== "object") {
         return true;
     }
-    var isClassification = pkg.classification === true || pkg.classification === 1 || pkg.classification === "1";
+    var mode = outcomeMode ? String(outcomeMode).toLowerCase() : "classification";
+    if (mode === "regression") {
+        if (!checkPkgBoolFlag(pkg.regression)) {
+            return true;
+        }
+        return uniqueCount < 5;
+    }
+    if (mode === "survival") {
+        if (!checkPkgBoolFlag(pkg.survival)) {
+            return true;
+        }
+        return uniqueCount !== 2;
+    }
+    var isClassification = checkPkgBoolFlag(pkg.classification);
     if (uniqueCount < 2) {
         return true;
     }
     if (uniqueCount === 2) {
-        return isClassification ? false : true;
+        return !isClassification;
     }
     // Disable Two class models when multiclass outcome selected
     if (uniqueCount > 2 && uniqueCount <= 702) {
@@ -166,13 +189,13 @@ function computePackageDisabled(pkg, uniqueCount) {
     return true;
 }
 
-function mapPackagesDisabledImmutably(list, uniqueCount) {
+function mapPackagesDisabledImmutably(list, outcomeMode, uniqueCount) {
     if (!Array.isArray(list) || list.length === 0) {
         return { changed: false, next: [] };
     }
     var changed = false;
     var next = list.map(function (pkg) {
-        var nextDisabled = computePackageDisabled(pkg, uniqueCount);
+        var nextDisabled = computePackageDisabled(pkg, outcomeMode, uniqueCount);
         if (pkg && pkg.disabled !== nextDisabled) {
             changed = true;
             return Object.assign({}, pkg, { disabled: nextDisabled });
@@ -187,7 +210,7 @@ export default {
     components: {
         FileDetails,
         PackageSelection,
-        StartButton,
+        StartButton
     },
     data() {
         return {
@@ -198,7 +221,7 @@ export default {
             errorDialogVisible: false,
             errorDialogMessage: "",
             errorDialogType: "server_error",
-            preselectPackages: [],
+            preselectPackages: []
         };
     },
     computed: {
@@ -211,7 +234,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAvaliablePackages", value);
-            },
+            }
         },
         selectedPackages: {
             get() {
@@ -219,7 +242,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonSelectedPackages", value);
-            },
+            }
         },
         selectedFiles: {
             get() {
@@ -227,7 +250,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSelectedFiles", value);
-            },
+            }
         },
         selectedFilesHash: {
             get() {
@@ -235,7 +258,16 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedFileHash", value);
-            },
+            }
+        },
+        outcomeMode() {
+            return this.$store.getters.pandoraAnalysisOutcomeMode || "classification";
+        },
+        survivalTimeColumn() {
+            return this.$store.getters.pandoraAnalysisSurvivalTimeColumn || [];
+        },
+        avaliableFeatures() {
+            return this.$store.getters.pandoraAnalysisAvaliableFeatures || [];
         },
         /** Current Selected Outcome */
         selectedOutcome: {
@@ -244,7 +276,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedOutcome", value);
-            },
+            }
         },
         selectedFeatures() {
             return this.$store.getters.pandoraAnalysisSelectedFeatures || [];
@@ -255,14 +287,22 @@ export default {
         stepVariablesDone() {
             var hasOutcome = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0;
             var hasPredictors = this.filterFeatures || (Array.isArray(this.selectedFeatures) && this.selectedFeatures.length > 0);
-            return hasOutcome && hasPredictors;
+            var hasSurvivalTime = this.outcomeMode !== "survival" || (Array.isArray(this.survivalTimeColumn) && this.survivalTimeColumn.length > 0);
+            return hasOutcome && hasPredictors && hasSurvivalTime;
         },
         stepModelsDone() {
             return Array.isArray(this.selectedPackages) && this.selectedPackages.length > 0;
         },
         stepReadyToValidate() {
             return this.stepVariablesDone && this.stepModelsDone;
-        },
+        }
+    },
+    created() {
+        this._isLoadingFeatures = false;
+        this._hasMounted = false;
+        this._fileHydrateSeq = 0;
+        this._pendingPresetHint = null;
+        this._lastAppliedPresetHintKey = "";
     },
     mounted() {
         console.log("mounted: analysis");
@@ -393,8 +433,242 @@ export default {
                 var hasPackages = this.avaliablePackages.length > 0 || this.selectedPackages.length > 0;
                 if (!hasPackages || this.selectedFilesHash !== currentHash) {
                     this.initFeatures(!hasPackages);
+                } else if (!this._isLoadingFeatures && !this.hydratingFile) {
+                    this.applyPendingSimonPanelHandoff(currentFileId);
+                    this.triggerChildHandoffConsumption();
                 }
             }
+        },
+        getPrimarySelectedFileId() {
+            var first = Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+            return first ? parsePositiveInt(first.id) : null;
+        },
+        triggerChildHandoffConsumption() {
+            this.$nextTick(() => {
+                if (this.$refs.fileDetails && typeof this.$refs.fileDetails.consumePendingOutcomeHint === "function") {
+                    this.$refs.fileDetails.consumePendingOutcomeHint(true);
+                }
+            });
+        },
+        handlePendingPresetHint(hint) {
+            if (!hint || typeof hint !== "object" || !hint.presetKey) {
+                return;
+            }
+            var dedupKey = String(hint.fileId || "") + ":" + String(hint.presetKey) + ":" + String(hint.ts || 0);
+            if (this._lastAppliedPresetHintKey === dedupKey) {
+                return;
+            }
+            this._pendingPresetHint = {
+                fileId: hint.fileId,
+                presetKey: String(hint.presetKey),
+                dedupKey: dedupKey,
+            };
+            this.applyPendingPresetHintIfReady();
+        },
+        applyPendingPresetHintIfReady() {
+            var hint = this._pendingPresetHint;
+            if (!hint || !hint.presetKey) {
+                return false;
+            }
+            var activeFileId = this.getPrimarySelectedFileId();
+            if (hint.fileId !== null && typeof hint.fileId !== "undefined" && activeFileId !== null && String(hint.fileId) !== String(activeFileId)) {
+                this._pendingPresetHint = null;
+                return false;
+            }
+            var presetIds = HANDOFF_PRESET_IDS[hint.presetKey];
+            if (!Array.isArray(presetIds) || presetIds.length === 0) {
+                this._pendingPresetHint = null;
+                return false;
+            }
+            var availList = Array.isArray(this.avaliablePackages) ? this.avaliablePackages : [];
+            var selList = Array.isArray(this.selectedPackages) ? this.selectedPackages : [];
+            if (availList.length === 0 && selList.length === 0) {
+                return false;
+            }
+            var outcomes = Array.isArray(this.selectedOutcome) ? this.selectedOutcome : [];
+            if (outcomes.length === 0) {
+                return false;
+            }
+            var mode = this.outcomeMode || "classification";
+            var uniqueCount = 0;
+            for (var o = 0; o < outcomes.length; o++) {
+                var out = outcomes[o];
+                var defUnique = mode === "regression" ? 10 : 2;
+                var u = defUnique;
+                if (out && typeof out.unique_count !== "undefined" && out.unique_count !== null && out.unique_count !== false) {
+                    var parsedU = Number(out.unique_count);
+                    if (isFinite(parsedU)) {
+                        u = parsedU;
+                    }
+                }
+                if (u > uniqueCount) {
+                    uniqueCount = u;
+                }
+            }
+            var allPkgs = removeDuplicateObjectsByKey(availList.concat(selList), "id").map(function (pkg) {
+                var nextDisabled = computePackageDisabled(pkg, mode, uniqueCount);
+                return pkg && pkg.disabled !== nextDisabled ? Object.assign({}, pkg, { disabled: nextDisabled }) : pkg;
+            });
+            var targetLower = Object.create(null);
+            for (var t = 0; t < presetIds.length; t++) {
+                targetLower[String(presetIds[t]).toLowerCase()] = t;
+            }
+            var matched = [];
+            var remaining = [];
+            for (var i = 0; i < allPkgs.length; i++) {
+                var p = allPkgs[i];
+                var iid = p && p.internal_id ? String(p.internal_id).toLowerCase() : "";
+                var mth = p && p.method ? String(p.method).toLowerCase() : "";
+                var lbl = p && p.label ? String(p.label).toLowerCase() : "";
+                var isMatch =
+                    (iid && typeof targetLower[iid] !== "undefined") ||
+                    (mth && typeof targetLower[mth] !== "undefined") ||
+                    (lbl && typeof targetLower[lbl] !== "undefined");
+                if (isMatch && p && !p.disabled) {
+                    matched.push(p);
+                } else {
+                    remaining.push(p);
+                }
+            }
+            this._pendingPresetHint = null;
+            this._lastAppliedPresetHintKey = hint.dedupKey;
+            if (matched.length === 0) {
+                return false;
+            }
+            this.avaliablePackages = orderBy(remaining.slice(), "internal_id");
+            this.selectedPackages = matched;
+            return true;
+        },
+        applyPendingSimonPanelHandoff(targetFileId) {
+            if (this._isLoadingFeatures) {
+                return false;
+            }
+            var pending = this.$store.getters.pendingSimonPanelHandoff;
+            if (!pending || typeof pending !== "object") {
+                return false;
+            }
+            var activeFileId = parsePositiveInt(targetFileId) || this.getPrimarySelectedFileId();
+            var pendingFileId = parsePositiveInt(pending.fileId || pending.ufid);
+            if (pendingFileId && activeFileId && Number(pendingFileId) !== Number(activeFileId)) {
+                return false;
+            }
+            var avail = Array.isArray(this.avaliableFeatures) ? this.avaliableFeatures : [];
+            if (avail.length === 0) {
+                return false;
+            }
+
+            var byRemapped = Object.create(null);
+            var byOriginal = Object.create(null);
+            for (var i = 0; i < avail.length; i++) {
+                var feat = avail[i];
+                if (!feat || typeof feat !== "object") {
+                    continue;
+                }
+                if (feat.remapped) {
+                    byRemapped[String(feat.remapped)] = feat;
+                    byRemapped[String(feat.remapped).toLowerCase()] = feat;
+                }
+                if (feat.original) {
+                    byOriginal[String(feat.original)] = feat;
+                    byOriginal[String(feat.original).toLowerCase()] = feat;
+                }
+            }
+
+            if (pending.outcomeMode) {
+                var nextMode = String(pending.outcomeMode).toLowerCase();
+                if (nextMode === "classification" || nextMode === "regression" || nextMode === "survival") {
+                    this.$store.dispatch("setSimonAnalysisOutcomeMode", nextMode);
+                }
+            }
+
+            var matchedFeatures = [];
+            var seenPos = Object.create(null);
+            var primaryNames = normalizeArray(pending.panelFeatures);
+            var fallbackNames = normalizeArray(pending.featureRemappedNames);
+            var names = primaryNames.length > 0 ? primaryNames : fallbackNames;
+            for (var n = 0; n < names.length; n++) {
+                var rawName = String(names[n] || "").trim();
+                if (!rawName) {
+                    continue;
+                }
+                var hit = byRemapped[rawName] || byRemapped[rawName.toLowerCase()] || byOriginal[rawName] || byOriginal[rawName.toLowerCase()] || null;
+                if (hit && !seenPos[String(hit.position)]) {
+                    seenPos[String(hit.position)] = true;
+                    matchedFeatures.push(hit);
+                }
+            }
+
+            var primaryObjs = normalizeArray(pending.panelFeatureObjects);
+            var fallbackObjs = normalizeArray(pending.featureObjects);
+            var featObjs = primaryObjs.length > 0 ? primaryObjs : fallbackObjs;
+            if (matchedFeatures.length === 0 && featObjs.length > 0) {
+                for (var f = 0; f < featObjs.length; f++) {
+                    var fo = featObjs[f];
+                    if (!fo || typeof fo !== "object") {
+                        continue;
+                    }
+                    var hitObj =
+                        (fo.remapped && (byRemapped[String(fo.remapped)] || byRemapped[String(fo.remapped).toLowerCase()])) ||
+                        (fo.original && (byOriginal[String(fo.original)] || byOriginal[String(fo.original).toLowerCase()])) ||
+                        fo;
+                    if (hitObj && typeof hitObj.position !== "undefined" && !seenPos[String(hitObj.position)]) {
+                        seenPos[String(hitObj.position)] = true;
+                        matchedFeatures.push(hitObj);
+                    }
+                }
+            }
+
+            var rawOutcome = pending.outcomeObject;
+            if (Array.isArray(rawOutcome)) {
+                rawOutcome = rawOutcome.length > 0 ? rawOutcome[0] : null;
+            }
+            var matchedOutcome = null;
+            if (typeof rawOutcome === "string" && rawOutcome.trim()) {
+                var outKey = rawOutcome.trim();
+                matchedOutcome = byRemapped[outKey] || byRemapped[outKey.toLowerCase()] || byOriginal[outKey] || byOriginal[outKey.toLowerCase()] || null;
+            } else if (rawOutcome && typeof rawOutcome === "object") {
+                matchedOutcome =
+                    (rawOutcome.remapped && (byRemapped[String(rawOutcome.remapped)] || byRemapped[String(rawOutcome.remapped).toLowerCase()])) ||
+                    (rawOutcome.original && (byOriginal[String(rawOutcome.original)] || byOriginal[String(rawOutcome.original).toLowerCase()])) ||
+                    rawOutcome;
+            }
+            if (matchedOutcome) {
+                this.$store.dispatch("setSimonAnalysisSelectedOutcome", [matchedOutcome]);
+            }
+
+            if (matchedFeatures.length > 0) {
+                var curExcl = Array.isArray(this.$store.getters.pandoraAnalysisExcludeFeatures) ? this.$store.getters.pandoraAnalysisExcludeFeatures : [];
+                if (curExcl.length > 0) {
+                    var filteredExcl = curExcl.filter(function(ex) {
+                        return !ex || !seenPos[String(ex.position)];
+                    });
+                    if (filteredExcl.length !== curExcl.length) {
+                        this.$store.dispatch("setSimonAnalysisExcludeFeatures", filteredExcl);
+                    }
+                }
+                this.$store.dispatch("setSimonAnalysisFilterFeatures", false);
+                this.$store.dispatch("setSimonAnalysisSelectedFeatures", matchedFeatures);
+            }
+
+            var ppList = normalizeArray(pending.preProcess)
+                .map(function(p) {
+                    return String(p || "").trim();
+                })
+                .filter(function(p) {
+                    return Boolean(p);
+                });
+            if (ppList.length > 0) {
+                this.$store.dispatch("setSimonAnalysisSelectedPreProcess", ppList);
+            }
+
+            this.$store.dispatch("setPendingSimonPanelHandoff", null);
+            var panelK = Number(pending.selectedPanelK || pending.k || pending.optimalK1SE || matchedFeatures.length);
+            if (matchedFeatures.length > 0) {
+                this.$message.success(
+                    "Loaded top-" + panelK + " consensus biomarker panel (" + matchedFeatures.length + " features) from Exploration."
+                );
+            }
+            return true;
         },
         loadingStart() {
             this.loadingCount += 1;
@@ -406,7 +680,7 @@ export default {
             this.errorDialogVisible = false;
             this.errorDialogMessage = "";
             this.$router.push({
-                path: "/workspace/index",
+                path: "/workspace/index"
             });
         },
         reinitializeInitFeatures() {
@@ -446,16 +720,19 @@ export default {
             }
 
             const selectedFilesHash = createHashFromArrayID(this.selectedFiles);
+            var activeFileId = this.getPrimarySelectedFileId();
             /** Get selected CSV file Details needed in FileDetails sub-component */
             if (this.selectedFilesHash !== selectedFilesHash) {
                 console.log("read new features: " + this.selectedFilesHash);
                 this.loadingStart();
+                this._isLoadingFeatures = true;
 
                 this.$store.dispatch("setSimonAnalysisSelectedFileHash", selectedFilesHash);
                 /** Get Features for selected file from back-end */
                 this.$store.dispatch("setSimonAnalysisFeatures", this.selectedFiles).then(
                     (response) => {
                         this.loadingEnd();
+                        this._isLoadingFeatures = false;
                         if (Array.isArray(response)) {
                             let sliceEnd = 5;
                             if (response.length < 5) {
@@ -467,38 +744,68 @@ export default {
                             this.errorDialogVisible = true;
                             this.errorDialogMessage = this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_format") + featuresExample;
                             this.errorDialogType = "server_error";
+                        } else if (response === true) {
+                            this.$nextTick(() => {
+                                this.applyPendingSimonPanelHandoff(activeFileId);
+                                this.triggerChildHandoffConsumption();
+                            });
                         }
                     },
                     (error) => {
                         console.log("Error Response: ", error);
                         this.loadingEnd();
+                        this._isLoadingFeatures = false;
                         this.selectedFilesHash = "";
                         this.errorDialogVisible = true;
                         this.errorDialogMessage = this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_read");
                         this.errorDialogType = "server_error";
                     }
                 );
+            } else if (!this._isLoadingFeatures) {
+                this.applyPendingSimonPanelHandoff(activeFileId);
+                this.triggerChildHandoffConsumption();
             }
         },
         checkIsValidOutcome(selectedOutcomes) {
+            var mode = this.outcomeMode || "classification";
             let unique_count = 0;
             if (Array.isArray(selectedOutcomes) && selectedOutcomes.length > 0) {
                 for (let i = 0; i < selectedOutcomes.length; i++) {
                     var outcome = selectedOutcomes[i];
-                    var outcomeUnique = 2;
+                    var defaultUnique = mode === "regression" ? 10 : 2;
+                    var outcomeUnique = defaultUnique;
                     if (outcome && "unique_count" in outcome && typeof outcome.unique_count !== "undefined") {
-                        if (outcome.unique_count !== false) {
-                            outcomeUnique = outcome.unique_count;
-                        } else {
-                            // Fall-back for old versions where this is not calculated
-                            outcomeUnique = 2;
+                        if (outcome.unique_count !== false && outcome.unique_count !== null) {
+                            outcomeUnique = Number(outcome.unique_count);
+                            if (!isFinite(outcomeUnique)) {
+                                outcomeUnique = defaultUnique;
+                            }
                         }
-                    } else {
-                        // Fall-back for old versions where this is not calculated
-                        outcomeUnique = 2;
                     }
 
-                    if (outcomeUnique < 2) {
+                    if (mode === "regression") {
+                        if (outcomeUnique < 5) {
+                            unique_count = outcomeUnique;
+                            this.errorDialogVisible = true;
+                            this.errorDialogMessage = this.$te("views.apps.supervised_learning.analysis.index.dialog.messages.error_regression")
+                                ? this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_regression")
+                                : "Continuous Regression mode requires a numeric outcome column with at least 5 unique finite values.";
+                            this.errorDialogType = "general_error";
+                            this.selectedOutcome = [];
+                            break;
+                        }
+                    } else if (mode === "survival") {
+                        if (outcomeUnique !== 2) {
+                            unique_count = outcomeUnique;
+                            this.errorDialogVisible = true;
+                            this.errorDialogMessage = this.$te("views.apps.supervised_learning.analysis.index.dialog.messages.error_survival")
+                                ? this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_survival")
+                                : "Survival mode requires a binary (0/1) event status outcome column (exactly 2 unique values).";
+                            this.errorDialogType = "general_error";
+                            this.selectedOutcome = [];
+                            break;
+                        }
+                    } else if (outcomeUnique < 2) {
                         unique_count = outcomeUnique;
                         this.errorDialogVisible = true;
                         this.errorDialogMessage = this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_classification");
@@ -513,21 +820,26 @@ export default {
             }
 
             this.filterPackages(unique_count);
+            this.applyPendingPresetHintIfReady();
         },
         filterPackages(unique_count) {
-            // Enable custom packages based on unique outcome values without mutating frozen Vuex entries
-            var availRes = mapPackagesDisabledImmutably(this.avaliablePackages, unique_count);
+            var mode = this.outcomeMode || "classification";
+            // Enable custom packages based on outcome mode & unique outcome values without mutating frozen Vuex entries
+            var availRes = mapPackagesDisabledImmutably(this.avaliablePackages, mode, unique_count);
             if (availRes.changed) {
                 this.$store.dispatch("setSimonAvaliablePackages", availRes.next);
             }
 
-            var selRes = mapPackagesDisabledImmutably(this.selectedPackages, unique_count);
+            var selRes = mapPackagesDisabledImmutably(this.selectedPackages, mode, unique_count);
             if (selRes.changed) {
                 this.$store.dispatch("setSimonSelectedPackages", selRes.next);
             }
-        },
+        }
     },
     watch: {
+        outcomeMode: function() {
+            this.checkIsValidOutcome(this.selectedOutcome);
+        },
         selectedOutcome: function (selectedOutcomes) {
             this.checkIsValidOutcome(selectedOutcomes);
         },
@@ -548,9 +860,17 @@ export default {
             var currentId = first ? parsePositiveInt(first.id) : null;
             if (parsed !== currentId && parsed !== this.missingFileId) {
                 this.ensureFileAndInit(false);
+            } else if (parsed === currentId && !this._isLoadingFeatures && !this.hydratingFile) {
+                var currentHash = createHashFromArrayID(this.selectedFiles);
+                if (this.selectedFilesHash !== currentHash) {
+                    this.initFeatures(false);
+                } else {
+                    this.applyPendingSimonPanelHandoff(currentId);
+                    this.triggerChildHandoffConsumption();
+                }
             }
-        },
-    },
+        }
+    }
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>

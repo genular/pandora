@@ -39,6 +39,36 @@
 							"plot_response": {
 								"title": "There was error in generating plot"
 							}
+						},
+						"assay_presets": {
+							"title": "Assay Presets",
+							"cytof": "CyTOF / Mass Cytometry",
+							"flow": "Flow Cytometry",
+							"cytokine": "Cytokines / Antibody Titers",
+							"compositional": "Microbiome / Compositional",
+							"standard": "Standard Z-score"
+						},
+						"clustering": {
+							"cluster_space": {
+								"title": "Clustering Space",
+								"description": "Cluster on full preprocessed feature matrix (High-dim) or on the 2D projection coordinates.",
+								"options": {
+									"high_dim": "High-dim Features",
+									"embedding_2d": "2D Embedding"
+								}
+							},
+							"marker_table": {
+								"title": "Cluster Markers",
+								"search_placeholder": "Search feature...",
+								"filter_cluster": "Cluster",
+								"all_clusters": "All clusters",
+								"significant_only": "FDR < 0.05",
+								"download_csv": "Download Markers CSV",
+								"empty": "Run clustered analysis to compute differential cluster markers (Wilcoxon rank-sum with BH-FDR)."
+							},
+							"analyze_simon": "Analyze Clusters in SIMON",
+							"export_cluster_csv": "Download Clustered CSV",
+							"save_workspace": "Save Clustered CSV to Workspace"
 						}
 					}
 				}

@@ -9,6 +9,8 @@ import {
 import estore from "@/utils/storage/settings";
 import { clearAllSessionViewStates } from "@/utils/viewState";
 import { clearAllCachedPlots } from "@/utils/plotCache";
+import { clearClosedLoopSession } from "@/utils/closedLoopSession";
+import { clearFigurePack } from "@/utils/figurePack";
 import queueWatcherBus from "@/utils/queueWatcherBus";
 
 const user = {
@@ -16,7 +18,7 @@ const user = {
         username: estore.get("user-username") || "",
         user_id: estore.get("user-user_id") || 0,
         auth_token: estore.get("user-auth_token") || "",
-        role: estore.get("user-role") || 0, // 1 - Global Administrator / 2 - User / 3 - Organization Administrator / 4 - Organization User
+        role: parseInt(estore.get("user-role"), 10) || 0, // 1 - Global Administrator / 2 - User / 3 - Organization Administrator / 4 - Organization User
         settings: {
             server: {
                 address: {
@@ -43,8 +45,9 @@ const user = {
             state.auth_token = auth_token;
         },
         SET_ROLE: (state, role) => {
-            estore.set("user-role", role);
-            state.role = role;
+            var numericRole = parseInt(role, 10) || 0;
+            estore.set("user-role", numericRole);
+            state.role = numericRole;
         },
         SET_SETTING_SERVER_ADDRESS_ANALYSIS: (state, analysisServer) => {
             estore.set("user-settings-server-address-analysis", analysisServer);
@@ -144,6 +147,8 @@ const user = {
                 commit("DEL_ALL_VIEWS");
                 clearAllSessionViewStates();
                 clearAllCachedPlots();
+                clearClosedLoopSession();
+                clearFigurePack();
                 queueWatcherBus.clear();
                 estore.clearAll();
             };

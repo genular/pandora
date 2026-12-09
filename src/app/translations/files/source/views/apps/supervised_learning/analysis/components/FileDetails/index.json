@@ -65,7 +65,12 @@
 										"corr": "Correlation filtering",
 										"zv": "Remove Zero-Variance",
 										"nzv": "Remove near Zero-Variance",
-										"conditionalX": "Exclude predictors that have only 1 unique value"
+										"conditionalX": "Exclude predictors that have only 1 unique value",
+										"asinh5": "Arcsinh (cofactor = 5) — CyTOF",
+										"asinh150": "Arcsinh (cofactor = 150) — Flow cytometry",
+										"log2_lod": "Log2 with LOD pseudo-count",
+										"clr": "Centered Log-Ratio (CLR) — Compositional",
+										"pareto": "Pareto scaling (divide by sqrt SD)"
 									}
 								}
 							},

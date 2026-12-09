@@ -9,6 +9,10 @@
                     </p>
                 </div>
                 <div class="header-badges">
+                    <span v-if="hasSelectedQueue" class="context-pill is-mode">
+                        <i class="el-icon-data-analysis" aria-hidden="true"></i>
+                        <span>{{ outcomeModeLabel }}</span>
+                    </span>
                     <el-tooltip placement="top" v-if="selectedQueueID">
                         <div slot="content">{{ $t("globals.buttons.copy") }} ({{ $t("views.apps.supervised_learning.exploration.header.selected_queue") }}: {{ selectedQueueID }})</div>
                         <button type="button" class="context-pill is-queue" @click="copyToClipboard(selectedQueueID, $event)">
@@ -33,6 +37,17 @@
                     <span v-else-if="selectedFeatureSetId > 0" class="context-pill is-neutral">
                         0 models selected
                     </span>
+                    <el-button
+                        v-if="hasSelectedQueue && !loadError"
+                        size="mini"
+                        type="primary"
+                        plain
+                        icon="el-icon-document"
+                        :disabled="selectedFeatureSetId < 1"
+                        @click="manuscriptDialogVisible = true"
+                    >
+                        Manuscript / Report
+                    </el-button>
                 </div>
             </div>
 
@@ -64,8 +79,8 @@
                         :loading="explorationLoading"
                         :placeholder="$t('globals.performanceVariables.placeholder')"
                     >
-                        <el-option v-for="item in jobDetailsData.performaceVariables" :key="item" :value="item" :label="$t(['globals.performanceVariables.options.', item, '.title'].join(''))">
-                            <span>{{ $t("globals.performanceVariables.options." + item + ".title") }}</span>
+                        <el-option v-for="item in jobDetailsData.performaceVariables" :key="item" :value="item" :label="getPerformanceVariableTitle(item)">
+                            <span>{{ getPerformanceVariableTitle(item) }}</span>
                         </el-option>
                     </el-select>
                 </div>
@@ -115,7 +130,9 @@
                         v-if="tabMapOptions.length === 1"
                         :currentView="tabMapOptions[0].key"
                         :jobDetailsData="jobDetailsData"
+                        :outcomeMode="outcomeMode"
                         @refresh-queue="getDatasetResamples"
+                        @external-cohort-complete="handleExternalCohortComplete"
                     ></tab-pane>
                 </keep-alive>
             </div>
@@ -126,12 +143,27 @@
                         {{ item.label }}
                     </span>
                     <keep-alive>
-                        <tab-pane v-if="activeTabName == item.key" :currentView="item.key" :jobDetailsData="jobDetailsData" @refresh-queue="getDatasetResamples"></tab-pane>
+                        <tab-pane
+                            v-if="activeTabName == item.key"
+                            :currentView="item.key"
+                            :jobDetailsData="jobDetailsData"
+                            :outcomeMode="outcomeMode"
+                            @refresh-queue="getDatasetResamples"
+                            @external-cohort-complete="handleExternalCohortComplete"
+                        ></tab-pane>
                         <!-- inactive components will be cached! -->
                     </keep-alive>
                 </el-tab-pane>
             </el-tabs>
         </template>
+
+        <manuscript-modal
+            :visible.sync="manuscriptDialogVisible"
+            :queueID="selectedQueueID"
+            :resampleID="selectedFeatureSetId"
+            :modelsIDs="selectedModelsIDs"
+            :externalCohortResult="lastExternalCohortResult"
+        ></manuscript-modal>
     </div>
 </template>
 <script>
@@ -142,6 +174,7 @@ import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveIn
 import { fetchQueueExplorationDetails as ApiFetchQueueExplorationDetails } from "@/api/backend";
 
 import tabPane from "./components/tabPane";
+import ManuscriptModal from "./components/ManuscriptModal";
 
 var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
 
@@ -155,7 +188,7 @@ function createEmptyJobDetailsData() {
         // In the JS
         resampleModels: [],
         // Array of selected performaceVariables
-        performance: [],
+        performance: []
     };
 }
 
@@ -185,41 +218,52 @@ function queryToCsv(val) {
 
 export default {
     name: "exploration",
-    components: { tabPane },
+    components: { tabPane, ManuscriptModal },
     data() {
         return {
             explorationLoading: true,
             loadError: "",
+            manuscriptDialogVisible: false,
+            lastExternalCohortResult: null,
             tabMapOptions: [
-                { label: "Datasets", key: "datasetsTab", icon: "el-icon-date", restriction: ["jobDetailsData", "resamplesList"] },
-                // {
-                //     label: "Correlation",
-                //     key: "correlationTab",
-                //     icon: "el-icon-date",
-                //     restriction: "selectedFeatureSetId",
-                // },
-                // {
-                //     label: "Clustering",
-                //     key: "clusteringTab",
-                //     icon: "el-icon-date",
-                //     restriction: "selectedFeatureSetId",
-                // },
-                // {
-                //     label: "Data distribution",
-                //     key: "distributionTab",
-                //     icon: "el-icon-date",
-                //     restriction: "selectedFeatureSetId",
-                // },
+                { label: "Datasets", key: "datasetsTab", icon: "el-icon-date", restriction: ["jobDetailsData", "resamplesList"] }
             ],
 
             initialMeasurements: [],
 
-            jobDetailsData: createEmptyJobDetailsData(),
+            jobDetailsData: createEmptyJobDetailsData()
         };
     },
     computed: {
         hasSelectedQueue() {
             return Boolean(this.selectedQueueID && String(this.selectedQueueID).trim() !== "");
+        },
+        outcomeMode() {
+            var qd = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails : null;
+            var selMode = qd && qd.selectedOptions && qd.selectedOptions.outcomeMode ? String(qd.selectedOptions.outcomeMode) : "";
+            if (selMode === "regression" || selMode === "survival" || selMode === "classification") {
+                return selMode;
+            }
+            var resamples = this.jobDetailsData && Array.isArray(this.jobDetailsData.resamplesList) ? this.jobDetailsData.resamplesList : [];
+            if (resamples.length > 0 && resamples[0]) {
+                var pType = Number(resamples[0].problemType);
+                if (pType === 4) {
+                    return "survival";
+                }
+                if (pType === 2) {
+                    return "regression";
+                }
+            }
+            return "classification";
+        },
+        outcomeModeLabel() {
+            if (this.outcomeMode === "survival") {
+                return "Survival Analysis";
+            }
+            if (this.outcomeMode === "regression") {
+                return "Continuous Regression";
+            }
+            return "Classification";
         },
         activeTabName: {
             get() {
@@ -374,6 +418,21 @@ export default {
                 }
             );
         },
+        prepareDatasetsTabForQueueSwitch() {
+            var stack = Array.isArray(this.$children) ? this.$children.slice() : [];
+            while (stack.length > 0) {
+                var child = stack.shift();
+                if (!child) {
+                    continue;
+                }
+                if (child.$options && child.$options.name === "datasetsTab" && typeof child.resetForQueueSwitch === "function") {
+                    child.resetForQueueSwitch();
+                }
+                if (Array.isArray(child.$children) && child.$children.length > 0) {
+                    stack = stack.concat(child.$children);
+                }
+            }
+        },
         resetExploration() {
             this._loadedQueueID = null;
             this.loadError = "";
@@ -412,7 +471,10 @@ export default {
             var isSameQueueInMemory = !isFirstMount && String(this.jobDetailsData.queueDetails.id) === currentQid;
             var isSameQueueAsVuex = prevLoadedQid !== "" && prevLoadedQid === currentQid;
 
-            // Clear stale in-memory rows when switching away from a different loaded queue
+            // Clear stale in-memory rows and child queue tracking when switching away from a different loaded queue
+            if (!isSameQueueInMemory) {
+                this.prepareDatasetsTabForQueueSwitch();
+            }
             if (!isFirstMount && !isSameQueueInMemory) {
                 this.jobDetailsData = createEmptyJobDetailsData();
             }
@@ -677,7 +739,22 @@ export default {
                         });
                         var nextPerformance = keptPerformance;
                         if (keptPerformance.length < 1) {
+                            var resolvedMode =
+                                nextQueueDetails &&
+                                nextQueueDetails.selectedOptions &&
+                                nextQueueDetails.selectedOptions.outcomeMode
+                                    ? String(nextQueueDetails.selectedOptions.outcomeMode)
+                                    : "";
+                            if (!resolvedMode && Array.isArray(msg.resamplesList) && msg.resamplesList.length > 0 && msg.resamplesList[0]) {
+                                var pt = Number(msg.resamplesList[0].problemType);
+                                resolvedMode = pt === 4 ? "survival" : (pt === 2 ? "regression" : "classification");
+                            }
                             var preferredVariables = ["Accuracy", "PredictAUC", "Sensitivity", "Specificity", "Recall"];
+                            if (resolvedMode === "survival") {
+                                preferredVariables = ["CIndex", "LogRankPValue", "HazardRatio", "IntegratedBrier", "PredictAUC"];
+                            } else if (resolvedMode === "regression") {
+                                preferredVariables = ["RMSE", "Rsquared", "MAE", "PearsonR", "SpearmanRho"];
+                            }
                             var defaults = [];
                             for (var i = 0; i < preferredVariables.length; i++) {
                                 if (availVars.indexOf(preferredVariables[i]) !== -1) {
@@ -797,6 +874,30 @@ export default {
         copyToClipboard(content, event) {
             clipboard(content, event);
         },
+        getPerformanceVariableTitle(item) {
+            var key = "globals.performanceVariables.options." + String(item) + ".title";
+            if (item && this.$te(key)) {
+                return this.$t(key);
+            }
+            var fallbackMap = {
+                RMSE: "RMSE",
+                Rsquared: "R-squared (R2)",
+                MAE: "MAE",
+                PearsonR: "Pearson r",
+                SpearmanRho: "Spearman rho",
+                MedAE: "Median AE",
+                ExplainedVariance: "Explained Variance",
+                CIndex: "Harrell's C-Index",
+                LogRankPValue: "Log-rank p-value",
+                HazardRatio: "Hazard Ratio (HR)",
+                IntegratedBrier: "Integrated Brier Score",
+                MedianSurvival: "Median Survival"
+            };
+            return fallbackMap[item] || String(item || "");
+        },
+        handleExternalCohortComplete(payload) {
+            this.lastExternalCohortResult = payload || null;
+        }
     },
     watch: {
         "$route.query.queue": function () {
@@ -902,6 +1003,12 @@ export default {
         i {
             font-size: 12px;
             flex-shrink: 0;
+        }
+
+        &.is-mode {
+            background-color: #f0f9ff;
+            border: 1px solid #bae6fd;
+            color: #0369a1;
         }
 
         &.is-queue {

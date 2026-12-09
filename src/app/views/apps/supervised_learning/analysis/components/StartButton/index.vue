@@ -119,7 +119,7 @@
                                         :trigger="isCompact ? 'click' : 'hover'"
                                     >
                                         <div v-for="(message, messageIndex) in scope.row.message" :key="messageIndex">
-                                            {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.messages." + message.msg_info) }} {{ message.data }}
+                                            {{ formatResampleErrorMessage(message) }} {{ message.data }}
                                         </div>
                                         <el-button slot="reference" type="danger" size="small" icon="el-icon-warning" circle></el-button>
                                     </el-popover>
@@ -337,6 +337,11 @@ export default {
                 selectedFeatures: [],
                 excludeFeatures: [],
                 selectedOutcome: [],
+                outcomeMode: "classification",
+                survivalTimeColumn: null,
+                groupColumn: null,
+                imbalanceSampling: "none",
+                permuteLabels: false,
                 selectedPreProcess: [],
                 selectedPartitionSplit: 75,
                 modelProcessingTimeLimit: 5,
@@ -345,8 +350,8 @@ export default {
                 selectedClasses: [],
                 selectedPackages: [],
                 extraction: false,
-                backwardSelection: false,
-            },
+                backwardSelection: false
+            }
         };
     },
     created() {
@@ -469,12 +474,71 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedFileHash", value);
-            },
+            }
         },
+        outcomeMode() {
+            var mode = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisOutcomeMode : "classification";
+            if (mode === "regression" || mode === "survival") {
+                return mode;
+            }
+            return "classification";
+        },
+        survivalTimeColumn() {
+            var val = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisSurvivalTimeColumn : [];
+            if (Array.isArray(val)) {
+                return val;
+            }
+            return val ? [val] : [];
+        },
+        groupColumn() {
+            var val = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisGroupColumn : [];
+            if (Array.isArray(val)) {
+                return val;
+            }
+            return val ? [val] : [];
+        },
+        imbalanceSampling() {
+            return (this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisImbalanceSampling : "none") || "none";
+        },
+        permuteLabels() {
+            return Boolean(
+                this.$store &&
+                this.$store.getters &&
+                this.$store.getters.pandoraAnalysisPermuteLabels &&
+                !this.$store.getters.pandoraAnalysisBackwardSelection
+            );
+        }
     },
     methods: {
         isResampleRowSelectable(row) {
             return Boolean(row && row.isValid);
+        },
+        formatResampleErrorMessage(message) {
+            var code = message && message.msg_info ? String(message.msg_info) : "";
+            var key = "views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.messages." + code;
+            if (code && this.$te(key)) {
+                return this.$t(key);
+            }
+            var fallbackMap = {
+                missing_outcome: "Selected outcome column has missing values in this resample.",
+                insufficient_classes: "Too few samples per class in this resample partition.",
+                zero_variance: "Selected features have zero variance in this resample.",
+                insufficient_events: "Too few survival events in this resample partition.",
+                insufficient_survival_events: "Too few survival events in this resample partition.",
+                insufficient_samples: "Too few valid samples in this resample partition.",
+                split_too_small: "Resample test holdout is too small for reliable evaluation.",
+                non_numeric_outcome: "Selected outcome must be numeric in this mode.",
+                insufficient_unique_values: "Too few distinct outcome values in this resample.",
+                invalid_regression_unique_values: "Regression requires at least 5 distinct numeric outcome values.",
+                insufficient_group_levels: "Group-blocked splitting requires at least 2 distinct subject/group IDs."
+            };
+            if (code && fallbackMap[code]) {
+                return fallbackMap[code];
+            }
+            if (message && message.message) {
+                return String(message.message);
+            }
+            return code ? code.replace(/_/g, " ") : "Resample partition failed validation.";
         },
         startElapsedTimer() {
             this.stopElapsedTimer();
@@ -689,7 +753,115 @@ export default {
                         issueCards.push({
                             title: "Source dataset file not found",
                             description: "The selected workspace file could not be accessed on the server. Return to Workspace and re-select or re-upload the file.",
-                            type: "error",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "conflicting_preprocess") {
+                    if (!seenCodes.conflicting_preprocess) {
+                        seenCodes.conflicting_preprocess = true;
+                        issueCards.push({
+                            title: "Conflicting preprocessing methods",
+                            description: msg.data ? String(msg.data) : "One or more selected preprocessing transformations cannot be combined (for example, CLR with standardization/BoxCox/YeoJohnson, or multiple imputation/transformation methods).",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "missing_survival_time") {
+                    if (!seenCodes.missing_survival_time) {
+                        seenCodes.missing_survival_time = true;
+                        issueCards.push({
+                            title: "Survival Time Column required",
+                            description: "Select a numeric follow-up time column in Step 1 before starting a Survival Analysis job.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "invalid_survival_time_column") {
+                    if (!seenCodes.invalid_survival_time_column) {
+                        seenCodes.invalid_survival_time_column = true;
+                        issueCards.push({
+                            title: "Invalid Survival Time Column selection",
+                            description: msg.data ? String(msg.data) : "The selected survival time column is missing from the dataset or conflicts with the outcome/group column.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "invalid_survival_time") {
+                    if (!seenCodes.invalid_survival_time) {
+                        seenCodes.invalid_survival_time = true;
+                        issueCards.push({
+                            title: "Invalid survival follow-up times",
+                            description: msg.data ? String(msg.data) : "Survival follow-up time must contain strictly numeric, non-negative (> 0) values without excessive missing entries.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "invalid_survival_event_levels") {
+                    if (!seenCodes.invalid_survival_event_levels) {
+                        seenCodes.invalid_survival_event_levels = true;
+                        issueCards.push({
+                            title: "Invalid survival event indicator",
+                            description: msg.data ? String(msg.data) : "Survival event outcome must be binary (0 = censored, 1 = event).",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "insufficient_survival_events") {
+                    if (!seenCodes.insufficient_survival_events) {
+                        seenCodes.insufficient_survival_events = true;
+                        issueCards.push({
+                            title: "Too few survival events",
+                            description: msg.data ? String(msg.data) : "At least several observed events (status = 1) are required in both training and test splits for survival modeling.",
+                            type: "warning"
+                        });
+                    }
+                } else if (code === "invalid_group_column") {
+                    if (!seenCodes.invalid_group_column) {
+                        seenCodes.invalid_group_column = true;
+                        issueCards.push({
+                            title: "Invalid Subject / Group ID Column",
+                            description: msg.data ? String(msg.data) : "The selected Subject / Group ID column was not found or overlaps with the outcome or survival time column.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "insufficient_group_levels") {
+                    if (!seenCodes.insufficient_group_levels) {
+                        seenCodes.insufficient_group_levels = true;
+                        issueCards.push({
+                            title: "Too few unique Subject / Group IDs",
+                            description: msg.data ? String(msg.data) : "Group-blocked splitting requires at least 2 distinct subject/group IDs to form train and test partitions without leakage.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "invalid_survival_packages") {
+                    if (!seenCodes.invalid_survival_packages) {
+                        seenCodes.invalid_survival_packages = true;
+                        issueCards.push({
+                            title: "Selected models do not support Survival Analysis",
+                            description: msg.data ? String(msg.data) : "Clear incompatible models in Step 2 and select models marked as Survival-compatible.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "invalid_regression_packages") {
+                    if (!seenCodes.invalid_regression_packages) {
+                        seenCodes.invalid_regression_packages = true;
+                        issueCards.push({
+                            title: "Selected models do not support Continuous Regression",
+                            description: msg.data ? String(msg.data) : "Clear classification-only models in Step 2 and select Regression-compatible models.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "non_numeric_regression_outcome") {
+                    if (!seenCodes.non_numeric_regression_outcome) {
+                        seenCodes.non_numeric_regression_outcome = true;
+                        issueCards.push({
+                            title: "Outcome variable is not numeric",
+                            description: msg.data ? String(msg.data) : "Continuous Regression mode requires a numeric response column.",
+                            type: "error"
+                        });
+                    }
+                } else if (code === "insufficient_regression_unique_values") {
+                    if (!seenCodes.insufficient_regression_unique_values) {
+                        seenCodes.insufficient_regression_unique_values = true;
+                        issueCards.push({
+                            title: "Too few distinct outcome values for Regression",
+                            description: msg.data ? String(msg.data) : "Continuous Regression requires at least 5 distinct numeric values (use Classification mode for categorical or binary targets).",
+                            type: "warning"
                         });
                     }
                 } else if (code) {
@@ -886,17 +1058,108 @@ export default {
                 message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.misssing_features"));
             }
             // Check if Packages are selected
-            if (this.$store.getters.pandoraSelectedPackages.length === 0) {
+            var selectedPkgs = this.$store.getters.pandoraSelectedPackages || [];
+            if (selectedPkgs.length === 0) {
                 message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.misssing_packages"));
+            } else {
+                var incompatiblePkgs = selectedPkgs.filter(function(pkg) {
+                    return pkg && pkg.disabled === true;
+                });
+                if (incompatiblePkgs.length > 0) {
+                    var badNames = incompatiblePkgs.slice(0, 5).map(function(pkg) {
+                        return pkg.label || pkg.internal_id || String(pkg.id);
+                    }).join(", ");
+                    message_warnings.push(
+                        "Selected model(s) are incompatible with " + (this.outcomeMode || "classification") + " mode or outcome classes (" + badNames + "). Remove or replace disabled models in Step 2."
+                    );
+                }
             }
 
             if (this.selectedOutcome.length === 0) {
                 message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.misssing_outcome"));
             }
 
+            var currentOutcomeMode = this.outcomeMode;
+            var firstOutcome = this.selectedOutcome.length > 0 ? this.selectedOutcome[0] : null;
+            var outcomeRemapped = firstOutcome && firstOutcome.remapped ? String(firstOutcome.remapped) : "";
+            var outcomeOriginal = firstOutcome && firstOutcome.original ? String(firstOutcome.original) : "";
+
+            var survCol = Array.isArray(this.survivalTimeColumn) && this.survivalTimeColumn.length > 0
+                ? this.survivalTimeColumn[0]
+                : (this.survivalTimeColumn && typeof this.survivalTimeColumn === "object" && this.survivalTimeColumn.remapped ? this.survivalTimeColumn : null);
+            var survRemapped = survCol && survCol.remapped ? String(survCol.remapped) : "";
+            var survOriginal = survCol && survCol.original ? String(survCol.original) : "";
+
+            var grpCol = Array.isArray(this.groupColumn) && this.groupColumn.length > 0
+                ? this.groupColumn[0]
+                : (this.groupColumn && typeof this.groupColumn === "object" && this.groupColumn.remapped ? this.groupColumn : null);
+            var grpRemapped = grpCol && grpCol.remapped ? String(grpCol.remapped) : "";
+            var grpOriginal = grpCol && grpCol.original ? String(grpCol.original) : "";
+
+            if (currentOutcomeMode === "survival") {
+                if (!survCol || !survRemapped) {
+                    message_warnings.push("Survival Analysis mode requires selecting a Survival Time Column in Step 1.");
+                } else if (
+                    survRemapped === outcomeRemapped ||
+                    (outcomeOriginal && survOriginal && survOriginal === outcomeOriginal)
+                ) {
+                    message_warnings.push("Survival Time Column must be different from the Survival Event (Outcome) column.");
+                }
+            }
+
+            if (grpCol && grpRemapped) {
+                if (
+                    grpRemapped === outcomeRemapped ||
+                    (outcomeOriginal && grpOriginal && grpOriginal === outcomeOriginal)
+                ) {
+                    message_warnings.push("Subject / Group ID Column must be different from the Response / Outcome column.");
+                }
+                if (
+                    currentOutcomeMode === "survival" &&
+                    survRemapped &&
+                    (grpRemapped === survRemapped || (grpOriginal && survOriginal && grpOriginal === survOriginal))
+                ) {
+                    message_warnings.push("Subject / Group ID Column must be different from the Survival Time Column.");
+                }
+            }
+
+            if (currentOutcomeMode === "regression" && outcomeRemapped) {
+                var outcomeMeta = null;
+                for (var fi = 0; fi < this.avaliableFeatures.length; fi++) {
+                    var feat = this.avaliableFeatures[fi];
+                    if (feat && (feat.remapped === outcomeRemapped || feat.original === outcomeOriginal)) {
+                        outcomeMeta = feat;
+                        break;
+                    }
+                }
+                if (outcomeMeta) {
+                    if (
+                        typeof outcomeMeta.unique_count !== "undefined" &&
+                        outcomeMeta.unique_count !== null &&
+                        Number(outcomeMeta.unique_count) < 5
+                    ) {
+                        message_warnings.push("Regression mode requires a numeric outcome with at least 5 distinct values.");
+                    }
+                    if (outcomeMeta.data_type === "character" || outcomeMeta.data_type === "factor" || outcomeMeta.numeric === false) {
+                        message_warnings.push("Regression mode requires a numeric outcome variable.");
+                    }
+                }
+            }
+
             if (message_warnings.length > 0) {
                 this.messageWarnings = message_warnings;
                 return;
+            }
+
+            if (currentOutcomeMode === "regression" && Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0) {
+                var totalRows = Number(this.selectedFiles[0].total_rows || this.selectedFiles[0].nrow || 0);
+                var testPct = 100 - Number(this.selectedPartitionSplit || 75);
+                if (totalRows > 0 && Math.floor((totalRows * testPct) / 100) < 5) {
+                    this.$message({
+                        type: "warning",
+                        message: "Test holdout appears smaller than 5 rows; consider decreasing the train split percentage for stable regression metrics."
+                    });
+                }
             }
 
             if (this._validateCancelSource) {
@@ -910,7 +1173,7 @@ export default {
             // Try to get number of usable samples from server
             this.submitJobForm = {
                 selectedFiles: this.selectedFiles
-                    .map(function (item) {
+                    .map(function(item) {
                         return item.id;
                     })
                     .sort(sortAlphaNum),
@@ -918,9 +1181,21 @@ export default {
                 selectedFeatures: this.selectedFeatures.slice().sort(sortFeatureObjects),
                 excludeFeatures: this.excludeFeatures.slice().sort(sortFeatureObjects),
                 selectedOutcome: this.selectedOutcome.slice().sort(sortFeatureObjects),
+                outcomeMode: currentOutcomeMode,
+                survivalTimeColumn: currentOutcomeMode === "survival" && survCol ? survCol : null,
+                groupColumn: grpCol || null,
+                imbalanceSampling: currentOutcomeMode === "classification" ? this.imbalanceSampling : "none",
+                permuteLabels: currentOutcomeMode === "classification" ? this.permuteLabels : false,
 
-                selectedPreProcess: this.selectedPreProcess.slice().sort(function (a, b) {
+                selectedPreProcess: this.selectedPreProcess.slice().sort(function(a, b) {
                     const sortingArr = [
+                        "asinh5",
+                        "asinh150",
+                        "log2_lod",
+                        "clr",
+                        "zv",
+                        "nzv",
+                        "conditionalX",
                         "medianImpute",
                         "bagImpute",
                         "knnImpute",
@@ -930,13 +1205,11 @@ export default {
                         "center",
                         "scale",
                         "range",
+                        "pareto",
+                        "pca",
                         "ica",
                         "spatialSign",
-                        "corr",
-                        "zv",
-                        "nzv",
-                        "conditionalX",
-                        "pca",
+                        "corr"
                     ];
                     return sortingArr.indexOf(a) - sortingArr.indexOf(b);
                 }),
@@ -947,12 +1220,12 @@ export default {
                 timeSeriesDate: this.timeSeriesDate.slice().sort(sortFeatureObjects),
                 selectedClasses: this.selectedClasses.slice().sort(sortFeatureObjects),
                 selectedPackages: this.$store.getters.pandoraSelectedPackages
-                    .map(function (item) {
+                    .map(function(item) {
                         return item.id;
                     })
                     .sort(sortAlphaNum),
                 extraction: this.$store.getters.pandoraAnalysisFilterExtraction,
-                backwardSelection: this.$store.getters.pandoraAnalysisBackwardSelection,
+                backwardSelection: this.$store.getters.pandoraAnalysisBackwardSelection
             };
             this.datasetResamples = [];
             this.datasetQueueID = 0;
@@ -1054,8 +1327,8 @@ export default {
                 if (row.isValid === false) {
                     (row.message || []).forEach((message) => {
                         this.$message({
-                            message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.messages." + message.msg_info),
-                            type: "warning",
+                            message: this.formatResampleErrorMessage(message),
+                            type: "warning"
                         });
                     });
                     return true;

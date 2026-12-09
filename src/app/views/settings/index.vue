@@ -53,7 +53,14 @@
                                     <el-input name="llm_api_endpoint" type="text" prop="llm_api_endpoint" v-model="settingsForm.llm_api_endpoint"></el-input>
                                 </el-form-item>
                                 <el-form-item :label="$t('views.settings.profile_information.registration_key.title')">
-                                    <el-input :maxlength="32" name="registration_key" type="text" prop="registration_key" v-model="settingsForm.registration_key"></el-input>
+                                    <div class="recovery-key-row">
+                                        <el-input :maxlength="32" name="registration_key" type="text" prop="registration_key" v-model="settingsForm.registration_key"></el-input>
+                                        <el-button size="small" plain icon="el-icon-document-copy" title="Copy recovery key" @click="copyRecoveryKey">Copy</el-button>
+                                        <el-button size="small" plain icon="el-icon-refresh-right" title="Generate new unique 32-char recovery key" :loading="rotatingKey" @click="handleRotateRecoveryKey">Rotate</el-button>
+                                    </div>
+                                    <p v-if="isSharedRecoveryKey" class="recovery-key-warn">
+                                        Shared registration codes cannot reset passwords. Click <strong>Rotate</strong> to generate a unique 32-character personal recovery key.
+                                    </p>
                                 </el-form-item>
                             </div>
                         </el-form>
@@ -68,20 +75,37 @@
             </el-col>
             <!-- ACTION BOXES -->
             <el-col :xs="24" :sm="24" :md="24" :lg="10" class="settings-col">
-                <el-card ref="debugCard" class="box-card" :class="{ 'is-focused-section': highlightedSection === 1 }">
+                <el-card v-if="isGlobalAdmin" ref="debugCard" class="box-card" :class="{ 'is-focused-section': highlightedSection === 1 }">
                     <div slot="header" class="clearfix settings-card-title">
-                        <i class="el-icon-setting settings-card-icon" aria-hidden="true"></i>
-                        <span>System debugging</span>
+                        <i class="fa fa-shield settings-card-icon" style="color: #2563eb;" aria-hidden="true"></i>
+                        <span>Platform Administration &amp; Debugging</span>
                     </div>
                     <p class="settings-section-hint">
-                        Export server or browser diagnostic logs for troubleshooting, or update this PANDORA instance to the latest release.
+                        Manage users, roles, global SIMON queues, storage, ML catalogs, and audit logs in the Administration Center, or export diagnostic bundles.
                     </p>
+                    <div style="margin-bottom: 10px;">
+                        <el-button size="small" type="primary" icon="fa fa-shield" style="width: 100%; font-weight: 600;" @click="$router.push('/admin/index')">
+                            Open Administration Center
+                        </el-button>
+                    </div>
                     <div class="debug-actions">
-                        <el-button size="small" type="primary" class="settings-save-btn" icon="el-icon-refresh" :disabled="$config.isDemoServer == true" @click="triggerSystemUpdate">Update</el-button>
+                        <el-button size="small" plain icon="el-icon-refresh" :disabled="$config.isDemoServer == true" @click="triggerSystemUpdate">Update</el-button>
                         <div class="debug-log-buttons">
                             <el-button size="small" plain icon="el-icon-download" :disabled="$config.isDemoServer == true" @click="generateSystemLogFile">System log file</el-button>
                             <el-button size="small" plain icon="el-icon-document" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">Browser log file</el-button>
                         </div>
+                    </div>
+                </el-card>
+                <el-card v-else ref="debugCard" class="box-card">
+                    <div slot="header" class="clearfix settings-card-title">
+                        <i class="el-icon-document settings-card-icon" aria-hidden="true"></i>
+                        <span>Client Diagnostics</span>
+                    </div>
+                    <p class="settings-section-hint">
+                        Export your local browser console diagnostic log if requested by your platform administrator.
+                    </p>
+                    <div class="debug-actions">
+                        <el-button size="small" plain icon="el-icon-document" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">Export browser log</el-button>
                     </div>
                 </el-card>
                 <el-card ref="dangerCard" class="box-card danger-card" :class="{ 'is-focused-section': highlightedSection === 2 }">
@@ -113,7 +137,8 @@ import {
     userDetials as ApiBackendUserDetails,
     systemUpdate as ApiSystemUpdate,
     generateSystemLogFileDownloadLink as ApiGenerateSystemLogFileDownloadLink,
-    updateUserProfile
+    updateUserProfile,
+    rotatePersonalRecoveryKey
 } from "@/api/backend";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 import { safeSerializeForLog } from "@/utils/helpers";
@@ -133,6 +158,7 @@ export default {
     data() {
         return {
             requestLoading: false,
+            rotatingKey: false,
             highlightedSection: null,
             settingsForm: {
                 username: null,
@@ -178,7 +204,14 @@ export default {
         },
     },
     computed: {
-        ...mapGetters(["packageVersion", "packageEnviroment", "user_id", "user_settings_server_address_backend"]),
+        ...mapGetters(["packageVersion", "packageEnviroment", "user_id", "user_role", "user_settings_server_address_backend"]),
+        isGlobalAdmin() {
+            return parseInt(this.user_role, 10) === 1;
+        },
+        isSharedRecoveryKey() {
+            var rk = this.settingsForm && this.settingsForm.registration_key ? String(this.settingsForm.registration_key).trim() : "";
+            return !rk || rk.toLowerCase() === "atomiclab" || rk.length < 16;
+        },
         systemUpdate: {
             get() {
                 return this.$store.getters.systemUpdate;
@@ -245,6 +278,54 @@ export default {
                 type: "info",
                 message: "Not available in this version",
             });
+        },
+        copyRecoveryKey() {
+            var rk = this.settingsForm && this.settingsForm.registration_key ? String(this.settingsForm.registration_key) : "";
+            if (!rk) {
+                return;
+            }
+            if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                navigator.clipboard.writeText(rk).then(() => {
+                    this.$message.success("Recovery key copied to clipboard.");
+                });
+            } else {
+                var ta = document.createElement("textarea");
+                ta.value = rk;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+                this.$message.success("Recovery key copied to clipboard.");
+            }
+        },
+        handleRotateRecoveryKey() {
+            this.$confirm(
+                "Generate a new unique 32-character personal recovery key? Your previous recovery key will stop working for password recovery.",
+                "Rotate Personal Recovery Key",
+                {
+                    confirmButtonText: "Generate Key",
+                    cancelButtonText: "Cancel",
+                    type: "warning",
+                }
+            )
+                .then(() => {
+                    this.rotatingKey = true;
+                    rotatePersonalRecoveryKey()
+                        .then((response) => {
+                            this.rotatingKey = false;
+                            if (response && response.data && response.data.success && response.data.recovery_key) {
+                                this.settingsForm.registration_key = response.data.recovery_key;
+                                this.$message.success("New personal recovery key generated. Please copy and save it in a safe place.");
+                            } else {
+                                this.$message.error("Could not rotate recovery key.");
+                            }
+                        })
+                        .catch(() => {
+                            this.rotatingKey = false;
+                            this.$message.error("Could not rotate recovery key.");
+                        });
+                })
+                .catch(() => {});
         },
         async updateProfile() {
             try {
@@ -479,6 +560,27 @@ export default {
         margin-top: 14px;
         padding-top: 14px;
         border-top: 1px solid #f1f5f9;
+    }
+
+    .recovery-key-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+
+        .el-input {
+            flex: 1 1 auto;
+        }
+    }
+
+    .recovery-key-warn {
+        margin: 6px 0 0;
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: #b45309;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-radius: 6px;
+        padding: 6px 8px;
     }
 
     .settings-save-btn {

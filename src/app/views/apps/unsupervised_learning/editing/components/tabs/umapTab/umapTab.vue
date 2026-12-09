@@ -87,38 +87,258 @@
                                     :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
-                        </el-collapse-item>
 
-                        <el-collapse-item title="Preprocessing & Split" name="preprocessingOptions">
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title") }}</span>
+                                    <span class="field-label-text">Color variable</span>
                                     <el-tooltip placement="top">
                                         <div slot="content">
-                                            Apply caret preprocessing before UMAP. When Partition split &lt; 100%, preprocessing is fit strictly on Training rows to prevent data leakage.
+                                            Optional continuous numeric column(s) used to color interactive scatter plots. Included in selected features automatically.
                                         </div>
                                         <i class="el-icon-question"></i>
                                     </el-tooltip>
                                 </div>
+                                <column-select
+                                    v-model="settingsForm.colorVariables"
+                                    :columns="availableColumns"
+                                    :multiple="true"
+                                    :emit-object="true"
+                                    value-key="remapped"
+                                    size="small"
+                                    :option-disabled-fn="isColorOptionDisabled"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                />
+                            </el-form-item>
+                        </el-collapse-item>
+
+                        <el-collapse-item title="Clustering Settings" name="clusteringSettings">
+                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_algorithm.title')">
                                 <el-select
                                     size="small"
-                                    :value="selectedPreProcess"
-                                    clearable
-                                    collapse-tags
-                                    multiple
-                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')"
-                                    @input="handlePreProcessChange"
+                                    v-model="settingsForm.clusterType"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
                                 >
-                                    <el-option v-for="item in computedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
-                                        <div class="preprocess-option-row">
-                                            <span class="preprocess-option-key">{{ item.value }}</span>
-                                            <span class="preprocess-option-label">
-                                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                            </span>
-                                        </div>
+                                    <el-option v-for="item in settingsOptions.clusterType" :key="item.value" :label="item.name" :value="item.value">
+                                        <span style="float: left">{{ item.name }}</span>
+                                        <el-tooltip placement="top" style="float: right; padding-top: 8px">
+                                            <div slot="content">{{ item.description }}</div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
                                     </el-option>
                                 </el-select>
                             </el-form-item>
+
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.title") }}
+                                    </span>
+                                    <el-tooltip placement="top">
+                                        <div slot="content">
+                                            {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.description") }}
+                                        </div>
+                                        <i class="el-icon-question"></i>
+                                    </el-tooltip>
+                                </div>
+                                <el-radio-group v-model="settingsForm.clusterSpace" size="mini" class="cluster-space-toggle" @change="onClusterSpaceManualChange">
+                                    <el-radio-button label="high_dim">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.high_dim") }}
+                                    </el-radio-button>
+                                    <el-radio-button label="embedding_2d">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.embedding_2d") }}
+                                    </el-radio-button>
+                                </el-radio-group>
+                            </el-form-item>
+
+                            <el-form-item
+                                v-if="settingsForm.clusterType === 'Hierarchical'"
+                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_method.label')"
+                            >
+                                <el-select
+                                    size="small"
+                                    v-model="settingsForm.clustLinkage"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_method.placeholder')"
+                                >
+                                    <el-option
+                                        v-for="item in settingsOptions.clustLinkage"
+                                        :key="item.id"
+                                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_method.options.' + item.id)"
+                                        :value="item.id"
+                                    />
+                                </el-select>
+                            </el-form-item>
+
+                            <template v-if="settingsForm.clusterType === 'Louvain'">
+                                <el-row class="settings-mini-grid">
+                                    <el-col :span="12">
+                                        <el-form-item>
+                                            <div class="field-label-row">
+                                                <span class="field-label-text">K neighbors</span>
+                                                <el-tooltip placement="top">
+                                                    <div slot="content">
+                                                        Nearest neighbors used for the KNN graph (default 30 for UMAP Louvain).
+                                                    </div>
+                                                    <i class="el-icon-question"></i>
+                                                </el-tooltip>
+                                            </div>
+                                            <el-input-number size="small" v-model="settingsForm.knn_clusters" :step="1" :min="2" :max="2048"></el-input-number>
+                                        </el-form-item>
+                                    </el-col>
+                                    <el-col :span="12">
+                                        <el-form-item label="Best cluster">
+                                            <el-select size="small" v-model="settingsForm.pickBestClusterMethod" placeholder="Select method">
+                                                <el-option v-for="method in settingsOptions.pickBestClusterMethod" :key="method.value" :label="method.name" :value="method.value">
+                                                    <span style="display: flex; justify-content: space-between; align-items: center;">
+                                                        <span>{{ method.name }}</span>
+                                                        <el-tooltip placement="right">
+                                                            <div slot="content" style="max-width: 260px">{{ method.description }}</div>
+                                                            <i class="el-icon-question" style="margin-left: 8px;"></i>
+                                                        </el-tooltip>
+                                                    </span>
+                                                </el-option>
+                                            </el-select>
+                                        </el-form-item>
+                                    </el-col>
+                                </el-row>
+
+                                <el-form-item>
+                                    <div class="field-label-row">
+                                        <span class="field-label-text">Resolution increments</span>
+                                        <el-tooltip placement="top">
+                                            <div slot="content">
+                                                Step sizes tested during Louvain community detection (typical: 0.05–0.4).
+                                            </div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                    </div>
+                                    <el-select size="small" v-model="settingsForm.resolution_increments" multiple collapse-tags placeholder="Select increments">
+                                        <el-option v-for="increment in [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]" :key="increment" :label="increment" :value="increment"></el-option>
+                                    </el-select>
+                                </el-form-item>
+
+                                <el-form-item>
+                                    <div class="field-label-row">
+                                        <span class="field-label-text">Minimum modularity</span>
+                                        <el-tooltip placement="top">
+                                            <div slot="content">
+                                                Minimum modularity thresholds tested for accepting community divisions.
+                                            </div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                    </div>
+                                    <el-select size="small" v-model="settingsForm.min_modularities" multiple collapse-tags placeholder="Select modularities">
+                                        <el-option v-for="modularity in [0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9]" :key="modularity" :label="modularity" :value="modularity"></el-option>
+                                    </el-select>
+                                </el-form-item>
+
+                                <el-form-item>
+                                    <div class="field-label-row">
+                                        <span class="field-label-text">Target clusters range</span>
+                                        <el-tooltip placement="top">
+                                            <div slot="content">Preferred minimum and maximum number of clusters (e.g., 3 to 6).</div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                    </div>
+                                    <div class="dual-range-inputs">
+                                        <el-input-number size="small" v-model="settingsForm.target_clusters_range[0]" :step="1" :min="1" :max="64"></el-input-number>
+                                        <span class="dual-range-separator">to</span>
+                                        <el-input-number size="small" v-model="settingsForm.target_clusters_range[1]" :step="1" :min="1" :max="64"></el-input-number>
+                                    </div>
+                                </el-form-item>
+
+                                <template v-if="settingsForm.pickBestClusterMethod === 'SIMON'">
+                                    <el-form-item label="Selected Columns (SIMON)">
+                                        <column-select
+                                            v-model="settingsForm.selectedColumnsSIMON"
+                                            :columns="availableColumns"
+                                            :multiple="true"
+                                            :emit-object="true"
+                                            value-key="remapped"
+                                            size="small"
+                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                        />
+                                    </el-form-item>
+
+                                    <el-form-item>
+                                        <div class="field-label-row">
+                                            <span class="field-label-text">
+                                                Weights
+                                                <el-tooltip placement="top">
+                                                    <div slot="content">Weights for AUROC, modularity, and silhouette scores (must sum to 1.00).</div>
+                                                    <i class="el-icon-question"></i>
+                                                </el-tooltip>
+                                            </span>
+                                            <span class="weights-sum-controls">
+                                                <el-tag size="mini" :type="weightsValid ? 'success' : 'warning'">
+                                                    Sum: {{ weightsTotal.toFixed(2) }}
+                                                </el-tag>
+                                                <el-button
+                                                    v-if="!weightsValid && weightsTotal > 0"
+                                                    size="mini"
+                                                    type="text"
+                                                    style="padding: 0 2px"
+                                                    @click="normalizeWeightsToOne"
+                                                >
+                                                    Balance
+                                                </el-button>
+                                            </span>
+                                        </div>
+                                        <div class="weights-grid">
+                                            <div class="weight-item">
+                                                <span>AUROC ({{ formatWeight(settingsForm.weights.AUROC) }})</span>
+                                                <el-input-number size="small" v-model="settingsForm.weights.AUROC" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
+                                            </div>
+                                            <div class="weight-item">
+                                                <span>Modularity ({{ formatWeight(settingsForm.weights.modularity) }})</span>
+                                                <el-input-number size="small" v-model="settingsForm.weights.modularity" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
+                                            </div>
+                                            <div class="weight-item">
+                                                <span>Silhouette ({{ formatWeight(settingsForm.weights.silhouette) }})</span>
+                                                <el-input-number size="small" v-model="settingsForm.weights.silhouette" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
+                                            </div>
+                                        </div>
+                                    </el-form-item>
+                                </template>
+                            </template>
+
+                            <el-form-item v-if="['Hierarchical', 'Mclust', 'Density'].indexOf(settingsForm.clusterType) !== -1">
+                                <div class="field-label-row">
+                                    <span class="field-label-text">epsQuantile</span>
+                                    <el-tooltip placement="top">
+                                        <div slot="content" style="max-width: 280px">
+                                            Quantile of k-nearest-neighbor distances used to determine the DBSCAN neighborhood density radius (eps).
+                                        </div>
+                                        <i class="el-icon-question"></i>
+                                    </el-tooltip>
+                                </div>
+                                <el-input-number size="small" v-model="settingsForm.epsQuantile" :step="0.05" :min="0" :max="1"></el-input-number>
+                            </el-form-item>
+
+                            <template v-if="['Hierarchical', 'Mclust'].indexOf(settingsForm.clusterType) !== -1">
+                                <el-form-item>
+                                    <div class="switch-row">
+                                        <span class="field-label-text">
+                                            Exclude outliers
+                                            <el-tooltip placement="top">
+                                                <div slot="content">Exclude DBSCAN-detected sparse outliers before clustering.</div>
+                                                <i class="el-icon-question"></i>
+                                            </el-tooltip>
+                                        </span>
+                                        <el-switch v-model="settingsForm.excludeOutliers"></el-switch>
+                                    </div>
+                                </el-form-item>
+                                <el-form-item label="Cluster groups">
+                                    <el-input-number size="small" v-model="settingsForm.clustGroups" :step="1" :min="2" :max="128"></el-input-number>
+                                </el-form-item>
+                            </template>
+                        </el-collapse-item>
+
+                        <el-collapse-item title="Preprocessing & Split" name="preprocessingOptions">
+                            <preprocess-controls
+                                v-model="selectedPreProcess"
+                                :has-na="datasetHasNa"
+                                tooltip-text="Apply assay transforms and caret preprocessing before UMAP. When Partition split < 100%, preprocessing is fit strictly on Training rows to prevent data leakage."
+                            />
 
                             <el-form-item>
                                 <div class="switch-row">
@@ -154,6 +374,89 @@
                                     show-stops
                                 ></el-slider>
                             </el-form-item>
+                        </el-collapse-item>
+
+                        <el-collapse-item title="Dataset Analysis" name="datasetAnalysisSettings">
+                            <el-form-item label="Dataset analysis type">
+                                <el-select size="small" v-model="settingsForm.datasetAnalysisType" placeholder="Select">
+                                    <el-option v-for="item in settingsOptions.datasetAnalysisType" :key="item.id" :label="item.label" :value="item.id"></el-option>
+                                </el-select>
+                            </el-form-item>
+
+                            <el-form-item>
+                                <div class="switch-row">
+                                    <span class="field-label-text">
+                                        Grouped display
+                                        <el-tooltip placement="top">
+                                            <div slot="content">Display mean values per cluster on the heatmap (scaled by row when enabled).</div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                    </span>
+                                    <el-switch v-model="settingsForm.datasetAnalysisGrouped"></el-switch>
+                                </div>
+                            </el-form-item>
+
+                            <el-form-item v-if="['Hierarchical', 'Mclust', 'Density'].indexOf(settingsForm.clusterType) !== -1">
+                                <div class="switch-row">
+                                    <span class="field-label-text">
+                                        Remove outliers downstream
+                                        <el-tooltip placement="top">
+                                            <div slot="content">Exclude outlier cluster rows from the heatmap display and exported ML dataset.</div>
+                                            <i class="el-icon-question"></i>
+                                        </el-tooltip>
+                                    </span>
+                                    <el-switch v-model="settingsForm.datasetAnalysisRemoveOutliersDownstream"></el-switch>
+                                </div>
+                            </el-form-item>
+
+                            <el-form-item
+                                v-if="settingsForm.datasetAnalysisType === 'heatmap' && datasetAnalysisSortColumnOptions.length > 0"
+                                label="Sort column"
+                            >
+                                <el-select size="small" v-model="settingsForm.datasetAnalysisSortColumn" filterable placeholder="Select">
+                                    <el-option
+                                        v-for="item in datasetAnalysisSortColumnOptions"
+                                        :key="item.id"
+                                        :label="item.label"
+                                        :value="item.id"
+                                    ></el-option>
+                                </el-select>
+                            </el-form-item>
+
+                            <el-row v-if="settingsForm.datasetAnalysisType === 'cluster'" class="settings-mini-grid">
+                                <el-col :span="12">
+                                    <el-form-item label="Cluster linkage">
+                                        <el-select
+                                            size="small"
+                                            v-model="settingsForm.datasetAnalysisClustLinkage"
+                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_method.placeholder')"
+                                        >
+                                            <el-option
+                                                v-for="item in settingsOptions.clustLinkage"
+                                                :key="item.id"
+                                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_method.options.' + item.id)"
+                                                :value="item.id"
+                                            ></el-option>
+                                        </el-select>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item label="Cluster ordering">
+                                        <el-select
+                                            size="small"
+                                            v-model="settingsForm.datasetAnalysisClustOrdering"
+                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.tree_ordering.placeholder')"
+                                        >
+                                            <el-option
+                                                v-for="item in settingsOptions.clustOrdering"
+                                                :key="item.id"
+                                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.tree_ordering.options.' + item.id)"
+                                                :value="item.id"
+                                            ></el-option>
+                                        </el-select>
+                                    </el-form-item>
+                                </el-col>
+                            </el-row>
                         </el-collapse-item>
 
                         <el-collapse-item title="Theme & Layout" name="themeSettings">
@@ -204,6 +507,13 @@
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
+                                <el-col :span="24">
+                                    <el-form-item label="Legend position">
+                                        <el-select v-model="settingsForm.legendPosition" size="small" placeholder="Select">
+                                            <el-option v-for="item in settingsOptions.legendPosition" :key="item.id" :label="item.label" :value="item.id"></el-option>
+                                        </el-select>
+                                    </el-form-item>
+                                </el-col>
                                 <el-col :span="12">
                                     <el-form-item label="Font size">
                                         <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
@@ -211,12 +521,17 @@
                                 </el-col>
                                 <el-col :span="12">
                                     <el-form-item label="Point size">
-                                        <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.5" :max="15"></el-input-number>
+                                        <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.5" :max="10"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
                                     <el-form-item label="Ratio">
                                         <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="12">
+                                    <el-form-item label="Plot size">
+                                        <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                             </el-row>
@@ -249,7 +564,7 @@
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
                     <el-tab-pane
-                        label="UMAP Analysis"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.embedding')"
                         name="umap_plot"
                         :disabled="activeTab !== 'umap_plot' && isTabDisabled('umap_plot')"
                     >
@@ -363,10 +678,243 @@
                             @cancel="cancelActiveRequest(false)"
                         />
                     </el-tab-pane>
-                    <el-tab-pane label="SVM" name="umap_svm" :disabled="true" :lazy="true">
-                        <el-row>
-                            <el-col :span="24"></el-col>
-                        </el-row>
+
+                    <!-- Clustered UMAP Tab -->
+                    <el-tab-pane
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.clustered')"
+                        name="umap_cluster_plot"
+                        :lazy="true"
+                        :disabled="activeTab !== 'umap_cluster_plot' && !plot_data.umap_cluster_plot_url"
+                    >
+                        <div v-if="plot_data.umap_cluster_plot_url">
+                            <div class="tab_intro_text_umap">
+                                <span>
+                                    Clustered UMAP plot using <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> clustering.
+                                </span>
+                                <el-tag size="small" type="info">
+                                    Space:
+                                    <strong>
+                                        {{
+                                            (plot_data.clusterSpace || settingsForm.clusterSpace) === "high_dim"
+                                                ? $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.high_dim")
+                                                : $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.embedding_2d")
+                                        }}
+                                    </strong>
+                                </el-tag>
+                                <el-tag v-if="plot_data.num_clusters !== false && plot_data.num_clusters !== null" size="small" type="primary">
+                                    Clusters: <strong>{{ plot_data.num_clusters }}</strong>
+                                </el-tag>
+                                <el-tag v-if="plot_data.avg_silhouette_score !== false && plot_data.avg_silhouette_score !== null" size="small" type="info">
+                                    Avg. silhouette: <strong>{{ plot_data.avg_silhouette_score }}</strong>
+                                </el-tag>
+                                <el-tag v-if="plot_data.modularity !== false && plot_data.modularity !== null" size="small" type="success">
+                                    Modularity: <strong>{{ plot_data.modularity }}</strong>
+                                </el-tag>
+                                <div v-if="plot_data.saveDatasetHash !== false" class="cluster-header-actions">
+                                    <el-button
+                                        size="mini"
+                                        type="primary"
+                                        icon="el-icon-cpu"
+                                        :loading="mlActionLoading"
+                                        @click="analyzeClustersInSimon"
+                                    >
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.analyze_simon") }}
+                                    </el-button>
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        icon="el-icon-download"
+                                        @click="downloadClusteredCsv"
+                                    >
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.export_cluster_csv") }}
+                                    </el-button>
+                                </div>
+                            </div>
+
+                            <el-tabs
+                                v-model="cUmapActiveTab"
+                                :tab-position="responsiveTabPosition('right')"
+                                type="card"
+                                class="tab-container-third-vertical"
+                            >
+                                <el-tab-pane v-if="plot_data.umap_cluster_plot_url" label="Clusters" name="c_umap_clusters">
+                                    <div v-if="getClusteredInteractiveData()" class="scatter-mode-bar">
+                                        <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
+                                            <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
+                                            <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
+                                        </el-radio-group>
+                                        <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
+                                        <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                    </div>
+                                    <template v-if="scatterViewMode === 'interactive' && getClusteredInteractiveData()">
+                                        <interactive-scatter
+                                            v-if="activeTab === 'umap_cluster_plot' && cUmapActiveTab === 'c_umap_clusters'"
+                                            :interactive-data="getClusteredInteractiveData()"
+                                            :file-id="selectedFileId"
+                                            :file-name="getBaseFilename()"
+                                            :height="isMobile ? '380px' : '540px'"
+                                            default-color-by="__cluster__"
+                                            :loading="loadingPlot"
+                                        />
+                                    </template>
+                                    <plot-viewer
+                                        v-else
+                                        :src="plot_data.umap_cluster_plot_url"
+                                        :title="'Clustered UMAP (' + (plot_data.clusteringMethod || settingsForm.clusterType) + ')'"
+                                        :filename="getBaseFilename() + '_umap_clusters'"
+                                        :loading="loadingPlot"
+                                        loading-text="Computing UMAP clustering..."
+                                        :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
+                                        :cached="isPlotCached"
+                                        :cached-at="plotCachedAt"
+                                        @rerender="handleForceRerender"
+                                        @cancel="cancelActiveRequest(false)"
+                                        @download-svg="downloadSvgKey('umap_cluster_plot', getBaseFilename() + '_umap_clusters')"
+                                    />
+                                </el-tab-pane>
+                                <el-tab-pane v-if="plot_data.cluster_features_means_url" label="Features" name="c_umap_features" :lazy="true">
+                                    <plot-viewer
+                                        :src="plot_data.cluster_features_means_url"
+                                        title="Cluster Feature Means"
+                                        :filename="getBaseFilename() + '_umap_cluster_feature_means'"
+                                        :loading="loadingPlot"
+                                        loading-text="Computing UMAP clustering..."
+                                        :show-svg-download="Boolean(plot_data.cluster_features_means_has_svg)"
+                                        :cached="isPlotCached"
+                                        :cached-at="plotCachedAt"
+                                        @rerender="handleForceRerender"
+                                        @cancel="cancelActiveRequest(false)"
+                                        @download-svg="downloadSvgKey('cluster_features_means', getBaseFilename() + '_umap_cluster_feature_means')"
+                                    />
+                                </el-tab-pane>
+                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url" label="FoldChange" name="c_umap_fold_change" :lazy="true">
+                                    <plot-viewer
+                                        :src="plot_data.cluster_features_means_separated_url"
+                                        title="Cluster Feature Fold Change (Separated)"
+                                        :filename="getBaseFilename() + '_umap_cluster_fold_change'"
+                                        :loading="loadingPlot"
+                                        loading-text="Computing UMAP clustering..."
+                                        :show-svg-download="Boolean(plot_data.cluster_features_means_separated_has_svg)"
+                                        :cached="isPlotCached"
+                                        :cached-at="plotCachedAt"
+                                        @rerender="handleForceRerender"
+                                        @cancel="cancelActiveRequest(false)"
+                                        @download-svg="downloadSvgKey('cluster_features_means_separated', getBaseFilename() + '_umap_cluster_fold_change')"
+                                    />
+                                </el-tab-pane>
+                            </el-tabs>
+                        </div>
+                        <plot-viewer
+                            v-else
+                            :src="''"
+                            title="Clustered UMAP Analysis"
+                            :loading="loadingPlot"
+                            loading-text="Running UMAP & clustering..."
+                            :error-message="plotError"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
+                            empty-icon="el-icon-share"
+                            empty-title="No clustered UMAP plot yet"
+                            :show-empty-action="true"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            @generate="redrawImage"
+                            @rerender="handleForceRerender"
+                            @cancel="cancelActiveRequest(false)"
+                        />
+                    </el-tab-pane>
+
+                    <!-- Cluster Markers Tab -->
+                    <el-tab-pane
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.markers')"
+                        name="umap_markers"
+                        :lazy="true"
+                        :disabled="activeTab !== 'umap_markers' && !hasMarkerResults"
+                    >
+                        <cluster-markers-panel
+                            v-if="hasMarkerResults"
+                            :marker-table="plot_data.markerTable"
+                            :marker-summary="plot_data.markerSummary"
+                            :save-marker-table-hash="plot_data.saveMarkerTableHash"
+                            :heatmap-url="plot_data.cluster_marker_heatmap_url"
+                            :heatmap-has-svg="Boolean(plot_data.cluster_marker_heatmap_has_svg)"
+                            :loading="loadingPlot"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
+                            :filename-base="getBaseFilename()"
+                            mode-label="umap"
+                            :heatmap-title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.marker_heatmap')"
+                            @rerender="handleForceRerender"
+                            @cancel="cancelActiveRequest(false)"
+                            @download-svg="downloadSvgKey('cluster_marker_heatmap', getBaseFilename() + '_umap_marker_heatmap')"
+                        />
+                        <plot-viewer
+                            v-else
+                            :src="''"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.markers')"
+                            :loading="loadingPlot"
+                            loading-text="Computing cluster marker differential statistics..."
+                            :error-message="plotError"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
+                            empty-icon="el-icon-s-data"
+                            empty-title="No cluster markers computed yet"
+                            empty-description="Run UMAP clustering to discover one-vs-rest BH-FDR marker features and top marker heatmaps."
+                            :show-empty-action="true"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            @generate="redrawImage"
+                            @rerender="handleForceRerender"
+                            @cancel="cancelActiveRequest(false)"
+                        />
+                    </el-tab-pane>
+
+                    <!-- Dataset Analysis Heatmap Tab -->
+                    <el-tab-pane
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.dataset_analysis')"
+                        name="umap_cluster_heatmap_plot"
+                        :lazy="true"
+                        :disabled="activeTab !== 'umap_cluster_heatmap_plot' && !plot_data.umap_cluster_heatmap_plot_url"
+                    >
+                        <plot-viewer
+                            :src="plot_data.umap_cluster_heatmap_plot_url"
+                            title="Heatmap of Clustered UMAP on Main Data"
+                            :filename="getBaseFilename() + '_umap_cluster_heatmap'"
+                            :loading="loadingPlot"
+                            loading-text="Generating cluster heatmap..."
+                            :error-message="plotError"
+                            :show-svg-download="Boolean(plot_data.umap_cluster_heatmap_plot_has_svg)"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
+                            empty-icon="el-icon-s-grid"
+                            empty-title="No cluster heatmap yet"
+                            empty-description="Shows feature expression across discovered UMAP clusters with options to export or launch supervised SIMON ML."
+                            :show-empty-action="true"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            @generate="redrawImage"
+                            @rerender="handleForceRerender"
+                            @cancel="cancelActiveRequest(false)"
+                            @download-svg="downloadSvgKey('umap_cluster_heatmap_plot', getBaseFilename() + '_umap_cluster_heatmap')"
+                        >
+                            <el-dropdown
+                                v-if="plot_data.saveDatasetHash !== false"
+                                slot="actions"
+                                @command="handleDatasetAction"
+                            >
+                                <el-button type="primary" size="mini" :loading="mlActionLoading">
+                                    Dataset Actions <i class="el-icon-arrow-down el-icon--right"></i>
+                                </el-button>
+                                <el-dropdown-menu slot="dropdown">
+                                    <el-dropdown-item command="analyzeSimon">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.analyze_simon") }}
+                                    </el-dropdown-item>
+                                    <el-dropdown-item command="downloadCsv">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.export_cluster_csv") }}
+                                    </el-dropdown-item>
+                                    <el-dropdown-item command="saveWorkspace">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.save_workspace") }}
+                                    </el-dropdown-item>
+                                </el-dropdown-menu>
+                            </el-dropdown>
+                        </plot-viewer>
                     </el-tab-pane>
                 </el-tabs>
             </el-col>
@@ -375,12 +923,16 @@
 </template>
 <script>
 import axios from "axios";
-import { fetchUmapPlot } from "@/api/plots";
+import { fetchUmapPlot, getDatasetTempPath, downloadSavedObject } from "@/api/plots";
+import { uploadTempToWorkspace } from "@/api/backend";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
+import PreprocessControls from "../../PreprocessControls";
+import ClusterMarkersPanel from "../../ClusterMarkersPanel";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
+import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preprocessing";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -392,6 +944,7 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/umap/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
+const PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
 
 function isValidScatterPayload(obj) {
     return Boolean(
@@ -407,11 +960,15 @@ function isValidScatterPayload(obj) {
 const PARENT_TAB_KEY = "umapTab";
 const TAB_STATE_KEY = "umap";
 const DEFAULT_SUB_TAB = "umap_plot";
-const ALLOWED_SUB_TABS = ["umap_plot"];
-const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
+const ALLOWED_SUB_TABS = ["umap_plot", "umap_cluster_plot", "umap_markers", "umap_cluster_heatmap_plot"];
+const ALLOWED_CUMAP_TABS = ["c_umap_clusters", "c_umap_features", "c_umap_fold_change"];
 
 function isValidSubTab(name) {
     return typeof name === "string" && ALLOWED_SUB_TABS.indexOf(name) !== -1;
+}
+
+function isValidCUmapTab(name) {
+    return typeof name === "string" && ALLOWED_CUMAP_TABS.indexOf(name) !== -1;
 }
 
 function extractColumnKeys(list, maxLen) {
@@ -452,24 +1009,60 @@ function resolveColumnsByKeys(keys, availableColumns) {
     }
     return out;
 }
-const PREPROCESS_RULES = [
-    { value: "center", incompatible: [] },
-    { value: "scale", incompatible: [] },
-    { value: "knnImpute", incompatible: ["bagImpute", "medianImpute"] },
-    { value: "bagImpute", incompatible: ["medianImpute", "knnImpute"] },
-    { value: "medianImpute", incompatible: ["bagImpute", "knnImpute"] },
-    { value: "corr", incompatible: [] },
-    { value: "zv", incompatible: [] },
-    { value: "nzv", incompatible: [] },
-];
 
-function hasImputationMethod(list) {
-    if (!Array.isArray(list)) {
-        return false;
+function buildWorkspaceFileRecord(raw) {
+    if (!raw || typeof raw !== "object") {
+        return null;
     }
-    return list.some(function (m) {
-        return IMPUTATION_METHODS.indexOf(m) !== -1;
-    });
+    var id = parseInt(raw.id, 10);
+    if (!isFinite(id) || id <= 0) {
+        return null;
+    }
+    var rawExt = String(raw.extension || "csv").replace(/^\./, "");
+    var disp = String(raw.display_filename || ("cohort_" + id));
+    var fullName = /\.csv$/i.test(disp) ? disp : disp + (rawExt ? "." + rawExt : ".csv");
+    return {
+        id: id,
+        basename: fullName,
+        extension: rawExt || "csv",
+        item_type: parseInt(raw.item_type, 10) || 1
+    };
+}
+
+function scaleWeightsToExactOne(weights) {
+    var raw = [
+        Math.max(0, Number(weights.AUROC) || 0),
+        Math.max(0, Number(weights.modularity) || 0),
+        Math.max(0, Number(weights.silhouette) || 0)
+    ];
+    var sum = raw[0] + raw[1] + raw[2];
+    if (sum <= 0) {
+        return { AUROC: 0.5, modularity: 0.3, silhouette: 0.2 };
+    }
+    var scaled = [
+        Math.round((raw[0] / sum) * 100),
+        Math.round((raw[1] / sum) * 100),
+        Math.round((raw[2] / sum) * 100)
+    ];
+    var diff = 100 - (scaled[0] + scaled[1] + scaled[2]);
+    if (diff !== 0) {
+        var maxIdx = 0;
+        for (var i = 1; i < 3; i++) {
+            if (raw[i] > raw[maxIdx]) {
+                maxIdx = i;
+            }
+        }
+        scaled[maxIdx] = Math.max(0, scaled[maxIdx] + diff);
+    }
+    return {
+        AUROC: scaled[0] / 100,
+        modularity: scaled[1] / 100,
+        silhouette: scaled[2] / 100
+    };
+}
+
+function defaultClusterSpaceForType(clusterType) {
+    return clusterType === "Louvain" ? "high_dim" : "embedding_2d";
 }
 
 function createDefaultSettings() {
@@ -477,12 +1070,36 @@ function createDefaultSettings() {
         selectedColumns: [],
         excludedColumns: [],
         groupingVariables: [],
+        colorVariables: [],
         preProcessDataset: [],
         fontSize: 12,
         pointSize: 2.5,
         theme: "theme_bw",
         colorPalette: "Set1",
         aspect_ratio: 1,
+        plot_size: 12,
+        legendPosition: "right",
+
+        clusterType: "Louvain",
+        clusterSpace: "high_dim",
+        knn_clusters: 30,
+        resolution_increments: [0.05, 0.1, 0.2, 0.4],
+        min_modularities: [0.4, 0.6, 0.8],
+        target_clusters_range: [3, 6],
+        pickBestClusterMethod: "Modularity",
+        selectedColumnsSIMON: [],
+        weights: { AUROC: 0.5, modularity: 0.3, silhouette: 0.2 },
+        clustLinkage: "ward.D2",
+        clustGroups: 3,
+        epsQuantile: 0.9,
+        excludeOutliers: true,
+
+        datasetAnalysisClustLinkage: "ward.D2",
+        datasetAnalysisType: "heatmap",
+        datasetAnalysisGrouped: true,
+        datasetAnalysisRemoveOutliersDownstream: true,
+        datasetAnalysisSortColumn: "pandora_cluster",
+        datasetAnalysisClustOrdering: 1,
 
         cutOffColumnSize: 50000,
         removeNA: true,
@@ -490,14 +1107,41 @@ function createDefaultSettings() {
         selectedPartitionSplit: 100,
         includeOtherGroups: false,
         anyNAValues: false,
-        categoricalVariables: false,
+        categoricalVariables: false
     };
 }
 
 function createEmptyPlotData() {
     return Object.freeze({
         umap_plot: Object.freeze([]),
+
+        umap_cluster_plot_url: "",
+        umap_cluster_plot_has_svg: false,
+
+        cluster_features_means_url: "",
+        cluster_features_means_has_svg: false,
+
+        cluster_features_means_separated_url: "",
+        cluster_features_means_separated_has_svg: false,
+
+        umap_cluster_heatmap_plot_url: "",
+        umap_cluster_heatmap_plot_has_svg: false,
+
+        cluster_marker_heatmap_url: "",
+        cluster_marker_heatmap_has_svg: false,
+
+        markerTable: Object.freeze([]),
+        markerSummary: null,
+
+        avg_silhouette_score: false,
+        modularity: false,
+        num_clusters: false,
+        clusterSpace: false,
+        clusteringMethod: false,
+
         saveObjectHash: false,
+        saveDatasetHash: false,
+        saveMarkerTableHash: false
     });
 }
 
@@ -507,16 +1151,19 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
-        InteractiveScatter: () => import("@/components/InteractiveScatter"),
+        PreprocessControls,
+        ClusterMarkersPanel,
+        InteractiveScatter: () => import("@/components/InteractiveScatter")
     },
     directives: {
-        waves,
+        waves
     },
     data() {
         return {
             activeSections: ["columnSelection"],
             tabEnabled: false,
             loadingPlot: false,
+            mlActionLoading: false,
             isPlotCached: false,
             plotCachedAt: 0,
             scatterViewMode: "svg",
@@ -524,14 +1171,63 @@ export default {
             plotError: "",
             activeTab: "umap_plot",
             activeUmapGroupTab: "tab_umap_grouped_0",
+            cUmapActiveTab: "c_umap_clusters",
 
             settingsOptions: {
                 theme: plotThemes,
                 colorPalette: plotColorPalettes,
+                clusterType: [
+                    { value: "Louvain", name: "KNN graph and Louvain", description: "KNN graph and Louvain community detection" },
+                    { value: "Hierarchical", name: "Hierarchical clustering", description: "Ward/linkage agglomerative clustering on 2D or high-dim space." },
+                    { value: "Mclust", name: "Mclust", description: "Gaussian finite mixture model-based clustering." },
+                    { value: "Density", name: "Density-based clustering", description: "DBSCAN density reachability and connectivity clustering." }
+                ],
+                clustLinkage: [
+                    { id: "single" },
+                    { id: "complete" },
+                    { id: "average" },
+                    { id: "mcquitty" },
+                    { id: "median" },
+                    { id: "centroid" },
+                    { id: "ward.D2" },
+                    { id: "ward.D" }
+                ],
+                pickBestClusterMethod: [
+                    {
+                        value: "SIMON",
+                        name: "SIMON",
+                        description: "Runs SIMON analysis and selects the best clustering by weighted AUROC, modularity, and silhouette scores."
+                    },
+                    {
+                        value: "Modularity",
+                        name: "Modularity",
+                        description: "Optimizes clustering based on the modularity score measuring strength of cluster separation."
+                    },
+                    {
+                        value: "Silhouette",
+                        name: "Silhouette",
+                        description: "Evaluates clustering by average silhouette score indicating intra-cluster cohesion."
+                    },
+                    {
+                        value: "Overall",
+                        name: "Overall",
+                        description: "Combines modularity, silhouette, Davies-Bouldin, and Calinski-Harabasz metrics."
+                    }
+                ],
+                clustOrdering: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }],
+                datasetAnalysisType: [
+                    { id: "heatmap", label: "Heatmap" },
+                    { id: "cluster", label: "Clustered Hierarchical Analysis" }
+                ],
+                legendPosition: [
+                    { id: "left", label: "Left" },
+                    { id: "right", label: "Right" },
+                    { id: "none", label: "None" }
+                ]
             },
 
             settingsForm: createDefaultSettings(),
-            plot_data: createEmptyPlotData(),
+            plot_data: createEmptyPlotData()
         };
     },
     computed: {
@@ -541,7 +1237,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationnActiveTabName", value);
-            },
+            }
         },
         selectedFiles: {
             get() {
@@ -549,7 +1245,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSelectedFiles", value);
-            },
+            }
         },
         primaryFileId() {
             return Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]
@@ -562,7 +1258,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSelectedFileDetails", value);
-            },
+            }
         },
         selectedFileId() {
             return this.selectedFileDetails && typeof this.selectedFileDetails.id !== "undefined"
@@ -574,11 +1270,26 @@ export default {
                 ? this.selectedFileDetails.columns
                 : [];
         },
+        datasetHasNa() {
+            if (this.selectedFileDetails && this.selectedFileDetails.summary && Number(this.selectedFileDetails.summary.overall_na_pct) > 0) {
+                return true;
+            }
+            return (this.availableColumns || []).some(function(c) {
+                return c && Number(c.na_percentage) > 0;
+            });
+        },
         hasGroupingSelected() {
             return Array.isArray(this.settingsForm.groupingVariables) && this.settingsForm.groupingVariables.length > 0;
         },
         hasUmapPlots() {
             return Boolean(this.plot_data && Array.isArray(this.plot_data.umap_plot) && this.plot_data.umap_plot.length > 0);
+        },
+        hasMarkerResults() {
+            return Boolean(
+                this.plot_data &&
+                ((Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0) ||
+                    this.plot_data.cluster_marker_heatmap_url)
+            );
         },
         hasInteractiveScatter() {
             return Boolean(this.interactiveData && Object.keys(this.interactiveData).length > 0);
@@ -589,28 +1300,37 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonEditingSelectedPreProcess", value);
-            },
+            }
         },
-        computedPreProcessOptions() {
-            var selected = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
-            return PREPROCESS_RULES.map(function (rule) {
-                var isSelected = selected.indexOf(rule.value) !== -1;
-                var disabled = false;
-                if (!isSelected && rule.incompatible.length > 0) {
-                    for (var i = 0; i < rule.incompatible.length; i++) {
-                        if (selected.indexOf(rule.incompatible[i]) !== -1) {
-                            disabled = true;
-                            break;
-                        }
+        weightsTotal() {
+            var w = this.settingsForm && this.settingsForm.weights ? this.settingsForm.weights : {};
+            return (Number(w.AUROC) || 0) + (Number(w.modularity) || 0) + (Number(w.silhouette) || 0);
+        },
+        weightsValid() {
+            return Math.abs(this.weightsTotal - 1) <= 0.005;
+        },
+        datasetAnalysisSortColumnOptions() {
+            var seen = Object.create(null);
+            var out = [{ id: "pandora_cluster", label: "pandora_cluster (Cluster)" }];
+            seen.pandora_cluster = true;
+            var sources = [
+                this.settingsForm.groupingVariables,
+                this.settingsForm.colorVariables,
+                this.settingsForm.selectedColumns
+            ];
+            for (var s = 0; s < sources.length; s++) {
+                var arr = Array.isArray(sources[s]) ? sources[s] : [];
+                for (var i = 0; i < arr.length; i++) {
+                    var col = arr[i];
+                    var name = col && col.original ? String(col.original) : "";
+                    if (name && !seen[name]) {
+                        seen[name] = true;
+                        out.push({ id: name, label: name });
                     }
                 }
-                return {
-                    value: rule.value,
-                    incompatible: rule.incompatible,
-                    disabled: disabled,
-                };
-            });
-        },
+            }
+            return out;
+        }
     },
     created() {
         this._blobRegistry = createBlobRegistry();
@@ -626,6 +1346,8 @@ export default {
         this._saveTimer = null;
         this._pendingSaveFileId = null;
         this._suppressSave = false;
+        this._clusterSpaceTouched = false;
+        this._normalizingWeights = false;
         this._lastFileId = this.selectedFileId;
         if (this.selectedFileId !== null) {
             this.restoreTabState(this.selectedFileId);
@@ -699,16 +1421,30 @@ export default {
             this._pendingSaveFileId = null;
         },
         buildSessionSnapshot() {
+            var form = this.settingsForm || createDefaultSettings();
+            var w = form.weights && typeof form.weights === "object" ? form.weights : {};
             return {
                 activeTab: isValidSubTab(this.activeTab) ? this.activeTab : DEFAULT_SUB_TAB,
                 activeUmapGroupTab:
                     typeof this.activeUmapGroupTab === "string" && /^tab_umap_grouped_\d+$/.test(this.activeUmapGroupTab)
                         ? this.activeUmapGroupTab
                         : "tab_umap_grouped_0",
-                settings: sanitizeScalarObject(this.settingsForm, 80),
-                selectedColumnKeys: extractColumnKeys(this.settingsForm.selectedColumns, 80),
-                excludedColumnKeys: extractColumnKeys(this.settingsForm.excludedColumns, 80),
-                groupingVariableKeys: extractColumnKeys(this.settingsForm.groupingVariables, 80),
+                cUmapActiveTab: isValidCUmapTab(this.cUmapActiveTab) ? this.cUmapActiveTab : "c_umap_clusters",
+                clusterSpaceTouched: Boolean(this._clusterSpaceTouched),
+                settings: sanitizeScalarObject(form, 80),
+                resolution_increments: Array.isArray(form.resolution_increments) ? form.resolution_increments.slice() : [0.05, 0.1, 0.2, 0.4],
+                min_modularities: Array.isArray(form.min_modularities) ? form.min_modularities.slice() : [0.4, 0.6, 0.8],
+                target_clusters_range: Array.isArray(form.target_clusters_range) ? form.target_clusters_range.slice(0, 2) : [3, 6],
+                weights: {
+                    AUROC: isFinite(Number(w.AUROC)) ? Number(w.AUROC) : 0.5,
+                    modularity: isFinite(Number(w.modularity)) ? Number(w.modularity) : 0.3,
+                    silhouette: isFinite(Number(w.silhouette)) ? Number(w.silhouette) : 0.2
+                },
+                selectedColumnKeys: extractColumnKeys(form.selectedColumns, 80),
+                excludedColumnKeys: extractColumnKeys(form.excludedColumns, 80),
+                groupingVariableKeys: extractColumnKeys(form.groupingVariables, 80),
+                colorVariableKeys: extractColumnKeys(form.colorVariables, 80),
+                selectedColumnsSIMONKeys: extractColumnKeys(form.selectedColumnsSIMON, 80)
             };
         },
         persistTabStateNow(fileId) {
@@ -730,7 +1466,7 @@ export default {
             this.clearSaveTimer();
             this._pendingSaveFileId = targetId;
             var self = this;
-            this._saveTimer = setTimeout(function () {
+            this._saveTimer = setTimeout(function() {
                 self._saveTimer = null;
                 var fid = self._pendingSaveFileId;
                 self._pendingSaveFileId = null;
@@ -783,19 +1519,47 @@ export default {
                 var keys = Object.keys(defaults);
                 for (var i = 0; i < keys.length; i++) {
                     var k = keys[i];
-                    if (k === "selectedColumns" || k === "excludedColumns" || k === "groupingVariables" || k === "preProcessDataset") {
+                    if (
+                        k === "selectedColumns" ||
+                        k === "excludedColumns" ||
+                        k === "groupingVariables" ||
+                        k === "colorVariables" ||
+                        k === "selectedColumnsSIMON" ||
+                        k === "preProcessDataset" ||
+                        k === "weights"
+                    ) {
                         continue;
                     }
                     var sv = saved.settings[k];
-                    if (typeof sv !== "undefined" && sv !== null && typeof sv === typeof defaults[k]) {
-                        if (typeof sv === "number" && !isFinite(sv)) {
-                            continue;
+                    if (typeof sv !== "undefined" && sv !== null) {
+                        if (Array.isArray(defaults[k]) && Array.isArray(sv)) {
+                            nextSettings[k] = sv.slice();
+                        } else if (typeof sv === typeof defaults[k]) {
+                            if (typeof sv === "number" && !isFinite(sv)) {
+                                continue;
+                            }
+                            nextSettings[k] = sv;
                         }
-                        nextSettings[k] = sv;
                     }
                 }
             }
             if (saved && typeof saved === "object") {
+                if (Array.isArray(saved.resolution_increments) && saved.resolution_increments.length > 0) {
+                    nextSettings.resolution_increments = saved.resolution_increments.slice();
+                }
+                if (Array.isArray(saved.min_modularities) && saved.min_modularities.length > 0) {
+                    nextSettings.min_modularities = saved.min_modularities.slice();
+                }
+                if (Array.isArray(saved.target_clusters_range) && saved.target_clusters_range.length === 2) {
+                    nextSettings.target_clusters_range = saved.target_clusters_range.slice(0, 2);
+                }
+                if (saved.weights && typeof saved.weights === "object") {
+                    nextSettings.weights = {
+                        AUROC: isFinite(Number(saved.weights.AUROC)) ? Number(saved.weights.AUROC) : defaults.weights.AUROC,
+                        modularity: isFinite(Number(saved.weights.modularity)) ? Number(saved.weights.modularity) : defaults.weights.modularity,
+                        silhouette: isFinite(Number(saved.weights.silhouette)) ? Number(saved.weights.silhouette) : defaults.weights.silhouette
+                    };
+                }
                 if (Array.isArray(saved.selectedColumnKeys)) {
                     nextSettings.selectedColumns = resolveColumnsByKeys(saved.selectedColumnKeys, this.availableColumns);
                 }
@@ -805,8 +1569,17 @@ export default {
                 if (Array.isArray(saved.groupingVariableKeys)) {
                     nextSettings.groupingVariables = resolveColumnsByKeys(saved.groupingVariableKeys, this.availableColumns);
                 }
+                if (Array.isArray(saved.colorVariableKeys)) {
+                    nextSettings.colorVariables = resolveColumnsByKeys(saved.colorVariableKeys, this.availableColumns);
+                }
+                if (Array.isArray(saved.selectedColumnsSIMONKeys)) {
+                    nextSettings.selectedColumnsSIMON = resolveColumnsByKeys(saved.selectedColumnsSIMONKeys, this.availableColumns);
+                }
             }
 
+            if (nextSettings.clusterSpace !== "high_dim" && nextSettings.clusterSpace !== "embedding_2d") {
+                nextSettings.clusterSpace = defaultClusterSpaceForType(nextSettings.clusterType);
+            }
             if (nextSettings.groupingVariables.length === 0 && nextSettings.selectedPartitionSplit !== 100) {
                 nextSettings.selectedPartitionSplit = 100;
             }
@@ -823,11 +1596,19 @@ export default {
                 saved && typeof saved === "object" && typeof saved.activeUmapGroupTab === "string" && /^tab_umap_grouped_\d+$/.test(saved.activeUmapGroupTab)
                     ? saved.activeUmapGroupTab
                     : "tab_umap_grouped_0";
+            var nextCUmapTab =
+                saved && typeof saved === "object" && isValidCUmapTab(saved.cUmapActiveTab)
+                    ? saved.cUmapActiveTab
+                    : "c_umap_clusters";
 
             this._suppressSave = true;
+            this._clusterSpaceTouched = Boolean(
+                saved && (saved.clusterSpaceTouched === true || nextSettings.clusterSpace !== defaultClusterSpaceForType(nextSettings.clusterType))
+            );
             this.settingsForm = nextSettings;
             this.activeTab = nextSub;
             this.activeUmapGroupTab = nextGroupTab;
+            this.cUmapActiveTab = nextCUmapTab;
             this.$nextTick(() => {
                 this._suppressSave = false;
             });
@@ -884,20 +1665,42 @@ export default {
         isGroupingOptionDisabled(item) {
             return !item || item.valid_10p !== 1 || Number(item.unique_count) < 2;
         },
-        handlePreProcessChange(nextVals) {
-            var list = Array.isArray(nextVals) ? nextVals.slice() : [];
-            if (list.length > 1) {
-                var latest = list[list.length - 1];
-                var latestRule = PREPROCESS_RULES.find(function (r) {
-                    return r.value === latest;
-                });
-                if (latestRule && latestRule.incompatible.length > 0) {
-                    list = list.filter(function (v) {
-                        return v === latest || latestRule.incompatible.indexOf(v) === -1;
-                    });
-                }
+        isColorOptionDisabled(item) {
+            return !item || item.valid_numeric === 0 || Number(item.unique_count) < 2;
+        },
+        onClusterSpaceManualChange() {
+            this._clusterSpaceTouched = true;
+        },
+        formatWeight(val) {
+            var n = Number(val);
+            return isFinite(n) ? n.toFixed(2) : "0.00";
+        },
+        onWeightInput() {
+            if (this._normalizingWeights || !this.settingsForm.weights) {
+                return;
             }
-            this.selectedPreProcess = list;
+            var total = this.weightsTotal;
+            if (total > 1.0001) {
+                this.normalizeWeightsToOne();
+            } else {
+                this._normalizingWeights = true;
+                this.settingsForm.weights.AUROC = Math.round((Math.max(0, Number(this.settingsForm.weights.AUROC) || 0)) * 100) / 100;
+                this.settingsForm.weights.modularity = Math.round((Math.max(0, Number(this.settingsForm.weights.modularity) || 0)) * 100) / 100;
+                this.settingsForm.weights.silhouette = Math.round((Math.max(0, Number(this.settingsForm.weights.silhouette) || 0)) * 100) / 100;
+                this.$nextTick(() => {
+                    this._normalizingWeights = false;
+                });
+            }
+        },
+        normalizeWeightsToOne() {
+            this._normalizingWeights = true;
+            var balanced = scaleWeightsToExactOne(this.settingsForm.weights);
+            this.settingsForm.weights.AUROC = balanced.AUROC;
+            this.settingsForm.weights.modularity = balanced.modularity;
+            this.settingsForm.weights.silhouette = balanced.silhouette;
+            this.$nextTick(() => {
+                this._normalizingWeights = false;
+            });
         },
         formatPartitionSplitTooltip(val) {
             const training = Math.round(val);
@@ -949,7 +1752,7 @@ export default {
                         message: CANCEL_NOTICE,
                         type: "info",
                         duration: 5000,
-                        showClose: true,
+                        showClose: true
                     });
                 }
             }
@@ -960,7 +1763,14 @@ export default {
                 : "";
         },
         hasRenderedPlots() {
-            return this.hasUmapPlots;
+            return Boolean(
+                this.plot_data &&
+                (this.hasUmapPlots ||
+                    this.plot_data.umap_cluster_plot_url ||
+                    this.plot_data.umap_cluster_heatmap_plot_url ||
+                    this.plot_data.cluster_marker_heatmap_url ||
+                    (Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0))
+            );
         },
         getUmapInteractiveData(plotData) {
             if (!this.interactiveData || !plotData) {
@@ -974,6 +1784,12 @@ export default {
             }
             if (plotData.name && this.interactiveData[plotData.name]) {
                 return this.interactiveData[plotData.name];
+            }
+            return null;
+        },
+        getClusteredInteractiveData() {
+            if (this.interactiveData && this.interactiveData.main_plot) {
+                return this.interactiveData.main_plot;
             }
             return null;
         },
@@ -1046,6 +1862,189 @@ export default {
                 encodeURIComponent(downloadFilename);
             window.open(downloadLink, "_blank", "noopener,noreferrer");
         },
+        downloadClusteredCsv() {
+            if (!this.plot_data || !this.plot_data.saveDatasetHash) {
+                return;
+            }
+            downloadSavedObject(this.plot_data.saveDatasetHash, this.getBaseFilename() + "_umap_clustered");
+        },
+        saveClusteredToWorkspace() {
+            if (!this.plot_data || !this.plot_data.saveDatasetHash) {
+                return;
+            }
+            if (this.$config && this.$config.isDemoServer) {
+                this.$message.warning("Workspace export is disabled in demo mode.");
+                return;
+            }
+            var defaultName = this.getBaseFilename().toLowerCase() + "_umap_clustered.csv";
+            var self = this;
+            var saveHash = this.plot_data.saveDatasetHash;
+            this.$prompt("Please enter new file name", "Dataset name", {
+                confirmButtonText: "OK",
+                cancelButtonText: "Cancel",
+                inputValue: defaultName
+            })
+                .then(function(promptResult) {
+                    var value = promptResult && promptResult.value ? promptResult.value : defaultName;
+                    self.mlActionLoading = true;
+                    return getDatasetTempPath({ objectHash: saveHash })
+                        .then(function(response) {
+                            if (!response || !response.data || response.data.success !== true || !response.data.message) {
+                                throw new Error("Invalid temporary file path response");
+                            }
+                            return uploadTempToWorkspace(response.data.message, value);
+                        })
+                        .then(function(resp) {
+                            self.mlActionLoading = false;
+                            if (resp && resp.data && resp.data.success === true) {
+                                self.$message.success("Dataset saved to Workspace");
+                            } else {
+                                self.$message.error(self.$t("globals.errors.request_general"));
+                            }
+                        })
+                        .catch(function() {
+                            self.mlActionLoading = false;
+                            self.$message.error(self.$t("globals.errors.request_general"));
+                        });
+                })
+                .catch(function() {
+                    self.$message.info("Dataset export canceled");
+                });
+        },
+        handleDatasetAction(command) {
+            if (command === "analyzeSimon") {
+                this.analyzeClustersInSimon();
+            } else if (command === "downloadCsv") {
+                this.downloadClusteredCsv();
+            } else if (command === "saveWorkspace") {
+                this.saveClusteredToWorkspace();
+            }
+        },
+        analyzeClustersInSimon() {
+            if (!this.plot_data || !this.plot_data.saveDatasetHash) {
+                return;
+            }
+            if (this.$config && this.$config.isDemoServer) {
+                this.$message.warning("Workspace export is disabled in demo mode.");
+                return;
+            }
+            var excludedSet = Object.create(null);
+            var exclList = Array.isArray(this.settingsForm.excludedColumns) ? this.settingsForm.excludedColumns : [];
+            for (var ei = 0; ei < exclList.length; ei++) {
+                var ek = exclList[ei] && typeof exclList[ei] === "object" ? exclList[ei].remapped : exclList[ei];
+                if (ek) {
+                    excludedSet[ek] = true;
+                }
+            }
+            var groupSet = Object.create(null);
+            var grpList = Array.isArray(this.settingsForm.groupingVariables) ? this.settingsForm.groupingVariables : [];
+            for (var gi = 0; gi < grpList.length; gi++) {
+                var gk = grpList[gi] && typeof grpList[gi] === "object" ? grpList[gi].remapped : grpList[gi];
+                if (gk) {
+                    groupSet[gk] = true;
+                }
+            }
+            var numericOrigSet = Object.create(null);
+            for (var ci = 0; ci < this.availableColumns.length; ci++) {
+                var col = this.availableColumns[ci];
+                if (
+                    col &&
+                    col.original &&
+                    col.valid_numeric === 1 &&
+                    col.valid_zv === 1 &&
+                    !excludedSet[col.remapped] &&
+                    !groupSet[col.remapped]
+                ) {
+                    numericOrigSet[String(col.original)] = true;
+                }
+            }
+
+            var self = this;
+            var saveHash = this.plot_data.saveDatasetHash;
+            var base = this.getBaseFilename().toLowerCase();
+            var ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+            var newFileName = base + "_umap_clusters_" + ts + ".csv";
+            var preProcessSnap = resolvePreProcessSelection(this.selectedPreProcess, { sort: true });
+
+            this.mlActionLoading = true;
+            getDatasetTempPath({ objectHash: saveHash })
+                .then(function(response) {
+                    if (!response || !response.data || response.data.success !== true || !response.data.message) {
+                        throw new Error("Invalid temporary file path response");
+                    }
+                    return uploadTempToWorkspace(response.data.message, newFileName);
+                })
+                .then(function(uploadResp) {
+                    self.mlActionLoading = false;
+                    if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true || !uploadResp.data.message) {
+                        throw new Error("Could not upload clustered dataset to Workspace.");
+                    }
+                    var newFile = uploadResp.data.message;
+                    var fileRecord = buildWorkspaceFileRecord(newFile);
+                    if (!fileRecord) {
+                        throw new Error("Invalid file metadata returned from Workspace.");
+                    }
+                    var formatted = newFile.details && newFile.details.header && newFile.details.header.formatted;
+                    var entries = Array.isArray(formatted)
+                        ? formatted
+                        : (formatted && typeof formatted === "object"
+                            ? Object.keys(formatted).map(function(k) {
+                                return formatted[k];
+                            })
+                            : []);
+                    var outcomeEntry = null;
+                    var numericFeatureEntries = [];
+                    for (var fi = 0; fi < entries.length; fi++) {
+                        var entry = entries[fi];
+                        if (!entry || typeof entry !== "object") {
+                            continue;
+                        }
+                        var colObj = {
+                            original: String(entry.original || entry.remapped || ""),
+                            remapped: String(entry.remapped || entry.original || ""),
+                            position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                        };
+                        if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
+                            colObj.unique_count = entry.unique_count;
+                        }
+                        if (colObj.original === "pandora_cluster") {
+                            outcomeEntry = colObj;
+                        } else if (numericOrigSet[colObj.original]) {
+                            numericFeatureEntries.push(colObj);
+                        }
+                    }
+                    try {
+                        window.sessionStorage.setItem(
+                            PENDING_OUTCOME_STORAGE_KEY,
+                            JSON.stringify({
+                                fileId: fileRecord.id,
+                                outcomeMode: "classification",
+                                outcome: outcomeEntry,
+                                selectedFeatures: numericFeatureEntries,
+                                enableAllPredictors: numericFeatureEntries.length === 0,
+                                preProcess: preProcessSnap,
+                                ts: Date.now()
+                            })
+                        );
+                    } catch (e) {
+                        // Ignore storage errors
+                    }
+                    self.$message.success('Created "' + fileRecord.basename + '" with target column pandora_cluster.');
+                    self.$router.push(
+                        {
+                            path: "/apps/supervised-learning/start-analysis",
+                            query: { file: String(fileRecord.id) }
+                        },
+                        function() {
+                            self.$store.dispatch("setSelectedFiles", [fileRecord]);
+                        }
+                    );
+                })
+                .catch(function(error) {
+                    self.mlActionLoading = false;
+                    self.$message.error(error && error.message ? error.message : self.$t("globals.errors.request_general"));
+                });
+        },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];
             if (!rawSvg) {
@@ -1061,9 +2060,22 @@ export default {
                 return null;
             }
 
-            const preProcessList = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+            const preProcessList = resolvePreProcessSelection(this.selectedPreProcess, { sort: true });
             const settingsForm = JSON.parse(JSON.stringify(this.settingsForm));
             settingsForm.preProcessDataset = preProcessList;
+
+            settingsForm.pointSize = Math.max(0.5, Math.min(10, Number(settingsForm.pointSize) || 2.5));
+            settingsForm.clusterSpace = settingsForm.clusterSpace === "high_dim" || settingsForm.clusterSpace === "embedding_2d"
+                ? settingsForm.clusterSpace
+                : defaultClusterSpaceForType(settingsForm.clusterType);
+
+            if (Array.isArray(settingsForm.target_clusters_range) && settingsForm.target_clusters_range.length === 2) {
+                var r0 = Math.max(1, Math.round(Number(settingsForm.target_clusters_range[0]) || 3));
+                var r1 = Math.max(1, Math.round(Number(settingsForm.target_clusters_range[1]) || 6));
+                settingsForm.target_clusters_range = [Math.min(r0, r1), Math.max(r0, r1)];
+            } else {
+                settingsForm.target_clusters_range = [3, 6];
+            }
 
             const colByRemapped = Object.create(null);
             for (var i = 0; i < this.availableColumns.length; i++) {
@@ -1082,12 +2094,29 @@ export default {
                 : [];
             settingsForm.selectedColumns = settingsForm.selectedColumns.filter((x) => settingsForm.excludedColumns.indexOf(x) === -1);
 
+            settingsForm.colorVariables = Array.isArray(this.settingsForm.colorVariables)
+                ? this.settingsForm.colorVariables.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
+                : [];
+            if (settingsForm.colorVariables.length > 0) {
+                if (settingsForm.selectedColumns.length > 0) {
+                    settingsForm.colorVariables.forEach(function(colorVar) {
+                        if (settingsForm.selectedColumns.indexOf(colorVar) === -1 && colByRemapped[colorVar]) {
+                            settingsForm.selectedColumns.push(colorVar);
+                        }
+                    });
+                }
+                settingsForm.excludedColumns = settingsForm.excludedColumns.filter(function(col) {
+                    return settingsForm.colorVariables.indexOf(col) === -1;
+                });
+            }
+
             settingsForm.groupingVariables = Array.isArray(this.settingsForm.groupingVariables)
                 ? this.settingsForm.groupingVariables.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
                 : [];
             if (settingsForm.groupingVariables.length > 0) {
                 settingsForm.selectedColumns = settingsForm.selectedColumns.filter((x) => settingsForm.groupingVariables.indexOf(x) === -1);
                 settingsForm.excludedColumns = settingsForm.excludedColumns.filter((x) => settingsForm.groupingVariables.indexOf(x) === -1);
+                settingsForm.colorVariables = settingsForm.colorVariables.filter((x) => settingsForm.groupingVariables.indexOf(x) === -1);
             }
 
             if (settingsForm.selectedPartitionSplit !== 100 && settingsForm.groupingVariables.length === 0) {
@@ -1098,24 +2127,24 @@ export default {
             }
 
             // Check NA in grouping variables (preprocessing does not impute grouping labels)
-            const hasGroupNA = settingsForm.groupingVariables.some(function (k) {
+            const hasGroupNA = settingsForm.groupingVariables.some(function(k) {
                 return colByRemapped[k] && Number(colByRemapped[k].na_percentage) > 0;
             });
             if (hasGroupNA && settingsForm.removeNA === false) {
                 if (!silent) {
                     this.$message({
                         message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
-                        type: "error",
+                        type: "error"
                     });
                 }
                 return null;
             }
 
             // Resolve effective columns (including auto-selected columns when selectedColumns is empty)
-            var effectiveKeys = settingsForm.selectedColumns;
+            var effectiveKeys = settingsForm.selectedColumns.slice();
             if (effectiveKeys.length === 0) {
                 var cutoff = Math.max(2, Number(settingsForm.cutOffColumnSize) || 50000);
-                var sorted = this.availableColumns.slice().sort(function (a, b) {
+                var sorted = this.availableColumns.slice().sort(function(a, b) {
                     var ua = Number(a.unique_count) || 0;
                     var ub = Number(b.unique_count) || 0;
                     if (ub !== ua) {
@@ -1125,23 +2154,28 @@ export default {
                 });
                 effectiveKeys = sorted
                     .slice(0, cutoff)
-                    .sort(function (a, b) {
+                    .sort(function(a, b) {
                         return (Number(a.position) || 0) - (Number(b.position) || 0);
                     })
-                    .map(function (x) {
+                    .map(function(x) {
                         return x.remapped;
                     })
-                    .filter(function (k) {
+                    .filter(function(k) {
                         return settingsForm.excludedColumns.indexOf(k) === -1 && settingsForm.groupingVariables.indexOf(k) === -1;
                     });
             }
+            for (var cvIdx = 0; cvIdx < settingsForm.colorVariables.length; cvIdx++) {
+                if (effectiveKeys.indexOf(settingsForm.colorVariables[cvIdx]) === -1) {
+                    effectiveKeys.push(settingsForm.colorVariables[cvIdx]);
+                }
+            }
 
-            const hasFeatureNA = effectiveKeys.some(function (k) {
+            const hasFeatureNA = effectiveKeys.some(function(k) {
                 return colByRemapped[k] && Number(colByRemapped[k].na_percentage) > 0;
             });
             const allCategorical =
                 effectiveKeys.length > 0 &&
-                effectiveKeys.every(function (k) {
+                effectiveKeys.every(function(k) {
                     var item = colByRemapped[k];
                     return item && (item.valid_numeric === 0 || Number(item.unique_count) <= 2);
                 });
@@ -1157,15 +2191,34 @@ export default {
                 if (!silent) {
                     this.$message({
                         message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
-                        type: "error",
+                        type: "error"
                     });
                 }
                 return null;
             }
 
+            // Louvain + SIMON validation
+            if (settingsForm.clusterType === "Louvain" && settingsForm.pickBestClusterMethod === "SIMON") {
+                const simonObjs = Array.isArray(this.settingsForm.selectedColumnsSIMON) ? this.settingsForm.selectedColumnsSIMON.slice() : [];
+                settingsForm.selectedColumnsSIMON = simonObjs.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean);
+
+                if (!this.weightsValid) {
+                    if (!silent) {
+                        this.$message({
+                            message: "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize).",
+                            type: "error"
+                        });
+                    }
+                    return null;
+                }
+                settingsForm.weights = scaleWeightsToExactOne(this.settingsForm.weights);
+            } else {
+                settingsForm.selectedColumnsSIMON = [];
+            }
+
             return {
                 selectedFileID: this.primaryFileId,
-                settings: settingsForm,
+                settings: settingsForm
             };
         },
         applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek) {
@@ -1180,7 +2233,7 @@ export default {
                     this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
                     this.$message({
                         message: this.plotError,
-                        type: "error",
+                        type: "error"
                     });
                 }
                 return false;
@@ -1191,7 +2244,7 @@ export default {
             var frozenInteractiveMap = null;
             if (isValidScatterPayload(rawInteractive)) {
                 frozenInteractiveMap = Object.freeze({
-                    main_plot: Object.freeze(Object.assign({}, rawInteractive)),
+                    main_plot: Object.freeze(Object.assign({}, rawInteractive))
                 });
             } else if (rawInteractive && typeof rawInteractive === "object" && !Array.isArray(rawInteractive)) {
                 var iKeys = Object.keys(rawInteractive);
@@ -1215,7 +2268,7 @@ export default {
             const rawMap = respData.umap_plot;
             const normalizedPlots = [];
             if (rawMap && typeof rawMap === "object") {
-                const keys = Array.isArray(rawMap) ? rawMap.map(function (_, idx) { return idx; }) : Object.keys(rawMap);
+                const keys = Array.isArray(rawMap) ? rawMap.map(function(_, idx) { return idx; }) : Object.keys(rawMap);
                 for (var kIdx = 0; kIdx < keys.length; kIdx++) {
                     var key = keys[kIdx];
                     var sub = rawMap[key];
@@ -1254,31 +2307,108 @@ export default {
                             trainSvgKey: trainSvgKey,
                             testUrl: testUrl,
                             testHasSvg: testHasSvg,
-                            testSvgKey: testSvgKey,
+                            testSvgKey: testSvgKey
                         })
                     );
                 }
             }
 
-            if (normalizedPlots.length === 0) {
+            const clustUrl = isValidPlotPayload(respData.umap_cluster_plot_png) && typeof respData.umap_cluster_plot_png === "string"
+                ? this._blobRegistry.fromBase64(respData.umap_cluster_plot_png, "image/png")
+                : "";
+            const clustHasSvg = isValidPlotPayload(respData.umap_cluster_plot) && typeof respData.umap_cluster_plot === "string";
+            if (clustHasSvg) {
+                this._svgStore.umap_cluster_plot = respData.umap_cluster_plot;
+            }
+
+            const meansUrl = isValidPlotPayload(respData.cluster_features_means_png) && typeof respData.cluster_features_means_png === "string"
+                ? this._blobRegistry.fromBase64(respData.cluster_features_means_png, "image/png")
+                : "";
+            const meansHasSvg = isValidPlotPayload(respData.cluster_features_means) && typeof respData.cluster_features_means === "string";
+            if (meansHasSvg) {
+                this._svgStore.cluster_features_means = respData.cluster_features_means;
+            }
+
+            const sepUrl = isValidPlotPayload(respData.cluster_features_means_separated_png) && typeof respData.cluster_features_means_separated_png === "string"
+                ? this._blobRegistry.fromBase64(respData.cluster_features_means_separated_png, "image/png")
+                : "";
+            const sepHasSvg = isValidPlotPayload(respData.cluster_features_means_separated) && typeof respData.cluster_features_means_separated === "string";
+            if (sepHasSvg) {
+                this._svgStore.cluster_features_means_separated = respData.cluster_features_means_separated;
+            }
+
+            const heatUrl = isValidPlotPayload(respData.umap_cluster_heatmap_plot_png) && typeof respData.umap_cluster_heatmap_plot_png === "string"
+                ? this._blobRegistry.fromBase64(respData.umap_cluster_heatmap_plot_png, "image/png")
+                : "";
+            const heatHasSvg = isValidPlotPayload(respData.umap_cluster_heatmap_plot) && typeof respData.umap_cluster_heatmap_plot === "string";
+            if (heatHasSvg) {
+                this._svgStore.umap_cluster_heatmap_plot = respData.umap_cluster_heatmap_plot;
+            }
+
+            const markerHeatUrl = isValidPlotPayload(respData.cluster_marker_heatmap_png) && typeof respData.cluster_marker_heatmap_png === "string"
+                ? this._blobRegistry.fromBase64(respData.cluster_marker_heatmap_png, "image/png")
+                : "";
+            const markerHeatHasSvg = isValidPlotPayload(respData.cluster_marker_heatmap) && typeof respData.cluster_marker_heatmap === "string";
+            if (markerHeatHasSvg) {
+                this._svgStore.cluster_marker_heatmap = respData.cluster_marker_heatmap;
+            }
+
+            const markerRows = Array.isArray(respData.markerTable) ? Object.freeze(respData.markerTable.slice()) : Object.freeze([]);
+            const markerSummaryObj = respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)
+                ? Object.freeze(Object.assign({}, respData.markerSummary))
+                : null;
+            const hasMarkersPayload = markerRows.length > 0 || Boolean(markerHeatUrl);
+
+            if (normalizedPlots.length === 0 && !clustUrl && !heatUrl && !markerHeatUrl) {
                 if (!isSilentPeek) {
                     this.clearPlots();
                     this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
                     this.$message({
                         message: this.plotError,
-                        type: "error",
+                        type: "error"
                     });
                 }
                 return false;
             }
 
+            const validScalar = function(v) {
+                return typeof v !== "undefined" && v !== null && v !== false && v !== "NA" && !(typeof v === "object" && Object.keys(v).length === 0)
+                    ? v
+                    : false;
+            };
+
             const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
                 ? respData.saveObjectHash
+                : false;
+            const saveDatasetHash = isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
+                ? respData.saveDatasetHash
+                : false;
+            const saveMarkerTableHash = isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string"
+                ? respData.saveMarkerTableHash
                 : false;
 
             this.plot_data = Object.freeze({
                 umap_plot: Object.freeze(normalizedPlots),
+                umap_cluster_plot_url: clustUrl,
+                umap_cluster_plot_has_svg: clustHasSvg,
+                cluster_features_means_url: meansUrl,
+                cluster_features_means_has_svg: meansHasSvg,
+                cluster_features_means_separated_url: sepUrl,
+                cluster_features_means_separated_has_svg: sepHasSvg,
+                umap_cluster_heatmap_plot_url: heatUrl,
+                umap_cluster_heatmap_plot_has_svg: heatHasSvg,
+                cluster_marker_heatmap_url: markerHeatUrl,
+                cluster_marker_heatmap_has_svg: markerHeatHasSvg,
+                markerTable: markerRows,
+                markerSummary: markerSummaryObj,
+                avg_silhouette_score: validScalar(respData.avg_silhouette_score),
+                modularity: validScalar(respData.modularity),
+                num_clusters: validScalar(respData.num_clusters),
+                clusterSpace: validScalar(respData.clusterSpace),
+                clusteringMethod: validScalar(respData.clusteringMethod),
                 saveObjectHash: saveHash,
+                saveDatasetHash: saveDatasetHash,
+                saveMarkerTableHash: saveMarkerTableHash
             });
             this.interactiveData = frozenInteractiveMap;
             this.isPlotCached = Boolean(cached);
@@ -1286,10 +2416,27 @@ export default {
             this._activePlotKey = cacheKey || "";
             this.plotError = "";
 
-            // Keep selected group tab if it still exists
             var currentIdx = parseInt(String(this.activeUmapGroupTab || "").replace("tab_umap_grouped_", ""), 10);
             if (isNaN(currentIdx) || currentIdx < 0 || currentIdx >= normalizedPlots.length) {
                 this.activeUmapGroupTab = "tab_umap_grouped_0";
+            }
+
+            if (
+                (this.cUmapActiveTab === "c_umap_features" && !meansUrl) ||
+                (this.cUmapActiveTab === "c_umap_fold_change" && !sepUrl)
+            ) {
+                this.cUmapActiveTab = "c_umap_clusters";
+            }
+
+            var hasActivePlot =
+                (this.activeTab === "umap_plot" && normalizedPlots.length > 0) ||
+                (this.activeTab === "umap_cluster_plot" && Boolean(clustUrl)) ||
+                (this.activeTab === "umap_markers" && hasMarkersPayload) ||
+                (this.activeTab === "umap_cluster_heatmap_plot" && Boolean(heatUrl));
+            if (!hasActivePlot) {
+                this.activeTab = normalizedPlots.length > 0
+                    ? "umap_plot"
+                    : (clustUrl ? "umap_cluster_plot" : (hasMarkersPayload ? "umap_markers" : "umap_cluster_heatmap_plot"));
             }
             return true;
         },
@@ -1346,9 +2493,9 @@ export default {
             const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
             const effectiveParams = shouldForceRefresh
                 ? {
-                      selectedFileID: queryParams.selectedFileID,
-                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
-                  }
+                    selectedFileID: queryParams.selectedFileID,
+                    settings: Object.assign({}, queryParams.settings, { forceRefresh: true })
+                }
                 : queryParams;
 
             this.cancelActiveRequest(true);
@@ -1394,7 +2541,7 @@ export default {
                     this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
                     this.$message({
                         message: this.$t("globals.errors.request_general"),
-                        type: "error",
+                        type: "error"
                     });
                     console.error(error);
                     this.loadingPlot = false;
@@ -1403,6 +2550,7 @@ export default {
         resetSettings() {
             this.clearSaveTimer();
             this._suppressSave = true;
+            this._clusterSpaceTouched = false;
             this.settingsForm = createDefaultSettings();
             var scope = this.getSessionScope(this._lastFileId !== null ? this._lastFileId : this.selectedFileId);
             if (scope) {
@@ -1414,11 +2562,13 @@ export default {
         },
         resetVariables() {
             this.activeTab = DEFAULT_SUB_TAB;
+            this.cUmapActiveTab = "c_umap_clusters";
             this.scatterViewMode = "svg";
             this.plotError = "";
+            this._clusterSpaceTouched = false;
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
-        },
+        }
     },
     watch: {
         activeTab() {
@@ -1432,11 +2582,34 @@ export default {
                 this.persistTabStateNow(this._lastFileId);
             }
         },
+        cUmapActiveTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+        },
+        "settingsForm.clusterType"(nextType) {
+            if (this._suppressSave || this._clusterSpaceTouched) {
+                return;
+            }
+            this.settingsForm.clusterSpace = defaultClusterSpaceForType(nextType);
+        },
         settingsForm: {
             handler() {
                 this.scheduleSaveTabState();
             },
-            deep: true,
+            deep: true
+        },
+        datasetAnalysisSortColumnOptions(opts) {
+            if (!Array.isArray(opts) || opts.length === 0) {
+                return;
+            }
+            var current = this.settingsForm.datasetAnalysisSortColumn;
+            var exists = opts.some(function(o) {
+                return o.id === current;
+            });
+            if (!exists) {
+                this.settingsForm.datasetAnalysisSortColumn = opts[0].id;
+            }
         },
         "$route.query.sub"(next, prev) {
             if (!this._isActive || !this.isOnEditingRoute() || !this.isParentTabActive() || next === prev) {
@@ -1480,8 +2653,8 @@ export default {
             } else {
                 this._fileDirty = true;
             }
-        },
-    },
+        }
+    }
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
@@ -1520,11 +2693,86 @@ export default {
     min-height: 28px;
 }
 
+.cluster-space-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+
+    /deep/ .el-radio-button {
+        flex: 1 1 0;
+    }
+
+    /deep/ .el-radio-button__inner {
+        width: 100%;
+        padding: 6px 8px;
+        font-size: 11.5px;
+    }
+}
+
+.weights-sum-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.weights-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+
+    .weight-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        color: #4b5563;
+    }
+}
+
+.dual-range-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+
+    /deep/ .el-input-number {
+        flex: 1 1 90px;
+        width: auto !important;
+        min-width: 85px;
+    }
+
+    .dual-range-separator {
+        font-size: 12.5px;
+        color: #606266;
+    }
+}
+
 .tab_intro_text {
     display: block;
     font-size: 13px;
     line-height: 1.5;
     color: #4b5563;
+}
+
+.tab_intro_text_umap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #374151;
+    padding-bottom: 10px;
+}
+
+.cluster-header-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
 }
 
 .umap-split-meta {
@@ -1595,6 +2843,13 @@ export default {
     white-space: nowrap;
 }
 
+@media only screen and (max-width: 767px) {
+    .cluster-header-actions {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+
 @media only screen and (max-width: 480px) {
     .scatter-mode-bar {
         padding: 5px 8px;
@@ -1608,27 +2863,6 @@ export default {
         /deep/ .el-button--text {
             margin-left: 0;
         }
-    }
-}
-
-.preprocess-option-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    max-width: 100%;
-
-    .preprocess-option-key {
-        color: #8492a6;
-        font-size: 13px;
-        flex-shrink: 0;
-    }
-
-    .preprocess-option-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        text-align: right;
     }
 }
 </style>

@@ -24,7 +24,6 @@ const getters = {
     terminalHeight: (state) => state.main.terminal.terminalHeight,
     terminalIsMaximized: (state) => state.main.terminal.isMaximized,
 
-    
     /** tagsView.js **/
     visitedViews: (state) => state.tagsView.visitedViews,
     cachedViews: (state) => state.tagsView.cachedViews,
@@ -70,6 +69,12 @@ const getters = {
     pandoraAnalysisFilterExtraction: (state) => state.apps.pandora.analysis.filter.extraction,
     pandoraAnalysisBackwardSelection: (state) => state.apps.pandora.analysis.filter.backwardSelection,
     pandoraAnalysisModelProcessingTimeLimit: (state) => state.apps.pandora.analysis.modelProcessingTimeLimit,
+    pandoraAnalysisOutcomeMode: (state) => state.apps.pandora.analysis.outcomeMode,
+    pandoraAnalysisSurvivalTimeColumn: (state) => state.apps.pandora.analysis.survivalTimeColumn,
+    pandoraAnalysisGroupColumn: (state) => state.apps.pandora.analysis.groupColumn,
+    pandoraAnalysisImbalanceSampling: (state) => state.apps.pandora.analysis.imbalanceSampling,
+    pandoraAnalysisPermuteLabels: (state) => state.apps.pandora.analysis.permuteLabels,
+    pendingSimonPanelHandoff: (state) => state.apps.pandora.pendingSimonPanelHandoff,
     // exploration
     pandoraExplorationQueueIDs: (state) => state.apps.pandora.exploration.queueIDs,
     pandoraExplorationSelectedQueueID: (state) => state.apps.pandora.exploration.selectedQueueID,

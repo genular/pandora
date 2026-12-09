@@ -660,3 +660,146 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* M4 Exploration, Permutation & Cutoff Explorer styles */
+.el-table .is-null-resample-row,
+.el-table .is-null-resample-row td {
+    background-color: #f8fafc !important;
+    color: #475569;
+}
+
+.chance-threshold-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    border-radius: 6px;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+    font-size: 12.5px;
+    line-height: 1.45;
+
+    .chance-banner-main {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    i {
+        font-size: 15px;
+        color: #2563eb;
+        flex-shrink: 0;
+    }
+}
+
+.confusion-matrix-2x2 {
+    display: grid;
+    grid-template-columns: 88px repeat(2, 108px);
+    gap: 4px;
+    font-size: 12px;
+
+    .cm-cell {
+        padding: 10px 8px;
+        border-radius: 6px;
+        text-align: center;
+        font-weight: 600;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #1e293b;
+    }
+
+    .cm-hdr {
+        background: #f1f5f9;
+        color: #475569;
+        font-weight: 600;
+        padding: 8px 6px;
+    }
+
+    .cm-tp,
+    .cm-tn {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
+    }
+
+    .cm-fp,
+    .cm-fn {
+        background: #fef2f2;
+        border-color: #fecaca;
+        color: #991b1b;
+    }
+}
+
+.permutation-plot-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 12px;
+}
+
+@media only screen and (max-width: 991px) {
+    .permutation-plot-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media only screen and (max-width: 767px) {
+    .pandora-manuscript-dialog {
+        width: 96% !important;
+    }
+
+    .confusion-matrix-2x2 {
+        grid-template-columns: 72px repeat(2, minmax(84px, 1fr));
+    }
+
+    .cluster-header-actions {
+        width: 100%;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .editing-assay-presets {
+        gap: 6px;
+    }
+
+    .cluster-markers-panel .cluster-markers-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+.editing-assay-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.cluster-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.cluster-markers-panel {
+    width: 100%;
+}
+
+.cluster-markers-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.tab_intro_text_umap,
+.tab_intro_text_tsne {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+

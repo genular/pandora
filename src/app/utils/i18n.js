@@ -5,10 +5,13 @@
  * @return string       [description]
  */
 export function generateRouteTitle(title) {
-	const translatedTitle = this.$t("sidebar." + title);
-
-	if (translatedTitle) {
+	var key = "sidebar." + title;
+	if (this && typeof this.$te === "function" && this.$te(key)) {
+		return this.$t(key);
+	}
+	const translatedTitle = this && typeof this.$t === "function" ? this.$t(key) : "";
+	if (translatedTitle && translatedTitle !== key) {
 		return translatedTitle;
 	}
-	return title;
+	return title ? String(title).charAt(0).toUpperCase() + String(title).slice(1) : "";
 }

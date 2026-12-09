@@ -47,6 +47,40 @@
                 @exclude-columns="handleProfileExcludeColumns"
                 @apply-preprocess="handleProfileApplyPreprocess"
             ></dataset-profiler>
+
+            <div class="setup-mode-strip">
+                <div class="mode-selector-group">
+                    <span class="strip-label">
+                        {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.title") : "Outcome Mode" }}:
+                    </span>
+                    <el-radio-group v-model="outcomeMode" size="mini">
+                        <el-radio-button label="classification">Classification</el-radio-button>
+                        <el-radio-button label="regression">Continuous Regression</el-radio-button>
+                        <el-radio-button label="survival">Survival (Cox)</el-radio-button>
+                    </el-radio-group>
+                </div>
+                <div class="assay-preset-group" role="group" aria-label="Assay preprocessing presets">
+                    <span class="strip-label">
+                        {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.title") : "Assay Presets" }}:
+                    </span>
+                    <el-tooltip
+                        v-for="preset in assayPresets"
+                        :key="'ap_' + preset.key"
+                        :content="preset.tooltip"
+                        placement="top"
+                    >
+                        <button
+                            type="button"
+                            class="assay-chip"
+                            :class="{ 'is-active': isAssayPresetActive(preset) }"
+                            @click="applyAssayPreset(preset)"
+                        >
+                            {{ preset.label }}
+                        </button>
+                    </el-tooltip>
+                </div>
+            </div>
+
             <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
                 <el-col :xs="24" :sm="12" :md="12" :lg="15" class="analysis-option predictor-option">
                     <div class="predictor-switch-wrap">
@@ -346,7 +380,7 @@
                             <span class="preprocess-opt-row" :title="item.conflictHint">
                                 <span class="preprocess-opt-key">{{ item.value }}</span>
                                 <span class="preprocess-opt-desc">
-                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
+                                    {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) : item.value }}
                                     <small v-if="item.conflictsWith.length > 0" class="preprocess-conflict-note">
                                         ({{ $te("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with") : "conflicts with" }} {{ item.conflictsWith.join(", ") }})
                                     </small>
@@ -356,6 +390,166 @@
                     </el-select>
                 </el-col>
             </el-row>
+
+            <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row immunology-advanced-row">
+                <el-col v-if="outcomeMode === 'survival'" :xs="24" :sm="12" :md="6" :lg="6" class="analysis-option">
+                    <div class="field-title-row">
+                        <el-tooltip placement="bottom">
+                            <div slot="content">
+                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.description") : "Positive numeric follow-up duration column paired with the binary (0/1) event status outcome." }}
+                            </div>
+                            <span class="field-title">
+                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.title") : "Follow-up Time Column" }}
+                            </span>
+                        </el-tooltip>
+                        <el-tag size="mini" type="danger" effect="plain" :disable-transitions="true">Required</el-tag>
+                    </div>
+                    <el-select
+                        class="flud-selects"
+                        v-model="survivalTimeColumn"
+                        multiple
+                        :multiple-limit="1"
+                        filterable
+                        remote
+                        clearable
+                        :placeholder="$te('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.placeholder') ? $t('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.placeholder') : 'Select follow-up time column...'"
+                        value-key="position"
+                        :remote-method="
+                            (userInput) => {
+                                filterAvaliableFeaturesDisplay(userInput, 'survivalTimeColumn');
+                            }
+                        "
+                        :loading="loading['survivalTimeColumn']"
+                        @change="
+                            (selection) => {
+                                resampleSelectionChange(selection, 'survivalTimeColumn');
+                            }
+                        "
+                        @focus="selectAvaliableFeaturesDisplay('survivalTimeColumn')"
+                    >
+                        <el-option v-for="item in optionsByField.survivalTimeColumn" :key="item.position + '_survivalTimeColumn'" :label="item.original" :value="item">
+                            <span style="float: left; padding-left: 5px">{{ item.original }}</span>
+                            <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
+                            </span>
+                        </el-option>
+                    </el-select>
+                </el-col>
+
+                <el-col :xs="24" :sm="12" :md="6" :lg="6" class="analysis-option">
+                    <div class="field-title-row">
+                        <el-tooltip placement="bottom">
+                            <div slot="content">
+                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.description") : "Optional Subject / Donor / Batch ID column. Keeps all replicates and timepoints of any donor strictly in one side of train/test splits and groupKFold CV, and excludes the ID column from predictors." }}
+                            </div>
+                            <span class="field-title">
+                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.title") : "Donor / Batch Group ID" }}
+                            </span>
+                        </el-tooltip>
+                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Optional</el-tag>
+                    </div>
+                    <el-select
+                        class="flud-selects"
+                        v-model="groupColumn"
+                        multiple
+                        :multiple-limit="1"
+                        filterable
+                        remote
+                        clearable
+                        :placeholder="$te('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.placeholder') ? $t('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.placeholder') : 'Select donor / batch ID column...'"
+                        value-key="position"
+                        :remote-method="
+                            (userInput) => {
+                                filterAvaliableFeaturesDisplay(userInput, 'groupColumn');
+                            }
+                        "
+                        :loading="loading['groupColumn']"
+                        @change="
+                            (selection) => {
+                                resampleSelectionChange(selection, 'groupColumn');
+                            }
+                        "
+                        @focus="selectAvaliableFeaturesDisplay('groupColumn')"
+                    >
+                        <el-option v-for="item in optionsByField.groupColumn" :key="item.position + '_groupColumn'" :label="item.original" :value="item">
+                            <span style="float: left; padding-left: 5px">{{ item.original }}</span>
+                            <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
+                            </span>
+                        </el-option>
+                    </el-select>
+                </el-col>
+
+                <el-col :xs="24" :sm="12" :md="6" :lg="5" class="analysis-option">
+                    <div class="field-title-row">
+                        <el-tooltip placement="bottom">
+                            <div slot="content">
+                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.description") : "Leak-free resampling executed strictly inside each CV training fold (Classification only). Held-out assessment folds and test partitions are never modified." }}
+                            </div>
+                            <span class="field-title">
+                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.title") : "CV Imbalance Sampling" }}
+                            </span>
+                        </el-tooltip>
+                    </div>
+                    <el-select
+                        class="flud-selects"
+                        v-model="imbalanceSampling"
+                        :disabled="outcomeMode !== 'classification'"
+                        placeholder="Select sampling"
+                    >
+                        <el-option label="None (Default)" value="none"></el-option>
+                        <el-option label="Down-sample majority" value="down"></el-option>
+                        <el-option label="Up-sample minority" value="up"></el-option>
+                        <el-option label="SMOTE (Pure-R KNN)" value="smote"></el-option>
+                    </el-select>
+                </el-col>
+
+                <el-col :xs="24" :sm="12" :md="6" :lg="outcomeMode === 'survival' ? 7 : 13" class="analysis-option permute-option">
+                    <div class="permute-control-box" :class="{ 'is-disabled': permuteLabelsDisabled }">
+                        <el-switch
+                            v-model="permuteLabels"
+                            :disabled="permuteLabelsDisabled"
+                            active-color="#e6a23c"
+                        ></el-switch>
+                        <div class="permute-copy">
+                            <div class="permute-title-row">
+                                <span class="permute-title">
+                                    {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.title") : "Parallel Permuted-Label Null Control" }}
+                                </span>
+                                <el-tooltip placement="top">
+                                    <div slot="content">
+                                        {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.description") : "Generates a paired permuted-label twin resample (data_source = 3) inheriting the exact train/test split and donor blocks so SIMON trains parallel Real vs. Null controls." }}
+                                    </div>
+                                    <i class="el-icon-info permute-info-icon"></i>
+                                </el-tooltip>
+                            </div>
+                            <div class="permute-hint">
+                                <template v-if="outcomeMode !== 'classification'">
+                                    Available only in Classification mode.
+                                </template>
+                                <template v-else-if="backwardSelection">
+                                    Disabled while Recursive Feature Elimination (RFE) is enabled.
+                                </template>
+                                <template v-else>
+                                    Trains paired random-label twin splits alongside real models (fcab084).
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </el-col>
+            </el-row>
+
+            <div v-if="modeValidationWarnings.length > 0" class="mode-validation-warnings">
+                <el-alert
+                    v-for="(warn, wIdx) in modeValidationWarnings"
+                    :key="'mvw_' + wIdx"
+                    :title="warn"
+                    type="warning"
+                    show-icon
+                    :closable="false"
+                    class="mode-warn-alert"
+                ></el-alert>
+            </div>
         </el-card>
     </div>
 </template>
@@ -364,7 +558,7 @@ import axios from "axios";
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import DatasetProfiler from "@/components/DatasetProfiler";
-import { findObjectIndexByKey, removeDuplicateObjectsByKey, debounce } from "@/utils/helpers";
+import { createHashFromArrayID, findObjectIndexByKey, removeDuplicateObjectsByKey, debounce } from "@/utils/helpers";
 import { getSimonHeaderSuggest as ApiGetSimonHeaderSuggest } from "@/api/backend";
 import { getOverViewAavailableColumns } from "@/api/plots";
 import { withPlotCache } from "@/utils/plotCache";
@@ -372,7 +566,49 @@ import { withPlotCache } from "@/utils/plotCache";
 var PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
 var PENDING_OUTCOME_TTL_MS = 60000;
 
-var FEATURE_FIELDS = ["selectedFeatures", "excludeFeatures", "selectedOutcome", "selectedFormula", "timeSeriesDate", "selectedClasses"];
+var FEATURE_FIELDS = [
+    "selectedFeatures",
+    "excludeFeatures",
+    "selectedOutcome",
+    "selectedFormula",
+    "timeSeriesDate",
+    "selectedClasses",
+    "survivalTimeColumn",
+    "groupColumn"
+];
+
+var ASSAY_PRESETS = [
+    {
+        key: "cytof",
+        label: "CyTOF",
+        methods: ["asinh5", "pareto", "zv", "nzv"],
+        tooltip: "arcsinh(x/5) + Pareto scaling + zero/near-zero variance filter"
+    },
+    {
+        key: "flow",
+        label: "Flow",
+        methods: ["asinh150", "pareto", "zv", "nzv"],
+        tooltip: "arcsinh(x/150) + Pareto scaling + zero/near-zero variance filter"
+    },
+    {
+        key: "cytokine",
+        label: "Cytokine / Titer",
+        methods: ["log2_lod", "center", "scale", "zv"],
+        tooltip: "Train-learned LOD/2 log2 transform + Z-score centering/scaling"
+    },
+    {
+        key: "compositional",
+        label: "Compositional",
+        methods: ["clr", "center", "scale", "zv"],
+        tooltip: "Centered Log-Ratio (CLR) for cell-frequency simplex features + Z-score"
+    },
+    {
+        key: "standard",
+        label: "Standard",
+        methods: ["center", "scale"],
+        tooltip: "Standard Z-score centering and unit-variance scaling"
+    }
+];
 
 function createEmptyOptionsByField() {
     return {
@@ -382,13 +618,15 @@ function createEmptyOptionsByField() {
         selectedFormula: [],
         timeSeriesDate: [],
         selectedClasses: [],
+        survivalTimeColumn: [],
+        groupColumn: []
     };
 }
 
 export default {
     name: "FileDetails",
     components: {
-        DatasetProfiler,
+        DatasetProfiler
     },
     mixins: [responsiveMixin],
     data() {
@@ -397,6 +635,7 @@ export default {
             profileSummary: null,
             profileLoading: false,
             profileError: "",
+            assayPresets: ASSAY_PRESETS,
             loading: {
                 selectedFeatures: false,
                 excludeFeatures: false,
@@ -404,7 +643,9 @@ export default {
                 selectedFormula: false,
                 timeSeriesDate: false,
                 selectedClasses: false,
-                selectedPreProcess: false,
+                survivalTimeColumn: false,
+                groupColumn: false,
+                selectedPreProcess: false
             },
             /** Per-selector option arrays so searching one field never overwrites others */
             optionsByField: createEmptyOptionsByField(),
@@ -412,54 +653,79 @@ export default {
             classificationFormula: [],
             selectedPreProcessOptions: [
                 {
+                    value: "asinh5",
+                    incompatible: ["asinh150", "log2_lod", "clr"],
+                    disabled: false
+                },
+                {
+                    value: "asinh150",
+                    incompatible: ["asinh5", "log2_lod", "clr"],
+                    disabled: false
+                },
+                {
+                    value: "log2_lod",
+                    incompatible: ["asinh5", "asinh150", "clr"],
+                    disabled: false
+                },
+                {
+                    value: "clr",
+                    incompatible: ["asinh5", "asinh150", "log2_lod"],
+                    disabled: false
+                },
+                {
+                    value: "pareto",
+                    incompatible: ["center", "scale", "range"],
+                    disabled: false
+                },
+                {
                     value: "BoxCox",
-                    incompatible: [],
-                    disabled: true,
+                    incompatible: ["YeoJohnson", "range"],
+                    disabled: false
                 },
                 {
                     value: "YeoJohnson",
-                    incompatible: [],
-                    disabled: true,
+                    incompatible: ["BoxCox"],
+                    disabled: false
                 },
                 {
                     value: "expoTrans",
                     incompatible: [],
-                    disabled: true,
+                    disabled: true
                 },
                 {
                     value: "center",
-                    incompatible: ["pca", "spatialSign"],
-                    disabled: false,
+                    incompatible: ["pca", "spatialSign", "pareto", "range"],
+                    disabled: false
                 },
                 {
                     value: "scale",
-                    incompatible: ["range", "pca", "spatialSign"],
-                    disabled: false,
+                    incompatible: ["range", "pca", "spatialSign", "pareto"],
+                    disabled: false
                 },
                 {
                     value: "range",
-                    incompatible: ["scale", "knnImpute"],
-                    disabled: true,
+                    incompatible: ["center", "scale", "BoxCox", "knnImpute", "pareto"],
+                    disabled: false
                 },
                 {
                     value: "knnImpute",
                     incompatible: ["range", "bagImpute", "medianImpute"],
-                    disabled: false,
+                    disabled: false
                 },
                 {
                     value: "bagImpute",
                     incompatible: ["medianImpute", "knnImpute"],
-                    disabled: false,
+                    disabled: false
                 },
                 {
                     value: "medianImpute",
                     incompatible: ["bagImpute", "knnImpute"],
-                    disabled: false,
+                    disabled: false
                 },
                 {
                     value: "pca",
                     incompatible: ["ica", "scale", "center"],
-                    disabled: true,
+                    disabled: true
                 },
                 // {  // Not supported since we need to pass custom n.comp number
                 //     value: "ica",
@@ -469,29 +735,29 @@ export default {
                 {
                     value: "spatialSign",
                     incompatible: ["scale", "center"],
-                    disabled: true,
+                    disabled: true
                 },
                 {
                     value: "corr",
                     incompatible: [],
-                    disabled: false,
+                    disabled: false
                 },
                 {
                     value: "zv",
                     incompatible: [],
-                    disabled: false,
+                    disabled: false
                 },
                 {
                     value: "nzv",
                     incompatible: [],
-                    disabled: false,
+                    disabled: false
                 },
                 {
                     value: "conditionalX",
                     incompatible: [],
-                    disabled: true,
-                },
-            ],
+                    disabled: true
+                }
+            ]
         };
     },
     computed: {
@@ -541,9 +807,157 @@ export default {
                     disabled: opt.disabled,
                     conflictsWith: conflicts,
                     conflictHint: conflictHint,
-                    effectiveDisabled: Boolean(opt.disabled || conflicts.length > 0),
+                    effectiveDisabled: Boolean(opt.disabled || conflicts.length > 0)
                 };
             });
+        },
+        outcomeMode: {
+            get() {
+                return this.$store.getters.pandoraAnalysisOutcomeMode || "classification";
+            },
+            set(value) {
+                var next = value || "classification";
+                this.$store.dispatch("setSimonAnalysisOutcomeMode", next);
+                if (next !== "classification") {
+                    this.$store.dispatch("setSimonAnalysisImbalanceSampling", "none");
+                    this.$store.dispatch("setSimonAnalysisPermuteLabels", false);
+                }
+            }
+        },
+        survivalTimeColumn: {
+            get() {
+                return this.$store.getters.pandoraAnalysisSurvivalTimeColumn || [];
+            },
+            set(value) {
+                this.$store.dispatch("setSimonAnalysisSurvivalTimeColumn", Array.isArray(value) ? value : []);
+            }
+        },
+        groupColumn: {
+            get() {
+                return this.$store.getters.pandoraAnalysisGroupColumn || [];
+            },
+            set(value) {
+                this.$store.dispatch("setSimonAnalysisGroupColumn", Array.isArray(value) ? value : []);
+            }
+        },
+        imbalanceSampling: {
+            get() {
+                return this.$store.getters.pandoraAnalysisImbalanceSampling || "none";
+            },
+            set(value) {
+                this.$store.dispatch("setSimonAnalysisImbalanceSampling", value || "none");
+            }
+        },
+        permuteLabels: {
+            get() {
+                return Boolean(this.$store.getters.pandoraAnalysisPermuteLabels);
+            },
+            set(value) {
+                this.$store.dispatch("setSimonAnalysisPermuteLabels", Boolean(value));
+            }
+        },
+        backwardSelection() {
+            return Boolean(this.$store.getters.pandoraAnalysisBackwardSelection);
+        },
+        permuteLabelsDisabled() {
+            return this.outcomeMode !== "classification" || this.backwardSelection;
+        },
+        profileColumnsMap() {
+            var map = Object.create(null);
+            var cols = Array.isArray(this.profileColumns) ? this.profileColumns : [];
+            for (var i = 0; i < cols.length; i++) {
+                var c = cols[i];
+                if (!c || typeof c !== "object") {
+                    continue;
+                }
+                if (typeof c.position !== "undefined") {
+                    map["pos:" + String(c.position)] = c;
+                }
+                if (c.remapped) {
+                    map["rem:" + String(c.remapped)] = c;
+                }
+                if (c.original) {
+                    map["orig:" + String(c.original)] = c;
+                }
+            }
+            return map;
+        },
+        modeValidationWarnings() {
+            var warnings = [];
+            var map = this.profileColumnsMap;
+            var findProfile = function(colObj) {
+                if (!colObj || typeof colObj !== "object") {
+                    return null;
+                }
+                return (
+                    map["pos:" + String(colObj.position)] ||
+                    (colObj.remapped ? map["rem:" + String(colObj.remapped)] : null) ||
+                    (colObj.original ? map["orig:" + String(colObj.original)] : null) ||
+                    null
+                );
+            };
+            var isNumericProfile = function(prof) {
+                if (!prof) {
+                    return true;
+                }
+                var t = typeof prof.data_type === "string" ? prof.data_type.toLowerCase().trim() : "";
+                return t === "numeric" || t === "integer" || t === "double" || t === "float" || t === "binary" || Number(prof.valid_numeric) === 1;
+            };
+
+            if (this.outcomeMode === "regression") {
+                var outCol = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0 ? this.selectedOutcome[0] : null;
+                if (outCol) {
+                    var outProf = findProfile(outCol);
+                    if (outProf && !isNumericProfile(outProf)) {
+                        warnings.push("Selected outcome '" + outCol.original + "' is non-numeric. Continuous Regression requires a numeric outcome column.");
+                    }
+                    var uniq = outProf && typeof outProf.unique_count !== "undefined" ? Number(outProf.unique_count) : Number(outCol.unique_count);
+                    if (isFinite(uniq) && uniq > 0 && uniq < 5) {
+                        warnings.push("Selected outcome '" + outCol.original + "' has only " + uniq + " unique values (at least 5 unique values required for regression).");
+                    }
+                }
+                if (this.profileSummary && typeof this.profileSummary.total_rows !== "undefined") {
+                    var totalRows = Number(this.profileSummary.total_rows);
+                    if (isFinite(totalRows) && totalRows > 0) {
+                        var estTest = Math.round((totalRows * (100 - Number(this.selectedPartitionSplit || 75))) / 100);
+                        if (estTest < 5) {
+                            warnings.push("Estimated testing split has only " + estTest + " samples (at least 5 test samples required for regression evaluation).");
+                        }
+                    }
+                }
+            } else if (this.outcomeMode === "survival") {
+                var evCol = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0 ? this.selectedOutcome[0] : null;
+                if (evCol) {
+                    var evProf = findProfile(evCol);
+                    var evUniq = evProf && typeof evProf.unique_count !== "undefined" ? Number(evProf.unique_count) : Number(evCol.unique_count);
+                    if (isFinite(evUniq) && evUniq > 0 && evUniq !== 2) {
+                        warnings.push("Survival event column '" + evCol.original + "' has " + evUniq + " unique values; binary 0/1 event encoding is required.");
+                    } else if (evProf && Array.isArray(evProf.top_levels) && evProf.top_levels.length > 0) {
+                        var badLevels = evProf.top_levels.some(function(lvl) {
+                            var lbl = lvl && typeof lvl.label !== "undefined" ? String(lvl.label).trim() : "";
+                            return lbl !== "0" && lbl !== "1";
+                        });
+                        if (badLevels) {
+                            warnings.push("Survival event column '" + evCol.original + "' should use numeric 0 (censored) and 1 (event) levels.");
+                        }
+                    }
+                }
+                var tCol = Array.isArray(this.survivalTimeColumn) && this.survivalTimeColumn.length > 0 ? this.survivalTimeColumn[0] : null;
+                if (tCol) {
+                    var tProf = findProfile(tCol);
+                    if (tProf) {
+                        if (!isNumericProfile(tProf)) {
+                            warnings.push("Follow-up time column '" + tCol.original + "' must be numeric.");
+                        } else if (typeof tProf.min !== "undefined" && tProf.min !== null && Number(tProf.min) <= 0) {
+                            warnings.push("Follow-up time column '" + tCol.original + "' contains non-positive values (min <= 0); Cox survival expects positive durations.");
+                        }
+                    }
+                    if (evCol && evCol.position === tCol.position) {
+                        warnings.push("Follow-up time column must be distinct from the event status column.");
+                    }
+                }
+            }
+            return warnings;
         },
         /** All available Features */
         avaliableFeatures: {
@@ -552,7 +966,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisAvaliableFeatures", value);
-            },
+            }
         },
         /** Current Selected Features */
         selectedFeatures: {
@@ -561,7 +975,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedFeatures", value);
-            },
+            }
         },
         /** Excluded Features */
         excludeFeatures: {
@@ -570,7 +984,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisExcludeFeatures", value);
-            },
+            }
         },
         /** Current Selected Outcome */
         selectedOutcome: {
@@ -579,7 +993,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedOutcome", value);
-            },
+            }
         },
         /** Current Selected Classes */
         selectedClasses: {
@@ -588,7 +1002,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedClasses", value);
-            },
+            }
         },
         /* Regression analysis dependents */
         selectedFormula: {
@@ -597,7 +1011,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedFormula", value);
-            },
+            }
         },
         /* Regression analysis dependents */
         timeSeriesDate: {
@@ -606,7 +1020,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisTimeSeriesDate", value);
-            },
+            }
         },
         selectedPreProcess: {
             get() {
@@ -614,7 +1028,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedPreProcess", value);
-            },
+            }
         },
         selectedPartitionSplit: {
             get() {
@@ -622,7 +1036,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisSelectedPartitionSplit", value);
-            },
+            }
         },
         /** Time limit in seconds before we terminate model building */
         modelProcessingTimeLimit: {
@@ -631,7 +1045,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisModelProcessingTimeLimit", value);
-            },
+            }
         },
         /** Select all Features input switch */
         filterFeatures: {
@@ -640,7 +1054,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonAnalysisFilterFeatures", value);
-            },
+            }
         },
         selectedFiles: {
             get() {
@@ -648,7 +1062,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSelectedFiles", value);
-            },
+            }
         },
         primarySelectedFileId() {
             if (!Array.isArray(this.selectedFiles) || this.selectedFiles.length === 0 || !this.selectedFiles[0]) {
@@ -685,7 +1099,7 @@ export default {
         },
         profilerDefaultExpanded() {
             return !Array.isArray(this.selectedOutcome) || this.selectedOutcome.length === 0;
-        },
+        }
     },
     created() {
         this._profileCancelSource = null;
@@ -837,6 +1251,18 @@ export default {
             if (this.primarySelectedFileId === null) {
                 return;
             }
+            if (this.$parent && (this.$parent._isLoadingFeatures || this.$parent.hydratingFile)) {
+                return;
+            }
+            var expectedHash = createHashFromArrayID(this.selectedFiles);
+            var loadedHash = this.$store.getters.pandoraAnalysisSelectedFileHash;
+            if (!expectedHash || loadedHash !== expectedHash) {
+                return;
+            }
+            var avail = Array.isArray(this.avaliableFeatures) ? this.avaliableFeatures : [];
+            if (avail.length === 0) {
+                return;
+            }
             var raw = null;
             try {
                 raw = window.sessionStorage.getItem(PENDING_OUTCOME_STORAGE_KEY);
@@ -853,7 +1279,7 @@ export default {
                 this.clearPendingOutcomeHint();
                 return;
             }
-            if (!parsed || typeof parsed !== "object" || !parsed.outcome) {
+            if (!parsed || typeof parsed !== "object") {
                 return;
             }
             if (parsed.ts && Date.now() - Number(parsed.ts) > PENDING_OUTCOME_TTL_MS) {
@@ -863,26 +1289,203 @@ export default {
             if (String(parsed.fileId) !== String(this.primarySelectedFileId)) {
                 return;
             }
-            var target = parsed.outcome;
-            var obj = {
-                original: target.original,
-                remapped: target.remapped,
-                position: target.position,
-            };
-            if (typeof target.unique_count === "number" && isFinite(target.unique_count)) {
-                obj.unique_count = target.unique_count;
+            if (parsed.outcome && typeof parsed.outcome === "object") {
+                var targetOut = parsed.outcome;
+                var outcomeInAvail = avail.some(function(f) {
+                    if (!f || typeof f !== "object") {
+                        return false;
+                    }
+                    if (targetOut.remapped && f.remapped && String(f.remapped) === String(targetOut.remapped)) {
+                        return true;
+                    }
+                    if (targetOut.original && f.original && String(f.original) === String(targetOut.original)) {
+                        return true;
+                    }
+                    return typeof targetOut.position !== "undefined" && typeof f.position !== "undefined" && Number(f.position) === Number(targetOut.position);
+                });
+                if (!outcomeInAvail) {
+                    return;
+                }
+            }
+            if (parsed.outcomeMode) {
+                var nextMode = String(parsed.outcomeMode).toLowerCase();
+                if (nextMode === "classification" || nextMode === "regression" || nextMode === "survival") {
+                    this.outcomeMode = nextMode;
+                }
+            }
+            if (Array.isArray(parsed.preProcess) && parsed.preProcess.length > 0) {
+                this.handleProfileApplyPreprocess(parsed.preProcess);
             }
             if (parsed.enableAllPredictors === true && !this.filterFeatures) {
                 this.filterFeatures = true;
             }
-            if (!Array.isArray(this.selectedOutcome) || this.selectedOutcome.length === 0) {
-                this.selectedOutcome = [obj];
-                this.seedFieldOptions("selectedOutcome");
-                this.resampleSelectionChange([obj], "selectedOutcome");
+            if (Array.isArray(parsed.selectedFeatures) && parsed.selectedFeatures.length > 0) {
+                this.filterFeatures = false;
+                this.selectedFeatures = parsed.selectedFeatures.slice();
+                this.seedFieldOptions("selectedFeatures");
+                this.resampleSelectionChange(this.selectedFeatures, "selectedFeatures");
+            }
+            if (Array.isArray(parsed.excludeFeatures) && parsed.excludeFeatures.length > 0) {
+                this.excludeFeatures = parsed.excludeFeatures.slice();
+                this.seedFieldOptions("excludeFeatures");
+                this.resampleSelectionChange(this.excludeFeatures, "excludeFeatures");
+            }
+            if (Array.isArray(parsed.excludeColNames) && parsed.excludeColNames.length > 0) {
+                var excludeNameSet = Object.create(null);
+                for (var ec = 0; ec < parsed.excludeColNames.length; ec++) {
+                    var rawCol = parsed.excludeColNames[ec];
+                    if (rawCol !== null && typeof rawCol !== "undefined" && String(rawCol).trim()) {
+                        excludeNameSet[String(rawCol).trim().toLowerCase()] = true;
+                    }
+                }
+                var outcomePosSkip = Object.create(null);
+                var outcomeNameSkip = Object.create(null);
+                var skipList = [];
+                if (parsed.outcome && typeof parsed.outcome === "object") {
+                    skipList.push(parsed.outcome);
+                }
+                if (Array.isArray(this.selectedOutcome)) {
+                    skipList = skipList.concat(this.selectedOutcome);
+                }
+                for (var so = 0; so < skipList.length; so++) {
+                    var sOut = skipList[so];
+                    if (!sOut || typeof sOut !== "object") {
+                        continue;
+                    }
+                    if (typeof sOut.position !== "undefined" && sOut.position !== null) {
+                        outcomePosSkip[String(sOut.position)] = true;
+                    }
+                    if (sOut.remapped) {
+                        outcomeNameSkip[String(sOut.remapped).trim().toLowerCase()] = true;
+                    }
+                    if (sOut.original) {
+                        outcomeNameSkip[String(sOut.original).trim().toLowerCase()] = true;
+                    }
+                }
+                var matchedExclude = [];
+                for (var ai = 0; ai < avail.length; ai++) {
+                    var cand = avail[ai];
+                    if (!cand || typeof cand !== "object") {
+                        continue;
+                    }
+                    var candOrig = cand.original ? String(cand.original).trim().toLowerCase() : "";
+                    var candRem = cand.remapped ? String(cand.remapped).trim().toLowerCase() : "";
+                    if (!excludeNameSet[candOrig] && !excludeNameSet[candRem]) {
+                        continue;
+                    }
+                    if (
+                        (typeof cand.position !== "undefined" && outcomePosSkip[String(cand.position)]) ||
+                        (candOrig && outcomeNameSkip[candOrig]) ||
+                        (candRem && outcomeNameSkip[candRem])
+                    ) {
+                        continue;
+                    }
+                    var exObj = {
+                        original: cand.original,
+                        remapped: cand.remapped,
+                        position: cand.position,
+                    };
+                    if (typeof cand.unique_count === "number" && isFinite(cand.unique_count)) {
+                        exObj.unique_count = cand.unique_count;
+                    }
+                    matchedExclude.push(exObj);
+                }
+                if (matchedExclude.length > 0) {
+                    if ((!Array.isArray(parsed.selectedFeatures) || parsed.selectedFeatures.length === 0) && !this.filterFeatures) {
+                        this.filterFeatures = true;
+                    }
+                    var baseExcluded = Array.isArray(this.excludeFeatures) ? this.excludeFeatures : [];
+                    var mergedExcluded = removeDuplicateObjectsByKey(baseExcluded.concat(matchedExclude), "position");
+                    this.excludeFeatures = mergedExcluded;
+                    this.seedFieldOptions("excludeFeatures");
+                    this.resampleSelectionChange(this.excludeFeatures, "excludeFeatures");
+                    var shieldToastKey = String(parsed.fileId) + ":" + String(parsed.ts || "");
+                    if (this._lastShieldToastKey !== shieldToastKey) {
+                        this._lastShieldToastKey = shieldToastKey;
+                        this.$message.info(
+                            "Leakage Shield excluded " +
+                                matchedExclude.length +
+                                " metadata/ID " +
+                                (matchedExclude.length === 1 ? "column." : "columns.")
+                        );
+                    }
+                }
+            }
+            if (parsed.imbalanceSampling) {
+                var nextSampling = String(parsed.imbalanceSampling).toLowerCase().trim();
+                if (nextSampling === "none" || nextSampling === "down" || nextSampling === "up" || nextSampling === "smote") {
+                    this.imbalanceSampling = nextSampling;
+                }
+            }
+            if (Array.isArray(parsed.groupColumn) && parsed.groupColumn.length > 0) {
+                this.groupColumn = parsed.groupColumn.slice(0, 1);
+                this.seedFieldOptions("groupColumn");
+                this.resampleSelectionChange(this.groupColumn, "groupColumn");
+            }
+            if (Array.isArray(parsed.survivalTimeColumn) && parsed.survivalTimeColumn.length > 0) {
+                this.survivalTimeColumn = parsed.survivalTimeColumn.slice(0, 1);
+                this.seedFieldOptions("survivalTimeColumn");
+                this.resampleSelectionChange(this.survivalTimeColumn, "survivalTimeColumn");
+            }
+            if (parsed.outcome) {
+                var target = parsed.outcome;
+                var obj = {
+                    original: target.original,
+                    remapped: target.remapped,
+                    position: target.position
+                };
+                if (typeof target.unique_count === "number" && isFinite(target.unique_count)) {
+                    obj.unique_count = target.unique_count;
+                }
+                if (!Array.isArray(this.selectedOutcome) || this.selectedOutcome.length === 0) {
+                    this.selectedOutcome = [obj];
+                    this.seedFieldOptions("selectedOutcome");
+                    this.resampleSelectionChange([obj], "selectedOutcome");
+                }
+            }
+            if (parsed.presetKey && typeof parsed.presetKey === "string") {
+                this.$emit("apply-preset-hint", {
+                    fileId: this.primarySelectedFileId,
+                    presetKey: String(parsed.presetKey).trim(),
+                    ts: parsed.ts || 0,
+                });
             }
             if (shouldDelete) {
                 this.clearPendingOutcomeHint();
             }
+        },
+        buildAssayPresetMethods(preset) {
+            if (!preset || !Array.isArray(preset.methods)) {
+                return [];
+            }
+            var methods = preset.methods.slice();
+            var hasNa = this.profileSummary && Number(this.profileSummary.overall_na_pct) > 0;
+            if (hasNa && methods.indexOf("medianImpute") === -1) {
+                methods.push("medianImpute");
+            }
+            return methods;
+        },
+        isAssayPresetActive(preset) {
+            var target = this.buildAssayPresetMethods(preset);
+            var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
+            if (target.length === 0 || current.length !== target.length) {
+                return false;
+            }
+            for (var i = 0; i < target.length; i++) {
+                if (current.indexOf(target[i]) === -1) {
+                    return false;
+                }
+            }
+            return true;
+        },
+        applyAssayPreset(preset) {
+            var methods = this.buildAssayPresetMethods(preset);
+            if (methods.length === 0) {
+                return;
+            }
+            this.selectedPreProcess = methods;
+            this.handlePreProcessChange(methods);
+            this.$message.success("Applied " + preset.label + " preset (" + this.selectedPreProcess.join(", ") + ").");
         },
         handleProfileSelectOutcome(col) {
             if (!col || typeof col !== "object") {
@@ -1121,7 +1724,15 @@ export default {
             this.checkFormula();
         },
         checkFormula() {
-            const allExcludeFeatures = [].concat(this.excludeFeatures, this.selectedOutcome, this.selectedFormula, this.timeSeriesDate, this.selectedClasses);
+            const allExcludeFeatures = [].concat(
+                this.excludeFeatures,
+                this.selectedOutcome,
+                this.selectedFormula,
+                this.timeSeriesDate,
+                this.selectedClasses,
+                this.groupColumn,
+                this.survivalTimeColumn
+            );
             const allExcludeFeaturesUnique = removeDuplicateObjectsByKey(allExcludeFeatures, "position");
             // Construct regression formula if any regression fields are selected
             if (this.selectedFeatures.length > 0 && this.selectedFormula.length > 0) {
@@ -1162,6 +1773,11 @@ export default {
             this.selectedFormula = [];
             this.timeSeriesDate = [];
             this.selectedPreProcess = ["center", "scale"];
+            this.outcomeMode = "classification";
+            this.survivalTimeColumn = [];
+            this.groupColumn = [];
+            this.imbalanceSampling = "none";
+            this.permuteLabels = false;
             this.regressionFormula = "";
             this.classificationFormula = [];
             this.optionsByField = createEmptyOptionsByField();
@@ -1170,15 +1786,20 @@ export default {
 
             this.$message({
                 message: "Cleared",
-                type: "success",
+                type: "success"
             });
         },
         /** Copy some string to clipboard */
         copyToClipboard(content, event) {
             clipboard(content, event);
-        },
+        }
     },
     watch: {
+        backwardSelection: function(newVal) {
+            if (newVal === true && this.permuteLabels) {
+                this.permuteLabels = false;
+            }
+        },
         filterFeatures: function (newVal) {
             const currentOpts = Array.isArray(this.optionsByField.selectedFeatures) ? this.optionsByField.selectedFeatures : [];
             const avaliableIndex = findObjectIndexByKey(currentOpts, "remapped", "ALL");
@@ -1187,7 +1808,7 @@ export default {
                 const allSwitch = {
                     original: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.all_columns"),
                     position: -1,
-                    remapped: "ALL",
+                    remapped: "ALL"
                 };
                 if (avaliableIndex === -1) {
                     this.$set(this.optionsByField, "selectedFeatures", [allSwitch].concat(currentOpts));
@@ -1244,11 +1865,134 @@ export default {
             this.seedFieldOptions("selectedClasses");
             this.checkFormula();
         },
-    },
+        survivalTimeColumn: function() {
+            this.seedFieldOptions("survivalTimeColumn");
+            this.checkFormula();
+        },
+        groupColumn: function() {
+            this.seedFieldOptions("groupColumn");
+            this.checkFormula();
+        }
+    }
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 @import "~scss_vars";
+
+.setup-mode-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+
+    .mode-selector-group,
+    .assay-preset-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .strip-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+        margin-right: 2px;
+    }
+
+    .assay-chip {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        font-size: 12px;
+        line-height: 1.3;
+        border-radius: 999px;
+        border: 1px solid #cbd5e1;
+        background-color: #ffffff;
+        color: #334155;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+        &:hover {
+            border-color: #2563eb;
+            color: #1d4ed8;
+            background-color: #eff6ff;
+        }
+
+        &.is-active {
+            border-color: #2563eb;
+            background-color: #2563eb;
+            color: #ffffff;
+        }
+    }
+}
+
+.immunology-advanced-row {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2e8f0;
+}
+
+.permute-control-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background-color: #fffbeb;
+    min-height: 40px;
+    box-sizing: border-box;
+
+    &.is-disabled {
+        background-color: #f8fafc;
+        opacity: 0.72;
+    }
+
+    .permute-copy {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .permute-title-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .permute-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+    .permute-info-icon {
+        color: #64748b;
+        cursor: help;
+    }
+
+    .permute-hint {
+        margin-top: 2px;
+        font-size: 11.5px;
+        color: #64748b;
+        line-height: 1.35;
+    }
+}
+
+.mode-validation-warnings {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
 
 .stat-badges {
     padding-top: 10px;

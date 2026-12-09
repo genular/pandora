@@ -155,10 +155,23 @@
                     <el-col :span="24">
                         <p class="welcome_text">
                             <span>Your account is successfully created!</span>
+                            <span v-if="assignedAccountType === 1" class="bootstrap-admin-pill">
+                                <i class="fa fa-shield" aria-hidden="true"></i> Global Administrator (Initial Instance Account)
+                            </span>
                             <br />
                             <br />
                             You can now login to your account and start exploring.
                         </p>
+                        <div v-if="issuedRecoveryKey" class="issued-recovery-box">
+                            <div class="issued-recovery-title">Save your Personal Password Recovery Key</div>
+                            <p class="issued-recovery-desc">
+                                Because you registered with an invite or instance code, PANDORA issued a unique 32-character secret key exclusively for your account password recovery:
+                            </p>
+                            <div class="issued-recovery-code-row">
+                                <code class="issued-recovery-code">{{ issuedRecoveryKey }}</code>
+                                <el-button size="mini" type="primary" plain icon="el-icon-document-copy" @click="copyIssuedRecoveryKey">Copy</el-button>
+                            </div>
+                        </div>
                     </el-col>
                 </el-row>
                 <div class="form-actions" style="margin-top: 25px">
@@ -208,6 +221,8 @@ export default {
     data() {
         return {
             currentStep: 0,
+            issuedRecoveryKey: "",
+            assignedAccountType: 2,
             validation: {
                 userForm: {
                     username: "",
@@ -363,6 +378,24 @@ export default {
         showPassword() {
             this.passwordType = this.passwordType === "password" ? "text" : "password";
         },
+        copyIssuedRecoveryKey() {
+            if (!this.issuedRecoveryKey) {
+                return;
+            }
+            if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                navigator.clipboard.writeText(this.issuedRecoveryKey).then(() => {
+                    this.$message.success("Personal recovery key copied to clipboard.");
+                });
+            } else {
+                var ta = document.createElement("textarea");
+                ta.value = this.issuedRecoveryKey;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+                this.$message.success("Personal recovery key copied to clipboard.");
+            }
+        },
         registerAccount() {
             this.loading.account = true;
             userRegister(this.userForm)
@@ -370,6 +403,8 @@ export default {
                     console.log("registerAccount");
                     console.log(response);
                     if (response && response.data && response.data.success === true) {
+                        this.issuedRecoveryKey = response.data.recovery_key || "";
+                        this.assignedAccountType = parseInt(response.data.account_type, 10) || 2;
                         this.navigateToStep(1);
                     } else {
                         this.$message({
@@ -573,6 +608,62 @@ export default {
         font-size: 16px;
         color: #333;
         text-align: center;
+    }
+
+    .bootstrap-admin-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1d4ed8;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+
+    .issued-recovery-box {
+        margin: 14px auto 0;
+        max-width: 520px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        text-align: left;
+
+        .issued-recovery-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 4px;
+        }
+
+        .issued-recovery-desc {
+            margin: 0 0 8px;
+            font-size: 12px;
+            line-height: 1.45;
+            color: #475569;
+        }
+
+        .issued-recovery-code-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .issued-recovery-code {
+            flex: 1 1 auto;
+            padding: 6px 10px;
+            border-radius: 6px;
+            background: #0f172a;
+            color: #38bdf8;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12.5px;
+            word-break: break-all;
+        }
     }
 
     .form-container {

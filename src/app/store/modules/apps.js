@@ -5,6 +5,7 @@ import {
 } from "@/api/backend";
 
 import estore from "@/utils/storage/settings";
+import { DEFAULT_EDITING_PREPROCESS, resolvePreProcessSelection } from "@/utils/preprocessing";
 
 function freezePackageItems(list) {
     if (!Array.isArray(list)) {
@@ -85,6 +86,7 @@ var DEFAULT_TSNE_SETTINGS = {
     plot_size: 12,
 
     clusterType: "Louvain",
+    clusterSpace: "embedding_2d",
     epsQuantile: 0.9,
     excludeOutliers: true,
 
@@ -126,6 +128,7 @@ var DEFAULT_TSNE_SETTINGS = {
 var savedSelectedPackageIds = estore.get("apps-pandora-selectedPackageIds");
 var savedTsneSettings = estore.get("apps-pandora-editing-tsne-settingsForm");
 var savedMlSettings = estore.get("apps-pandora-editing-mlSettingsForm");
+var savedEditingPreProcess = estore.get("apps-pandora-editing-selectedPreProcess");
 
 const apps = {
     state: {
@@ -134,6 +137,7 @@ const apps = {
             avaliablePackages: [],
             selectedPackages: [],
             selectedPackageIds: Array.isArray(savedSelectedPackageIds) ? savedSelectedPackageIds : null,
+            pendingSimonPanelHandoff: null,
             analysis: {
                 job_id: estore.get("apps-pandora-analysis-job_id") || "",
                 selectedFilesHash: estore.get("apps-pandora-analysis-selectedFilesHash") || "",
@@ -147,6 +151,11 @@ const apps = {
                 timeSeriesDate: estore.get("apps-pandora-analysis-timeSeriesDate") || [],
                 selectedPreProcess: estore.get("apps-pandora-analysis-selectedPreProcess") || ["center", "scale"],
                 selectedPartitionSplit: estore.get("apps-pandora-analysis-selectedPartitionSplit") || 75,
+                outcomeMode: estore.get("apps-pandora-analysis-outcomeMode") || "classification",
+                survivalTimeColumn: estore.get("apps-pandora-analysis-survivalTimeColumn") || [],
+                groupColumn: estore.get("apps-pandora-analysis-groupColumn") || [],
+                imbalanceSampling: estore.get("apps-pandora-analysis-imbalanceSampling") || "none",
+                permuteLabels: estore.get("apps-pandora-analysis-permuteLabels") === true,
 
                 modelProcessingTimeLimit: estore.get("apps-pandora-analysis-modelProcessingTimeLimit") || 5,
 
@@ -158,8 +167,8 @@ const apps = {
                     features: estore.get("apps-pandora-analysis-filter-features") || false,
                     outcome: estore.get("apps-pandora-analysis-filter-outcome") || false,
                     extraction: estore.get("apps-pandora-analysis-filter-extraction") || false,
-                    backwardSelection: estore.get("apps-pandora-analysis-filter-backwardSelection") || false,
-                },
+                    backwardSelection: estore.get("apps-pandora-analysis-filter-backwardSelection") || false
+                }
             },
             exploration: {
                 queueIDs: estore.get("apps-pandora-exploration-queueIDs") || [],
@@ -188,7 +197,9 @@ const apps = {
 
                 selectedColumns: estore.get("apps-pandora-editing-selectedColumns") || [],
 
-                selectedPreProcess: estore.get("apps-pandora-editing-selectedPreProcess") || ["medianImpute", "center", "scale", "corr", "nzv", "zv"],
+                selectedPreProcess: Array.isArray(savedEditingPreProcess)
+                    ? resolvePreProcessSelection(savedEditingPreProcess, { sort: true })
+                    : DEFAULT_EDITING_PREPROCESS.slice(),
 
                 tabs: {
                     tsne: {
@@ -274,8 +285,9 @@ const apps = {
             estore.set("apps-pandora-editing-activeTabName", activeTabName);
         },
         SET_PANDORA_EDITING_SELECTED_PREPROCESS: (state, selectedPreProcess) => {
-            state.pandora.editing.selectedPreProcess = selectedPreProcess;
-            estore.set("apps-pandora-editing-selectedPreProcess", selectedPreProcess);
+            var clean = resolvePreProcessSelection(selectedPreProcess, { sort: true });
+            state.pandora.editing.selectedPreProcess = clean;
+            estore.set("apps-pandora-editing-selectedPreProcess", clean);
         },
         SET_PANDORA_EDITING_ML_SETTINGS_FORM: (state, settingsForm) => {
             state.pandora.editing.tabs.tsne.mlSettingsForm = settingsForm;
@@ -366,6 +378,29 @@ const apps = {
             state.pandora.analysis.filter.backwardSelection = backwardSelection;
             estore.set("apps-pandora-analysis-filter-backwardSelection", backwardSelection);
         },
+        SET_PANDORA_ANALYSIS_OUTCOME_MODE: (state, outcomeMode) => {
+            state.pandora.analysis.outcomeMode = outcomeMode;
+            estore.set("apps-pandora-analysis-outcomeMode", outcomeMode);
+        },
+        SET_PANDORA_ANALYSIS_SURVIVAL_TIME_COLUMN: (state, survivalTimeColumn) => {
+            state.pandora.analysis.survivalTimeColumn = survivalTimeColumn;
+            estore.set("apps-pandora-analysis-survivalTimeColumn", survivalTimeColumn);
+        },
+        SET_PANDORA_ANALYSIS_GROUP_COLUMN: (state, groupColumn) => {
+            state.pandora.analysis.groupColumn = groupColumn;
+            estore.set("apps-pandora-analysis-groupColumn", groupColumn);
+        },
+        SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING: (state, imbalanceSampling) => {
+            state.pandora.analysis.imbalanceSampling = imbalanceSampling;
+            estore.set("apps-pandora-analysis-imbalanceSampling", imbalanceSampling);
+        },
+        SET_PANDORA_ANALYSIS_PERMUTE_LABELS: (state, permuteLabels) => {
+            state.pandora.analysis.permuteLabels = Boolean(permuteLabels);
+            estore.set("apps-pandora-analysis-permuteLabels", Boolean(permuteLabels));
+        },
+        SET_PENDING_SIMON_PANEL_HANDOFF: (state, payload) => {
+            state.pandora.pendingSimonPanelHandoff = payload || null;
+        }
     },
 
     actions: {
@@ -485,6 +520,11 @@ const apps = {
                             commit("SET_PANDORA_ANALYSIS_BACKWARD_SELECTION", false);
                             commit("SET_PANDORA_ANALYSIS_FILTER_FEATURES", false);
                             commit("SET_PANDORA_ANALYSIS_FILTER_OUTCOME", false);
+                            commit("SET_PANDORA_ANALYSIS_OUTCOME_MODE", "classification");
+                            commit("SET_PANDORA_ANALYSIS_SURVIVAL_TIME_COLUMN", []);
+                            commit("SET_PANDORA_ANALYSIS_GROUP_COLUMN", []);
+                            commit("SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING", "none");
+                            commit("SET_PANDORA_ANALYSIS_PERMUTE_LABELS", false);
                         }
 
                         if (typeof success !== "undefined") {
@@ -560,6 +600,24 @@ const apps = {
         },
         setSimonAnalysisBackwardSelection({ commit }, backwardSelection) {
             commit("SET_PANDORA_ANALYSIS_BACKWARD_SELECTION", backwardSelection);
+        },
+        setSimonAnalysisOutcomeMode({ commit }, outcomeMode) {
+            commit("SET_PANDORA_ANALYSIS_OUTCOME_MODE", outcomeMode);
+        },
+        setSimonAnalysisSurvivalTimeColumn({ commit }, survivalTimeColumn) {
+            commit("SET_PANDORA_ANALYSIS_SURVIVAL_TIME_COLUMN", survivalTimeColumn);
+        },
+        setSimonAnalysisGroupColumn({ commit }, groupColumn) {
+            commit("SET_PANDORA_ANALYSIS_GROUP_COLUMN", groupColumn);
+        },
+        setSimonAnalysisImbalanceSampling({ commit }, imbalanceSampling) {
+            commit("SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING", imbalanceSampling);
+        },
+        setSimonAnalysisPermuteLabels({ commit }, permuteLabels) {
+            commit("SET_PANDORA_ANALYSIS_PERMUTE_LABELS", permuteLabels);
+        },
+        setPendingSimonPanelHandoff({ commit }, payload) {
+            commit("SET_PENDING_SIMON_PANEL_HANDOFF", payload);
         },
         // exploration
         setSimonExplorationQueueIDs({ commit }, queueIDs) {

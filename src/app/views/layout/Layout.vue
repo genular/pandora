@@ -9,6 +9,7 @@
                     <selected-files></selected-files>
                 </div>
                 <tags-view></tags-view>
+                <closed-loop-bar v-if="isAuthenticated"></closed-loop-bar>
                 <app-main></app-main>
             </div>
         </div>
@@ -31,6 +32,11 @@
             :visible.sync="commandPaletteVisible"
             @close="closeCommandPalette"
         ></command-palette>
+        <figure-pack-drawer
+            v-if="figurePackLoaded"
+            :visible.sync="figurePackVisible"
+            @close="closeFigurePack"
+        ></figure-pack-drawer>
         <queue-completion-watcher v-if="isAuthenticated"></queue-completion-watcher>
     </div>
 </template>
@@ -40,6 +46,7 @@ import { Navbar, Sidebar, AppMain, TagsView } from "./components";
 import SelectedFiles from "@/components/SelectedFiles";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { loadAsyncChunk } from "@/utils/chunkRecovery";
+import { subscribeFigurePackUI } from "@/utils/closedLoopSession";
 
 export default {
     name: "layout",
@@ -50,6 +57,10 @@ export default {
         AppMain,
         TagsView,
         SelectedFiles,
+        ClosedLoopBar: () =>
+            loadAsyncChunk(() => import(/* webpackChunkName: "closed-loop-bar" */ "@/components/ClosedLoopBar")),
+        FigurePackDrawer: () =>
+            loadAsyncChunk(() => import(/* webpackChunkName: "figure-pack-drawer" */ "@/components/FigurePackDrawer")),
         QueueCompletionWatcher: () =>
             loadAsyncChunk(() => import(/* webpackChunkName: "queue-watcher" */ "@/components/QueueCompletionWatcher")),
         CommandPalette: () =>
@@ -60,6 +71,8 @@ export default {
         return {
             commandPaletteVisible: false,
             commandPaletteLoaded: false,
+            figurePackVisible: false,
+            figurePackLoaded: false,
         };
     },
     computed: {
@@ -98,6 +111,14 @@ export default {
         window.addEventListener("offline", this.changeOnlineStatus);
         window.addEventListener("keydown", this.handleKeydown);
         this.changeOnlineStatus();
+        var self = this;
+        this._unsubFigurePackUI = subscribeFigurePackUI(function (payload) {
+            if (payload && payload.action === "open") {
+                self.openFigurePack();
+            } else if (payload && payload.action === "close") {
+                self.closeFigurePack();
+            }
+        });
     },
     methods: {
         ...mapMutations({
@@ -105,6 +126,13 @@ export default {
         }),
         closeTerminal() {
             this.SET_TERMINAL_OPEN(false);
+        },
+        openFigurePack() {
+            this.figurePackLoaded = true;
+            this.figurePackVisible = true;
+        },
+        closeFigurePack() {
+            this.figurePackVisible = false;
         },
         openCommandPalette() {
             if (this.isCompact && this.sidebar && this.sidebar.opened) {
@@ -161,11 +189,16 @@ export default {
         window.removeEventListener("online", this.changeOnlineStatus);
         window.removeEventListener("offline", this.changeOnlineStatus);
         window.removeEventListener("keydown", this.handleKeydown);
+        if (this._unsubFigurePackUI) {
+            this._unsubFigurePackUI();
+            this._unsubFigurePackUI = null;
+        }
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
 .layout-root {
+    position: relative;
     width: 100%;
     height: 100%;
     height: 100dvh;
@@ -182,10 +215,12 @@ export default {
 
 .drawer-bg {
     background: rgba(15, 23, 42, 0.56);
-    width: 100%;
     top: 0;
+    right: 0;
+    bottom: 0;
     left: 0;
-    height: 100%;
+    width: auto;
+    height: auto;
     position: fixed;
     z-index: 1001;
 }

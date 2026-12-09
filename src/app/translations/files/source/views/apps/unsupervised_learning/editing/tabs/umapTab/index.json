@@ -5,7 +5,16 @@
 				"editing": {
 					"components": {
 						"tabs": {
-							"umapTab": { "title": "UMAP analysis" }
+							"umapTab": {
+								"title": "UMAP analysis",
+								"tabs": {
+									"embedding": "UMAP",
+									"clustered": "Clustered UMAP",
+									"dataset_analysis": "Dataset Analysis",
+									"markers": "Cluster Markers",
+									"marker_heatmap": "Top Cluster Marker Heatmap"
+								}
+							}
 						}
 					}
 				}

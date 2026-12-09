@@ -6,6 +6,11 @@
             :isTabDisabled="isTabDisabled"
             :isActive="isActive"
             :jobDetailsData="jobDetailsData"
+            :outcomeMode="outcomeMode"
+            :selectedResample="selectedResample"
+            :selectedModelsIDs="selectedModelsIDs"
+            :explainFeaturesRequest="currentView === 'modelInterpretationTab' ? explainFeaturesRequest : null"
+            @explain-features="$emit('explain-features', $event)"
         >
             <!-- component changes when vm.currentView changes! -->
         </component>
@@ -13,31 +18,53 @@
 </template>
 
 <script>
-import { variableImportanceTab, summaryTab, rocAnalysisTab, samrAnalysisTab, modelInterpretationTab } from "./tabs";
+import { variableImportanceTab, summaryTab, rocAnalysisTab, samrAnalysisTab, modelInterpretationTab, permutationChanceTab } from "./tabs";
 
 export default {
     name: "subTabPane",
     props: {
         currentView: {
             type: String,
-            default: "variableImportanceTab",
+            default: "variableImportanceTab"
         },
         columnName: {
             type: String,
-            default: "",
+            default: ""
         },
         isTabDisabled: {
             type: Boolean,
-            default: true,
+            default: true
         },
         isActive: {
             type: Boolean,
-            default: false,
+            default: false
         },
         jobDetailsData: {
             type: Object,
-            default: () => ({}),
+            default: function() {
+                return {};
+            }
         },
+        outcomeMode: {
+            type: String,
+            default: "classification"
+        },
+        selectedResample: {
+            type: Object,
+            default: function() {
+                return {};
+            }
+        },
+        selectedModelsIDs: {
+            type: Array,
+            default: function() {
+                return [];
+            }
+        },
+        explainFeaturesRequest: {
+            type: Object,
+            default: null
+        }
     },
     components: {
         variableImportanceTab,
@@ -45,11 +72,12 @@ export default {
         rocAnalysisTab,
         samrAnalysisTab,
         modelInterpretationTab,
+        permutationChanceTab
     },
     data() {
         return {};
     },
     created() {},
-    methods: {},
+    methods: {}
 };
 </script>

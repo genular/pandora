@@ -15,8 +15,8 @@
                         :cached-at="plotCachedAt"
                         :error-message="errorMessage"
                         empty-title="No comparison plot available"
-                        empty-description="Select at least two valid models to compare resampling performance distributions."
-                        :show-empty-action="selectedModelsIDs.length >= 2"
+                        :empty-description="minRequiredModels === 1 ? 'Select at least one valid model to render survival model summary metrics.' : 'Select at least two valid models to compare resampling performance distributions.'"
+                        :show-empty-action="selectedModelsIDs.length >= minRequiredModels"
                         empty-action-text="Reload plot"
                         @cancel="cancelSummaryRequest"
                         @generate="handleFetchSummaryPlots"
@@ -109,8 +109,12 @@ export default {
             type: Object,
             default: function () {
                 return {};
-            },
+            }
         },
+        outcomeMode: {
+            type: String,
+            default: "classification"
+        }
     },
     data() {
         return {
@@ -167,8 +171,11 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedModelId", value);
-            },
+            }
         },
+        minRequiredModels() {
+            return this.outcomeMode === "survival" ? 1 : 2;
+        }
     },
     created() {
         this._blobRegistry = createBlobRegistry();
@@ -184,7 +191,7 @@ export default {
             this.persistSummaryState();
         }, 150);
         this._debouncedFetch = debounce(() => {
-            if (!this._isViewActive || this.isTabDisabled || this.selectedModelsIDs.length < 2) {
+            if (!this._isViewActive || this.isTabDisabled || this.selectedModelsIDs.length < this.minRequiredModels) {
                 this._isDirty = true;
                 return;
             }
@@ -197,7 +204,7 @@ export default {
         this._isViewActive = Boolean(this.isActive);
         this._lastModelsSig = arraySig(this.selectedModelsIDs);
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
-        if (this.isTabDisabled === false && this.selectedModelsIDs.length >= 2) {
+        if (this.isTabDisabled === false && this.selectedModelsIDs.length >= this.minRequiredModels) {
             if (this._isViewActive) {
                 this.handleFetchSummaryPlots();
             } else {
@@ -207,7 +214,7 @@ export default {
     },
     activated() {
         this._isViewActive = true;
-        if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= 2) {
+        if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= this.minRequiredModels) {
             this._isDirty = false;
             this.handleFetchSummaryPlots();
         } else {
@@ -314,7 +321,7 @@ export default {
             });
         },
         scheduleDirtyOrRefresh() {
-            if (this.isTabDisabled || this.selectedModelsIDs.length < 2) {
+            if (this.isTabDisabled || this.selectedModelsIDs.length < this.minRequiredModels) {
                 this._isDirty = false;
                 this.clearPlotAssets();
                 this.summaryInfo = EMPTY_INFO;
@@ -348,7 +355,7 @@ export default {
             }
         },
         handleFetchSummaryPlots(forceRefresh) {
-            if (!this.selectedFeatureSetId || this.selectedModelsIDs.length < 2) {
+            if (!this.selectedFeatureSetId || this.selectedModelsIDs.length < this.minRequiredModels) {
                 return;
             }
             if (this._cancelSource) {
@@ -462,7 +469,7 @@ export default {
     watch: {
         isActive(active) {
             this._isViewActive = Boolean(active);
-            if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= 2) {
+            if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= this.minRequiredModels) {
                 this._isDirty = false;
                 this.handleFetchSummaryPlots();
             }

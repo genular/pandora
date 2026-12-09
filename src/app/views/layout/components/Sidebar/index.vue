@@ -152,6 +152,7 @@ export default {
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: 100%;
     width: 100%;
     overflow: hidden;
     background-color: #0f172a;
@@ -219,7 +220,8 @@ export default {
 }
 
 .sidebar-scroll {
-    flex: 1 1 auto;
+    flex: 1 1 0%;
+    height: auto !important;
     min-height: 0;
     background-color: #0f172a;
 

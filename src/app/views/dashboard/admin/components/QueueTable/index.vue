@@ -584,291 +584,610 @@
             ></el-pagination>
         </div>
         </div>
-        <!-- Queue Details Info Dialog -->
-        <el-dialog :visible.sync="dialogQueueDetails" :before-close="closeQueueDetailsDialog" :width="isCompact ? '96%' : '78%'" append-to-body center custom-class="queue-details-dialog">
-            <span slot="title" class="queue-details-header">
-                <el-row :gutter="12" align="top" style="line-height: 32px; padding-right: 28px;">
-                    <el-col :xs="24" :md="12" style="text-align: left">
-                        <span>{{ $t("views.dashboard.admin.components.QueueTable.dialog.title") }}</span>
-                    </el-col>
-                    <el-col :xs="24" :md="12" style="text-align: right" v-if="performaceVariables[selectedResampleIDsHash]">
-                        <el-select style="width: 100%" v-model="selectedPerformace" multiple filterable size="medium" :placeholder="$t('globals.performanceVariables.placeholder')">
-                            <el-option v-for="item in performaceVariables[selectedResampleIDsHash]" :key="item" :value="item" :label="$t(['globals.performanceVariables.options.', item, '.title'].join(''))">
-                                <span>{{ $t("globals.performanceVariables.options." + item + ".title") }}</span>
-                            </el-option>
-                        </el-select>
-                    </el-col>
-                </el-row>
-                <div class="queue-id-badges">
-                    <el-button
-                        style="cursor: copy"
-                        type="success"
-                        plain
-                        round
-                        size="mini"
+        <!-- Queue Details Inspector Dialog -->
+        <el-dialog
+            :visible.sync="dialogQueueDetails"
+            :before-close="closeQueueDetailsDialog"
+            :show-close="false"
+            :width="isMobile ? '95%' : (isCompact ? '92%' : '880px')"
+            append-to-body
+            custom-class="queue-details-dialog"
+        >
+            <!-- Dark Hero Header -->
+            <div slot="title" class="qdd-hero">
+                <div class="qdd-hero__top">
+                    <div class="qdd-hero__identity">
+                        <span class="qdd-hero__icon" aria-hidden="true">
+                            <i class="el-icon-data-analysis"></i>
+                        </span>
+                        <div class="qdd-hero__titles">
+                            <div class="qdd-hero__title-row">
+                                <span v-if="hasMetricValue(activeQueueDisplay.queueID)" class="qdd-hero__id">#{{ activeQueueDisplay.queueID }}</span>
+                                <span class="qdd-hero__name" :title="activeQueueDisplay.queueName">{{ activeQueueDisplay.queueName || $t("views.dashboard.admin.components.QueueTable.dialog.title") }}</span>
+                                <span
+                                    v-if="hasMetricValue(activeQueueDisplay.status)"
+                                    class="qdd-status-pill"
+                                    :class="'is-' + (statusFilter(activeQueueDisplay.status, 'class') || 'active')"
+                                >
+                                    <span v-if="isActiveRunningStatus(activeQueueDisplay.status)" class="status-pulse-dot" aria-hidden="true"></span>
+                                    <span>{{ statusFilter(activeQueueDisplay.status, "value") }}</span>
+                                </span>
+                                <span class="qdd-mode-pill" :class="'is-' + activeQueueDisplay.outcomeMode">
+                                    {{ activeQueueDisplay.outcomeModeLabel }}
+                                </span>
+                            </div>
+                            <div class="qdd-hero__meta">
+                                <span v-if="activeQueueDisplay.created" class="qdd-hero__meta-item">
+                                    <i class="el-icon-time" aria-hidden="true"></i>
+                                    <span>{{ activeQueueDisplay.created | parseTime("{y}-{m}-{d} {h}:{i}") }}</span>
+                                </span>
+                                <span class="qdd-hero__meta-item">
+                                    <i class="el-icon-timer" aria-hidden="true"></i>
+                                    <span v-if="activeQueueDisplay.queueProcessingTime > 0">{{ activeQueueDisplay.queueProcessingTime | millisecondsToStr }}</span>
+                                    <span v-else>0s / Pending</span>
+                                </span>
+                                <span class="qdd-hero__meta-item">
+                                    <span>Sparsity {{ Math.round((Number(activeQueueDisplay.sparsity) || 0) * 100).toFixed(0) }}%</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="qdd-hero__close"
+                        :aria-label="tOr('globals.buttons.close', 'Close')"
+                        :title="tOr('globals.buttons.close', 'Close')"
+                        @click="closeQueueDetailsDialog"
+                    >
+                        <i class="el-icon-close" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <!-- Pipeline Configuration Strip -->
+                <div v-if="activeQueueConfigChips.length > 0" class="qdd-config-strip">
+                    <span
+                        v-for="(chip, cIdx) in activeQueueConfigChips"
+                        :key="'qcfg-' + cIdx"
+                        class="qdd-config-chip"
+                        :class="chip.tone ? 'is-' + chip.tone : ''"
+                    >
+                        <strong v-if="chip.label">{{ chip.label }}:</strong>
+                        <span>{{ chip.value }}</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Inspector Body -->
+            <div class="qdd-body">
+                <!-- 4-Card At-a-Glance KPI Summary -->
+                <div class="qdd-kpi-grid">
+                    <div class="qdd-kpi-card is-highlight">
+                        <div class="qdd-kpi__eyebrow">{{ dialogKpiSummary.bestEyebrow }}</div>
+                        <div class="qdd-kpi__value">{{ dialogKpiSummary.bestValue }}</div>
+                        <div class="qdd-kpi__sub" :title="dialogKpiSummary.bestSub">{{ dialogKpiSummary.bestSub }}</div>
+                    </div>
+                    <div class="qdd-kpi-card">
+                        <div class="qdd-kpi__eyebrow">Cohort &amp; Features</div>
+                        <div class="qdd-kpi__value">{{ dialogKpiSummary.cohortValue }}</div>
+                        <div class="qdd-kpi__sub">{{ dialogKpiSummary.cohortSub }}</div>
+                    </div>
+                    <div class="qdd-kpi-card">
+                        <div class="qdd-kpi__eyebrow">Model Execution</div>
+                        <div class="qdd-kpi__value" :class="dialogKpiSummary.modelsToneClass">{{ dialogKpiSummary.modelsValue }}</div>
+                        <div class="qdd-kpi__sub">{{ dialogKpiSummary.modelsSub }}</div>
+                    </div>
+                    <div class="qdd-kpi-card">
+                        <div class="qdd-kpi__eyebrow">{{ dialogKpiSummary.benchEyebrow }}</div>
+                        <div class="qdd-kpi__value" :class="dialogKpiSummary.benchToneClass">{{ dialogKpiSummary.benchValue }}</div>
+                        <div class="qdd-kpi__sub">{{ dialogKpiSummary.benchSub }}</div>
+                    </div>
+                </div>
+
+                <!-- Section 1: Data Splits (Resamples) -->
+                <section class="qdd-section">
+                    <div class="qdd-section__header">
+                        <div class="qdd-section__title-group">
+                            <h4 class="qdd-section__title">Data Splits</h4>
+                            <span class="qdd-count-pill">
+                                <template v-if="currentQueueResamples.length > 1">{{ selectedResampleIDs.length }} / {{ currentQueueResamples.length }} selected</template>
+                                <template v-else>{{ currentQueueResamples.length }}</template>
+                            </span>
+                        </div>
+                        <div v-if="currentQueueResamples.length > 1" class="qdd-section__actions">
+                            <button
+                                v-if="hasPermutedNullResamples"
+                                type="button"
+                                class="qdd-mini-link"
+                                @click="selectResamplePreset('real')"
+                            >Real only</button>
+                            <button
+                                type="button"
+                                class="qdd-mini-link"
+                                @click="selectResamplePreset('all')"
+                            >Select all</button>
+                        </div>
+                    </div>
+
+                    <!-- Empty state when queue was stopped/queued before partitions were generated -->
+                    <div v-if="!resamplesListLoading && currentQueueResamples.length === 0" class="qdd-empty-box">
+                        <div class="qdd-empty-box__title">
+                            <i class="el-icon-info" aria-hidden="true"></i>
+                            <span>No train/test splits were executed for this task.</span>
+                        </div>
+                        <p v-if="activeQueueDisplay.configuredPackages.length > 0" class="qdd-empty-box__sub">
+                            Configured algorithms ({{ activeQueueDisplay.configuredPackages.length }}):
+                            <span
+                                v-for="pkg in activeQueueDisplay.configuredPackages"
+                                :key="'cfgp-' + pkg.id + '-' + pkg.internal_id"
+                                class="qdd-pkg-chip"
+                            >{{ pkg.label }} <code>{{ pkg.internal_id }}</code></span>
+                        </p>
+                    </div>
+
+                    <!-- Mobile Split Cards (< 768px) — zero horizontal overflow -->
+                    <div
+                        v-else-if="isMobile"
+                        v-loading="resamplesListLoading"
+                        class="qdd-mobile-splits"
+                    >
+                        <div
+                            v-for="split in currentQueueResamples"
+                            :key="'msplit-' + split.resampleID"
+                            class="qdd-split-card"
+                            :class="{
+                                'is-selected': isResampleSelected(split.resampleID),
+                                'is-null': isPermutedNullRow(split),
+                            }"
+                            @click="toggleMobileResampleRow(split)"
+                        >
+                            <div class="qdd-split-card__top">
+                                <div class="qdd-split-card__left">
+                                    <el-checkbox
+                                        :value="isResampleSelected(split.resampleID)"
+                                        :aria-label="'Select split ' + split.resampleID"
+                                        @click.native.stop
+                                        @change="setMobileResampleChecked(split, $event)"
+                                    ></el-checkbox>
+                                    <span class="qdd-mono-id">Split #{{ split.resampleID }}</span>
+                                    <span class="qdd-source-badge" :class="getResampleSourceClass(split)">
+                                        {{ getResampleSourceLabel(split) }}
+                                    </span>
+                                    <span v-if="split.outcomeLabel" class="qdd-target-pill">{{ split.outcomeLabel }}</span>
+                                </div>
+                                <span class="qdd-split-card__time">
+                                    <template v-if="hasMetricValue(split.processing_time) && Number(split.processing_time) > 0">
+                                        {{ split.processing_time | millisecondsToStr }}
+                                    </template>
+                                    <template v-else>0s</template>
+                                </span>
+                            </div>
+                            <div class="qdd-split-card__stats">
+                                <span class="qdd-stat-pill">
+                                    <strong>{{ hasMetricValue(split.samplesTotal) ? split.samplesTotal : "N/A" }}</strong> samples
+                                    <template v-if="Number(split.samplesTraining) > 0 || Number(split.samplesTesting) > 0">
+                                        ({{ split.samplesTraining }} train / {{ split.samplesTesting }} test)
+                                    </template>
+                                </span>
+                                <span class="qdd-stat-pill">
+                                    <strong>{{ hasMetricValue(split.featuresTotal) ? split.featuresTotal : "N/A" }}</strong> features
+                                </span>
+                                <span class="qdd-stat-pill">
+                                    <strong>{{ Number(split.models_success || 0) }}/{{ Number(split.modelsTotal || 0) }}</strong> models
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Desktop / Tablet Splits Table (>= 768px) -->
+                    <el-table
+                        v-else
+                        ref="resamplesDetailsTable"
+                        v-loading="resamplesListLoading"
+                        :data="currentQueueResamples"
+                        :empty-text="$t('views.dashboard.admin.components.QueueTable.dialog.no_data')"
+                        @selection-change="getDatasetResamplesModels"
+                        :row-class-name="resampleDetailsRowClassName"
+                        row-key="resampleID"
+                        :border="true"
+                        fit
+                        size="small"
+                        class="qdd-splits-table"
+                        style="width: 100%"
+                        :max-height="210"
+                    >
+                        <el-table-column type="selection" reserve-selection width="40" align="center"></el-table-column>
+                        <el-table-column align="center" width="70" label="Split" prop="resampleID">
+                            <template slot-scope="scope">
+                                <span class="qdd-mono-id">#{{ scope.row.resampleID }}</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column align="center" width="116" label="Source">
+                            <template slot-scope="scope">
+                                <span class="qdd-source-badge" :class="getResampleSourceClass(scope.row)">
+                                    {{ getResampleSourceLabel(scope.row) }}
+                                </span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column align="left" min-width="104" label="Target" :show-overflow-tooltip="true">
+                            <template slot-scope="scope">
+                                <span class="qdd-target-text">{{ scope.row.outcomeLabel || activeQueueDisplay.primaryOutcome || "—" }}</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column align="center" min-width="184" prop="samplesTotal" sortable label="Samples (Train / Test)">
+                            <template slot-scope="scope">
+                                <span v-if="hasMetricValue(scope.row.samplesTotal)" class="queue-tabular-val">
+                                    <strong>{{ scope.row.samplesTotal }}</strong>
+                                    <span v-if="Number(scope.row.samplesTraining) > 0 || Number(scope.row.samplesTesting) > 0" class="qdd-muted-inline">
+                                        ({{ scope.row.samplesTraining }} / {{ scope.row.samplesTesting }})
+                                    </span>
+                                </span>
+                                <span v-else class="queue-muted-val">N/A</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column align="center" width="92" prop="featuresTotal" sortable label="Features">
+                            <template slot-scope="scope">
+                                <span v-if="hasMetricValue(scope.row.featuresTotal)" class="queue-tabular-val">{{ scope.row.featuresTotal }}</span>
+                                <span v-else class="queue-muted-val">N/A</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column align="center" width="86" prop="modelsTotal" label="Models">
+                            <template slot-scope="scope">
+                                <span class="queue-tabular-val">
+                                    <strong>{{ Number(scope.row.models_success || 0) }}</strong>
+                                    <span class="qdd-muted-inline">/ {{ Number(scope.row.modelsTotal || 0) }}</span>
+                                </span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column align="center" width="102" prop="processing_time" label="Duration">
+                            <template slot-scope="scope">
+                                <span v-if="hasMetricValue(scope.row.processing_time) && Number(scope.row.processing_time) > 0" class="queue-tabular-val">
+                                    {{ scope.row.processing_time | millisecondsToStr }}
+                                </span>
+                                <span v-else class="queue-muted-val">0s</span>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </section>
+
+                <!-- Section 2: Models Performance Leaderboard -->
+                <section v-if="currentQueueResamples.length > 0" class="qdd-section qdd-models-section">
+                    <div class="qdd-models-toolbar">
+                        <div class="qdd-models-toolbar__top">
+                            <div class="qdd-section__title-group">
+                                <h4 class="qdd-section__title">Models Leaderboard</h4>
+                                <span class="qdd-count-pill">{{ displayedModelsList.length }}</span>
+                                <div v-if="failedModelsCount > 0" class="qdd-status-filter-pills">
+                                    <button
+                                        type="button"
+                                        class="qdd-filter-pill"
+                                        :class="{ 'is-active': modelStatusFilter === 'all' }"
+                                        @click="modelStatusFilter = 'all'"
+                                    >All ({{ modelsList.length }})</button>
+                                    <button
+                                        type="button"
+                                        class="qdd-filter-pill"
+                                        :class="{ 'is-active': modelStatusFilter === 'success' }"
+                                        @click="modelStatusFilter = 'success'"
+                                    >Passed ({{ succeededModelsCount }})</button>
+                                    <button
+                                        type="button"
+                                        class="qdd-filter-pill is-danger"
+                                        :class="{ 'is-active': modelStatusFilter === 'failed' }"
+                                        @click="modelStatusFilter = 'failed'"
+                                    >Failed ({{ failedModelsCount }})</button>
+                                </div>
+                            </div>
+
+                            <div class="qdd-metrics-picker" v-if="availablePerformanceVars.length > 0">
+                                <span class="qdd-metrics-picker__label">Metrics</span>
+                                <el-select
+                                    class="qdd-metrics-select"
+                                    v-model="selectedPerformace"
+                                    multiple
+                                    filterable
+                                    :collapse-tags="isMobile && selectedPerformace.length > 2"
+                                    size="small"
+                                    :placeholder="$t('globals.performanceVariables.placeholder')"
+                                >
+                                    <el-option
+                                        v-for="item in availablePerformanceVars"
+                                        :key="item"
+                                        :value="item"
+                                        :label="getPerformanceVariableTitle(item)"
+                                    >
+                                        <span>{{ getPerformanceVariableTitle(item) }}</span>
+                                    </el-option>
+                                </el-select>
+                            </div>
+                        </div>
+
+                        <!-- 1-Tap Quick Metric Chips + Optional Search -->
+                        <div v-if="quickMetricChips.length > 0 || modelsList.length > 5" class="qdd-models-toolbar__sub">
+                            <div v-if="quickMetricChips.length > 0" class="qdd-quick-chips">
+                                <button
+                                    v-for="mKey in quickMetricChips"
+                                    :key="'qm-' + mKey"
+                                    type="button"
+                                    class="qdd-metric-chip"
+                                    :class="{
+                                        'is-active': selectedPerformace.indexOf(mKey) !== -1,
+                                        'is-primary': primaryMetricKey === mKey,
+                                    }"
+                                    @click="toggleQuickMetric(mKey)"
+                                >
+                                    <span>{{ getPerformanceVariableShortTitle(mKey) }}</span>
+                                </button>
+                            </div>
+                            <el-input
+                                v-if="modelsList.length > 5"
+                                v-model="modelSearchQuery"
+                                size="mini"
+                                clearable
+                                prefix-icon="el-icon-search"
+                                placeholder="Filter algorithm..."
+                                class="qdd-model-search"
+                            ></el-input>
+                        </div>
+                    </div>
+
+                    <!-- Empty Models State -->
+                    <div v-if="!modelsListLoading && displayedModelsList.length === 0" class="qdd-empty-box is-compact">
+                        <div class="qdd-empty-box__title">
+                            <i class="el-icon-tickets" aria-hidden="true"></i>
+                            <span v-if="selectedResampleIDs.length === 0">Select a data split above to inspect trained models.</span>
+                            <span v-else-if="modelsList.length === 0">No trained models recorded for the selected split yet.</span>
+                            <span v-else>No models match the active status/search filter.</span>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Ranked Model Cards (< 768px) — scores immediately visible without horizontal scrolling -->
+                    <div
+                        v-else-if="isMobile"
+                        v-loading="modelsListLoading"
+                        class="qdd-mobile-models"
+                    >
+                        <article
+                            v-for="(mRow, mIdx) in displayedModelsList"
+                            :key="'mcard-' + mRow.modelID + '-' + mIdx"
+                            class="qdd-model-card"
+                            :class="{
+                                'is-top': mRow.rank === 1 && Number(mRow.status) > 0 && !mRow.isPermutedNull,
+                                'is-failed': Number(mRow.status) <= 0,
+                                'is-null': Boolean(mRow.isPermutedNull),
+                            }"
+                        >
+                            <div class="qdd-model-card__head">
+                                <div class="qdd-model-card__title-wrap">
+                                    <span v-if="Number(mRow.status) <= 0" class="qdd-rank-badge is-failed" title="Failed">
+                                        <i class="el-icon-warning" aria-hidden="true"></i>
+                                    </span>
+                                    <span v-else-if="mRow.isPermutedNull" class="qdd-rank-badge is-null" title="Permuted Null Control">
+                                        NULL
+                                    </span>
+                                    <span v-else class="qdd-rank-badge" :class="{ 'is-first': (mRow.rank || (mIdx + 1)) === 1 }">
+                                        #{{ mRow.rank || (mIdx + 1) }}
+                                    </span>
+                                    <div class="qdd-model-card__names">
+                                        <span class="qdd-model-card__label">{{ getModelDisplayLabel(mRow) }}</span>
+                                        <div class="qdd-model-card__codes">
+                                            <code v-if="mRow.modelName" class="qdd-code-tag">{{ mRow.modelName }}</code>
+                                            <span class="qdd-meta-dot">Model #{{ mRow.modelID }}</span>
+                                            <span v-if="selectedResampleIDs.length > 1" class="qdd-meta-dot">Split #{{ mRow.resampleID }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="qdd-model-card__runtime">
+                                    <i class="el-icon-timer" aria-hidden="true"></i>
+                                    <span v-if="hasMetricValue(mRow.training_time) && Number(mRow.training_time) > 0">{{ mRow.training_time | millisecondsToStr }}</span>
+                                    <span v-else-if="hasMetricValue(mRow.processing_time) && Number(mRow.processing_time) > 0">{{ mRow.processing_time | millisecondsToStr }}</span>
+                                    <span v-else>&lt;1s</span>
+                                </span>
+                            </div>
+
+                            <!-- Prominent Selected Metrics Grid (zero horizontal scroll!) -->
+                            <div
+                                v-if="selectedPerformace.length > 0 && canShowModelMetrics(mRow)"
+                                class="qdd-model-metrics-grid"
+                                :class="{ 'is-single': selectedPerformace.length === 1 }"
+                            >
+                                <div
+                                    v-for="pKey in selectedPerformace"
+                                    :key="'mmet-' + mRow.modelID + '-' + pKey"
+                                    class="qdd-metric-tile"
+                                    :class="{ 'is-primary': pKey === primaryMetricKey }"
+                                >
+                                    <div class="qdd-metric-tile__row">
+                                        <span class="qdd-metric-tile__name">{{ getPerformanceVariableShortTitle(pKey) }}</span>
+                                        <span class="qdd-metric-tile__score">
+                                            {{ formatInspectorMetric(pKey, mRow.performance ? mRow.performance[pKey] : null) }}
+                                            <small v-if="formatInspectorMetricPct(pKey, mRow.performance ? mRow.performance[pKey] : null)" class="qdd-metric-tile__pct">
+                                                {{ formatInspectorMetricPct(pKey, mRow.performance ? mRow.performance[pKey] : null) }}
+                                            </small>
+                                        </span>
+                                    </div>
+                                    <div v-if="getMetricBarPercent(pKey, mRow.performance ? mRow.performance[pKey] : null) !== null" class="qdd-score-bar">
+                                        <div
+                                            class="qdd-score-bar__fill"
+                                            :class="{ 'is-top': mRow.rank === 1 && !mRow.isPermutedNull }"
+                                            :style="{ width: getMetricBarPercent(pKey, mRow.performance ? mRow.performance[pKey] : null) + '%' }"
+                                        ></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Touch-accessible inline error box when a model failed -->
+                            <div v-if="Number(mRow.status) <= 0" class="qdd-model-error-box">
+                                <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                                <span>{{ mRow.error || "Model training did not complete." }}</span>
+                            </div>
+                        </article>
+                    </div>
+
+                    <!-- Desktop / Tablet Ranked Leaderboard Table (>= 768px) -->
+                    <el-table
+                        v-else
+                        ref="modelDetailsTable"
+                        v-loading="modelsListLoading"
+                        @sort-change="
+                            ({ column, prop, order }) => {
+                                deepSort({ column, prop, order }, 'modelsList', null, null, null);
+                            }
+                        "
+                        :data="displayedModelsList"
+                        :empty-text="$t('views.dashboard.admin.components.QueueTable.dialog.no_data')"
+                        :row-class-name="modelDetailsTableRowClassName"
+                        row-key="modelID"
+                        :border="true"
+                        size="small"
+                        class="qdd-models-table"
+                        style="width: 100%"
+                        :max-height="310"
+                    >
+                        <el-table-column align="center" width="68" label="Rank">
+                            <template slot-scope="scope">
+                                <div v-if="Number(scope.row.status) <= 0">
+                                    <el-tooltip effect="dark" placement="top-start">
+                                        <div slot="content">
+                                            {{ $t("views.dashboard.admin.components.QueueTable.dialog.models_table.header.status.options.error") }}:
+                                            {{ scope.row.error || "Failed" }}
+                                        </div>
+                                        <span class="qdd-rank-badge is-failed"><i class="el-icon-warning"></i></span>
+                                    </el-tooltip>
+                                </div>
+                                <span v-else-if="scope.row.isPermutedNull" class="qdd-rank-badge is-null" title="Permuted Null Control">NULL</span>
+                                <span v-else class="qdd-rank-badge" :class="{ 'is-first': (scope.row.rank || (scope.$index + 1)) === 1 }">
+                                    #{{ scope.row.rank || (scope.$index + 1) }}
+                                </span>
+                            </template>
+                        </el-table-column>
+
+                        <el-table-column
+                            align="left"
+                            min-width="220"
+                            prop="modelName"
+                            sortable
+                            :label="$t('views.dashboard.admin.components.QueueTable.dialog.models_table.header.analasys_method')"
+                        >
+                            <template slot-scope="scope">
+                                <div class="qdd-algo-cell">
+                                    <div class="qdd-algo-cell__main">
+                                        <span class="qdd-algo-cell__label">{{ getModelDisplayLabel(scope.row) }}</span>
+                                        <code v-if="scope.row.modelName" class="qdd-code-tag">{{ scope.row.modelName }}</code>
+                                        <span v-if="scope.row.isPermutedNull" class="qdd-null-tag">Permuted Null</span>
+                                    </div>
+                                    <div class="qdd-algo-cell__sub">
+                                        <span>Model #{{ scope.row.modelID }}</span>
+                                        <span v-if="Number(scope.row.status) <= 0 && scope.row.error" class="qdd-algo-cell__err" :title="scope.row.error">
+                                            · {{ scope.row.error }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </template>
+                        </el-table-column>
+
+                        <el-table-column v-if="currentQueueResamples.length > 1" align="center" width="76" label="Split">
+                            <template slot-scope="scope">
+                                <span class="qdd-mono-id">#{{ scope.row.resampleID }}</span>
+                            </template>
+                        </el-table-column>
+
+                        <el-table-column
+                            align="center"
+                            width="112"
+                            prop="training_time"
+                            sortable
+                            label="Runtime"
+                        >
+                            <template slot-scope="scope">
+                                <span v-if="hasMetricValue(scope.row.training_time) && Number(scope.row.training_time) > 0" class="queue-tabular-val">
+                                    {{ scope.row.training_time | millisecondsToStr }}
+                                </span>
+                                <span v-else-if="hasMetricValue(scope.row.processing_time) && Number(scope.row.processing_time) > 0" class="queue-tabular-val">
+                                    {{ scope.row.processing_time | millisecondsToStr }}
+                                </span>
+                                <span v-else class="queue-muted-val">&lt;1s</span>
+                            </template>
+                        </el-table-column>
+
+                        <el-table-column
+                            min-width="136"
+                            align="right"
+                            v-for="(performanceItem, performanceIndex) in selectedPerformace"
+                            :prop="'performance|' + performanceItem"
+                            :key="performanceItem + '_' + performanceIndex"
+                            :label="getPerformanceVariableShortTitle(performanceItem)"
+                            sortable="custom"
+                            :sort-orders="['descending', 'ascending']"
+                        >
+                            <template slot-scope="scope">
+                                <div v-if="canShowModelMetrics(scope.row) && scope.row.performance && hasMetricValue(scope.row.performance[performanceItem])" class="qdd-table-metric">
+                                    <div class="qdd-table-metric__nums">
+                                        <strong class="queue-tabular-val">{{ formatInspectorMetric(performanceItem, scope.row.performance[performanceItem]) }}</strong>
+                                        <small v-if="formatInspectorMetricPct(performanceItem, scope.row.performance[performanceItem])" class="qdd-table-metric__pct">
+                                            {{ formatInspectorMetricPct(performanceItem, scope.row.performance[performanceItem]) }}
+                                        </small>
+                                    </div>
+                                    <div v-if="getMetricBarPercent(performanceItem, scope.row.performance[performanceItem]) !== null" class="qdd-score-bar is-table">
+                                        <div
+                                            class="qdd-score-bar__fill"
+                                            :class="{ 'is-top': scope.row.rank === 1 && !scope.row.isPermutedNull }"
+                                            :style="{ width: getMetricBarPercent(performanceItem, scope.row.performance[performanceItem]) + '%' }"
+                                        ></div>
+                                    </div>
+                                </div>
+                                <span v-else class="queue-muted-val">—</span>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </section>
+            </div>
+
+            <!-- Dedicated Action Footer -->
+            <div slot="footer" class="qdd-footer">
+                <div class="qdd-footer__ids">
+                    <button
+                        type="button"
+                        class="qdd-copy-chip"
                         :disabled="!hasMetricValue(selectedQueueID)"
                         :title="tOr('globals.buttons.copy', 'Click to copy')"
                         @click="copyBadgeText(selectedQueueID, $event)"
                     >
-                        {{ $t("views.dashboard.admin.components.QueueTable.dialog.selected_queue_id") }}<template v-if="hasMetricValue(selectedQueueID)">: {{ selectedQueueID }}</template>
-                    </el-button>
-                    <el-button
-                        style="cursor: copy"
-                        type="success"
-                        plain
-                        round
-                        size="mini"
-                        :disabled="selectedResampleIDs.length === 0"
+                        <i class="el-icon-document-copy" aria-hidden="true"></i>
+                        <span>Queue #{{ hasMetricValue(selectedQueueID) ? selectedQueueID : "—" }}</span>
+                    </button>
+                    <button
+                        v-if="selectedResampleIDs.length > 0"
+                        type="button"
+                        class="qdd-copy-chip"
                         :title="tOr('globals.buttons.copy', 'Click to copy')"
                         @click="copyBadgeText(selectedResampleIDs.join(', '), $event)"
                     >
-                        {{ $t("views.dashboard.admin.components.QueueTable.dialog.selected_resamples_ids") }}<template v-if="selectedResampleIDs.length > 0">: {{ selectedResampleIDs.join(", ") }}</template>
-                    </el-button>
+                        <i class="el-icon-document-copy" aria-hidden="true"></i>
+                        <span>Split #{{ selectedResampleIDs.join(", ") }}</span>
+                    </button>
                 </div>
-            </span>
-            <span>
-                <!-- Resample data -->
-                <el-row align="top">
-                    <el-col :span="24">
-                        <el-table
-                            ref="resamplesDetailsTable"
-                            v-loading="resamplesListLoading"
-                            :data="currentQueueResamples"
-                            :empty-text="$t('views.dashboard.admin.components.QueueTable.dialog.no_data')"
-                            @selection-change="getDatasetResamplesModels"
-                            row-key="resampleID"
-                            :border="true"
-                            fit
-                            style="width: 100%"
-                            :size="isMobile ? 'mini' : 'small'"
-                            :max-height="isMobile ? 190 : 220"
-                        >
-                            <el-table-column type="selection" reserve-selection width="42" :fixed="isMobile ? false : true"></el-table-column>
-                            <el-table-column
-                                align="center"
-                                min-width="122"
-                                :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.resample_id')"
-                                prop="resampleID"
-                                :render-header="
-                                    (h, { column, store }) => {
-                                        return renderHeader(h, { column, store }, 'resamplesDetailsTable');
-                                    }
-                                "
-                            >
-                                <template slot-scope="scope">
-                                    <span>{{ scope.row.resampleID }}</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column
-                                align="center"
-                                min-width="148"
-                                :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.processingTime')"
-                                prop="processing_time"
-                                :render-header="
-                                    (h, { column, store }) => {
-                                        return renderHeader(h, { column, store }, 'resamplesDetailsTable');
-                                    }
-                                "
-                            >
-                                <template slot-scope="scope">
-                                    <span v-if="hasMetricValue(scope.row.processing_time) && Number(scope.row.processing_time) > 0">{{ scope.row.processing_time | millisecondsToStr }}</span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" align="center" :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.title')" width="78">
-                                <template slot-scope="scope">
-                                    <div v-if="scope.row.dataSource === 1">
-                                        <el-tooltip class="item" effect="dark" placement="top-start">
-                                            <div slot="content">{{ $t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.initial") }}</div>
-                                            <span class="el-icon-more"></span>
-                                        </el-tooltip>
-                                    </div>
-                                    <div v-else-if="scope.row.dataSource === 2">
-                                        <el-tooltip class="item" effect="dark" placement="top-start">
-                                            <div slot="content">Original RFE</div>
-                                            <span class="el-icon-more"></span>
-                                        </el-tooltip>
-                                    </div>
-                                    <div v-else>
-                                        <el-tooltip class="item" effect="dark" placement="top-start">
-                                            <div slot="content">{{ $t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.predicted") }}</div>
-                                            <span class="el-icon-more-outline"></span>
-                                        </el-tooltip>
-                                    </div>
-                                </template>
-                            </el-table-column>
-                            <el-table-column
-                                align="center"
-                                min-width="132"
-                                prop="samplesTotal"
-                                sortable
-                                :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.total_samples')"
-                                :render-header="
-                                    (h, { column, store }) => {
-                                        return renderHeader(h, { column, store }, 'resamplesDetailsTable');
-                                    }
-                                "
-                            >
-                                <template slot-scope="scope">
-                                    <span v-if="hasMetricValue(scope.row.samplesTotal)">{{ scope.row.samplesTotal }}</span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column
-                                align="center"
-                                min-width="132"
-                                prop="featuresTotal"
-                                sortable
-                                :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.total_features')"
-                                :render-header="
-                                    (h, { column, store }) => {
-                                        return renderHeader(h, { column, store }, 'resamplesDetailsTable');
-                                    }
-                                "
-                            >
-                                <template slot-scope="scope">
-                                    <span v-if="hasMetricValue(scope.row.featuresTotal)">{{ scope.row.featuresTotal }}</span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column
-                                align="center"
-                                min-width="178"
-                                prop="samplesTraining"
-                                sortable
-                                :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.total_samples_training')"
-                                :render-header="
-                                    (h, { column, store }) => {
-                                        return renderHeader(h, { column, store }, 'resamplesDetailsTable');
-                                    }
-                                "
-                            >
-                                <template slot-scope="scope">
-                                    <span v-if="hasMetricValue(scope.row.samplesTraining)">{{ scope.row.samplesTraining }}</span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column
-                                align="center"
-                                min-width="172"
-                                prop="samplesTesting"
-                                sortable
-                                :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.total_samples_testing')"
-                                :render-header="
-                                    (h, { column, store }) => {
-                                        return renderHeader(h, { column, store }, 'resamplesDetailsTable');
-                                    }
-                                "
-                            >
-                                <template slot-scope="scope">
-                                    <span v-if="hasMetricValue(scope.row.samplesTesting)">{{ scope.row.samplesTesting }}</span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column
-                                align="center"
-                                min-width="168"
-                                :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.total_models_processed')"
-                                prop="modelsTotal"
-                                :render-header="
-                                    (h, { column, store }) => {
-                                        return renderHeader(h, { column, store }, 'resamplesDetailsTable');
-                                    }
-                                "
-                            >
-                                <template slot-scope="scope">
-                                    <span>{{ scope.row.modelsTotal }}</span>
-                                </template>
-                            </el-table-column>
-                        </el-table>
-                    </el-col>
-                </el-row>
-                <!-- Model Details data -->
-                <el-row style="margin-top: 12px;">
-                    <el-col :span="24">
-                        <el-table
-                            ref="modelDetailsTable"
-                            v-loading="modelsListLoading"
-                            @sort-change="
-                                ({ column, prop, order }) => {
-                                    deepSort({ column, prop, order }, 'modelsList', null, null, null);
-                                }
-                            "
-                            :data="modelsList"
-                            :empty-text="$t('views.dashboard.admin.components.QueueTable.dialog.no_data')"
-                            :row-class-name="modelDetailsTableRowClassName"
-                            row-key="modelID"
-                            style="width: 100%"
-                            :max-height="isMobile ? 260 : 320"
-                            :size="isMobile ? 'mini' : 'small'"
-                        >
-                            <el-table-column
-                                :fixed="isMobile ? false : true"
-                                align="center"
-                                width="50"
-                                prop="status"
-                                :filters="[
-                                    { text: 'Failed', value: 0 },
-                                    { text: 'Success', value: 1 },
-                                ]"
-                                :filter-method="filterModelStatus"
-                                filter-placement="bottom-end"
-                            >
-                                <template slot-scope="scope">
-                                    <div v-if="scope.row.status > 0"><span class="el-icon-success"></span></div>
-                                    <div v-else>
-                                        <el-tooltip class="item" effect="dark" placement="top-start">
-                                            <div slot="content">
-                                                {{ $t("views.dashboard.admin.components.QueueTable.dialog.models_table.header.status.options.error") }}:
-                                                {{ scope.row.error }}
-                                            </div>
-                                            <span class="el-icon-warning"></span>
-                                        </el-tooltip>
-                                    </div>
-                                </template>
-                            </el-table-column>
-                            <el-table-column align="center" width="115" :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.resample_id')">
-                                <template slot-scope="scope">
-                                    <span>{{ scope.row.resampleID }}</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column align="center" width="115" :label="$t('views.dashboard.admin.components.QueueTable.dialog.models_table.header.model_id')">
-                                <template slot-scope="scope">
-                                    <span>{{ scope.row.modelID }}</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column align="left" min-width="150" prop="modelName" sortable :label="$t('views.dashboard.admin.components.QueueTable.dialog.models_table.header.analasys_method')">
-                                <template slot-scope="scope">
-                                    <span v-if="scope.row.modelName">{{ scope.row.modelName }}</span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column align="center" min-width="120" prop="training_time" sortable :label="$t('views.dashboard.admin.components.QueueTable.dialog.models_table.header.processing_time')">
-                                <template slot-scope="scope">
-                                    <span v-if="hasMetricValue(scope.row.training_time)">{{ scope.row.training_time | millisecondsToStr }}</span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                            <el-table-column
-                                min-width="115"
-                                v-for="(performanceItem, performanceIndex) in selectedPerformace"
-                                :prop="'performance|' + performanceItem"
-                                :key="performanceItem + '_' + performanceIndex"
-                                :label="$t(['globals.performanceVariables.options.', performanceItem, '.title'].join(''))"
-                                sortable="custom"
-                                :sort-orders="['ascending', 'descending']"
-                            >
-                                <template slot-scope="scope">
-                                    <span v-if="scope.row.performance && hasMetricValue(scope.row.performance[performanceItem])">
-                                        {{ scope.row.performance[performanceItem] }}
-                                    </span>
-                                    <span v-else>N/A</span>
-                                </template>
-                            </el-table-column>
-                        </el-table>
-                    </el-col>
-                </el-row>
-            </span>
+                <div class="qdd-footer__actions">
+                    <el-button
+                        v-if="activeQueueRow"
+                        size="small"
+                        plain
+                        icon="el-icon-download"
+                        @click="handleDialogOperation('download')"
+                    >{{ $t("views.dashboard.admin.components.QueueTable.table.operations.download.title") || "Download" }}</el-button>
+                    <el-button
+                        v-if="Number(activeQueueDisplay.status) === 5"
+                        size="small"
+                        type="success"
+                        class="qdd-explore-cta"
+                        icon="el-icon-data-analysis"
+                        @click="handleDialogOperation('explore')"
+                    >{{ tOr("views.dashboard.admin.components.QueueTable.table.operations.explore.title", "Explore Results") }}</el-button>
+                    <el-button
+                        size="small"
+                        @click="closeQueueDetailsDialog"
+                    >{{ tOr("globals.buttons.close", "Close") }}</el-button>
+                </div>
+            </div>
         </el-dialog>
     </div>
 </template>
@@ -938,6 +1257,7 @@ export default {
 
             // Plain object maps keyed by queueID / resamplesIDsHash (replaces sparse arrays)
             resamplesList: {},
+            queueSummaries: {},
             resamplesListLoading: false,
 
             selectedResampleIDs: [],
@@ -948,6 +1268,8 @@ export default {
 
             performaceVariables: {},
             selectedPerformace: [],
+            modelStatusFilter: "all",
+            modelSearchQuery: "",
 
             selectedQueueRows: [],
             lastUpdatedAt: 0,
@@ -1023,6 +1345,405 @@ export default {
                 return [];
             }
             return this.resamplesList[this.selectedQueueID] || [];
+        },
+        activeQueueRow() {
+            if (!this.hasMetricValue(this.selectedQueueID)) {
+                return null;
+            }
+            const target = String(this.selectedQueueID);
+            for (let i = 0; i < this.queueList.length; i++) {
+                const r = this.queueList[i];
+                if (r && String(this.getRowQueueID(r)) === target) {
+                    return r;
+                }
+            }
+            return null;
+        },
+        activeQueueSummary() {
+            if (!this.hasMetricValue(this.selectedQueueID)) {
+                return null;
+            }
+            return this.queueSummaries[this.selectedQueueID] || null;
+        },
+        activeQueueDisplay() {
+            const sum = this.activeQueueSummary;
+            const row = this.activeQueueRow;
+            const qid = sum && this.hasMetricValue(sum.queueID)
+                ? sum.queueID
+                : (row ? this.getRowQueueID(row) : this.selectedQueueID);
+            const rawMode = sum && sum.outcomeMode ? String(sum.outcomeMode).toLowerCase() : "classification";
+            const modeMap = {
+                classification: "Classification",
+                regression: "Regression",
+                survival: "Survival",
+            };
+            const outcomes = sum && Array.isArray(sum.outcomes) ? sum.outcomes : [];
+            let primaryOutcome = "";
+            if (outcomes.length > 0 && outcomes[0] && outcomes[0].original) {
+                primaryOutcome = outcomes[0].original;
+            }
+            return {
+                queueID: qid,
+                queueName: (sum && sum.queueName) ? sum.queueName : (row && row.queueName ? row.queueName : ""),
+                status: sum && this.hasMetricValue(sum.status) ? Number(sum.status) : (row ? Number(row.status) : null),
+                created: (sum && sum.created) ? sum.created : (row ? row.created : null),
+                queueProcessingTime: sum && this.hasMetricValue(sum.queueProcessingTime)
+                    ? Number(sum.queueProcessingTime)
+                    : (row ? Number(row.queueProcessingTime || 0) : 0),
+                sparsity: sum && this.hasMetricValue(sum.sparsity)
+                    ? Number(sum.sparsity)
+                    : (row ? Number(row.sparsity || 0) : 0),
+                queueExtraction: sum && this.hasMetricValue(sum.queueExtraction)
+                    ? Number(sum.queueExtraction)
+                    : (row ? Number(row.queueExtraction || 0) : 0),
+                backwardSelection: sum ? Number(sum.backwardSelection || 0) : 0,
+                impute: sum ? Number(sum.impute || 0) : 0,
+                outcomeMode: modeMap[rawMode] ? rawMode : "classification",
+                outcomeModeLabel: modeMap[rawMode] || "Classification",
+                outcomes: outcomes,
+                primaryOutcome: primaryOutcome,
+                survivalTimeColumn: sum && sum.survivalTimeColumn ? sum.survivalTimeColumn : null,
+                groupColumn: sum && sum.groupColumn ? sum.groupColumn : null,
+                imbalanceSampling: sum && sum.imbalanceSampling ? String(sum.imbalanceSampling) : "none",
+                permuteLabels: Boolean(sum && sum.permuteLabels),
+                partitionSplit: sum && this.hasMetricValue(sum.partitionSplit) ? Number(sum.partitionSplit) : null,
+                preProcess: sum && Array.isArray(sum.preProcess) ? sum.preProcess : [],
+                featuresCount: sum && this.hasMetricValue(sum.featuresCount) ? Number(sum.featuresCount) : 0,
+                packagesCount: sum && this.hasMetricValue(sum.packagesCount)
+                    ? Number(sum.packagesCount)
+                    : (row && Array.isArray(row.packages) ? row.packages.length : 0),
+                configuredPackages: sum && Array.isArray(sum.configuredPackages) ? sum.configuredPackages : [],
+                modelsTotal: sum && this.hasMetricValue(sum.modelsTotal)
+                    ? Number(sum.modelsTotal)
+                    : (row ? Number(row.modelsTotal || 0) : 0),
+                modelsSuccess: sum && this.hasMetricValue(sum.modelsSuccess)
+                    ? Number(sum.modelsSuccess)
+                    : (row ? Number(row.modelsSuccess || 0) : 0),
+            };
+        },
+        activeQueueConfigChips() {
+            const d = this.activeQueueDisplay;
+            const chips = [];
+            if (d.outcomes && d.outcomes.length > 0) {
+                const oNames = [];
+                for (let i = 0; i < d.outcomes.length; i++) {
+                    const o = d.outcomes[i];
+                    if (o && o.original) {
+                        let lbl = o.original;
+                        if (d.outcomeMode === "classification" && o.uniqueCount && Number(o.uniqueCount) >= 2) {
+                            lbl += " (" + Number(o.uniqueCount) + " classes)";
+                        }
+                        oNames.push(lbl);
+                    }
+                }
+                if (d.outcomeMode === "survival" && d.survivalTimeColumn) {
+                    chips.push({ label: "Survival", value: d.survivalTimeColumn + " / " + oNames.join(", "), tone: "primary" });
+                } else if (oNames.length > 0) {
+                    chips.push({ label: "Target", value: oNames.join(", "), tone: "primary" });
+                }
+            }
+            if (d.partitionSplit && d.partitionSplit > 0 && d.partitionSplit < 100) {
+                chips.push({
+                    label: "Split",
+                    value: d.partitionSplit + "% / " + (100 - d.partitionSplit) + "%",
+                    tone: "",
+                });
+            }
+            if (d.groupColumn) {
+                chips.push({ label: "Donor CV", value: d.groupColumn, tone: "accent" });
+            }
+            if (d.preProcess && d.preProcess.length > 0) {
+                const ppMap = {
+                    asinh5: "Arcsinh (/5)",
+                    asinh150: "Arcsinh (/150)",
+                    log2_lod: "log2(x+LOD)",
+                    clr: "CLR",
+                    pareto: "Pareto",
+                    YeoJohnson: "Yeo-Johnson",
+                    BoxCox: "Box-Cox",
+                };
+                const ppFormatted = d.preProcess.map(function (p) {
+                    return ppMap[p] || p;
+                });
+                chips.push({ label: "Prep", value: ppFormatted.join(", "), tone: "" });
+            }
+            if (d.imbalanceSampling && d.imbalanceSampling !== "none") {
+                chips.push({ label: "Sampling", value: d.imbalanceSampling.toUpperCase(), tone: "accent" });
+            }
+            if (d.backwardSelection > 0) {
+                chips.push({ label: "", value: "RFE Active", tone: "accent" });
+            }
+            if (d.queueExtraction > 0) {
+                chips.push({ label: "", value: "Feature Extraction", tone: "" });
+            }
+            if (d.permuteLabels || this.hasPermutedNullResamples) {
+                chips.push({ label: "", value: "Permuted Null Control", tone: "warn" });
+            }
+            return chips;
+        },
+        hasPermutedNullResamples() {
+            const rows = this.currentQueueResamples;
+            for (let i = 0; i < rows.length; i++) {
+                if (this.isPermutedNullRow(rows[i])) {
+                    return true;
+                }
+            }
+            return false;
+        },
+        selectedResampleRows() {
+            const rows = this.currentQueueResamples;
+            if (!Array.isArray(rows) || rows.length === 0) {
+                return [];
+            }
+            const idMap = {};
+            for (let i = 0; i < this.selectedResampleIDs.length; i++) {
+                idMap[String(this.selectedResampleIDs[i])] = true;
+            }
+            const matched = [];
+            for (let j = 0; j < rows.length; j++) {
+                if (rows[j] && idMap[String(rows[j].resampleID)]) {
+                    matched.push(rows[j]);
+                }
+            }
+            return matched.length > 0 ? matched : [rows[0]];
+        },
+        availablePerformanceVars() {
+            const vars = this.performaceVariables[this.selectedResampleIDsHash];
+            return Array.isArray(vars) ? vars : [];
+        },
+        quickMetricChips() {
+            const avail = this.availablePerformanceVars;
+            if (!avail || avail.length === 0) {
+                return [];
+            }
+            const mode = this.activeQueueDisplay.outcomeMode;
+            let preferred = ["Accuracy", "PredictAUC", "BalancedAccuracy", "F1", "Sensitivity", "Specificity", "Recall", "Precision", "Kappa"];
+            if (mode === "regression") {
+                preferred = ["RMSE", "Rsquared", "MAE", "PearsonR", "SpearmanRho", "TrainRMSE"];
+            } else if (mode === "survival") {
+                preferred = ["CIndex", "LogRankPValue", "HazardRatio", "TrainCIndex"];
+            }
+            const chips = [];
+            for (let i = 0; i < preferred.length; i++) {
+                if (avail.indexOf(preferred[i]) !== -1 && chips.length < 6) {
+                    chips.push(preferred[i]);
+                }
+            }
+            if (chips.length === 0) {
+                for (let j = 0; j < avail.length && chips.length < 5; j++) {
+                    chips.push(avail[j]);
+                }
+            }
+            return chips;
+        },
+        primaryMetricKey() {
+            if (this.selectedPerformace.length > 0) {
+                return this.selectedPerformace[0];
+            }
+            if (this.availablePerformanceVars.length > 0) {
+                return this.availablePerformanceVars[0];
+            }
+            const mode = this.activeQueueDisplay.outcomeMode;
+            if (mode === "regression") {
+                return "RMSE";
+            }
+            if (mode === "survival") {
+                return "CIndex";
+            }
+            return "Accuracy";
+        },
+        succeededModelsCount() {
+            let count = 0;
+            for (let i = 0; i < this.modelsList.length; i++) {
+                if (this.modelsList[i] && Number(this.modelsList[i].status) > 0) {
+                    count += 1;
+                }
+            }
+            return count;
+        },
+        failedModelsCount() {
+            let count = 0;
+            for (let i = 0; i < this.modelsList.length; i++) {
+                if (this.modelsList[i] && Number(this.modelsList[i].status) <= 0) {
+                    count += 1;
+                }
+            }
+            return count;
+        },
+        displayedModelsList() {
+            const list = Array.isArray(this.modelsList) ? this.modelsList : [];
+            const filterMode = this.modelStatusFilter;
+            const query = typeof this.modelSearchQuery === "string" ? this.modelSearchQuery.trim().toLowerCase() : "";
+            if (filterMode === "all" && !query) {
+                return list;
+            }
+            const out = [];
+            for (let i = 0; i < list.length; i++) {
+                const m = list[i];
+                if (!m) {
+                    continue;
+                }
+                const ok = Number(m.status) > 0;
+                if (filterMode === "success" && !ok) {
+                    continue;
+                }
+                if (filterMode === "failed" && ok) {
+                    continue;
+                }
+                if (query) {
+                    const code = m.modelName ? String(m.modelName).toLowerCase() : "";
+                    const lbl = this.getModelDisplayLabel(m).toLowerCase();
+                    if (code.indexOf(query) === -1 && lbl.indexOf(query) === -1) {
+                        continue;
+                    }
+                }
+                out.push(m);
+            }
+            return out;
+        },
+        dialogKpiSummary() {
+            const d = this.activeQueueDisplay;
+            const pKey = this.primaryMetricKey;
+            const pTitle = this.getPerformanceVariableShortTitle(pKey);
+            const lowerBetter = this.isLowerBetterMetric(pKey);
+
+            // 1. Best Model KPI
+            let bestModel = null;
+            let bestNum = null;
+            for (let i = 0; i < this.modelsList.length; i++) {
+                const m = this.modelsList[i];
+                if (!m || Number(m.status) <= 0 || m.isPermutedNull || !this.canShowModelMetrics(m)) {
+                    continue;
+                }
+                const val = m.performance ? parseNumericMetric(m.performance[pKey]) : null;
+                if (val === null) {
+                    if (!bestModel) {
+                        bestModel = m;
+                    }
+                    continue;
+                }
+                if (bestNum === null || (lowerBetter ? val < bestNum : val > bestNum)) {
+                    bestNum = val;
+                    bestModel = m;
+                }
+            }
+
+            let bestEyebrow = "Top · " + pTitle;
+            let bestValue = "Pending";
+            let bestSub = d.packagesCount > 0 ? d.packagesCount + " configured algorithms" : "No models evaluated yet";
+            if (bestModel && bestNum !== null) {
+                const pctStr = this.formatInspectorMetricPct(pKey, bestNum);
+                bestValue = pctStr ? pctStr : this.formatInspectorMetric(pKey, bestNum);
+                bestSub = this.getModelDisplayLabel(bestModel) + (bestModel.modelName ? " (" + bestModel.modelName + ")" : "");
+            } else if (Number(d.status) === 2) {
+                bestEyebrow = "Configured";
+                bestValue = d.packagesCount > 0 ? d.packagesCount + " algorithms" : "Canceled";
+                if (d.configuredPackages.length > 0) {
+                    bestSub = d.configuredPackages
+                        .slice(0, 3)
+                        .map(function (p) {
+                            return p.internal_id || p.label;
+                        })
+                        .join(", ") + (d.configuredPackages.length > 3 ? " +" + (d.configuredPackages.length - 3) : "");
+                } else {
+                    bestSub = "Stopped before model training";
+                }
+            }
+
+            // 2. Cohort & Features KPI
+            const activeSplit = this.selectedResampleRows.length > 0 ? this.selectedResampleRows[0] : null;
+            let cohortValue = "—";
+            let cohortSub = d.featuresCount > 0 ? d.featuresCount + " selected features" : "Awaiting split metadata";
+            if (activeSplit) {
+                const nTot = Number(activeSplit.samplesTotal || 0);
+                const nTr = Number(activeSplit.samplesTraining || 0);
+                const nTe = Number(activeSplit.samplesTesting || 0);
+                const fTot = Number(activeSplit.featuresTotal || d.featuresCount || 0);
+                cohortValue = (nTot > 0 ? nTot + " samples" : "N/A") + (fTot > 0 ? " · " + fTot + " feat" : "");
+                if (nTr > 0 || nTe > 0) {
+                    cohortSub = nTr + " train / " + nTe + " test";
+                    if (this.selectedResampleRows.length > 1) {
+                        cohortSub += " (+" + (this.selectedResampleRows.length - 1) + " split)";
+                    }
+                } else if (d.partitionSplit) {
+                    cohortSub = d.partitionSplit + "% / " + (100 - d.partitionSplit) + "% planned split";
+                }
+            } else if (d.featuresCount > 0) {
+                cohortValue = d.featuresCount + " features";
+                cohortSub = d.partitionSplit
+                    ? d.partitionSplit + "% train / " + (100 - d.partitionSplit) + "% test"
+                    : d.outcomeModeLabel;
+            }
+
+            // 3. Model Execution KPI
+            const totalM = this.modelsList.length > 0 ? this.modelsList.length : d.modelsTotal;
+            const succM = this.modelsList.length > 0 ? this.succeededModelsCount : d.modelsSuccess;
+            const failM = Math.max(0, totalM - succM);
+            let modelsValue = succM + " / " + totalM + " passed";
+            let modelsToneClass = succM > 0 && failM === 0 ? "is-emerald" : (failM > 0 ? "is-amber" : "");
+            let modelsSub = d.queueProcessingTime > 0
+                ? "Task runtime " + this.$options.filters.millisecondsToStr(d.queueProcessingTime)
+                : "No active model runtime";
+            if (totalM === 0) {
+                const expected = d.packagesCount * Math.max(1, this.currentQueueResamples.length || 1);
+                modelsValue = "0 / " + expected + " run";
+                modelsToneClass = "";
+            } else if (failM > 0) {
+                modelsSub = failM + " failed · tap Failed filter below";
+            }
+
+            // 4. Statistical Benchmark KPI
+            let benchEyebrow = "Benchmark";
+            let benchValue = d.outcomeModeLabel;
+            let benchSub = d.partitionSplit ? d.partitionSplit + "% / " + (100 - d.partitionSplit) + "% holdout" : "Standard evaluation";
+            let benchToneClass = "";
+            const cs = activeSplit && activeSplit.chanceStats ? activeSplit.chanceStats : null;
+            if (cs && cs.thresholds && cs.thresholds.theoretical && typeof cs.thresholds.theoretical.alpha05 === "number") {
+                const thr05 = Number(cs.thresholds.theoretical.alpha05);
+                const theo = Number(cs.theoreticalChance || 0.5);
+                const nir = Number(cs.majorityClassNIR || theo);
+                benchEyebrow = "95% Chance (n=" + cs.nTest + ")";
+                benchValue = (thr05 * 100).toFixed(1) + "%";
+                let topAcc = null;
+                for (let k = 0; k < this.modelsList.length; k++) {
+                    const cand = this.modelsList[k];
+                    if (cand && Number(cand.status) > 0 && !cand.isPermutedNull && cand.performance) {
+                        const aVal = parseNumericMetric(cand.performance.Accuracy);
+                        if (aVal !== null && (topAcc === null || aVal > topAcc)) {
+                            topAcc = aVal;
+                        }
+                    }
+                }
+                if (topAcc !== null) {
+                    if (topAcc >= thr05) {
+                        benchToneClass = "is-emerald";
+                        benchSub = "Top Acc >= p=0.05 limit (NIR " + (nir * 100).toFixed(0) + "%)";
+                    } else {
+                        benchToneClass = "is-amber";
+                        benchSub = "Base " + (theo * 100).toFixed(0) + "% · NIR " + (nir * 100).toFixed(1) + "% (small-n)";
+                    }
+                } else {
+                    benchSub = "Base " + (theo * 100).toFixed(0) + "% · NIR " + (nir * 100).toFixed(1) + "%";
+                }
+            } else if (d.groupColumn) {
+                benchValue = "Donor GroupKFold";
+                benchSub = "Grouped by " + d.groupColumn;
+            }
+
+            return {
+                bestEyebrow: bestEyebrow,
+                bestValue: bestValue,
+                bestSub: bestSub,
+                cohortValue: cohortValue,
+                cohortSub: cohortSub,
+                modelsValue: modelsValue,
+                modelsSub: modelsSub,
+                modelsToneClass: modelsToneClass,
+                benchEyebrow: benchEyebrow,
+                benchValue: benchValue,
+                benchSub: benchSub,
+                benchToneClass: benchToneClass,
+            };
         },
         lastUpdatedLabel() {
             if (!this.lastUpdatedAt) {
@@ -1460,9 +2181,11 @@ export default {
                 this.$refs.resamplesDetailsTable.setCurrentRow();
                 this.$refs.resamplesDetailsTable.clearSelection();
             }
-            // Reset models
+            // Reset models & filters
             this.modelsList = [];
             this.selectedPerformace = [];
+            this.modelStatusFilter = "all";
+            this.modelSearchQuery = "";
             // Close dialog
             this.dialogQueueDetails = false;
             this._activeDetailsQueueID = null;
@@ -1471,6 +2194,314 @@ export default {
 
             if (typeof done === "function") {
                 done();
+            }
+        },
+        handleDialogOperation(action) {
+            const row = this.activeQueueRow || {
+                queueID: this.selectedQueueID,
+                status: this.activeQueueDisplay.status,
+            };
+            if (action === "explore") {
+                this.closeQueueDetailsDialog();
+            }
+            this.handleOperations(action, row);
+        },
+        isPermutedNullRow(row) {
+            if (!row) {
+                return false;
+            }
+            return Boolean(row.isPermutedNull) || Number(row.dataSource) === 3;
+        },
+        getResampleSourceLabel(row) {
+            if (!row) {
+                return "Initial";
+            }
+            if (row.dataSourceLabel) {
+                if (this.isPermutedNullRow(row) && row.parentResampleID) {
+                    return "Permuted Null (of #" + row.parentResampleID + ")";
+                }
+                return row.dataSourceLabel;
+            }
+            const ds = Number(row.dataSource);
+            if (ds === 3) {
+                return row.parentResampleID ? "Permuted Null (of #" + row.parentResampleID + ")" : "Permuted Null";
+            }
+            if (ds === 2) {
+                return "Original RFE";
+            }
+            if (ds === 0) {
+                return "RFE";
+            }
+            return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.initial") || "Initial";
+        },
+        getResampleSourceClass(row) {
+            const ds = row ? Number(row.dataSource) : 1;
+            if (ds === 3 || (row && row.isPermutedNull)) {
+                return "is-null";
+            }
+            if (ds === 2 || ds === 0) {
+                return "is-rfe";
+            }
+            return "is-initial";
+        },
+        resampleDetailsRowClassName({ row }) {
+            if (this.isPermutedNullRow(row)) {
+                return "is-null-resample-row";
+            }
+            return "";
+        },
+        isResampleSelected(resampleID) {
+            const target = String(resampleID);
+            for (let i = 0; i < this.selectedResampleIDs.length; i++) {
+                if (String(this.selectedResampleIDs[i]) === target) {
+                    return true;
+                }
+            }
+            return false;
+        },
+        toggleMobileResampleRow(splitRow) {
+            if (!splitRow) {
+                return;
+            }
+            const currentlyChecked = this.isResampleSelected(splitRow.resampleID);
+            if (currentlyChecked && this.selectedResampleIDs.length === 1) {
+                return;
+            }
+            this.setMobileResampleChecked(splitRow, !currentlyChecked);
+        },
+        setMobileResampleChecked(splitRow, checked) {
+            if (!splitRow) {
+                return;
+            }
+            const rows = this.currentQueueResamples;
+            const target = String(splitRow.resampleID);
+            const selectedMap = {};
+            for (let i = 0; i < this.selectedResampleIDs.length; i++) {
+                selectedMap[String(this.selectedResampleIDs[i])] = true;
+            }
+            if (checked) {
+                selectedMap[target] = true;
+            } else {
+                delete selectedMap[target];
+            }
+            const nextRows = [];
+            for (let j = 0; j < rows.length; j++) {
+                if (rows[j] && selectedMap[String(rows[j].resampleID)]) {
+                    nextRows.push(rows[j]);
+                }
+            }
+            this.getDatasetResamplesModels(nextRows);
+        },
+        selectResamplePreset(preset) {
+            const rows = this.currentQueueResamples;
+            if (!Array.isArray(rows) || rows.length === 0) {
+                return;
+            }
+            let targetRows = rows.slice();
+            if (preset === "real") {
+                const realOnly = rows.filter((r) => !this.isPermutedNullRow(r));
+                if (realOnly.length > 0) {
+                    targetRows = realOnly;
+                }
+            }
+            const table = this.$refs.resamplesDetailsTable;
+            if (table) {
+                table.clearSelection();
+                for (let i = 0; i < targetRows.length; i++) {
+                    table.toggleRowSelection(targetRows[i], true);
+                }
+                table.doLayout();
+            } else {
+                this.getDatasetResamplesModels(targetRows);
+            }
+        },
+        getModelDisplayLabel(mRow) {
+            if (!mRow) {
+                return "N/A";
+            }
+            if (mRow.packageDetails && mRow.packageDetails.label) {
+                return mRow.packageDetails.label;
+            }
+            if (mRow.modelLabel) {
+                return mRow.modelLabel;
+            }
+            return mRow.modelName || "N/A";
+        },
+        canShowModelMetrics(mRow) {
+            if (!mRow) {
+                return false;
+            }
+            if (typeof mRow.hasRecordedMetrics === "boolean") {
+                return mRow.hasRecordedMetrics;
+            }
+            return Number(mRow.status) > 0;
+        },
+        isLowerBetterMetric(metricKey) {
+            const lowerList = [
+                "TrainlogLoss",
+                "PredictLogLoss",
+                "RMSE",
+                "TrainRMSE",
+                "MAE",
+                "TrainMAE",
+                "MedAE",
+                "LogRankPValue",
+                "IntegratedBrier",
+            ];
+            return lowerList.indexOf(String(metricKey)) !== -1;
+        },
+        getPerformanceVariableTitle(item) {
+            const key = "globals.performanceVariables.options." + String(item) + ".title";
+            if (item && this.$te && this.$te(key)) {
+                return this.$t(key);
+            }
+            const fallbackMap = {
+                RMSE: "RMSE",
+                Rsquared: "R-squared (R2)",
+                MAE: "MAE",
+                PearsonR: "Pearson r",
+                SpearmanRho: "Spearman rho",
+                MedAE: "Median AE",
+                ExplainedVariance: "Explained Variance",
+                CIndex: "Harrell's C-Index",
+                TrainCIndex: "Training C-Index",
+                LogRankPValue: "Log-rank p-value",
+                HazardRatio: "Hazard Ratio (HR)",
+                IntegratedBrier: "Integrated Brier Score",
+                MedianSurvival: "Median Survival",
+            };
+            return fallbackMap[item] || String(item || "");
+        },
+        getPerformanceVariableShortTitle(item) {
+            const shortMap = {
+                Accuracy: "Accuracy",
+                BalancedAccuracy: "Balanced Acc",
+                "Balanced Accuracy": "Balanced Acc",
+                PredictAUC: "Test AUC",
+                TrainAUC: "Train AUC",
+                prAUC: "PR-AUC",
+                TrainprAUC: "Train PR-AUC",
+                F1: "F1 Score",
+                Sensitivity: "Sensitivity",
+                Specificity: "Specificity",
+                Precision: "Precision",
+                Recall: "Recall",
+                Kappa: "Kappa",
+                PosPredValue: "PPV",
+                NegPredValue: "NPV",
+                RMSE: "RMSE",
+                TrainRMSE: "Train RMSE",
+                Rsquared: "R²",
+                TrainRsquared: "Train R²",
+                MAE: "MAE",
+                TrainMAE: "Train MAE",
+                PearsonR: "Pearson r",
+                SpearmanRho: "Spearman ρ",
+                CIndex: "C-Index",
+                TrainCIndex: "Train C-Index",
+                LogRankPValue: "Log-rank p",
+                HazardRatio: "Hazard Ratio",
+            };
+            if (Object.prototype.hasOwnProperty.call(shortMap, item)) {
+                return shortMap[item];
+            }
+            return this.getPerformanceVariableTitle(item);
+        },
+        formatInspectorMetric(metricKey, val) {
+            const num = parseNumericMetric(val);
+            if (num === null) {
+                return this.hasMetricValue(val) ? String(val) : "N/A";
+            }
+            if (metricKey === "LogRankPValue" || metricKey === "AccuracyPValue" || metricKey === "McnemarPValue") {
+                if (num > 0 && num < 0.0001) {
+                    return num.toExponential(2);
+                }
+                return num.toFixed(4);
+            }
+            if (Math.abs(num) >= 100) {
+                return num.toFixed(2);
+            }
+            return num.toFixed(4).replace(/\.?0+$/, function (m) {
+                return m.indexOf(".") === 0 ? ".00" : "";
+            });
+        },
+        formatInspectorMetricPct(metricKey, val) {
+            const pctMetrics = [
+                "Accuracy",
+                "AccuracyLower",
+                "AccuracyNull",
+                "AccuracyUpper",
+                "BalancedAccuracy",
+                "Balanced Accuracy",
+                "Sensitivity",
+                "Specificity",
+                "Precision",
+                "Recall",
+                "PosPredValue",
+                "NegPredValue",
+                "DetectionRate",
+                "TrainAccuracy",
+                "TrainBalanced_Accuracy",
+                "TrainSensitivity",
+                "TrainSpecificity",
+                "TrainPrecision",
+                "TrainRecall",
+            ];
+            if (pctMetrics.indexOf(String(metricKey)) === -1) {
+                return "";
+            }
+            const num = parseNumericMetric(val);
+            if (num === null || num < 0 || num > 1.0001) {
+                return "";
+            }
+            return (num * 100).toFixed(1) + "%";
+        },
+        getMetricBarPercent(metricKey, val) {
+            const barMetrics = [
+                "Accuracy",
+                "BalancedAccuracy",
+                "Balanced Accuracy",
+                "PredictAUC",
+                "TrainAUC",
+                "prAUC",
+                "TrainprAUC",
+                "F1",
+                "TrainF1",
+                "Sensitivity",
+                "Specificity",
+                "Precision",
+                "Recall",
+                "PosPredValue",
+                "NegPredValue",
+                "Kappa",
+                "TrainAccuracy",
+                "TrainBalanced_Accuracy",
+                "Rsquared",
+                "TrainRsquared",
+                "CIndex",
+                "TrainCIndex",
+            ];
+            if (barMetrics.indexOf(String(metricKey)) === -1) {
+                return null;
+            }
+            const num = parseNumericMetric(val);
+            if (num === null) {
+                return null;
+            }
+            const clamped = Math.max(0, Math.min(1, num));
+            return Math.round(clamped * 100);
+        },
+        toggleQuickMetric(metricKey) {
+            const idx = this.selectedPerformace.indexOf(metricKey);
+            if (idx !== -1) {
+                if (this.selectedPerformace.length <= 1) {
+                    return;
+                }
+                const next = this.selectedPerformace.slice();
+                next.splice(idx, 1);
+                this.selectedPerformace = next;
+            } else {
+                this.selectedPerformace = this.selectedPerformace.concat([metricKey]);
             }
         },
         deepSort({ prop, order }, dataArray, dataArrayID, dataProp, dataPropID) {
@@ -2010,7 +3041,7 @@ export default {
                                 break;
                             }
                         }
-                        if (matchRow && Number(matchRow.status) >= 3) {
+                        if (matchRow) {
                             this.getDatasetResamples(this.getRowQueueID(matchRow), matchRow.status);
                         } else {
                             this._activeDetailsQueueID = null;
@@ -2051,36 +3082,41 @@ export default {
         },
         selectFirstResampleRow(pqid) {
             this.$nextTick(() => {
-                const table = this.$refs.resamplesDetailsTable;
                 const rows = this.resamplesList[pqid];
-                if (!table) {
+                if (!Array.isArray(rows) || rows.length === 0) {
+                    this.selectedResampleIDs = [];
+                    this.selectedResampleIDsHash = "";
+                    this.modelsList = [];
+                    this.modelsListLoading = false;
                     return;
                 }
-                table.clearSelection();
-                if (Array.isArray(rows) && rows.length > 0) {
-                    table.toggleRowSelection(rows[0], true);
+                let defaultRow = rows[0];
+                for (let i = 0; i < rows.length; i++) {
+                    if (rows[i] && !this.isPermutedNullRow(rows[i])) {
+                        defaultRow = rows[i];
+                        break;
+                    }
                 }
-                table.doLayout();
+                const table = this.$refs.resamplesDetailsTable;
+                if (table) {
+                    table.clearSelection();
+                    table.toggleRowSelection(defaultRow, true);
+                    table.doLayout();
+                } else {
+                    this.getDatasetResamplesModels([defaultRow]);
+                }
             });
         },
         getDatasetResamples(pqid, status) {
             const numericStatus = Number(status);
-            if (numericStatus < 3) {
-                this.$message({
-                    type: "info",
-                    message: this.tOr(
-                        "views.dashboard.admin.components.QueueTable.messages.details_not_ready",
-                        "Task details are available once processing begins."
-                    ),
-                });
-                return;
-            }
 
             this.selectedQueueID = pqid;
             this.selectedResampleIDs = [];
             this.selectedResampleIDsHash = "";
             this.modelsList = [];
             this.selectedPerformace = [];
+            this.modelStatusFilter = "all";
+            this.modelSearchQuery = "";
             this.dialogQueueDetails = true;
             this._activeDetailsQueueID = parsePositiveInt(pqid);
             this._pendingDetailsQueueID = null;
@@ -2088,7 +3124,8 @@ export default {
 
             const shouldRefetch =
                 ACTIVE_RUNNING_STATUSES.indexOf(numericStatus) !== -1 ||
-                typeof this.resamplesList[pqid] === "undefined";
+                typeof this.resamplesList[pqid] === "undefined" ||
+                typeof this.queueSummaries[pqid] === "undefined";
 
             if (!shouldRefetch) {
                 this.resamplesListLoading = false;
@@ -2109,6 +3146,9 @@ export default {
                     }
                     this.resamplesListLoading = false;
                     if (response && response.data && response.data.success === true) {
+                        if (response.data.queueSummary && typeof response.data.queueSummary === "object") {
+                            this.$set(this.queueSummaries, pqid, Object.freeze(response.data.queueSummary));
+                        }
                         const rows = Array.isArray(response.data.message)
                             ? response.data.message.map(function (r) {
                                   return r && typeof r === "object" ? Object.freeze(r) : r;
@@ -2136,16 +3176,14 @@ export default {
         },
         getDatasetResamplesModels(selection) {
             const safeSelection = Array.isArray(selection) ? selection : [];
-            this.selectedResampleIDs = safeSelection.map((selectionItem) => {
+            const nextIds = safeSelection.map((selectionItem) => {
                 return selectionItem.resampleID;
             });
 
-            // Cancel prior request & bump monotonic sequence token to prevent checkbox race conditions
-            this.cancelRequestSource("_modelsCancelSource");
-            const reqSeq = ++this._modelsReqSeq;
-
-            if (this.selectedResampleIDs.length === 0) {
-                // Everything is deselected: clear leftovers without wiping cached map to Array
+            if (nextIds.length === 0) {
+                this.cancelRequestSource("_modelsCancelSource");
+                this._modelsReqSeq += 1;
+                this.selectedResampleIDs = [];
                 this.modelsListLoading = false;
                 this.modelsList = [];
                 this.selectedPerformace = [];
@@ -2153,7 +3191,19 @@ export default {
                 return;
             }
 
-            const resamplesIDsHash = md5String(JSON.stringify(this.selectedResampleIDs));
+            const resamplesIDsHash = md5String(JSON.stringify(nextIds));
+            if (
+                resamplesIDsHash === this.selectedResampleIDsHash &&
+                (this.modelsList.length > 0 || this.modelsListLoading)
+            ) {
+                this.selectedResampleIDs = nextIds;
+                return;
+            }
+
+            this.selectedResampleIDs = nextIds;
+            // Cancel prior request & bump monotonic sequence token to prevent checkbox race conditions
+            this.cancelRequestSource("_modelsCancelSource");
+            const reqSeq = ++this._modelsReqSeq;
             const source = axios.CancelToken.source();
             this._modelsCancelSource = source;
             this.modelsListLoading = true;
@@ -2176,11 +3226,27 @@ export default {
                             this.$set(this.performaceVariables, resamplesIDsHash, vars);
                         }
 
-                        // Preselect if nothing selected.. eg. first run
+                        // Preselect mode-appropriate primary + secondary metric pair on first open
                         if (this.selectedPerformace.length < 1) {
                             const availableVars = this.performaceVariables[resamplesIDsHash] || [];
                             if (availableVars.indexOf("Accuracy") !== -1) {
-                                this.selectedPerformace = ["Accuracy"];
+                                if (availableVars.indexOf("PredictAUC") !== -1) {
+                                    this.selectedPerformace = ["Accuracy", "PredictAUC"];
+                                } else if (availableVars.indexOf("BalancedAccuracy") !== -1) {
+                                    this.selectedPerformace = ["Accuracy", "BalancedAccuracy"];
+                                } else {
+                                    this.selectedPerformace = ["Accuracy"];
+                                }
+                            } else if (availableVars.indexOf("CIndex") !== -1) {
+                                this.selectedPerformace =
+                                    availableVars.indexOf("LogRankPValue") !== -1
+                                        ? ["CIndex", "LogRankPValue"]
+                                        : ["CIndex"];
+                            } else if (availableVars.indexOf("RMSE") !== -1) {
+                                this.selectedPerformace =
+                                    availableVars.indexOf("Rsquared") !== -1
+                                        ? ["RMSE", "Rsquared"]
+                                        : ["RMSE"];
                             } else if (availableVars.length > 0) {
                                 this.selectedPerformace = [availableVars[0]];
                             }
@@ -2306,11 +3372,16 @@ export default {
             }
         },
         modelDetailsTableRowClassName({ row }) {
-            if (row.status === 0) {
+            if (!row || Number(row.status) <= 0) {
                 return "warning-row";
-            } else {
-                return "success-row";
             }
+            if (row.isPermutedNull) {
+                return "is-null-resample-row";
+            }
+            if (row.rank === 1) {
+                return "success-row is-top-model-row";
+            }
+            return "success-row";
         },
         handleFilter() {
             this.queueFilterQuery.page = 1;
@@ -2404,23 +3475,40 @@ export default {
         isMobile: function (nowMobile) {
             if (!nowMobile) {
                 const preservedIds = Array.isArray(this.selectedQueueIDs) ? this.selectedQueueIDs.slice() : [];
+                const preservedSplitIds = Array.isArray(this.selectedResampleIDs) ? this.selectedResampleIDs.slice() : [];
                 this.$nextTick(() => {
                     const table = this.$refs.queueTable;
-                    if (!table) {
-                        return;
-                    }
-                    if (preservedIds.length > 0) {
-                        const keySet = {};
-                        for (let i = 0; i < preservedIds.length; i++) {
-                            keySet[String(preservedIds[i])] = true;
+                    if (table) {
+                        if (preservedIds.length > 0) {
+                            const keySet = {};
+                            for (let i = 0; i < preservedIds.length; i++) {
+                                keySet[String(preservedIds[i])] = true;
+                            }
+                            this.queueList.forEach((row) => {
+                                if (keySet[String(this.getRowQueueID(row))]) {
+                                    table.toggleRowSelection(row, true);
+                                }
+                            });
                         }
-                        this.queueList.forEach((row) => {
-                            if (keySet[String(this.getRowQueueID(row))]) {
-                                table.toggleRowSelection(row, true);
+                        table.doLayout();
+                    }
+                    const splitsTable = this.$refs.resamplesDetailsTable;
+                    if (this.dialogQueueDetails && splitsTable && preservedSplitIds.length > 0) {
+                        const splitSet = {};
+                        for (let s = 0; s < preservedSplitIds.length; s++) {
+                            splitSet[String(preservedSplitIds[s])] = true;
+                        }
+                        splitsTable.clearSelection();
+                        this.currentQueueResamples.forEach((rRow) => {
+                            if (rRow && splitSet[String(rRow.resampleID)]) {
+                                splitsTable.toggleRowSelection(rRow, true);
                             }
                         });
+                        splitsTable.doLayout();
                     }
-                    table.doLayout();
+                    if (this.dialogQueueDetails && this.$refs.modelDetailsTable) {
+                        this.$refs.modelDetailsTable.doLayout();
+                    }
                 });
             }
         },
@@ -3003,34 +4091,1118 @@ export default {
     }
 }
 
-.queue-details-dialog {
-    border-radius: 12px;
+.el-dialog.queue-details-dialog {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+    max-height: 90dvh;
+    margin-top: 5vh !important;
+    margin-bottom: 5vh !important;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28), 0 4px 16px rgba(15, 23, 42, 0.12);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    max-width: 940px;
 
-    .el-table .warning-row {
-        background-color: rgba(53, 34, 74, 0.05);
+    > .el-dialog__header {
+        flex: 0 0 auto;
+        padding: 0 !important;
+        margin: 0;
+        border-bottom: none;
+        text-align: left;
     }
 
-    .el-table .success-row {
-        background-color: #ffffff;
+    > .el-dialog__body {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none !important;
+        padding: 14px 18px 16px !important;
+        background: #f8fafc;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        text-align: left;
     }
 
-    .el-dialog__body {
-        padding: 10px 20px 20px;
+    > .el-dialog__footer {
+        flex: 0 0 auto;
+        padding: 10px 18px 12px !important;
+        background: #ffffff;
+        border-top: 1px solid #e2e8f0;
+        text-align: left;
     }
 
-    .queue-id-badges {
+    .qdd-hero {
+        padding: 15px 18px 13px;
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+        color: #f8fafc;
+    }
+
+    .qdd-hero__top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .qdd-hero__identity {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .qdd-hero__icon {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        font-size: 18px;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+
+    .qdd-hero__titles {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .qdd-hero__title-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+
+    .qdd-hero__id {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: #93c5fd;
+        background: rgba(59, 130, 246, 0.18);
+        border: 1px solid rgba(96, 165, 250, 0.32);
+        border-radius: 6px;
+        padding: 1px 7px;
+        line-height: 1.45;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qdd-hero__name {
+        font-size: 16.5px;
+        font-weight: 700;
+        color: #f8fafc;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        word-break: break-word;
+    }
+
+    .qdd-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 2px 9px;
+        line-height: 1.35;
+        background: rgba(148, 163, 184, 0.18);
+        color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+
+        &.is-success {
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            border-color: rgba(52, 211, 153, 0.38);
+        }
+
+        &.is-warning {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fcd34d;
+            border-color: rgba(251, 191, 36, 0.38);
+        }
+
+        &.is-danger {
+            background: rgba(239, 68, 68, 0.22);
+            color: #fca5a5;
+            border-color: rgba(248, 113, 113, 0.4);
+        }
+
+        &.is-active {
+            background: rgba(59, 130, 246, 0.22);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.4);
+        }
+    }
+
+    .qdd-mode-pill {
+        display: inline-flex;
+        align-items: center;
+        font-size: 10.5px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-radius: 999px;
+        padding: 2px 8px;
+        line-height: 1.35;
+        background: rgba(148, 163, 184, 0.14);
+        color: #cbd5e1;
+        border: 1px solid rgba(148, 163, 184, 0.24);
+
+        &.is-regression {
+            background: rgba(168, 85, 247, 0.2);
+            color: #d8b4fe;
+            border-color: rgba(192, 132, 252, 0.35);
+        }
+
+        &.is-survival {
+            background: rgba(14, 165, 233, 0.2);
+            color: #7dd3fc;
+            border-color: rgba(56, 189, 248, 0.35);
+        }
+    }
+
+    .qdd-hero__meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 4px;
+        font-size: 11.5px;
+        color: #94a3b8;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qdd-hero__meta-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .qdd-hero__close {
+        flex: 0 0 32px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: rgba(255, 255, 255, 0.06);
+        color: #cbd5e1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+        &:hover,
+        &:focus {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border-color: rgba(148, 163, 184, 0.4);
+            outline: none;
+        }
+    }
+
+    .qdd-config-strip {
         display: flex;
         flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 8px;
-        padding-top: 12px;
+        align-items: center;
+        gap: 6px;
+        margin-top: 11px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
 
-        .el-button {
-            margin-left: 0 !important;
-            white-space: normal;
-            text-align: left;
-            word-break: break-word;
-            max-width: 100%;
+    .qdd-config-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11.5px;
+        line-height: 1.35;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: rgba(15, 23, 42, 0.52);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        color: #e2e8f0;
+
+        strong {
+            color: #94a3b8;
+            font-weight: 600;
+        }
+
+        &.is-primary {
+            background: rgba(37, 99, 235, 0.22);
+            border-color: rgba(96, 165, 250, 0.35);
+            color: #eff6ff;
+
+            strong {
+                color: #93c5fd;
+            }
+        }
+
+        &.is-accent {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(52, 211, 153, 0.34);
+            color: #ecfdf5;
+
+            strong {
+                color: #6ee7b7;
+            }
+        }
+
+        &.is-warn {
+            background: rgba(245, 158, 11, 0.18);
+            border-color: rgba(251, 191, 36, 0.35);
+            color: #fef3c7;
+        }
+    }
+
+    .qdd-body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    /* 4-Card KPI Strip */
+    .qdd-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .qdd-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 10px 11px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+        min-width: 0;
+
+        &.is-highlight {
+            background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+            border-color: #a7f3d0;
+        }
+    }
+
+    .qdd-kpi__eyebrow {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.035em;
+        color: #64748b;
+        line-height: 1.25;
+        margin-bottom: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .qdd-kpi__value {
+        font-size: 16px;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.25;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+
+        &.is-emerald {
+            color: #047857;
+        }
+
+        &.is-amber {
+            color: #b45309;
+        }
+    }
+
+    .qdd-kpi__sub {
+        margin-top: 2px;
+        font-size: 11px;
+        color: #64748b;
+        line-height: 1.35;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Section containers */
+    .qdd-section {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 11px 13px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .qdd-section__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 9px;
+        flex-wrap: wrap;
+    }
+
+    .qdd-section__title-group {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+
+    .qdd-section__title {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f172a;
+        letter-spacing: -0.01em;
+    }
+
+    .qdd-count-pill {
+        display: inline-flex;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 1px 8px;
+        line-height: 1.4;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qdd-section__actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .qdd-mini-link {
+        border: 0;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 11.5px;
+        font-weight: 600;
+        border-radius: 6px;
+        padding: 3px 8px;
+        cursor: pointer;
+
+        &:hover,
+        &:focus {
+            background: #dbeafe;
+            outline: none;
+        }
+    }
+
+    .qdd-empty-box {
+        padding: 14px 12px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        color: #475569;
+
+        &.is-compact {
+            padding: 12px;
+        }
+    }
+
+    .qdd-empty-box__title {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #334155;
+
+        i {
+            color: #3b82f6;
+            font-size: 15px;
+        }
+    }
+
+    .qdd-empty-box__sub {
+        margin: 8px 0 0;
+        font-size: 12px;
+        line-height: 1.6;
+        color: #475569;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .qdd-pkg-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #0f172a;
+
+        code {
+            font-size: 10.5px;
+            color: #2563eb;
+            background: #eff6ff;
+            padding: 0 5px;
+            border-radius: 4px;
+        }
+    }
+
+    .qdd-mono-id {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qdd-source-badge {
+        display: inline-flex;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 2px 8px;
+        line-height: 1.35;
+        white-space: nowrap;
+
+        &.is-initial {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+
+        &.is-rfe {
+            background: #f5f3ff;
+            color: #6d28d9;
+            border: 1px solid #ddd6fe;
+        }
+
+        &.is-null {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+    }
+
+    .qdd-target-pill {
+        display: inline-flex;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: #0f172a;
+        background: #f1f5f9;
+        border-radius: 6px;
+        padding: 2px 7px;
+        max-width: 130px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .qdd-target-text {
+        font-weight: 600;
+        color: #1e293b;
+        font-size: 12.5px;
+    }
+
+    .qdd-muted-inline {
+        color: #64748b;
+        font-weight: 400;
+        font-size: 11.5px;
+        margin-left: 2px;
+    }
+
+    /* Mobile Split Cards */
+    .qdd-mobile-splits {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .qdd-split-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 9px;
+        padding: 9px 10px;
+        background: #f8fafc;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+
+        &.is-selected {
+            background: #f0f7ff;
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.18);
+        }
+
+        &.is-null {
+            border-style: dashed;
+        }
+    }
+
+    .qdd-split-card__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+
+    .qdd-split-card__left {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-width: 0;
+
+        .el-checkbox {
+            margin-right: 0;
+        }
+    }
+
+    .qdd-split-card__time {
+        flex: 0 0 auto;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #64748b;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qdd-split-card__stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .qdd-stat-pill {
+        font-size: 11px;
+        color: #475569;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 2px 7px;
+        font-variant-numeric: tabular-nums;
+
+        strong {
+            color: #0f172a;
+            font-weight: 700;
+        }
+    }
+
+    /* Models Toolbar */
+    .qdd-models-toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+
+    .qdd-models-toolbar__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .qdd-status-filter-pills {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .qdd-filter-pill {
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 2px 8px;
+        cursor: pointer;
+
+        &.is-active {
+            background: #0f172a;
+            border-color: #0f172a;
+            color: #ffffff;
+        }
+
+        &.is-danger.is-active {
+            background: #dc2626;
+            border-color: #dc2626;
+        }
+    }
+
+    .qdd-metrics-picker {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: 1 1 280px;
+        justify-content: flex-end;
+        min-width: 0;
+    }
+
+    .qdd-metrics-picker__label {
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #64748b;
+        white-space: nowrap;
+    }
+
+    .qdd-metrics-select {
+        width: 100%;
+        max-width: 340px;
+    }
+
+    .qdd-models-toolbar__sub {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .qdd-quick-chips {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .qdd-metric-chip {
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 11.5px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 3px 10px;
+        line-height: 1.35;
+        cursor: pointer;
+        transition: all 0.14s ease;
+
+        &:hover {
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+
+        &.is-active {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+        }
+
+        &.is-primary {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+            color: #ffffff;
+        }
+    }
+
+    .qdd-model-search {
+        width: 180px;
+        max-width: 100%;
+    }
+
+    /* Rank & Code Badges */
+    .qdd-rank-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+
+        &.is-first {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #6ee7b7;
+        }
+
+        &.is-null {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #fde68a;
+            font-size: 10px;
+            letter-spacing: 0.03em;
+        }
+
+        &.is-failed {
+            background: #fef2f2;
+            color: #dc2626;
+            border-color: #fecaca;
+        }
+    }
+
+    .qdd-code-tag {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        font-weight: 600;
+        color: #2563eb;
+        background: #eff6ff;
+        border: 1px solid #dbeafe;
+        border-radius: 5px;
+        padding: 1px 6px;
+    }
+
+    .qdd-null-tag {
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #92400e;
+        background: #fef3c7;
+        border-radius: 5px;
+        padding: 1px 6px;
+    }
+
+    /* Score Bar */
+    .qdd-score-bar {
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+        margin-top: 5px;
+
+        &.is-table {
+            height: 3.5px;
+            margin-top: 4px;
+        }
+    }
+
+    .qdd-score-bar__fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+        transition: width 0.22s ease;
+
+        &.is-top {
+            background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+        }
+    }
+
+    /* Mobile Ranked Model Cards */
+    .qdd-mobile-models {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .qdd-model-card {
+        border: 1px solid #e2e8f0;
+        border-left-width: 3px;
+        border-left-color: #3b82f6;
+        border-radius: 9px;
+        padding: 10px 11px;
+        background: #ffffff;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        &.is-top {
+            border-left-color: #10b981;
+            background: linear-gradient(180deg, #ffffff 0%, #f7fee7 0%, #f0fdf4 100%);
+            border-color: #a7f3d0;
+            border-left-color: #059669;
+        }
+
+        &.is-failed {
+            border-left-color: #ef4444;
+            background: #fffafa;
+        }
+
+        &.is-null {
+            border-left-color: #f59e0b;
+            background: #fcfcfd;
+        }
+    }
+
+    .qdd-model-card__head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .qdd-model-card__title-wrap {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .qdd-model-card__names {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .qdd-model-card__label {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.3;
+        word-break: break-word;
+    }
+
+    .qdd-model-card__codes {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 3px;
+    }
+
+    .qdd-meta-dot {
+        font-size: 11px;
+        color: #64748b;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qdd-model-card__runtime {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 2px 7px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .qdd-model-metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+
+        &.is-single {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .qdd-metric-tile {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 7px 9px;
+        min-width: 0;
+
+        &.is-primary {
+            background: #ffffff;
+            border-color: #cbd5e1;
+        }
+    }
+
+    .qdd-metric-tile__row {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+
+    .qdd-metric-tile__name {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+        color: #64748b;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .qdd-metric-tile__score {
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        line-height: 1.25;
+    }
+
+    .qdd-metric-tile__pct {
+        margin-left: 3px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #059669;
+    }
+
+    .qdd-model-error-box {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        padding: 7px 9px;
+        border-radius: 7px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        font-size: 11.5px;
+        line-height: 1.4;
+        word-break: break-word;
+
+        i {
+            margin-top: 2px;
+            flex: 0 0 auto;
+        }
+    }
+
+    /* Desktop Leaderboard Table */
+    .qdd-algo-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 2px 0;
+    }
+
+    .qdd-algo-cell__main {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .qdd-algo-cell__label {
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 13px;
+    }
+
+    .qdd-algo-cell__sub {
+        font-size: 11px;
+        color: #64748b;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .qdd-algo-cell__err {
+        color: #dc2626;
+    }
+
+    .qdd-table-metric {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .qdd-table-metric__nums {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 5px;
+    }
+
+    .qdd-table-metric__pct {
+        font-size: 11px;
+        font-weight: 600;
+        color: #059669;
+    }
+
+    .el-table .warning-row > td {
+        background-color: #fffafa !important;
+    }
+
+    .el-table .is-top-model-row > td {
+        background-color: #f0fdf4 !important;
+    }
+
+    /* Dedicated Dialog Footer */
+    .qdd-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .qdd-footer__ids {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .qdd-copy-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+        color: #334155;
+        font-size: 11.5px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 4px 10px;
+        cursor: copy;
+        font-variant-numeric: tabular-nums;
+        transition: all 0.14s ease;
+
+        i {
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        &:hover:not(:disabled) {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+
+            i {
+                color: #2563eb;
+            }
+        }
+
+        &:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+    }
+
+    .qdd-footer__actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-left: auto;
+
+        .el-button + .el-button {
+            margin-left: 0;
+        }
+    }
+
+    .qdd-explore-cta {
+        background-color: #059669;
+        border-color: #059669;
+        font-weight: 600;
+
+        &:hover,
+        &:focus {
+            background-color: #047857;
+            border-color: #047857;
         }
     }
 }
@@ -3140,20 +5312,96 @@ export default {
         }
     }
 
-    .queue-details-dialog {
-        .el-dialog__header {
-            padding: 12px 14px 6px;
+    .el-dialog.queue-details-dialog {
+        width: 95vw !important;
+        max-width: 95vw !important;
+        max-height: 94vh;
+        max-height: 94dvh;
+        margin-top: 3vh !important;
+        margin-bottom: 3vh !important;
+
+        > .el-dialog__body {
+            padding: 10px 10px 12px !important;
+            max-height: none !important;
+        }
+
+        > .el-dialog__footer {
+            padding: 8px 10px 10px !important;
+        }
+
+        .qdd-hero {
+            padding: 12px 12px 10px;
+        }
+
+        .qdd-hero__icon {
+            flex: 0 0 32px;
+            width: 32px;
+            height: 32px;
+            font-size: 16px;
+            border-radius: 8px;
+        }
+
+        .qdd-hero__name {
             font-size: 15px;
         }
 
-        .el-dialog__body {
-            padding: 8px 12px 14px;
+        .qdd-config-strip {
+            margin-top: 9px;
+            padding-top: 8px;
+            gap: 5px;
         }
 
-        .queue-id-badges {
+        .qdd-config-chip {
+            font-size: 11px;
+            padding: 2px 7px;
+        }
+
+        .qdd-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px;
+        }
+
+        .qdd-kpi-card {
+            padding: 8px 9px;
+        }
+
+        .qdd-kpi__value {
+            font-size: 14.5px;
+        }
+
+        .qdd-section {
+            padding: 9px 10px;
+        }
+
+        .qdd-metrics-picker {
+            flex: 1 1 100%;
             justify-content: flex-start;
-            padding-top: 8px;
-            gap: 6px;
+        }
+
+        .qdd-metrics-select {
+            max-width: 100%;
+        }
+
+        .qdd-model-search {
+            width: 100%;
+        }
+
+        .qdd-footer {
+            gap: 8px;
+        }
+
+        .qdd-footer__ids {
+            width: 100%;
+        }
+
+        .qdd-footer__actions {
+            width: 100%;
+            margin-left: 0;
+            justify-content: flex-end;
+
+            .el-button {
+                flex: 1 1 auto;
+            }
         }
     }
 }

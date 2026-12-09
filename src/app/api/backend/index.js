@@ -151,15 +151,43 @@ export function fetchServerLoad(extraConfig) {
     );
 }
 
-export function fetchLiveLogs(offset, extraConfig) {
+export function fetchLiveLogs(cursors, options, extraConfig) {
+    let opts = options;
+    let cfg = extraConfig;
+    if (
+        opts &&
+        typeof opts === "object" &&
+        (Object.prototype.hasOwnProperty.call(opts, "cancelToken") ||
+            Object.prototype.hasOwnProperty.call(opts, "paramsSerializer") ||
+            Object.prototype.hasOwnProperty.call(opts, "silentError")) &&
+        typeof cfg === "undefined"
+    ) {
+        cfg = opts;
+        opts = {};
+    }
+    const resolvedScope = opts && opts.scope === "system" ? "system" : "user";
     return request(
         Object.assign(
             {
                 url: "/backend/system/live-logs",
                 method: "GET",
                 params: {
-                    offset: offset,
+                    scope: resolvedScope,
+                    cursor: cursors || {},
                 },
+            },
+            cfg
+        )
+    );
+}
+
+export function clearLiveLogs(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: "/backend/system/live-logs/clear",
+                method: "POST",
+                data: payload || {},
             },
             extraConfig
         )
@@ -748,6 +776,329 @@ export function systemUpdate(extraConfig) {
             {
                 url: baseUrlPath + "/system/update",
                 method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function rotatePersonalRecoveryKey(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/rotate-recovery-key",
+                method: "POST",
+                data: {},
+            },
+            extraConfig
+        )
+    );
+}
+
+// =========================================================================
+// Global Administration Center API (/backend/admin/*)
+// =========================================================================
+
+export function adminFetchOverview(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/overview",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchSystemHealth(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/system/health",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchAuditLogs(params, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/audit-logs",
+                method: "GET",
+                params: params || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchUsers(params, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/users",
+                method: "GET",
+                params: params || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchUserDossier(uid, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/users/" + encodeURIComponent(uid),
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminCreateUser(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/users/create",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminUpdateUser(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/users/update",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminResetUserPassword(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/users/reset-password",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminDeleteUser(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/users/delete",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminRevokeSessions(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/sessions/revoke",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchInvites(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/invites",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminCreateInvite(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/invites/create",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminUpdateInviteOrSettings(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/invites/update",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchQueues(params, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/queues",
+                method: "GET",
+                params: params || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminInspectQueue(queueId, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/queues/" + encodeURIComponent(queueId) + "/inspect",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminQueueAction(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/queues/action",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchFiles(params, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/files",
+                method: "GET",
+                params: params || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminPreviewFile(fileId, params, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/files/" + encodeURIComponent(fileId) + "/preview",
+                method: "GET",
+                params: params || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminDeleteFiles(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/files/delete",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchPackages(params, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/packages",
+                method: "GET",
+                params: params || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminUpdatePackages(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/packages/update",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminFetchPublicDatasets(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/public-datasets",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminSavePublicDataset(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/public-datasets/save",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminDeletePublicDataset(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/public-datasets/delete",
+                method: "POST",
+                data: payload || {},
             },
             extraConfig
         )

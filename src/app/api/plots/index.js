@@ -5,6 +5,8 @@
  * @Last Modified time: 2021-02-01 11:02:53
  */
 import request from "@/utils/request";
+import { store } from "@/store";
+import { downloadUrlAsFile } from "@/utils/plotMedia";
 const baseUrlPath = "/plots";
 
 /**
@@ -401,6 +403,25 @@ export function exportCohortCsv(data, extraConfig) {
 }
 
 /**
+ * Inspect brushed/selected cohort(s) for numeric biomarker shifts, categorical purity, and leakage candidates
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function inspectCohortSelection(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/cohort/inspect",
+                method: "POST",
+                data: data,
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
  * Predict outcomes on a cohort dataset using trained exploration model(s)
  * @param  {object} data
  * @param  {object} [extraConfig]
@@ -412,9 +433,102 @@ export function predictOnCohort(data, extraConfig) {
             {
                 url: baseUrlPath + "/exploration/predict-cohort",
                 method: "POST",
-                data: data,
+                data: data
             },
             extraConfig
         )
     );
 }
+
+/**
+ * Run fcab084 repeated permutation & Combrisson-Jerbi exact chance validation
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function fetchPermutationChance(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/exploration/permutation-chance",
+                method: "POST",
+                data: data
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Fetch signed consensus biomarker leaderboard, Pareto k-marker curve, and BTM immune module enrichment
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function fetchVariableImportanceConsensus(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/exploration/variable-importance/consensus",
+                method: "POST",
+                data: data
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Generate STAR Methods, TRIPOD+AI checklist, BibTeX, reproducible R script, and Markdown/HTML reports
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function fetchManuscriptReport(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/exploration/manuscript-report",
+                method: "POST",
+                data: data
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Build direct download URL for a cached plots server artifact (/plots/general/download-saved-object)
+ * @param  {string} objectHash
+ * @param  {string} [downloadFilename]
+ * @return {string}
+ */
+export function buildSavedObjectDownloadUrl(objectHash, downloadFilename) {
+    if (!objectHash) {
+        return "";
+    }
+    var plotsBase = "";
+    if (store && store.getters && store.getters.user_settings_server_address_plots) {
+        plotsBase = String(store.getters.user_settings_server_address_plots).replace(/\/+$/, "");
+    }
+    var url = plotsBase + baseUrlPath + "/general/download-saved-object?objectHash=" + encodeURIComponent(String(objectHash));
+    if (downloadFilename) {
+        url += "&downloadFilename=" + encodeURIComponent(String(downloadFilename));
+    }
+    return url;
+}
+
+/**
+ * Trigger browser file download for a cached plots server artifact
+ * @param  {string} objectHash
+ * @param  {string} [downloadFilename]
+ * @return {boolean}
+ */
+export function downloadSavedObject(objectHash, downloadFilename) {
+    var url = buildSavedObjectDownloadUrl(objectHash, downloadFilename);
+    if (!url) {
+        return false;
+    }
+    return downloadUrlAsFile(url, downloadFilename || String(objectHash));
+}
+

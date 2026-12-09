@@ -57,8 +57,17 @@ export default {
             if (!Array.isArray(this.routes)) {
                 return [];
             }
+            var userRole = this.$store && this.$store.getters ? parseInt(this.$store.getters.user_role, 10) || 0 : 0;
             return this.routes.filter(function (item) {
-                return !item.hidden && item.children;
+                if (!item || item.hidden || !item.children) {
+                    return false;
+                }
+                if (item.meta && Array.isArray(item.meta.roles) && item.meta.roles.length > 0) {
+                    if (userRole !== 1 && item.meta.roles.indexOf(userRole) === -1) {
+                        return false;
+                    }
+                }
+                return true;
             });
         },
         selectedFiles: {

@@ -159,6 +159,28 @@
                                 </el-select>
                             </el-form-item>
 
+                            <el-form-item>
+                                <div class="field-label-row">
+                                    <span class="field-label-text">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.title") }}
+                                    </span>
+                                    <el-tooltip placement="top">
+                                        <div slot="content">
+                                            {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.description") }}
+                                        </div>
+                                        <i class="el-icon-question"></i>
+                                    </el-tooltip>
+                                </div>
+                                <el-radio-group v-model="settingsForm.clusterSpace" size="mini" class="cluster-space-toggle">
+                                    <el-radio-button label="embedding_2d">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.embedding_2d") }}
+                                    </el-radio-button>
+                                    <el-radio-button label="high_dim">
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.high_dim") }}
+                                    </el-radio-button>
+                                </el-radio-group>
+                            </el-form-item>
+
                             <el-form-item
                                 v-if="settingsForm.clusterType === 'Hierarchical'"
                                 :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_method.label')"
@@ -432,35 +454,11 @@
 
                         <!-- Preprocessing & Heatmap Settings -->
                         <el-collapse-item title="Preprocessing & Heatmap" name="datasetSettings">
-                            <el-form-item>
-                                <div class="field-label-row">
-                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Apply caret preprocessing before t-SNE. Incompatible pairs (knnImpute vs center/scale, bagImpute vs medianImpute) are disabled automatically.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
-                                </div>
-                                <el-select
-                                    size="small"
-                                    :value="selectedPreProcess"
-                                    clearable
-                                    collapse-tags
-                                    multiple
-                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.placeholder')"
-                                    @input="handlePreProcessChange"
-                                >
-                                    <el-option v-for="item in computedPreProcessOptions" :key="item.value" :label="item.value" :value="item.value" :disabled="item.disabled">
-                                        <div class="preprocess-option-row">
-                                            <span class="preprocess-option-key">{{ item.value }}</span>
-                                            <span class="preprocess-option-label">
-                                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
-                                            </span>
-                                        </div>
-                                    </el-option>
-                                </el-select>
-                            </el-form-item>
+                            <preprocess-controls
+                                v-model="selectedPreProcess"
+                                :has-na="datasetHasNa"
+                                tooltip-text="Apply assay transforms and caret preprocessing before t-SNE. Mutually exclusive transforms are guarded automatically."
+                            />
 
                             <el-form-item>
                                 <div class="switch-row">
@@ -806,10 +804,47 @@
                     >
                         <div v-if="plot_data.tsne_cluster_plot_url">
                             <div class="tab_intro_text_tsne">
-                                Clustered t-SNE plot using <strong>{{ settingsForm.clusterType }}</strong> clustering.
-                                <el-tag v-if="plot_data.avg_silhouette_score !== false && plot_data.avg_silhouette_score !== null" size="small" type="info" style="margin-left: 8px">
+                                <span>
+                                    Clustered t-SNE plot using <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> clustering.
+                                </span>
+                                <el-tag size="small" type="info">
+                                    Space:
+                                    <strong>
+                                        {{
+                                            (plot_data.clusterSpace || settingsForm.clusterSpace) === "high_dim"
+                                                ? $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.high_dim")
+                                                : $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.options.embedding_2d")
+                                        }}
+                                    </strong>
+                                </el-tag>
+                                <el-tag v-if="plot_data.num_clusters !== false && plot_data.num_clusters !== null" size="small" type="primary">
+                                    Clusters: <strong>{{ plot_data.num_clusters }}</strong>
+                                </el-tag>
+                                <el-tag v-if="plot_data.avg_silhouette_score !== false && plot_data.avg_silhouette_score !== null" size="small" type="info">
                                     Avg. silhouette: <strong>{{ plot_data.avg_silhouette_score }}</strong>
                                 </el-tag>
+                                <el-tag v-if="plot_data.modularity !== false && plot_data.modularity !== null" size="small" type="success">
+                                    Modularity: <strong>{{ plot_data.modularity }}</strong>
+                                </el-tag>
+                                <div v-if="plot_data.saveDatasetHash !== false" class="cluster-header-actions">
+                                    <el-button
+                                        size="mini"
+                                        type="primary"
+                                        icon="el-icon-cpu"
+                                        :loading="mlActionLoading"
+                                        @click="analyzeClustersInSimon"
+                                    >
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.analyze_simon") }}
+                                    </el-button>
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        icon="el-icon-download"
+                                        @click="downloadClusteredCsv"
+                                    >
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.export_cluster_csv") }}
+                                    </el-button>
+                                </div>
                             </div>
                             <el-tabs
                                 v-model="cTsneActiveTab"
@@ -903,6 +938,50 @@
                         />
                     </el-tab-pane>
 
+                    <!-- Cluster Markers Tab -->
+                    <el-tab-pane
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.markers')"
+                        name="tsne_markers"
+                        :lazy="true"
+                        :disabled="activeTab !== 'tsne_markers' && !hasMarkerResults"
+                    >
+                        <cluster-markers-panel
+                            v-if="hasMarkerResults"
+                            :marker-table="plot_data.markerTable"
+                            :marker-summary="plot_data.markerSummary"
+                            :save-marker-table-hash="plot_data.saveMarkerTableHash"
+                            :heatmap-url="plot_data.cluster_marker_heatmap_url"
+                            :heatmap-has-svg="Boolean(plot_data.cluster_marker_heatmap_has_svg)"
+                            :loading="loadingPlot"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
+                            :filename-base="getBaseFilename()"
+                            mode-label="tsne"
+                            :heatmap-title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.marker_heatmap')"
+                            @rerender="handleForceRerender"
+                            @cancel="cancelActiveRequest(false)"
+                            @download-svg="downloadSvgKey('cluster_marker_heatmap', getBaseFilename() + '_tsne_marker_heatmap')"
+                        />
+                        <plot-viewer
+                            v-else
+                            :src="''"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.markers')"
+                            :loading="loadingPlot"
+                            loading-text="Computing cluster marker differential statistics..."
+                            :error-message="plotError"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
+                            empty-icon="el-icon-s-data"
+                            empty-title="No cluster markers computed yet"
+                            empty-description="Run t-SNE clustering to discover one-vs-rest BH-FDR marker features and top marker heatmaps."
+                            :show-empty-action="true"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            @generate="redrawImage"
+                            @rerender="handleForceRerender"
+                            @cancel="cancelActiveRequest(false)"
+                        />
+                    </el-tab-pane>
+
                     <!-- Dataset Analysis Heatmap Tab -->
                     <el-tab-pane
                         label="Dataset Analysis"
@@ -940,9 +1019,14 @@
                                 </el-button>
                                 <el-dropdown-menu slot="dropdown">
                                     <el-dropdown-item
+                                        :command="{ downloadHash: plot_data.saveDatasetHash, filenameAddon: '_tsne_' + settingsForm.clusterType, action: 'analyzeSimon' }"
+                                    >
+                                        {{ $t("views.apps.unsupervised_learning.editing.index.clustering.analyze_simon") }}
+                                    </el-dropdown-item>
+                                    <el-dropdown-item
                                         :command="{ downloadHash: plot_data.saveDatasetHash, filenameAddon: '_tsne_' + settingsForm.clusterType, action: 'sendToSimon' }"
                                     >
-                                        Start ML analysis
+                                        Start ML analysis (Quick)
                                     </el-dropdown-item>
                                     <el-dropdown-item
                                         :command="{ downloadHash: plot_data.saveDatasetHash, filenameAddon: '_tsne_export', action: 'downloadData' }"
@@ -1088,14 +1172,17 @@
 </template>
 <script>
 import axios from "axios";
-import { fetchTsnePlot, getDatasetTempPath } from "@/api/plots";
+import { fetchTsnePlot, getDatasetTempPath, downloadSavedObject } from "@/api/plots";
 import { uploadTempToWorkspace, getSimonPreAnalysisDetails as ApiGetSimonPreAnalysisDetails } from "@/api/backend";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
+import PreprocessControls from "../../PreprocessControls";
+import ClusterMarkersPanel from "../../ClusterMarkersPanel";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
 import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
+import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preprocessing";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -1107,6 +1194,7 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/tsne/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
+const PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
 
 function isValidScatterPayload(obj) {
     return Boolean(
@@ -1122,9 +1210,8 @@ function isValidScatterPayload(obj) {
 const PARENT_TAB_KEY = "tSNETab";
 const TAB_STATE_KEY = "tsne";
 const DEFAULT_SUB_TAB = "tsne_plot";
-const ALLOWED_SUB_TABS = ["tsne_plot", "tsne_cluster_plot", "tsne_cluster_heatmap_plot_png"];
+const ALLOWED_SUB_TABS = ["tsne_plot", "tsne_cluster_plot", "tsne_markers", "tsne_cluster_heatmap_plot_png"];
 const ALLOWED_CTSNE_TABS = ["c_tsne_clusters", "c_tsne_features", "c_tsne_fold_change"];
-const IMPUTATION_METHODS = ["medianImpute", "knnImpute", "bagImpute"];
 
 function isValidSubTab(name) {
     return typeof name === "string" && ALLOWED_SUB_TABS.indexOf(name) !== -1;
@@ -1182,24 +1269,24 @@ function filterColumnsAgainstAvailable(list, availableColumns) {
     }
     return resolveColumnsByKeys(extractColumnKeys(list, list.length), availableColumns);
 }
-const PREPROCESS_RULES = [
-    { value: "center", incompatible: [] },
-    { value: "scale", incompatible: [] },
-    { value: "knnImpute", incompatible: ["bagImpute", "medianImpute"] },
-    { value: "bagImpute", incompatible: ["medianImpute", "knnImpute"] },
-    { value: "medianImpute", incompatible: ["bagImpute", "knnImpute"] },
-    { value: "corr", incompatible: [] },
-    { value: "zv", incompatible: [] },
-    { value: "nzv", incompatible: [] },
-];
 
-function hasImputationMethod(list) {
-    if (!Array.isArray(list)) {
-        return false;
+function buildWorkspaceFileRecord(raw) {
+    if (!raw || typeof raw !== "object") {
+        return null;
     }
-    return list.some(function (m) {
-        return IMPUTATION_METHODS.indexOf(m) !== -1;
-    });
+    var id = parseInt(raw.id, 10);
+    if (!isFinite(id) || id <= 0) {
+        return null;
+    }
+    var rawExt = String(raw.extension || "csv").replace(/^\./, "");
+    var disp = String(raw.display_filename || ("cohort_" + id));
+    var fullName = /\.csv$/i.test(disp) ? disp : disp + (rawExt ? "." + rawExt : ".csv");
+    return {
+        id: id,
+        basename: fullName,
+        extension: rawExt || "csv",
+        item_type: parseInt(raw.item_type, 10) || 1
+    };
 }
 
 function createDefaultTsneSettings() {
@@ -1217,6 +1304,7 @@ function createDefaultTsneSettings() {
         plot_size: 12,
 
         clusterType: "Louvain",
+        clusterSpace: "embedding_2d",
         epsQuantile: 0.9,
         excludeOutliers: true,
 
@@ -1252,7 +1340,7 @@ function createDefaultTsneSettings() {
         datasetAnalysisSortColumn: "pandora_cluster",
         datasetAnalysisClustOrdering: 1,
         anyNAValues: false,
-        categoricalVariables: false,
+        categoricalVariables: false
     };
 }
 
@@ -1274,7 +1362,7 @@ function hydrateLocalTsneSettings(stored) {
             merged.weights = {
                 AUROC: isFinite(Number(stored.weights.AUROC)) ? Number(stored.weights.AUROC) : base.weights.AUROC,
                 modularity: isFinite(Number(stored.weights.modularity)) ? Number(stored.weights.modularity) : base.weights.modularity,
-                silhouette: isFinite(Number(stored.weights.silhouette)) ? Number(stored.weights.silhouette) : base.weights.silhouette,
+                silhouette: isFinite(Number(stored.weights.silhouette)) ? Number(stored.weights.silhouette) : base.weights.silhouette
             };
         } else if (typeof stored[k] === typeof base[k]) {
             merged[k] = stored[k];
@@ -1289,6 +1377,9 @@ function hydrateLocalTsneSettings(stored) {
     }
     if (!isFinite(merged.max_iter) || merged.max_iter < 0 || merged.max_iter > 50000) {
         merged.max_iter = 1500;
+    }
+    if (merged.clusterSpace !== "high_dim" && merged.clusterSpace !== "embedding_2d") {
+        merged.clusterSpace = "embedding_2d";
     }
     if (!Array.isArray(merged.target_clusters_range) || merged.target_clusters_range.length !== 2) {
         merged.target_clusters_range = [3, 6];
@@ -1316,6 +1407,7 @@ function cloneTsneSettingsForStore(localForm) {
         aspect_ratio: Number(localForm.aspect_ratio),
         plot_size: Number(localForm.plot_size),
         clusterType: String(localForm.clusterType || "Louvain"),
+        clusterSpace: localForm.clusterSpace === "high_dim" ? "high_dim" : "embedding_2d",
         epsQuantile: Number(localForm.epsQuantile),
         excludeOutliers: Boolean(localForm.excludeOutliers),
         resolution_increments: Array.isArray(localForm.resolution_increments) ? localForm.resolution_increments.slice() : [0.05, 0.1, 0.2, 0.4],
@@ -1325,7 +1417,7 @@ function cloneTsneSettingsForStore(localForm) {
         weights: {
             AUROC: Number(localForm.weights && localForm.weights.AUROC) || 0,
             modularity: Number(localForm.weights && localForm.weights.modularity) || 0,
-            silhouette: Number(localForm.weights && localForm.weights.silhouette) || 0,
+            silhouette: Number(localForm.weights && localForm.weights.silhouette) || 0
         },
         cutOffColumnSize: Number(localForm.cutOffColumnSize),
         removeNA: Boolean(localForm.removeNA),
@@ -1346,7 +1438,7 @@ function cloneTsneSettingsForStore(localForm) {
         datasetAnalysisSortColumn: String(localForm.datasetAnalysisSortColumn || "pandora_cluster"),
         datasetAnalysisClustOrdering: Number(localForm.datasetAnalysisClustOrdering) || 1,
         anyNAValues: Boolean(localForm.anyNAValues),
-        categoricalVariables: Boolean(localForm.categoricalVariables),
+        categoricalVariables: Boolean(localForm.categoricalVariables)
     };
 }
 
@@ -1354,7 +1446,7 @@ function scaleWeightsToExactOne(weights) {
     var raw = [
         Math.max(0, Number(weights.AUROC) || 0),
         Math.max(0, Number(weights.modularity) || 0),
-        Math.max(0, Number(weights.silhouette) || 0),
+        Math.max(0, Number(weights.silhouette) || 0)
     ];
     var sum = raw[0] + raw[1] + raw[2];
     if (sum <= 0) {
@@ -1364,7 +1456,7 @@ function scaleWeightsToExactOne(weights) {
     var scaled = [
         Math.round((raw[0] / sum) * 100),
         Math.round((raw[1] / sum) * 100),
-        Math.round((raw[2] / sum) * 100),
+        Math.round((raw[2] / sum) * 100)
     ];
     var diff = 100 - (scaled[0] + scaled[1] + scaled[2]);
     if (diff !== 0) {
@@ -1379,7 +1471,7 @@ function scaleWeightsToExactOne(weights) {
     return {
         AUROC: scaled[0] / 100,
         modularity: scaled[1] / 100,
-        silhouette: scaled[2] / 100,
+        silhouette: scaled[2] / 100
     };
 }
 
@@ -1399,7 +1491,17 @@ function createEmptyPlotData() {
         tsne_cluster_heatmap_plot_url: "",
         tsne_cluster_heatmap_plot_has_svg: false,
 
+        cluster_marker_heatmap_url: "",
+        cluster_marker_heatmap_has_svg: false,
+
+        markerTable: Object.freeze([]),
+        markerSummary: null,
+
         avg_silhouette_score: false,
+        modularity: false,
+        num_clusters: false,
+        clusterSpace: false,
+        clusteringMethod: false,
         tsne_perplexity: false,
         tsne_exaggeration_factor: false,
         tsne_max_iter: false,
@@ -1408,6 +1510,7 @@ function createEmptyPlotData() {
 
         saveObjectHash: false,
         saveDatasetHash: false,
+        saveMarkerTableHash: false
     });
 }
 
@@ -1417,7 +1520,9 @@ export default {
     components: {
         PlotViewer,
         ColumnSelect,
-        InteractiveScatter: () => import("@/components/InteractiveScatter"),
+        PreprocessControls,
+        ClusterMarkersPanel,
+        InteractiveScatter: () => import("@/components/InteractiveScatter")
     },
     directives: {
         waves,
@@ -1582,25 +1687,20 @@ export default {
                 this.$store.dispatch("setSimonEditingSelectedPreProcess", value);
             },
         },
-        computedPreProcessOptions() {
-            var selected = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
-            return PREPROCESS_RULES.map(function (rule) {
-                var isSelected = selected.indexOf(rule.value) !== -1;
-                var disabled = false;
-                if (!isSelected && rule.incompatible.length > 0) {
-                    for (var i = 0; i < rule.incompatible.length; i++) {
-                        if (selected.indexOf(rule.incompatible[i]) !== -1) {
-                            disabled = true;
-                            break;
-                        }
-                    }
-                }
-                return {
-                    value: rule.value,
-                    incompatible: rule.incompatible,
-                    disabled: disabled,
-                };
+        datasetHasNa() {
+            if (this.selectedFileDetails && this.selectedFileDetails.summary && Number(this.selectedFileDetails.summary.overall_na_pct) > 0) {
+                return true;
+            }
+            return (this.availableColumns || []).some(function(c) {
+                return c && Number(c.na_percentage) > 0;
             });
+        },
+        hasMarkerResults() {
+            return Boolean(
+                this.plot_data &&
+                ((Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0) ||
+                    this.plot_data.cluster_marker_heatmap_url)
+            );
         },
         weightsTotal() {
             var w = this.settingsForm && this.settingsForm.weights ? this.settingsForm.weights : {};
@@ -1986,21 +2086,6 @@ export default {
         isColorOptionDisabled(item) {
             return !item || item.valid_numeric === 0 || Number(item.unique_count) < 2;
         },
-        handlePreProcessChange(nextVals) {
-            var list = Array.isArray(nextVals) ? nextVals.slice() : [];
-            if (list.length > 1) {
-                var latest = list[list.length - 1];
-                var latestRule = PREPROCESS_RULES.find(function (r) {
-                    return r.value === latest;
-                });
-                if (latestRule && latestRule.incompatible.length > 0) {
-                    list = list.filter(function (v) {
-                        return v === latest || latestRule.incompatible.indexOf(v) === -1;
-                    });
-                }
-            }
-            this.selectedPreProcess = list;
-        },
         toggleBottomBar() {
             if (!this.bottomBarOpen && typeof document !== "undefined") {
                 if (document.activeElement && typeof document.activeElement.blur === "function") {
@@ -2091,7 +2176,9 @@ export default {
                 this.plot_data &&
                 ((Array.isArray(this.plot_data.tsne_plot) && this.plot_data.tsne_plot.length > 0) ||
                     this.plot_data.tsne_cluster_plot_url ||
-                    this.plot_data.tsne_cluster_heatmap_plot_url)
+                    this.plot_data.tsne_cluster_heatmap_plot_url ||
+                    this.plot_data.cluster_marker_heatmap_url ||
+                    (Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0))
             );
         },
         getTsneDefaultColorBy(plotData, plotIndex) {
@@ -2144,11 +2231,144 @@ export default {
                 this.fetchRemoteAnalysis(true);
             }
         },
+        downloadClusteredCsv() {
+            if (!this.plot_data || !this.plot_data.saveDatasetHash) {
+                return;
+            }
+            downloadSavedObject(this.plot_data.saveDatasetHash, this.getBaseFilename() + "_tsne_clustered");
+        },
+        analyzeClustersInSimon() {
+            if (!this.plot_data || !this.plot_data.saveDatasetHash) {
+                return;
+            }
+            if (this.$config && this.$config.isDemoServer) {
+                this.$message.warning("Workspace export is disabled in demo mode.");
+                return;
+            }
+            var excludedSet = Object.create(null);
+            var exclList = Array.isArray(this.settingsForm.excludedColumns) ? this.settingsForm.excludedColumns : [];
+            for (var ei = 0; ei < exclList.length; ei++) {
+                var ek = exclList[ei] && typeof exclList[ei] === "object" ? exclList[ei].remapped : exclList[ei];
+                if (ek) {
+                    excludedSet[ek] = true;
+                }
+            }
+            var groupSet = Object.create(null);
+            var grpList = Array.isArray(this.settingsForm.groupingVariables) ? this.settingsForm.groupingVariables : [];
+            for (var gi = 0; gi < grpList.length; gi++) {
+                var gk = grpList[gi] && typeof grpList[gi] === "object" ? grpList[gi].remapped : grpList[gi];
+                if (gk) {
+                    groupSet[gk] = true;
+                }
+            }
+            var numericOrigSet = Object.create(null);
+            for (var ci = 0; ci < this.availableColumns.length; ci++) {
+                var col = this.availableColumns[ci];
+                if (
+                    col &&
+                    col.original &&
+                    col.valid_numeric === 1 &&
+                    col.valid_zv === 1 &&
+                    !excludedSet[col.remapped] &&
+                    !groupSet[col.remapped]
+                ) {
+                    numericOrigSet[String(col.original)] = true;
+                }
+            }
+
+            var self = this;
+            var saveHash = this.plot_data.saveDatasetHash;
+            var base = this.getBaseFilename().toLowerCase();
+            var ts = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+            var newFileName = base + "_tsne_clusters_" + ts + ".csv";
+            var preProcessSnap = resolvePreProcessSelection(this.selectedPreProcess, { sort: true });
+
+            this.mlActionLoading = true;
+            getDatasetTempPath({ objectHash: saveHash })
+                .then(function(response) {
+                    if (!response || !response.data || response.data.success !== true || !response.data.message) {
+                        throw new Error("Invalid temporary file path response");
+                    }
+                    return uploadTempToWorkspace(response.data.message, newFileName);
+                })
+                .then(function(uploadResp) {
+                    self.mlActionLoading = false;
+                    if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true || !uploadResp.data.message) {
+                        throw new Error("Could not upload clustered dataset to Workspace.");
+                    }
+                    var newFile = uploadResp.data.message;
+                    var fileRecord = buildWorkspaceFileRecord(newFile);
+                    if (!fileRecord) {
+                        throw new Error("Invalid file metadata returned from Workspace.");
+                    }
+                    var formatted = newFile.details && newFile.details.header && newFile.details.header.formatted;
+                    var entries = Array.isArray(formatted)
+                        ? formatted
+                        : (formatted && typeof formatted === "object"
+                            ? Object.keys(formatted).map(function(k) {
+                                return formatted[k];
+                            })
+                            : []);
+                    var outcomeEntry = null;
+                    var numericFeatureEntries = [];
+                    for (var fi = 0; fi < entries.length; fi++) {
+                        var entry = entries[fi];
+                        if (!entry || typeof entry !== "object") {
+                            continue;
+                        }
+                        var colObj = {
+                            original: String(entry.original || entry.remapped || ""),
+                            remapped: String(entry.remapped || entry.original || ""),
+                            position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                        };
+                        if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
+                            colObj.unique_count = entry.unique_count;
+                        }
+                        if (colObj.original === "pandora_cluster") {
+                            outcomeEntry = colObj;
+                        } else if (numericOrigSet[colObj.original]) {
+                            numericFeatureEntries.push(colObj);
+                        }
+                    }
+                    try {
+                        window.sessionStorage.setItem(
+                            PENDING_OUTCOME_STORAGE_KEY,
+                            JSON.stringify({
+                                fileId: fileRecord.id,
+                                outcomeMode: "classification",
+                                outcome: outcomeEntry,
+                                selectedFeatures: numericFeatureEntries,
+                                enableAllPredictors: numericFeatureEntries.length === 0,
+                                preProcess: preProcessSnap,
+                                ts: Date.now()
+                            })
+                        );
+                    } catch (e) {
+                        // Ignore storage errors
+                    }
+                    self.$message.success('Created "' + fileRecord.basename + '" with target column pandora_cluster.');
+                    self.$router.push(
+                        {
+                            path: "/apps/supervised-learning/start-analysis",
+                            query: { file: String(fileRecord.id) }
+                        },
+                        function() {
+                            self.$store.dispatch("setSelectedFiles", [fileRecord]);
+                        }
+                    );
+                })
+                .catch(function(error) {
+                    self.mlActionLoading = false;
+                    self.$message.error(error && error.message ? error.message : self.$t("globals.errors.request_general"));
+                });
+        },
         downloadRawData(command) {
             if (!command || !command.downloadHash) {
                 return;
             }
-            if (command.action === "downloadData") {
+            if (command.action === "analyzeSimon") {
+                this.analyzeClustersInSimon();
+            } else if (command.action === "downloadData") {
                 const downloadFilename = this.getBaseFilename() + (command.filenameAddon || "");
                 const downloadLink =
                     this.$store.getters.user_settings_server_address_plots +
@@ -2200,7 +2420,7 @@ export default {
             this.$store.dispatch("setPandoraEditingMLSettingsForm", {
                 selectedColumns: this.mlSettingsForm.selectedColumns.slice(),
                 excludedColumns: this.mlSettingsForm.excludedColumns.slice(),
-                dataset: null,
+                dataset: null
             });
 
             const submitData = {
@@ -2209,7 +2429,7 @@ export default {
                 selectedFeatures: selectedFeatures,
                 excludeFeatures: excludeFeatures,
                 selectedOutcome: outcome_column,
-                selectedPreProcess: Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [],
+                selectedPreProcess: resolvePreProcessSelection(this.selectedPreProcess, { sort: true }),
                 selectedPartitionSplit: 75,
                 modelProcessingTimeLimit: 10,
                 selectedFormula: [],
@@ -2340,9 +2560,10 @@ export default {
                 return null;
             }
 
-            const preProcessList = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+            const preProcessList = resolvePreProcessSelection(this.selectedPreProcess, { sort: true });
             const settingsForm = JSON.parse(JSON.stringify(this.settingsForm));
             settingsForm.preProcessDataset = preProcessList;
+            settingsForm.clusterSpace = settingsForm.clusterSpace === "high_dim" ? "high_dim" : "embedding_2d";
 
             // Clamp theta safely to [0, 1] before sending to Rtsne
             settingsForm.theta = Math.max(0, Math.min(1, Number(settingsForm.theta) || 0));
@@ -2650,7 +2871,21 @@ export default {
                 this._svgStore.tsne_cluster_heatmap_plot = respData.tsne_cluster_heatmap_plot;
             }
 
-            if (normalizedTsne.length === 0 && !clustUrl && !heatUrl) {
+            const markerHeatUrl = isValidPlotPayload(respData.cluster_marker_heatmap_png) && typeof respData.cluster_marker_heatmap_png === "string"
+                ? this._blobRegistry.fromBase64(respData.cluster_marker_heatmap_png, "image/png")
+                : "";
+            const markerHeatHasSvg = isValidPlotPayload(respData.cluster_marker_heatmap) && typeof respData.cluster_marker_heatmap === "string";
+            if (markerHeatHasSvg) {
+                this._svgStore.cluster_marker_heatmap = respData.cluster_marker_heatmap;
+            }
+
+            const markerRows = Array.isArray(respData.markerTable) ? Object.freeze(respData.markerTable.slice()) : Object.freeze([]);
+            const markerSummaryObj = respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)
+                ? Object.freeze(Object.assign({}, respData.markerSummary))
+                : null;
+            const hasMarkersPayload = markerRows.length > 0 || Boolean(markerHeatUrl);
+
+            if (normalizedTsne.length === 0 && !clustUrl && !heatUrl && !markerHeatUrl) {
                 if (!isSilentPeek) {
                     this.clearPlots();
                     this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
@@ -2662,7 +2897,7 @@ export default {
                 return false;
             }
 
-            const validScalar = function (v) {
+            const validScalar = function(v) {
                 return typeof v !== "undefined" && v !== null && v !== false && v !== "NA" && !(typeof v === "object" && Object.keys(v).length === 0)
                     ? v
                     : false;
@@ -2678,7 +2913,15 @@ export default {
                 cluster_features_means_separated_has_svg: sepHasSvg,
                 tsne_cluster_heatmap_plot_url: heatUrl,
                 tsne_cluster_heatmap_plot_has_svg: heatHasSvg,
+                cluster_marker_heatmap_url: markerHeatUrl,
+                cluster_marker_heatmap_has_svg: markerHeatHasSvg,
+                markerTable: markerRows,
+                markerSummary: markerSummaryObj,
                 avg_silhouette_score: validScalar(respData.avg_silhouette_score),
+                modularity: validScalar(respData.modularity),
+                num_clusters: validScalar(respData.num_clusters),
+                clusterSpace: validScalar(respData.clusterSpace),
+                clusteringMethod: validScalar(respData.clusteringMethod),
                 tsne_perplexity: validScalar(respData.tsne_perplexity),
                 tsne_exaggeration_factor: validScalar(respData.tsne_exaggeration_factor),
                 tsne_max_iter: validScalar(respData.tsne_max_iter),
@@ -2690,6 +2933,9 @@ export default {
                 saveDatasetHash: isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
                     ? respData.saveDatasetHash
                     : false,
+                saveMarkerTableHash: isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string"
+                    ? respData.saveMarkerTableHash
+                    : false
             });
             this.interactiveData = frozenInteractive;
             this.isPlotCached = Boolean(cached);
@@ -2715,11 +2961,12 @@ export default {
             var hasActivePlot =
                 (this.activeTab === "tsne_plot" && normalizedTsne.length > 0) ||
                 (this.activeTab === "tsne_cluster_plot" && Boolean(clustUrl)) ||
+                (this.activeTab === "tsne_markers" && hasMarkersPayload) ||
                 (this.activeTab === "tsne_cluster_heatmap_plot_png" && Boolean(heatUrl));
             if (!hasActivePlot) {
                 this.activeTab = normalizedTsne.length > 0
                     ? "tsne_plot"
-                    : (clustUrl ? "tsne_cluster_plot" : "tsne_cluster_heatmap_plot_png");
+                    : (clustUrl ? "tsne_cluster_plot" : (hasMarkersPayload ? "tsne_markers" : "tsne_cluster_heatmap_plot_png"));
             }
             return true;
         },
@@ -3044,6 +3291,22 @@ export default {
     }
 }
 
+.cluster-space-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+
+    /deep/ .el-radio-button {
+        flex: 1 1 0;
+    }
+
+    /deep/ .el-radio-button__inner {
+        width: 100%;
+        padding: 6px 8px;
+        font-size: 11.5px;
+    }
+}
+
 .tab_intro_text_tsne {
     display: flex;
     flex-wrap: wrap;
@@ -3054,6 +3317,21 @@ export default {
     line-height: 1.5;
     color: #374151;
     padding-bottom: 10px;
+}
+
+.cluster-header-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+@media only screen and (max-width: 767px) {
+    .cluster-header-actions {
+        margin-left: 0;
+        width: 100%;
+    }
 }
 
 .tsne-side-col {

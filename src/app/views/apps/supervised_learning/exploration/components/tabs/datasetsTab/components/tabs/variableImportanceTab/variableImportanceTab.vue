@@ -20,6 +20,23 @@
                             <el-form-item class="filter-inline-action">
                                 <el-switch v-model="paginateVariableImpData.sort" @change="handleTableFilter" active-color="#13ce66" inactive-color="#ff4949" active-text="ASC" inactive-text="DESC"></el-switch>
                             </el-form-item>
+                            <el-form-item
+                                v-if="displayVariableImportance.length > 0 && selectedVariableImp.length === 0 && topFeatureSelectCount > 0"
+                                class="filter-inline-action"
+                            >
+                                <el-button
+                                    size="mini"
+                                    type="primary"
+                                    plain
+                                    round
+                                    icon="el-icon-data-line"
+                                    class="filter-item explain-top-pdp-btn"
+                                    title="Explain top ranked features in PDP / ICE"
+                                    @click="explainTopFeaturesInPdp(3)"
+                                >
+                                    Top {{ topFeatureSelectCount }} in PDP &rarr;
+                                </el-button>
+                            </el-form-item>
                             <el-form-item class="filter-inline-action filter-export-item">
                                 <el-button size="mini" round class="filter-item" type="success" :loading="downloadLoading" v-waves icon="el-icon-download" title="Export table" @click="downloadTable"></el-button>
                             </el-form-item>
@@ -35,14 +52,28 @@
                             >
                                 {{ selectedVariableImp.length }} selected for dotplot
                             </span>
-                            <el-button
-                                type="text"
-                                size="mini"
-                                class="clear-features-btn"
-                                @click="clearSelectedFeatures"
-                            >
-                                Clear
-                            </el-button>
+                            <div class="selected-features-actions">
+                                <el-button
+                                    size="mini"
+                                    type="primary"
+                                    plain
+                                    round
+                                    icon="el-icon-data-line"
+                                    class="explain-pdp-btn"
+                                    title="Plot Partial Dependence &amp; ICE curves for up to 5 selected features"
+                                    @click="explainSelectedInPdp"
+                                >
+                                    Plot PDP / ICE &rarr;
+                                </el-button>
+                                <el-button
+                                    type="text"
+                                    size="mini"
+                                    class="clear-features-btn"
+                                    @click="clearSelectedFeatures"
+                                >
+                                    Clear
+                                </el-button>
+                            </div>
                         </div>
                         <div class="feature-tag-container">
                             <el-tag
@@ -104,6 +135,19 @@
                                     <span v-else>N/A</span>
                                 </template>
                             </el-table-column>
+                            <el-table-column width="46" align="center" label="PDP">
+                                <template slot-scope="scope">
+                                    <el-button
+                                        type="text"
+                                        size="mini"
+                                        icon="el-icon-data-line"
+                                        class="row-explain-btn"
+                                        title="Explain feature in PDP / ICE"
+                                        :aria-label="'Explain ' + (scope.row.original || scope.row.feature_name || 'feature') + ' in PDP / ICE'"
+                                        @click.stop="explainSingleFeatureInPdp(scope.row)"
+                                    ></el-button>
+                                </template>
+                            </el-table-column>
                         </el-table>
                         <div
                             v-if="paginateVariableImpData.total_items > paginateVariableImpData.page_size"
@@ -124,7 +168,7 @@
                     </div>
                 </el-col>
                 <el-col :xs="24" :lg="14" class="varimp-chart-col">
-                    <div v-if="displayVariableImportance.length > 0">
+                    <div v-if="displayVariableImportance.length > 0 || consensusResult || consensusLoading">
                         <el-tabs v-model="activeChartTab">
                             <el-tab-pane label="Features across dataset" name="features_across_dataset">
                                 <div v-if="selectedVariableImp.length > 0 && selectedVariableImp.length <= 25">
@@ -210,7 +254,278 @@
                                     ></el-alert>
                                 </div>
                             </el-tab-pane>
+
+                            <el-tab-pane label="Consensus Leaderboard" name="consensusLeaderboard">
+                                <div v-if="consensusError" class="consensus-error-box">
+                                    <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
+                                </div>
+                                <div v-loading="consensusLoading" element-loading-text="Computing consensus ranking, Pareto panel & BTM enrichment...">
+                                    <div v-if="consensusResult">
+                                        <div class="consensus-table-actions">
+                                            <el-input
+                                                v-model="consensusSearch"
+                                                size="mini"
+                                                clearable
+                                                prefix-icon="el-icon-search"
+                                                placeholder="Filter consensus features..."
+                                                style="max-width: 240px;"
+                                            ></el-input>
+                                            <div class="consensus-action-btns">
+                                                <el-tag v-if="consensusCached" size="mini" type="info" effect="plain">Cached</el-tag>
+                                                <el-button
+                                                    v-if="consensusResult.leaderboardCsvHash"
+                                                    size="mini"
+                                                    icon="el-icon-download"
+                                                    @click="downloadConsensusCsv"
+                                                >
+                                                    Leaderboard CSV
+                                                </el-button>
+                                            </div>
+                                        </div>
+                                        <el-table
+                                            :data="filteredConsensusLeaderboard"
+                                            size="mini"
+                                            border
+                                            stripe
+                                            max-height="420"
+                                            style="width: 100%;"
+                                        >
+                                            <el-table-column prop="consensusRank" label="Rank" width="68" align="center" sortable>
+                                                <template slot-scope="scope">
+                                                    {{ scope.row.consensusRank != null ? scope.row.consensusRank : (scope.row.rank != null ? scope.row.rank : "-") }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column prop="original" label="Feature" min-width="155" show-overflow-tooltip sortable>
+                                                <template slot-scope="scope">
+                                                    <span :title="scope.row.original && scope.row.feature && scope.row.original !== scope.row.feature ? (scope.row.original + ' (' + scope.row.feature + ')') : (scope.row.original || scope.row.feature)">
+                                                        {{ scope.row.original || scope.row.feature || "-" }}
+                                                    </span>
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column prop="consensusScore" label="Consensus" width="102" align="center" sortable>
+                                                <template slot-scope="scope">
+                                                    {{ formatConsensusNumber(scope.row.consensusScore, 2) }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column prop="medianRank" label="Med. Rank" width="96" align="center" sortable>
+                                                <template slot-scope="scope">
+                                                    {{ formatConsensusNumber(scope.row.medianRank, 1) }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column prop="nModelsPresent" label="Models" width="84" align="center" sortable>
+                                                <template slot-scope="scope">
+                                                    {{ formatConsensusModelsCount(scope.row) }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column prop="top20AgreementPct" label="Stability %" width="104" align="center" sortable>
+                                                <template slot-scope="scope">
+                                                    {{ formatConsensusStability(scope.row) }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column prop="direction" label="Direction" min-width="120" show-overflow-tooltip>
+                                                <template slot-scope="scope">
+                                                    {{ scope.row.direction || scope.row.elevatedClass || "-" }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column label="Effect / Stat" min-width="160" align="center" show-overflow-tooltip>
+                                                <template slot-scope="scope">
+                                                    {{ formatConsensusEffect(scope.row) }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column label="p-value" width="95" align="center">
+                                                <template slot-scope="scope">
+                                                    {{ formatConsensusPVal(getConsensusRowP(scope.row)) }}
+                                                </template>
+                                            </el-table-column>
+                                            <el-table-column label="BH FDR q" width="95" align="center">
+                                                <template slot-scope="scope">
+                                                    <el-tag
+                                                        v-if="getConsensusRowQ(scope.row) !== null"
+                                                        size="mini"
+                                                        :type="Number(getConsensusRowQ(scope.row)) < 0.05 ? 'success' : 'info'"
+                                                    >
+                                                        {{ formatConsensusPVal(getConsensusRowQ(scope.row)) }}
+                                                    </el-tag>
+                                                    <span v-else>-</span>
+                                                </template>
+                                            </el-table-column>
+                                        </el-table>
+                                    </div>
+                                    <el-empty v-else-if="!consensusLoading" description="Click Refresh Consensus to compute multi-model rankings."></el-empty>
+                                </div>
+                            </el-tab-pane>
+
+                            <el-tab-pane label="Pareto Panel" name="paretoPanel">
+                                <div v-if="consensusError" class="consensus-error-box">
+                                    <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
+                                </div>
+                                <div v-loading="consensusLoading" element-loading-text="Evaluating Pareto sparse signature curve...">
+                                    <div v-if="consensusResult && consensusResult.pareto">
+                                        <div class="pareto-summary-strip">
+                                            <el-tag size="small" type="success" effect="plain">
+                                                Optimal 1-SE k*: {{ consensusResult.pareto.optimalK1SE || "-" }}
+                                            </el-tag>
+                                            <el-tag size="small" type="info" effect="plain">
+                                                Peak k: {{ consensusResult.pareto.bestK || "-" }}
+                                            </el-tag>
+                                            <span v-if="paretoCurveChoices.length > 0" class="pareto-k-picker">
+                                                <span>Inspect k:</span>
+                                                <el-select v-model="selectedParetoK" size="mini" style="width: 110px;">
+                                                    <el-option
+                                                        v-for="pt in paretoCurveChoices"
+                                                        :key="'k-' + pt.k"
+                                                        :label="'k = ' + pt.k"
+                                                        :value="pt.k"
+                                                    ></el-option>
+                                                </el-select>
+                                            </span>
+                                            <span v-if="activeParetoPoint" class="pareto-ci-readout">
+                                                {{ activeParetoPoint.metricName || "Metric" }}:
+                                                <strong>{{ formatConsensusNumber(activeParetoPoint.metricMean, 3) }}</strong>
+                                                <span v-if="activeParetoPoint.ciLabel"> ({{ activeParetoPoint.ciLabel }})</span>
+                                                <span v-if="activeParetoPoint.secondaryName && activeParetoPoint.secondaryMean !== null">
+                                                    &middot; {{ activeParetoPoint.secondaryName }}: {{ formatConsensusNumber(activeParetoPoint.secondaryMean, 3) }}
+                                                </span>
+                                            </span>
+                                            <el-button
+                                                type="primary"
+                                                size="mini"
+                                                icon="el-icon-right"
+                                                :disabled="activeParetoPanelFeatures.length === 0"
+                                                @click="handoffPanelToSimon"
+                                            >
+                                                Train SIMON on Top-{{ activeParetoPanelFeatures.length }} Panel
+                                            </el-button>
+                                        </div>
+
+                                        <div v-if="activeParetoPanelDisplayItems.length > 0" class="pareto-feature-chips">
+                                            <el-tag
+                                                v-for="featItem in activeParetoPanelDisplayItems"
+                                                :key="'pf-' + featItem.remapped"
+                                                size="mini"
+                                                effect="plain"
+                                                :title="featItem.label !== featItem.remapped ? (featItem.label + ' (' + featItem.remapped + ')') : featItem.label"
+                                            >
+                                                {{ featItem.label }}
+                                            </el-tag>
+                                        </div>
+
+                                        <plot-viewer
+                                            v-if="paretoPlotUrl || paretoSvgRaw"
+                                            :src="paretoPlotUrl"
+                                            title="Pareto Performance vs. Panel Size Curve"
+                                            :filename="'pareto_panel_r' + selectedFeatureSetId"
+                                            :loading="consensusLoading"
+                                            :show-svg-download="Boolean(paretoSvgRaw)"
+                                            :cached="consensusCached"
+                                            :cached-at="consensusCachedAt"
+                                            compact
+                                            @rerender="loadConsensus(true)"
+                                            @download-svg="downloadSvgRaw(paretoSvgRaw, 'pareto_panel_r' + selectedFeatureSetId)"
+                                        ></plot-viewer>
+                                    </div>
+                                    <el-empty v-else-if="!consensusLoading" description="Pareto sparse panel curve will load when consensus runs."></el-empty>
+                                </div>
+                            </el-tab-pane>
+
+                            <el-tab-pane label="BTM Enrichment" name="btmEnrichment">
+                                <div v-if="consensusError" class="consensus-error-box">
+                                    <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
+                                </div>
+                                <div v-loading="consensusLoading" element-loading-text="Running Blood Transcription Module (BTM) enrichment...">
+                                    <div v-if="consensusResult && consensusResult.btmEnrichment">
+                                        <el-alert
+                                            v-if="consensusResult.btmEnrichment.status !== 'ok'"
+                                            type="info"
+                                            :title="btmUnavailableTitle"
+                                            :description="consensusResult.btmEnrichment.statusNote || 'BTM enrichment requires human HGNC gene symbols; non-gene analytes (metabolites, cytokines, flow markers) safely bypass module enrichment.'"
+                                            show-icon
+                                            :closable="false"
+                                        ></el-alert>
+                                        <template v-else>
+                                            <div class="btm-summary-pills">
+                                                <el-tag size="small" type="success" effect="plain">
+                                                    Matched Gene Symbols: {{ consensusResult.btmEnrichment.matchedFeaturesCount }} / {{ consensusResult.btmEnrichment.totalFeatures }}
+                                                </el-tag>
+                                                <el-tag size="small" type="info" effect="plain">
+                                                    Target Set Size: {{ consensusResult.btmEnrichment.targetSetSize }}
+                                                </el-tag>
+                                            </div>
+                                            <el-table
+                                                :data="btmModulesRows"
+                                                size="mini"
+                                                border
+                                                stripe
+                                                max-height="320"
+                                                style="width: 100%; margin-bottom: 12px;"
+                                            >
+                                                <el-table-column prop="moduleId" label="ID" width="90"></el-table-column>
+                                                <el-table-column prop="moduleName" label="BTM Module" min-width="180"></el-table-column>
+                                                <el-table-column prop="overlapCount" label="Overlap" width="80" align="center"></el-table-column>
+                                                <el-table-column label="ORA q" width="95" align="center">
+                                                    <template slot-scope="scope">
+                                                        {{ formatConsensusPVal(scope.row.oraFDR != null ? scope.row.oraFDR : (scope.row.oraQValue != null ? scope.row.oraQValue : scope.row.oraPValue)) }}
+                                                    </template>
+                                                </el-table-column>
+                                                <el-table-column label="Wilcox q" width="95" align="center">
+                                                    <template slot-scope="scope">
+                                                        {{ formatConsensusPVal(scope.row.wilcoxFDR != null ? scope.row.wilcoxFDR : (scope.row.wilcoxonQValue != null ? scope.row.wilcoxonQValue : (scope.row.wilcoxPValue != null ? scope.row.wilcoxPValue : scope.row.wilcoxonPValue))) }}
+                                                    </template>
+                                                </el-table-column>
+                                            </el-table>
+                                            <plot-viewer
+                                                v-if="btmPlotUrl || btmSvgRaw"
+                                                :src="btmPlotUrl"
+                                                title="BTM Module Enrichment"
+                                                :filename="'btm_enrichment_r' + selectedFeatureSetId"
+                                                :loading="consensusLoading"
+                                                :show-svg-download="Boolean(btmSvgRaw)"
+                                                :cached="consensusCached"
+                                                :cached-at="consensusCachedAt"
+                                                compact
+                                                @rerender="loadConsensus(true)"
+                                                @download-svg="downloadSvgRaw(btmSvgRaw, 'btm_enrichment_r' + selectedFeatureSetId)"
+                                            ></plot-viewer>
+                                        </template>
+                                    </div>
+                                    <el-empty v-else-if="!consensusLoading" description="BTM enrichment results will appear after consensus runs."></el-empty>
+                                </div>
+                            </el-tab-pane>
                         </el-tabs>
+
+                        <div v-if="isConsensusTabActive" class="varimp-chart-toolbar consensus-config-bar">
+                            <div class="toolbar-control">
+                                <span class="toolbar-label">Top-K:</span>
+                                <el-input-number v-model="consensusForm.topKMax" :min="5" :max="50" size="mini" controls-position="right" style="width: 86px;"></el-input-number>
+                            </div>
+                            <div class="toolbar-control">
+                                <span class="toolbar-label">CV Folds:</span>
+                                <el-input-number v-model="consensusForm.cvFolds" :min="3" :max="10" size="mini" controls-position="right" style="width: 80px;"></el-input-number>
+                            </div>
+                            <div class="toolbar-control">
+                                <span class="toolbar-label">Engine:</span>
+                                <el-select v-model="consensusForm.paretoEngine" size="mini" style="width: 100px;">
+                                    <el-option label="Auto" value="auto"></el-option>
+                                    <el-option label="ranger" value="ranger"></el-option>
+                                    <el-option label="rf" value="rf"></el-option>
+                                    <el-option label="glmnet" value="glmnet"></el-option>
+                                </el-select>
+                            </div>
+                            <div class="toolbar-control">
+                                <span class="toolbar-label">Min BTM:</span>
+                                <el-input-number v-model="consensusForm.minModuleSize" :min="2" :max="15" size="mini" controls-position="right" style="width: 78px;"></el-input-number>
+                            </div>
+                            <el-button
+                                size="mini"
+                                type="primary"
+                                plain
+                                icon="el-icon-refresh"
+                                :loading="consensusLoading"
+                                @click="loadConsensus(true)"
+                            >
+                                Refresh Consensus
+                            </el-button>
+                        </div>
                     </div>
                 </el-col>
             </el-row>
@@ -224,18 +539,29 @@
 <script>
 import axios from "axios";
 import { getVariableImportance } from "@/api/backend";
+import { fetchVariableImportanceConsensus, downloadSavedObject } from "@/api/plots";
 
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
-import { debounce } from "@/utils/helpers";
+import { debounce, normalizeArray } from "@/utils/helpers";
 import { parseTime } from "@/filters";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
+import { withPlotCache } from "@/utils/plotCache";
+import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { updateExplorationStage } from "@/utils/closedLoopSession";
 
 import varImpChart from "./charts/varImpChart";
 import categoryStack from "@/components/Charts/categoryStack";
+import PlotViewer from "@/components/PlotViewer";
 
 var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
-var VALID_CHART_TABS = ["features_across_dataset", "variable_importance_chart"];
+var VALID_CHART_TABS = [
+    "features_across_dataset",
+    "variable_importance_chart",
+    "consensusLeaderboard",
+    "paretoPanel",
+    "btmEnrichment"
+];
 var VALID_CHART_TOP_N = [10, 20, 25, 0];
 var VALID_CHART_GROUP_BY = ["class", "model"];
 var VALID_PAGE_SIZES = [10, 20, 30, 50];
@@ -293,26 +619,30 @@ export default {
     directives: {
         waves,
     },
-    components: { varImpChart, categoryStack },
+    components: { varImpChart, categoryStack, PlotViewer },
     props: {
         columnName: {
             type: String,
-            default: "",
+            default: ""
         },
         isTabDisabled: {
             type: Boolean,
-            default: true,
+            default: true
         },
         isActive: {
             type: Boolean,
-            default: true,
+            default: true
         },
         jobDetailsData: {
             type: Object,
             default: function () {
                 return {};
-            },
+            }
         },
+        outcomeMode: {
+            type: String,
+            default: "classification"
+        }
     },
     data() {
         return {
@@ -327,6 +657,25 @@ export default {
             visibleChartFeatureCount: 0,
             distinctChartModelCount: 0,
             categoryStackData: EMPTY_CHART_DATA,
+
+            consensusForm: {
+                topKMax: 25,
+                cvFolds: 5,
+                paretoEngine: "auto",
+                minModuleSize: 3
+            },
+            consensusLoading: false,
+            consensusError: "",
+            consensusResult: null,
+            consensusCached: false,
+            consensusCachedAt: 0,
+            consensusLoadedSig: "",
+            consensusSearch: "",
+            selectedParetoK: null,
+            paretoPlotUrl: "",
+            paretoSvgRaw: "",
+            btmPlotUrl: "",
+            btmSvgRaw: "",
 
             paginateVariableImpData: {
                 page: 1,
@@ -438,14 +787,151 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationDisplayVariableImportance", value);
-            },
+            }
         },
+        isConsensusTabActive() {
+            return (
+                this.activeChartTab === "consensusLeaderboard" ||
+                this.activeChartTab === "paretoPanel" ||
+                this.activeChartTab === "btmEnrichment"
+            );
+        },
+        consensusLeaderboardRows() {
+            if (!this.consensusResult) {
+                return [];
+            }
+            return normalizeArray(this.consensusResult.leaderboard);
+        },
+        filteredConsensusLeaderboard() {
+            var q = (this.consensusSearch || "").trim().toLowerCase();
+            if (!q) {
+                return this.consensusLeaderboardRows;
+            }
+            return this.consensusLeaderboardRows.filter(function(row) {
+                if (!row) {
+                    return false;
+                }
+                var fname = String(row.feature || row.featureDisplay || "").toLowerCase();
+                var oname = String(row.original || "").toLowerCase();
+                return fname.indexOf(q) !== -1 || oname.indexOf(q) !== -1;
+            });
+        },
+        paretoCurveChoices() {
+            if (!this.consensusResult || !this.consensusResult.pareto) {
+                return [];
+            }
+            return normalizeArray(this.consensusResult.pareto.curve).map(function(pt) {
+                var mean = pt && pt.meanScore !== undefined
+                    ? pt.meanScore
+                    : (pt && pt.metricMean !== undefined ? pt.metricMean : (pt ? pt.score : null));
+                var lo = pt && pt.ci95Low !== undefined ? pt.ci95Low : (pt && pt.metricLower !== undefined ? pt.metricLower : null);
+                var hi = pt && pt.ci95High !== undefined ? pt.ci95High : (pt && pt.metricUpper !== undefined ? pt.metricUpper : null);
+                var secMean = pt && pt.secondaryMean !== undefined ? pt.secondaryMean : null;
+                var secName = pt && (pt.secondaryMetricName || pt.secondaryMetric) ? String(pt.secondaryMetricName || pt.secondaryMetric) : "";
+                var ciLabel = lo !== null && hi !== null && !isNaN(Number(lo)) && !isNaN(Number(hi))
+                    ? "95% CI: " + Number(lo).toFixed(3) + " - " + Number(hi).toFixed(3)
+                    : "";
+                return {
+                    k: Number(pt.k || pt.panelSize || 0),
+                    metricMean: mean,
+                    metricName: (pt && (pt.metricName || pt.metric)) || "",
+                    secondaryMean: secMean,
+                    secondaryName: secName,
+                    ciLabel: ciLabel
+                };
+            }).filter(function(pt) {
+                return pt.k > 0;
+            });
+        },
+        activeParetoPoint() {
+            var targetK = Number(this.selectedParetoK || 0);
+            for (var i = 0; i < this.paretoCurveChoices.length; i++) {
+                if (this.paretoCurveChoices[i].k === targetK) {
+                    return this.paretoCurveChoices[i];
+                }
+            }
+            return this.paretoCurveChoices.length > 0 ? this.paretoCurveChoices[0] : null;
+        },
+        paretoFeatureDisplayMap() {
+            var map = Object.create(null);
+            var lb = this.consensusLeaderboardRows || [];
+            for (var i = 0; i < lb.length; i++) {
+                var r = lb[i];
+                if (r && r.feature && r.original) {
+                    map[String(r.feature)] = String(r.original);
+                }
+            }
+            var shObjs = this.consensusResult && this.consensusResult.simonHandoff
+                ? normalizeArray(this.consensusResult.simonHandoff.panelFeatureObjects)
+                : [];
+            for (var j = 0; j < shObjs.length; j++) {
+                var o = shObjs[j];
+                if (o && o.remapped && o.original) {
+                    map[String(o.remapped)] = String(o.original);
+                }
+            }
+            return map;
+        },
+        activeParetoPanelFeatures() {
+            if (!this.consensusResult || !this.consensusResult.pareto) {
+                return [];
+            }
+            var pareto = this.consensusResult.pareto;
+            var byK = pareto.panelFeaturesByK || {};
+            var kKey = String(this.selectedParetoK || pareto.optimalK1SE || pareto.bestK || "");
+            if (kKey && byK && typeof byK[kKey] !== "undefined") {
+                return normalizeArray(byK[kKey]);
+            }
+            var defaultList = normalizeArray(pareto.panelFeatures);
+            if (this.selectedParetoK && this.consensusLeaderboardRows.length > 0) {
+                var topK = this.consensusLeaderboardRows.slice(0, Number(this.selectedParetoK)).map(function(r) {
+                    return r.feature || r.featureDisplay;
+                }).filter(function(f) {
+                    return Boolean(f);
+                });
+                if (topK.length > 0) {
+                    return topK;
+                }
+            }
+            return defaultList;
+        },
+        activeParetoPanelDisplayItems() {
+            var feats = this.activeParetoPanelFeatures;
+            var dispMap = this.paretoFeatureDisplayMap;
+            return feats.map(function(remapped) {
+                var key = String(remapped || "");
+                return {
+                    remapped: key,
+                    label: dispMap[key] || key
+                };
+            });
+        },
+        btmModulesRows() {
+            if (!this.consensusResult || !this.consensusResult.btmEnrichment) {
+                return [];
+            }
+            return normalizeArray(this.consensusResult.btmEnrichment.modules);
+        },
+        btmUnavailableTitle() {
+            var status = this.consensusResult && this.consensusResult.btmEnrichment ? String(this.consensusResult.btmEnrichment.status || "") : "";
+            if (status === "no_gene_matches" || status === "no_gene_symbols") {
+                return "Non-Gene Feature Set Detected";
+            }
+            if (status === "no_eligible_modules") {
+                return "No Eligible Immune Modules Met Overlap Threshold";
+            }
+            if (status === "error") {
+                return "BTM Enrichment Error";
+            }
+            return "BTM Enrichment Not Available (" + (status || "skipped") + ")";
+        }
     },
     created() {
         this._isViewActive = Boolean(this.isActive);
         this._isDirty = false;
         this._tableCancelSource = null;
         this._chartCancelSource = null;
+        this._consensusBlobRegistry = createBlobRegistry();
         this._tableSeq = 0;
         this._chartSeq = 0;
         this._chartCacheKey = "";
@@ -457,6 +943,9 @@ export default {
         this._didClampPageRetry = false;
         this._lastModelsSig = arraySig(this.selectedModelsIDs);
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
+        this._lastSyncedTopFeaturesSig = "";
+        this._lastTopFeatContextSig = "";
+        this._hasConsensusTopFeaturesForCtx = "";
         this._debouncedRefresh = debounce(() => {
             if (!this._isViewActive || this.isTabDisabled) {
                 this._isDirty = true;
@@ -479,6 +968,8 @@ export default {
             this.handleFetchVariableImp(true);
             if (this.activeChartTab === "variable_importance_chart") {
                 this.ensureChartDataLoaded();
+            } else if (this.isConsensusTabActive) {
+                this.ensureConsensusLoaded();
             }
         } else if (!this.isTabDisabled) {
             this._isDirty = true;
@@ -492,9 +983,13 @@ export default {
             this.handleFetchVariableImp(true);
             if (this.activeChartTab === "variable_importance_chart") {
                 this.ensureChartDataLoaded();
+            } else if (this.isConsensusTabActive) {
+                this.ensureConsensusLoaded();
             }
         } else if (this.activeChartTab === "variable_importance_chart" && !this.isTabDisabled) {
             this.ensureChartDataLoaded();
+        } else if (this.isConsensusTabActive && !this.isTabDisabled) {
+            this.ensureConsensusLoaded();
         }
     },
     deactivated() {
@@ -506,6 +1001,9 @@ export default {
         }
         this.cancelTableRequest();
         this.cancelChartRequest();
+        if (this._consensusBlobRegistry) {
+            this._consensusBlobRegistry.revokeAll();
+        }
         this._rawChartRows = null;
     },
     methods: {
@@ -869,6 +1367,126 @@ export default {
             });
             this.persistVarImpState();
         },
+        collectUniqueFeatureKeys(rows, maxCount) {
+            var list = Array.isArray(rows) ? rows : [];
+            var limit = typeof maxCount === "number" && maxCount > 0 ? maxCount : 5;
+            var out = [];
+            var seen = Object.create(null);
+            for (var i = 0; i < list.length; i++) {
+                var entry = list[i];
+                if (!entry || typeof entry !== "object") {
+                    continue;
+                }
+                var rawKey = entry.feature_name || entry.original || "";
+                var key = typeof rawKey === "string" ? rawKey.trim() : String(rawKey || "").trim();
+                var lowerKey = key.toLowerCase();
+                if (!key || seen[lowerKey]) {
+                    continue;
+                }
+                seen[lowerKey] = true;
+                out.push(key);
+                if (out.length >= limit) {
+                    break;
+                }
+            }
+            return out;
+        },
+        explainSelectedInPdp() {
+            var features = this.collectUniqueFeatureKeys(this.selectedVariableImp, 5);
+            if (features.length === 0) {
+                return;
+            }
+            this.$emit("explain-features", {
+                features: features,
+                plotKeys: ["iml_featureeffect_pdp_ice"],
+                source: "Variable Importance",
+            });
+        },
+        explainTopFeaturesInPdp(maxCount) {
+            var limit = typeof maxCount === "number" && maxCount > 0 ? maxCount : 3;
+            var features = this.collectUniqueFeatureKeys(this.displayVariableImportance, limit);
+            if (features.length === 0) {
+                return;
+            }
+            this.$emit("explain-features", {
+                features: features,
+                plotKeys: ["iml_featureeffect_pdp_ice"],
+                source: "Variable Importance",
+            });
+        },
+        explainSingleFeatureInPdp(row) {
+            var features = this.collectUniqueFeatureKeys(row ? [row] : [], 1);
+            if (features.length === 0) {
+                return;
+            }
+            this.$emit("explain-features", {
+                features: features,
+                plotKeys: ["iml_featureeffect_pdp_ice"],
+                source: "Variable Importance",
+            });
+        },
+        syncTopFeaturesToSession(rows, fromConsensus) {
+            if (typeof updateExplorationStage !== "function") {
+                return;
+            }
+            var list = Array.isArray(rows) ? rows : [];
+            if (list.length === 0) {
+                return;
+            }
+            var ctxSig = this.buildChartCacheKey();
+            if (!fromConsensus && this._hasConsensusTopFeaturesForCtx === ctxSig) {
+                return;
+            }
+            if (!fromConsensus && this._lastTopFeatContextSig === ctxSig) {
+                var isDefaultDescScore =
+                    this.paginateVariableImpData.page === 1 &&
+                    this.paginateVariableImpData.sort === false &&
+                    this.paginateVariableImpData.sort_by === "score_perc";
+                var isDefaultAscRank =
+                    this.paginateVariableImpData.page === 1 &&
+                    this.paginateVariableImpData.sort === true &&
+                    this.paginateVariableImpData.sort_by === "rank";
+                if (!isDefaultDescScore && !isDefaultAscRank) {
+                    return;
+                }
+            }
+            var top5OrigNames = [];
+            var seen = Object.create(null);
+            for (var i = 0; i < list.length; i++) {
+                var r = list[i];
+                if (!r || typeof r !== "object") {
+                    continue;
+                }
+                var rawLabel = fromConsensus
+                    ? r.original || r.featureDisplay || r.feature || r.feature_name || ""
+                    : r.original || r.feature_name || "";
+                var label = typeof rawLabel === "string" ? rawLabel.trim() : String(rawLabel || "").trim();
+                var lk = label.toLowerCase();
+                if (!label || seen[lk]) {
+                    continue;
+                }
+                seen[lk] = true;
+                top5OrigNames.push(label);
+                if (top5OrigNames.length >= 5) {
+                    break;
+                }
+            }
+            if (top5OrigNames.length === 0) {
+                return;
+            }
+            this._lastTopFeatContextSig = ctxSig;
+            if (fromConsensus) {
+                this._hasConsensusTopFeaturesForCtx = ctxSig;
+            }
+            var sig = ctxSig + "::" + top5OrigNames.join("|");
+            if (sig === this._lastSyncedTopFeaturesSig) {
+                return;
+            }
+            this._lastSyncedTopFeaturesSig = sig;
+            updateExplorationStage({
+                topFeatures: top5OrigNames,
+            });
+        },
         handleVarImpSelection(selection) {
             this._pendingFeatureIds = [];
             this._pendingFeatureSnapshots = [];
@@ -957,6 +1575,7 @@ export default {
                         this.displayVariableImportance = rows;
                         this.paginateVariableImpData.total_items = total;
                         this.restorePendingFeatureSelection();
+                        this.syncTopFeaturesToSession(rows, false);
 
                         // Only load the full 100k chart dataset when the user is actually on the chart tab
                         if (allowChartRefresh !== false && this.activeChartTab === "variable_importance_chart") {
@@ -1271,6 +1890,331 @@ export default {
                 })
             );
         },
+        buildConsensusSignature() {
+            var models = normalizeArray(this.selectedModelsIDs).map(function(id) {
+                return String(id);
+            }).sort().join(",");
+            var outcomes = normalizeArray(this.paginateVariableImpData.selectedOutcomeOptionsIDs).map(function(id) {
+                return String(id);
+            }).sort().join(",");
+            return [
+                String(this.selectedFeatureSetId || 0),
+                models,
+                outcomes,
+                String(this.consensusForm.topKMax || 25),
+                String(this.consensusForm.cvFolds || 5),
+                String(this.consensusForm.paretoEngine || "auto"),
+                String(this.consensusForm.minModuleSize || 3)
+            ].join("|");
+        },
+        ensureConsensusLoaded() {
+            if (this.isTabDisabled || !this.selectedFeatureSetId || normalizeArray(this.selectedModelsIDs).length < 1) {
+                return;
+            }
+            var sig = this.buildConsensusSignature();
+            if (!this.consensusResult || this.consensusLoadedSig !== sig) {
+                this.loadConsensus(false);
+            }
+        },
+        loadConsensus(forceRefresh) {
+            if (!this.selectedFeatureSetId || normalizeArray(this.selectedModelsIDs).length < 1) {
+                return;
+            }
+            var self = this;
+            var payload = {
+                resampleID: Number(this.selectedFeatureSetId),
+                modelsIDs: normalizeArray(this.selectedModelsIDs).map(function(id) {
+                    return Number(id);
+                }).filter(function(id) {
+                    return !isNaN(id);
+                }),
+                selectedOutcomeOptionsIDs: normalizeArray(this.paginateVariableImpData.selectedOutcomeOptionsIDs),
+                topKMax: Number(this.consensusForm.topKMax || 25),
+                cvFolds: Number(this.consensusForm.cvFolds || 5),
+                paretoEngine: this.consensusForm.paretoEngine || "auto",
+                minModuleSize: Number(this.consensusForm.minModuleSize || 3),
+                forceRefresh: Boolean(forceRefresh)
+            };
+            var cacheParams = Object.assign({}, payload);
+            delete cacheParams.forceRefresh;
+            var sig = this.buildConsensusSignature();
+
+            this.consensusLoading = true;
+            this.consensusError = "";
+            var userId = (this.$store && this.$store.getters && this.$store.getters.user_id) || "anon";
+
+            withPlotCache(
+                "plots/exploration/variable-importance/consensus",
+                cacheParams,
+                function() {
+                    return fetchVariableImportanceConsensus(payload);
+                },
+                {
+                    forceRefresh: Boolean(forceRefresh),
+                    userId: userId
+                }
+            )
+                .then(function(cacheRes) {
+                    var resp = cacheRes && cacheRes.response ? cacheRes.response : null;
+                    var data = resp && resp.data ? resp.data : null;
+                    var msg = data && data.message ? data.message : data;
+                    if (!msg || typeof msg !== "object" || (data && data.success === false)) {
+                        self.consensusError = (data && (data.error || data.message)) || "Failed to compute consensus variable importance.";
+                        return;
+                    }
+                    self.consensusResult = msg;
+                    self.consensusLoadedSig = sig;
+                    self.consensusCached = Boolean(cacheRes && cacheRes.cached);
+                    self.consensusCachedAt = cacheRes && cacheRes.cachedAt ? cacheRes.cachedAt : Date.now();
+                    if (msg.pareto) {
+                        var defaultK = msg.pareto.optimalK1SE || msg.pareto.bestK || null;
+                        self.selectedParetoK = defaultK ? Number(defaultK) : null;
+                    }
+                    self.hydrateConsensusPlots(msg);
+                    if (Array.isArray(msg.leaderboard) && msg.leaderboard.length > 0) {
+                        self.syncTopFeaturesToSession(normalizeArray(msg.leaderboard), true);
+                    }
+                })
+                .catch(function(err) {
+                    var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
+                    self.consensusError = errMsg || (err && err.message) || "Failed to load consensus analysis.";
+                })
+                .finally(function() {
+                    self.consensusLoading = false;
+                });
+        },
+        hydrateConsensusPlots(msg) {
+            if (this._consensusBlobRegistry) {
+                this._consensusBlobRegistry.revokeAll();
+            }
+            this.paretoPlotUrl = "";
+            this.paretoSvgRaw = "";
+            this.btmPlotUrl = "";
+            this.btmSvgRaw = "";
+            if (!msg || !this._consensusBlobRegistry) {
+                return;
+            }
+            if (msg.pareto) {
+                if (isValidPlotPayload(msg.pareto.plot)) {
+                    this.paretoSvgRaw = msg.pareto.plot;
+                }
+                if (isValidPlotPayload(msg.pareto.plot_png)) {
+                    this.paretoPlotUrl = this._consensusBlobRegistry.fromBase64(msg.pareto.plot_png, "image/png");
+                } else if (this.paretoSvgRaw) {
+                    this.paretoPlotUrl = this._consensusBlobRegistry.fromBase64(this.paretoSvgRaw, "image/svg+xml");
+                }
+            }
+            if (msg.btmEnrichment) {
+                if (isValidPlotPayload(msg.btmEnrichment.plot)) {
+                    this.btmSvgRaw = msg.btmEnrichment.plot;
+                }
+                if (isValidPlotPayload(msg.btmEnrichment.plot_png)) {
+                    this.btmPlotUrl = this._consensusBlobRegistry.fromBase64(msg.btmEnrichment.plot_png, "image/png");
+                } else if (this.btmSvgRaw) {
+                    this.btmPlotUrl = this._consensusBlobRegistry.fromBase64(this.btmSvgRaw, "image/svg+xml");
+                }
+            }
+        },
+        resetConsensusState() {
+            if (this._consensusBlobRegistry) {
+                this._consensusBlobRegistry.revokeAll();
+            }
+            this.consensusResult = null;
+            this.consensusError = "";
+            this.consensusLoadedSig = "";
+            this.paretoPlotUrl = "";
+            this.paretoSvgRaw = "";
+            this.btmPlotUrl = "";
+            this.btmSvgRaw = "";
+        },
+        downloadConsensusCsv() {
+            if (!this.consensusResult || !this.consensusResult.leaderboardCsvHash) {
+                return;
+            }
+            downloadSavedObject(
+                this.consensusResult.leaderboardCsvHash,
+                "pandora_r" + String(this.selectedFeatureSetId) + "_consensus_leaderboard.csv"
+            );
+        },
+        downloadSvgRaw(svgRaw, filename) {
+            if (!svgRaw) {
+                return;
+            }
+            downloadBase64Svg(svgRaw, (filename || "consensus_plot") + ".svg");
+        },
+        handoffPanelToSimon() {
+            var base = this.consensusResult && this.consensusResult.simonHandoff ? this.consensusResult.simonHandoff : {};
+            var handoff = Object.assign({}, base);
+            var feats = this.activeParetoPanelFeatures.slice();
+            if (feats.length === 0) {
+                return;
+            }
+            var objByRemapped = Object.create(null);
+            var baseObjs = normalizeArray(base.panelFeatureObjects);
+            for (var i = 0; i < baseObjs.length; i++) {
+                var obj = baseObjs[i];
+                if (obj && obj.remapped) {
+                    objByRemapped[String(obj.remapped)] = obj;
+                }
+            }
+            var dispMap = this.paretoFeatureDisplayMap;
+            var matchedObjs = feats.map(function(remapped) {
+                var key = String(remapped);
+                if (objByRemapped[key]) {
+                    return objByRemapped[key];
+                }
+                return {
+                    remapped: key,
+                    original: dispMap[key] || key
+                };
+            });
+
+            var qd = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails : null;
+            var rawUfid =
+                handoff.fileId ||
+                handoff.ufid ||
+                (qd && (qd.ufid || qd.file_id || qd.fileId)) ||
+                (qd && qd.selectedOptions && (qd.selectedOptions.ufid || qd.selectedOptions.fileId || (Array.isArray(qd.selectedOptions.selectedFiles) && qd.selectedOptions.selectedFiles[0]))) ||
+                "";
+            var numUfid = Number(rawUfid);
+            if (!isNaN(numUfid) && numUfid > 0) {
+                handoff.fileId = numUfid;
+                handoff.ufid = numUfid;
+            }
+
+            var kVal = Number(this.selectedParetoK || handoff.optimalK1SE || feats.length);
+            handoff.k = kVal;
+            handoff.selectedPanelK = kVal;
+            handoff.panelFeatures = feats.slice();
+            handoff.featureRemappedNames = feats.slice();
+            handoff.panelFeatureObjects = matchedObjs;
+            handoff.featureObjects = matchedObjs;
+            handoff.outcomeObject = handoff.outcomeObject || (this.consensusResult && this.consensusResult.outcomeColumn ? this.consensusResult.outcomeColumn : null);
+            if (!handoff.outcomeMode) {
+                handoff.outcomeMode = this.outcomeMode || "classification";
+            }
+            handoff.preProcess = normalizeArray(base.preProcess);
+            if (this.consensusResult && this.consensusResult.pareto && this.consensusResult.pareto.panelFeaturesByK) {
+                handoff.panelFeaturesByK = this.consensusResult.pareto.panelFeaturesByK;
+            }
+            this.$store.dispatch("setPendingSimonPanelHandoff", handoff);
+            if (!isNaN(numUfid) && numUfid > 0) {
+                this.$router.push({
+                    path: "/apps/supervised-learning/start-analysis",
+                    query: { file: String(numUfid) }
+                });
+            } else {
+                this.$router.push({ path: "/apps/supervised-learning/start-analysis" });
+            }
+        },
+        formatConsensusNumber(val, decimals) {
+            if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
+                return "-";
+            }
+            return Number(val).toFixed(decimals || 3);
+        },
+        formatConsensusModelsCount(row) {
+            if (!row || typeof row !== "object") {
+                return "-";
+            }
+            if (row.nModelsPresent != null && row.totalModels != null) {
+                return String(row.nModelsPresent) + " / " + String(row.totalModels);
+            }
+            if (row.modelsAppeared != null) {
+                return String(row.modelsAppeared);
+            }
+            return "-";
+        },
+        formatConsensusStability(row) {
+            if (!row || typeof row !== "object") {
+                return "-";
+            }
+            if (row.top20AgreementPct !== null && typeof row.top20AgreementPct !== "undefined" && !isNaN(Number(row.top20AgreementPct))) {
+                return Number(row.top20AgreementPct).toFixed(1) + "%";
+            }
+            var fb = row.stabilityPct != null ? row.stabilityPct : row.selectionFreq;
+            return this.formatConsensusPercent(fb);
+        },
+        formatConsensusPercent(val) {
+            if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
+                return "-";
+            }
+            var n = Number(val);
+            if (n <= 1 && n > 0) {
+                n = n * 100;
+            }
+            return n.toFixed(1) + "%";
+        },
+        formatConsensusPVal(val) {
+            if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
+                return "-";
+            }
+            var n = Number(val);
+            if (n < 0.0001) {
+                return n.toExponential(2);
+            }
+            return n.toFixed(4);
+        },
+        formatConsensusEffect(row) {
+            if (!row || typeof row !== "object") {
+                return "-";
+            }
+            var parts = [];
+            var hr = typeof row.hazardRatio === "number" && !isNaN(row.hazardRatio)
+                ? row.hazardRatio
+                : (typeof row.coxHR === "number" && !isNaN(row.coxHR) ? row.coxHR : null);
+            if (hr !== null) {
+                parts.push("HR=" + hr.toFixed(2));
+            }
+            if (typeof row.univariateCIndex === "number" && !isNaN(row.univariateCIndex)) {
+                parts.push("C=" + row.univariateCIndex.toFixed(3));
+            }
+            if (typeof row.pearsonR === "number" && !isNaN(row.pearsonR)) {
+                parts.push("r=" + row.pearsonR.toFixed(3));
+            }
+            if (typeof row.spearmanRho === "number" && !isNaN(row.spearmanRho)) {
+                parts.push("rho=" + row.spearmanRho.toFixed(3));
+            }
+            if (typeof row.univariateAUROC === "number" && !isNaN(row.univariateAUROC)) {
+                parts.push("AUROC=" + row.univariateAUROC.toFixed(3));
+            }
+            if (typeof row.log2FC === "number" && !isNaN(row.log2FC)) {
+                parts.push("log2FC=" + row.log2FC.toFixed(2));
+            } else if (typeof row.hedgesG === "number" && !isNaN(row.hedgesG)) {
+                parts.push("g=" + row.hedgesG.toFixed(2));
+            } else if (typeof row.cliffsDelta === "number" && !isNaN(row.cliffsDelta)) {
+                parts.push("d=" + row.cliffsDelta.toFixed(2));
+            } else if (typeof row.foldChange === "number" && !isNaN(row.foldChange)) {
+                parts.push("FC=" + row.foldChange.toFixed(2));
+            } else if (typeof row.effectSize === "number" && !isNaN(row.effectSize)) {
+                parts.push(row.effectSize.toFixed(3));
+            }
+            return parts.length > 0 ? parts.slice(0, 2).join(" · ") : "-";
+        },
+        getConsensusRowP(row) {
+            if (!row || typeof row !== "object") {
+                return null;
+            }
+            var candidates = [row.univariatePValue, row.coxP, row.coxLogRankP, row.pValue, row.wilcoxonP, row.ttestP];
+            for (var i = 0; i < candidates.length; i++) {
+                if (candidates[i] !== null && typeof candidates[i] !== "undefined" && !isNaN(Number(candidates[i]))) {
+                    return candidates[i];
+                }
+            }
+            return null;
+        },
+        getConsensusRowQ(row) {
+            if (!row || typeof row !== "object") {
+                return null;
+            }
+            var candidates = [row.fdrQValue, row.coxQ, row.qValue, row.fdrQ, row.bhQ];
+            for (var i = 0; i < candidates.length; i++) {
+                if (candidates[i] !== null && typeof candidates[i] !== "undefined" && !isNaN(Number(candidates[i]))) {
+                    return candidates[i];
+                }
+            }
+            return null;
+        }
     },
     watch: {
         isActive(active) {
@@ -1283,6 +2227,8 @@ export default {
                 this.handleFetchVariableImp(true);
                 if (this.activeChartTab === "variable_importance_chart") {
                     this.ensureChartDataLoaded();
+                } else if (this.isConsensusTabActive) {
+                    this.ensureConsensusLoaded();
                 }
             }
         },
@@ -1293,6 +2239,8 @@ export default {
             }
             if (nextTab === "variable_importance_chart" && !this.isTabDisabled && this._isViewActive) {
                 this.ensureChartDataLoaded();
+            } else if (this.isConsensusTabActive && !this.isTabDisabled && this._isViewActive) {
+                this.ensureConsensusLoaded();
             }
         },
         chartTopN() {
@@ -1322,6 +2270,9 @@ export default {
             this._lastModelsSig = nextSig;
             var preserveHydrated = !prevSig || !nextSig;
             this.scheduleDirtyOrRefresh(preserveHydrated);
+            if (this.isConsensusTabActive && !this.isTabDisabled && this._isViewActive) {
+                this.ensureConsensusLoaded();
+            }
         },
         selectedFeatureSetId(newVal) {
             var nextSplit = Number(newVal) || 0;
@@ -1329,6 +2280,7 @@ export default {
                 return;
             }
             this._lastSplitId = nextSplit;
+            this.resetConsensusState();
             this.hydrateVarImpState(false);
             this.syncChartRouteQuery();
             this.scheduleDirtyOrRefresh(true);
@@ -1338,9 +2290,12 @@ export default {
             if (newVal === false) {
                 this.syncChartRouteQuery();
                 this.scheduleDirtyOrRefresh(true);
+                if (this.isConsensusTabActive && this._isViewActive) {
+                    this.ensureConsensusLoaded();
+                }
             }
-        },
-    },
+        }
+    }
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
@@ -1367,10 +2322,24 @@ export default {
 
 .selected-features-meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px 8px;
     margin-bottom: 6px;
+
+    .selected-features-actions {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .explain-pdp-btn {
+        padding: 4px 10px;
+        font-size: 11.5px;
+        font-weight: 600;
+    }
 
     .selected-count-pill {
         display: inline-flex;
@@ -1398,6 +2367,21 @@ export default {
         &:hover {
             color: #dc2626;
         }
+    }
+}
+
+.explain-top-pdp-btn {
+    padding: 5px 10px;
+    font-weight: 600;
+}
+
+.row-explain-btn {
+    padding: 2px 4px;
+    font-size: 13px;
+    color: #2563eb;
+
+    &:hover {
+        color: #1d4ed8;
     }
 }
 
@@ -1637,5 +2621,55 @@ export default {
             margin-left: auto;
         }
     }
+}
+
+.consensus-config-bar {
+    margin-top: 10px;
+    margin-bottom: 0;
+}
+
+.consensus-error-box {
+    margin-bottom: 10px;
+}
+
+.consensus-table-actions,
+.consensus-action-btns,
+.pareto-summary-strip,
+.btm-summary-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.pareto-summary-strip,
+.btm-summary-pills {
+    justify-content: flex-start;
+}
+
+.pareto-k-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #475569;
+}
+
+.pareto-ci-readout {
+    font-size: 12.5px;
+    color: #1e293b;
+}
+
+.pareto-feature-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
 }
 </style>

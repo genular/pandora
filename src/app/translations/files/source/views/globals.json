@@ -9,7 +9,8 @@
     "unsupervised_learning": "Discovery",
     "unsupervised_learning_exploration": "Start",
     "additional_modules": "Modules",
-    "additional_modules_rnaseq": "RNA-seq"
+    "additional_modules_rnaseq": "RNA-seq",
+    "administration": "Administration"
   },
   "globals": {
     "page_loading": "Processing",
@@ -136,6 +137,54 @@
           "title": "Specificity",
           "description": "The proportion of true negative cases among the actual negative cases"
         },
+        "RMSE": {
+          "title": "RMSE",
+          "description": "Root Mean Squared Error across predictions"
+        },
+        "Rsquared": {
+          "title": "R-squared (R2)",
+          "description": "Coefficient of determination (variance explained)"
+        },
+        "MAE": {
+          "title": "MAE",
+          "description": "Mean Absolute Error"
+        },
+        "PearsonR": {
+          "title": "Pearson r",
+          "description": "Linear Pearson correlation coefficient"
+        },
+        "SpearmanRho": {
+          "title": "Spearman rho",
+          "description": "Rank-based Spearman correlation coefficient"
+        },
+        "MedAE": {
+          "title": "Median AE",
+          "description": "Median Absolute Error"
+        },
+        "ExplainedVariance": {
+          "title": "Explained Variance",
+          "description": "Proportion of target variance explained by the model"
+        },
+        "CIndex": {
+          "title": "Harrell's C-Index",
+          "description": "Concordance index measuring survival ranking accuracy"
+        },
+        "LogRankPValue": {
+          "title": "Log-rank p-value",
+          "description": "Log-rank test p-value comparing Low vs. High survival risk groups"
+        },
+        "HazardRatio": {
+          "title": "Hazard Ratio (HR)",
+          "description": "Cox proportional hazards ratio between risk groups"
+        },
+        "IntegratedBrier": {
+          "title": "Integrated Brier Score",
+          "description": "Integrated Brier survival calibration and discrimination error"
+        },
+        "MedianSurvival": {
+          "title": "Median Survival",
+          "description": "Estimated median survival time across cohort"
+        },
         "TrainAccuracy": {
           "title": "Training Accuracy",
           "description": "The accuracy of the model on the training dataset"
@@ -227,6 +276,22 @@
         "TrainMean_Balanced_Accuracy": {
           "title": "Training Mean Balanced Accuracy",
           "description": "The average balanced accuracy across multiple training runs"
+        },
+        "TrainRMSE": {
+          "title": "Training RMSE",
+          "description": "Root Mean Squared Error of the model on the training dataset"
+        },
+        "TrainRsquared": {
+          "title": "Training R-squared (R2)",
+          "description": "Coefficient of determination (variance explained) on the training dataset"
+        },
+        "TrainMAE": {
+          "title": "Training MAE",
+          "description": "Mean Absolute Error of the model on the training dataset"
+        },
+        "TrainCIndex": {
+          "title": "Training Harrell's C-Index",
+          "description": "Concordance index measuring survival ranking accuracy on the training dataset"
         },
         "Balanced Accuracy": {
           "title": "Balanced Accuracy",
@@ -423,7 +488,7 @@
     },
     "TerminalComponent": {
       "tabs": {
-        "logs": "Logs",
+        "logs": "Activity Console",
         "assistant": "Assistant"
       },
       "actions": {
@@ -434,13 +499,30 @@
         "maximize": "Maximize",
         "restore": "Restore",
         "close": "Close",
-        "resize": "Resize terminal"
+        "resize": "Resize terminal",
+        "download": "Export .log file",
+        "clear_history": "Clear saved personal log history"
       },
       "waiting_logs": "Waiting for live logs...",
-      "empty_tab": "No new log lines yet.",
+      "empty_tab": "No activity recorded in this channel yet — run an analysis, plot, or upload to stream live events.",
       "assistant": {
         "coming_soon_title": "AI Assistant coming soon",
         "coming_soon_desc": "Interactive analysis guidance and automated log diagnostics will appear here in a future release."
+      },
+      "scope": {
+        "my_activity": "My Activity",
+        "my_activity_tooltip": "Private to your account — peers cannot view your logs",
+        "system": "System",
+        "system_tooltip": "Administrator view — sanitized server operational logs"
+      },
+      "filters": {
+        "placeholder": "Filter logs...",
+        "all": "All",
+        "ok": "OK",
+        "warn": "Warn",
+        "error": "Error",
+        "no_matches": "No log entries match your active filter.",
+        "reset": "Reset filters"
       }
     },
     "LangSelect": {

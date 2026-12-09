@@ -25,12 +25,17 @@
 								"method_type": {
 									"title": "Method type",
 									"classification": "Classification",
-									"regression": "Regression"
+									"regression": "Regression",
+									"survival": "Survival"
 								},
 								"tuning_parameters": {
 									"title": "Tuning parameters"
 								},
 								"tags": {}
+							},
+							"presets": {
+								"survival_core": "Survival Core",
+								"survival_all": "All Survival Models"
 							}
 						}
 					}

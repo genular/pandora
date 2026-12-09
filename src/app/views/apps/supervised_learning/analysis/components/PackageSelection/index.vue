@@ -10,7 +10,15 @@
         <div v-if="showOutcomeHint" class="outcome-hint-banner" role="status">
             <i class="el-icon-info outcome-hint-icon" aria-hidden="true"></i>
             <span class="outcome-hint-text">
-                Pick a <strong>Response</strong> variable in Step 1 above to unlock compatible ML models and quick presets.
+                <template v-if="outcomeMode === 'survival'">
+                    Pick a binary (0/1) <strong>Response</strong> event column in Step 1 above to unlock Cox Survival models and presets.
+                </template>
+                <template v-else-if="outcomeMode === 'regression'">
+                    Pick a numeric <strong>Response</strong> variable (&ge;5 unique values) in Step 1 above to unlock Continuous Regression models and presets.
+                </template>
+                <template v-else>
+                    Pick a <strong>Response</strong> variable in Step 1 above to unlock compatible ML models and quick presets.
+                </template>
             </span>
         </div>
 
@@ -32,6 +40,14 @@
                     @click="toggleTypeFilter('regression')"
                 >
                     Regression
+                </button>
+                <button
+                    type="button"
+                    class="pkg-chip"
+                    :class="{ 'is-active': filter.survival }"
+                    @click="toggleTypeFilter('survival')"
+                >
+                    Survival
                 </button>
                 <button
                     type="button"
@@ -192,14 +208,12 @@
                                         <div class="pkg-meta-line">
                                             <span class="meta-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.title") }}:</span>
                                             <span class="meta-desc">
-                                                <span v-if="isClassificationPkg(item)">
-                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.classification") }}
-                                                </span>
-                                                <span v-if="isClassificationPkg(item) && isRegressionPkg(item)"> / </span>
-                                                <span v-if="isRegressionPkg(item)">
-                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression") }}
-                                                </span>
+                                                <template v-for="(typeItem, typeIdx) in getPackageTypeLabels(item)">
+                                                    <span v-if="typeIdx > 0" :key="'avail-sep-' + typeIdx"> / </span>
+                                                    <span :key="'avail-type-' + typeIdx">{{ typeItem }}</span>
+                                                </template>
                                             </span>
+                                            <el-tag v-if="isSurvivalPkg(item)" size="mini" type="warning" style="margin-left: 6px;">Survival</el-tag>
                                             <el-tooltip v-if="hasCitations(item)" placement="top">
                                                 <div slot="content" class="pkg-citation-tooltip">
                                                     <div v-for="(value, key) in item.citations" :key="key" class="citation-entry">
@@ -337,14 +351,12 @@
                                         <div class="pkg-meta-line">
                                             <span class="meta-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.title") }}:</span>
                                             <span class="meta-desc">
-                                                <span v-if="isClassificationPkg(item)">
-                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.classification") }}
-                                                </span>
-                                                <span v-if="isClassificationPkg(item) && isRegressionPkg(item)"> / </span>
-                                                <span v-if="isRegressionPkg(item)">
-                                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression") }}
-                                                </span>
+                                                <template v-for="(typeItem, typeIdx) in getPackageTypeLabels(item)">
+                                                    <span v-if="typeIdx > 0" :key="'sel-sep-' + typeIdx"> / </span>
+                                                    <span :key="'sel-type-' + typeIdx">{{ typeItem }}</span>
+                                                </template>
                                             </span>
+                                            <el-tag v-if="isSurvivalPkg(item)" size="mini" type="warning" style="margin-left: 6px;">Survival</el-tag>
                                             <el-tooltip v-if="hasCitations(item)" placement="top">
                                                 <div slot="content" class="pkg-citation-tooltip">
                                                     <div v-for="(value, key) in item.citations" :key="key" class="citation-entry">
@@ -384,26 +396,63 @@ import { findObjectIndexByKey, removeDuplicateObjectsByKey, orderBy, debounce } 
 
 var PAGE_STEP = 40;
 
-var QUICK_PRESETS = [
-    {
-        key: "fast_baseline",
-        label: "Fast Baseline",
-        ids: ["rpart", "lda", "glmnet", "nb", "rf"],
-        tooltip: "rpart, lda, glmnet, nb, rf",
-    },
-    {
-        key: "interpretable",
-        label: "Interpretable",
-        ids: ["glm", "glmnet", "bayesglm", "lda", "rpart", "C5.0"],
-        tooltip: "glm, glmnet, bayesglm, lda, rpart, C5.0",
-    },
-    {
-        key: "tree_boosting",
-        label: "Tree / Boosting",
-        ids: ["rf", "ranger", "xgbTree", "gbm", "C5.0", "rpart"],
-        tooltip: "rf, ranger, xgbTree, gbm, C5.0, rpart",
-    },
-];
+var MODE_PRESETS = {
+    classification: [
+        {
+            key: "fast_baseline",
+            label: "Fast Baseline",
+            ids: ["rpart", "lda", "glmnet", "nb", "rf"],
+            tooltip: "rpart, lda, glmnet, nb, rf"
+        },
+        {
+            key: "interpretable",
+            label: "Interpretable",
+            ids: ["glm", "glmnet", "bayesglm", "lda", "rpart", "C5.0"],
+            tooltip: "glm, glmnet, bayesglm, lda, rpart, C5.0"
+        },
+        {
+            key: "tree_boosting",
+            label: "Tree / Boosting",
+            ids: ["rf", "ranger", "xgbTree", "gbm", "C5.0", "rpart"],
+            tooltip: "rf, ranger, xgbTree, gbm, C5.0, rpart"
+        }
+    ],
+    regression: [
+        {
+            key: "fast_baseline",
+            label: "Fast Baseline",
+            ids: ["lm", "rpart", "glmnet", "rf", "pls"],
+            tooltip: "lm, rpart, glmnet, rf, pls"
+        },
+        {
+            key: "interpretable",
+            label: "Interpretable",
+            ids: ["lm", "glm", "glmnet", "bayesglm", "rpart", "ridge", "lasso"],
+            tooltip: "lm, glm, glmnet, bayesglm, rpart, ridge, lasso"
+        },
+        {
+            key: "tree_boosting",
+            label: "Tree / Boosting",
+            ids: ["rf", "ranger", "xgbTree", "gbm", "rpart"],
+            tooltip: "rf, ranger, xgbTree, gbm, rpart"
+        }
+    ],
+    survival: [
+        {
+            key: "survival_core",
+            label: "Survival Core",
+            ids: ["coxnet_lasso", "coxnet_elastic", "coxnet_ridge", "coxph"],
+            tooltip: "coxnet_lasso, coxnet_elastic, coxnet_ridge, coxph"
+        },
+        {
+            key: "survival_all",
+            label: "All Survival Models",
+            ids: ["coxnet_lasso", "coxnet_elastic", "coxnet_ridge", "coxph"],
+            tooltip: "All installed survival packages (coxnet_lasso, coxnet_elastic, coxnet_ridge, coxph)",
+            matchAllSurvival: true
+        }
+    ]
+};
 
 function checkBoolFlag(val) {
     return val === true || val === 1 || val === "1";
@@ -461,15 +510,14 @@ export default {
             /** Instant search input & debounced query */
             searchInput: "",
             debouncedQuery: "",
-            /** Preset metadata */
-            quickPresets: QUICK_PRESETS,
             /** Models for HTML filters */
             filter: {
                 packagesFeatures: [],
                 classification: false,
                 regression: false,
-                hideUnavailable: false,
-            },
+                survival: false,
+                hideUnavailable: false
+            }
         };
     },
     computed: {
@@ -583,12 +631,23 @@ export default {
             }
             return result.sort();
         },
+        outcomeMode() {
+            var mode = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisOutcomeMode : "classification";
+            if (mode === "regression" || mode === "survival") {
+                return mode;
+            }
+            return "classification";
+        },
+        quickPresets() {
+            return MODE_PRESETS[this.outcomeMode] || MODE_PRESETS.classification;
+        },
         hasActiveFilter() {
             return Boolean(
                 (this.debouncedQuery && this.debouncedQuery.trim().length > 0) ||
                 this.filter.packagesFeatures.length > 0 ||
                 this.filter.classification ||
                 this.filter.regression ||
+                this.filter.survival ||
                 this.filter.hideUnavailable
             );
         },
@@ -599,9 +658,10 @@ export default {
             var selectedTags = this.filter.packagesFeatures || [];
             var filterClass = this.filter.classification;
             var filterReg = this.filter.regression;
+            var filterSurv = this.filter.survival;
             var hideUnavail = this.filter.hideUnavailable;
 
-            if (tokens.length === 0 && selectedTags.length === 0 && !filterClass && !filterReg && !hideUnavail) {
+            if (tokens.length === 0 && selectedTags.length === 0 && !filterClass && !filterReg && !filterSurv && !hideUnavail) {
                 return list;
             }
 
@@ -615,10 +675,11 @@ export default {
                 if (hideUnavail && item.disabled === true) {
                     continue;
                 }
-                if (filterClass || filterReg) {
+                if (filterClass || filterReg || filterSurv) {
                     var matchesType =
                         (filterClass && checkBoolFlag(item.classification)) ||
-                        (filterReg && checkBoolFlag(item.regression));
+                        (filterReg && checkBoolFlag(item.regression)) ||
+                        (filterSurv && checkBoolFlag(item.survival));
                     if (!matchesType) {
                         continue;
                     }
@@ -694,6 +755,24 @@ export default {
         isRegressionPkg(item) {
             return Boolean(item && checkBoolFlag(item.regression));
         },
+        isSurvivalPkg(item) {
+            return Boolean(item && checkBoolFlag(item.survival));
+        },
+        getPackageTypeLabels(item) {
+            var labels = [];
+            if (this.isClassificationPkg(item)) {
+                labels.push(this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.classification"));
+            }
+            if (this.isRegressionPkg(item)) {
+                labels.push(this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression"));
+            }
+            if (this.isSurvivalPkg(item)) {
+                labels.push(this.$te("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.survival")
+                    ? this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.survival")
+                    : "Survival");
+            }
+            return labels;
+        },
         hasCitations(item) {
             return Boolean(item && item.citations && typeof item.citations === "object" && Object.keys(item.citations).length > 0);
         },
@@ -759,6 +838,7 @@ export default {
             this.filter.packagesFeatures = [];
             this.filter.classification = false;
             this.filter.regression = false;
+            this.filter.survival = false;
             this.filter.hideUnavailable = false;
             this.availableLimit = PAGE_STEP;
         },
@@ -832,7 +912,7 @@ export default {
             var selList = this.selectedPackages || [];
             for (var s = 0; s < selList.length; s++) {
                 var selPkg = selList[s];
-                if (this.matchesPresetKey(selPkg, targetLower)) {
+                if (this.matchesPresetKey(selPkg, targetLower) || (preset.matchAllSurvival && this.isSurvivalPkg(selPkg))) {
                     alreadySelectedCount += 1;
                 }
             }
@@ -840,7 +920,7 @@ export default {
             var availList = this.avaliablePackages || [];
             for (var a = 0; a < availList.length; a++) {
                 var pkg = availList[a];
-                if (!this.matchesPresetKey(pkg, targetLower)) {
+                if (!this.matchesPresetKey(pkg, targetLower) && !(preset.matchAllSurvival && this.isSurvivalPkg(pkg))) {
                     continue;
                 }
                 if (pkg.disabled) {

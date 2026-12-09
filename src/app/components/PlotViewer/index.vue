@@ -53,6 +53,19 @@
                 >
                     <span class="action-btn-label">SVG</span>
                 </el-button>
+                <el-button
+                    v-if="showPinAction && hasImage"
+                    size="mini"
+                    plain
+                    class="pv-pin-btn"
+                    :class="{ 'is-pinned': isPinnedInPack }"
+                    :loading="pinBusy"
+                    :icon="isPinnedInPack ? 'el-icon-check' : 'el-icon-collection-tag'"
+                    :title="isPinnedInPack ? 'Remove figure from Publication Pack' : 'Pin figure to Publication Pack (.zip)'"
+                    @click="handleTogglePin"
+                >
+                    <span class="action-btn-label">{{ isPinnedInPack ? "Pinned" : "+ Pin" }}</span>
+                </el-button>
             </div>
         </div>
 
@@ -204,6 +217,104 @@
 
 <script>
 import { downloadBase64Png, downloadBase64Svg, downloadUrlAsFile, stripBase64Prefix } from "@/utils/plotMedia";
+import {
+    initFigurePack,
+    isFigurePinned,
+    pinFigure,
+    unpinFigure,
+    getFigureCount,
+    subscribeFigurePack,
+} from "@/utils/figurePack";
+
+function computePayloadHashPrefix(raw) {
+    if (typeof raw !== "string" || !raw) {
+        return "0";
+    }
+    var len = raw.length;
+    var sample = len <= 220 ? raw : len + ":" + raw.substring(0, 140) + ":" + raw.substring(len - 64);
+    var h = 0x811c9dc5;
+    for (var i = 0; i < sample.length; i++) {
+        h ^= sample.charCodeAt(i) & 0xff;
+        h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0;
+    }
+    return (h >>> 0).toString(16);
+}
+
+function fetchBlobUrlToBase64(blobUrl) {
+    if (typeof blobUrl !== "string" || blobUrl.indexOf("blob:") !== 0) {
+        return Promise.resolve("");
+    }
+    var readBlob = function (blob) {
+        if (!blob || typeof FileReader === "undefined") {
+            return Promise.resolve("");
+        }
+        return new Promise(function (resolve) {
+            try {
+                var reader = new FileReader();
+                reader.onloadend = function () {
+                    var res = typeof reader.result === "string" ? reader.result : "";
+                    resolve(res ? stripBase64Prefix(res) : "");
+                };
+                reader.onerror = function () {
+                    resolve("");
+                };
+                reader.readAsDataURL(blob);
+            } catch (e) {
+                resolve("");
+            }
+        });
+    };
+    if (typeof fetch === "function") {
+        return fetch(blobUrl)
+            .then(function (resp) {
+                return resp && resp.ok ? resp.blob() : null;
+            })
+            .then(readBlob)
+            .catch(function () {
+                return "";
+            });
+    }
+    return new Promise(function (resolve) {
+        try {
+            var xhr = new XMLHttpRequest();
+            xhr.open("GET", blobUrl, true);
+            xhr.responseType = "blob";
+            xhr.onload = function () {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    readBlob(xhr.response).then(resolve);
+                } else {
+                    resolve("");
+                }
+            };
+            xhr.onerror = function () {
+                resolve("");
+            };
+            xhr.send();
+        } catch (e) {
+            resolve("");
+        }
+    });
+}
+
+function normalizeResolvedSvgResult(val) {
+    if (!val) {
+        return { svgText: "", svgBase64: "" };
+    }
+    if (typeof val === "string") {
+        var trimmed = val.trim();
+        if (trimmed.indexOf("<svg") !== -1 || trimmed.indexOf("<?xml") === 0) {
+            return { svgText: trimmed, svgBase64: "" };
+        }
+        return { svgText: "", svgBase64: trimmed };
+    }
+    if (typeof val === "object") {
+        return {
+            svgText: typeof val.svgText === "string" ? val.svgText : "",
+            svgBase64: typeof val.svgBase64 === "string" ? val.svgBase64 : "",
+        };
+    }
+    return { svgText: "", svgBase64: "" };
+}
 
 export default {
     name: "PlotViewer",
@@ -304,6 +415,22 @@ export default {
             type: Number,
             default: 0,
         },
+        stage: {
+            type: String,
+            default: "",
+        },
+        showPinAction: {
+            type: Boolean,
+            default: true,
+        },
+        pinSignature: {
+            type: String,
+            default: "",
+        },
+        resolveSvg: {
+            type: Function,
+            default: null,
+        },
     },
     data() {
         return {
@@ -315,6 +442,8 @@ export default {
             naturalWidth: 0,
             naturalHeight: 0,
             elapsedSec: 0,
+            pinBusy: false,
+            packVersion: 0,
         };
     },
     computed: {
@@ -336,6 +465,31 @@ export default {
         },
         canDownloadPng() {
             return this.showPngDownload && (Boolean(this.pngBase64) || Boolean(this.src) || Boolean(this.$listeners["download-png"]));
+        },
+        effectivePinSignature() {
+            if (this.pinSignature && String(this.pinSignature).trim()) {
+                return String(this.pinSignature).trim();
+            }
+            var hashSource = this.svgBase64 || this.pngBase64 || this.src || "";
+            return (this.filename || "pandora_plot") + "|" + (this.title || "") + "|" + computePayloadHashPrefix(hashSource);
+        },
+        isPinnedInPack() {
+            // Subscribe reactively to figurePack updates
+            void this.packVersion;
+            return isFigurePinned(this.effectivePinSignature);
+        },
+        inferredStage() {
+            if (this.stage && String(this.stage).trim()) {
+                return String(this.stage).trim();
+            }
+            var routePath = this.$route && typeof this.$route.path === "string" ? this.$route.path.toLowerCase() : "";
+            if (routePath.indexOf("unsupervised") !== -1 || routePath.indexOf("editing") !== -1) {
+                return "discovery";
+            }
+            if (routePath.indexOf("start-analysis") !== -1) {
+                return "training";
+            }
+            return "exploration";
         },
         inlineImageStyle() {
             if (!this.maxHeight) {
@@ -399,13 +553,27 @@ export default {
         this._dragOriginTy = 0;
         this._pinchDist = 0;
         this._pinchZoom = 1;
+        this._unsubFigurePack = null;
         this._boundMouseMove = this.onMouseMove.bind(this);
         this._boundMouseUp = this.onMouseUp.bind(this);
         this._boundKeyDown = this.onKeyDown.bind(this);
     },
+    mounted() {
+        var self = this;
+        this._unsubFigurePack = subscribeFigurePack(function () {
+            self.packVersion += 1;
+        });
+        initFigurePack().then(function () {
+            self.packVersion += 1;
+        });
+    },
     beforeDestroy() {
         this.stopElapsedTimer();
         this.detachWindowListeners();
+        if (this._unsubFigurePack) {
+            this._unsubFigurePack();
+            this._unsubFigurePack = null;
+        }
     },
     methods: {
         stopElapsedTimer() {
@@ -570,6 +738,88 @@ export default {
                 downloadUrlAsFile(this.src, outName);
             }
         },
+        handleTogglePin() {
+            if (this.pinBusy || !this.hasImage) {
+                return;
+            }
+            var self = this;
+            var sig = this.effectivePinSignature;
+            if (this.isPinnedInPack) {
+                unpinFigure(sig).then(function () {
+                    self.packVersion += 1;
+                    if (self.$message) {
+                        self.$message.info("Removed figure from Pack.");
+                    }
+                });
+                return;
+            }
+
+            this.pinBusy = true;
+            var svgPromise;
+            if (this.svgBase64) {
+                svgPromise = Promise.resolve(normalizeResolvedSvgResult(this.svgBase64));
+            } else if (typeof this.resolveSvg === "function") {
+                svgPromise = Promise.resolve()
+                    .then(function () {
+                        return self.resolveSvg();
+                    })
+                    .then(normalizeResolvedSvgResult)
+                    .catch(function () {
+                        return { svgText: "", svgBase64: "" };
+                    });
+            } else if (this.resolvedSrc && this.resolvedSrc.indexOf("data:image/svg+xml") === 0) {
+                svgPromise = Promise.resolve({ svgText: "", svgBase64: this.resolvedSrc });
+            } else {
+                svgPromise = Promise.resolve({ svgText: "", svgBase64: "" });
+            }
+
+            var pngPromise;
+            if (this.pngBase64) {
+                pngPromise = Promise.resolve(stripBase64Prefix(this.pngBase64));
+            } else if (this.resolvedSrc && this.resolvedSrc.indexOf("data:image/png;base64,") === 0) {
+                pngPromise = Promise.resolve(stripBase64Prefix(this.resolvedSrc));
+            } else if (this.resolvedSrc && this.resolvedSrc.indexOf("blob:") === 0) {
+                pngPromise = fetchBlobUrlToBase64(this.resolvedSrc);
+            } else {
+                pngPromise = Promise.resolve("");
+            }
+
+            var routePath = this.$route && typeof this.$route.path === "string" ? this.$route.path : "";
+            Promise.all([svgPromise, pngPromise])
+                .then(function (results) {
+                    var svgRes = results[0] || { svgText: "", svgBase64: "" };
+                    var pngB64 = results[1] || "";
+                    return pinFigure({
+                        signature: sig,
+                        stage: self.inferredStage,
+                        title: self.title || self.filename || "PANDORA Plot",
+                        subtitle: "",
+                        slug: self.filename || self.title || "pandora_plot",
+                        svgText: svgRes.svgText,
+                        svgBase64: svgRes.svgBase64,
+                        pngBase64: pngB64,
+                        caption: self.caption || "",
+                        meta: {
+                            route: routePath,
+                            cached: Boolean(self.cached),
+                        },
+                    });
+                })
+                .then(function (pinnedItem) {
+                    self.pinBusy = false;
+                    self.packVersion += 1;
+                    self.$emit("pinned", pinnedItem);
+                    if (self.$message) {
+                        self.$message.success("Pinned to Figure Pack (" + getFigureCount() + ")");
+                    }
+                })
+                .catch(function (err) {
+                    self.pinBusy = false;
+                    if (self.$message) {
+                        self.$message.error((err && err.message) || "Unable to pin figure to Pack.");
+                    }
+                });
+        },
     },
 };
 </script>
@@ -655,6 +905,32 @@ export default {
             color: #047857;
             border-color: #6ee7b7;
             background-color: #ecfdf5;
+        }
+    }
+
+    .pv-pin-btn {
+        color: #4338ca;
+        border-color: #c7d2fe;
+        background-color: #ffffff;
+
+        &:hover,
+        &:focus {
+            color: #3730a3;
+            border-color: #818cf8;
+            background-color: #eef2ff;
+        }
+
+        &.is-pinned {
+            color: #ffffff;
+            border-color: #4338ca;
+            background-color: #4f46e5;
+
+            &:hover,
+            &:focus {
+                color: #ffffff;
+                border-color: #3730a3;
+                background-color: #4338ca;
+            }
         }
     }
 

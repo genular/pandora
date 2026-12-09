@@ -42,6 +42,12 @@
                             {{ generateRouteTitle("dashboard") }}
                         </el-dropdown-item>
                     </router-link>
+                    <router-link v-if="isGlobalAdmin" to="/admin/index">
+                        <el-dropdown-item>
+                            <i class="fa fa-shield" style="margin-right: 4px; color: #2563eb;" aria-hidden="true"></i>
+                            {{ generateRouteTitle("administration") }}
+                        </el-dropdown-item>
+                    </router-link>
                     <router-link to="/settings/?startIndex=1">
                         <el-dropdown-item>
                             {{ generateRouteTitle("settings") }}
@@ -79,7 +85,10 @@ export default {
         UpdateWatcher: () => import("@/components/UpdateWatcher"),
     },
     computed: {
-        ...mapGetters(["sidebar", "errorLogs", "user_id", "user_settings_server_address_backend", "selectedFiles", "pandoraExplorationSelectedQueueID"]),
+        ...mapGetters(["sidebar", "errorLogs", "user_id", "user_role", "user_settings_server_address_backend", "selectedFiles", "pandoraExplorationSelectedQueueID"]),
+        isGlobalAdmin() {
+            return parseInt(this.user_role, 10) === 1;
+        },
         hasActiveSelections() {
             return (this.selectedFiles && this.selectedFiles.length > 0) || !!this.pandoraExplorationSelectedQueueID;
         },

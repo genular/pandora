@@ -36,7 +36,18 @@
                 "errors_resample": {
                   "title": "Following errors",
                   "messages": {
-                    "invalid_sample_count_test": "Less than 5 samples in test set detected. Found only:"
+                    "invalid_sample_count_test": "Less than 5 samples in test set detected. Found only:",
+                    "missing_outcome": "Selected outcome column has missing values in this resample.",
+                    "insufficient_classes": "Too few samples per class in this resample partition.",
+                    "zero_variance": "Selected features have zero variance in this resample.",
+                    "insufficient_events": "Too few survival events in this resample partition.",
+                    "insufficient_survival_events": "Too few survival events in this resample partition.",
+                    "insufficient_samples": "Too few valid samples in this resample partition.",
+                    "split_too_small": "Resample test holdout is too small for reliable evaluation.",
+                    "non_numeric_regression_outcome": "Selected outcome must be numeric for regression.",
+                    "insufficient_regression_unique_values": "Regression requires at least 5 distinct numeric outcome values.",
+                    "invalid_regression_unique_values": "Regression requires at least 5 distinct numeric outcome values.",
+                    "insufficient_group_levels": "Group-blocked splitting requires at least 2 distinct subject/group IDs."
                   }
                 }
               },

@@ -165,6 +165,26 @@
                             {{ isRecommendedPreProcessApplied ? "Applied" : "Apply" }}
                         </el-button>
                     </div>
+
+                    <div v-if="assaySuggestions.length > 0" class="compact-preprocess-pill">
+                        <span class="prep-label">Assay cues:</span>
+                        <el-tooltip
+                            v-for="asg in assaySuggestions"
+                            :key="'cas_' + asg.key"
+                            :content="asg.reason"
+                            placement="top"
+                        >
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                class="prep-apply-btn"
+                                @click="emitApplyAssayMethods(asg.methods)"
+                            >
+                                {{ asg.label }} ({{ asg.methods.join("+") }})
+                            </el-button>
+                        </el-tooltip>
+                    </div>
                 </div>
             </div>
         </div>
@@ -516,6 +536,24 @@
                                 <span class="rec-method-code">{{ item.method }}</span>
                                 <span class="rec-method-hint">{{ item.shortLabel }}</span>
                             </span>
+                        </el-tooltip>
+                    </div>
+                    <div v-if="assaySuggestions.length > 0" class="assay-cues-row">
+                        <span class="assay-cues-label">Assay-aware transforms detected:</span>
+                        <el-tooltip
+                            v-for="asg in assaySuggestions"
+                            :key="'full_asg_' + asg.key"
+                            :content="asg.reason"
+                            placement="top"
+                        >
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                @click="emitApplyAssayMethods(asg.methods)"
+                            >
+                                {{ asg.label }}: {{ asg.methods.join(" + ") }}
+                            </el-button>
                         </el-tooltip>
                     </div>
                 </div>
@@ -1459,6 +1497,73 @@ export default {
             }
             return true;
         },
+        assaySuggestions() {
+            var cols = Array.isArray(this.normalizedColumns) ? this.normalizedColumns : [];
+            var numericCols = [];
+            for (var i = 0; i < cols.length; i++) {
+                var c = cols[i];
+                if (c && c.isNumeric && !c.isIdLike && !c.isConstant && !c.isBinary && c.hasNumericRange) {
+                    numericCols.push(c);
+                }
+            }
+            if (numericCols.length < 3) {
+                return [];
+            }
+            var nonNegCount = 0;
+            var highDynamicCount = 0;
+            var moderateDynamicCount = 0;
+            var unitFractionCount = 0;
+            var pctFractionCount = 0;
+            for (var j = 0; j < numericCols.length; j++) {
+                var nc = numericCols[j];
+                if (nc.minVal >= 0) {
+                    nonNegCount += 1;
+                    if (nc.maxVal > 10000) {
+                        highDynamicCount += 1;
+                    } else if (nc.maxVal > 100) {
+                        moderateDynamicCount += 1;
+                    }
+                    if (nc.maxVal <= 1.05) {
+                        unitFractionCount += 1;
+                    } else if (nc.maxVal <= 100.5) {
+                        pctFractionCount += 1;
+                    }
+                }
+            }
+            var total = numericCols.length;
+            var hasNa = (this.resolvedSummary && this.resolvedSummary.overall_na_pct > 0) || this.colsWithAnyNaCount > 0;
+            var out = [];
+            if (nonNegCount / total >= 0.85 && (unitFractionCount / total >= 0.7 || pctFractionCount / total >= 0.7)) {
+                out.push({
+                    key: "compositional",
+                    label: "Compositional (CLR)",
+                    methods: (hasNa ? ["medianImpute"] : []).concat(["clr", "center", "scale", "zv"]),
+                    reason: "Most numeric features are bounded in [0, 1] or [0, 100]; Centered Log-Ratio (clr) respects simplex geometry."
+                });
+            }
+            if (nonNegCount / total >= 0.85 && highDynamicCount >= 2) {
+                out.push({
+                    key: "flow",
+                    label: "Flow (asinh150)",
+                    methods: (hasNa ? ["medianImpute"] : []).concat(["asinh150", "pareto", "zv", "nzv"]),
+                    reason: "Non-negative features span >4 decades (max > 10,000); asinh(x/150) + Pareto scaling suits MFI / titer distributions."
+                });
+                out.push({
+                    key: "cytokine",
+                    label: "Cytokine / Titer (log2_lod)",
+                    methods: (hasNa ? ["medianImpute"] : []).concat(["log2_lod", "center", "scale", "zv"]),
+                    reason: "Wide positive dynamic range; train-learned LOD/2 flooring + log2 stabilizes left-censored assays."
+                });
+            } else if (nonNegCount / total >= 0.85 && moderateDynamicCount >= 2) {
+                out.push({
+                    key: "cytof",
+                    label: "CyTOF (asinh5)",
+                    methods: (hasNa ? ["medianImpute"] : []).concat(["asinh5", "pareto", "zv", "nzv"]),
+                    reason: "Non-negative moderate-range intensities detected; asinh(x/5) + Pareto scaling preserves low/high marker structure."
+                });
+            }
+            return out;
+        },
         typeFilterTabs() {
             var c = this.profileBundle.counts;
             return [
@@ -1606,6 +1711,11 @@ export default {
         },
         emitApplyPreprocess() {
             this.$emit("apply-preprocess", this.recommendedPreProcess.methods.slice());
+        },
+        emitApplyAssayMethods(methods) {
+            if (Array.isArray(methods) && methods.length > 0) {
+                this.$emit("apply-preprocess", methods.slice());
+            }
         },
         getPrimaryFlagLabel(col) {
             if (col.isIdLike) {
@@ -2060,6 +2170,8 @@ export default {
     gap: 6px;
     font-size: 12px;
     color: #475569;
+    max-width: 100%;
+    min-width: 0;
 
     .prep-label {
         font-weight: 600;
@@ -2083,6 +2195,13 @@ export default {
 
     .prep-apply-btn {
         padding: 4px 10px;
+        max-width: 100%;
+        white-space: normal;
+        height: auto;
+        line-height: 1.3;
+        text-align: left;
+        word-break: break-word;
+        margin-left: 0;
     }
 }
 
@@ -2816,6 +2935,32 @@ export default {
     }
 }
 
+.assay-cues-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2e8f0;
+
+    .assay-cues-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #475569;
+    }
+
+    /deep/ .el-button {
+        max-width: 100%;
+        white-space: normal;
+        height: auto;
+        line-height: 1.3;
+        text-align: left;
+        word-break: break-word;
+        margin-left: 0;
+    }
+}
+
 /* Column Health Table */
 .table-toolbar {
     display: flex;
@@ -3182,6 +3327,10 @@ export default {
     .compact-actions-row {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .compact-preprocess-pill {
+        width: 100%;
     }
 
     .profiler-full-body.is-inline-expanded {
