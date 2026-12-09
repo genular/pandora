@@ -9,6 +9,51 @@ import { encodeJsonBase64, encodeStringBase64 } from "@/utils/helpers";
 
 const baseUrlPath = "/backend";
 
+function isCaptchaPayload(val) {
+    return Boolean(
+        val &&
+            typeof val === "object" &&
+            (Object.prototype.hasOwnProperty.call(val, "id") ||
+                Object.prototype.hasOwnProperty.call(val, "answer"))
+    );
+}
+
+function normalizeCaptchaPayload(captcha) {
+    if (!isCaptchaPayload(captcha)) {
+        return null;
+    }
+    var id = typeof captcha.id === "string" ? captcha.id.trim() : "";
+    var answer = typeof captcha.answer === "string" ? captcha.answer.trim() : "";
+    if (!id && !answer) {
+        return null;
+    }
+    return {
+        id: id,
+        answer: answer,
+    };
+}
+
+/**
+ * Fetch a self-hosted offline SVG CAPTCHA challenge for authentication forms.
+ * @param {string} purpose - One of "login", "register", or "reset"
+ * @param {Object} [extraConfig] - Optional axios request config overrides
+ */
+export function fetchAuthCaptcha(purpose, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/captcha",
+                method: "GET",
+                params: {
+                    purpose: purpose || "login",
+                },
+                silentError: true,
+            },
+            extraConfig && typeof extraConfig === "object" ? extraConfig : undefined
+        )
+    );
+}
+
 /**
  * Updates user profile information including first name, last name, phone, and OpenAI API key.
  *
@@ -33,40 +78,64 @@ export function updateUserProfile(data, extraConfig) {
 
 /**
  * Login user to back-end and create Auth Token in the database
- * @param {string} username - Username of the current user
- * @param {string} password - Password of the current user
+ * @param {string} username - Username or email of the user
+ * @param {string} password - Password of the user
+ * @param {Object} [captcha] - Optional { id, answer } CAPTCHA payload (or legacy extraConfig)
+ * @param {Object} [extraConfig] - Optional axios request config overrides
  */
-export function userLogin(username, password, extraConfig) {
-    const data = {
-        username,
-        password,
+export function userLogin(username, password, captcha, extraConfig) {
+    var captchaArg = captcha;
+    var cfgArg = extraConfig;
+    if (captchaArg && typeof captchaArg === "object" && !isCaptchaPayload(captchaArg) && typeof cfgArg === "undefined") {
+        cfgArg = captchaArg;
+        captchaArg = null;
+    }
+    var data = {
+        username: username,
+        password: password,
     };
+    var normalizedCaptcha = normalizeCaptchaPayload(captchaArg);
+    if (normalizedCaptcha) {
+        data.captcha = normalizedCaptcha;
+    }
     return request(
         Object.assign(
             {
                 url: baseUrlPath + "/user/login",
                 method: "POST",
-                data,
+                data: data,
+                silentError: true,
             },
-            extraConfig
+            cfgArg && typeof cfgArg === "object" ? cfgArg : undefined
         )
     );
 }
 
-export function userPasswordReset(email, password, registration_key, extraConfig) {
-    const data = {
-        email,
-        password,
-        registration_key,
+export function userPasswordReset(email, password, registration_key, captcha, extraConfig) {
+    var captchaArg = captcha;
+    var cfgArg = extraConfig;
+    if (captchaArg && typeof captchaArg === "object" && !isCaptchaPayload(captchaArg) && typeof cfgArg === "undefined") {
+        cfgArg = captchaArg;
+        captchaArg = null;
+    }
+    var data = {
+        email: email,
+        password: password,
+        registration_key: registration_key,
     };
+    var normalizedCaptcha = normalizeCaptchaPayload(captchaArg);
+    if (normalizedCaptcha) {
+        data.captcha = normalizedCaptcha;
+    }
     return request(
         Object.assign(
             {
                 url: baseUrlPath + "/user/password-reset",
                 method: "POST",
-                data,
+                data: data,
+                silentError: true,
             },
-            extraConfig
+            cfgArg && typeof cfgArg === "object" ? cfgArg : undefined
         )
     );
 }
@@ -86,19 +155,30 @@ export function userLogout(extraConfig) {
     );
 }
 
-export function userRegister(userForm, planForm, extraConfig) {
-    const data = {
+export function userRegister(userForm, planForm, captcha, extraConfig) {
+    var captchaArg = captcha;
+    var cfgArg = extraConfig;
+    if (captchaArg && typeof captchaArg === "object" && !isCaptchaPayload(captchaArg) && typeof cfgArg === "undefined") {
+        cfgArg = captchaArg;
+        captchaArg = null;
+    }
+    var data = {
         user: userForm,
         plan: planForm,
     };
+    var normalizedCaptcha = normalizeCaptchaPayload(captchaArg);
+    if (normalizedCaptcha) {
+        data.captcha = normalizedCaptcha;
+    }
     return request(
         Object.assign(
             {
                 url: baseUrlPath + "/user/register",
                 method: "POST",
-                data,
+                data: data,
+                silentError: true,
             },
-            extraConfig
+            cfgArg && typeof cfgArg === "object" ? cfgArg : undefined
         )
     );
 }
@@ -419,6 +499,41 @@ export function filePreview(submitData, extraConfig) {
     );
 }
 
+export function inspectWorkspaceFile(fileId, options, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: "/backend/system/filesystem/inspect-file",
+                method: "post",
+                data: {
+                    fileId: fileId,
+                    options: options || {},
+                },
+                silentError: true,
+            },
+            extraConfig || {}
+        )
+    );
+}
+
+export function cleanWorkspaceFile(fileId, options, outputFilename, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: "/backend/system/filesystem/clean-file",
+                method: "post",
+                data: {
+                    fileId: fileId,
+                    options: options || {},
+                    output_filename: outputFilename || "",
+                },
+                silentError: true,
+            },
+            extraConfig || {}
+        )
+    );
+}
+
 /**
  * Creates new directory in users upload directory
  * @param  {object} submitData Object containing one string variable: selectedDirectory that corresponds to upload_directory column in users_files table
@@ -701,6 +816,19 @@ export function importPublicDatasets(submitData, extraConfig) {
             {
                 url: baseUrlPath + "/dataset/import/public/import/" + encodeJsonBase64(submitData),
                 method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function downloadPublicDataset(datasetID, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/dataset/import/public/download/" + encodeURIComponent(datasetID),
+                method: "GET",
+                responseType: "blob",
             },
             extraConfig
         )
@@ -1086,6 +1214,19 @@ export function adminSavePublicDataset(payload, extraConfig) {
                 url: baseUrlPath + "/admin/public-datasets/save",
                 method: "POST",
                 data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function adminSyncDefaultPublicDatasets(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/admin/public-datasets/sync-defaults",
+                method: "POST",
+                data: payload || { refresh_metadata: true },
             },
             extraConfig
         )

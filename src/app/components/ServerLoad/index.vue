@@ -130,6 +130,7 @@ export default {
 <style rel="stylesheet/scss" lang="scss" scoped>
 .sidebar-server-load {
     flex: 0 0 auto;
+    margin-top: auto;
     width: 100%;
     overflow: hidden;
     padding: 10px 10px 8px;

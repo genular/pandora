@@ -24,6 +24,9 @@ import "./routeguard"; // permission control
 import { attemptChunkReload } from "./utils/chunkRecovery";
 
 if (typeof window !== "undefined") {
+	if (typeof navigator !== "undefined" && typeof document !== "undefined" && /Android.+Firefox\//i.test(navigator.userAgent)) {
+		document.documentElement.classList.add("is-firefox-android");
+	}
 	window.addEventListener("unhandledrejection", function (event) {
 		if (event && event.reason) {
 			attemptChunkReload(event.reason);

@@ -2,15 +2,36 @@ import axios from "axios";
 import { Notification } from "element-ui";
 
 import { store } from "@/store";
-import { IsJsonString } from "@/utils/helpers";
-import { decodeBase64Utf8 } from "@/utils/plotMedia";
 import { buildLoginHashUrl } from "@/utils/viewState";
-
-import * as dataReceiver from "crypto-js";
 
 var DEFAULT_TIMEOUT_MS = 45000;
 var LONG_TASK_TIMEOUT_MS = 300000;
 var NOTIFY_COOLDOWN_MS = 5000;
+var PUBLIC_AUTH_ENDPOINTS = [
+    "/backend/user/login",
+    "/backend/user/register",
+    "/backend/user/password-reset",
+    "/backend/user/captcha",
+];
+
+function isPublicAuthEndpoint(url) {
+    if (typeof url !== "string" || url === "") {
+        return false;
+    }
+    var path = url;
+    var qIdx = path.indexOf("?");
+    if (qIdx !== -1) {
+        path = path.slice(0, qIdx);
+    }
+    path = path.replace(/\/+$/, "");
+    for (var i = 0; i < PUBLIC_AUTH_ENDPOINTS.length; i++) {
+        var ep = PUBLIC_AUTH_ENDPOINTS[i];
+        if (path === ep || (path.length > ep.length && path.slice(path.length - ep.length) === ep)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 var recentNotifications = Object.create(null);
 var isRedirecting401 = false;
@@ -82,43 +103,6 @@ service.interceptors.response.use(
         if (isRedirecting401 && store.getters.auth_token) {
             isRedirecting401 = false;
         }
-
-        /** Decrypt server return data */
-        if (typeof response.data === "string" && IsJsonString(response.data) === true) {
-            var parsedEnvelope = null;
-            try {
-                parsedEnvelope = JSON.parse(response.data);
-            } catch (e) {
-                parsedEnvelope = null;
-            }
-            if (parsedEnvelope && typeof parsedEnvelope === "object" && typeof parsedEnvelope.ct === "string") {
-                const data = dataReceiver.AES.decrypt(response.data, "1337", {
-                    format: {
-                        stringify(cipherParams) {
-                            const j = { ct: cipherParams.ciphertext.toString(dataReceiver.enc.Base64) };
-                            if (cipherParams.iv) j.iv = cipherParams.iv.toString();
-                            if (cipherParams.salt) j.s = cipherParams.salt.toString();
-                            return JSON.stringify(j).replace(/\s/g, "");
-                        },
-                        parse(jsonStr) {
-                            const j = JSON.parse(jsonStr);
-                            const cipherParams = dataReceiver.lib.CipherParams.create({
-                                ciphertext: dataReceiver.enc.Base64.parse(j.ct),
-                            });
-                            if (j.iv) cipherParams.iv = dataReceiver.enc.Hex.parse(j.iv);
-                            if (j.s) cipherParams.salt = dataReceiver.enc.Hex.parse(j.s);
-                            return cipherParams;
-                        },
-                    },
-                }).toString(dataReceiver.enc.Utf8);
-                if (data !== "") {
-                    var decoded = decodeBase64Utf8(data);
-                    if (decoded) {
-                        response.data = JSON.parse(decoded);
-                    }
-                }
-            }
-        }
         return response;
     },
     function (error) {
@@ -129,6 +113,7 @@ service.interceptors.response.use(
 
         var cfg = error && error.config ? error.config : null;
         var silent = Boolean(cfg && cfg.silentError === true);
+        var reqUrl = cfg && typeof cfg.url === "string" ? cfg.url : "";
 
         // Error message displayed to user
         let errorMessage = "";
@@ -138,6 +123,9 @@ service.interceptors.response.use(
         if (error && typeof error.response !== "undefined") {
             statusKey = String(error.response.status);
             if (error.response.status === 401) {
+                if (isPublicAuthEndpoint(reqUrl)) {
+                    return Promise.reject(error);
+                }
                 if (!isRedirecting401) {
                     isRedirecting401 = true;
                     // Clear auth session while preserving configured server URLs and language

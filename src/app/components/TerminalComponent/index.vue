@@ -1257,7 +1257,7 @@ export default {
     flex-direction: column;
     box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.56);
     overflow: hidden;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--safe-area-bottom, 0px);
 }
 
 .resize-handle {

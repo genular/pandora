@@ -102,7 +102,11 @@ export default {
                 }
             },
             accept: (file, done) => {
-                done();
+                if (typeof vm.beforeAccept === "function" && file && !file._skipIntakeDoctor) {
+                    vm.beforeAccept(file, done, vm);
+                } else {
+                    done();
+                }
             },
             sending: (file, xhr, formData) => {
                 vm.initOnce = false;
@@ -144,6 +148,10 @@ export default {
 
             } else {
                 addedFile.remote_message = response.message;
+                if (response && response.diagnostics) {
+                    addedFile.remote_diagnostics = response.diagnostics;
+                }
+                addedFile._originalRawFile = file;
             }
             vm.$emit("fileUploaded", addedFile, vm.dropzone.element);
             // Remove file from dropzone if there was error in upload
@@ -304,6 +312,13 @@ export default {
                 this.dropzone.addFile(items[0].getAsFile());
             }
         },
+        addRawFile(file) {
+            if (!this.dropzone || !file) {
+                return;
+            }
+            file._skipIntakeDoctor = true;
+            this.dropzone.addFile(file);
+        },
         manuallyAddFile(file) {
             file.manuallyAdded = true;
             this.dropzone.emit("addedfile", file);
@@ -414,6 +429,10 @@ export default {
         },
         couldPaste: {
             default: false
+        },
+        beforeAccept: {
+            type: Function,
+            default: null
         }
     }
 };

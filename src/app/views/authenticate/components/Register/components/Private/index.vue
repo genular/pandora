@@ -4,180 +4,465 @@
             <el-step @click.native="navigateToStep(0)" title="Step 1" icon="el-icon-edit" description="Create personal account"></el-step>
             <el-step title="Step 2" icon="el-icon-view" description="Welcome"></el-step>
         </el-steps>
+
         <div class="form-container">
             <div v-if="currentStep == 0" class="form-step step-0">
-                <el-row>
-                    <el-col :span="24">
-                        <el-form class="form" autoComplete="on" ref="userForm" label-position="top">
-                            <el-row :gutter="16">
-                                <el-col :xs="24" :sm="12">
-                                    <el-form-item label="Username*">
-                                        <el-input
-                                            name="username"
-                                            type="text"
-                                            v-model="userForm.username"
-                                            @input.native="scheduleFieldValidation('users', 'username', $event.target.value, 'userForm')"
-                                            @blur="handleFieldBlur('users', 'username', 'userForm')"
-                                            autoComplete="on"
-                                            placeholder="username"
-                                        >
-                                            <i v-if="fieldIcon('userForm', 'username')" slot="suffix" :class="fieldIcon('userForm', 'username')"></i>
-                                        </el-input>
-                                        <p v-if="touched.username && validationErrors.username" class="field-error">{{ validationErrors.username }}</p>
-                                        <p v-else class="note">This will be your username.</p>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :xs="24" :sm="12">
-                                    <el-form-item label="Institutional email*">
-                                        <el-input
-                                            name="email"
-                                            type="email"
-                                            v-model="userForm.email"
-                                            @input.native="scheduleFieldValidation('users_details', 'email', $event.target.value, 'userForm')"
-                                            @blur="handleFieldBlur('users_details', 'email', 'userForm')"
-                                            autoComplete="on"
-                                            placeholder="Email address"
-                                        >
-                                            <i v-if="fieldIcon('userForm', 'email')" slot="suffix" :class="fieldIcon('userForm', 'email')"></i>
-                                        </el-input>
-                                        <p v-if="touched.email && validationErrors.email" class="field-error">{{ validationErrors.email }}</p>
-                                        <p v-else class="note">Please use university / company email address.</p>
-                                        <!-- <p class="note">We'll occasionally send updates about your account to this inbox. We'll never share your email address with anyone.</p> -->
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
-                            <el-form-item label="Password*">
-                                <div class="password-input-wrap">
-                                    <el-input
-                                        name="password"
-                                        :type="passwordType"
-                                        v-model="userForm.password"
-                                        autoComplete="new-password"
-                                        placeholder="password"
-                                        @input.native="scheduleFieldValidation('users', 'password', $event.target.value, 'userForm')"
-                                        @blur="handleFieldBlur('users', 'password', 'userForm')"
-                                    >
-                                        <i v-if="fieldIcon('userForm', 'password')" slot="prefix" :class="fieldIcon('userForm', 'password')"></i>
-                                    </el-input>
-                                    <button
-                                        type="button"
-                                        class="show-pwd"
-                                        :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
-                                        :aria-pressed="passwordType === 'text'"
-                                        @click="showPassword"
-                                    >
-                                        <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                                <p v-if="touched.password && validationErrors.password" class="field-error">{{ validationErrors.password }}</p>
-                                <p v-else class="note">Please use strong password, of at least 8 characters.</p>
-                            </el-form-item>
-                            <el-row :gutter="16">
-                                <el-col :xs="24" :sm="12">
-                                    <el-form-item label="First name*">
-                                        <el-input
-                                            name="firstName"
-                                            v-model="userForm.firstName"
-                                            type="text"
-                                            placeholder="John"
-                                            @input.native="scheduleFieldValidation('users_details', 'firstName', $event.target.value, 'userForm')"
-                                            @blur="handleFieldBlur('users_details', 'firstName', 'userForm')"
-                                        >
-                                            <i v-if="fieldIcon('userForm', 'firstName')" slot="suffix" :class="fieldIcon('userForm', 'firstName')"></i>
-                                        </el-input>
-                                        <p v-if="touched.firstName && validationErrors.firstName" class="field-error">{{ validationErrors.firstName }}</p>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :xs="24" :sm="12">
-                                    <el-form-item label="Last name*">
-                                        <el-input
-                                            name="lastName"
-                                            v-model="userForm.lastName"
-                                            type="text"
-                                            placeholder="Doe"
-                                            @input.native="scheduleFieldValidation('users_details', 'lastName', $event.target.value, 'userForm')"
-                                            @blur="handleFieldBlur('users_details', 'lastName', 'userForm')"
-                                        >
-                                            <i v-if="fieldIcon('userForm', 'lastName')" slot="suffix" :class="fieldIcon('userForm', 'lastName')"></i>
-                                        </el-input>
-                                        <p v-if="touched.lastName && validationErrors.lastName" class="field-error">{{ validationErrors.lastName }}</p>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
-                            <el-row :gutter="16">
-                                <el-col :xs="24" :sm="12">
-                                    <el-form-item label="Phone number">
-                                        <el-input
-                                            name="phoneNumber"
-                                            v-model="userForm.phoneNumber"
-                                            type="text"
-                                            placeholder="+44750000000"
-                                            @input.native="scheduleFieldValidation('users_details', 'phoneNumber', $event.target.value, 'userForm')"
-                                        ></el-input>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :xs="24" :sm="12">
-                                    <el-form-item label="Registration code*">
-                                        <el-input
-                                            name="registration_key"
-                                            v-model="userForm.registration_key"
-                                            type="text"
-                                            placeholder=""
-                                            @input.native="scheduleFieldValidation('users_details', 'registration_key', $event.target.value, 'userForm')"
-                                            @blur="handleFieldBlur('users_details', 'registration_key', 'userForm')"
-                                        >
-                                            <i v-if="fieldIcon('userForm', 'registration_key')" slot="suffix" :class="fieldIcon('userForm', 'registration_key')"></i>
-                                        </el-input>
-                                        <p v-if="touched.registration_key && validationErrors.registration_key" class="field-error">{{ validationErrors.registration_key }}</p>
-                                        <!-- Info Text and Link for Registration Code Request -->
-                                        <div class="reg-code-help">
-                                            <span>Don't have a registration code? </span>
-                                            <el-link href="https://pandora.atomic-lab.org/request-api-key/" target="_blank" rel="noopener noreferrer" type="primary">Request one here</el-link>
-                                        </div>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
-                        </el-form>
-                    </el-col>
-                </el-row>
+                <el-form
+                    ref="userForm"
+                    class="form"
+                    novalidate
+                    @submit.native.prevent="registerAccount"
+                >
+                    <div
+                        v-if="alertMessage || alertMessages.length > 0"
+                        role="alert"
+                        aria-live="assertive"
+                        class="auth-alert"
+                        :class="'is-' + alertType"
+                    >
+                        <i :class="alertIconClass" class="auth-alert-icon" aria-hidden="true"></i>
+                        <div class="auth-alert-body">
+                            <div v-if="alertMessages.length <= 1" class="auth-alert-text">
+                                {{ alertMessages.length === 1 ? alertMessages[0] : alertMessage }}
+                            </div>
+                            <div v-else>
+                                <div class="auth-alert-text">Please fix the following before creating your account:</div>
+                                <ul class="auth-alert-list">
+                                    <li v-for="(msg, idx) in alertMessages" :key="idx">{{ msg }}</li>
+                                </ul>
+                            </div>
+                            <div v-if="lockoutSeconds > 0" class="auth-alert-countdown">
+                                Try again in <strong>{{ formattedLockout }}</strong>
+                            </div>
+                        </div>
+                    </div>
 
-                <div class="form-actions">
-                    <el-button type="primary" :loading="loading.account" @click="registerAccount" :disabled="!isFormValid">
-                        Create account
-                        <i class="el-icon-arrow-right el-icon-right"></i>
-                    </el-button>
-                </div>
+                    <div class="register-grid">
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-username" class="auth-field-label">
+                                    Username<span class="req-mark" aria-hidden="true">*</span>
+                                </label>
+                            </div>
+                            <el-input
+                                ref="field_username"
+                                id="register-username"
+                                name="username"
+                                type="text"
+                                v-model="userForm.username"
+                                autocomplete="username"
+                                autocapitalize="none"
+                                autocorrect="off"
+                                spellcheck="false"
+                                :aria-invalid="isFieldInvalid('username') ? 'true' : 'false'"
+                                :aria-describedby="fieldDescribedBy('username', 'register-username')"
+                                placeholder="e.g. j.doe"
+                                @input="handleRemoteInput('users', 'username', $event)"
+                                @change="handleRemoteImmediate('users', 'username', $event)"
+                                @blur="handleFieldBlur('users', 'username')"
+                            >
+                                <i v-if="fieldIcon('userForm', 'username')" slot="suffix" :class="fieldIcon('userForm', 'username')"></i>
+                            </el-input>
+                            <p v-if="isFieldInvalid('username')" id="register-username-error" role="alert" class="field-error">
+                                {{ validationErrors.username }}
+                            </p>
+                            <p v-else-if="fieldWarnings.username" id="register-username-warn" role="status" class="field-warning">
+                                {{ fieldWarnings.username }}
+                            </p>
+                            <p v-else id="register-username-hint" class="note">3–32 characters: letters, numbers, _, ., or -.</p>
+                        </div>
+
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-email" class="auth-field-label">
+                                    Institutional email<span class="req-mark" aria-hidden="true">*</span>
+                                </label>
+                            </div>
+                            <el-input
+                                ref="field_email"
+                                id="register-email"
+                                name="email"
+                                type="email"
+                                v-model="userForm.email"
+                                autocomplete="email"
+                                autocapitalize="none"
+                                autocorrect="off"
+                                spellcheck="false"
+                                :aria-invalid="isFieldInvalid('email') ? 'true' : 'false'"
+                                :aria-describedby="fieldDescribedBy('email', 'register-email')"
+                                placeholder="name@institution.org"
+                                @input="handleRemoteInput('users_details', 'email', $event)"
+                                @change="handleRemoteImmediate('users_details', 'email', $event)"
+                                @blur="handleFieldBlur('users_details', 'email')"
+                            >
+                                <i v-if="fieldIcon('userForm', 'email')" slot="suffix" :class="fieldIcon('userForm', 'email')"></i>
+                            </el-input>
+                            <p v-if="isFieldInvalid('email')" id="register-email-error" role="alert" class="field-error">
+                                {{ validationErrors.email }}
+                            </p>
+                            <p v-else-if="fieldWarnings.email" id="register-email-warn" role="status" class="field-warning">
+                                {{ fieldWarnings.email }}
+                            </p>
+                            <p v-else id="register-email-hint" class="note">Use a university or organization email address.</p>
+                        </div>
+
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-password" class="auth-field-label">
+                                    Password<span class="req-mark" aria-hidden="true">*</span>
+                                </label>
+                                <span v-if="capsLockOn" class="caps-lock-pill" role="status">
+                                    <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                                    Caps Lock is on
+                                </span>
+                            </div>
+                            <div class="password-input-wrap">
+                                <el-input
+                                    ref="field_password"
+                                    id="register-password"
+                                    name="password"
+                                    :type="passwordType"
+                                    v-model="userForm.password"
+                                    autocomplete="new-password"
+                                    autocapitalize="none"
+                                    autocorrect="off"
+                                    spellcheck="false"
+                                    :aria-invalid="isFieldInvalid('password') ? 'true' : 'false'"
+                                    :aria-describedby="isFieldInvalid('password') ? 'register-password-error' : 'register-password-hint'"
+                                    placeholder="At least 8 characters"
+                                    @input="handleLocalField('password')"
+                                    @change="handleLocalField('password')"
+                                    @blur="handleLocalBlur('password')"
+                                    @keydown.native="handlePasswordKeydown($event, 'password')"
+                                    @keyup.native="updateCapsLock"
+                                />
+                                <button
+                                    type="button"
+                                    class="password-toggle-btn"
+                                    tabindex="-1"
+                                    :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
+                                    :aria-pressed="passwordType !== 'password' ? 'true' : 'false'"
+                                    :title="passwordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                                    @click="togglePasswordVisibility('password')"
+                                >
+                                    <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <p v-if="isFieldInvalid('password')" id="register-password-error" role="alert" class="field-error">
+                                {{ validationErrors.password }}
+                            </p>
+                        </div>
+
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-confirm-password" class="auth-field-label">
+                                    Confirm password<span class="req-mark" aria-hidden="true">*</span>
+                                </label>
+                            </div>
+                            <div class="password-input-wrap">
+                                <el-input
+                                    ref="field_confirmPassword"
+                                    id="register-confirm-password"
+                                    name="confirmPassword"
+                                    :type="confirmPasswordType"
+                                    v-model="confirmPassword"
+                                    autocomplete="new-password"
+                                    autocapitalize="none"
+                                    autocorrect="off"
+                                    spellcheck="false"
+                                    :aria-invalid="isFieldInvalid('confirmPassword') ? 'true' : 'false'"
+                                    :aria-describedby="isFieldInvalid('confirmPassword') ? 'register-confirm-password-error' : undefined"
+                                    placeholder="Re-enter password"
+                                    @input="handleLocalField('confirmPassword')"
+                                    @change="handleLocalField('confirmPassword')"
+                                    @blur="handleLocalBlur('confirmPassword')"
+                                    @keydown.native="handlePasswordKeydown($event, 'confirm')"
+                                    @keyup.native="updateCapsLock"
+                                />
+                                <button
+                                    type="button"
+                                    class="password-toggle-btn"
+                                    tabindex="-1"
+                                    :aria-label="confirmPasswordType === 'password' ? 'Show confirm password' : 'Hide confirm password'"
+                                    :aria-pressed="confirmPasswordType !== 'password' ? 'true' : 'false'"
+                                    :title="confirmPasswordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                                    @click="togglePasswordVisibility('confirm')"
+                                >
+                                    <i class="fa fa-icon" :class="confirmPasswordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <p
+                                v-if="isFieldInvalid('confirmPassword')"
+                                id="register-confirm-password-error"
+                                role="alert"
+                                class="field-error"
+                            >
+                                {{ validationErrors.confirmPassword }}
+                            </p>
+                        </div>
+
+                        <div id="register-password-hint" class="register-field is-full pwd-strength-row">
+                            <div class="pwd-strength">
+                                <div class="pwd-strength-top">
+                                    <div class="pwd-strength-bars" aria-hidden="true">
+                                        <span
+                                            v-for="segment in 4"
+                                            :key="segment"
+                                            class="pwd-strength-segment"
+                                            :style="{ backgroundColor: passwordStrength.score >= segment ? passwordStrength.color : '#e2e8f0' }"
+                                        ></span>
+                                    </div>
+                                    <span
+                                        class="pwd-strength-label"
+                                        aria-live="polite"
+                                        :style="{ color: passwordStrength.score > 0 ? passwordStrength.color : '#64748b' }"
+                                    >
+                                        {{ passwordStrength.label }}
+                                    </span>
+                                </div>
+                                <ul class="pwd-strength-checks">
+                                    <li :class="{ 'is-met': passwordStrength.checks.length }">
+                                        <i :class="passwordStrength.checks.length ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
+                                        8+ chars
+                                    </li>
+                                    <li :class="{ 'is-met': passwordStrength.checks.lower }">
+                                        <i :class="passwordStrength.checks.lower ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
+                                        Lowercase
+                                    </li>
+                                    <li :class="{ 'is-met': passwordStrength.checks.upper }">
+                                        <i :class="passwordStrength.checks.upper ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
+                                        Uppercase
+                                    </li>
+                                    <li :class="{ 'is-met': passwordStrength.checks.number }">
+                                        <i :class="passwordStrength.checks.number ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
+                                        Number
+                                    </li>
+                                    <li :class="{ 'is-met': passwordStrength.checks.symbol }">
+                                        <i :class="passwordStrength.checks.symbol ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
+                                        Symbol
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-first-name" class="auth-field-label">
+                                    First name<span class="req-mark" aria-hidden="true">*</span>
+                                </label>
+                            </div>
+                            <el-input
+                                ref="field_firstName"
+                                id="register-first-name"
+                                name="firstName"
+                                type="text"
+                                v-model="userForm.firstName"
+                                autocomplete="given-name"
+                                :aria-invalid="isFieldInvalid('firstName') ? 'true' : 'false'"
+                                :aria-describedby="isFieldInvalid('firstName') ? 'register-first-name-error' : undefined"
+                                placeholder="John"
+                                @input="handleLocalField('firstName')"
+                                @change="handleLocalField('firstName')"
+                                @blur="handleLocalBlur('firstName')"
+                            >
+                                <i v-if="fieldIcon('userForm', 'firstName')" slot="suffix" :class="fieldIcon('userForm', 'firstName')"></i>
+                            </el-input>
+                            <p v-if="isFieldInvalid('firstName')" id="register-first-name-error" role="alert" class="field-error">
+                                {{ validationErrors.firstName }}
+                            </p>
+                        </div>
+
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-last-name" class="auth-field-label">
+                                    Last name<span class="req-mark" aria-hidden="true">*</span>
+                                </label>
+                            </div>
+                            <el-input
+                                ref="field_lastName"
+                                id="register-last-name"
+                                name="lastName"
+                                type="text"
+                                v-model="userForm.lastName"
+                                autocomplete="family-name"
+                                :aria-invalid="isFieldInvalid('lastName') ? 'true' : 'false'"
+                                :aria-describedby="isFieldInvalid('lastName') ? 'register-last-name-error' : undefined"
+                                placeholder="Doe"
+                                @input="handleLocalField('lastName')"
+                                @change="handleLocalField('lastName')"
+                                @blur="handleLocalBlur('lastName')"
+                            >
+                                <i v-if="fieldIcon('userForm', 'lastName')" slot="suffix" :class="fieldIcon('userForm', 'lastName')"></i>
+                            </el-input>
+                            <p v-if="isFieldInvalid('lastName')" id="register-last-name-error" role="alert" class="field-error">
+                                {{ validationErrors.lastName }}
+                            </p>
+                        </div>
+
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-phone" class="auth-field-label">Phone number</label>
+                                <span class="optional-tag">Optional</span>
+                            </div>
+                            <el-input
+                                ref="field_phoneNumber"
+                                id="register-phone"
+                                name="phoneNumber"
+                                type="tel"
+                                v-model="userForm.phoneNumber"
+                                autocomplete="tel"
+                                placeholder="+44 7500 000000"
+                                @input="handleLocalField('phoneNumber')"
+                                @change="handleLocalField('phoneNumber')"
+                            />
+                        </div>
+
+                        <div class="register-field">
+                            <div class="auth-label-row">
+                                <label for="register-registration-key" class="auth-field-label">
+                                    Registration code<span class="req-mark" aria-hidden="true">*</span>
+                                </label>
+                            </div>
+                            <el-input
+                                ref="field_registration_key"
+                                id="register-registration-key"
+                                name="registration_key"
+                                type="text"
+                                v-model="userForm.registration_key"
+                                autocomplete="off"
+                                autocapitalize="none"
+                                autocorrect="off"
+                                spellcheck="false"
+                                :aria-invalid="isFieldInvalid('registration_key') ? 'true' : 'false'"
+                                :aria-describedby="fieldDescribedBy('registration_key', 'register-registration-key')"
+                                placeholder="Invite or registration key"
+                                @input="handleRemoteInput('users_details', 'registration_key', $event)"
+                                @change="handleRemoteImmediate('users_details', 'registration_key', $event)"
+                                @blur="handleFieldBlur('users_details', 'registration_key')"
+                            >
+                                <i
+                                    v-if="fieldIcon('userForm', 'registration_key')"
+                                    slot="suffix"
+                                    :class="fieldIcon('userForm', 'registration_key')"
+                                ></i>
+                            </el-input>
+                            <p
+                                v-if="isFieldInvalid('registration_key')"
+                                id="register-registration-key-error"
+                                role="alert"
+                                class="field-error"
+                            >
+                                {{ validationErrors.registration_key }}
+                            </p>
+                            <p
+                                v-else-if="fieldWarnings.registration_key"
+                                id="register-registration-key-warn"
+                                role="status"
+                                class="field-warning"
+                            >
+                                {{ fieldWarnings.registration_key }}
+                            </p>
+                            <p v-else id="register-registration-key-hint" class="note">
+                                Provided by your instance admin or request portal.
+                            </p>
+                        </div>
+
+                        <div v-if="requiresCaptcha && captchaChallenge" class="register-field is-full auth-captcha-inline">
+                            <auth-captcha
+                                ref="authCaptcha"
+                                v-model="captchaAnswer"
+                                :captcha.sync="captchaChallenge"
+                                purpose="register"
+                                :error="captchaError"
+                                :disabled="loading.account || validatingForSubmit || lockoutSeconds > 0"
+                                input-id="register-captcha-input"
+                                @input="captchaError = ''"
+                                @refreshed="onCaptchaRefreshed"
+                                @rate-limited="handleCaptchaRateLimit"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <el-button
+                            type="primary"
+                            native-type="submit"
+                            class="auth-submit-btn submit-register-btn"
+                            :loading="loading.account || validatingForSubmit"
+                            :disabled="loading.account || validatingForSubmit || lockoutSeconds > 0"
+                        >
+                            <span v-if="lockoutSeconds > 0">Try again in {{ formattedLockout }}</span>
+                            <span v-else-if="loading.account">Creating account...</span>
+                            <span v-else-if="validatingForSubmit">Checking details...</span>
+                            <span v-else>
+                                Create account
+                                <i class="el-icon-arrow-right el-icon-right" aria-hidden="true"></i>
+                            </span>
+                        </el-button>
+                    </div>
+
+                    <div class="reg-code-help">
+                        <span>Don't have a registration code? </span>
+                        <el-link
+                            href="https://pandora.atomic-lab.org/request-api-key/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            type="primary"
+                        >
+                            Request one here
+                        </el-link>
+                    </div>
+                </el-form>
             </div>
 
             <div v-if="currentStep == 1" class="form-step step-1">
-                <h2 class="steps-container-title">Welcome to PANDORA {{ userForm.firstName }}!</h2>
-                <el-row>
-                    <el-col :span="24">
-                        <p class="welcome_text">
-                            <span>Your account is successfully created!</span>
-                            <span v-if="assignedAccountType === 1" class="bootstrap-admin-pill">
-                                <i class="fa fa-shield" aria-hidden="true"></i> Global Administrator (Initial Instance Account)
-                            </span>
-                            <br />
-                            <br />
-                            You can now login to your account and start exploring.
-                        </p>
-                        <div v-if="issuedRecoveryKey" class="issued-recovery-box">
-                            <div class="issued-recovery-title">Save your Personal Password Recovery Key</div>
-                            <p class="issued-recovery-desc">
-                                Because you registered with an invite or instance code, PANDORA issued a unique 32-character secret key exclusively for your account password recovery:
-                            </p>
-                            <div class="issued-recovery-code-row">
-                                <code class="issued-recovery-code">{{ issuedRecoveryKey }}</code>
-                                <el-button size="mini" type="primary" plain icon="el-icon-document-copy" @click="copyIssuedRecoveryKey">Copy</el-button>
-                            </div>
-                        </div>
-                    </el-col>
-                </el-row>
-                <div class="form-actions" style="margin-top: 25px">
-                    <el-button type="primary" :loading="loading.account" @click="userLogin">
-                        LOGIN
-                        <i class="el-icon-arrow-right el-icon-right"></i>
+                <div class="welcome-badge" aria-hidden="true">
+                    <i class="el-icon-check"></i>
+                </div>
+                <h2 class="steps-container-title">Welcome to PANDORA, {{ userForm.firstName }}!</h2>
+                <p class="welcome_text">
+                    <span>Your account has been created and is ready to use.</span>
+                    <span v-if="assignedAccountType === 1" class="bootstrap-admin-pill">
+                        <i class="fa fa-shield" aria-hidden="true"></i> Global Administrator (Initial Instance Account)
+                    </span>
+                </p>
+
+                <div v-if="issuedRecoveryKey" class="issued-recovery-box">
+                    <div class="issued-recovery-header">
+                        <span class="issued-recovery-title">Personal Password Recovery Key</span>
+                        <span class="issued-recovery-length">32 characters</span>
+                    </div>
+                    <p class="issued-recovery-desc">
+                        Store this unique key in a password manager or safe location. It is exclusive to your account:
+                    </p>
+                    <div class="issued-recovery-code-row">
+                        <code class="issued-recovery-code" data-recovery-key="true">{{ issuedRecoveryKey }}</code>
+                        <el-button
+                            size="small"
+                            :type="copySuccess ? 'success' : 'primary'"
+                            plain
+                            :icon="copySuccess ? 'el-icon-check' : 'el-icon-document-copy'"
+                            class="copy-key-btn"
+                            @click="copyIssuedRecoveryKey"
+                        >
+                            {{ copySuccess ? "Copied" : "Copy key" }}
+                        </el-button>
+                    </div>
+                    <div class="recovery-reminder-badge" role="note">
+                        <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                        <span>Make sure to save your recovery key — it is required to reset your password offline.</span>
+                    </div>
+                </div>
+
+                <div v-if="autoLoginError" role="alert" class="auth-alert is-error welcome-alert">
+                    <i class="el-icon-error auth-alert-icon" aria-hidden="true"></i>
+                    <div class="auth-alert-body">{{ autoLoginError }}</div>
+                </div>
+
+                <div class="form-actions is-centered">
+                    <el-button type="primary" class="auth-submit-btn continue-btn" :loading="loading.account" @click="userLogin">
+                        Continue to PANDORA
+                        <i class="el-icon-arrow-right el-icon-right" aria-hidden="true"></i>
                     </el-button>
                 </div>
             </div>
@@ -186,48 +471,147 @@
 </template>
 <script>
 import axios from "axios";
-import { validateUsername, validateEmail, validatePassword } from "@/utils/validate";
-import { userRegister, checkDatabaseAvailability } from "@/api/backend";
 import { mapGetters } from "vuex";
-
 import freeEmailDomains from "free-email-domains";
 
+import AuthCaptcha from "@/components/AuthCaptcha";
+import { validateUsername, validateEmail } from "@/utils/validate";
+import { evaluatePasswordStrength, formatCountdown } from "@/utils/validate/passwordStrength";
+import { userRegister, checkDatabaseAvailability, fetchAuthCaptcha } from "@/api/backend";
+import { getSafeRedirect } from "@/utils/viewState";
+
 // Module-level Set: O(1) lookup and zero Vue reactive observation overhead
-const FREE_EMAIL_DOMAINS = new Set(
+var FREE_EMAIL_DOMAINS = new Set(
     (Array.isArray(freeEmailDomains) ? freeEmailDomains : []).map(function (domain) {
         return String(domain).toLowerCase();
     })
 );
 
-const REQUIRED_FIELDS = ["username", "email", "password", "firstName", "lastName", "registration_key"];
+var REQUIRED_FIELDS = [
+    "username",
+    "email",
+    "password",
+    "confirmPassword",
+    "firstName",
+    "lastName",
+    "registration_key",
+];
+
+var REMOTE_FIELD_TABLES = {
+    username: "users",
+    email: "users_details",
+    registration_key: "users_details",
+};
+
+function getInnerInput(refComp) {
+    if (!refComp || !refComp.$el) {
+        return null;
+    }
+    return refComp.$el.querySelector("input");
+}
+
+function extractRetryAfter(resp) {
+    if (!resp) {
+        return 0;
+    }
+    if (resp.data && typeof resp.data.retry_after !== "undefined" && resp.data.retry_after !== null) {
+        var secs = Number(resp.data.retry_after);
+        if (isFinite(secs) && secs > 0) {
+            return Math.ceil(secs);
+        }
+    }
+    if (resp.headers) {
+        var hdr = resp.headers["retry-after"] || resp.headers["Retry-After"];
+        var parsed = Number(hdr);
+        if (isFinite(parsed) && parsed > 0) {
+            return Math.ceil(parsed);
+        }
+    }
+    return 0;
+}
+
+function extractErrorMessages(data, fallback) {
+    var list = [];
+    if (data && Array.isArray(data.message)) {
+        for (var i = 0; i < data.message.length; i++) {
+            var item = data.message[i];
+            if (item !== null && typeof item !== "undefined" && String(item).trim() !== "") {
+                list.push(String(item).trim());
+            }
+        }
+    } else if (data && typeof data.message === "string" && data.message.trim() !== "") {
+        list.push(data.message.trim());
+    }
+    if (list.length === 0 && fallback) {
+        list.push(fallback);
+    }
+    return list;
+}
 
 export default {
     name: "Private",
+    components: {
+        "auth-captcha": AuthCaptcha,
+    },
     props: {
         step: {
             default: 0,
             type: Number,
         },
     },
-    computed: {
-        ...mapGetters(["packageVersion", "packageEnviroment"]),
+    computed: Object.assign(mapGetters(["packageVersion", "packageEnviroment"]), {
         isFormValid() {
-            const formValidation = this.validation.userForm;
+            var formValidation = this.validation.userForm;
             return REQUIRED_FIELDS.every(function (field) {
                 return formValidation[field] === "valid";
             });
-        }
-    },
+        },
+        passwordStrength() {
+            return evaluatePasswordStrength(this.userForm.password);
+        },
+        formattedLockout() {
+            return formatCountdown(this.lockoutSeconds);
+        },
+        alertIconClass() {
+            if (this.alertType === "warning") {
+                return "el-icon-warning";
+            }
+            if (this.alertType === "info") {
+                return "el-icon-info";
+            }
+            if (this.alertType === "success") {
+                return "el-icon-success";
+            }
+            return "el-icon-error";
+        },
+    }),
     data() {
         return {
             currentStep: 0,
+            registrationCompleted: false,
             issuedRecoveryKey: "",
             assignedAccountType: 2,
+            copySuccess: false,
+            confirmPassword: "",
+            passwordType: "password",
+            confirmPasswordType: "password",
+            capsLockOn: false,
+            validatingForSubmit: false,
+            alertType: "error",
+            alertMessage: "",
+            alertMessages: [],
+            autoLoginError: "",
+            lockoutSeconds: 0,
+            requiresCaptcha: false,
+            captchaChallenge: null,
+            captchaAnswer: "",
+            captchaError: "",
             validation: {
                 userForm: {
                     username: "",
                     email: "",
                     password: "",
+                    confirmPassword: "",
                     firstName: "",
                     lastName: "",
                     phoneNumber: "",
@@ -238,6 +622,7 @@ export default {
                 username: false,
                 email: false,
                 password: false,
+                confirmPassword: false,
                 firstName: false,
                 lastName: false,
                 phoneNumber: false,
@@ -247,6 +632,17 @@ export default {
                 username: "",
                 email: "",
                 password: "",
+                confirmPassword: "",
+                firstName: "",
+                lastName: "",
+                phoneNumber: "",
+                registration_key: "",
+            },
+            fieldWarnings: {
+                username: "",
+                email: "",
+                password: "",
+                confirmPassword: "",
                 firstName: "",
                 lastName: "",
                 phoneNumber: "",
@@ -274,13 +670,15 @@ export default {
                     timezone: new Date().getTimezoneOffset() / 60,
                 },
             },
-            passwordType: "password",
         };
     },
     created() {
         this._fieldTimers = {};
         this._fieldSeq = {};
         this._fieldCancelSources = {};
+        this._fieldPromises = {};
+        this._lastCheckedValues = {};
+        this._destroyed = false;
 
         this.userForm.packageVersion = this.packageVersion;
         this.userForm.packageEnviroment = this.packageEnviroment;
@@ -291,59 +689,201 @@ export default {
         }
     },
     mounted() {
-        console.log("mounted: register - Private");
+        if (this.currentStep === 0 && typeof window !== "undefined" && window.innerWidth >= 768 && !this.userForm.username) {
+            var self = this;
+            this.$nextTick(function () {
+                var active = typeof document !== "undefined" ? document.activeElement : null;
+                if (active && active.getAttribute && active.getAttribute("role") === "tab") {
+                    return;
+                }
+                self.focusField("username");
+            });
+        }
     },
     beforeDestroy() {
+        this._destroyed = true;
+        this.clearLockoutTimer();
+        if (this._copyTimer) {
+            clearTimeout(this._copyTimer);
+            this._copyTimer = null;
+        }
         if (this._fieldTimers) {
-            const timerKeys = Object.keys(this._fieldTimers);
-            for (let i = 0; i < timerKeys.length; i++) {
+            var timerKeys = Object.keys(this._fieldTimers);
+            for (var i = 0; i < timerKeys.length; i++) {
                 clearTimeout(this._fieldTimers[timerKeys[i]]);
             }
             this._fieldTimers = {};
         }
         if (this._fieldCancelSources) {
-            const cancelKeys = Object.keys(this._fieldCancelSources);
-            for (let i = 0; i < cancelKeys.length; i++) {
-                const src = this._fieldCancelSources[cancelKeys[i]];
+            var cancelKeys = Object.keys(this._fieldCancelSources);
+            for (var j = 0; j < cancelKeys.length; j++) {
+                var src = this._fieldCancelSources[cancelKeys[j]];
                 if (src && typeof src.cancel === "function") {
                     src.cancel("Component destroyed");
                 }
             }
             this._fieldCancelSources = {};
         }
+        this._fieldPromises = {};
+        this.userForm.password = "";
+        this.confirmPassword = "";
+        this.captchaAnswer = "";
     },
     methods: {
+        isFieldInvalid(field) {
+            return Boolean(this.touched[field] && this.validationErrors[field]);
+        },
+        fieldDescribedBy(field, idPrefix) {
+            if (this.isFieldInvalid(field)) {
+                return idPrefix + "-error";
+            }
+            if (this.fieldWarnings[field]) {
+                return idPrefix + "-warn";
+            }
+            return idPrefix + "-hint";
+        },
         fieldIcon(formName, field) {
-            const state = this.validation[formName] ? this.validation[formName][field] : "";
+            var state = this.validation[formName] ? this.validation[formName][field] : "";
             if (state === "validating") {
                 return "el-input__icon el-icon-loading";
             }
             if (state === "valid") {
                 return "el-input__icon el-icon-success";
             }
+            if (state === "rate_limited") {
+                return "el-input__icon el-icon-warning";
+            }
             if (state === "invalid" && this.touched[field]) {
                 return "el-input__icon el-icon-error";
             }
             return "";
         },
-        setFieldState(formName, field, state, errorMsg) {
+        setFieldState(formName, field, state, errorMsg, warnMsg) {
             this.validation[formName][field] = state;
             this.validationErrors[field] = errorMsg || "";
+            this.fieldWarnings[field] = warnMsg || "";
         },
         cancelFieldRequest(field) {
             if (this._fieldCancelSources && this._fieldCancelSources[field]) {
                 this._fieldCancelSources[field].cancel("Superseded by newer input");
                 delete this._fieldCancelSources[field];
             }
+            if (this._fieldPromises && this._fieldPromises[field]) {
+                delete this._fieldPromises[field];
+            }
         },
-        handleFieldBlur(validationTable, validationField, formName) {
-            this.touched[validationField] = true;
-            if (this._fieldTimers && this._fieldTimers[validationField]) {
-                clearTimeout(this._fieldTimers[validationField]);
-                delete this._fieldTimers[validationField];
-                this.checkFieldAvailability(validationTable, validationField, this.userForm[validationField], formName);
-            } else if (this.validation[formName][validationField] === "") {
-                this.checkFieldAvailability(validationTable, validationField, this.userForm[validationField], formName);
+        focusField(field) {
+            var refComp = this.$refs["field_" + field];
+            if (!refComp) {
+                return;
+            }
+            if (typeof refComp.focus === "function") {
+                refComp.focus();
+                return;
+            }
+            var inputEl = getInnerInput(refComp);
+            if (inputEl && typeof inputEl.focus === "function") {
+                inputEl.focus();
+            }
+        },
+        focusCaptcha() {
+            if (this.$refs.authCaptcha && typeof this.$refs.authCaptcha.focus === "function") {
+                this.$refs.authCaptcha.focus();
+            }
+        },
+        syncAutofilledValues() {
+            var fields = [
+                "username",
+                "email",
+                "password",
+                "confirmPassword",
+                "firstName",
+                "lastName",
+                "phoneNumber",
+                "registration_key",
+            ];
+            for (var i = 0; i < fields.length; i++) {
+                var field = fields[i];
+                var el = getInnerInput(this.$refs["field_" + field]);
+                if (!el || typeof el.value !== "string") {
+                    continue;
+                }
+                if (field === "confirmPassword") {
+                    if (el.value !== this.confirmPassword) {
+                        this.confirmPassword = el.value;
+                    }
+                } else if (el.value !== this.userForm[field]) {
+                    this.userForm[field] = el.value;
+                }
+            }
+        },
+        updateCapsLock(event) {
+            if (event && typeof event.getModifierState === "function") {
+                this.capsLockOn = Boolean(event.getModifierState("CapsLock"));
+            }
+        },
+        handlePasswordKeydown(event, which) {
+            this.updateCapsLock(event);
+            if (event && event.altKey && event.shiftKey && event.key && event.key.toLowerCase() === "p") {
+                event.preventDefault();
+                this.togglePasswordVisibility(which);
+            }
+        },
+        togglePasswordVisibility(which) {
+            if (which === "confirm") {
+                this.confirmPasswordType = this.confirmPasswordType === "password" ? "text" : "password";
+            } else {
+                this.passwordType = this.passwordType === "password" ? "text" : "password";
+            }
+        },
+        handleLocalField(field) {
+            this.touched[field] = true;
+            var rawVal = field === "confirmPassword" ? this.confirmPassword : this.userForm[field];
+            this.checkFieldAvailability("", field, rawVal, "userForm");
+            if (field === "password" && (this.confirmPassword.length > 0 || this.touched.confirmPassword)) {
+                this.touched.confirmPassword = true;
+                this.checkFieldAvailability("", "confirmPassword", this.confirmPassword, "userForm");
+            }
+        },
+        handleLocalBlur(field) {
+            if (field === "password" || field === "confirmPassword") {
+                this.capsLockOn = false;
+            }
+            this.handleLocalField(field);
+        },
+        handleRemoteInput(table, field, value) {
+            this.touched[field] = true;
+            var nextVal = typeof value === "string" ? value : this.userForm[field];
+            var normalized = field === "email" || field === "registration_key" ? nextVal.trim() : nextVal;
+            if (this._lastCheckedValues[field] !== normalized) {
+                delete this._lastCheckedValues[field];
+                this.fieldWarnings[field] = "";
+            }
+            this.scheduleFieldValidation(table, field, nextVal, "userForm");
+        },
+        handleRemoteImmediate(table, field, value) {
+            this.touched[field] = true;
+            var nextVal = typeof value === "string" ? value : this.userForm[field];
+            if (this._fieldTimers && this._fieldTimers[field]) {
+                clearTimeout(this._fieldTimers[field]);
+                delete this._fieldTimers[field];
+            }
+            this.checkFieldAvailability(table, field, nextVal, "userForm");
+        },
+        handleFieldBlur(table, field) {
+            this.touched[field] = true;
+            var el = getInnerInput(this.$refs["field_" + field]);
+            if (el && typeof el.value === "string" && el.value !== this.userForm[field]) {
+                this.userForm[field] = el.value;
+            }
+            var currentVal = this.userForm[field];
+            var normalized = field === "email" || field === "registration_key" ? String(currentVal || "").trim() : String(currentVal || "");
+            if (this._fieldTimers && this._fieldTimers[field]) {
+                clearTimeout(this._fieldTimers[field]);
+                delete this._fieldTimers[field];
+                this.checkFieldAvailability(table, field, currentVal, "userForm");
+            } else if (this.validation.userForm[field] === "" || this._lastCheckedValues[field] !== normalized) {
+                this.checkFieldAvailability(table, field, currentVal, "userForm");
             }
         },
         scheduleFieldValidation(validationTable, validationField, rawValue, formName) {
@@ -351,205 +891,501 @@ export default {
             if (this._fieldTimers && this._fieldTimers[validationField]) {
                 clearTimeout(this._fieldTimers[validationField]);
             }
-            const delay = validationField === "registration_key" ? 400 : 250;
-            this._fieldTimers[validationField] = setTimeout(() => {
-                delete this._fieldTimers[validationField];
-                this.checkFieldAvailability(validationTable, validationField, rawValue, formName);
+            var delay = validationField === "registration_key" ? 400 : 250;
+            var self = this;
+            this._fieldTimers[validationField] = setTimeout(function () {
+                delete self._fieldTimers[validationField];
+                self.checkFieldAvailability(validationTable, validationField, rawValue, formName);
             }, delay);
         },
-        navigateToStep(step) {
-            console.log("navigateToStep :" + step);
-            if (step > 0) {
-                if (this.isFormValid) {
-                    this.currentStep = step;
-                    this.$router.push({
-                        path: "/authenticate/?action=register&usertype=private&step=" + step,
-                    });
-                } else {
-                    return false;
-                }
-            } else {
-                this.currentStep = step;
-                this.$router.push({
-                    path: "/authenticate/?action=register&usertype=private&step=" + step,
-                });
+        clearLockoutTimer() {
+            if (this._lockoutTimer) {
+                clearInterval(this._lockoutTimer);
+                this._lockoutTimer = null;
             }
         },
-        showPassword() {
-            this.passwordType = this.passwordType === "password" ? "text" : "password";
+        startLockout(seconds) {
+            this.clearLockoutTimer();
+            var duration = Math.max(1, Math.ceil(Number(seconds) || 60));
+            this.lockoutSeconds = duration;
+            var self = this;
+            this._lockoutTimer = setInterval(function () {
+                if (self.lockoutSeconds <= 1) {
+                    self.lockoutSeconds = 0;
+                    self.clearLockoutTimer();
+                    self.alertType = "info";
+                    self.alertMessage = "Cooldown ended. You can try creating your account again.";
+                    self.alertMessages = [];
+                    if (self.requiresCaptcha && !self.captchaChallenge) {
+                        self.loadFreshCaptcha(false);
+                    }
+                } else {
+                    self.lockoutSeconds -= 1;
+                }
+            }, 1000);
+        },
+        handleCaptchaRateLimit(retryAfter) {
+            this.alertType = "warning";
+            this.alertMessage = "Too many verification code requests. Please pause a moment and try again.";
+            this.alertMessages = [];
+            this.startLockout(retryAfter || 60);
+        },
+        onCaptchaRefreshed() {
+            this.captchaError = "";
+        },
+        loadFreshCaptcha(shouldFocus) {
+            var self = this;
+            return fetchAuthCaptcha("register")
+                .then(function (response) {
+                    var data = response && response.data ? response.data : null;
+                    if (data && data.success === true && data.captcha && data.captcha.image) {
+                        self.requiresCaptcha = true;
+                        self.captchaChallenge = data.captcha;
+                        self.captchaAnswer = "";
+                        if (shouldFocus) {
+                            self.$nextTick(function () {
+                                self.focusCaptcha();
+                            });
+                        }
+                        return true;
+                    }
+                    return false;
+                })
+                .catch(function (error) {
+                    var resp = error && error.response ? error.response : null;
+                    if (resp && resp.status === 429) {
+                        self.handleCaptchaRateLimit(extractRetryAfter(resp) || 60);
+                    }
+                    return false;
+                });
+        },
+        navigateToStep(step) {
+            var targetStep = step > 0 ? 1 : 0;
+            if (targetStep > 0 && !this.registrationCompleted && !this.isFormValid) {
+                return false;
+            }
+            this.currentStep = targetStep;
+            var query = {
+                action: "register",
+                usertype: "private",
+                step: String(targetStep),
+            };
+            var redirect = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
+            if (redirect) {
+                query.redirect = redirect;
+            }
+            var nav = this.$router.replace({
+                path: "/authenticate/",
+                query: query,
+            });
+            if (nav && typeof nav.catch === "function") {
+                nav.catch(function () {});
+            }
+            return true;
+        },
+        markRecoveryKeyCopied() {
+            this.copySuccess = true;
+            if (this._copyTimer) {
+                clearTimeout(this._copyTimer);
+            }
+            var self = this;
+            this._copyTimer = setTimeout(function () {
+                self.copySuccess = false;
+                self._copyTimer = null;
+            }, 2500);
+            this.$message.success("Personal recovery key copied to clipboard.");
+        },
+        fallbackCopyText(text) {
+            try {
+                var ta = document.createElement("textarea");
+                ta.value = text;
+                ta.setAttribute("readonly", "");
+                ta.style.position = "fixed";
+                ta.style.top = "0";
+                ta.style.left = "0";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                var copied = document.execCommand("copy");
+                document.body.removeChild(ta);
+                if (copied) {
+                    this.markRecoveryKeyCopied();
+                } else {
+                    this.$message.warning("Please select and copy your recovery key manually.");
+                }
+            } catch (e) {
+                this.$message.warning("Please select and copy your recovery key manually.");
+            }
         },
         copyIssuedRecoveryKey() {
             if (!this.issuedRecoveryKey) {
                 return;
             }
+            var key = this.issuedRecoveryKey;
+            var self = this;
             if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-                navigator.clipboard.writeText(this.issuedRecoveryKey).then(() => {
-                    this.$message.success("Personal recovery key copied to clipboard.");
-                });
+                navigator.clipboard
+                    .writeText(key)
+                    .then(function () {
+                        self.markRecoveryKeyCopied();
+                    })
+                    .catch(function () {
+                        self.fallbackCopyText(key);
+                    });
             } else {
-                var ta = document.createElement("textarea");
-                ta.value = this.issuedRecoveryKey;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand("copy");
-                document.body.removeChild(ta);
-                this.$message.success("Personal recovery key copied to clipboard.");
+                this.fallbackCopyText(key);
+            }
+        },
+        handleRegisterFailure(status, data, retryAfter) {
+            var code = data && typeof data.code === "string" ? data.code : "";
+            var fallback = "Cannot create account. Please review the form details and try again.";
+            var messages = extractErrorMessages(data, fallback);
+
+            if (data && (data.requires_captcha === true || code === "captcha_required" || code === "captcha_invalid")) {
+                this.requiresCaptcha = true;
+            }
+            var rotatedCaptcha = false;
+            if (data && data.captcha && data.captcha.image) {
+                this.captchaChallenge = data.captcha;
+                this.captchaAnswer = "";
+                rotatedCaptcha = true;
+            } else if (this.requiresCaptcha && status !== 429 && !this.captchaChallenge) {
+                this.loadFreshCaptcha(true);
+            }
+
+            this.alertMessages = messages;
+            this.alertMessage = messages[0] || fallback;
+
+            if (status === 429 || code === "rate_limited") {
+                this.alertType = "warning";
+                this.startLockout(retryAfter || 60);
+            } else if (code === "captcha_invalid") {
+                this.alertType = "error";
+                this.captchaError = "Code did not match or expired. Enter the new code above.";
+                if (rotatedCaptcha) {
+                    var self = this;
+                    this.$nextTick(function () {
+                        self.focusCaptcha();
+                    });
+                }
+            } else if (code === "captcha_required") {
+                this.alertType = "warning";
+                this.captchaError = "Enter the security code shown above.";
+                if (rotatedCaptcha) {
+                    var selfReq = this;
+                    this.$nextTick(function () {
+                        selfReq.focusCaptcha();
+                    });
+                }
+            } else {
+                this.alertType = "error";
+                if (rotatedCaptcha && this.requiresCaptcha) {
+                    var selfOther = this;
+                    this.$nextTick(function () {
+                        selfOther.focusCaptcha();
+                    });
+                }
             }
         },
         registerAccount() {
-            this.loading.account = true;
-            userRegister(this.userForm)
-                .then((response) => {
-                    console.log("registerAccount");
-                    console.log(response);
-                    if (response && response.data && response.data.success === true) {
-                        this.issuedRecoveryKey = response.data.recovery_key || "";
-                        this.assignedAccountType = parseInt(response.data.account_type, 10) || 2;
-                        this.navigateToStep(1);
-                    } else {
-                        this.$message({
-                            message: "Cannot create account. Please try with different username or try again later.",
-                            type: "error",
-                            duration: 5000,
-                            showClose: true,
-                        });
-                        console.log(response && response.data);
+            if (this.loading.account || this.validatingForSubmit || this.lockoutSeconds > 0) {
+                return;
+            }
+            this.syncAutofilledValues();
+            this.alertMessage = "";
+            this.alertMessages = [];
+            this.captchaError = "";
+
+            var self = this;
+            var pendingChecks = [];
+            for (var i = 0; i < REQUIRED_FIELDS.length; i++) {
+                var field = REQUIRED_FIELDS[i];
+                this.touched[field] = true;
+                if (this._fieldTimers && this._fieldTimers[field]) {
+                    clearTimeout(this._fieldTimers[field]);
+                    delete this._fieldTimers[field];
+                }
+                var table = REMOTE_FIELD_TABLES[field] || "";
+                var rawVal = field === "confirmPassword" ? this.confirmPassword : this.userForm[field];
+                pendingChecks.push(this.checkFieldAvailability(table, field, rawVal, "userForm", true));
+            }
+
+            this.validatingForSubmit = true;
+            Promise.all(pendingChecks).then(function () {
+                self.validatingForSubmit = false;
+                if (self._destroyed) {
+                    return;
+                }
+
+                var firstInvalid = "";
+                for (var j = 0; j < REQUIRED_FIELDS.length; j++) {
+                    var f = REQUIRED_FIELDS[j];
+                    var st = self.validation.userForm[f];
+                    // Allow "rate_limited" remote lookup checks to defer to authoritative POST /backend/user/register
+                    if (st !== "valid" && st !== "rate_limited") {
+                        firstInvalid = f;
+                        break;
                     }
-                    this.loading.account = false;
-                })
-                .catch((error) => {
-                    console.log(error);
-                    this.$message({
-                        message: "Cannot create account. This error is reported, please try again later.",
-                        type: "error",
-                        duration: 5000,
-                        showClose: true,
-                    });
-                    this.loading.account = false;
+                }
+                if (firstInvalid) {
+                    self.focusField(firstInvalid);
+                    return;
+                }
+
+                if (self.requiresCaptcha) {
+                    if (!self.captchaChallenge || !self.captchaChallenge.id) {
+                        self.alertType = "warning";
+                        self.alertMessage = "Loading security verification code...";
+                        self.loadFreshCaptcha(true);
+                        return;
+                    }
+                    if (!self.captchaAnswer || !self.captchaAnswer.trim()) {
+                        self.captchaError = "Please enter the security verification code.";
+                        self.focusCaptcha();
+                        return;
+                    }
+                }
+
+                var payload = Object.assign({}, self.userForm, {
+                    username: self.userForm.username.trim(),
+                    email: self.userForm.email.trim(),
+                    firstName: self.userForm.firstName.trim(),
+                    lastName: self.userForm.lastName.trim(),
+                    phoneNumber: typeof self.userForm.phoneNumber === "string" ? self.userForm.phoneNumber.trim() : "",
+                    registration_key: self.userForm.registration_key.trim(),
                 });
+                var captchaPayload =
+                    self.requiresCaptcha && self.captchaChallenge && self.captchaChallenge.id
+                        ? {
+                              id: self.captchaChallenge.id,
+                              answer: self.captchaAnswer.trim().toUpperCase(),
+                          }
+                        : undefined;
+
+                self.loading.account = true;
+                userRegister(payload, undefined, captchaPayload)
+                    .then(function (response) {
+                        self.loading.account = false;
+                        var data = response && response.data ? response.data : null;
+                        if (data && data.success === true) {
+                            self.issuedRecoveryKey = data.recovery_key || "";
+                            self.assignedAccountType = parseInt(data.account_type, 10) || 2;
+                            self.registrationCompleted = true;
+                            self.alertMessage = "";
+                            self.alertMessages = [];
+                            self.captchaError = "";
+                            self.captchaAnswer = "";
+                            self.navigateToStep(1);
+                        } else {
+                            self.handleRegisterFailure(
+                                response && response.status ? response.status : 0,
+                                data,
+                                extractRetryAfter(response)
+                            );
+                        }
+                    })
+                    .catch(function (error) {
+                        self.loading.account = false;
+                        var resp = error && error.response ? error.response : null;
+                        if (!resp && error && error.code === "ECONNABORTED") {
+                            self.alertType = "error";
+                            self.alertMessage = "Request timed out while creating your account. Please try again.";
+                            self.alertMessages = [self.alertMessage];
+                            return;
+                        }
+                        if (!resp && error && error.request) {
+                            self.alertType = "error";
+                            self.alertMessage = "Unable to reach the server. Please check your connection and try again.";
+                            self.alertMessages = [self.alertMessage];
+                            return;
+                        }
+                        self.handleRegisterFailure(
+                            resp && typeof resp.status === "number" ? resp.status : 0,
+                            resp && resp.data && typeof resp.data === "object" ? resp.data : null,
+                            extractRetryAfter(resp)
+                        );
+                    });
+            });
         },
         userLogin() {
+            if (this.loading.account) {
+                return;
+            }
+            this.autoLoginError = "";
             this.loading.account = true;
+            var self = this;
             this.$store
-                .dispatch("userLogin", this.userForm)
-                .then((status) => {
-                    this.loading.account = false;
+                .dispatch("userLogin", {
+                    username: this.userForm.username.trim(),
+                    password: this.userForm.password,
+                })
+                .then(function (status) {
+                    self.loading.account = false;
                     if (status === true) {
-                        this.$router.push({
-                            path: "/",
-                        });
+                        self.userForm.password = "";
+                        self.confirmPassword = "";
+                        var safeTarget = getSafeRedirect(self.$route && self.$route.query ? self.$route.query.redirect : "");
+                        var nav = self.$router.push(safeTarget || "/");
+                        if (nav && typeof nav.catch === "function") {
+                            nav.catch(function () {});
+                        }
                     } else {
-                        this.$message({
-                            message: this.$te("views.authenticate.components.Login.login_error")
-                                ? this.$t("views.authenticate.components.Login.login_error")
-                                : "Unable to sign in automatically. Please sign in from the login page.",
-                            type: "error",
-                            duration: 3500,
-                            showClose: true,
-                        });
+                        self.autoLoginError = "Unable to sign in automatically. Please use the Sign In tab above.";
                     }
                 })
-                .catch((error) => {
-                    console.log(error);
-                    this.loading.account = false;
-                    this.$message({
-                        message: this.$te("views.authenticate.components.Login.login_error")
-                            ? this.$t("views.authenticate.components.Login.login_error")
-                            : "Unable to sign in automatically. Please sign in from the login page.",
-                        type: "error",
-                        duration: 3500,
-                        showClose: true,
-                    });
+                .catch(function (err) {
+                    self.loading.account = false;
+                    self.autoLoginError =
+                        (err && typeof err.message === "string" && err.message) ||
+                        "Unable to sign in automatically. Please use the Sign In tab above.";
                 });
         },
-        /** Per-field validation and backend availability check (fail-closed) */
-        checkFieldAvailability(validationTable, validationField, rawValue, formName) {
-            const validationValue = typeof rawValue === "string" ? rawValue : "";
-            const trimmedValue = validationValue.trim();
+        /** Per-field validation and backend availability check (returns Promise of field state) */
+        checkFieldAvailability(validationTable, validationField, rawValue, formName, isSubmitFlush) {
+            var validationValue = typeof rawValue === "string" ? rawValue : "";
+            var trimmedValue = validationValue.trim();
 
-            this.cancelFieldRequest(validationField);
-
-            // Optional phone field
             if (validationField === "phoneNumber") {
-                this.setFieldState(formName, validationField, trimmedValue.length >= 2 ? "valid" : "", "");
-                return;
+                var phoneState = trimmedValue.length >= 2 ? "valid" : "";
+                this.setFieldState(formName, validationField, phoneState, "", "");
+                return Promise.resolve(phoneState);
             }
 
-            // Checking if a required string is blank, null, undefined or shorter than 2 characters:
-            if (!trimmedValue || trimmedValue.length < 2) {
-                this.setFieldState(formName, validationField, "invalid", "Must be at least 2 characters.");
-                return;
+            if (validationField === "password") {
+                if (validationValue.length < 8) {
+                    this.setFieldState(formName, validationField, "invalid", "Password must be at least 8 characters.", "");
+                    return Promise.resolve("invalid");
+                }
+                if (validationValue.length > 128) {
+                    this.setFieldState(formName, validationField, "invalid", "Password cannot exceed 128 characters.", "");
+                    return Promise.resolve("invalid");
+                }
+                this.setFieldState(formName, validationField, "valid", "", "");
+                return Promise.resolve("valid");
             }
 
-            // Validate some fields separately
+            if (validationField === "confirmPassword") {
+                if (validationValue.length === 0) {
+                    this.setFieldState(formName, validationField, "invalid", "Please confirm your password.", "");
+                    return Promise.resolve("invalid");
+                }
+                if (validationValue !== this.userForm.password) {
+                    this.setFieldState(formName, validationField, "invalid", "Passwords do not match.", "");
+                    return Promise.resolve("invalid");
+                }
+                this.setFieldState(formName, validationField, "valid", "", "");
+                return Promise.resolve("valid");
+            }
+
+            if (validationField === "firstName" || validationField === "lastName") {
+                if (!trimmedValue) {
+                    var label = validationField === "firstName" ? "First name" : "Last name";
+                    this.setFieldState(formName, validationField, "invalid", label + " is required.", "");
+                    return Promise.resolve("invalid");
+                }
+                this.setFieldState(formName, validationField, "valid", "", "");
+                return Promise.resolve("valid");
+            }
+
             if (validationField === "username") {
+                if (!trimmedValue || trimmedValue.length < 3) {
+                    this.cancelFieldRequest(validationField);
+                    this.setFieldState(formName, validationField, "invalid", "Username must be at least 3 characters.", "");
+                    return Promise.resolve("invalid");
+                }
+                if (trimmedValue.length > 32) {
+                    this.cancelFieldRequest(validationField);
+                    this.setFieldState(formName, validationField, "invalid", "Username cannot exceed 32 characters.", "");
+                    return Promise.resolve("invalid");
+                }
                 if (validateUsername(validationValue) === false) {
+                    this.cancelFieldRequest(validationField);
                     this.setFieldState(
                         formName,
                         validationField,
                         "invalid",
-                        "Only letters, numbers, '_', '.', and '-' are allowed."
+                        "Only letters, numbers, '_', '.', and '-' are allowed.",
+                        ""
                     );
-                    return;
+                    return Promise.resolve("invalid");
                 }
             } else if (validationField === "email") {
-                const atIndex = trimmedValue.indexOf("@");
-                const emailDomain = atIndex !== -1 ? trimmedValue.substring(atIndex + 1).toLowerCase() : "";
-
+                if (!trimmedValue) {
+                    this.cancelFieldRequest(validationField);
+                    this.setFieldState(formName, validationField, "invalid", "Please enter your email address.", "");
+                    return Promise.resolve("invalid");
+                }
+                var atIndex = trimmedValue.indexOf("@");
+                var emailDomain = atIndex !== -1 ? trimmedValue.substring(atIndex + 1).toLowerCase() : "";
                 if (validateEmail(trimmedValue) === false) {
-                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid email address.");
-                    return;
+                    this.cancelFieldRequest(validationField);
+                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid email address.", "");
+                    return Promise.resolve("invalid");
                 }
                 if (FREE_EMAIL_DOMAINS.has(emailDomain)) {
+                    this.cancelFieldRequest(validationField);
                     this.setFieldState(
                         formName,
                         validationField,
                         "invalid",
-                        "Please use an institutional or company email address."
+                        "Please use an institutional or company email address.",
+                        ""
                     );
-                    return;
+                    return Promise.resolve("invalid");
                 }
-            } else if (validationField === "password") {
-                if (validatePassword(validationValue) === false) {
-                    this.setFieldState(formName, validationField, "invalid", "Password must be at least 8 characters.");
-                } else {
-                    this.setFieldState(formName, validationField, "valid", "");
-                }
-                return;
-            } else if (validationField === "firstName" || validationField === "lastName") {
-                this.setFieldState(formName, validationField, "valid", "");
-                return;
             } else if (validationField === "registration_key") {
-                // Backend System::checkRegistrationKey validates both invite codes (incl. "atomiclab")
-                // and 32-char MD5 API keys against pandora.atomic-lab.org
+                // Backend System::checkRegistrationKey validates both invite codes and 32-char keys
                 if (trimmedValue.length < 6 || /\s/.test(trimmedValue)) {
-                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid registration code.");
-                    return;
+                    this.cancelFieldRequest(validationField);
+                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid registration code.", "");
+                    return Promise.resolve("invalid");
                 }
             }
 
-            const valueToCheck = validationField === "email" || validationField === "registration_key" ? trimmedValue : validationValue;
-            const nextSeq = (this._fieldSeq[validationField] || 0) + 1;
+            var valueToCheck = validationField === "email" || validationField === "registration_key" ? trimmedValue : validationValue;
+            var currentState = this.validation[formName][validationField];
+
+            // Reuse verified result or in-flight lookup for the identical value
+            if (this._lastCheckedValues[validationField] === valueToCheck) {
+                if (currentState === "valid") {
+                    return Promise.resolve("valid");
+                }
+                if (isSubmitFlush && currentState === "rate_limited") {
+                    return Promise.resolve("rate_limited");
+                }
+                if (currentState === "validating" && this._fieldPromises[validationField]) {
+                    return this._fieldPromises[validationField];
+                }
+            }
+
+            this.cancelFieldRequest(validationField);
+            this._lastCheckedValues[validationField] = valueToCheck;
+            var nextSeq = (this._fieldSeq[validationField] || 0) + 1;
             this._fieldSeq[validationField] = nextSeq;
-            const cancelSource = axios.CancelToken.source();
+            var cancelSource = axios.CancelToken.source();
             this._fieldCancelSources[validationField] = cancelSource;
 
-            this.setFieldState(formName, validationField, "validating", "");
+            this.setFieldState(formName, validationField, "validating", "", "");
 
-            checkDatabaseAvailability(validationTable, validationField, valueToCheck, {
+            var self = this;
+            var reqPromise = checkDatabaseAvailability(validationTable, validationField, valueToCheck, {
                 cancelToken: cancelSource.token,
                 silentError: true,
             })
-                .then((response) => {
-                    if (this._fieldSeq[validationField] !== nextSeq) {
-                        return;
+                .then(function (response) {
+                    if (self._fieldSeq[validationField] !== nextSeq) {
+                        return "stale";
                     }
-                    const data = response && response.data ? response.data : null;
+                    delete self._fieldPromises[validationField];
+                    var data = response && response.data ? response.data : null;
                     // Fail-closed: only mark valid when API explicitly returns success === true && message === true
                     if (data && data.success === true && data.message === true) {
-                        this.setFieldState(formName, validationField, "valid", "");
-                    } else if (data && data.success === true && data.message === false) {
-                        let takenMsg = "This value is not available.";
+                        self.setFieldState(formName, validationField, "valid", "", "");
+                        return "valid";
+                    }
+                    if (data && data.success === true && data.message === false) {
+                        var takenMsg = "This value is not available.";
                         if (validationField === "username") {
                             takenMsg = "This username is already taken.";
                         } else if (validationField === "email") {
@@ -557,64 +1393,207 @@ export default {
                         } else if (validationField === "registration_key") {
                             takenMsg = "Invalid registration code.";
                         }
-                        this.setFieldState(formName, validationField, "invalid", takenMsg);
-                    } else {
-                        this.setFieldState(
-                            formName,
-                            validationField,
-                            "invalid",
-                            "Unable to verify availability. Please try again."
-                        );
+                        self.setFieldState(formName, validationField, "invalid", takenMsg, "");
+                        return "invalid";
                     }
-                })
-                .catch((error) => {
-                    if (axios.isCancel(error) || this._fieldSeq[validationField] !== nextSeq) {
-                        return;
-                    }
-                    console.log(error);
-                    this.setFieldState(
+                    self.setFieldState(
                         formName,
                         validationField,
                         "invalid",
-                        "Unable to verify availability. Please try again."
+                        "Unable to verify availability. Please try again.",
+                        ""
                     );
+                    return "invalid";
+                })
+                .catch(function (error) {
+                    if (axios.isCancel(error) || self._fieldSeq[validationField] !== nextSeq) {
+                        return "stale";
+                    }
+                    delete self._fieldPromises[validationField];
+                    var status = error && error.response ? error.response.status : 0;
+                    if (status === 429) {
+                        self.setFieldState(
+                            formName,
+                            validationField,
+                            "rate_limited",
+                            "",
+                            "Too many checks — pause a moment and try again."
+                        );
+                        return "rate_limited";
+                    }
+                    self.setFieldState(
+                        formName,
+                        validationField,
+                        "invalid",
+                        "Unable to verify availability. Please try again.",
+                        ""
+                    );
+                    return "invalid";
                 });
+
+            this._fieldPromises[validationField] = reqPromise;
+            return reqPromise;
         },
     },
 };
 </script>
 <style rel="stylesheet/scss" lang="scss" scoped>
+@import "~scss_vars";
+
 .register-private-container {
     width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 
     /deep/ .el-icon-error {
-        color: #f56c6c;
+        color: #dc2626;
     }
 
     /deep/ .el-icon-success {
-        color: #35224a;
+        color: #16a34a;
+    }
+
+    /deep/ .el-icon-warning {
+        color: #d97706;
     }
 
     .steps {
         width: 100%;
-        margin-bottom: 12px;
+        margin-bottom: 18px;
 
         /deep/ .el-step__icon-inner {
-            font-size: 36px !important;
+            font-size: 22px !important;
         }
     }
 
-    .welcome_text {
-        font-size: 16px;
-        color: #333;
+    .form-container {
+        width: 100%;
+        overflow: visible;
+    }
+
+    .register-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 16px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .register-field {
+        min-width: 0;
+
+        &.is-full {
+            grid-column: 1 / -1;
+        }
+
+        &.pwd-strength-row {
+            margin-top: -6px;
+        }
+
+        &.auth-captcha-inline {
+            margin-top: 2px;
+        }
+    }
+
+    .optional-tag {
+        font-size: 11px;
+        font-weight: 500;
+        color: $text-muted;
+    }
+
+    .note {
+        margin: 4px 0 0;
+        font-size: 12px;
+        line-height: 1.38;
+        color: $text-muted;
+    }
+
+    .field-error {
+        margin: 4px 0 0;
+        font-size: 12px;
+        line-height: 1.38;
+        color: #dc2626;
+        font-weight: 500;
+    }
+
+    .field-warning {
+        margin: 4px 0 0;
+        font-size: 12px;
+        line-height: 1.38;
+        color: #b45309;
+        font-weight: 500;
+    }
+
+    .form-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 18px;
+
+        &.is-centered {
+            justify-content: center;
+            margin-top: 22px;
+        }
+    }
+
+    .submit-register-btn {
+        min-width: 196px;
+        height: 44px;
+        font-size: 14.5px;
+    }
+
+    .reg-code-help {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid $border-subtle;
         text-align: center;
+        font-size: 12.5px;
+        line-height: 1.4;
+        color: $text-secondary;
+    }
+
+    .step-1 {
+        text-align: center;
+        padding: 8px 0 6px;
+    }
+
+    .welcome-badge {
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 12px;
+        border-radius: 50%;
+        background: #dcfce7;
+        border: 1px solid #86efac;
+        color: #16a34a;
+        font-size: 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .steps-container-title {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        color: $text-primary;
+    }
+
+    .welcome_text {
+        margin: 0;
+        font-size: 14.5px;
+        line-height: 1.5;
+        color: $text-secondary;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
     }
 
     .bootstrap-admin-pill {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        margin-top: 8px;
         padding: 4px 10px;
         border-radius: 999px;
         background: #eff6ff;
@@ -625,26 +1604,45 @@ export default {
     }
 
     .issued-recovery-box {
-        margin: 14px auto 0;
-        max-width: 520px;
-        padding: 12px 14px;
-        border-radius: 10px;
-        background: #f8fafc;
-        border: 1px solid #cbd5e1;
+        margin: 18px auto 0;
+        max-width: 560px;
+        padding: 14px 16px;
+        border-radius: $radius-card;
+        background: $surface-subtle;
+        border: 1px solid $border-strong;
         text-align: left;
+        box-sizing: border-box;
 
-        .issued-recovery-title {
-            font-size: 13px;
-            font-weight: 700;
-            color: #0f172a;
+        .issued-recovery-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
             margin-bottom: 4px;
         }
 
+        .issued-recovery-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: $text-primary;
+        }
+
+        .issued-recovery-length {
+            font-size: 11px;
+            font-weight: 600;
+            color: $text-muted;
+            background: $surface-track;
+            border: 1px solid $border-subtle;
+            border-radius: 999px;
+            padding: 1px 8px;
+        }
+
         .issued-recovery-desc {
-            margin: 0 0 8px;
-            font-size: 12px;
+            margin: 0 0 10px;
+            font-size: 12.5px;
             line-height: 1.45;
-            color: #475569;
+            color: $text-secondary;
         }
 
         .issued-recovery-code-row {
@@ -655,137 +1653,78 @@ export default {
         }
 
         .issued-recovery-code {
-            flex: 1 1 auto;
-            padding: 6px 10px;
-            border-radius: 6px;
+            flex: 1 1 220px;
+            min-width: 0;
+            padding: 9px 12px;
+            border-radius: $radius-sm;
             background: #0f172a;
             color: #38bdf8;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12.5px;
+            font-size: 13px;
+            letter-spacing: 0.04em;
             word-break: break-all;
+            user-select: all;
+        }
+
+        .copy-key-btn {
+            flex: 0 0 auto;
+        }
+
+        .recovery-reminder-badge {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            margin-top: 10px;
+            padding: 8px 10px;
+            border-radius: $radius-sm;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 12px;
+            line-height: 1.4;
+            font-weight: 500;
+
+            i {
+                margin-top: 2px;
+                flex: 0 0 auto;
+            }
         }
     }
 
-    .form-container {
-        width: 100%;
-        overflow: visible;
+    .welcome-alert {
+        max-width: 560px;
+        margin: 14px auto 0;
+        text-align: left;
+    }
 
-        .box-card {
-            margin: 0 auto;
-            .box-card-item {
-                &:not(:first-child) {
-                    padding-top: 24px;
-                }
-            }
-        }
-
-        .steps-container-title {
-            font-size: 24px;
-            font-weight: normal;
-            line-height: 1.2;
-            letter-spacing: -0.5px;
-            text-align: center;
-        }
-
-        .password-input-wrap {
-            position: relative;
-
-            /deep/ .el-input__inner {
-                padding-right: 38px;
-            }
-        }
-
-        .show-pwd {
-            position: absolute;
-            right: 8px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 16px;
-            color: #606266;
-            background: transparent;
-            border: 0;
-            cursor: pointer;
-            line-height: 1;
-            padding: 6px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 4px;
-
-            &:hover {
-                color: #303133;
-            }
-
-            &:focus {
-                outline: 2px solid #409eff;
-                outline-offset: 1px;
-            }
-        }
-
-        .reg-code-help {
-            margin-top: 6px;
-            font-size: 12px;
-            line-height: 1.4;
-        }
-
-        .form-actions {
-            display: flex;
-            justify-content: flex-end;
-            margin-top: 16px;
-        }
-
-        .tos-info {
-            margin-top: 15px;
-            margin-bottom: 15px;
-            border-top: 1px solid #eee;
-            border-bottom: 1px solid #eee;
-            span {
-                line-height: 14px;
-                font-size: 12px;
-                color: #333333;
-            }
-        }
-
-        /deep/ .el-form-item {
-            margin-bottom: 12px;
-        }
-
-        /deep/ .el-form-item__label {
-            padding: 0;
-            line-height: 24px;
-            float: none;
-            display: block;
-            text-align: left;
-        }
-
-        .note {
-            padding: 0;
-            margin-bottom: 0;
-            line-height: 18px;
-            margin-top: 4px;
-            color: #606266;
-            font-size: 12px;
-        }
-
-        .field-error {
-            padding: 0;
-            margin-bottom: 0;
-            line-height: 18px;
-            margin-top: 4px;
-            color: #f56c6c;
-            font-size: 12px;
-        }
+    .continue-btn {
+        min-width: 220px;
+        height: 44px;
+        font-size: 15px;
     }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 640px) {
     .register-private-container {
-        .steps /deep/ .el-step__icon-inner {
-            font-size: 24px !important;
+        .register-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
         }
 
-        .form-container .form-actions {
-            .el-button {
+        .register-field.pwd-strength-row {
+            margin-top: -4px;
+        }
+
+        .form-actions .submit-register-btn,
+        .form-actions .continue-btn {
+            width: 100%;
+            min-width: 0;
+        }
+
+        .issued-recovery-box {
+            padding: 12px;
+
+            .copy-key-btn {
                 width: 100%;
             }
         }

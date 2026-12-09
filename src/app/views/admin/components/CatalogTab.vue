@@ -115,6 +115,9 @@
                     <span>Public Datasets Catalog ({{ publicDatasets.length }})</span>
                 </div>
                 <div class="filter-toolbar">
+                    <el-button size="small" type="success" plain icon="el-icon-download" :loading="syncingDefaults" @click="syncDefaultAtlas">
+                        Sync Default Atlas
+                    </el-button>
                     <el-button size="small" icon="el-icon-refresh" @click="fetchPublicDatasets">Refresh</el-button>
                     <el-button size="small" type="primary" icon="el-icon-plus" @click="openDatasetDialog(null)">
                         Add Public Dataset
@@ -123,24 +126,29 @@
             </div>
 
             <div v-if="publicDatasets.length === 0" class="empty-state-mini">
-                No datasets in the Public Catalog yet. Click <strong>Add Public Dataset</strong> or publish any CSV file from the <strong>Storage &amp; Datasets</strong> tab.
+                No datasets in the Public Catalog yet. Click <strong>Sync Default Atlas</strong> to restore the built-in cross-modality benchmarks, click <strong>Add Public Dataset</strong>, or publish any CSV file from the <strong>Storage &amp; Datasets</strong> tab.
             </div>
             <div v-else class="responsive-table-wrap">
                 <el-table :data="publicDatasets" size="small" stripe style="width: 100%">
-                    <el-table-column label="Title &amp; Description" min-width="240">
+                    <el-table-column label="Title &amp; Description" min-width="260">
                         <template slot-scope="scope">
                             <div><strong>#{{ scope.row.id }} {{ scope.row.title }}</strong></div>
                             <div class="sub-muted">{{ scope.row.description || "No description" }}</div>
                         </template>
                     </el-table-column>
-                    <el-table-column label="Dimensions" width="145">
+                    <el-table-column label="Modality / Format" min-width="175">
+                        <template slot-scope="scope">
+                            <span class="sub-muted">{{ scope.row.format || "CSV (tabular)" }}</span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="Dimensions" width="135">
                         <template slot-scope="scope">
                             {{ scope.row.rows }} &times; {{ scope.row.columns }}
                         </template>
                     </el-table-column>
                     <el-table-column prop="source" label="Source" min-width="140"></el-table-column>
-                    <el-table-column prop="updated" label="Updated" width="150"></el-table-column>
-                    <el-table-column label="Actions" width="155" align="right">
+                    <el-table-column prop="updated" label="Updated" width="145"></el-table-column>
+                    <el-table-column label="Actions" width="150" align="right">
                         <template slot-scope="scope">
                             <el-button size="mini" plain @click="openDatasetDialog(scope.row)">Edit</el-button>
                             <el-button size="mini" type="danger" plain icon="el-icon-delete" @click="confirmDeleteDataset(scope.row)"></el-button>
@@ -158,6 +166,9 @@
                 </el-form-item>
                 <el-form-item v-if="!dsDialog.form.id" label="Source Workspace CSV File ID (optional — auto-copies dataset & dimensions)">
                     <el-input-number v-model="dsDialog.form.source_file_id" :min="0" style="width: 100%"></el-input-number>
+                </el-form-item>
+                <el-form-item label="Modality / Format">
+                    <el-input v-model="dsDialog.form.format" placeholder="e.g. Mass Cytometry (CyTOF) · asinh5"></el-input>
                 </el-form-item>
                 <el-form-item label="Description">
                     <el-input v-model="dsDialog.form.description" type="textarea" :rows="3"></el-input>
@@ -201,6 +212,7 @@ import {
     adminUpdatePackages,
     adminFetchPublicDatasets,
     adminSavePublicDataset,
+    adminSyncDefaultPublicDatasets,
     adminDeletePublicDataset,
 } from "@/api/backend";
 
@@ -220,6 +232,7 @@ export default {
                 installed: "",
             },
             dsLoading: false,
+            syncingDefaults: false,
             publicDatasets: [],
             dsDialog: {
                 visible: false,
@@ -228,6 +241,7 @@ export default {
                     id: 0,
                     source_file_id: 0,
                     title: "",
+                    format: "CSV (tabular)",
                     description: "",
                     rows: 100,
                     columns: 25,
@@ -306,12 +320,37 @@ export default {
                     this.dsLoading = false;
                 });
         },
+        syncDefaultAtlas: function () {
+            this.syncingDefaults = true;
+            adminSyncDefaultPublicDatasets({ refresh_metadata: true })
+                .then((res) => {
+                    this.syncingDefaults = false;
+                    var d = res && res.data && res.data.data ? res.data.data : {};
+                    this.$message.success(
+                        "Synced default benchmark atlas (" +
+                            (d.inserted || 0) +
+                            " added, " +
+                            (d.updated || 0) +
+                            " refreshed, " +
+                            (d.archives_synced || 0) +
+                            " archives provisioned)."
+                    );
+                    this.fetchPublicDatasets();
+                    this.$emit("mutated");
+                })
+                .catch((err) => {
+                    this.syncingDefaults = false;
+                    var msg = (err && err.response && err.response.data && err.response.data.message) || "Could not sync default benchmark atlas.";
+                    this.$message.error(msg);
+                });
+        },
         openDatasetDialog: function (row) {
             if (row) {
                 this.dsDialog.form = {
                     id: row.id,
                     source_file_id: 0,
                     title: row.title || "",
+                    format: row.format || "CSV (tabular)",
                     description: row.description || "",
                     rows: row.rows || 100,
                     columns: row.columns || 25,
@@ -323,6 +362,7 @@ export default {
                     id: 0,
                     source_file_id: 0,
                     title: "",
+                    format: "CSV (tabular)",
                     description: "",
                     rows: 100,
                     columns: 25,
@@ -438,6 +478,11 @@ export default {
 .responsive-table-wrap {
     width: 100%;
     overflow-x: auto;
+
+    /deep/ .cell {
+        word-break: normal;
+        overflow-wrap: break-word;
+    }
 }
 
 .sub-muted {

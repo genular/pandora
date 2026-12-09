@@ -265,13 +265,12 @@
             width: 260px !important;
             max-width: 82vw;
             height: auto !important;
-            min-height: 100%;
-            min-height: 100dvh;
+            min-height: 0 !important;
             z-index: 1002;
             background-color: $ui-background;
             box-shadow: 4px 0 28px rgba(15, 23, 42, 0.42);
             transform: translate3d(0, 0, 0);
-            padding-bottom: env(safe-area-inset-bottom, 0px);
+            padding-bottom: var(--safe-area-bottom, 0px);
         }
 
         &.hideSidebar {

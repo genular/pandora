@@ -5,7 +5,7 @@
             <div class="workspace-header-text">
                 <h2 class="workspace-page-title">Workspace</h2>
                 <p class="workspace-page-subtitle">
-                    Upload CSV datasets or import sample data. Click a file to select it, then jump to Discovery or Predictive modeling.
+                    Upload CSV, TSV, TXT, or Excel (.xlsx / .xls) datasets with automatic format checks, or import sample data. Click a file to select it, then jump to Discovery or Predictive modeling.
                 </p>
             </div>
             <span v-if="totalFiles > 0" class="workspace-count-pill">
@@ -29,6 +29,55 @@
                     </el-button>
                 </div>
             </div>
+            <div v-if="!$config.isDemoServer" class="workspace-intake-bar">
+                <div class="intake-toggle-wrap">
+                    <el-switch
+                        v-model="inspectUploadsEnabled"
+                        :width="34"
+                        active-color="#2563eb"
+                        inactive-color="#94a3b8"
+                        aria-label="Inspect uploads before saving"
+                        @change="persistInspectUploads"
+                    ></el-switch>
+                    <span class="intake-toggle-label">Inspect uploads</span>
+                    <span class="intake-toggle-hint">Auto-checks delimiter, encoding, missing tokens &amp; Excel sheets</span>
+                </div>
+                <el-popover
+                    placement="bottom-end"
+                    width="320"
+                    trigger="click"
+                    popper-class="workspace-format-guide-popover"
+                >
+                    <div class="format-guide-content">
+                        <div class="format-guide-title">PANDORA Table Format Guide</div>
+                        <ul class="format-guide-list">
+                            <li>Place <strong>samples in rows</strong> and <strong>features in columns</strong> with a single header row.</li>
+                            <li>Include at least <strong>3 columns</strong> and <strong>2 data rows</strong>.</li>
+                            <li>Excel (<code>.xlsx</code>/<code>.xls</code>), <code>.tsv</code>, and semicolon (<code>;</code>) files are automatically converted to UTF-8 comma CSV.</li>
+                            <li>Disguised missing tokens (<code>NaaN</code>, <code>N/A</code>, <code>NULL</code>, <code>#DIV/0!</code>) can be standardized to <code>NA</code> in one click.</li>
+                        </ul>
+                        <el-button
+                            size="mini"
+                            type="primary"
+                            plain
+                            round
+                            icon="el-icon-download"
+                            @click="downloadSampleTemplate"
+                        >
+                            Download sample CSV
+                        </el-button>
+                    </div>
+                    <el-button
+                        slot="reference"
+                        size="mini"
+                        type="text"
+                        icon="el-icon-info"
+                        class="intake-guide-btn"
+                    >
+                        Format guide
+                    </el-button>
+                </el-popover>
+            </div>
             <el-row class="dropzone-container" type="flex" align="top">
                 <el-col :span="24">
                     <dropzone
@@ -39,17 +88,46 @@
                         v-on:fileUploaded="dropzoneUploaded"
                         v-on:dropzone-error="dropzoneError"
                         v-on:actionListener="dropzoneFileClick"
+                        :beforeAccept="handleBeforeDropzoneAccept"
                         :showRemoveLink="!$config.isDemoServer"
                         :thumbnailHeight="100"
                         :thumbnailWidth="100"
                         :maxFiles="1000"
                         :maxFilesize="1000000"
                         :authToken="auth_token"
-                        acceptedFiles=".txt,.csv,.gz,.fcs"
+                        acceptedFiles=".csv,.tsv,.txt,.xlsx,.xls,.gz,.fcs"
                         :url="user_settings_server_address_backend + '/backend/system/filesystem/upload'"
                     ></dropzone>
                 </el-col>
             </el-row>
+            <div v-if="lastRejectedUpload" class="workspace-rejected-banner" role="alert">
+                <i class="el-icon-warning rejected-icon" aria-hidden="true"></i>
+                <div class="rejected-body">
+                    <div class="rejected-title">{{ lastRejectedUpload.fileName }} could not be uploaded</div>
+                    <div class="rejected-summary">{{ lastRejectedUpload.summaryText }}</div>
+                </div>
+                <div class="rejected-actions">
+                    <el-button
+                        v-if="lastRejectedUpload.rawFile && !$config.isDemoServer"
+                        size="mini"
+                        type="danger"
+                        plain
+                        round
+                        icon="el-icon-magic-stick"
+                        @click="reopenRejectedInDoctor"
+                    >
+                        Inspect &amp; Fix in Data Doctor
+                    </el-button>
+                    <button
+                        type="button"
+                        class="rejected-dismiss-btn"
+                        aria-label="Dismiss upload diagnostic alert"
+                        @click="lastRejectedUpload = null"
+                    >
+                        <i class="el-icon-close"></i>
+                    </button>
+                </div>
+            </div>
         </section>
 
         <!-- Files browser card -->
@@ -110,6 +188,15 @@
                             @click.prevent.stop="runSelectedFileAction('preview')"
                         >{{ $t("views.workspace.index.context_menu.preview") }}</el-button>
                         <el-button
+                            v-if="isSelectedFileTabular && !$config.isDemoServer"
+                            size="mini"
+                            round
+                            class="btn-clean-file"
+                            icon="el-icon-magic-stick"
+                            data-testid="workspace-clean-file-btn"
+                            @click.prevent.stop="runSelectedFileAction('clean')"
+                        >Clean &amp; Fix</el-button>
+                        <el-button
                             size="mini"
                             type="success"
                             plain
@@ -141,6 +228,7 @@
                 <li class="menu-option" @click="contextAction('download')">{{ $t("views.workspace.index.context_menu.download") }}</li>
                 <li class="menu-option" v-if="!$config.isDemoServer" @click="contextAction('delete')">{{ $t("views.workspace.index.context_menu.delete") }}</li>
                 <li class="menu-option" v-if="contextmenu.selectedFile && contextmenu.selectedFile.extension === 'csv'" @click="contextAction('preview')">{{ $t("views.workspace.index.context_menu.preview") }}</li>
+                <li class="menu-option" v-if="isContextFileTabular(contextmenu.selectedFile) && !$config.isDemoServer" @click="contextAction('clean')">Clean &amp; Fix&hellip;</li>
             </ul>
         </div>
         <el-dialog
@@ -185,6 +273,8 @@
                         :loading="previewProfileLoading"
                         :error-message="previewProfileError"
                         :show-workspace-actions="true"
+                        :show-clean-action="!$config.isDemoServer"
+                        @open-doctor="openDoctorForPreviewFile"
                         @open-discovery="openPreviewFileInDiscovery"
                         @open-analysis="openPreviewFileInAnalysis"
                     ></dataset-profiler>
@@ -247,6 +337,22 @@
                 </div>
             </div>
         </el-dialog>
+
+        <data-intake-doctor-dialog
+            :visible.sync="doctorDialogVisible"
+            :mode="doctorMode"
+            :initial-result="doctorInitialResult"
+            :workspace-file="doctorWorkspaceFile"
+            :queue-index="doctorQueueIndex"
+            :queue-total="doctorQueueTotal"
+            :saving="doctorSaving"
+            :external-error="doctorExternalError"
+            @apply-upload="handleDoctorApplyUpload"
+            @apply-upload-server="handleDoctorApplyUploadServer"
+            @upload-original="handleDoctorUploadOriginal"
+            @apply-clean-existing="handleDoctorApplyCleanExisting"
+            @cancel="handleDoctorCancel"
+        ></data-intake-doctor-dialog>
     </div>
 </template>
 <script>
@@ -255,7 +361,21 @@ import { Dropzone, publicImport } from "./components";
 import DatasetProfiler from "@/components/DatasetProfiler";
 import { mapGetters } from "vuex";
 
-import { readFilesInUserDirectory as ApiReadFilesInUserDirectory, deleteFile as ApiDeleteFile, createDirectory as ApiCreateDirectory, filePreview as ApiFilePreview, genarateFileDownloadLink as ApiGenarateFileDownloadLink } from "@/api/backend";
+import {
+    readFilesInUserDirectory as ApiReadFilesInUserDirectory,
+    deleteFile as ApiDeleteFile,
+    createDirectory as ApiCreateDirectory,
+    filePreview as ApiFilePreview,
+    genarateFileDownloadLink as ApiGenarateFileDownloadLink,
+    cleanWorkspaceFile as ApiCleanWorkspaceFile,
+} from "@/api/backend";
+import {
+    isTabularCandidate,
+    inspectLocalFile,
+    buildSampleTemplateCsv,
+    triggerTextDownload,
+    formatDelimiterLabel,
+} from "@/utils/datasetDoctor";
 import { getOverViewAavailableColumns } from "@/api/plots";
 import { withPlotCache } from "@/utils/plotCache";
 import { md5String } from "@/utils";
@@ -267,6 +387,40 @@ const DELETE_BATCH_SIZE = 50;
 const ALLOWED_SORT_BY = ["display_filename", "created", "size", "item_type"];
 const WS_SESSION_SCOPE = "ws";
 const WS_QUERY_DEFAULTS = { dir: "uploads", sortBy: "created", order: "asc" };
+const INSPECT_UPLOADS_STORAGE_KEY = "pandora:ws:inspectUploads";
+const DOCTOR_RECS_SESSION_KEY = "pandora:fileDoctorRecs";
+
+function readInspectUploadsPreference() {
+    try {
+        return window.localStorage.getItem(INSPECT_UPLOADS_STORAGE_KEY) !== "false";
+    } catch (e) {
+        return true;
+    }
+}
+
+function saveDoctorRecommendations(fileId, diagnosis) {
+    if (!fileId || !diagnosis || !diagnosis.mlRecommendations || !Array.isArray(diagnosis.mlRecommendations.methods)) {
+        return;
+    }
+    var methods = diagnosis.mlRecommendations.methods;
+    if (methods.length === 0) {
+        return;
+    }
+    try {
+        var raw = window.sessionStorage.getItem(DOCTOR_RECS_SESSION_KEY);
+        var map = raw ? JSON.parse(raw) : {};
+        if (!map || typeof map !== "object" || Array.isArray(map)) {
+            map = {};
+        }
+        map[String(fileId)] = {
+            methods: methods.slice(),
+            ts: Date.now(),
+        };
+        window.sessionStorage.setItem(DOCTOR_RECS_SESSION_KEY, JSON.stringify(map));
+    } catch (e) {
+        // Ignore sessionStorage quota or privacy errors
+    }
+}
 
 function escapeHtmlText(str) {
     return String(str === null || typeof str === "undefined" ? "" : str)
@@ -285,6 +439,9 @@ export default {
         Dropzone,
         publicImport,
         DatasetProfiler,
+        "data-intake-doctor-dialog": function () {
+            return import(/* webpackChunkName: "data-intake-doctor" */ "@/components/DataIntakeDoctorDialog");
+        },
     },
     data() {
         return {
@@ -310,6 +467,17 @@ export default {
             previewProfileSummary: null,
             previewProfileLoading: false,
             previewProfileError: "",
+
+            inspectUploadsEnabled: readInspectUploadsPreference(),
+            doctorDialogVisible: false,
+            doctorMode: "upload",
+            doctorInitialResult: null,
+            doctorWorkspaceFile: null,
+            doctorQueueIndex: 0,
+            doctorQueueTotal: 0,
+            doctorSaving: false,
+            doctorExternalError: "",
+            lastRejectedUpload: null,
 
             fetchSettings: {
                 args: {
@@ -337,6 +505,11 @@ export default {
         this._previewRawCancelSource = null;
         this._previewProfileSeq = 0;
         this._previewRawSeq = 0;
+        this._doctorQueue = [];
+        this._doctorActiveItem = null;
+        this._doctorClosingHandled = false;
+        this._pendingDoctorRecsByName = {};
+        this._pendingServerCleanByName = {};
         this.hydrateWorkspaceState();
     },
     mounted() {
@@ -346,6 +519,10 @@ export default {
     },
     beforeDestroy() {
         this.cancelPreviewRequests();
+        this._doctorQueue = [];
+        this._doctorActiveItem = null;
+        this._pendingDoctorRecsByName = {};
+        this._pendingServerCleanByName = {};
     },
     computed: {
         ...mapGetters(["user_settings_server_address_backend", "auth_token"]),
@@ -387,6 +564,12 @@ export default {
             }
             const base = String(file.basename || "").toLowerCase();
             return base.slice(-4) === ".csv";
+        },
+        isSelectedFileTabular() {
+            if (!Array.isArray(this.selectedFiles) || this.selectedFiles.length === 0) {
+                return false;
+            }
+            return this.isContextFileTabular(this.selectedFiles[0]);
         },
     },
     methods: {
@@ -920,6 +1103,8 @@ export default {
                 this.dropzoneFileClick({ file: this.contextmenu.selectedFile });
             } else if (action === "preview") {
                 this.loadPreview(1);
+            } else if (action === "clean") {
+                this.openDoctorForWorkspaceFile(this.contextmenu.selectedFile);
             } else if (action === "download") {
 
                     ApiGenarateFileDownloadLink({ downloadType: "userFile", recordID: this.contextmenu.selectedFile.fileId })
@@ -1005,11 +1190,490 @@ export default {
                 }
             }
         },
+        isContextFileTabular(file) {
+            if (!file || Number(file.item_type) === 3) {
+                return false;
+            }
+            var ext = String(file.extension || "").replace(/^\./, "").toLowerCase();
+            if (ext === "csv" || ext === "tsv" || ext === "txt") {
+                return true;
+            }
+            var base = String(file.basename || file.name || "").toLowerCase();
+            return base.slice(-4) === ".csv" || base.slice(-4) === ".tsv" || base.slice(-4) === ".txt";
+        },
+        persistInspectUploads(enabled) {
+            try {
+                window.localStorage.setItem(INSPECT_UPLOADS_STORAGE_KEY, enabled ? "true" : "false");
+            } catch (e) {
+                // Ignore localStorage quota or privacy errors
+            }
+        },
+        downloadSampleTemplate() {
+            var csv = buildSampleTemplateCsv();
+            triggerTextDownload("pandora_sample_dataset.csv", csv, "text/csv;charset=utf-8");
+        },
+        restoreDropzonePreviewEl(file) {
+            if (file && file.previewElement && file.previewElement.style) {
+                file.previewElement.style.display = "";
+            }
+        },
+        handleBeforeDropzoneAccept(file, done, dzComponent) {
+            this.lastRejectedUpload = null;
+            if (
+                !this.inspectUploadsEnabled ||
+                (this.$config && this.$config.isDemoServer) ||
+                !file ||
+                !isTabularCandidate(file.name)
+            ) {
+                done();
+                return;
+            }
+
+            if (file.previewElement && file.previewElement.style) {
+                file.previewElement.style.display = "none";
+            }
+
+            var self = this;
+            Promise.resolve(inspectLocalFile(file))
+                .then(function (res) {
+                    if (self._isDestroyed) {
+                        return;
+                    }
+                    var nameLower = String(file.name || "").toLowerCase();
+                    var isCsvExt = nameLower.slice(-4) === ".csv";
+                    if (
+                        res &&
+                        res.rawState &&
+                        !res.rawState.isSampled &&
+                        res.diagnosis &&
+                        !res.diagnosis.hasAutoOpenIssues &&
+                        isCsvExt
+                    ) {
+                        file._cleanScore = typeof res.diagnosis.scoreAfter === "number"
+                            ? Math.round(res.diagnosis.scoreAfter)
+                            : 100;
+                        self.restoreDropzonePreviewEl(file);
+                        done();
+                        return;
+                    }
+                    var payload = res && typeof res === "object" ? Object.assign({}, res, { file: res.file || file }) : { file: file };
+                    self.enqueueDoctorItem({
+                        file: file,
+                        done: done,
+                        dzComponent: dzComponent || self.$refs.workspaceDropzone,
+                        isReopen: false,
+                        result: payload,
+                    });
+                })
+                .catch(function (err) {
+                    if (self._isDestroyed) {
+                        return;
+                    }
+                    var msg = err && err.message ? err.message : "Could not inspect this file in the browser.";
+                    self.enqueueDoctorItem({
+                        file: file,
+                        done: done,
+                        dzComponent: dzComponent || self.$refs.workspaceDropzone,
+                        isReopen: false,
+                        result: { file: file, error: msg },
+                    });
+                });
+        },
+        enqueueDoctorItem(entry) {
+            this._doctorQueue.push(entry);
+            this.doctorQueueTotal = this.doctorQueueTotal + 1;
+            if (!this.doctorDialogVisible && !this._doctorActiveItem) {
+                this.openNextDoctorQueueItem();
+            }
+        },
+        openNextDoctorQueueItem() {
+            if (!this._doctorQueue || this._doctorQueue.length === 0) {
+                this._doctorActiveItem = null;
+                this.doctorInitialResult = null;
+                this.doctorQueueIndex = 0;
+                this.doctorQueueTotal = 0;
+                this.doctorExternalError = "";
+                this.doctorSaving = false;
+                this.doctorDialogVisible = false;
+                return;
+            }
+            var next = this._doctorQueue.shift();
+            this._doctorActiveItem = next;
+            this._doctorClosingHandled = false;
+            this.doctorMode = "upload";
+            this.doctorWorkspaceFile = null;
+            this.doctorInitialResult = next.result;
+            this.doctorQueueIndex = this.doctorQueueIndex + 1;
+            this.doctorExternalError = "";
+            this.doctorSaving = false;
+            this.doctorDialogVisible = true;
+        },
+        openDoctorForWorkspaceFile(rawFile) {
+            if (this.$config && this.$config.isDemoServer) {
+                return;
+            }
+            var record = this.buildPreviewSelectedFile(rawFile);
+            if (!record || !record.id) {
+                return;
+            }
+            this._doctorActiveItem = null;
+            this._doctorClosingHandled = false;
+            this.doctorMode = "existing";
+            this.doctorInitialResult = null;
+            this.doctorWorkspaceFile = record;
+            this.doctorQueueIndex = 1;
+            this.doctorQueueTotal = 1;
+            this.doctorExternalError = "";
+            this.doctorSaving = false;
+            this.doctorDialogVisible = true;
+        },
+        openDoctorForPreviewFile() {
+            if (!this.previewFileRecord || !this.previewFileRecord.id) {
+                return;
+            }
+            var record = Object.assign({}, this.previewFileRecord);
+            this.previewFileDataDialog = false;
+            this.openDoctorForWorkspaceFile(record);
+        },
+        reopenRejectedInDoctor() {
+            var rejected = this.lastRejectedUpload;
+            if (!rejected || !rejected.rawFile) {
+                return;
+            }
+            var rawFile = rejected.rawFile;
+            var dz = this.$refs.workspaceDropzone;
+            this.lastRejectedUpload = null;
+            var self = this;
+            Promise.resolve(inspectLocalFile(rawFile))
+                .then(function (res) {
+                    if (self._isDestroyed) {
+                        return;
+                    }
+                    var payload = res && typeof res === "object" ? Object.assign({}, res, { file: res.file || rawFile }) : { file: rawFile };
+                    self.enqueueDoctorItem({
+                        file: rawFile,
+                        done: null,
+                        dzComponent: dz,
+                        isReopen: true,
+                        result: payload,
+                    });
+                })
+                .catch(function (err) {
+                    if (self._isDestroyed) {
+                        return;
+                    }
+                    self.enqueueDoctorItem({
+                        file: rawFile,
+                        done: null,
+                        dzComponent: dz,
+                        isReopen: true,
+                        result: {
+                            file: rawFile,
+                            error: err && err.message ? err.message : "Could not inspect this file in the browser.",
+                        },
+                    });
+                });
+        },
+        handleDoctorApplyUpload(payload) {
+            var current = this._doctorActiveItem;
+            this._doctorClosingHandled = true;
+            this._doctorActiveItem = null;
+            this.doctorDialogVisible = false;
+
+            if (payload && payload.outputName && payload.diagnosis) {
+                this._pendingDoctorRecsByName[payload.outputName] = {
+                    diagnosis: payload.diagnosis,
+                    summary: payload.summary || null,
+                };
+            }
+            if (current && current.dzComponent) {
+                if (!current.isReopen && current.file) {
+                    current.dzComponent.removeSinglePreviewSilently(current.file);
+                }
+                if (payload && payload.file) {
+                    payload.file._doctorDiagnosis = payload.diagnosis || null;
+                    payload.file._doctorSummary = payload.summary || null;
+                    current.dzComponent.addRawFile(payload.file);
+                }
+            }
+            this.$nextTick(function () {
+                this.openNextDoctorQueueItem();
+            });
+        },
+        handleDoctorApplyUploadServer(payload) {
+            var current = this._doctorActiveItem;
+            this._doctorClosingHandled = true;
+            this._doctorActiveItem = null;
+            this.doctorDialogVisible = false;
+
+            if (current && current.file && payload) {
+                this._pendingServerCleanByName[current.file.name] = {
+                    outputName: payload.outputName,
+                    options: payload.options,
+                    diagnosis: payload.diagnosis || null,
+                };
+                if (current.isReopen && current.dzComponent) {
+                    current.dzComponent.addRawFile(current.file);
+                } else {
+                    this.restoreDropzonePreviewEl(current.file);
+                    if (typeof current.done === "function") {
+                        current.done();
+                    }
+                }
+            }
+            this.$nextTick(function () {
+                this.openNextDoctorQueueItem();
+            });
+        },
+        handleDoctorUploadOriginal() {
+            var current = this._doctorActiveItem;
+            this._doctorClosingHandled = true;
+            this._doctorActiveItem = null;
+            this.doctorDialogVisible = false;
+
+            if (current) {
+                if (current.isReopen && current.dzComponent && current.file) {
+                    current.dzComponent.addRawFile(current.file);
+                } else {
+                    this.restoreDropzonePreviewEl(current.file);
+                    if (typeof current.done === "function") {
+                        current.done();
+                    }
+                }
+            }
+            this.$nextTick(function () {
+                this.openNextDoctorQueueItem();
+            });
+        },
+        handleDoctorCancel() {
+            if (this._doctorClosingHandled) {
+                this._doctorClosingHandled = false;
+                return;
+            }
+            if (this.doctorMode === "existing") {
+                this.doctorDialogVisible = false;
+                this.doctorWorkspaceFile = null;
+                this.doctorExternalError = "";
+                return;
+            }
+            var current = this._doctorActiveItem;
+            this._doctorActiveItem = null;
+            this.doctorDialogVisible = false;
+            if (current && !current.isReopen && current.dzComponent && current.file) {
+                current.dzComponent.removeSinglePreviewSilently(current.file);
+            }
+            this.$nextTick(function () {
+                this.openNextDoctorQueueItem();
+            });
+        },
+        handleDoctorApplyCleanExisting(payload) {
+            if (!payload || !payload.fileId) {
+                return;
+            }
+            this.doctorSaving = true;
+            this.doctorExternalError = "";
+            var self = this;
+            ApiCleanWorkspaceFile(payload.fileId, payload.options, payload.outputName, { silentError: true })
+                .then(function (response) {
+                    var data = response && response.data ? response.data : null;
+                    if (!data || data.success !== true) {
+                        var errMsg = data && data.message
+                            ? (Array.isArray(data.message) ? data.message.join("; ") : String(data.message))
+                            : "Could not save cleaned CSV copy.";
+                        self.doctorExternalError = errMsg;
+                        self.doctorSaving = false;
+                        self.$message({ type: "error", showClose: true, message: errMsg });
+                        return;
+                    }
+                    self.doctorSaving = false;
+                    self._doctorClosingHandled = true;
+                    self.doctorDialogVisible = false;
+                    self.finalizeServerCleanedFile(data.file, payload.outputName, data.summary, payload.diagnosis);
+                })
+                .catch(function (error) {
+                    var msg = "Failed to save cleaned CSV copy on the server.";
+                    if (error && error.response && error.response.data && error.response.data.message) {
+                        var rm = error.response.data.message;
+                        msg = Array.isArray(rm) ? rm.join("; ") : String(rm);
+                    }
+                    self.doctorExternalError = msg;
+                    self.doctorSaving = false;
+                    self.$message({ type: "error", showClose: true, message: msg });
+                });
+        },
+        runServerCleanAfterUpload(fileId, uploadedName, pending) {
+            var self = this;
+            this.$message({
+                type: "info",
+                duration: 5000,
+                message: "Uploaded " + uploadedName + ". Running streaming cleaning on the server\u2026",
+            });
+            this.loading = true;
+            ApiCleanWorkspaceFile(fileId, pending.options, pending.outputName, { silentError: true })
+                .then(function (response) {
+                    self.loading = false;
+                    var data = response && response.data ? response.data : null;
+                    if (data && data.success === true) {
+                        self.finalizeServerCleanedFile(data.file, pending.outputName, data.summary, pending.diagnosis);
+                    } else {
+                        var errMsg = data && data.message
+                            ? (Array.isArray(data.message) ? data.message.join("; ") : String(data.message))
+                            : "Server cleaning failed after upload.";
+                        self.$message({ type: "error", showClose: true, duration: 8000, message: errMsg });
+                    }
+                })
+                .catch(function (error) {
+                    self.loading = false;
+                    var msg = "Server cleaning failed after upload.";
+                    if (error && error.response && error.response.data && error.response.data.message) {
+                        var rm = error.response.data.message;
+                        msg = Array.isArray(rm) ? rm.join("; ") : String(rm);
+                    }
+                    self.$message({ type: "error", showClose: true, duration: 8000, message: msg });
+                });
+        },
+        finalizeServerCleanedFile(createdFile, fallbackName, summary, diagnosis) {
+            var createdName = fallbackName || "cleaned.csv";
+            if (createdFile && createdFile.id) {
+                var extWithDot = createdFile.extension ? String(createdFile.extension) : ".csv";
+                if (extWithDot.charAt(0) !== ".") {
+                    extWithDot = "." + extWithDot;
+                }
+                createdName = (createdFile.display_filename || fallbackName || ("file_" + createdFile.id));
+                if (createdName.toLowerCase().slice(-extWithDot.length) !== extWithDot.toLowerCase()) {
+                    createdName = createdName + extWithDot;
+                }
+                saveDoctorRecommendations(createdFile.id, diagnosis);
+                this.selectedFiles = [
+                    {
+                        id: parseInt(createdFile.id, 10),
+                        basename: createdName,
+                        extension: extWithDot.replace(/^\./, ""),
+                        item_type: parseInt(createdFile.item_type, 10) || 1,
+                    },
+                ];
+            }
+            this.refreshFilesInDirectory();
+            this.$message({
+                type: "success",
+                showClose: true,
+                duration: 6500,
+                message: this.formatCleanSuccessMessage(createdName, summary, true),
+            });
+        },
+        formatCleanSuccessMessage(fileName, summary, isSavedCopy) {
+            var prefix = (isSavedCopy ? "Saved " : "Uploaded ") + fileName;
+            if (!summary || typeof summary !== "object") {
+                return prefix;
+            }
+            var parts = [];
+            var naCount = Number(summary.na_tokens_replaced || summary.naTokensReplaced || 0) +
+                Number(summary.inf_replaced || summary.infReplaced || 0);
+            if (naCount > 0) {
+                parts.push(naCount + " missing standardized");
+            }
+            var numFix = Number(summary.decimal_commas_fixed || summary.decimalCommasFixed || 0) +
+                Number(summary.thousands_stripped || summary.thousandsStripped || 0) +
+                Number(summary.units_stripped || summary.unitsStripped || 0) +
+                Number(summary.censored_transformed || summary.censoredTransformed || 0) +
+                Number(summary.mixed_coerced || summary.mixedCoerced || 0) +
+                Number(summary.sentinels_replaced || summary.sentinelsReplaced || 0);
+            if (numFix > 0) {
+                parts.push(numFix + " numeric fixed");
+            }
+            var labelMerged = Number(summary.labels_merged || summary.labelsMerged || 0) +
+                Number(summary.booleans_standardized || summary.booleansStandardized || 0);
+            if (labelMerged > 0) {
+                parts.push(labelMerged + " labels normalized");
+            }
+            var headersFixed = Number(summary.headers_renamed || summary.headersRenamed || 0);
+            if (headersFixed > 0) {
+                parts.push(headersFixed + " headers fixed");
+            }
+            var rowsDropped = Number(summary.empty_rows_dropped || summary.emptyRowsDropped || 0) +
+                Number(summary.duplicates_removed || summary.duplicatesRemoved || 0);
+            if (rowsDropped > 0) {
+                parts.push(rowsDropped + " rows removed");
+            }
+            var colsDropped = Number(summary.empty_cols_dropped || summary.emptyColsDropped || 0) +
+                Number(summary.constant_cols_dropped || summary.constantColsDropped || 0) +
+                Number(summary.high_na_cols_dropped || summary.highNaColsDropped || 0);
+            if (colsDropped > 0) {
+                parts.push(colsDropped + " cols removed");
+            }
+            if (summary.transposed) {
+                parts.push("transposed");
+            }
+            return parts.length > 0 ? prefix + " (" + parts.join(", ") + ")" : prefix;
+        },
+        buildRejectionSummaryText(diag, messageLines) {
+            if (diag && typeof diag === "object") {
+                if (typeof diag.summary_text === "string" && diag.summary_text.trim() !== "") {
+                    return diag.summary_text.trim();
+                }
+                var bits = [];
+                if (diag.detected_delimiter && diag.detected_delimiter !== ",") {
+                    bits.push("Detected delimiter: " + formatDelimiterLabel(diag.detected_delimiter));
+                }
+                if (typeof diag.cols_total === "number") {
+                    bits.push(diag.cols_total + " column" + (diag.cols_total === 1 ? "" : "s") + " found");
+                }
+                if (typeof diag.rows_total === "number") {
+                    bits.push(diag.rows_total + " data row" + (diag.rows_total === 1 ? "" : "s"));
+                }
+                if (diag.encoding && String(diag.encoding).toUpperCase() !== "UTF-8") {
+                    bits.push("Encoding: " + diag.encoding);
+                }
+                if (bits.length > 0) {
+                    return bits.join(" \u00b7 ") + ". Open in Data Doctor to inspect and convert to UTF-8 comma CSV.";
+                }
+            }
+            return Array.isArray(messageLines) && messageLines.length > 0
+                ? messageLines.join(" ")
+                : "Please inspect the file formatting and try again.";
+        },
         dropzoneUploaded(uploadResponse, element) {
             // If we have file info than upload is successful
             if (typeof uploadResponse.remote_message === "undefined") {
-                this.$message({ message: uploadResponse.name + " " + this.$t("views.workspace.components.dropzone.messages.upload_sucessfull"), type: "success" });
+                var pendingServer = uploadResponse.name ? this._pendingServerCleanByName[uploadResponse.name] : null;
+                if (pendingServer) {
+                    delete this._pendingServerCleanByName[uploadResponse.name];
+                    if (uploadResponse.fileId) {
+                        this.runServerCleanAfterUpload(uploadResponse.fileId, uploadResponse.name, pendingServer);
+                        return;
+                    }
+                }
+                var pendingMeta = uploadResponse.name ? this._pendingDoctorRecsByName[uploadResponse.name] : null;
+                if (pendingMeta) {
+                    delete this._pendingDoctorRecsByName[uploadResponse.name];
+                }
+                var diag = uploadResponse._doctorDiagnosis || (pendingMeta ? pendingMeta.diagnosis : null);
+                var cleanSummary = uploadResponse._doctorSummary || (pendingMeta ? pendingMeta.summary : null);
+                if (uploadResponse.fileId && diag) {
+                    saveDoctorRecommendations(uploadResponse.fileId, diag);
+                }
+                if (cleanSummary) {
+                    this.$message({
+                        message: this.formatCleanSuccessMessage(uploadResponse.name, cleanSummary, false),
+                        type: "success",
+                        duration: 5500,
+                        showClose: true,
+                    });
+                } else if (typeof uploadResponse._cleanScore === "number") {
+                    this.$message({
+                        message: uploadResponse.name + " " + this.$t("views.workspace.components.dropzone.messages.upload_sucessfull") + " (Ready \u00b7 " + uploadResponse._cleanScore + "/100)",
+                        type: "success",
+                    });
+                } else {
+                    this.$message({ message: uploadResponse.name + " " + this.$t("views.workspace.components.dropzone.messages.upload_sucessfull"), type: "success" });
+                }
             } else {
+                if (uploadResponse.name && this._pendingServerCleanByName[uploadResponse.name]) {
+                    delete this._pendingServerCleanByName[uploadResponse.name];
+                }
+                if (uploadResponse.name && this._pendingDoctorRecsByName[uploadResponse.name]) {
+                    delete this._pendingDoctorRecsByName[uploadResponse.name];
+                }
                 const safeName = escapeHtmlText(uploadResponse.name);
                 const failedLabel = escapeHtmlText(
                     this.tOr("views.workspace.components.dropzone.messages.upload_unsucessfull", "Errors while uploading file")
@@ -1018,13 +1682,26 @@ export default {
                 const messages = Array.isArray(uploadResponse.remote_message)
                     ? uploadResponse.remote_message
                     : [uploadResponse.remote_message];
+                const plainLines = [];
                 let counter = 1;
                 messages.forEach((item) => {
                     const key = "views.workspace.components.dropzone.messages." + item;
                     const text = this.$te && this.$te(key) ? this.$t(key) : String(item);
+                    plainLines.push(text);
                     errorMessage += counter + ". " + escapeHtmlText(text) + "<br />";
                     counter++;
                 });
+                const remoteDiag = uploadResponse.remote_diagnostics || null;
+                if (remoteDiag && typeof remoteDiag.summary_text === "string" && remoteDiag.summary_text.trim() !== "") {
+                    errorMessage += "<br />" + escapeHtmlText(remoteDiag.summary_text.trim());
+                }
+                if (remoteDiag || (uploadResponse._originalRawFile && isTabularCandidate(uploadResponse.name))) {
+                    this.lastRejectedUpload = {
+                        fileName: uploadResponse.name || "Uploaded file",
+                        summaryText: this.buildRejectionSummaryText(remoteDiag, plainLines),
+                        rawFile: uploadResponse._originalRawFile || null,
+                    };
+                }
 
                 this.$message({
                     showClose: true,
@@ -1455,6 +2132,164 @@ export default {
         &:focus {
             background-color: #1e293b;
             border-color: #1e293b;
+        }
+    }
+
+    .btn-clean-file {
+        background-color: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #047857;
+        font-weight: 600;
+
+        &:hover,
+        &:focus {
+            background-color: #d1fae5;
+            border-color: #6ee7b7;
+            color: #065f46;
+        }
+    }
+}
+
+.workspace-intake-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-top: 10px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+
+    .intake-toggle-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        flex: 1 1 200px;
+    }
+
+    .intake-toggle-label {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #0f172a;
+        white-space: nowrap;
+    }
+
+    .intake-toggle-hint {
+        font-size: 11.5px;
+        color: #64748b;
+        line-height: 1.3;
+    }
+
+    .intake-guide-btn {
+        padding: 2px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #2563eb;
+        flex: 0 0 auto;
+
+        &:hover {
+            color: #1d4ed8;
+        }
+    }
+}
+
+.workspace-format-guide-popover {
+    max-width: calc(100vw - 24px);
+    padding: 13px 14px;
+    border-radius: 10px;
+    word-break: normal !important;
+    overflow-wrap: break-word;
+    text-align: left;
+
+    .format-guide-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 7px;
+    }
+
+    .format-guide-list {
+        margin: 0 0 10px;
+        padding-left: 17px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #334155;
+
+        li + li {
+            margin-top: 4px;
+        }
+
+        code {
+            padding: 0 4px;
+            border-radius: 4px;
+            background: #f1f5f9;
+            font-size: 11px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+    }
+}
+
+.workspace-rejected-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    border-left: 3px solid #e11d48;
+    color: #881337;
+
+    .rejected-icon {
+        font-size: 18px;
+        color: #e11d48;
+        flex: 0 0 auto;
+    }
+
+    .rejected-body {
+        flex: 1 1 210px;
+        min-width: 0;
+    }
+
+    .rejected-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        word-break: break-word;
+    }
+
+    .rejected-summary {
+        margin-top: 2px;
+        font-size: 12px;
+        line-height: 1.4;
+        color: #9f1239;
+        word-break: break-word;
+    }
+
+    .rejected-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex: 0 0 auto;
+        max-width: 100%;
+    }
+
+    .rejected-dismiss-btn {
+        border: 0;
+        background: transparent;
+        color: #9f1239;
+        cursor: pointer;
+        padding: 4px;
+        font-size: 14px;
+        line-height: 1;
+
+        &:hover {
+            color: #4c0519;
         }
     }
 }

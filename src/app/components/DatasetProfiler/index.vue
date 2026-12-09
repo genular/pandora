@@ -201,6 +201,16 @@
                 </div>
                 <div class="ws-bar-actions">
                     <el-button
+                        v-if="showCleanAction"
+                        size="mini"
+                        round
+                        class="btn-ws-clean"
+                        icon="el-icon-magic-stick"
+                        @click="$emit('open-doctor')"
+                    >
+                        Clean &amp; Fix
+                    </el-button>
+                    <el-button
                         size="mini"
                         round
                         class="btn-ws-discovery"
@@ -895,6 +905,10 @@ export default {
             default: false,
         },
         showWorkspaceActions: {
+            type: Boolean,
+            default: false,
+        },
+        showCleanAction: {
             type: Boolean,
             default: false,
         },
@@ -2264,6 +2278,20 @@ export default {
 
         .el-button {
             margin-left: 0 !important;
+        }
+    }
+
+    .btn-ws-clean {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #047857;
+        font-weight: 600;
+
+        &:hover,
+        &:focus {
+            background: #d1fae5;
+            border-color: #6ee7b7;
+            color: #065f46;
         }
     }
 

@@ -1,73 +1,167 @@
 <template>
     <div class="login-tab-container">
-        <el-row>
-            <el-col>
-                <el-form class="login-tab-form" autoComplete="on" :model="loginForm" :rules="loginRules" ref="loginForm" label-position="left">
-                    <el-form-item prop="username">
-                        <el-input
-                            name="username"
-                            type="text"
-                            @keyup.enter.native="handleLogin"
-                            v-model="loginForm.username"
-                            autoComplete="on"
-                            :placeholder="$t('views.authenticate.components.Login.username')"
-                        />
-                    </el-form-item>
-                    <el-form-item prop="password">
-                        <div class="password-input-wrap">
-                            <el-input
-                                name="password"
-                                :type="passwordType"
-                                @keyup.enter.native="handleLogin"
-                                v-model="loginForm.password"
-                                autoComplete="on"
-                                :placeholder="$t('views.authenticate.components.Login.password')"
-                            />
-                            <button
-                                type="button"
-                                class="show-pwd"
-                                :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
-                                :aria-pressed="passwordType === 'text'"
-                                @click="showPassword"
-                            >
-                                <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                    </el-form-item>
-                    
-                    <el-row>
-                        <el-col :span="24">
-                            <el-button style="float: right" round @click.prevent.stop="navigateTo('reset')">
-                                {{ $t("views.authenticate.components.Login.reset_password") }}
-                            </el-button>
-                        </el-col>
-                    </el-row>
-                    
-                    <el-row>
-                        <el-col :span="24">
-                            <el-button type="primary" class="button-login" :loading="loadingWizard" @click.native.prevent="handleLogin">
-                                {{ $t("views.authenticate.components.Login.sign_in") }}
-                            </el-button>
-                        </el-col>
-                    </el-row>
-                </el-form>
-                <el-row class="bottom-info">
-                    <el-col :span="24" class="info-button">
-                        <el-button plain round @click.prevent.stop="navigateTo('register&usertype=private&step=0')">
-                            {{ $t("views.authenticate.components.Login.sign_up") }}
-                        </el-button>
-                    </el-col>
-                </el-row>
-            </el-col>
-        </el-row>
+        <div class="auth-panel-head">
+            <h1 class="auth-panel-title">Sign in</h1>
+            <p class="auth-panel-lead">Enter your username or email address to continue.</p>
+        </div>
+
+        <el-form
+            ref="loginForm"
+            :model="loginForm"
+            :rules="loginRules"
+            class="login-form login-tab-form"
+            novalidate
+            @submit.native.prevent="handleLogin"
+            @validate="onFormValidate"
+        >
+            <div
+                v-if="alertMessage"
+                role="alert"
+                aria-live="assertive"
+                class="auth-alert"
+                :class="'is-' + alertType"
+            >
+                <i :class="alertIconClass" class="auth-alert-icon" aria-hidden="true"></i>
+                <div class="auth-alert-body">
+                    <div class="auth-alert-text">{{ alertMessage }}</div>
+                    <div v-if="lockoutSeconds > 0" class="auth-alert-countdown">
+                        Try again in <strong>{{ formattedLockout }}</strong>
+                    </div>
+                    <div v-else-if="attemptsRemainingText" class="auth-alert-meta">
+                        {{ attemptsRemainingText }}
+                    </div>
+                </div>
+            </div>
+
+            <el-form-item prop="username" class="auth-form-item">
+                <div class="auth-label-row">
+                    <label for="login-username" class="auth-field-label">Username or email</label>
+                </div>
+                <el-input
+                    ref="usernameInput"
+                    id="login-username"
+                    name="username"
+                    type="text"
+                    v-model="loginForm.username"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    :aria-invalid="fieldErrors.username ? 'true' : 'false'"
+                    placeholder="username or email@institution.org"
+                    @input="onFieldInput('username')"
+                />
+            </el-form-item>
+
+            <el-form-item prop="password" class="auth-form-item">
+                <div class="auth-label-row">
+                    <label for="login-password" class="auth-field-label">Password</label>
+                    <span v-if="capsLockOn" class="caps-lock-pill" role="status">
+                        <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                        Caps Lock is on
+                    </span>
+                </div>
+                <div class="password-input-wrap">
+                    <el-input
+                        ref="passwordInput"
+                        id="login-password"
+                        name="password"
+                        :type="passwordType"
+                        v-model="loginForm.password"
+                        autocomplete="current-password"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        :aria-invalid="fieldErrors.password ? 'true' : 'false'"
+                        :placeholder="tOr('views.authenticate.components.Login.password', 'Enter your password')"
+                        @input="onFieldInput('password')"
+                        @keydown.native="handlePasswordKeydown"
+                        @keyup.native="updateCapsLock"
+                        @blur="capsLockOn = false"
+                    />
+                    <button
+                        type="button"
+                        class="password-toggle-btn"
+                        tabindex="-1"
+                        :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
+                        :aria-pressed="passwordType !== 'password' ? 'true' : 'false'"
+                        :title="passwordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                        @click="togglePasswordVisibility"
+                    >
+                        <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </el-form-item>
+
+            <div v-if="requiresCaptcha && captchaChallenge" class="auth-captcha-slot">
+                <auth-captcha
+                    ref="authCaptcha"
+                    v-model="captchaAnswer"
+                    :captcha.sync="captchaChallenge"
+                    purpose="login"
+                    :error="captchaError"
+                    :disabled="loadingWizard || lockoutSeconds > 0"
+                    input-id="login-captcha-input"
+                    @input="captchaError = ''"
+                    @refreshed="onCaptchaRefreshed"
+                    @rate-limited="handleCaptchaRateLimit"
+                />
+            </div>
+
+            <el-button
+                type="primary"
+                native-type="submit"
+                class="auth-submit-btn button-login"
+                :loading="loadingWizard"
+                :disabled="loadingWizard || lockoutSeconds > 0"
+            >
+                <span v-if="lockoutSeconds > 0">Try again in {{ formattedLockout }}</span>
+                <span v-else-if="loadingWizard">Signing in...</span>
+                <span v-else>{{ tOr("views.authenticate.components.Login.sign_in", "Sign In") }}</span>
+            </el-button>
+        </el-form>
+
+        <div class="auth-secondary-links">
+            <button
+                type="button"
+                class="auth-link-btn"
+                :class="{ 'is-disabled': isDemoServer }"
+                :aria-disabled="isDemoServer ? 'true' : 'false'"
+                @click="navigateTo('reset')"
+            >
+                Forgot password?
+            </button>
+            <button
+                type="button"
+                class="auth-link-btn is-accent"
+                :class="{ 'is-disabled': isDemoServer }"
+                :aria-disabled="isDemoServer ? 'true' : 'false'"
+                @click="navigateTo('register&usertype=private&step=0')"
+            >
+                Create account
+            </button>
+        </div>
     </div>
 </template>
 <script>
-import { isValidUsername, isValidPassword } from "@/utils/validate/forms";
+import AuthCaptcha from "@/components/AuthCaptcha";
+import { fetchAuthCaptcha } from "@/api/backend";
+import { isValidLoginIdentifier, isRequiredLoginPassword } from "@/utils/validate/forms";
+import { formatCountdown } from "@/utils/validate/passwordStrength";
 import { getSafeRedirect } from "@/utils/viewState";
+
+function getInnerInput(refComp) {
+    if (!refComp || !refComp.$el) {
+        return null;
+    }
+    return refComp.$el.querySelector("input");
+}
 
 export default {
     name: "Login",
+    components: {
+        "auth-captcha": AuthCaptcha,
+    },
     props: {
         action: {
             default: "login",
@@ -85,190 +179,482 @@ export default {
                     {
                         required: true,
                         trigger: "blur",
-                        validator: isValidUsername,
+                        validator: isValidLoginIdentifier,
                     },
                 ],
                 password: [
                     {
                         required: true,
                         trigger: "blur",
-                        validator: isValidPassword,
+                        validator: isRequiredLoginPassword,
                     },
                 ],
             },
+            fieldErrors: {
+                username: false,
+                password: false,
+            },
             passwordType: "password",
+            capsLockOn: false,
             loadingWizard: false,
+            alertMessage: "",
+            alertType: "error",
+            attemptsUntilLockout: null,
+            lockoutSeconds: 0,
+            requiresCaptcha: false,
+            captchaChallenge: null,
+            captchaAnswer: "",
+            captchaError: "",
         };
     },
+    computed: {
+        isDemoServer() {
+            return Boolean(this.$config && this.$config.isDemoServer === true);
+        },
+        formattedLockout() {
+            return formatCountdown(this.lockoutSeconds);
+        },
+        alertIconClass() {
+            if (this.alertType === "warning") {
+                return "el-icon-warning";
+            }
+            if (this.alertType === "info") {
+                return "el-icon-info";
+            }
+            if (this.alertType === "success") {
+                return "el-icon-success";
+            }
+            return "el-icon-error";
+        },
+        attemptsRemainingText() {
+            if (typeof this.attemptsUntilLockout !== "number" || !isFinite(this.attemptsUntilLockout)) {
+                return "";
+            }
+            if (this.attemptsUntilLockout <= 0 || this.attemptsUntilLockout > 3) {
+                return "";
+            }
+            if (this.attemptsUntilLockout === 1) {
+                return "1 attempt remaining before a temporary cooldown.";
+            }
+            return this.attemptsUntilLockout + " attempts remaining before a temporary cooldown.";
+        },
+    },
     mounted() {
-        if (this.$config.name === "development") {
-            console.log(this.$config);
-        }
-        if (this.$config.name === "development" || this.$config.isDemoServer) {
+        if (this.isDemoServer) {
             this.loginForm.username = "demouser";
             this.loginForm.password = "demouser";
+        } else if (typeof window !== "undefined" && window.innerWidth >= 768 && !this.loginForm.username) {
+            var self = this;
+            this.$nextTick(function () {
+                var active = typeof document !== "undefined" ? document.activeElement : null;
+                if (active && active.getAttribute && active.getAttribute("role") === "tab") {
+                    return;
+                }
+                self.focusRef("usernameInput");
+            });
         }
     },
+    beforeDestroy() {
+        this.clearLockoutTimer();
+        this.loginForm.password = "";
+        this.captchaAnswer = "";
+    },
     methods: {
-        navigateTo(action) {
-            if (!this.$config.isDemoServer) {
-                var query = {};
-                var actionStr = typeof action === "string" ? action : "login";
-                var parts = actionStr.split("&");
-                query.action = parts[0] || "login";
-                for (var i = 1; i < parts.length; i++) {
-                    var kv = parts[i].split("=");
-                    if (kv[0]) {
-                        query[kv[0]] = kv.length > 1 ? kv.slice(1).join("=") : "";
-                    }
-                }
-                var redirect = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
-                if (redirect) {
-                    query.redirect = redirect;
-                }
-                this.$router.push({
-                    path: "/authenticate/",
-                    query: query,
-                });
-            } else {
-                this.$message({
-                    type: "warning",
-                    message: this.$t("globals.demo_server.function_disabled"),
-                });
+        tOr(key, fallback) {
+            return this.$te && this.$te(key) ? this.$t(key) : fallback;
+        },
+        focusRef(refName) {
+            var comp = this.$refs[refName];
+            if (!comp) {
+                return;
+            }
+            if (typeof comp.focus === "function") {
+                comp.focus();
+                return;
+            }
+            var inputEl = getInnerInput(comp);
+            if (inputEl && typeof inputEl.focus === "function") {
+                inputEl.focus();
             }
         },
-        showPassword() {
+        focusCaptcha() {
+            if (this.$refs.authCaptcha && typeof this.$refs.authCaptcha.focus === "function") {
+                this.$refs.authCaptcha.focus();
+            }
+        },
+        syncAutofilledValues() {
+            var userEl = getInnerInput(this.$refs.usernameInput);
+            if (userEl && typeof userEl.value === "string" && userEl.value !== this.loginForm.username) {
+                this.loginForm.username = userEl.value;
+            }
+            var passEl = getInnerInput(this.$refs.passwordInput);
+            if (passEl && typeof passEl.value === "string" && passEl.value !== this.loginForm.password) {
+                this.loginForm.password = passEl.value;
+            }
+        },
+        onFormValidate(prop, isValid) {
+            if (Object.prototype.hasOwnProperty.call(this.fieldErrors, prop)) {
+                this.fieldErrors[prop] = !isValid;
+            }
+        },
+        onFieldInput(prop) {
+            if (this.fieldErrors[prop] && this.$refs.loginForm) {
+                this.$refs.loginForm.clearValidate(prop);
+                this.fieldErrors[prop] = false;
+            }
+        },
+        updateCapsLock(event) {
+            if (event && typeof event.getModifierState === "function") {
+                this.capsLockOn = Boolean(event.getModifierState("CapsLock"));
+            }
+        },
+        handlePasswordKeydown(event) {
+            this.updateCapsLock(event);
+            if (event && event.altKey && event.shiftKey && event.key && event.key.toLowerCase() === "p") {
+                event.preventDefault();
+                this.togglePasswordVisibility();
+            }
+        },
+        togglePasswordVisibility() {
             this.passwordType = this.passwordType === "password" ? "text" : "password";
         },
-
-        handleLogin() {
-            this.$refs.loginForm.validate((valid) => {
-                if (valid) {
-                    this.loadingWizard = true;
-                    this.$store
-                        .dispatch("userLogin", this.loginForm)
-                        .then((status) => {
-                            this.loadingWizard = false;
-                            if (status === true) {
-                                var safeTarget = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
-                                this.$router.push(safeTarget || "/");
-                            } else {
-                                console.log("Cannot login user!");
-                            }
-                        })
-                        .catch((error) => {
-                            console.log(error);
-                            this.loadingWizard = false;
-                            this.$message({
-                                message: this.$t("views.authenticate.components.Login.login_error"),
-                                type: "error",
-                                duration: 2500,
-                                showClose: true,
-                            });
-                        });
+        clearLockoutTimer() {
+            if (this._lockoutTimer) {
+                clearInterval(this._lockoutTimer);
+                this._lockoutTimer = null;
+            }
+        },
+        startLockout(seconds) {
+            this.clearLockoutTimer();
+            var duration = Math.max(1, Math.ceil(Number(seconds) || 60));
+            this.lockoutSeconds = duration;
+            var self = this;
+            this._lockoutTimer = setInterval(function () {
+                if (self.lockoutSeconds <= 1) {
+                    self.lockoutSeconds = 0;
+                    self.clearLockoutTimer();
+                    self.alertType = "info";
+                    self.alertMessage = "Cooldown ended. You can try signing in again.";
+                    if (self.requiresCaptcha && !self.captchaChallenge) {
+                        self.loadFreshCaptcha(false);
+                    }
                 } else {
-                    return false;
+                    self.lockoutSeconds -= 1;
                 }
+            }, 1000);
+        },
+        handleCaptchaRateLimit(retryAfter) {
+            this.alertType = "warning";
+            this.alertMessage = "Too many verification code requests. Please wait before trying again.";
+            this.attemptsUntilLockout = null;
+            this.startLockout(retryAfter || 60);
+        },
+        onCaptchaRefreshed() {
+            this.captchaError = "";
+        },
+        loadFreshCaptcha(shouldFocus) {
+            var self = this;
+            return fetchAuthCaptcha("login")
+                .then(function (response) {
+                    var data = response && response.data ? response.data : null;
+                    if (data && data.success === true && data.captcha && data.captcha.image) {
+                        self.requiresCaptcha = true;
+                        self.captchaChallenge = data.captcha;
+                        self.captchaAnswer = "";
+                        if (shouldFocus) {
+                            self.$nextTick(function () {
+                                self.focusCaptcha();
+                            });
+                        }
+                        return true;
+                    }
+                    return false;
+                })
+                .catch(function (error) {
+                    var resp = error && error.response ? error.response : null;
+                    if (resp && resp.status === 429) {
+                        var retry = resp.data && Number(resp.data.retry_after) ? Math.ceil(Number(resp.data.retry_after)) : 60;
+                        self.handleCaptchaRateLimit(retry);
+                    }
+                    return false;
+                });
+        },
+        navigateTo(action) {
+            if (this.isDemoServer) {
+                this.alertType = "info";
+                this.alertMessage = this.tOr(
+                    "globals.demo_server.function_disabled",
+                    "Account registration and password reset are disabled on this demo server."
+                );
+                return;
+            }
+            var query = {};
+            var actionStr = typeof action === "string" ? action : "login";
+            var parts = actionStr.split("&");
+            query.action = parts[0] || "login";
+            for (var i = 1; i < parts.length; i++) {
+                var kv = parts[i].split("=");
+                if (kv[0]) {
+                    query[kv[0]] = kv.length > 1 ? kv.slice(1).join("=") : "";
+                }
+            }
+            var redirect = getSafeRedirect(this.$route && this.$route.query ? this.$route.query.redirect : "");
+            if (redirect) {
+                query.redirect = redirect;
+            }
+            var nav = this.$router.replace({
+                path: "/authenticate/",
+                query: query,
+            });
+            if (nav && typeof nav.catch === "function") {
+                nav.catch(function () {});
+            }
+        },
+        handleLogin() {
+            if (this.loadingWizard || this.lockoutSeconds > 0 || !this.$refs.loginForm) {
+                return;
+            }
+            this.syncAutofilledValues();
+            var self = this;
+            this.$refs.loginForm.validate(function (valid, invalidFields) {
+                if (!valid) {
+                    var bad = invalidFields || {};
+                    if (bad.username || !self.loginForm.username.trim()) {
+                        self.focusRef("usernameInput");
+                    } else {
+                        self.focusRef("passwordInput");
+                    }
+                    return;
+                }
+
+                if (self.requiresCaptcha) {
+                    if (!self.captchaChallenge || !self.captchaChallenge.id) {
+                        self.alertType = "warning";
+                        self.alertMessage = "Loading security verification code...";
+                        self.loadFreshCaptcha(true);
+                        return;
+                    }
+                    if (!self.captchaAnswer || !self.captchaAnswer.trim()) {
+                        self.captchaError = "Please enter the security verification code.";
+                        self.focusCaptcha();
+                        return;
+                    }
+                }
+
+                self.alertMessage = "";
+                self.captchaError = "";
+                self.attemptsUntilLockout = null;
+                self.loadingWizard = true;
+
+                var payload = {
+                    username: self.loginForm.username.trim(),
+                    password: self.loginForm.password,
+                };
+                if (self.requiresCaptcha && self.captchaChallenge && self.captchaChallenge.id) {
+                    payload.captcha = {
+                        id: self.captchaChallenge.id,
+                        answer: self.captchaAnswer.trim().toUpperCase(),
+                    };
+                }
+
+                self.$store
+                    .dispatch("userLogin", payload)
+                    .then(function (status) {
+                        self.loadingWizard = false;
+                        if (status === true) {
+                            self.clearLockoutTimer();
+                            self.loginForm.password = "";
+                            self.captchaAnswer = "";
+                            var safeTarget = getSafeRedirect(self.$route && self.$route.query ? self.$route.query.redirect : "");
+                            var nav = self.$router.push(safeTarget || "/");
+                            if (nav && typeof nav.catch === "function") {
+                                nav.catch(function () {});
+                            }
+                        } else {
+                            self.alertType = "error";
+                            self.alertMessage = self.tOr(
+                                "views.authenticate.components.Login.login_error",
+                                "Invalid username or password."
+                            );
+                        }
+                    })
+                    .catch(function (err) {
+                        self.loadingWizard = false;
+                        var status = err && typeof err.status === "number" ? err.status : 0;
+                        var code = err && typeof err.code === "string" ? err.code : "";
+                        var serverMsg = err && typeof err.message === "string" ? err.message : "";
+
+                        if (err && err.requires_captcha) {
+                            self.requiresCaptcha = true;
+                        }
+                        var rotatedCaptcha = false;
+                        if (err && err.captcha && err.captcha.image) {
+                            self.captchaChallenge = err.captcha;
+                            self.captchaAnswer = "";
+                            rotatedCaptcha = true;
+                        } else if (err && err.requires_captcha && status !== 429) {
+                            self.loadFreshCaptcha(true);
+                        }
+
+                        if (status === 429 || code === "rate_limited") {
+                            self.alertType = "warning";
+                            self.alertMessage =
+                                serverMsg || "Too many failed sign-in attempts. Please wait before trying again.";
+                            self.attemptsUntilLockout = 0;
+                            self.startLockout((err && err.retry_after) || 60);
+                        } else if (code === "captcha_invalid") {
+                            self.alertType = "error";
+                            self.alertMessage =
+                                serverMsg || "Security verification code did not match. Please try the new code.";
+                            self.captchaError = "Code did not match or expired. Enter the new code above.";
+                            if (rotatedCaptcha) {
+                                self.$nextTick(function () {
+                                    self.focusCaptcha();
+                                });
+                            }
+                        } else if (code === "captcha_required") {
+                            self.alertType = "warning";
+                            self.alertMessage =
+                                serverMsg || "Please complete the security verification below to sign in.";
+                            self.captchaError = "Enter the security code shown above.";
+                            if (rotatedCaptcha) {
+                                self.$nextTick(function () {
+                                    self.focusCaptcha();
+                                });
+                            }
+                        } else if (code === "account_suspended") {
+                            self.alertType = "error";
+                            self.alertMessage =
+                                serverMsg || "This account has been suspended. Please contact an administrator.";
+                        } else {
+                            self.alertType = "error";
+                            self.alertMessage =
+                                serverMsg ||
+                                self.tOr("views.authenticate.components.Login.login_error", "Invalid username or password.");
+                            self.attemptsUntilLockout =
+                                err && typeof err.attempts_until_lockout === "number" ? err.attempts_until_lockout : null;
+                            if (rotatedCaptcha && self.requiresCaptcha) {
+                                self.$nextTick(function () {
+                                    self.focusCaptcha();
+                                });
+                            }
+                        }
+                    });
             });
         },
     },
 };
 </script>
-<style rel="stylesheet/scss" lang="scss">
+<style rel="stylesheet/scss" lang="scss" scoped>
+@import "~scss_vars";
+
 .login-tab-container {
-    width: 400px;
+    width: 100%;
     max-width: 100%;
     min-width: 0;
+    padding: 24px 24px 20px;
+    box-sizing: border-box;
 
-    @media only screen and (max-width: 767px) {
-        width: 100%;
-        min-width: 0;
+    .auth-panel-head {
+        margin-bottom: 18px;
+    }
+
+    .auth-panel-title {
+        margin: 0 0 4px;
+        font-size: 21px;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        color: $text-primary;
+    }
+
+    .auth-panel-lead {
+        margin: 0;
+        font-size: 13.5px;
+        line-height: 1.4;
+        color: $text-muted;
     }
 
     .login-tab-form {
-        padding: 20px 18px 14px;
+        padding: 0;
+    }
 
-        .button-login {
-            width: 100%;
-            margin-top: 15px;
-            margin-bottom: 0;
-            margin-left: 0;
-            margin-right: 0;
-            height: 60px;
-            font-size: 18px;
+    .auth-form-item {
+        margin-bottom: 16px;
+
+        /deep/ .el-form-item__content {
+            line-height: normal;
         }
-    }
-    .bottom-info {
-        vertical-align: middle;
-        padding: 0 18px 18px;
-        .info-text {
-            text-align: left;
-            height: 40px;
-            line-height: 40px;
-            color: #ffffff;
-        }
-        .info-button {
-            text-align: right;
-            min-height: 40px;
-            line-height: 40px;
-        }
-    }
-    .el-form-item {
-        margin-bottom: 24px;
-    }
 
-    .el-form-item__error {
-        padding-left: 5px;
-    }
-
-    .password-input-wrap {
-        position: relative;
-
-        .el-input__inner {
-            padding-right: 38px;
+        /deep/ .el-form-item__error {
+            position: static;
+            padding-top: 5px;
+            padding-left: 1px;
+            font-size: 12px;
+            line-height: 1.35;
+            color: #dc2626;
         }
     }
 
-    .show-pwd {
-        position: absolute;
-        right: 8px;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 16px;
-        color: #606266;
-        background: transparent;
-        border: 0;
-        cursor: pointer;
-        line-height: 1;
-        padding: 6px;
-        display: inline-flex;
+    .button-login {
+        width: 100%;
+        height: 44px;
+        margin: 4px 0 0;
+        font-size: 15px;
+    }
+
+    .auth-secondary-links {
+        display: flex;
         align-items: center;
-        justify-content: center;
-        border-radius: 4px;
-
-        &:hover {
-            color: #303133;
-        }
-
-        &:focus {
-            outline: 2px solid #409eff;
-            outline-offset: 1px;
-        }
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid $border-subtle;
     }
 
-    @media only screen and (max-width: 767px) {
-        .login-tab-form {
-            padding: 16px 14px 12px;
+    .auth-link-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        padding: 4px 2px;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 500;
+        color: $text-secondary;
+        cursor: pointer;
+        transition: color 0.15s ease;
 
-            .button-login {
-                height: 48px;
-                font-size: 16px;
+        &:hover:not(.is-disabled) {
+            color: $text-primary;
+            text-decoration: underline;
+        }
+
+        &.is-accent {
+            color: $accent-blue;
+            font-weight: 600;
+
+            &:hover:not(.is-disabled) {
+                color: $accent-blue-hover;
             }
         }
 
-        .bottom-info {
-            padding: 0 14px 14px;
+        &.is-disabled {
+            color: #94a3b8;
+            cursor: not-allowed;
         }
+
+        &:focus-visible {
+            outline: 2px solid $accent-blue;
+            outline-offset: 2px;
+        }
+    }
+}
+
+@media (max-width: 767px) {
+    .login-tab-container {
+        padding: 18px 16px 16px;
     }
 }
 </style>

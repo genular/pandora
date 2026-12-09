@@ -13,6 +13,103 @@ import { clearClosedLoopSession } from "@/utils/closedLoopSession";
 import { clearFigurePack } from "@/utils/figurePack";
 import queueWatcherBus from "@/utils/queueWatcherBus";
 
+function parseRetryAfterHeader(data, headers) {
+    if (data && typeof data.retry_after !== "undefined" && data.retry_after !== null) {
+        var bodySecs = Number(data.retry_after);
+        if (isFinite(bodySecs) && bodySecs > 0) {
+            return Math.ceil(bodySecs);
+        }
+    }
+    if (headers && typeof headers === "object") {
+        var rawHeader =
+            typeof headers["retry-after"] !== "undefined"
+                ? headers["retry-after"]
+                : headers["Retry-After"];
+        if (typeof rawHeader !== "undefined" && rawHeader !== null && String(rawHeader).trim() !== "") {
+            var trimmed = String(rawHeader).trim();
+            var numeric = Number(trimmed);
+            if (isFinite(numeric) && numeric > 0) {
+                return Math.ceil(numeric);
+            }
+            var parsedDate = Date.parse(trimmed);
+            if (isFinite(parsedDate)) {
+                var diffSecs = Math.ceil((parsedDate - Date.now()) / 1000);
+                if (diffSecs > 0) {
+                    return diffSecs;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+function normalizeAuthError(error, fallbackMessage) {
+    var fallback = fallbackMessage || "Authentication failed. Please try again.";
+    var response = error && error.response ? error.response : null;
+    var data =
+        response && response.data && typeof response.data === "object"
+            ? response.data
+            : error && typeof error === "object" && Object.prototype.hasOwnProperty.call(error, "success")
+                ? error
+                : null;
+    var headers = response && response.headers ? response.headers : null;
+    var status =
+        response && typeof response.status === "number"
+            ? response.status
+            : error && typeof error.status === "number"
+                ? error.status
+                : 0;
+    var code = data && typeof data.code === "string" ? data.code : "";
+    var rawMessage = data && typeof data.message !== "undefined" ? data.message : "";
+    var messages = [];
+    var message = "";
+
+    if (Array.isArray(rawMessage)) {
+        for (var i = 0; i < rawMessage.length; i++) {
+            var entry = rawMessage[i];
+            if (entry !== null && typeof entry !== "undefined" && String(entry).trim() !== "") {
+                messages.push(String(entry).trim());
+            }
+        }
+        message = messages.join(" ") || fallback;
+    } else if (typeof rawMessage === "string" && rawMessage.trim() !== "") {
+        message = rawMessage.trim();
+        messages = [message];
+    } else if (error && error.code === "ECONNABORTED") {
+        code = code || "timeout";
+        message = "Request timed out while waiting for the server. Please try again.";
+    } else if (error && error.request && !response) {
+        code = code || "network_error";
+        message = "Unable to reach the server. Please check your connection and try again.";
+    } else {
+        message = fallback;
+    }
+
+    var retryAfter = parseRetryAfterHeader(data, headers);
+    var requiresCaptcha = Boolean(
+        (data && data.requires_captcha === true) ||
+            code === "captcha_required" ||
+            code === "captcha_invalid"
+    );
+    var captcha = data && data.captcha && typeof data.captcha === "object" ? data.captcha : null;
+    var attemptsUntilLockout =
+        data && typeof data.attempts_until_lockout === "number" && isFinite(data.attempts_until_lockout)
+            ? data.attempts_until_lockout
+            : null;
+
+    return {
+        success: false,
+        status: status,
+        code: code,
+        message: message,
+        messages: messages,
+        requires_captcha: requiresCaptcha,
+        captcha: captcha,
+        retry_after: retryAfter,
+        attempts_until_lockout: attemptsUntilLockout,
+    };
+}
+
 const user = {
     state: {
         username: estore.get("user-username") || "",
@@ -92,31 +189,56 @@ const user = {
         },
         userLogin({ commit }, user) {
             return new Promise((resolve, reject) => {
-                ApiBackendUserLogin(user.username, user.password)
+                var rawUsername = user && typeof user.username === "string" ? user.username.trim() : "";
+                var password = user && typeof user.password === "string" ? user.password : "";
+                var captcha = user && user.captcha ? user.captcha : null;
+                ApiBackendUserLogin(rawUsername, password, captcha)
                     .then(response => {
-                        if (response.data.success === true) {
-                            commit("SET_USERNAME", user.username);
-                            commit("SET_AUTH_TOKEN", response.data.auth_token);
+                        var data = response && response.data ? response.data : null;
+                        if (data && data.success === true) {
+                            var canonicalUsername =
+                                typeof data.username === "string" && data.username.trim() !== ""
+                                    ? data.username.trim()
+                                    : rawUsername;
+                            commit("SET_USERNAME", canonicalUsername);
+                            commit("SET_AUTH_TOKEN", data.auth_token);
                             resolve(true);
                         } else {
-                            reject(false);
+                            reject(normalizeAuthError({ response: response }, "Invalid username or password."));
                         }
                     })
                     .catch(error => {
-                        console.log(error);
-                        reject(error);
+                        reject(normalizeAuthError(error, "Invalid username or password."));
                     });
             });
         },
         userPasswordReset({ commit }, user) {
             return new Promise((resolve, reject) => {
-                ApiBackendUserPasswordReset(user.email, user.password, user.registration_key)
+                var email = user && typeof user.email === "string" ? user.email.trim() : "";
+                var password = user && typeof user.password === "string" ? user.password : "";
+                var registrationKey = user && typeof user.registration_key === "string" ? user.registration_key.trim() : "";
+                var captcha = user && user.captcha ? user.captcha : null;
+                ApiBackendUserPasswordReset(email, password, registrationKey, captcha)
                     .then(response => {
-                        resolve(response.data);
+                        var data = response && response.data ? response.data : null;
+                        if (data && data.success === true) {
+                            resolve(data);
+                        } else {
+                            reject(
+                                normalizeAuthError(
+                                    { response: response },
+                                    "Could not reset password. Please check your details and try again."
+                                )
+                            );
+                        }
                     })
                     .catch(error => {
-                        console.log(error);
-                        reject(error);
+                        reject(
+                            normalizeAuthError(
+                                error,
+                                "Could not reset password. Please check your details and try again."
+                            )
+                        );
                     });
             });
         },
