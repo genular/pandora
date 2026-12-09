@@ -245,6 +245,7 @@
   "sidebar.additional_modules": "Modules",
   "sidebar.additional_modules_rnaseq": "RNA-seq",
   "sidebar.administration": "Administration",
+  "sidebar.api_docs": "API & Docs",
   "sidebar.dashboard": "Dashboard",
   "sidebar.settings": "Settings",
   "sidebar.supervised_learning": "Predictive",

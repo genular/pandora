@@ -48,6 +48,12 @@
                             {{ generateRouteTitle("administration") }}
                         </el-dropdown-item>
                     </router-link>
+                    <router-link to="/api/index">
+                        <el-dropdown-item>
+                            <i class="fa fa-key" style="margin-right: 4px; color: #0f766e;" aria-hidden="true"></i>
+                            {{ generateRouteTitle("api_docs") }}
+                        </el-dropdown-item>
+                    </router-link>
                     <router-link to="/settings/?startIndex=1">
                         <el-dropdown-item>
                             {{ generateRouteTitle("settings") }}

@@ -36,37 +36,39 @@
                         </span>
                     </div>
 
-                    <div v-if="hasChecked && !checkFailed" class="sys-pop__git-rows">
-                        <div class="sys-pop__git-row">
-                            <span class="sys-pop__git-label">Frontend</span>
-                            <span class="sys-pop__git-value" :class="{ 'is-behind': frontendBehind > 0 }">
-                                {{ frontendStatusText }}
-                            </span>
+                    <template v-if="isGlobalAdmin">
+                        <div v-if="hasChecked && !checkFailed" class="sys-pop__git-rows">
+                            <div class="sys-pop__git-row">
+                                <span class="sys-pop__git-label">Frontend</span>
+                                <span class="sys-pop__git-value" :class="{ 'is-behind': frontendBehind > 0 }">
+                                    {{ frontendStatusText }}
+                                </span>
+                            </div>
+                            <div class="sys-pop__git-row">
+                                <span class="sys-pop__git-label">Backend</span>
+                                <span class="sys-pop__git-value" :class="{ 'is-behind': backendBehind > 0 }">
+                                    {{ backendStatusText }}
+                                </span>
+                            </div>
                         </div>
-                        <div class="sys-pop__git-row">
-                            <span class="sys-pop__git-label">Backend</span>
-                            <span class="sys-pop__git-value" :class="{ 'is-behind': backendBehind > 0 }">
-                                {{ backendStatusText }}
-                            </span>
+                        <div v-else-if="checkFailed" class="sys-pop__git-muted">
+                            Remote git check unavailable on this host
                         </div>
-                    </div>
-                    <div v-else-if="checkFailed" class="sys-pop__git-muted">
-                        Remote git check unavailable on this host
-                    </div>
-                    <div v-else class="sys-pop__git-muted">
-                        Checking remote repository status...
-                    </div>
+                        <div v-else class="sys-pop__git-muted">
+                            Checking remote repository status...
+                        </div>
 
-                    <el-button
-                        type="default"
-                        size="mini"
-                        class="sys-pop__check-btn"
-                        :loading="isManualChecking"
-                        icon="el-icon-refresh"
-                        @click="handleManualCheck"
-                    >
-                        {{ isManualChecking ? "Checking..." : "Check for updates" }}
-                    </el-button>
+                        <el-button
+                            type="default"
+                            size="mini"
+                            class="sys-pop__check-btn"
+                            :loading="isManualChecking"
+                            icon="el-icon-refresh"
+                            @click="handleManualCheck"
+                        >
+                            {{ isManualChecking ? "Checking..." : "Check for updates" }}
+                        </el-button>
+                    </template>
                 </div>
 
                 <!-- Quick Actions -->
@@ -92,6 +94,13 @@
                         </span>
                         <span class="sys-pop__item-text">Administration Center</span>
                         <span v-if="isBehind" class="sys-pop__item-badge is-alert">Update</span>
+                    </button>
+
+                    <button type="button" class="sys-pop__item" @click="navigateToApiDocs">
+                        <span class="sys-pop__item-icon">
+                            <i class="fa fa-key" aria-hidden="true"></i>
+                        </span>
+                        <span class="sys-pop__item-text">API Keys &amp; OpenAPI Docs</span>
                     </button>
 
                     <button type="button" class="sys-pop__item" @click="navigateToSettings">
@@ -327,6 +336,12 @@ export default {
             this.fetchUpdates(true);
         },
         fetchUpdates(isManual) {
+            if (!this.isGlobalAdmin) {
+                this.hasChecked = true;
+                this.checkFailed = true;
+                this.isManualChecking = false;
+                return Promise.resolve();
+            }
             const manual = Boolean(isManual);
             if (manual) {
                 this.isManualChecking = true;
@@ -434,6 +449,10 @@ export default {
         navigateToAdminCenter() {
             this.closePopover();
             this.$router.push(this.isBehind ? "/admin/index?tab=system" : "/admin/index");
+        },
+        navigateToApiDocs() {
+            this.closePopover();
+            this.$router.push("/api/index");
         },
         navigateToSettings() {
             this.closePopover();

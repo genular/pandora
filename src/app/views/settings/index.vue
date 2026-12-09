@@ -75,6 +75,23 @@
             </el-col>
             <!-- ACTION BOXES -->
             <el-col :xs="24" :sm="24" :md="24" :lg="10" class="settings-col">
+                <el-card class="box-card">
+                    <div slot="header" class="clearfix settings-card-title">
+                        <i class="fa fa-key settings-card-icon" style="color: #0f766e;" aria-hidden="true"></i>
+                        <span>Personal API Keys &amp; OpenAPI Reference</span>
+                    </div>
+                    <p class="settings-section-hint">
+                        Generate, reveal, copy, or delete personal API keys (up to 10 per account) and explore live OpenAPI 3.0.3 documentation with interactive endpoint testing.
+                    </p>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <el-button size="small" type="primary" plain icon="fa fa-key" @click="$router.push('/api/index')">
+                            Manage API Keys
+                        </el-button>
+                        <el-button size="small" plain icon="fa fa-book" @click="$router.push('/api/index?tab=reference')">
+                            OpenAPI Docs
+                        </el-button>
+                    </div>
+                </el-card>
                 <el-card v-if="isGlobalAdmin" ref="debugCard" class="box-card" :class="{ 'is-focused-section': highlightedSection === 1 }">
                     <div slot="header" class="clearfix settings-card-title">
                         <i class="fa fa-shield settings-card-icon" style="color: #2563eb;" aria-hidden="true"></i>

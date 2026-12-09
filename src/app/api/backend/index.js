@@ -1245,3 +1245,65 @@ export function adminDeletePublicDataset(payload, extraConfig) {
         )
     );
 }
+
+export function fetchUserApiKeys(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/api-keys",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function createUserApiKey(payload, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/api-keys/create",
+                method: "POST",
+                data: payload || {},
+            },
+            extraConfig
+        )
+    );
+}
+
+export function revealUserApiKey(keyId, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/api-keys/" + encodeURIComponent(String(keyId)) + "/reveal",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
+export function deleteUserApiKey(keyId, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/user/api-keys/delete",
+                method: "POST",
+                data: { id: keyId },
+            },
+            extraConfig
+        )
+    );
+}
+
+export function fetchOpenApiSpec(extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/api/openapi.json",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
