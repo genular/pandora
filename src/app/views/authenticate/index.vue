@@ -99,6 +99,16 @@
                         <i class="el-icon-info" aria-hidden="true"></i>
                         <span>{{ demoNoticeText || demoDisabledMessage }}</span>
                     </div>
+                    <div
+                        v-else-if="needsInitialSetup && activeAction === 'register'"
+                        class="demo-mode-strip"
+                        role="status"
+                        aria-live="polite"
+                        data-testid="first-run-setup-notice"
+                    >
+                        <i class="el-icon-info" aria-hidden="true"></i>
+                        <span>Fresh installation detected &mdash; no accounts exist yet. The first account you create will become the Global Administrator.</span>
+                    </div>
 
                     <div
                         :id="'auth-panel-' + activeAction"
@@ -231,6 +241,7 @@ export default {
             readinessChecking: false,
             readinessManualChecking: false,
             readinessConsecutivePending: 0,
+            needsInitialSetup: false,
         };
     },
     computed: {
@@ -358,6 +369,7 @@ export default {
         this._readinessElapsedTimer = null;
         this._cancelReadinessProbe = null;
         this._readinessProbeSeq = 0;
+        this._didAutoOpenSetup = false;
 
         this._onVisibilityChange = function () {
             var hidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
@@ -449,10 +461,10 @@ export default {
             if (
                 this.$store &&
                 this.$store.getters &&
-                typeof this.$store.getters.server_address_backend === "string" &&
-                this.$store.getters.server_address_backend.trim() !== ""
+                typeof this.$store.getters.user_settings_server_address_backend === "string" &&
+                this.$store.getters.user_settings_server_address_backend.trim() !== ""
             ) {
-                return this.$store.getters.server_address_backend.trim();
+                return this.$store.getters.user_settings_server_address_backend.trim();
             }
             return "";
         },
@@ -598,8 +610,20 @@ export default {
                     self.readinessLabel = result.label || "All core services are ready.";
                     self.readinessServices = result.services || null;
                     self.readinessWorkers = result.workers || null;
+                    self.needsInitialSetup = Boolean(result.needsSetup === true && !self.isDemoServer);
+                    var hasToken = Boolean(self.$store && self.$store.getters && self.$store.getters.auth_token);
+                    if (self.needsInitialSetup && !hasToken && !self._didAutoOpenSetup && self.activeAction === "login") {
+                        self._didAutoOpenSetup = true;
+                        self.navigateTo("register", false);
+                    }
                     if (self.isConfigured === false) {
                         self.configureBackendServers();
+                    } else if (hasToken) {
+                        var safeTarget = getSafeRedirect(self.$route && self.$route.query ? self.$route.query.redirect : "");
+                        var nav = self.$router.replace(safeTarget || "/dashboard");
+                        if (nav && typeof nav.catch === "function") {
+                            nav.catch(function () {});
+                        }
                     }
                     return;
                 }

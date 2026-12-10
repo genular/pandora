@@ -205,6 +205,10 @@ module.exports = (environment) => {
                         from: SRC_DIR + "/robots.txt",
                         to: SRC_DIR + "/../" + output + "/robots.txt",
                     },
+                    {
+                        from: SRC_DIR + "/runtime-config.js",
+                        to: SRC_DIR + "/../" + output + "/runtime-config.js",
+                    },
                 ],
                 { ignore: [".*"] }
             ),

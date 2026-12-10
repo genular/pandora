@@ -2,6 +2,9 @@ import router from "./router";
 import { store } from "@/store";
 import estore from "@/utils/storage/settings";
 import { isAuthRouteAllowed, getSafeRedirect, buildLoginLocation } from "@/utils/viewState";
+import { isTransientConnectivityError } from "@/utils/request";
+
+var deferAuthHydrationForReadiness = false;
 
 import { Message } from "element-ui";
 import NProgress from "nprogress"; // progress bar
@@ -117,6 +120,11 @@ router.beforeEach((to, from, next) => {
 
     // 2nd check if user is logged in
     if (hasAuthToken) {
+        if (onAuthPath && deferAuthHydrationForReadiness) {
+            deferAuthHydrationForReadiness = false;
+            next();
+            return;
+        }
         if (!store.getters.user_role) {
             store
                 .dispatch("getUserDetails")
@@ -155,6 +163,18 @@ router.beforeEach((to, from, next) => {
                     console.log(error);
 
                     var loginTarget = Object.assign({}, buildLoginLocation(onAuthPath ? pendingRedirect : to.fullPath, "login"), { replace: true });
+                    // Preserve the stored token when the server is restarting or momentarily unreachable
+                    // so the authenticate startup gate waits for readiness and returns the user seamlessly.
+                    if (isTransientConnectivityError(error)) {
+                        if (onAuthPath) {
+                            next();
+                            return;
+                        }
+                        deferAuthHydrationForReadiness = true;
+                        next(loginTarget);
+                        NProgress.done();
+                        return;
+                    }
                     store
                         .dispatch("userLogout")
                         .then(() => {

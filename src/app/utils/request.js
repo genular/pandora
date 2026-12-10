@@ -5,10 +5,62 @@ import { store } from "@/store";
 import { isValidServerUrl, sanitizeServerUrl } from "@/utils/sanitize";
 import { buildLoginHashUrl } from "@/utils/viewState";
 import { recordAnalyticsResponse } from "@/utils/assistantScreenContext";
+import {
+    notifyBackendUnavailable,
+    notifyBackendReachable,
+    isConnectionDegraded,
+} from "@/utils/connectionMonitor";
 
 var DEFAULT_TIMEOUT_MS = 45000;
 var LONG_TASK_TIMEOUT_MS = 300000;
 var NOTIFY_COOLDOWN_MS = 5000;
+var GET_RETRY_MAX = 2;
+var GET_RETRY_BASE_MS = 500;
+var GET_RETRY_MAX_AFTER_MS = 2500;
+
+export function isTransientConnectivityError(error) {
+    if (!error || axios.isCancel(error)) {
+        return false;
+    }
+    if (typeof error.response !== "undefined" && error.response !== null) {
+        var code = error.response.status;
+        return code === 502 || code === 503;
+    }
+    return Boolean(error.request && error.code !== "ECONNABORTED");
+}
+
+function shouldRetryTransientGet(error, cfg) {
+    if (!cfg || cfg.skipRetry === true) {
+        return false;
+    }
+    if (String(cfg.method || "get").toLowerCase() !== "get") {
+        return false;
+    }
+    if (cfg.signal && cfg.signal.aborted) {
+        return false;
+    }
+    if (String(cfg.responseType || "").toLowerCase() === "stream") {
+        return false;
+    }
+    if (!error || !error.response || (error.response.status !== 502 && error.response.status !== 503)) {
+        return false;
+    }
+    var count = typeof cfg.__pandoraRetryCount === "number" ? cfg.__pandoraRetryCount : 0;
+    return count < GET_RETRY_MAX;
+}
+
+function computeTransientRetryDelayMs(error, attempt) {
+    var headers = error && error.response && error.response.headers ? error.response.headers : null;
+    var rawAfter = headers ? headers["retry-after"] || headers["Retry-After"] : null;
+    if (typeof rawAfter === "string" || typeof rawAfter === "number") {
+        var secs = parseFloat(String(rawAfter).trim());
+        if (isFinite(secs) && secs > 0) {
+            return Math.min(GET_RETRY_MAX_AFTER_MS, Math.max(250, Math.round(secs * 1000)));
+        }
+    }
+    var jitter = Math.floor(Math.random() * 200);
+    return Math.min(GET_RETRY_MAX_AFTER_MS, GET_RETRY_BASE_MS * Math.pow(2, attempt) + jitter);
+}
 var PUBLIC_AUTH_ENDPOINTS = [
     "/backend/user/login",
     "/backend/user/register",
@@ -251,6 +303,7 @@ service.interceptors.response.use(
         if (isRedirecting401 && store.getters.auth_token) {
             isRedirecting401 = false;
         }
+        notifyBackendReachable();
         try {
             if (response && response.config && response.data) {
                 recordAnalyticsResponse(
@@ -271,8 +324,28 @@ service.interceptors.response.use(
         }
 
         var cfg = error && error.config ? error.config : null;
+        if (shouldRetryTransientGet(error, cfg)) {
+            var attempt = typeof cfg.__pandoraRetryCount === "number" ? cfg.__pandoraRetryCount : 0;
+            cfg.__pandoraRetryCount = attempt + 1;
+            var delayMs = computeTransientRetryDelayMs(error, attempt);
+            return new Promise(function (resolve) {
+                setTimeout(resolve, delayMs);
+            }).then(function () {
+                return service(cfg);
+            });
+        }
+
         var silent = Boolean(cfg && cfg.silentError === true);
         var reqUrl = cfg && typeof cfg.url === "string" ? cfg.url : "";
+        var skipMonitor = Boolean(cfg && cfg.skipConnectionMonitor === true) || reqUrl.indexOf("/backend/system/ready") !== -1;
+        var suppressBecauseBanner = false;
+        if (!skipMonitor && isTransientConnectivityError(error)) {
+            notifyBackendUnavailable();
+            var hashNow = typeof window !== "undefined" && window.location && typeof window.location.hash === "string" ? window.location.hash : "";
+            if (isConnectionDegraded() && hashNow.indexOf("#/authenticate") !== 0) {
+                suppressBecauseBanner = true;
+            }
+        }
 
         // Error message displayed to user
         let errorMessage = "";
@@ -319,7 +392,7 @@ service.interceptors.response.use(
             errorMessage = "Request failed and could not be prepared. Please try again later.";
         }
 
-        if (!silent && errorMessage !== "") {
+        if (!silent && !suppressBecauseBanner && errorMessage !== "") {
             showDedupedNotification(statusKey + ":" + errorMessage, {
                 title: "Remote request failed",
                 message: errorMessage,

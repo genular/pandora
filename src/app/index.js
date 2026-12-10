@@ -4,6 +4,7 @@
  * @Last Modified by:   LogIN-
  * @Last Modified time: 2021-01-21 10:13:54
  */
+import "./utils/bootstrapRuntimeConfig";
 import Vue from "vue";
 import env_vars from "env_vars";
 

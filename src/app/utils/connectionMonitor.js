@@ -1,0 +1,308 @@
+import Vue from "vue";
+import { store } from "@/store";
+import { fetchSystemReadiness } from "@/utils/readinessProbe";
+
+var POLL_BASE_MS = 2500;
+var POLL_BACKOFF_MS = 4000;
+var POLL_BACKOFF_AFTER = 8;
+var RESTORED_HIDE_MS = 2400;
+
+export var connectionState = Vue.observable({
+    status: "online", // "online" | "offline" | "reconnecting" | "restored"
+    stage: "ready",
+    label: "",
+    workers: null,
+    checking: false,
+    manualChecking: false,
+});
+
+var initialized = false;
+var pollTimer = null;
+var restoredTimer = null;
+var cancelInFlight = null;
+var probeSeq = 0;
+var consecutivePending = 0;
+var onOfflineHandler = null;
+var onOnlineHandler = null;
+var onVisibilityHandler = null;
+
+function isOnAuthenticateHash() {
+    if (typeof window === "undefined" || !window.location || typeof window.location.hash !== "string") {
+        return false;
+    }
+    return window.location.hash.indexOf("#/authenticate") === 0;
+}
+
+function resolveBackendBaseUrl() {
+    if (store && store.getters) {
+        var fromStore = store.getters.user_settings_server_address_backend;
+        if (typeof fromStore === "string" && fromStore.trim() !== "") {
+            return fromStore.trim();
+        }
+    }
+    var cfg = Vue.prototype.$config;
+    if (cfg && cfg.server && typeof cfg.server.backend === "string" && cfg.server.backend.trim() !== "") {
+        return cfg.server.backend.trim();
+    }
+    return "";
+}
+
+function clearTimers() {
+    if (pollTimer !== null) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+    }
+    if (restoredTimer !== null) {
+        clearTimeout(restoredTimer);
+        restoredTimer = null;
+    }
+}
+
+function abortInFlight() {
+    if (typeof cancelInFlight === "function") {
+        try {
+            cancelInFlight();
+        } catch (e) {
+            // Ignore cancellation cleanup errors
+        }
+        cancelInFlight = null;
+    }
+}
+
+function markRestored() {
+    clearTimers();
+    abortInFlight();
+    consecutivePending = 0;
+    connectionState.checking = false;
+    connectionState.manualChecking = false;
+    connectionState.stage = "ready";
+    connectionState.workers = null;
+    if (connectionState.status === "offline" || connectionState.status === "reconnecting") {
+        connectionState.status = "restored";
+        connectionState.label = "Connection restored.";
+        restoredTimer = setTimeout(function () {
+            restoredTimer = null;
+            if (connectionState.status === "restored") {
+                connectionState.status = "online";
+                connectionState.label = "";
+            }
+        }, RESTORED_HIDE_MS);
+    } else {
+        connectionState.status = "online";
+        connectionState.label = "";
+    }
+}
+
+function scheduleNextPoll() {
+    if (!initialized || isOnAuthenticateHash()) {
+        return;
+    }
+    if (connectionState.status !== "reconnecting") {
+        return;
+    }
+    if (pollTimer !== null) {
+        clearTimeout(pollTimer);
+    }
+    var isHidden = typeof document !== "undefined" && Boolean(document.hidden);
+    var delay = consecutivePending >= POLL_BACKOFF_AFTER || isHidden ? POLL_BACKOFF_MS : POLL_BASE_MS;
+    pollTimer = setTimeout(function () {
+        pollTimer = null;
+        runProbe(false);
+    }, delay);
+}
+
+function runProbe(isManual) {
+    if (!initialized) {
+        return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        clearTimers();
+        abortInFlight();
+        connectionState.status = "offline";
+        connectionState.stage = "offline";
+        connectionState.label = "You appear to be offline. Waiting for network connection...";
+        connectionState.workers = null;
+        connectionState.checking = false;
+        connectionState.manualChecking = false;
+        return;
+    }
+    var seq = ++probeSeq;
+    connectionState.checking = true;
+    if (isManual) {
+        connectionState.manualChecking = true;
+    }
+    fetchSystemReadiness(resolveBackendBaseUrl(), {
+        timeoutMs: 5000,
+        onCancel: function (cancelFn) {
+            cancelInFlight = cancelFn;
+        },
+    }).then(function (result) {
+        if (!initialized || seq !== probeSeq) {
+            return;
+        }
+        cancelInFlight = null;
+        connectionState.checking = false;
+        connectionState.manualChecking = false;
+        if (result && result.aborted) {
+            return;
+        }
+        if (result && result.ready === true) {
+            markRestored();
+            return;
+        }
+        consecutivePending += 1;
+        connectionState.status = "reconnecting";
+        connectionState.stage = (result && result.stage) || "connecting";
+        connectionState.label =
+            (result && result.label) || "Reconnecting to PANDORA server...";
+        connectionState.workers = (result && result.workers) || null;
+        scheduleNextPoll();
+    });
+}
+
+export function isConnectionDegraded() {
+    return connectionState.status === "offline" || connectionState.status === "reconnecting";
+}
+
+export function notifyBackendUnavailable() {
+    if (!initialized || isOnAuthenticateHash()) {
+        return;
+    }
+    if (restoredTimer !== null) {
+        clearTimeout(restoredTimer);
+        restoredTimer = null;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        connectionState.status = "offline";
+        connectionState.stage = "offline";
+        connectionState.label = "You appear to be offline. Waiting for network connection...";
+        connectionState.workers = null;
+        return;
+    }
+    if (connectionState.status !== "reconnecting") {
+        connectionState.status = "reconnecting";
+        connectionState.stage = "connecting";
+        connectionState.label = "Reconnecting to PANDORA server...";
+        connectionState.workers = null;
+        consecutivePending = 0;
+    }
+    if (!connectionState.checking && pollTimer === null) {
+        runProbe(false);
+    }
+}
+
+export function notifyBackendReachable() {
+    if (!initialized) {
+        return;
+    }
+    if (connectionState.status === "offline") {
+        markRestored();
+    } else if (connectionState.status === "reconnecting" && !connectionState.checking) {
+        if (pollTimer !== null) {
+            clearTimeout(pollTimer);
+            pollTimer = null;
+        }
+        runProbe(false);
+    }
+}
+
+export function triggerManualReconnect() {
+    if (!initialized) {
+        return;
+    }
+    if (pollTimer !== null) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+    }
+    abortInFlight();
+    if (connectionState.status === "online" || connectionState.status === "restored") {
+        connectionState.status = "reconnecting";
+    }
+    runProbe(true);
+}
+
+export function clearConnectionBannerForAuth() {
+    clearTimers();
+    abortInFlight();
+    consecutivePending = 0;
+    connectionState.checking = false;
+    connectionState.manualChecking = false;
+    connectionState.status = "online";
+    connectionState.stage = "ready";
+    connectionState.label = "";
+    connectionState.workers = null;
+}
+
+export function initConnectionMonitor() {
+    if (initialized || typeof window === "undefined") {
+        return;
+    }
+    initialized = true;
+    onOfflineHandler = function () {
+        if (isOnAuthenticateHash()) {
+            return;
+        }
+        clearTimers();
+        abortInFlight();
+        connectionState.status = "offline";
+        connectionState.stage = "offline";
+        connectionState.label = "You appear to be offline. Waiting for network connection...";
+        connectionState.workers = null;
+    };
+    onOnlineHandler = function () {
+        if (isOnAuthenticateHash()) {
+            return;
+        }
+        if (connectionState.status === "offline" || connectionState.status === "reconnecting") {
+            connectionState.status = "reconnecting";
+            connectionState.stage = "connecting";
+            connectionState.label = "Network back online. Checking PANDORA server...";
+            if (pollTimer !== null) {
+                clearTimeout(pollTimer);
+                pollTimer = null;
+            }
+            runProbe(false);
+        }
+    };
+    onVisibilityHandler = function () {
+        if (
+            typeof document !== "undefined" &&
+            !document.hidden &&
+            connectionState.status === "reconnecting" &&
+            !connectionState.checking &&
+            !isOnAuthenticateHash()
+        ) {
+            if (pollTimer !== null) {
+                clearTimeout(pollTimer);
+                pollTimer = null;
+            }
+            runProbe(false);
+        }
+    };
+    window.addEventListener("offline", onOfflineHandler);
+    window.addEventListener("online", onOnlineHandler);
+    if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", onVisibilityHandler);
+    }
+}
+
+export function teardownConnectionMonitor() {
+    if (!initialized || typeof window === "undefined") {
+        return;
+    }
+    initialized = false;
+    clearTimers();
+    abortInFlight();
+    if (onOfflineHandler) {
+        window.removeEventListener("offline", onOfflineHandler);
+        onOfflineHandler = null;
+    }
+    if (onOnlineHandler) {
+        window.removeEventListener("online", onOnlineHandler);
+        onOnlineHandler = null;
+    }
+    if (onVisibilityHandler && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityHandler);
+        onVisibilityHandler = null;
+    }
+}
