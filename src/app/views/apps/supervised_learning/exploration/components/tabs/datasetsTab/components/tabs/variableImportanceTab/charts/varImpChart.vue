@@ -3,8 +3,8 @@
         <div class="varimp-controls-bar">
             <div class="varimp-controls-grid">
                 <div class="varimp-control-field">
-                    <label class="varimp-control-label">Theme</label>
-                    <el-select v-model="settingsForm.theme" size="small" placeholder="Select" @change="redrawImage" class="varimp-control-input">
+                    <label class="varimp-control-label">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.theme") }}</label>
+                    <el-select v-model="settingsForm.theme" size="small" :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.select_placeholder')" @change="redrawImage" class="varimp-control-input">
                         <el-option v-for="item in settingOptions.theme" :key="item.id" :label="item.name" :value="item.id">
                             <span style="float: left">{{ item.name }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px">
@@ -21,15 +21,15 @@
                 </div>
 
                 <div class="varimp-control-field">
-                    <label class="varimp-control-label">Color</label>
-                    <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select" @change="redrawImage" class="varimp-control-input">
+                    <label class="varimp-control-label">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.color") }}</label>
+                    <el-select v-model="settingsForm.colorPalette" size="small" :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.select_placeholder')" @change="redrawImage" class="varimp-control-input">
                         <el-option v-for="item in settingOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
                             <span style="float: left">{{ item.value }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px">
                                 <el-tooltip placement="top">
                                     <div slot="content" style="text-align: center;">
                                         <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px;" /><br />
-                                        <span style="max-width: 125px; width: 150px; display: block;">colorblind: {{ item.colorblind }}</span>
+                                        <span style="max-width: 125px; width: 150px; display: block;">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.colorblind", { value: item.colorblind }) }}</span>
                                     </div>
                                     <span class="el-icon-info"></span>
                                 </el-tooltip>
@@ -39,7 +39,7 @@
                 </div>
 
                 <div class="varimp-control-field">
-                    <label class="varimp-control-label">Font</label>
+                    <label class="varimp-control-label">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.font") }}</label>
                     <el-input-number
                         size="small"
                         controls-position="right"
@@ -52,7 +52,7 @@
                 </div>
 
                 <div class="varimp-control-field">
-                    <label class="varimp-control-label">Dot</label>
+                    <label class="varimp-control-label">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.dot") }}</label>
                     <el-input-number
                         size="small"
                         controls-position="right"
@@ -65,7 +65,7 @@
                 </div>
 
                 <div class="varimp-control-field">
-                    <label class="varimp-control-label">Ratio</label>
+                    <label class="varimp-control-label">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.ratio") }}</label>
                     <el-input-number
                         size="small"
                         controls-position="right"
@@ -86,7 +86,7 @@
                         icon="el-icon-refresh"
                         @click="redrawImage"
                     >
-                        Redraw Plot
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.controls.redraw_plot") }}
                     </el-button>
                 </div>
             </div>
@@ -100,27 +100,27 @@
                     class="stale-selection-badge"
                 >
                     <i class="el-icon-warning-outline"></i>
-                    {{ $te("views.apps.supervised_learning.exploration.varimp.selection_updated") ? $t("views.apps.supervised_learning.exploration.varimp.selection_updated") : "Selection updated — click Redraw" }}
+                    {{ $t("views.apps.supervised_learning.exploration.varimp.selection_updated") }}
                 </el-tag>
             </div>
         </div>
 
         <plot-viewer
             :src="plotUrl"
-            title="Feature Distribution Across Dataset"
+            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.title')"
             filename="variableImportance-boxplot"
-            alt="Feature distribution boxplot"
+            :alt="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.alt')"
             :loading="loadingPlot"
-            loading-text="Rendering feature boxplot..."
+            :loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.loading_text')"
             :show-svg-download="hasSvg"
             :resolve-svg="resolvePlotSvg"
             :cached="isPlotCached"
             :cached-at="plotCachedAt"
             :error-message="errorMessage"
-            empty-title="No boxplot generated yet"
-            empty-description="Click Redraw Plot to render distributions for the selected features."
+            :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.empty_title')"
+            :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.empty_description')"
             :show-empty-action="true"
-            empty-action-text="Redraw Plot"
+            :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.empty_action_text')"
             @cancel="cancelPlotRequest"
             @generate="redrawImage"
             @rerender="redrawImage(true)"
@@ -247,7 +247,7 @@ export default {
             this.loadingPlot = false;
             this.$message({
                 type: "info",
-                message: "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
+                message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.messages.cancelled"),
                 duration: 5000,
             });
         },
@@ -260,7 +260,7 @@ export default {
             }
             var ok = downloadBase64Svg(this._svgStore, "variableImportance-boxplot.svg");
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.messages.export_svg_error"));
             }
         },
         clearPlotAssets() {
@@ -328,7 +328,7 @@ export default {
                     } else if (nextSvg) {
                         this.plotUrl = this._blobRegistry.fromBase64(nextSvg, "image/svg+xml");
                     } else {
-                        this.errorMessage = "The server returned an empty image payload.";
+                        this.errorMessage = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.messages.empty_payload");
                     }
 
                     this._svgStore = nextSvg;

@@ -3,52 +3,64 @@
         <!-- Row 1: Ranked Model Pill Bar + Target Class + Stage View & Global Actions -->
         <div class="interp-top-row">
             <div class="interp-models-bar">
-                <span class="bar-eyebrow">Model:</span>
-                <div class="model-pills-wrap" role="tablist" aria-label="Trained models ranked by holdout performance">
-                    <button
+                <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.model_label") }}</span>
+                <div
+                    class="model-pills-wrap"
+                    role="tablist"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.models_tablist_aria')"
+                >
+                    <help-tooltip
                         v-for="(m, idx) in rankedModels"
                         :key="m.method"
-                        type="button"
-                        class="model-pill-btn"
-                        :class="{
-                            'is-active': !compareModels && activeModel === m.method,
-                            'is-flat': m.isDegenerateFlat,
-                            'is-top': idx === 0 && !m.isDegenerateFlat
-                        }"
-                        :title="formatModelTooltip(m, idx)"
-                        @click="handleSelectModel(m.method)"
+                        :content="formatModelTooltip(m, idx)"
+                        placement="top"
                     >
-                        <i v-if="idx === 0 && !m.isDegenerateFlat" class="el-icon-trophy model-pill-icon is-trophy" aria-hidden="true"></i>
-                        <i v-else-if="m.isDegenerateFlat" class="el-icon-warning-outline model-pill-icon is-warn" aria-hidden="true"></i>
-                        <span class="model-pill-name">{{ m.method }}</span>
-                        <span v-if="m.primaryMetricValue !== null && m.primaryMetricValue !== undefined" class="model-pill-metric">
-                            {{ m.primaryMetricName }} {{ formatMetric(m.primaryMetricValue) }}
-                        </span>
-                        <span v-if="m.isDegenerateFlat" class="model-pill-flat-tag">Flat</span>
-                    </button>
+                        <button
+                            type="button"
+                            class="model-pill-btn"
+                            :class="{
+                                'is-active': !compareModels && activeModel === m.method,
+                                'is-flat': m.isDegenerateFlat,
+                                'is-top': idx === 0 && !m.isDegenerateFlat
+                            }"
+                            @click="handleSelectModel(m.method)"
+                        >
+                            <i v-if="idx === 0 && !m.isDegenerateFlat" class="el-icon-trophy model-pill-icon is-trophy" aria-hidden="true"></i>
+                            <i v-else-if="m.isDegenerateFlat" class="el-icon-warning-outline model-pill-icon is-warn" aria-hidden="true"></i>
+                            <span class="model-pill-name">{{ m.method }}</span>
+                            <span v-if="m.primaryMetricValue !== null && m.primaryMetricValue !== undefined" class="model-pill-metric">
+                                {{ m.primaryMetricName }} {{ formatMetric(m.primaryMetricValue) }}
+                            </span>
+                            <span v-if="m.isDegenerateFlat" class="model-pill-flat-tag">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.flat_tag") }}</span>
+                        </button>
+                    </help-tooltip>
 
-                    <button
+                    <help-tooltip
                         v-if="canCompareModels"
-                        type="button"
-                        class="model-pill-btn is-compare-pill"
-                        :class="{ 'is-active': compareModels }"
-                        title="Overlay and compare response profiles across all selected models"
-                        @click="$emit('update:compareModels', !compareModels)"
+                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.compare_all_tooltip')"
+                        placement="top"
                     >
-                        <i class="el-icon-data-line model-pill-icon" aria-hidden="true"></i>
-                        <span>Compare All ({{ rankedModels.length }})</span>
-                    </button>
+                        <button
+                            type="button"
+                            class="model-pill-btn is-compare-pill"
+                            :class="{ 'is-active': compareModels }"
+                            @click="$emit('update:compareModels', !compareModels)"
+                        >
+                            <i class="el-icon-data-line model-pill-icon" aria-hidden="true"></i>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.compare_all", { count: rankedModels.length }) }}</span>
+                        </button>
+                    </help-tooltip>
                 </div>
             </div>
 
             <div class="interp-global-actions">
                 <div v-if="outcomeMode === 'classification' && targetClasses.length > 1" class="target-class-picker">
-                    <span class="bar-eyebrow">Target:</span>
+                    <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.target_label") }}</span>
                     <el-select
                         :value="targetClass"
                         size="mini"
                         class="target-class-select"
-                        placeholder="Target class"
+                        :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.target_placeholder')"
                         @change="$emit('change-target-class', $event)"
                     >
                         <el-option
@@ -60,46 +72,68 @@
                     </el-select>
                 </div>
 
-                <el-radio-group
-                    :value="stageView"
-                    size="mini"
-                    class="stage-view-switcher"
-                    @input="$emit('update:stageView', $event)"
-                >
-                    <el-radio-button label="interactive">Interactive</el-radio-button>
-                    <el-radio-button label="publication">Publication</el-radio-button>
-                    <el-radio-button label="split">Split</el-radio-button>
-                </el-radio-group>
+                <span class="bar-label-help">
+                    <el-radio-group
+                        :value="stageView"
+                        size="mini"
+                        class="stage-view-switcher"
+                        @input="$emit('update:stageView', $event)"
+                    >
+                        <el-radio-button :label="'interactive'">{{ $t("globals.common.interactive") }}</el-radio-button>
+                        <el-radio-button :label="'publication'">{{ $t("globals.common.publication") }}</el-radio-button>
+                        <el-radio-button :label="'split'">{{ $t("globals.common.split") }}</el-radio-button>
+                    </el-radio-group>
+                    <help-tooltip
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.stage_view_title')"
+                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.stage_view_help')"
+                        :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.stage_view_aria')"
+                        :max-width="320"
+                        placement="top"
+                    ></help-tooltip>
+                </span>
 
-                <el-button
+                <help-tooltip
                     v-if="hasCsvArtifact"
-                    size="mini"
-                    plain
-                    round
-                    icon="el-icon-download"
-                    title="Download quantitative interpretation summary table (CSV)"
-                    @click="$emit('download-csv')"
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.download_csv_tooltip')"
+                    placement="top"
                 >
-                    CSV
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        round
+                        icon="el-icon-download"
+                        @click="$emit('download-csv')"
+                    >
+                        CSV
+                    </el-button>
+                </help-tooltip>
 
-                <el-button
-                    size="mini"
-                    type="primary"
-                    plain
-                    round
-                    icon="el-icon-refresh"
-                    :loading="loading"
-                    title="Recompute interpretation profiles on R server"
-                    @click="$emit('refresh')"
+                <help-tooltip
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.refresh_tooltip')"
+                    :wrap-focusable="true"
+                    placement="top"
                 >
-                    Refresh
-                </el-button>
+                    <el-button
+                        size="mini"
+                        type="primary"
+                        plain
+                        round
+                        icon="el-icon-refresh"
+                        :loading="loading"
+                        @click="$emit('refresh')"
+                    >
+                        {{ $t("globals.common.refresh") }}
+                    </el-button>
+                </help-tooltip>
             </div>
         </div>
 
         <!-- Row 2: 4 Guided Scientific Question-Driven Modes -->
-        <div class="interp-modes-grid" role="tablist" aria-label="Model interpretation workflow modes">
+        <div
+            class="interp-modes-grid"
+            role="tablist"
+            :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.modes_tablist_aria')"
+        >
             <button
                 v-for="mode in modeDefinitions"
                 :key="mode.key"
@@ -122,30 +156,42 @@
         <!-- Row 3A: Mode 1 (Feature Effects) Contextual Sub-Bar -->
         <div v-if="activeMode === 'effects'" class="interp-subbar">
             <div class="subbar-group">
-                <span class="bar-eyebrow">Profile:</span>
+                <span class="bar-label-help">
+                    <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.profile_label") }}</span>
+                    <help-tooltip
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.profile_help_title')"
+                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.profile_help')"
+                        :max-width="340"
+                        placement="top"
+                    ></help-tooltip>
+                </span>
                 <el-radio-group :value="effectType" size="mini" @input="$emit('change-effect-type', $event)">
-                    <el-radio-button label="pdp_ice">PDP + ICE</el-radio-button>
-                    <el-radio-button label="c_ice">Centered c-ICE</el-radio-button>
-                    <el-radio-button label="ale_1d">1D ALE (Unbiased)</el-radio-button>
+                    <el-radio-button :label="'pdp_ice'">PDP + ICE</el-radio-button>
+                    <el-radio-button :label="'c_ice'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.profile_c_ice") }}</el-radio-button>
+                    <el-radio-button :label="'ale_1d'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.profile_ale_1d") }}</el-radio-button>
                 </el-radio-group>
             </div>
 
             <div class="subbar-features-wrap">
-                <span class="bar-eyebrow">Biomarkers:</span>
+                <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.biomarkers_label") }}</span>
                 <div class="feature-chips-list">
-                    <button
+                    <help-tooltip
                         v-for="fc in selectedFeatureObjects"
                         :key="fc.remapped"
-                        type="button"
-                        class="feature-chip-btn"
-                        :class="{ 'is-active': activeFeature === fc.remapped }"
-                        :title="fc.display + (fc.consensusScore != null ? ' (Consensus: ' + fc.consensusScore + '%)' : '')"
-                        @click="$emit('update:activeFeature', fc.remapped)"
+                        :content="formatFeatureChipTooltip(fc)"
+                        placement="top"
                     >
-                        <span v-if="fc.rank" class="chip-rank">#{{ fc.rank }}</span>
-                        <span class="chip-label">{{ truncateText(fc.display, 24) }}</span>
-                        <span v-if="fc.consensusScore != null" class="chip-score">{{ Math.round(fc.consensusScore) }}%</span>
-                    </button>
+                        <button
+                            type="button"
+                            class="feature-chip-btn"
+                            :class="{ 'is-active': activeFeature === fc.remapped }"
+                            @click="$emit('update:activeFeature', fc.remapped)"
+                        >
+                            <span v-if="fc.rank" class="chip-rank">#{{ fc.rank }}</span>
+                            <span class="chip-label">{{ truncateText(fc.display, 24) }}</span>
+                            <span v-if="fc.consensusScore != null" class="chip-score">{{ Math.round(fc.consensusScore) }}%</span>
+                        </button>
+                    </help-tooltip>
                 </div>
 
                 <div class="feature-picker-inline">
@@ -156,7 +202,7 @@
                         collapse-tags
                         size="mini"
                         class="compact-feature-select"
-                        placeholder="Add / filter features..."
+                        :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.add_filter_features')"
                         @change="$emit('change-selected-features', $event)"
                     >
                         <el-option
@@ -171,8 +217,8 @@
                             </span>
                         </el-option>
                     </el-select>
-                    <el-button size="mini" plain round @click="$emit('preset-top-features', 3)">Top 3</el-button>
-                    <el-button v-if="featureCatalog.length > 3" size="mini" plain round @click="$emit('preset-top-features', 5)">Top 5</el-button>
+                    <el-button size="mini" plain round @click="$emit('preset-top-features', 3)">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.preset_top_n", { count: 3 }) }}</el-button>
+                    <el-button v-if="featureCatalog.length > 3" size="mini" plain round @click="$emit('preset-top-features', 5)">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.preset_top_n", { count: 5 }) }}</el-button>
                 </div>
             </div>
         </div>
@@ -180,21 +226,29 @@
         <!-- Row 3B: Mode 2 (Feature Interactions) Contextual Sub-Bar -->
         <div v-else-if="activeMode === 'interactions'" class="interp-subbar">
             <div class="subbar-group">
-                <span class="bar-eyebrow">2D Surface:</span>
+                <span class="bar-label-help">
+                    <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.surface_label") }}</span>
+                    <help-tooltip
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.surface_help_title')"
+                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.surface_help')"
+                        :max-width="320"
+                        placement="top"
+                    ></help-tooltip>
+                </span>
                 <el-radio-group :value="surfaceType" size="mini" @input="$emit('change-surface-type', $event)">
-                    <el-radio-button label="ale_2d">2D ALE (Second-Order)</el-radio-button>
-                    <el-radio-button label="pdp_2d">2D Joint PDP</el-radio-button>
+                    <el-radio-button :label="'ale_2d'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.surface_ale_2d") }}</el-radio-button>
+                    <el-radio-button :label="'pdp_2d'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.surface_pdp_2d") }}</el-radio-button>
                 </el-radio-group>
             </div>
 
             <div class="subbar-group pair-selectors-group">
-                <span class="bar-eyebrow">Pair (X × Y):</span>
+                <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.pair_label") }}</span>
                 <el-select
                     :value="interactionPair[0] || ''"
                     filterable
                     size="mini"
                     class="pair-select"
-                    placeholder="Focal feature (X)"
+                    :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.focal_placeholder')"
                     @change="handlePairChange(0, $event)"
                 >
                     <el-option
@@ -210,7 +264,7 @@
                     filterable
                     size="mini"
                     class="pair-select"
-                    placeholder="Partner feature (Y)"
+                    :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.partner_placeholder')"
                     @change="handlePairChange(1, $event)"
                 >
                     <el-option
@@ -221,33 +275,54 @@
                         :disabled="item.remapped === interactionPair[0]"
                     ></el-option>
                 </el-select>
-                <el-button
-                    size="mini"
-                    plain
-                    round
-                    icon="el-icon-sort"
-                    title="Swap X and Y axes"
-                    :disabled="!interactionPair[0] || !interactionPair[1]"
-                    @click="swapPair"
+                <help-tooltip
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.swap_pair_tooltip')"
+                    :wrap-focusable="true"
+                    placement="top"
                 >
-                    Swap
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        round
+                        icon="el-icon-sort"
+                        :disabled="!interactionPair[0] || !interactionPair[1]"
+                        @click="swapPair"
+                    >
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.swap") }}
+                    </el-button>
+                </help-tooltip>
             </div>
         </div>
 
         <!-- Row 3C: Mode 3 (Global Attribution & Decision-Tree Surrogate) Sub-Bar -->
         <div v-else-if="activeMode === 'global'" class="interp-subbar">
             <div class="subbar-group">
-                <span class="bar-eyebrow">Global View:</span>
+                <span class="bar-label-help">
+                    <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.global_view_label") }}</span>
+                    <help-tooltip
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.global_view_help_title')"
+                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.global_view_help')"
+                        :max-width="320"
+                        placement="top"
+                    ></help-tooltip>
+                </span>
                 <el-radio-group :value="globalSubView" size="mini" @input="$emit('update:globalSubView', $event)">
-                    <el-radio-button label="importance">Permutation Loss</el-radio-button>
-                    <el-radio-button label="surrogate">Decision-Tree Surrogate</el-radio-button>
-                    <el-radio-button label="both">Combined</el-radio-button>
+                    <el-radio-button :label="'importance'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.global_importance") }}</el-radio-button>
+                    <el-radio-button :label="'surrogate'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.global_surrogate") }}</el-radio-button>
+                    <el-radio-button :label="'both'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.global_both") }}</el-radio-button>
                 </el-radio-group>
             </div>
 
             <div class="subbar-group">
-                <span class="bar-eyebrow">Tree Depth:</span>
+                <span class="bar-label-help">
+                    <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.tree_depth_label") }}</span>
+                    <help-tooltip
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.tree_depth_help_title')"
+                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.tree_depth_help')"
+                        :max-width="320"
+                        placement="top"
+                    ></help-tooltip>
+                </span>
                 <el-radio-group :value="surrogateDepth" size="mini" @input="$emit('change-surrogate-depth', $event)">
                     <el-radio-button :label="2">2</el-radio-button>
                     <el-radio-button :label="3">3</el-radio-button>
@@ -262,7 +337,7 @@
                     icon="el-icon-right"
                     @click="$emit('explain-top-in-effects')"
                 >
-                    Top 3 in Feature Effects
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.top3_in_effects") }}
                 </el-button>
             </div>
         </div>
@@ -363,29 +438,29 @@ export default {
                     key: "effects",
                     step: "1",
                     icon: "el-icon-data-line",
-                    title: "Feature Effects",
-                    subtitle: "1D PDP, ICE, c-ICE & ALE",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_effects_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_effects_sub"),
                 },
                 {
                     key: "interactions",
                     step: "2",
                     icon: "el-icon-connection",
-                    title: "Interactions",
-                    subtitle: "H-Statistic & 2D Surfaces",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_interactions_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_interactions_sub"),
                 },
                 {
                     key: "global",
                     step: "3",
                     icon: "el-icon-s-operation",
-                    title: "Global & Surrogate",
-                    subtitle: "Permutation Loss & Rules",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_global_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_global_sub"),
                 },
                 {
                     key: "local",
                     step: "4",
                     icon: "el-icon-aim",
-                    title: "Sample Explanations",
-                    subtitle: "Shapley & LIME Waterfalls",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_local_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.mode_local_sub"),
                 },
             ];
         },
@@ -432,14 +507,32 @@ export default {
         formatModelTooltip: function (m, idx) {
             var parts = [m.method];
             if (m.primaryMetricValue !== null && m.primaryMetricValue !== undefined) {
-                parts.push(m.primaryMetricName + ": " + this.formatMetric(m.primaryMetricValue));
+                parts.push(
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.tooltip_model_metric", {
+                        metric: m.primaryMetricName,
+                        value: this.formatMetric(m.primaryMetricValue),
+                    })
+                );
             }
             if (m.isDegenerateFlat) {
-                parts.push("Constant/flat predictions across cohort (SD = 0)");
+                parts.push(
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.tooltip_flat_model")
+                );
             } else if (idx === 0) {
-                parts.push("Top-ranked selected model");
+                parts.push(
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.tooltip_top_model")
+                );
             }
             return parts.join(" · ");
+        },
+        formatFeatureChipTooltip: function (fc) {
+            if (fc.consensusScore != null) {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.toolbar.feature_chip_consensus_tooltip", {
+                    name: fc.display,
+                    score: fc.consensusScore,
+                });
+            }
+            return fc.display;
         },
         truncateText: function (str, maxLen) {
             var s = typeof str === "string" ? str : "";
@@ -510,6 +603,12 @@ export default {
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: #64748b;
+    white-space: nowrap;
+}
+
+.bar-label-help {
+    display: inline-flex;
+    align-items: center;
     white-space: nowrap;
 }
 

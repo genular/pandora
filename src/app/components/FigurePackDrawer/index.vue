@@ -13,9 +13,9 @@
                     <i class="el-icon-collection-tag"></i>
                 </span>
                 <div>
-                    <h3 class="fpd-title">Publication Figure Pack</h3>
+                    <h3 class="fpd-title">{{ $t("components.FigurePackDrawer.header.title") }}</h3>
                     <p class="fpd-subtitle">
-                        Curate pinned vector SVGs, edit panel labels, and export a manuscript-ready reproducibility bundle (.zip)
+                        {{ $t("components.FigurePackDrawer.header.subtitle") }}
                     </p>
                 </div>
             </div>
@@ -23,17 +23,23 @@
 
         <el-tabs v-model="activeTab" class="fpd-tabs">
             <!-- Tab 1: Pinned Figures & Artifacts -->
-            <el-tab-pane :label="'Pinned Figures (' + figures.length + ')'" name="figures">
+            <el-tab-pane :label="$t('components.FigurePackDrawer.tabs.figures', { count: figures.length })" name="figures">
                 <div v-if="figures.length > 0" class="fpd-quota-bar">
                     <span>
-                        <strong>{{ figures.length }}</strong> / {{ maxFigures }} figures
+                        <strong>{{ figures.length }}</strong> {{ $t("components.FigurePackDrawer.quota.figures_suffix", { max: maxFigures }) }}
                     </span>
                     <span class="fpd-dot">&middot;</span>
-                    <span>{{ svgCount }} vector SVG</span>
+                    <span>{{ $t("components.FigurePackDrawer.quota.vector_svg", { count: svgCount }) }}</span>
                     <span v-if="pngCount > 0" class="fpd-dot">&middot;</span>
-                    <span v-if="pngCount > 0">{{ pngCount }} PNG</span>
+                    <span v-if="pngCount > 0">{{ $t("components.FigurePackDrawer.quota.png_count", { count: pngCount }) }}</span>
                     <span class="fpd-dot">&middot;</span>
-                    <span>{{ formattedTotalSize }} / 40 MB</span>
+                    <span>{{ $t("components.FigurePackDrawer.quota.size_cap", { size: formattedTotalSize }) }}</span>
+                    <help-tooltip
+                        :title="$t('components.FigurePackDrawer.quota.help_title')"
+                        :content="$t('components.FigurePackDrawer.quota.help_tooltip', { max: maxFigures })"
+                        placement="top"
+                        :max-width="320"
+                    />
                 </div>
 
                 <!-- Friendly Empty State -->
@@ -41,12 +47,15 @@
                     <div class="fpd-empty-icon">
                         <i class="el-icon-picture-outline" aria-hidden="true"></i>
                     </div>
-                    <h4 class="fpd-empty-title">No figures pinned yet</h4>
+                    <h4 class="fpd-empty-title">{{ $t("components.FigurePackDrawer.empty.title") }}</h4>
                     <p class="fpd-empty-desc">
-                        Click the <strong>+ Pin</strong> button in the toolbar of any Discovery scatter plot, ROC curve,
-                        Variable Importance view, PDP/ICE explanation, or External Validation chart. Pinned figures are
-                        automatically numbered (<code>Fig1A</code>, <code>Fig1B</code>, &hellip;) and bundled with vector
-                        <code>.svg</code> files, data summaries, and an auto-drafted <em>Methods</em> report.
+                        {{ $t("components.FigurePackDrawer.empty.desc_before_pin") }}
+                        <strong>{{ $t("components.FigurePackDrawer.empty.pin_token") }}</strong>
+                        {{ $t("components.FigurePackDrawer.empty.desc_after_pin") }}<code>Fig1A</code>, <code>Fig1B</code>{{ $t("components.FigurePackDrawer.empty.desc_after_labels") }}
+                        <code>.svg</code>
+                        {{ $t("components.FigurePackDrawer.empty.desc_after_ext") }}
+                        <em>{{ $t("components.FigurePackDrawer.empty.methods_word") }}</em>
+                        {{ $t("components.FigurePackDrawer.empty.desc_after_methods") }}
                     </p>
                 </div>
 
@@ -72,28 +81,38 @@
                                 </span>
                                 <span v-if="fig.svgText || fig.svgBase64" class="fpd-fmt-badge is-svg">SVG</span>
                                 <span v-if="fig.pngBase64" class="fpd-fmt-badge is-png">PNG</span>
-                                <span class="fpd-filename-hint" :title="buildExportFilename(fig)">
-                                    {{ buildExportFilename(fig) }}
-                                </span>
+                                <el-tooltip :content="buildExportFilename(fig)" placement="top" :open-delay="250">
+                                    <span class="fpd-filename-hint">
+                                        {{ buildExportFilename(fig) }}
+                                    </span>
+                                </el-tooltip>
                             </div>
 
                             <div class="fpd-edit-row">
-                                <el-input
-                                    size="mini"
-                                    class="fpd-label-input"
-                                    :value="getDraftValue(fig, 'panelLabel')"
-                                    placeholder="Fig1A"
-                                    aria-label="Panel label"
-                                    @input="setDraftValue(fig.id, 'panelLabel', $event)"
-                                    @blur="commitDraft(fig, 'panelLabel')"
-                                    @keyup.enter.native="commitDraft(fig, 'panelLabel')"
-                                ></el-input>
+                                <span class="fpd-label-field">
+                                    <el-input
+                                        size="mini"
+                                        class="fpd-label-input"
+                                        :value="getDraftValue(fig, 'panelLabel')"
+                                        :placeholder="$t('components.FigurePackDrawer.fields.panel_label_placeholder')"
+                                        :aria-label="$t('components.FigurePackDrawer.fields.panel_label_aria')"
+                                        @input="setDraftValue(fig.id, 'panelLabel', $event)"
+                                        @blur="commitDraft(fig, 'panelLabel')"
+                                        @keyup.enter.native="commitDraft(fig, 'panelLabel')"
+                                    ></el-input>
+                                    <help-tooltip
+                                        :title="$t('components.FigurePackDrawer.fields.panel_label_help_title')"
+                                        :content="$t('components.FigurePackDrawer.fields.panel_label_tooltip')"
+                                        placement="top"
+                                        :max-width="300"
+                                    />
+                                </span>
                                 <el-input
                                     size="mini"
                                     class="fpd-title-input"
                                     :value="getDraftValue(fig, 'title')"
-                                    placeholder="Figure title"
-                                    aria-label="Figure title"
+                                    :placeholder="$t('components.FigurePackDrawer.fields.title_placeholder')"
+                                    :aria-label="$t('components.FigurePackDrawer.fields.title_aria')"
                                     @input="setDraftValue(fig.id, 'title', $event)"
                                     @blur="commitDraft(fig, 'title')"
                                     @keyup.enter.native="commitDraft(fig, 'title')"
@@ -105,8 +124,8 @@
                                     size="mini"
                                     class="fpd-caption-input"
                                     :value="getDraftValue(fig, 'caption')"
-                                    placeholder="Optional figure caption or note for METHODS_AND_REPRODUCIBILITY.md"
-                                    aria-label="Figure caption"
+                                    :placeholder="$t('components.FigurePackDrawer.fields.caption_placeholder')"
+                                    :aria-label="$t('components.FigurePackDrawer.fields.caption_aria')"
                                     @input="setDraftValue(fig.id, 'caption', $event)"
                                     @blur="commitDraft(fig, 'caption')"
                                     @keyup.enter.native="commitDraft(fig, 'caption')"
@@ -115,63 +134,104 @@
                         </div>
 
                         <div class="fpd-card-actions">
-                            <el-button
-                                size="mini"
-                                type="primary"
-                                plain
-                                class="fpd-ask-ai-btn"
-                                :loading="askingFigureId === fig.id"
-                                :disabled="Boolean(askingFigureId && askingFigureId !== fig.id)"
-                                title="Send this figure to the AI Assistant for interpretation"
-                                @click="handleAskAi(fig)"
+                            <el-tooltip
+                                :content="$t('components.FigurePackDrawer.tooltips.ask_ai')"
+                                placement="top"
+                                :open-delay="150"
                             >
-                                Ask AI
-                            </el-button>
-                            <el-button
-                                size="mini"
-                                plain
-                                circle
-                                icon="el-icon-top"
-                                :disabled="idx === 0"
-                                title="Move up"
-                                @click="handleMove(fig.id, -1)"
-                            ></el-button>
-                            <el-button
-                                size="mini"
-                                plain
-                                circle
-                                icon="el-icon-bottom"
-                                :disabled="idx === figures.length - 1"
-                                title="Move down"
-                                @click="handleMove(fig.id, 1)"
-                            ></el-button>
-                            <el-button
-                                size="mini"
-                                type="success"
-                                plain
-                                circle
-                                icon="el-icon-download"
-                                :title="(fig.svgText || fig.svgBase64) ? 'Download vector SVG' : 'Download PNG'"
-                                @click="handleDownloadSingle(fig)"
-                            ></el-button>
-                            <el-button
+                                <span class="fpd-ask-ai-wrap">
+                                    <el-button
+                                        size="mini"
+                                        type="primary"
+                                        plain
+                                        class="fpd-ask-ai-btn"
+                                        :loading="askingFigureId === fig.id"
+                                        :disabled="Boolean(askingFigureId && askingFigureId !== fig.id)"
+                                        @click="handleAskAi(fig)"
+                                    >
+                                        {{ $t("globals.common.ask_ai") }}
+                                    </el-button>
+                                </span>
+                            </el-tooltip>
+                            <el-tooltip
+                                :content="$t('components.FigurePackDrawer.tooltips.move_up')"
+                                placement="top"
+                                :open-delay="150"
+                            >
+                                <span>
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        circle
+                                        icon="el-icon-top"
+                                        :disabled="idx === 0"
+                                        :aria-label="$t('components.FigurePackDrawer.tooltips.move_up')"
+                                        @click="handleMove(fig.id, -1)"
+                                    ></el-button>
+                                </span>
+                            </el-tooltip>
+                            <el-tooltip
+                                :content="$t('components.FigurePackDrawer.tooltips.move_down')"
+                                placement="top"
+                                :open-delay="150"
+                            >
+                                <span>
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        circle
+                                        icon="el-icon-bottom"
+                                        :disabled="idx === figures.length - 1"
+                                        :aria-label="$t('components.FigurePackDrawer.tooltips.move_down')"
+                                        @click="handleMove(fig.id, 1)"
+                                    ></el-button>
+                                </span>
+                            </el-tooltip>
+                            <el-tooltip
+                                :content="(fig.svgText || fig.svgBase64) ? $t('components.FigurePackDrawer.tooltips.download_svg') : $t('components.FigurePackDrawer.tooltips.download_png')"
+                                placement="top"
+                                :open-delay="150"
+                            >
+                                <el-button
+                                    size="mini"
+                                    type="success"
+                                    plain
+                                    circle
+                                    icon="el-icon-download"
+                                    :aria-label="(fig.svgText || fig.svgBase64) ? $t('components.FigurePackDrawer.tooltips.download_svg') : $t('components.FigurePackDrawer.tooltips.download_png')"
+                                    @click="handleDownloadSingle(fig)"
+                                ></el-button>
+                            </el-tooltip>
+                            <el-tooltip
                                 v-if="(fig.svgText || fig.svgBase64) && fig.pngBase64"
-                                size="mini"
-                                plain
-                                circle
-                                icon="el-icon-picture-outline"
-                                title="Download PNG"
-                                @click="handleDownloadSinglePng(fig)"
-                            ></el-button>
-                            <el-button
-                                size="mini"
-                                type="danger"
-                                plain
-                                circle
-                                icon="el-icon-delete"
-                                title="Remove from Figure Pack"
-                                @click="handleRemove(fig.id)"
-                            ></el-button>
+                                :content="$t('components.FigurePackDrawer.tooltips.download_png')"
+                                placement="top"
+                                :open-delay="150"
+                            >
+                                <el-button
+                                    size="mini"
+                                    plain
+                                    circle
+                                    icon="el-icon-picture-outline"
+                                    :aria-label="$t('components.FigurePackDrawer.tooltips.download_png')"
+                                    @click="handleDownloadSinglePng(fig)"
+                                ></el-button>
+                            </el-tooltip>
+                            <el-tooltip
+                                :content="$t('components.FigurePackDrawer.tooltips.remove')"
+                                placement="top"
+                                :open-delay="150"
+                            >
+                                <el-button
+                                    size="mini"
+                                    type="danger"
+                                    plain
+                                    circle
+                                    icon="el-icon-delete"
+                                    :aria-label="$t('components.FigurePackDrawer.tooltips.remove')"
+                                    @click="handleRemove(fig.id)"
+                                ></el-button>
+                            </el-tooltip>
                         </div>
                     </div>
                 </div>
@@ -180,38 +240,56 @@
                 <div v-if="artifacts.length > 0" class="fpd-artifacts-box">
                     <div class="fpd-artifacts-heading">
                         <i class="el-icon-document" aria-hidden="true"></i>
-                        <span>Attached Data Summaries ({{ artifacts.length }})</span>
+                        <span>{{ $t("components.FigurePackDrawer.artifacts.heading", { count: artifacts.length }) }}</span>
                     </div>
                     <div v-for="art in artifacts" :key="art.key" class="fpd-artifact-row">
                         <span class="fpd-fmt-badge is-csv">CSV</span>
-                        <span class="fpd-artifact-name">data/{{ art.filename }}</span>
+                        <span class="fpd-artifact-name" data-i18n-ignore>data/{{ art.filename }}</span>
                         <span class="fpd-artifact-size">{{ formatBytes(art.content ? art.content.length : 0) }}</span>
-                        <el-button
-                            size="mini"
-                            type="text"
-                            icon="el-icon-download"
-                            @click="handleDownloadArtifact(art)"
+                        <el-tooltip
+                            :content="$t('components.FigurePackDrawer.tooltips.save_artifact')"
+                            placement="top"
+                            :open-delay="150"
                         >
-                            Save
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                type="text"
+                                icon="el-icon-download"
+                                @click="handleDownloadArtifact(art)"
+                            >
+                                {{ $t("globals.buttons.save") }}
+                            </el-button>
+                        </el-tooltip>
                     </div>
                 </div>
             </el-tab-pane>
 
             <!-- Tab 2: Methods & Receipt -->
-            <el-tab-pane label="Methods & Receipt" name="methods">
+            <el-tab-pane :label="$t('components.FigurePackDrawer.tabs.methods')" name="methods">
                 <div class="fpd-methods-toolbar">
                     <div class="fpd-methods-filename">
                         <i class="el-icon-document-checked" aria-hidden="true"></i>
                         <span>METHODS_AND_REPRODUCIBILITY.md</span>
                     </div>
                     <div class="fpd-methods-btns">
-                        <el-button size="mini" type="primary" plain icon="el-icon-document-copy" @click="copyMethods">
-                            Copy Methods
-                        </el-button>
-                        <el-button size="mini" plain icon="el-icon-download" @click="downloadMethodsMd">
-                            Download .md
-                        </el-button>
+                        <el-tooltip
+                            :content="$t('components.FigurePackDrawer.tooltips.copy_methods')"
+                            placement="top"
+                            :open-delay="150"
+                        >
+                            <el-button size="mini" type="primary" plain icon="el-icon-document-copy" @click="copyMethods">
+                                {{ $t("components.FigurePackDrawer.methods.copy_btn") }}
+                            </el-button>
+                        </el-tooltip>
+                        <el-tooltip
+                            :content="$t('components.FigurePackDrawer.tooltips.download_methods')"
+                            placement="top"
+                            :open-delay="150"
+                        >
+                            <el-button size="mini" plain icon="el-icon-download" @click="downloadMethodsMd">
+                                {{ $t("components.FigurePackDrawer.methods.download_btn") }}
+                            </el-button>
+                        </el-tooltip>
                     </div>
                 </div>
 
@@ -219,23 +297,37 @@
 
                 <div class="fpd-receipt-section">
                     <div class="fpd-receipt-toggle-row">
-                        <button
-                            type="button"
-                            class="fpd-receipt-toggle"
-                            @click="receiptExpanded = !receiptExpanded"
-                        >
-                            <i :class="receiptExpanded ? 'el-icon-arrow-down' : 'el-icon-arrow-right'" aria-hidden="true"></i>
-                            <span>reproducibility_receipt.json</span>
-                        </button>
-                        <el-button
+                        <span class="fpd-receipt-heading">
+                            <button
+                                type="button"
+                                class="fpd-receipt-toggle"
+                                @click="receiptExpanded = !receiptExpanded"
+                            >
+                                <i :class="receiptExpanded ? 'el-icon-arrow-down' : 'el-icon-arrow-right'" aria-hidden="true"></i>
+                                <span>reproducibility_receipt.json</span>
+                            </button>
+                            <help-tooltip
+                                :title="$t('components.FigurePackDrawer.tooltips.receipt_help_title')"
+                                :content="$t('components.FigurePackDrawer.tooltips.receipt_help_tooltip')"
+                                placement="top"
+                                :max-width="340"
+                            />
+                        </span>
+                        <el-tooltip
                             v-if="receiptExpanded"
-                            size="mini"
-                            type="text"
-                            icon="el-icon-document-copy"
-                            @click="copyReceiptJson"
+                            :content="$t('components.FigurePackDrawer.tooltips.copy_receipt')"
+                            placement="top"
+                            :open-delay="150"
                         >
-                            Copy JSON
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                type="text"
+                                icon="el-icon-document-copy"
+                                @click="copyReceiptJson"
+                            >
+                                {{ $t("components.FigurePackDrawer.methods.copy_json_btn") }}
+                            </el-button>
+                        </el-tooltip>
                     </div>
                     <pre v-if="receiptExpanded" class="fpd-code-pre is-json">{{ receiptJson }}</pre>
                 </div>
@@ -252,12 +344,12 @@
                     icon="el-icon-delete"
                     @click="handleClearAll"
                 >
-                    Clear All
+                    {{ $t("components.FigurePackDrawer.footer.clear_all") }}
                 </el-button>
                 <span class="fpd-bundle-summary">{{ bundleSummaryText }}</span>
             </div>
             <div class="fpd-footer-right">
-                <el-button size="small" @click="handleClose">Close</el-button>
+                <el-button size="small" @click="handleClose">{{ $t("globals.buttons.close") }}</el-button>
                 <el-button
                     size="small"
                     type="primary"
@@ -265,7 +357,7 @@
                     :loading="exporting"
                     @click="handleExportZip"
                 >
-                    Download Publication Bundle (.zip)
+                    {{ $t("components.FigurePackDrawer.footer.export_zip") }}
                 </el-button>
             </div>
         </div>
@@ -394,15 +486,15 @@ export default {
         bundleSummaryText: function () {
             var parts = [];
             if (this.svgCount > 0) {
-                parts.push(this.svgCount + " SVG");
+                parts.push(this.$t("components.FigurePackDrawer.footer.summary_svg", { count: this.svgCount }));
             }
             if (this.pngCount > 0) {
-                parts.push(this.pngCount + " PNG");
+                parts.push(this.$t("components.FigurePackDrawer.footer.summary_png", { count: this.pngCount }));
             }
             if (this.artifacts.length > 0) {
-                parts.push(this.artifacts.length + " CSV");
+                parts.push(this.$t("components.FigurePackDrawer.footer.summary_csv", { count: this.artifacts.length }));
             }
-            parts.push("Methods + JSON");
+            parts.push(this.$t("components.FigurePackDrawer.footer.summary_methods_json"));
             return parts.join(" · ");
         },
     },
@@ -502,14 +594,15 @@ export default {
             return "general";
         },
         formatStageLabel: function (stage) {
-            var map = {
-                discovery: "Discovery",
-                training: "AutoML",
-                exploration: "Exploration",
-                validation: "Validation",
-                general: "Figure",
+            var keyMap = {
+                discovery: "components.FigurePackDrawer.stages.discovery",
+                training: "components.FigurePackDrawer.stages.training",
+                exploration: "components.FigurePackDrawer.stages.exploration",
+                validation: "components.FigurePackDrawer.stages.validation",
+                general: "components.FigurePackDrawer.stages.general",
             };
-            return map[this.normalizeStage(stage)] || "Figure";
+            var key = keyMap[this.normalizeStage(stage)] || "components.FigurePackDrawer.stages.general";
+            return this.$t(key);
         },
         buildExportFilename: function (fig) {
             var lbl = (fig.panelLabel || "Fig1A").replace(/[^a-zA-Z0-9_-]+/g, "_");
@@ -590,18 +683,15 @@ export default {
             this.askingFigureId = figId;
             var panelLabel = String(this.getDraftValue(fig, "panelLabel") || fig.panelLabel || "").trim();
             var figTitle = String(this.getDraftValue(fig, "title") || fig.title || "").trim();
-            var title = panelLabel && figTitle ? panelLabel + ": " + figTitle : figTitle || panelLabel || "Pinned figure";
+            var title = panelLabel && figTitle ? panelLabel + ": " + figTitle : figTitle || panelLabel || this.$t("components.FigurePackDrawer.messages.pinned_figure_fallback");
             var src = this.resolveFigureRasterSource(fig);
-            var promptText =
-                "Interpret this figure (" +
-                title +
-                ") and highlight the main quantitative findings, potential caveats, and suggested follow-ups.";
+            var promptText = this.$t("components.FigurePackDrawer.messages.ask_ai_prompt", { title: title });
 
             var finish = function (img, failed) {
                 if (!self._destroyed) {
                     self.askingFigureId = "";
                     if (failed && self.$message) {
-                        self.$message.warning("Could not rasterize figure image; opening AI Assistant without attachment.");
+                        self.$message.warning(self.$t("components.FigurePackDrawer.messages.rasterize_warning"));
                     }
                 }
                 requestAskAssistant({
@@ -634,7 +724,7 @@ export default {
             var self = this;
             unpinFigure(id).then(function (removed) {
                 if (removed && self.$message) {
-                    self.$message.info("Removed figure from Pack.");
+                    self.$message.info(self.$t("components.FigurePackDrawer.messages.removed_info"));
                 }
             });
         },
@@ -673,9 +763,9 @@ export default {
                     return;
                 }
                 if (ok) {
-                    self.$message.success("Methods Markdown copied to clipboard.");
+                    self.$message.success(self.$t("components.FigurePackDrawer.messages.methods_copied"));
                 } else {
-                    self.$message.warning("Could not copy automatically — select text to copy.");
+                    self.$message.warning(self.$t("components.FigurePackDrawer.messages.copy_manual_warning"));
                 }
             });
         },
@@ -689,9 +779,9 @@ export default {
                     return;
                 }
                 if (ok) {
-                    self.$message.success("Reproducibility receipt JSON copied to clipboard.");
+                    self.$message.success(self.$t("components.FigurePackDrawer.messages.receipt_copied"));
                 } else {
-                    self.$message.warning("Could not copy automatically — select text to copy.");
+                    self.$message.warning(self.$t("components.FigurePackDrawer.messages.copy_manual_warning"));
                 }
             });
         },
@@ -702,18 +792,18 @@ export default {
                     self.drafts = {};
                     self._thumbCache = Object.create(null);
                     if (self.$message) {
-                        self.$message.info("Figure Pack cleared.");
+                        self.$message.info(self.$t("components.FigurePackDrawer.messages.cleared_info"));
                     }
                 });
             };
             if (typeof this.$confirm === "function") {
                 this.$confirm(
-                    "Remove all pinned figures and attached data summaries from this session?",
-                    "Clear Figure Pack",
+                    this.$t("components.FigurePackDrawer.messages.clear_confirm_body"),
+                    this.$t("components.FigurePackDrawer.messages.clear_confirm_title"),
                     {
                         type: "warning",
-                        confirmButtonText: "Clear All",
-                        cancelButtonText: "Cancel",
+                        confirmButtonText: this.$t("components.FigurePackDrawer.footer.clear_all"),
+                        cancelButtonText: this.$t("globals.buttons.cancel"),
                     }
                 ).then(doClear, function () {});
             } else {
@@ -730,21 +820,22 @@ export default {
                 .then(function (info) {
                     self.exporting = false;
                     if (self.$message) {
+                        var filesLabel = self.$tc("components.FigurePackDrawer.messages.zip_file_count", info.fileCount, {
+                            count: info.fileCount,
+                        });
                         self.$message.success(
-                            "Downloaded " +
-                                info.filename +
-                                " (" +
-                                info.fileCount +
-                                " files, " +
-                                self.formatBytes(info.totalBytes) +
-                                ")."
+                            self.$t("components.FigurePackDrawer.messages.zip_downloaded", {
+                                filename: info.filename,
+                                files: filesLabel,
+                                size: self.formatBytes(info.totalBytes),
+                            })
                         );
                     }
                 })
                 .catch(function (err) {
                     self.exporting = false;
                     if (self.$message) {
-                        self.$message.error((err && err.message) || "Failed to build Figure Pack ZIP.");
+                        self.$message.error((err && err.message) || self.$t("components.FigurePackDrawer.messages.zip_failed"));
                     }
                 });
         },
@@ -1000,15 +1091,27 @@ export default {
     align-items: center;
     gap: 6px;
 
+    .fpd-label-field {
+        display: inline-flex;
+        align-items: center;
+        flex: 0 0 auto;
+    }
+
     .fpd-label-input {
-        flex: 0 0 88px;
-        width: 88px;
+        flex: 0 0 84px;
+        width: 84px;
     }
 
     .fpd-title-input {
         flex: 1 1 auto;
         min-width: 0;
     }
+}
+
+.fpd-receipt-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .fpd-card-actions {
@@ -1020,6 +1123,12 @@ export default {
 
     .el-button {
         margin-left: 0 !important;
+    }
+
+    .fpd-ask-ai-wrap {
+        grid-column: 1 / -1;
+        width: 100%;
+        display: block;
     }
 
     .fpd-ask-ai-btn {

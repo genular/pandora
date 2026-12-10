@@ -1,0 +1,94 @@
+{
+  "components": {
+    "FigurePackDrawer": {
+      "header": {
+        "title": "Publication Figure Pack",
+        "subtitle": "Curate pinned vector SVGs, edit panel labels, and export a manuscript-ready reproducibility bundle (.zip)"
+      },
+      "tabs": {
+        "figures": "Pinned Figures ({count})",
+        "methods": "Methods & Receipt"
+      },
+      "quota": {
+        "figures_suffix": "/ {max} figures",
+        "vector_svg": "{count} vector SVG",
+        "png_count": "{count} PNG",
+        "size_cap": "{size} / 40 MB",
+        "help_title": "Local Figure Pack Storage",
+        "help_tooltip": "Pinned figures are stored locally in your browser's IndexedDB workspace (up to {max} figures and a 40 MB total cap) and are preserved across reloads on this device until cleared or exported."
+      },
+      "empty": {
+        "title": "No figures pinned yet",
+        "desc_before_pin": "Click the",
+        "pin_token": "+ Pin",
+        "desc_after_pin": "button in the toolbar of any Discovery scatter plot, ROC curve, Variable Importance view, PDP/ICE explanation, or External Validation chart. Pinned figures are automatically numbered (",
+        "desc_after_labels": ", …) and bundled with vector",
+        "desc_after_ext": "files, data summaries, and an auto-drafted",
+        "methods_word": "Methods",
+        "desc_after_methods": "report."
+      },
+      "fields": {
+        "panel_label_placeholder": "Fig1A",
+        "panel_label_aria": "Panel label",
+        "panel_label_help_title": "Panel Label & Export Filename",
+        "panel_label_tooltip": "Pinned panels are auto-numbered sequentially (Fig1A, Fig1B, …). Any label you enter here is sanitized and used as the filename prefix inside the exported ZIP bundle (for example, Fig1A_plot.svg).",
+        "title_placeholder": "Figure title",
+        "title_aria": "Figure title",
+        "caption_placeholder": "Optional figure caption or note for METHODS_AND_REPRODUCIBILITY.md",
+        "caption_aria": "Figure caption"
+      },
+      "tooltips": {
+        "ask_ai": "Send this figure to the AI Assistant for interpretation",
+        "move_up": "Move figure up",
+        "move_down": "Move figure down",
+        "download_svg": "Download vector SVG",
+        "download_png": "Download PNG image",
+        "remove": "Remove from Figure Pack",
+        "save_artifact": "Download attached CSV data summary",
+        "copy_methods": "Copy Methods Markdown to clipboard",
+        "download_methods": "Download METHODS_AND_REPRODUCIBILITY.md",
+        "copy_receipt": "Copy reproducibility_receipt.json to clipboard",
+        "receipt_help_title": "Reproducibility Receipt",
+        "receipt_help_tooltip": "Machine-readable JSON manifest bundled in the ZIP archive recording dataset and artifact hashes, random seeds, R/package versions, preprocessing configuration, and closed-loop session lineage."
+      },
+      "artifacts": {
+        "heading": "Attached Data Summaries ({count})"
+      },
+      "methods": {
+        "copy_btn": "Copy Methods",
+        "download_btn": "Download .md",
+        "copy_json_btn": "Copy JSON"
+      },
+      "stages": {
+        "discovery": "Discovery",
+        "training": "AutoML",
+        "exploration": "Exploration",
+        "validation": "Validation",
+        "general": "Figure"
+      },
+      "footer": {
+        "clear_all": "Clear All",
+        "export_zip": "Download Publication Bundle (.zip)",
+        "summary_svg": "{count} SVG",
+        "summary_png": "{count} PNG",
+        "summary_csv": "{count} CSV",
+        "summary_methods_json": "Methods + JSON"
+      },
+      "messages": {
+        "pinned_figure_fallback": "Pinned figure",
+        "ask_ai_prompt": "Interpret this figure ({title}) and highlight the main quantitative findings, potential caveats, and suggested follow-ups.",
+        "rasterize_warning": "Could not rasterize figure image; opening AI Assistant without attachment.",
+        "removed_info": "Removed figure from Pack.",
+        "methods_copied": "Methods Markdown copied to clipboard.",
+        "receipt_copied": "Reproducibility receipt JSON copied to clipboard.",
+        "copy_manual_warning": "Could not copy automatically — select text to copy.",
+        "cleared_info": "Figure Pack cleared.",
+        "clear_confirm_body": "Remove all pinned figures and attached data summaries from this session?",
+        "clear_confirm_title": "Clear Figure Pack",
+        "zip_file_count": "{count} file | {count} files",
+        "zip_downloaded": "Downloaded {filename} ({files}, {size}).",
+        "zip_failed": "Failed to build Figure Pack ZIP."
+      }
+    }
+  }
+}

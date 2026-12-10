@@ -9,6 +9,7 @@ import request, { isAllowedApiOrigin } from "@/utils/request";
 import { store } from "@/store";
 import { sanitizeServerUrl } from "@/utils/sanitize";
 import { encodeJsonBase64, encodeStringBase64 } from "@/utils/helpers";
+import { tKey } from "@/utils/i18n";
 
 const baseUrlPath = "/backend";
 
@@ -968,7 +969,7 @@ function buildAssistantStreamError(status, data, fallbackMessage, retryAfterHead
     var message =
         payload && typeof payload.message === "string" && payload.message.trim() !== ""
             ? payload.message.trim()
-            : fallbackMessage || "Assistant request failed.";
+            : fallbackMessage || tKey("utils.core.assistant.request_failed");
     var code = payload && typeof payload.code === "string" ? payload.code : "";
     var retryAfter = null;
     if (payload && typeof payload.retry_after !== "undefined" && payload.retry_after !== null) {
@@ -1045,7 +1046,7 @@ export function sendAssistantChatStream(submitData, handlers) {
             extraConfig.cancelToken = cancelSource.token;
             try {
                 h.onCancelReady(function () {
-                    cancelSource.cancel("Cancelled by user");
+                    cancelSource.cancel(tKey("utils.core.assistant.cancelled_by_user"));
                 });
             } catch (cbErr) {
                 // Ignore cancel registration error
@@ -1057,7 +1058,7 @@ export function sendAssistantChatStream(submitData, handlers) {
             },
             function (err) {
                 if (axios && typeof axios.isCancel === "function" && axios.isCancel(err)) {
-                    return Promise.reject({ message: "Cancelled by user", isCancelled: true });
+                    return Promise.reject({ message: tKey("utils.core.assistant.cancelled_by_user"), isCancelled: true });
                 }
                 return Promise.reject(err);
             }
@@ -1067,7 +1068,7 @@ export function sendAssistantChatStream(submitData, handlers) {
     var fullUrl = resolveAssistantChatUrl();
     if (!isAllowedApiOrigin({ url: fullUrl })) {
         return Promise.reject(
-            buildAssistantStreamError(0, { code: "disallowed_origin" }, "Disallowed backend API origin.")
+            buildAssistantStreamError(0, { code: "disallowed_origin" }, tKey("utils.core.assistant.disallowed_origin"))
         );
     }
 
@@ -1090,7 +1091,7 @@ export function sendAssistantChatStream(submitData, handlers) {
         serializedBody = JSON.stringify(bodyPayload);
     } catch (jsonErr) {
         return Promise.reject(
-            buildAssistantStreamError(0, { code: "invalid_payload" }, "Failed to serialize assistant request payload.")
+            buildAssistantStreamError(0, { code: "invalid_payload" }, tKey("utils.core.assistant.invalid_payload"))
         );
     }
 
@@ -1159,7 +1160,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                 buildAssistantStreamError(
                     0,
                     { code: "ECONNABORTED" },
-                    "Request timed out while waiting for the server. Please try again."
+                    tKey("utils.core.request.timeout")
                 )
             );
         }
@@ -1180,7 +1181,7 @@ export function sendAssistantChatStream(submitData, handlers) {
             }
             cancelled = true;
             abortUnderlying();
-            settleReject({ message: "Cancelled by user", isCancelled: true });
+            settleReject({ message: tKey("utils.core.assistant.cancelled_by_user"), isCancelled: true });
         }
 
         if (typeof h.onCancelReady === "function") {
@@ -1233,7 +1234,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                             buildAssistantStreamError(
                                 resp.status,
                                 parsedErr,
-                                "Request failed with status " + resp.status + ".",
+                                tKey("utils.core.request.failed_with_status", { status: resp.status }),
                                 retryAfterHeader
                             )
                         );
@@ -1251,7 +1252,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                                 buildAssistantStreamError(
                                     resp.status,
                                     { code: "invalid_json" },
-                                    "Received malformed JSON from assistant endpoint."
+                                    tKey("utils.core.assistant.malformed_json")
                                 )
                             );
                         }
@@ -1269,7 +1270,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                                 buildAssistantStreamError(
                                     resp.status,
                                     { code: "unexpected_response" },
-                                    "Unexpected response format from assistant endpoint."
+                                    tKey("utils.core.assistant.unexpected_response")
                                 )
                             );
                         }
@@ -1337,7 +1338,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                             buildAssistantStreamError(
                                 errStatus,
                                 parsed,
-                                "Assistant failed while processing the request."
+                                tKey("utils.core.assistant.processing_failed")
                             )
                         );
                     }
@@ -1387,7 +1388,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                             }
                             if (!settled && !finalEventHandled) {
                                 if (cancelled) {
-                                    settleReject({ message: "Cancelled by user", isCancelled: true });
+                                    settleReject({ message: tKey("utils.core.assistant.cancelled_by_user"), isCancelled: true });
                                 } else if (timedOut) {
                                     handleTimeout();
                                 } else {
@@ -1395,7 +1396,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                                         buildAssistantStreamError(
                                             0,
                                             { code: "stream_interrupted" },
-                                            "Connection interrupted before the assistant finished responding."
+                                            tKey("utils.core.assistant.stream_interrupted")
                                         )
                                     );
                                 }
@@ -1414,7 +1415,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                     return;
                 }
                 if (cancelled || (err && err.name === "AbortError" && !timedOut)) {
-                    settleReject({ message: "Cancelled by user", isCancelled: true });
+                    settleReject({ message: tKey("utils.core.assistant.cancelled_by_user"), isCancelled: true });
                     return;
                 }
                 if (timedOut) {
@@ -1426,7 +1427,7 @@ export function sendAssistantChatStream(submitData, handlers) {
                         0,
                         { code: "network_error" },
                         (err && typeof err.message === "string" && err.message) ||
-                            "Unable to reach the server. Please check your connection and try again."
+                            tKey("utils.core.request.unreachable")
                     )
                 );
             });

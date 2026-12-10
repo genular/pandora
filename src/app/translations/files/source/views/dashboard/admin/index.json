@@ -5,9 +5,65 @@
 				"index": {
 					"guide_button": "Guide"
 				},
+				"quickstart": {
+					"aria_label": "Quick-start workflow",
+					"title": "Quick-start workflow",
+					"hint": "New to PANDORA? Follow 3 simple steps",
+					"hide": "Hide",
+					"show_guide": "Show workflow guide",
+					"step_1_title": "Select Dataset",
+					"step_1_ready": "{filename} ready",
+					"step_1_empty": "Upload CSV or import sample data",
+					"step_2_title": "Discover or Train",
+					"step_2_discovery": "Discovery",
+					"step_2_train_ml": "Train ML",
+					"step_2_empty": "Select a CSV first to run PCA, UMAP, or ML",
+					"step_3_title": "Explore Results",
+					"step_3_ready": "Task #{id} ready — view results",
+					"step_3_empty": "Click Explore on any Completed task",
+					"step_3_toast": "Click Explore on any Completed task below to inspect interactive results."
+				},
+				"quicktour": {
+					"step_1": {
+						"badge": "Welcome",
+						"title": "Welcome to PANDORA",
+						"description": "Run end-to-end biomedical & tabular data analysis in 3 simple stages: 1. Upload dataset → 2. Explore or train ML models → 3. Inspect interactive results.",
+						"tip": "Use arrow keys or swipe controls to navigate this guide."
+					},
+					"step_2": {
+						"badge": "KPIs",
+						"title": "Workspace Overview",
+						"description": "Track live counts of your analysis tasks, uploaded datasets, trained ML models, and analyzed features at a glance.",
+						"tip": "Counters refresh automatically while this tab stays visible."
+					},
+					"step_3": {
+						"badge": "Workflow",
+						"title": "Quick-Start Workflow",
+						"description": "Jump right into Workspace to upload a CSV or import a sample dataset, then launch Discovery or Predictive modeling in one click.",
+						"action": "Open Workspace"
+					},
+					"step_4": {
+						"badge": "Toolbar",
+						"title": "Filter, Sort & Live Polling",
+						"description": "Search tasks by ID, keep newest runs first, trigger a manual refresh, or export the task table. Adaptive auto-refresh polls every 5s when running and every 60s when idle.",
+						"tip": "Background polling pauses automatically while renaming a task or viewing another tab."
+					},
+					"step_5": {
+						"badge": "Tasks",
+						"title": "Your Analysis Queue",
+						"description": "Click Explore on any completed job to inspect interactive models, open Info for detailed metrics, Pause / Resume / Cancel active runs, rename inline, or download outputs.",
+						"tip": "Use checkboxes to select multiple finished tasks for bulk cleanup."
+					},
+					"step_6": {
+						"badge": "Navigation",
+						"title": "Navigation & System Status",
+						"description": "Move seamlessly between Workspace, Discovery (PCA, t-SNE, UMAP, Heatmap, Correlation), Predictive (SIMON ML), Longitudinal Δ-Workbench, Batch Audit, External Cohort Validation, Figure Pack, API & Docs, Administration, the live Terminal, and the top-right System Info menu.",
+						"tip": "Reopen this guide anytime using the Guide button or the System Info popover."
+					}
+				},
 				"tutorial": {
 					"step_1": {
-						"title": "Welcome to PANDORA! Lets do some explanation..",
+						"title": "Welcome to PANDORA! Let's take a quick look around.",
 						"description": "Here on the right you will find main navigation menu. Witch you will use to navigate the interface"
 					},
 					"step_2": {

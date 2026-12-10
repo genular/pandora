@@ -15,6 +15,17 @@
 							"7": "Paused",
 							"8": "Resumed"
 						},
+						"poll": {
+							"updated_just_now": "{status} · updated just now",
+							"updated_seconds_ago": "{status} · updated {seconds}s ago",
+							"updated_minutes_ago": "{status} · updated {minutes}m ago",
+							"tooltip_live": "Auto-refreshing every 5s while tasks are active",
+							"tooltip_idle": "Auto-refreshing every 60s when all tasks are idle"
+						},
+						"progress": {
+							"running_stage": "Running {model} · {stage}",
+							"running_only": "Running {model}"
+						},
 						"filters": {
 							"queue_id": {
 								"placeholder": "Please enter task ID",
@@ -28,9 +39,25 @@
 								"export": "Export table"
 							}
 						},
+						"mobile": {
+							"selected_count": "{count} selected",
+							"clear_filter": "Clear filter",
+							"go_to_workspace": "Go to Workspace",
+							"select_task_aria": "Select task {id}",
+							"sparsity_value": "Sparsity {percent}%",
+							"models_progress": "{done}/{total} model | {done}/{total} models",
+							"live_telemetry": "Live Telemetry",
+							"hide_telemetry": "Hide Telemetry",
+							"actions": {
+								"explore": "Explore",
+								"pause": "Pause",
+								"resume": "Resume"
+							}
+						},
 						"table": {
 							"no_data": "Looks like you did not submit any tasks. Please go to workspace upload and chose file and create a new analysis task!",
 							"header": {
+								"telemetry": "Live telemetry",
 								"queue_id": "ID",
 								"queue_name": "Name",
 								"created": "Created",
@@ -49,6 +76,27 @@
 								"modelsSuccess": "Successful models",
 								"operations": "Operations"
 							},
+							"header_compact": {
+								"queueProcessingTime": "Duration",
+								"queueExtraction": "Extract",
+								"sparsity": "Sparsity",
+								"resamplesTotal": "Splits",
+								"modelsTotal": "Models",
+								"modelsSuccess": "Success"
+							},
+							"header_tooltips": {
+								"expand": "Expand a row to inspect live per-model telemetry, active worker stage, memory usage, and diagnostic messages.",
+								"expand_row_toggle": "Toggle live telemetry drawer",
+								"queueName": "Task name assigned when submitted. Click the edit icon next to a name to rename it inline.",
+								"created": "Date and time when this analysis task was created.",
+								"queueProcessingTime": "Total elapsed wall-clock processing time recorded for this task.",
+								"status": "Current lifecycle status of the task, including completion progress and active algorithm while running.",
+								"queueExtraction": "Indicates whether automated feature selection / recursive feature elimination (RFE) extraction was enabled for this task.",
+								"sparsity": "Percentage of missing or zero values in the dataset. Status icons: green <50%, yellow 50–74%, red ≥75%.",
+								"resamplesTotal": "Number of train/test data splits generated for this task, including any optional permuted-label null twins.",
+								"modelsTotal": "Models processed so far relative to total planned fits (selected algorithms × splits).",
+								"modelsSuccess": "Number of trained models that completed successfully with valid evaluation metrics."
+							},
 							"operations": {
 								"info": {
 									"title": "More information"
@@ -60,11 +108,20 @@
 									"title": "Delete queue",
 									"dialog": {
 										"title": "Warning",
-										"description": "This will permanently delete everything on the system related to selected queue. Continue?"
+										"description": "This will permanently delete everything on the system related to selected queue. Continue?",
+										"skip_running_note": "Note: running tasks ({skippedIds}) will be skipped. 1 task will be deleted. | Note: running tasks ({skippedIds}) will be skipped. {count} tasks will be deleted."
+									}
+								},
+								"cancel": {
+									"dialog": {
+										"description": "Cancel task #{id}? Queued work will be marked inactive."
 									}
 								},
 								"pause": {
-									"title": "Pause queue"
+									"title": "Pause queue",
+									"dialog": {
+										"description": "Request cooperative pause for task #{id}? Running models will stop after the current checkpoint."
+									}
 								},
 								"start": {
 									"title": "Start queue"
@@ -73,20 +130,129 @@
 						},
 						"messages": {
 							"in_progress": "Cannot select queue task. It is still not finished or no any Completed Models found.",
-							"missing_models": "Cannot select queue task. All analysis algorithms finished with an error."
+							"missing_models": "Cannot select queue task. All analysis algorithms finished with an error.",
+							"bulk_delete_all_running": "Cannot delete running tasks (ID: {ids}). Pause or wait for completion first.",
+							"bulk_delete_partial_skipped": "Deleted 1 task. Skipped running task(s): {skippedIds}. | Deleted {count} tasks. Skipped running task(s): {skippedIds}.",
+							"telemetry_load_failed": "Failed to load queue telemetry.",
+							"telemetry_load_unable": "Unable to load queue telemetry."
 						},
 						"dialog": {
 							"no_data": "Nothing to display",
 							"title": "Processing statistics for selected queue",
+							"download_links_title": "Download links",
+							"runtime_pending": "0s / Pending",
 							"selected_queue_id": "Queue ID(s)",
 							"selected_resamples_ids": "Resample ID(s)",
+							"config": {
+								"classes_paren": "({count} class) | ({count} classes)",
+								"donor_cv": "Donor CV",
+								"prep": "Prep",
+								"sampling": "Sampling",
+								"rfe_active": "RFE Active",
+								"feature_extraction": "Feature Extraction"
+							},
+							"kpi": {
+								"top_metric": "Top · {metric}",
+								"pending": "Pending",
+								"configured": "Configured",
+								"configured_algorithms_count": "1 configured algorithm | {count} configured algorithms",
+								"algorithms_count": "1 algorithm | {count} algorithms",
+								"no_models_evaluated": "No models evaluated yet",
+								"stopped_before_training": "Stopped before model training",
+								"cohort_features": "Cohort & Features",
+								"selected_features_count": "1 selected feature | {count} selected features",
+								"awaiting_split_meta": "Awaiting split metadata",
+								"samples_count": "1 sample | {count} samples",
+								"features_count": "1 feature | {count} features",
+								"cohort_with_feat": "{samples} · {features} feat",
+								"train_test_ratio": "{train} train / {test} test",
+								"extra_splits_suffix": "(+1 split) | (+{count} splits)",
+								"planned_split": "{train}% / {test}% planned split",
+								"planned_train_test_pct": "{train}% train / {test}% test",
+								"model_execution": "Model Execution",
+								"models_passed": "{passed} / {total} passed",
+								"models_run": "{run} / {total} run",
+								"task_runtime": "Task runtime {duration}",
+								"no_active_runtime": "No active model runtime",
+								"models_failed_hint": "{count} failed · tap Failed filter below",
+								"benchmark": "Benchmark",
+								"holdout_split": "{train}% / {test}% holdout",
+								"standard_evaluation": "Standard evaluation",
+								"chance_eyebrow": "95% Chance (n={n})",
+								"chance_above": "Top Acc >= p=0.05 limit (NIR {nir}%)",
+								"chance_below_small_n": "Base {base}% · NIR {nir}% (small-n)",
+								"chance_base": "Base {base}% · NIR {nir}%",
+								"donor_group_kfold": "Donor GroupKFold",
+								"grouped_by": "Grouped by {column}"
+							},
+							"splits": {
+								"title": "Data Splits",
+								"selected_ratio": "{selected} / {total} selected",
+								"real_only": "Real only",
+								"select_all": "Select all",
+								"empty_title": "No train/test splits were executed for this task.",
+								"configured_algorithms": "Configured algorithms ({count}):",
+								"select_split_aria": "Select split {id}",
+								"split_number": "Split #{id}",
+								"samples_unit": "samples",
+								"features_unit": "features",
+								"models_unit": "models",
+								"train_test_paren": "({train} train / {test} test)",
+								"col_target": "Target",
+								"col_samples_split": "Samples (Train / Test)"
+							},
+							"leaderboard": {
+								"title": "Models Leaderboard",
+								"filter_all": "All ({count})",
+								"filter_passed": "Passed ({count})",
+								"filter_failed": "Failed ({count})",
+								"metrics_label": "Metrics",
+								"filter_placeholder": "Filter algorithm...",
+								"empty_no_split": "Select a data split above to inspect trained models.",
+								"empty_no_models": "No trained models recorded for the selected split yet.",
+								"empty_no_matches": "No models match the active status/search filter.",
+								"status_failed": "Failed",
+								"status_skipped": "Skipped",
+								"permuted_null": "Permuted Null",
+								"permuted_null_control": "Permuted Null Control",
+								"model_number": "Model #{id}",
+								"model_skipped": "Model training was skipped.",
+								"model_incomplete": "Model training did not complete.",
+								"col_runtime": "Runtime"
+							},
+							"footer": {
+								"queue_number": "Queue #{id}"
+							},
+							"metric_short": {
+								"BalancedAccuracy": "Balanced Acc",
+								"PredictAUC": "Test AUC",
+								"TrainAUC": "Train AUC",
+								"TrainprAUC": "Train PR-AUC",
+								"Kappa": "Kappa",
+								"PosPredValue": "PPV",
+								"NegPredValue": "NPV",
+								"TrainRMSE": "Train RMSE",
+								"Rsquared": "R²",
+								"TrainRsquared": "Train R²",
+								"TrainMAE": "Train MAE",
+								"PearsonR": "Pearson r",
+								"SpearmanRho": "Spearman ρ",
+								"CIndex": "C-Index",
+								"TrainCIndex": "Train C-Index",
+								"LogRankPValue": "Log-rank p",
+								"HazardRatio": "Hazard Ratio"
+							},
 							"resamples_table": {
 								"header": {
 									"source": {
 										"title": "Source",
 										"options": {
 											"initial": "Initial",
-											"predicted": "Predicted"
+											"predicted": "Predicted",
+											"permuted_null": "Permuted Null",
+											"permuted_null_of": "Permuted Null (of #{id})",
+											"original_rfe": "Original RFE",
+											"rfe": "RFE"
 										}
 									},
 									"resample_id": "Resample ID",

@@ -1,49 +1,149 @@
 {
-    "views":
-    {
-        "settings":
-        {
-            "account_information":
-            {
-                "title": "Account information",
-                "username": "Username",
-                "email_address": "Email address",
-                "password": "Password",
-                "save_button": "Save"
-            },
-            "profile_information":
-            {
-                "title": "Profile information",
-                "first_name": "First name",
-                "last_name": "Last name",
-                "phone": "Phone",
-                "llm_api_key":
-                {
-                    "title": "Assistant Key",
-                    "description": "API Key used for Assistant"
-                },
-                "llm_api_endpoint":
-                {
-                    "title": "Assistant Endpoint",
-                    "description": "URL Endpoint used for Assistant"
-                },
-                "registration_key":
-                {
-                    "title": "Registration key",
-                    "description": "Your registration key"
-                },
-                "save_button": "Save"
-            },
-            "profile_picture":
-            {
-                "title": "Change profile picture ",
-                "description": "Your avatar is automatically generated, therefore unfortunately you cannot impact on avatar design."
-            },
-            "danger_area":
-            {
-                "title": "Danger area",
-                "delete_button": "Delete your account"
-            }
-        }
+  "views": {
+    "settings": {
+      "account_information": {
+        "title": "Account information",
+        "username": "Username",
+        "email_address": "Email address",
+        "password": "Password",
+        "save_button": "Save"
+      },
+      "profile_information": {
+        "title": "Profile information",
+        "first_name": "First name",
+        "last_name": "Last name",
+        "phone": "Phone",
+        "llm_api_key": {
+          "title": "Assistant Key",
+          "description": "API Key used for Assistant"
+        },
+        "llm_api_endpoint": {
+          "title": "Assistant Endpoint",
+          "description": "URL Endpoint used for Assistant"
+        },
+        "registration_key": {
+          "title": "Registration key",
+          "description": "Your registration key"
+        },
+        "save_button": "Save"
+      },
+      "profile_picture": {
+        "title": "Change profile picture ",
+        "description": "Your avatar is automatically generated, therefore unfortunately you cannot impact on avatar design."
+      },
+      "danger_area": {
+        "title": "Danger area",
+        "delete_button": "Delete your account"
+      },
+      "page": {
+        "title": "Account & System Settings",
+        "subtitle": "Manage your profile details, API configuration, diagnostic logs, and account controls.",
+        "avatar_alt": "User avatar"
+      },
+      "tooltips": {
+        "username_managed": "Your username is managed by an administrator via your account record and cannot be edited here.",
+        "email_managed": "Your email address is read-only here and managed by an administrator via your account record.",
+        "provider_comparison": "Local agy-api (Host) routes assistant calls through the host-managed local service with no personal API key needed. External API connects to an OpenAI-compatible HTTPS endpoint authenticated with your own key.",
+        "provider_agy_api": "Uses the host-managed local agy-api runtime; no external API key or endpoint URL is required.",
+        "provider_external_api": "Sends requests to an external OpenAI-compatible HTTPS endpoint using your personal API key.",
+        "read_only_sandbox": "This host agy-api runner operates in a read-only sandbox so it can inspect analysis context and answer questions without modifying files or system state.",
+        "model_agy_api": "Pick a model served by the local agy-api host runtime, or leave empty to use the server default.",
+        "model_external_api": "Select a preset model or type any custom model ID directly into this input (custom entries are allowed) and press Enter.",
+        "llm_api_key": "Stored encrypted at rest on the server and never shown in full again after saving. Leave blank to keep your existing key.",
+        "llm_api_endpoint": "OpenAI-compatible base URL for API requests (for example, ending in /v1 such as https://api.openai.com/v1).",
+        "recovery_key": "Unique 32-character personal key used to verify account ownership during password recovery.",
+        "rotate_recovery_key": "Generate a new unique 32-character recovery key. Rotating immediately invalidates your previous key.",
+        "system_log_file": "Builds downloadable server-side diagnostic log archives (backend API, web server/runtime, and SIMON worker logs).",
+        "browser_log_file": "Downloads a browser.log JSON export containing captured client-side console logs from this browser session."
+      },
+      "ai": {
+        "title": "AI Assistant & Interpretation",
+        "refresh_status_tooltip": "Refresh local agy-api status",
+        "radiogroup_aria": "AI Assistant Backend",
+        "provider_local": "Local agy-api (Host)",
+        "read_only_sandbox": "Read-only sandbox",
+        "provider_external": "External API",
+        "provider_external_desc": "OpenAI-compatible HTTPS endpoint & personal key",
+        "offline_hint_prefix": "Start host service:",
+        "unavailable_prefix": "Local",
+        "unavailable_suffix": "is currently unavailable on this host or not enabled for your account. Switch back to External API to continue using AI features.",
+        "switch_external_btn": "Switch to External API",
+        "model_label": "Model",
+        "default_model_placeholder": "Default ({model})",
+        "server_default_model": "Server default ({model})",
+        "server_default": "Server default",
+        "local_note_prefix": "No external API key or endpoint is needed while using local",
+        "local_note_saved_hint": "Your saved encrypted key ({hint}) remains securely stored untouched.",
+        "local_note_saved": "Your saved encrypted key remains securely stored untouched.",
+        "remove_saved_key": "Remove saved API key",
+        "key_placeholder_removing": "Will be removed when you save",
+        "key_placeholder_saved_hint": "Saved ({hint}) — leave blank to keep",
+        "key_placeholder_saved": "Saved (hidden) — leave blank to keep",
+        "key_placeholder_enter": "Enter API key",
+        "status_offline": "Installed — service offline",
+        "status_online": "Online · {workers}w · {models} model | Online · {workers}w · {models} models",
+        "open_assistant_btn": "Open AI Assistant"
+      },
+      "recovery": {
+        "configured_display": "Configured (hidden for security)",
+        "missing_placeholder": "No personal recovery key configured",
+        "rotate_btn": "Rotate",
+        "missing_warn": "No personal recovery key is configured. Click Rotate to generate a unique 32-character recovery key for password recovery.",
+        "dialog_title": "Save Your New Recovery Key",
+        "dialog_alert": "This recovery key is shown only once. Copy and store it in a secure location before closing this dialog.",
+        "dialog_confirm_saved": "I have saved this key"
+      },
+      "api_card": {
+        "title": "Personal API Keys & OpenAPI Reference",
+        "hint": "Generate, reveal, copy, or delete personal API keys (up to 10 per account) and explore live OpenAPI 3.0.3 documentation with interactive endpoint testing.",
+        "manage_btn": "Manage API Keys",
+        "docs_btn": "OpenAPI Docs"
+      },
+      "admin_card": {
+        "title": "Platform Administration & Debugging",
+        "hint": "Manage users, roles, global SIMON queues, storage, ML catalogs, and audit logs in the Administration Center, or export diagnostic bundles.",
+        "open_btn": "Open Administration Center",
+        "system_log_btn": "System log file",
+        "browser_log_btn": "Browser log file"
+      },
+      "client_diagnostics": {
+        "title": "Client Diagnostics",
+        "hint": "Export your local browser console diagnostic log if requested by your platform administrator.",
+        "export_btn": "Export browser log"
+      },
+      "danger": {
+        "hint": "Deleting your account is permanent and cannot be undone. All associated profile settings and personal workspace data will be removed."
+      },
+      "footer": {
+        "version": "PANDORA {version} ({env})",
+        "developed_by_prefix": "Developed by the"
+      },
+      "toasts": {
+        "assistant_status_refresh_failed": "Could not refresh AI assistant status.",
+        "delete_not_available": "Not available in this version",
+        "recovery_copied": "Recovery key copied to clipboard.",
+        "rotate_prompt_body": "Generate a new unique 32-character personal recovery key? Your previous recovery key will stop working for password recovery. Enter your current password to confirm.",
+        "rotate_prompt_title": "Rotate Personal Recovery Key",
+        "rotate_confirm_btn": "Generate Key",
+        "current_password_placeholder": "Current password",
+        "current_password_required": "Current password is required.",
+        "rotate_failed": "Could not rotate recovery key.",
+        "confirm_password_body": "Enter your current password to confirm updating sensitive account credentials.",
+        "confirm_password_title": "Confirm Current Password",
+        "confirm_and_save_btn": "Confirm & Save",
+        "profile_updated": "Profile updated successfully!",
+        "profile_update_failed": "Failed to update profile: {message}",
+        "unknown_error": "Unknown error",
+        "profile_update_error": "An error occurred while updating your profile.",
+        "download_links_title": "Download links",
+        "browser_log_empty": "Browser log is empty",
+        "browser_log_not_found": "Browser log not found",
+        "update_confirm_body": "This operation can permanently destroy all your data and settings. The process may take a few minutes.",
+        "update_confirm_title": "Update PANDORA to the latest version?",
+        "update_success": "System updated successfully.",
+        "update_failed": "System update failed.",
+        "update_canceled": "Update canceled"
+      }
     }
+  }
 }

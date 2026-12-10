@@ -2,19 +2,19 @@
     <div class="cluster-markers-panel">
         <div v-if="summaryStats" class="cluster-markers-summary">
             <el-tag size="small" type="info">
-                Clusters: <strong>{{ summaryStats.nClusters }}</strong>
+                {{ $t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.summary.clusters_label") }} <strong>{{ summaryStats.nClusters }}</strong>
             </el-tag>
             <el-tag size="small" type="info">
-                Features tested: <strong>{{ summaryStats.nFeaturesTested }}</strong>
+                {{ $t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.summary.features_tested_label") }} <strong>{{ summaryStats.nFeaturesTested }}</strong>
             </el-tag>
             <el-tag size="small" :type="summaryStats.nSignificantFdr05 > 0 ? 'success' : 'info'">
-                Significant (FDR &lt; 0.05): <strong>{{ summaryStats.nSignificantFdr05 }}</strong>
+                {{ $t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.summary.significant_label") }} <strong>{{ summaryStats.nSignificantFdr05 }}</strong>
             </el-tag>
             <el-tag size="small" type="info">
-                Showing: <strong>{{ summaryStats.nRowsReturned }}</strong> / {{ summaryStats.nRowsFull }}
+                {{ $t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.summary.showing_label") }} <strong>{{ summaryStats.nRowsReturned }}</strong> / {{ summaryStats.nRowsFull }}
             </el-tag>
             <span v-if="summaryStats.nRowsFull > summaryStats.nRowsReturned && saveMarkerTableHash" class="cluster-markers-cap-note">
-                Top balanced subset shown; download CSV for all {{ summaryStats.nRowsFull }} rows.
+                {{ $t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.summary.cap_note", { count: summaryStats.nRowsFull }) }}
             </span>
         </div>
 
@@ -25,7 +25,7 @@
                 clearable
                 prefix-icon="el-icon-search"
                 class="markers-toolbar-search"
-                :placeholder="tOrFallback('views.apps.unsupervised_learning.editing.index.clustering.marker_table.search_placeholder', 'Search marker feature...')"
+                :placeholder="$t('views.apps.unsupervised_learning.editing.index.clustering.marker_table.search_placeholder')"
             />
 
             <el-select
@@ -33,11 +33,11 @@
                 size="small"
                 clearable
                 class="markers-toolbar-select"
-                :placeholder="tOrFallback('views.apps.unsupervised_learning.editing.index.clustering.marker_table.filter_cluster', 'Filter cluster')"
+                :placeholder="$t('views.apps.unsupervised_learning.editing.index.clustering.marker_table.filter_cluster')"
             >
                 <el-option
                     value=""
-                    :label="tOrFallback('views.apps.unsupervised_learning.editing.index.clustering.marker_table.all_clusters', 'All clusters')"
+                    :label="$t('views.apps.unsupervised_learning.editing.index.clustering.marker_table.all_clusters')"
                 />
                 <el-option
                     v-for="cl in clusterOptions"
@@ -48,14 +48,14 @@
             </el-select>
 
             <el-select v-model="directionFilter" size="small" class="markers-toolbar-dir">
-                <el-option value="all" label="All directions" />
-                <el-option value="up" label="Up (&uarr;)" />
-                <el-option value="down" label="Down (&darr;)" />
+                <el-option value="all" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.direction.all')" />
+                <el-option value="up" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.direction.up')" />
+                <el-option value="down" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.direction.down')" />
             </el-select>
 
             <label class="markers-sig-toggle">
                 <el-switch v-model="significantOnly" />
-                <span>{{ tOrFallback("views.apps.unsupervised_learning.editing.index.clustering.marker_table.significant_only", "FDR \u003c 0.05 only") }}</span>
+                <span>{{ $t("views.apps.unsupervised_learning.editing.index.clustering.marker_table.significant_only") }}</span>
             </label>
 
             <el-button
@@ -67,7 +67,7 @@
                 class="markers-export-btn"
                 @click="downloadMarkerCsv"
             >
-                {{ tOrFallback("views.apps.unsupervised_learning.editing.index.clustering.marker_table.download_csv", "Export Marker CSV") }}
+                {{ $t("views.apps.unsupervised_learning.editing.index.clustering.marker_table.download_csv") }}
             </el-button>
         </div>
 
@@ -81,7 +81,7 @@
                 :default-sort="{ prop: 'fdr', order: 'ascending' }"
                 @sort-change="handleSortChange"
             >
-                <el-table-column prop="cluster" label="Cluster" sortable="custom" min-width="98">
+                <el-table-column prop="cluster" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.cluster')" sortable="custom" min-width="98">
                     <template slot-scope="scope">
                         <el-tag size="mini" :type="String(scope.row.cluster) === '100' ? 'info' : 'primary'">
                             {{ formatClusterLabel(scope.row.cluster) }}
@@ -89,41 +89,41 @@
                     </template>
                 </el-table-column>
 
-                <el-table-column prop="feature" label="Feature" sortable="custom" min-width="145" show-overflow-tooltip />
+                <el-table-column prop="feature" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.feature')" sortable="custom" min-width="145" show-overflow-tooltip />
 
-                <el-table-column prop="direction" label="Dir" sortable="custom" width="84" align="center">
+                <el-table-column prop="direction" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.dir')" sortable="custom" width="84" align="center">
                     <template slot-scope="scope">
                         <span class="marker-dir-pill" :class="scope.row.direction === 'up' ? 'is-up' : 'is-down'">
-                            {{ scope.row.direction === "up" ? "\u2191 Up" : "\u2193 Down" }}
+                            {{ scope.row.direction === "up" ? $t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.direction.up_pill") : $t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.direction.down_pill") }}
                         </span>
                     </template>
                 </el-table-column>
 
-                <el-table-column prop="log2FC" label="log2FC" sortable="custom" width="96" align="right">
+                <el-table-column prop="log2FC" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.log2fc')" sortable="custom" width="96" align="right">
                     <template slot-scope="scope">
                         <span class="tabular-num">{{ formatNumber(scope.row.log2FC, 3) }}</span>
                     </template>
                 </el-table-column>
 
-                <el-table-column prop="meanCluster" label="Mean (Cl / Rest)" sortable="custom" min-width="145" align="right">
+                <el-table-column prop="meanCluster" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.mean_cluster_rest')" sortable="custom" min-width="145" align="right">
                     <template slot-scope="scope">
                         <span class="tabular-num">{{ formatNumber(scope.row.meanCluster, 3) }} / {{ formatNumber(scope.row.meanRest, 3) }}</span>
                     </template>
                 </el-table-column>
 
-                <el-table-column prop="medianCluster" label="Median (Cl / Rest)" sortable="custom" min-width="148" align="right">
+                <el-table-column prop="medianCluster" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.median_cluster_rest')" sortable="custom" min-width="148" align="right">
                     <template slot-scope="scope">
                         <span class="tabular-num">{{ formatNumber(scope.row.medianCluster, 3) }} / {{ formatNumber(scope.row.medianRest, 3) }}</span>
                     </template>
                 </el-table-column>
 
-                <el-table-column prop="pValue" label="Wilcoxon p" sortable="custom" width="106" align="right">
+                <el-table-column prop="pValue" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.wilcoxon_p')" sortable="custom" width="106" align="right">
                     <template slot-scope="scope">
                         <span class="tabular-num">{{ formatPValue(scope.row.pValue) }}</span>
                     </template>
                 </el-table-column>
 
-                <el-table-column prop="fdr" label="BH FDR" sortable="custom" width="106" align="right">
+                <el-table-column prop="fdr" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.bh_fdr')" sortable="custom" width="106" align="right">
                     <template slot-scope="scope">
                         <el-tag v-if="isSignificant(scope.row.fdr)" size="mini" type="success" class="tabular-num">
                             {{ formatPValue(scope.row.fdr) }}
@@ -132,13 +132,13 @@
                     </template>
                 </el-table-column>
 
-                <el-table-column prop="kruskalFdr" label="Kruskal FDR" sortable="custom" width="112" align="right">
+                <el-table-column prop="kruskalFdr" :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.kruskal_fdr')" sortable="custom" width="112" align="right">
                     <template slot-scope="scope">
                         <span class="tabular-num">{{ formatPValue(scope.row.kruskalFdr) }}</span>
                     </template>
                 </el-table-column>
 
-                <el-table-column label="n (Cl / Rest)" width="100" align="right">
+                <el-table-column :label="$t('views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.columns.n_cluster_rest')" width="100" align="right">
                     <template slot-scope="scope">
                         <span class="tabular-num">{{ scope.row.nCluster }} / {{ scope.row.nRest }}</span>
                     </template>
@@ -158,7 +158,7 @@
 
         <el-alert
             v-else
-            :title="tOrFallback('views.apps.unsupervised_learning.editing.index.clustering.marker_table.empty', 'No cluster markers match the current filter or fewer than two clusters were discovered.')"
+            :title="$t('views.apps.unsupervised_learning.editing.index.clustering.marker_table.empty')"
             type="info"
             show-icon
             :closable="false"
@@ -269,11 +269,9 @@ export default {
             if (this.heatmapTitle) {
                 return this.heatmapTitle;
             }
-            var tabKey = this.modeLabel === "tsne" ? "tSNETab" : "umapTab";
-            return this.tOrFallback(
-                "views.apps.unsupervised_learning.editing.components.tabs." + tabKey + ".tabs.marker_heatmap",
-                "Top Cluster Marker Heatmap"
-            );
+            return this.modeLabel === "tsne"
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.marker_heatmap")
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.marker_heatmap");
         },
         normalizedRows() {
             return Array.isArray(this.markerTable) ? this.markerTable : [];
@@ -414,18 +412,15 @@ export default {
         }
     },
     methods: {
-        tOrFallback(key, fallback) {
-            return this.$te(key) ? this.$t(key) : fallback;
-        },
         formatClusterLabel(val) {
             if (val === null || val === undefined || val === "") {
                 return "-";
             }
             var s = String(val);
             if (s === "100") {
-                return "Outlier (100)";
+                return this.$t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.cluster_label.outlier");
             }
-            return "Cluster " + s;
+            return this.$t("views.apps.unsupervised_learning.editing.components.ClusterMarkersPanel.cluster_label.numbered", { cluster: s });
         },
         formatNumber(val, decimals) {
             var n = Number(val);

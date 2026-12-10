@@ -1,13 +1,43 @@
 {
-	"views": {
-		"authenticate": {
-			"index": {
-				"dialog": {
-					"title": "Unfortunately server is currently temporarily unavailable",
-					"description": "Oooops! Sorry we cannot process your request at this moment. Please try again later.",
-					"button": "Go to homepage"
-				}
-			}
-		}
-	}
+  "views": {
+    "authenticate": {
+      "index": {
+        "subtitle": "Interactive Biomedical Data Analysis & Machine Learning",
+        "tablist_aria": "Authentication options",
+        "tabs": {
+          "login": "Sign In",
+          "register": "Create Account",
+          "reset": "Reset Password",
+          "starting_title": "Starting PANDORA services..."
+        },
+        "startup": {
+          "title": "Starting PANDORA…",
+          "checklist_aria": "Service startup status",
+          "hint": "Unlocks automatically once services are ready (usually 30–60 s).",
+          "elapsed": "Elapsed {time}",
+          "check_now": "Check now",
+          "services": {
+            "database": "Database",
+            "migrations": "Schema & migrations",
+            "analysis": "R analysis workers",
+            "plots": "R plots workers"
+          },
+          "states": {
+            "ready": "Ready",
+            "starting": "Starting",
+            "waiting": "Waiting",
+            "connecting": "Connecting",
+            "running": "Running"
+          },
+          "workers_ratio": "{online} / {total}"
+        },
+        "first_run_setup_notice": "Fresh installation detected — no accounts exist yet. The first account you create will become the Global Administrator.",
+        "dialog": {
+          "title": "Unfortunately server is currently temporarily unavailable",
+          "description": "Oooops! Sorry we cannot process your request at this moment. Please try again later.",
+          "button": "Go to homepage"
+        }
+      }
+    }
+  }
 }

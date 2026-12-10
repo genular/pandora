@@ -3,33 +3,48 @@
         <div class="ldw-card ldw-setup-card">
             <div class="ldw-header-row">
                 <div class="ldw-title-block">
-                    <h3 class="ldw-title">Longitudinal Paired-Delta Workbench</h3>
+                    <h3 class="ldw-title">{{ $t("components.LongitudinalDeltaWorkbench.title") }}</h3>
                     <p class="ldw-subtitle">
-                        Align repeated donor visits, inspect paired shifts &amp; trajectories, and save a ready-to-train delta table to Workspace.
+                        {{ $t("components.LongitudinalDeltaWorkbench.subtitle") }}
                     </p>
                 </div>
                 <div v-if="levelsInfo" key="ldw-levels-chip" class="ldw-donor-chip">
                     <span class="ldw-chip-dot"></span>
-                    <span>{{ levelsInfo.totalDonors }} donors &middot; {{ levelsInfo.pairedEstimate }} paired</span>
+                    <span>{{ $t("components.LongitudinalDeltaWorkbench.donor_chip.summary", { total: levelsInfo.totalDonors, paired: levelsInfo.pairedEstimate }) }}</span>
                     <span v-if="levelsInfo.duplicatePairs > 0" class="ldw-chip-muted">
-                        &middot; {{ levelsInfo.duplicatePairs }} dup
+                        {{ $t("components.LongitudinalDeltaWorkbench.donor_chip.duplicates", { count: levelsInfo.duplicatePairs }) }}
                     </span>
                 </div>
                 <div v-else-if="levelsLoading" key="ldw-levels-loading" class="ldw-donor-chip is-loading">
                     <i class="el-icon-loading"></i>
-                    <span>Inspecting visits...</span>
+                    <span>{{ $t("components.LongitudinalDeltaWorkbench.donor_chip.inspecting") }}</span>
                 </div>
             </div>
 
+            <el-collapse v-model="helpOpen" class="pandora-help-collapse">
+                <el-collapse-item name="guide">
+                    <template slot="title">
+                        <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                        <span>{{ $t("components.LongitudinalDeltaWorkbench.help.title") }}</span>
+                    </template>
+                    <p>{{ $t("components.LongitudinalDeltaWorkbench.help.intro") }}</p>
+                    <ul>
+                        <li>{{ $t("components.LongitudinalDeltaWorkbench.help.paired_features") }}</li>
+                        <li>{{ $t("components.LongitudinalDeltaWorkbench.help.leakage_avoidance") }}</li>
+                        <li>{{ $t("components.LongitudinalDeltaWorkbench.help.simon_handoff") }}</li>
+                    </ul>
+                </el-collapse-item>
+            </el-collapse>
+
             <div class="ldw-form-grid">
                 <div class="ldw-field">
-                    <label class="ldw-label">Subject / Donor ID <span class="ldw-req">*</span></label>
+                    <label class="ldw-label">{{ $t("components.LongitudinalDeltaWorkbench.fields.subject_label") }} <span class="ldw-req">*</span></label>
                     <el-select
                         v-model="subjectColumn"
                         size="small"
                         filterable
                         clearable
-                        placeholder="Select subject column"
+                        :placeholder="$t('components.LongitudinalDeltaWorkbench.fields.subject_placeholder')"
                         class="ldw-full-control"
                         @change="handleKeyColumnChange"
                     >
@@ -41,19 +56,19 @@
                             :disabled="col.value === timeColumn"
                         >
                             <span class="ldw-opt-name">{{ col.label }}</span>
-                            <span v-if="col.unique !== null" class="ldw-opt-meta">{{ col.unique }} uniq</span>
+                            <span v-if="col.unique !== null" class="ldw-opt-meta">{{ $t("components.LongitudinalDeltaWorkbench.fields.unique_meta", { count: col.unique }) }}</span>
                         </el-option>
                     </el-select>
                 </div>
 
                 <div class="ldw-field">
-                    <label class="ldw-label">Timepoint / Visit <span class="ldw-req">*</span></label>
+                    <label class="ldw-label">{{ $t("components.LongitudinalDeltaWorkbench.fields.time_label") }} <span class="ldw-req">*</span></label>
                     <el-select
                         v-model="timeColumn"
                         size="small"
                         filterable
                         clearable
-                        placeholder="Select timepoint column"
+                        :placeholder="$t('components.LongitudinalDeltaWorkbench.fields.time_placeholder')"
                         class="ldw-full-control"
                         @change="handleKeyColumnChange"
                     >
@@ -65,19 +80,26 @@
                             :disabled="col.value === subjectColumn"
                         >
                             <span class="ldw-opt-name">{{ col.label }}</span>
-                            <span v-if="col.unique !== null" class="ldw-opt-meta">{{ col.unique }} uniq</span>
+                            <span v-if="col.unique !== null" class="ldw-opt-meta">{{ $t("components.LongitudinalDeltaWorkbench.fields.unique_meta", { count: col.unique }) }}</span>
                         </el-option>
                     </el-select>
                 </div>
 
                 <div class="ldw-field">
-                    <label class="ldw-label">Baseline (T0) <span class="ldw-req">*</span></label>
+                    <label class="ldw-label ldw-label-with-help">
+                        <span>{{ $t("components.LongitudinalDeltaWorkbench.fields.baseline_label") }} <span class="ldw-req">*</span></span>
+                        <help-tooltip
+                            :title="$t('components.LongitudinalDeltaWorkbench.fields.baseline_label')"
+                            :content="$t('components.LongitudinalDeltaWorkbench.fields.baseline_tooltip')"
+                            placement="top"
+                        />
+                    </label>
                     <el-select
                         v-model="baselineLevel"
                         size="small"
                         filterable
                         :disabled="timeLevels.length === 0 || levelsLoading"
-                        placeholder="Pick donor &amp; visit first"
+                        :placeholder="$t('components.LongitudinalDeltaWorkbench.fields.baseline_placeholder')"
                         class="ldw-full-control"
                         @change="handleBaselineChange"
                     >
@@ -91,7 +113,14 @@
                 </div>
 
                 <div class="ldw-field">
-                    <label class="ldw-label">Target Timepoints (Tk) <span class="ldw-req">*</span></label>
+                    <label class="ldw-label ldw-label-with-help">
+                        <span>{{ $t("components.LongitudinalDeltaWorkbench.fields.targets_label") }} <span class="ldw-req">*</span></span>
+                        <help-tooltip
+                            :title="$t('components.LongitudinalDeltaWorkbench.fields.targets_label')"
+                            :content="$t('components.LongitudinalDeltaWorkbench.fields.targets_tooltip')"
+                            placement="top"
+                        />
+                    </label>
                     <el-select
                         v-model="targetLevels"
                         size="small"
@@ -99,7 +128,7 @@
                         collapse-tags
                         filterable
                         :disabled="targetLevelOptions.length === 0 || levelsLoading"
-                        placeholder="Select target visit(s)"
+                        :placeholder="$t('components.LongitudinalDeltaWorkbench.fields.targets_placeholder')"
                         class="ldw-full-control"
                     >
                         <el-option
@@ -112,13 +141,13 @@
                 </div>
 
                 <div class="ldw-field">
-                    <label class="ldw-label">Outcome / Grouping (optional)</label>
+                    <label class="ldw-label">{{ $t("components.LongitudinalDeltaWorkbench.fields.outcome_label") }}</label>
                     <el-select
                         v-model="outcomeColumn"
                         size="small"
                         filterable
                         clearable
-                        placeholder="None (single cohort)"
+                        :placeholder="$t('components.LongitudinalDeltaWorkbench.fields.outcome_placeholder')"
                         class="ldw-full-control"
                     >
                         <el-option
@@ -128,43 +157,67 @@
                             :value="col.value"
                         >
                             <span class="ldw-opt-name">{{ col.label }}</span>
-                            <span v-if="col.unique !== null" class="ldw-opt-meta">{{ col.unique }} uniq</span>
+                            <span v-if="col.unique !== null" class="ldw-opt-meta">{{ $t("components.LongitudinalDeltaWorkbench.fields.unique_meta", { count: col.unique }) }}</span>
                         </el-option>
                     </el-select>
                 </div>
 
                 <div class="ldw-field">
-                    <label class="ldw-label">Output Layout</label>
+                    <label class="ldw-label ldw-label-with-help">
+                        <span>{{ $t("components.LongitudinalDeltaWorkbench.fields.layout_label") }}</span>
+                        <help-tooltip
+                            :title="$t('components.LongitudinalDeltaWorkbench.fields.layout_label')"
+                            :content="$t('components.LongitudinalDeltaWorkbench.fields.layout_tooltip')"
+                            placement="top"
+                            :max-width="340"
+                        />
+                    </label>
                     <el-radio-group
                         v-model="outputLayout"
                         size="mini"
                         class="ldw-pill-group"
                         :disabled="transformMode === 'slope'"
                     >
-                        <el-radio-button label="wide_per_donor">1 Row / Donor</el-radio-button>
-                        <el-radio-button label="long_delta">Long Post-Baseline &Delta;</el-radio-button>
+                        <el-radio-button label="wide_per_donor">{{ $t("components.LongitudinalDeltaWorkbench.fields.layout_wide") }}</el-radio-button>
+                        <el-radio-button label="long_delta">{{ $t("components.LongitudinalDeltaWorkbench.fields.layout_long") }}</el-radio-button>
                     </el-radio-group>
                 </div>
             </div>
 
             <div class="ldw-options-row">
                 <div class="ldw-transform-wrap">
-                    <span class="ldw-inline-label">Transform</span>
+                    <span class="ldw-inline-label ldw-label-with-help">
+                        <span>{{ $t("components.LongitudinalDeltaWorkbench.fields.transform_label") }}</span>
+                        <help-tooltip
+                            :title="$t('components.LongitudinalDeltaWorkbench.fields.transform_label')"
+                            :content="$t('components.LongitudinalDeltaWorkbench.fields.transform_tooltip')"
+                            placement="top"
+                            :max-width="360"
+                        />
+                    </span>
                     <el-radio-group v-model="transformMode" size="mini" class="ldw-transform-group">
-                        <el-radio-button label="diff">&Delta; = Tk &minus; T0</el-radio-button>
-                        <el-radio-button label="log2_fc">log&#8322; Fold-Rise</el-radio-button>
-                        <el-radio-button label="pct_change">% Change</el-radio-button>
-                        <el-radio-button label="both_baseline_and_delta">Baseline + &Delta;</el-radio-button>
-                        <el-radio-button label="slope">Per-Donor Slope</el-radio-button>
+                        <el-radio-button :label="'diff'">{{ $t("components.LongitudinalDeltaWorkbench.transforms.diff") }}</el-radio-button>
+                        <el-radio-button :label="'log2_fc'">{{ $t("components.LongitudinalDeltaWorkbench.transforms.log2_fc") }}</el-radio-button>
+                        <el-radio-button :label="'pct_change'">{{ $t("components.LongitudinalDeltaWorkbench.transforms.pct_change") }}</el-radio-button>
+                        <el-radio-button :label="'both_baseline_and_delta'">{{ $t("components.LongitudinalDeltaWorkbench.transforms.both_baseline_and_delta") }}</el-radio-button>
+                        <el-radio-button :label="'slope'">{{ $t("components.LongitudinalDeltaWorkbench.transforms.slope") }}</el-radio-button>
                     </el-radio-group>
                 </div>
 
                 <div class="ldw-dup-wrap">
-                    <span class="ldw-inline-label">Duplicates</span>
+                    <span class="ldw-inline-label ldw-label-with-help">
+                        <span>{{ $t("components.LongitudinalDeltaWorkbench.fields.duplicates_label") }}</span>
+                        <help-tooltip
+                            :title="$t('components.LongitudinalDeltaWorkbench.fields.duplicates_label')"
+                            :content="$t('components.LongitudinalDeltaWorkbench.fields.duplicates_tooltip')"
+                            placement="top"
+                            :max-width="320"
+                        />
+                    </span>
                     <el-select v-model="aggregateDuplicates" size="mini" class="ldw-dup-select">
-                        <el-option label="Mean" value="mean" />
-                        <el-option label="Median" value="median" />
-                        <el-option label="First" value="first" />
+                        <el-option :label="$t('components.LongitudinalDeltaWorkbench.duplicates.mean')" value="mean" />
+                        <el-option :label="$t('components.LongitudinalDeltaWorkbench.duplicates.median')" value="median" />
+                        <el-option :label="$t('components.LongitudinalDeltaWorkbench.duplicates.first')" value="first" />
                     </el-select>
                 </div>
 
@@ -175,10 +228,10 @@
                     popper-class="ldw-advanced-popover"
                 >
                     <div class="ldw-adv-panel">
-                        <div class="ldw-adv-title">Advanced Options</div>
+                        <div class="ldw-adv-title">{{ $t("components.LongitudinalDeltaWorkbench.advanced.title") }}</div>
 
                         <div class="ldw-adv-field">
-                            <label class="ldw-label">Numeric Feature Subset (empty = auto all numeric)</label>
+                            <label class="ldw-label">{{ $t("components.LongitudinalDeltaWorkbench.advanced.feature_subset_label") }}</label>
                             <el-select
                                 v-model="featureColumns"
                                 size="mini"
@@ -186,7 +239,7 @@
                                 collapse-tags
                                 filterable
                                 clearable
-                                placeholder="Auto-detect all numeric features"
+                                :placeholder="$t('components.LongitudinalDeltaWorkbench.advanced.feature_subset_placeholder')"
                                 class="ldw-full-control"
                             >
                                 <el-option
@@ -199,7 +252,14 @@
                         </div>
 
                         <div class="ldw-adv-field">
-                            <label class="ldw-label">Carry Metadata Columns</label>
+                            <label class="ldw-label ldw-label-with-help">
+                                <span>{{ $t("components.LongitudinalDeltaWorkbench.advanced.carry_metadata_label") }}</span>
+                                <help-tooltip
+                                    :title="$t('components.LongitudinalDeltaWorkbench.advanced.carry_metadata_label')"
+                                    :content="$t('components.LongitudinalDeltaWorkbench.advanced.carry_metadata_tooltip')"
+                                    placement="top"
+                                />
+                            </label>
                             <el-select
                                 v-model="carryMetadataColumns"
                                 size="mini"
@@ -207,7 +267,7 @@
                                 collapse-tags
                                 filterable
                                 clearable
-                                placeholder="Optional donor metadata to retain"
+                                :placeholder="$t('components.LongitudinalDeltaWorkbench.advanced.carry_metadata_placeholder')"
                                 class="ldw-full-control"
                             >
                                 <el-option
@@ -221,14 +281,22 @@
 
                         <div class="ldw-adv-row">
                             <div class="ldw-adv-field">
-                                <label class="ldw-label">Zero Pseudocount (log&#8322; FC)</label>
+                                <label class="ldw-label ldw-label-with-help">
+                                    <span>{{ $t("components.LongitudinalDeltaWorkbench.advanced.pseudocount_label") }}</span>
+                                    <help-tooltip
+                                        :title="$t('components.LongitudinalDeltaWorkbench.advanced.pseudocount_label')"
+                                        :content="$t('components.LongitudinalDeltaWorkbench.advanced.pseudocount_tooltip')"
+                                        placement="top"
+                                        :max-width="320"
+                                    />
+                                </label>
                                 <el-select v-model="pseudocountMode" size="mini" class="ldw-full-control">
-                                    <el-option label="Auto (0.5 &times; min positive)" value="auto_half_min" />
-                                    <el-option label="Fixed value" value="fixed" />
+                                    <el-option :label="$t('components.LongitudinalDeltaWorkbench.advanced.pseudocount_auto')" value="auto_half_min" />
+                                    <el-option :label="$t('components.LongitudinalDeltaWorkbench.advanced.pseudocount_fixed')" value="fixed" />
                                 </el-select>
                             </div>
                             <div v-if="pseudocountMode === 'fixed'" class="ldw-adv-field ldw-adv-narrow">
-                                <label class="ldw-label">Value</label>
+                                <label class="ldw-label">{{ $t("components.LongitudinalDeltaWorkbench.advanced.pseudocount_value_label") }}</label>
                                 <el-input-number
                                     v-model="pseudocountValue"
                                     size="mini"
@@ -242,7 +310,14 @@
                         </div>
 
                         <div v-if="transformMode === 'slope'" class="ldw-adv-field">
-                            <label class="ldw-label">Minimum Timepoints for Slope (2&ndash;10)</label>
+                            <label class="ldw-label ldw-label-with-help">
+                                <span>{{ $t("components.LongitudinalDeltaWorkbench.advanced.min_timepoints_label") }}</span>
+                                <help-tooltip
+                                    :title="$t('components.LongitudinalDeltaWorkbench.advanced.min_timepoints_label')"
+                                    :content="$t('components.LongitudinalDeltaWorkbench.advanced.min_timepoints_tooltip')"
+                                    placement="top"
+                                />
+                            </label>
                             <el-input-number
                                 v-model="minTimepoints"
                                 size="mini"
@@ -254,7 +329,14 @@
                         </div>
 
                         <div v-if="transformMode === 'slope' && selectedSlopeLevels.length > 0" class="ldw-adv-field">
-                            <label class="ldw-label">Numeric Time Map (optional override)</label>
+                            <label class="ldw-label ldw-label-with-help">
+                                <span>{{ $t("components.LongitudinalDeltaWorkbench.advanced.time_map_label") }}</span>
+                                <help-tooltip
+                                    :title="$t('components.LongitudinalDeltaWorkbench.advanced.time_map_label')"
+                                    :content="$t('components.LongitudinalDeltaWorkbench.advanced.time_map_tooltip')"
+                                    placement="top"
+                                />
+                            </label>
                             <div class="ldw-slope-map-grid">
                                 <div
                                     v-for="lvl in selectedSlopeLevels"
@@ -265,15 +347,15 @@
                                     <el-input
                                         v-model="slopeTimeDraft[lvl]"
                                         size="mini"
-                                        placeholder="auto"
+                                        :placeholder="$t('components.LongitudinalDeltaWorkbench.advanced.time_map_placeholder')"
                                     />
                                 </div>
                             </div>
                         </div>
 
                         <div class="ldw-adv-footer">
-                            <el-button size="mini" type="text" @click="resetAdvancedOptions">Reset</el-button>
-                            <el-button size="mini" type="primary" plain @click="advancedOpen = false">Done</el-button>
+                            <el-button size="mini" type="text" @click="resetAdvancedOptions">{{ $t("globals.common.reset") }}</el-button>
+                            <el-button size="mini" type="primary" plain @click="advancedOpen = false">{{ $t("globals.common.done") }}</el-button>
                         </div>
                     </div>
                     <el-button
@@ -283,7 +365,7 @@
                         icon="el-icon-setting"
                         class="ldw-adv-btn"
                     >
-                        Advanced Options<span v-if="advancedActiveCount > 0"> ({{ advancedActiveCount }})</span>
+                        {{ advancedActiveCount > 0 ? $t("components.LongitudinalDeltaWorkbench.advanced.button_with_count", { count: advancedActiveCount }) : $t("components.LongitudinalDeltaWorkbench.advanced.button") }}
                     </el-button>
                 </el-popover>
             </div>
@@ -291,8 +373,9 @@
             <div v-if="transformMode === 'slope' && unmappedSlopeLevels.length > 0" class="ldw-inline-hint">
                 <i class="el-icon-warning-outline"></i>
                 <span>
-                    No numeric value detected in visit label(s): {{ unmappedSlopeLevels.join(", ") }}. Open
-                    <strong>Advanced Options</strong> to provide a numeric time map for slope fitting.
+                    {{ $t("components.LongitudinalDeltaWorkbench.hints.unmapped_slope_prefix", { levels: unmappedSlopeLevels.join(", ") }) }}
+                    <strong>{{ $t("components.LongitudinalDeltaWorkbench.advanced.button") }}</strong>
+                    {{ $t("components.LongitudinalDeltaWorkbench.hints.unmapped_slope_suffix") }}
                 </span>
             </div>
 
@@ -305,7 +388,7 @@
                     :disabled="!canRunAnalysis || saveLoading"
                     @click="runPreview([])"
                 >
-                    Preview Trajectories
+                    {{ $t("components.LongitudinalDeltaWorkbench.actions.preview") }}
                 </el-button>
                 <el-button
                     size="small"
@@ -315,7 +398,7 @@
                     :disabled="!canRunAnalysis || previewLoading || saveLoading"
                     @click="saveDeltaCsv(false)"
                 >
-                    Save &Delta;-CSV to Workspace
+                    {{ $t("components.LongitudinalDeltaWorkbench.actions.save_workspace") }}
                 </el-button>
                 <el-button
                     type="success"
@@ -324,7 +407,7 @@
                     :disabled="!canRunAnalysis || previewLoading || saveLoading"
                     @click="saveDeltaCsv(true)"
                 >
-                    Save &amp; Open in SIMON &rarr;
+                    {{ $t("components.LongitudinalDeltaWorkbench.actions.save_and_simon") }}
                 </el-button>
             </div>
 
@@ -353,34 +436,34 @@
 
         <div v-if="!previewData && !previewLoading" key="ldw-empty-state" class="ldw-empty-card">
             <i class="el-icon-data-analysis ldw-empty-icon"></i>
-            <div class="ldw-empty-title">Ready to preview longitudinal changes</div>
+            <div class="ldw-empty-title">{{ $t("components.LongitudinalDeltaWorkbench.empty.title") }}</div>
             <div class="ldw-empty-text">
-                Select a donor identifier, a visit/timepoint column, baseline (T0), and at least one target timepoint (Tk), then click
-                <strong>Preview Trajectories</strong>.
+                {{ $t("components.LongitudinalDeltaWorkbench.empty.text_prefix") }}
+                <strong>{{ $t("components.LongitudinalDeltaWorkbench.actions.preview") }}</strong>{{ $t("components.LongitudinalDeltaWorkbench.empty.text_suffix") }}
             </div>
         </div>
 
         <template v-if="previewData">
             <div class="ldw-kpi-grid">
                 <div class="ldw-kpi-card">
-                    <div class="ldw-kpi-label">Total Donors</div>
+                    <div class="ldw-kpi-label">{{ $t("components.LongitudinalDeltaWorkbench.kpi.total_donors") }}</div>
                     <div class="ldw-kpi-value">{{ summaryObj.totalDonors }}</div>
-                    <div class="ldw-kpi-sub">{{ summaryObj.totalRows }} input rows</div>
+                    <div class="ldw-kpi-sub">{{ $tc("components.LongitudinalDeltaWorkbench.kpi.input_rows", summaryObj.totalRows, { count: summaryObj.totalRows }) }}</div>
                 </div>
                 <div class="ldw-kpi-card is-accent">
-                    <div class="ldw-kpi-label">Paired Complete</div>
+                    <div class="ldw-kpi-label">{{ $t("components.LongitudinalDeltaWorkbench.kpi.paired_complete") }}</div>
                     <div class="ldw-kpi-value">{{ summaryObj.pairedDonors }}</div>
-                    <div class="ldw-kpi-sub">{{ pairedPctLabel }} of total donors</div>
+                    <div class="ldw-kpi-sub">{{ $t("components.LongitudinalDeltaWorkbench.kpi.of_total_donors", { pct: pairedPctLabel }) }}</div>
                 </div>
                 <div class="ldw-kpi-card">
-                    <div class="ldw-kpi-label">Features Transformed</div>
+                    <div class="ldw-kpi-label">{{ $t("components.LongitudinalDeltaWorkbench.kpi.features_transformed") }}</div>
                     <div class="ldw-kpi-value">{{ summaryObj.featuresTransformed }}</div>
                     <div class="ldw-kpi-sub">
-                        of {{ summaryObj.featuresInput }} numeric<span v-if="summaryObj.featuresSkippedNegative > 0"> ({{ summaryObj.featuresSkippedNegative }} neg skipped)</span>
+                        {{ $t("components.LongitudinalDeltaWorkbench.kpi.of_numeric", { count: summaryObj.featuresInput }) }}<span v-if="summaryObj.featuresSkippedNegative > 0"> {{ $t("components.LongitudinalDeltaWorkbench.kpi.neg_skipped", { count: summaryObj.featuresSkippedNegative }) }}</span>
                     </div>
                 </div>
                 <div class="ldw-kpi-card" :class="{ 'is-warn': duplicatesOrDroppedTotal > 0 }">
-                    <div class="ldw-kpi-label">Duplicates Collapsed / Dropped</div>
+                    <div class="ldw-kpi-label">{{ $t("components.LongitudinalDeltaWorkbench.kpi.duplicates_dropped") }}</div>
                     <div class="ldw-kpi-value">{{ summaryObj.duplicatePairsCollapsed }} / {{ droppedDonorsTotal }}</div>
                     <div class="ldw-kpi-sub">{{ droppedBreakdownLabel }}</div>
                 </div>
@@ -401,8 +484,8 @@
                 <div class="ldw-chart-toolbar">
                     <div class="ldw-toolbar-left">
                         <el-radio-group v-model="viewMode" size="mini">
-                            <el-radio-button label="interactive">Interactive</el-radio-button>
-                            <el-radio-button label="publication">Publication</el-radio-button>
+                            <el-radio-button :label="'interactive'">{{ $t("globals.common.interactive") }}</el-radio-button>
+                            <el-radio-button :label="'publication'">{{ $t("globals.common.publication") }}</el-radio-button>
                         </el-radio-group>
 
                         <el-select
@@ -410,7 +493,7 @@
                             v-model="activeFeature"
                             size="mini"
                             filterable
-                            placeholder="Select trajectory feature"
+                            :placeholder="$t('components.LongitudinalDeltaWorkbench.chart.feature_placeholder')"
                             class="ldw-feature-select"
                             @change="handleActiveFeatureChange"
                         >
@@ -424,30 +507,46 @@
 
                         <label v-if="viewMode === 'interactive'" class="ldw-curve-toggle">
                             <el-switch v-model="showDonorCurves" @change="renderTrajectoryChart" />
-                            <span>Show individual donor curves</span>
+                            <span>{{ $t("components.LongitudinalDeltaWorkbench.chart.show_donor_curves") }}</span>
                         </label>
                     </div>
 
                     <div class="ldw-toolbar-right">
-                        <el-button
-                            size="mini"
-                            plain
-                            icon="el-icon-download"
-                            :disabled="!canExportCurrentChart"
-                            @click="downloadCurrentSvg"
+                        <el-tooltip
+                            :content="$t('components.LongitudinalDeltaWorkbench.actions.download_svg_tooltip')"
+                            placement="top"
+                            :open-delay="150"
                         >
-                            SVG
-                        </el-button>
-                        <el-button
-                            size="mini"
-                            :type="isCurrentPinned ? 'primary' : 'default'"
-                            :plain="!isCurrentPinned"
-                            :icon="isCurrentPinned ? 'el-icon-check' : 'el-icon-paperclip'"
-                            :disabled="!canExportCurrentChart"
-                            @click="togglePinCurrentChart"
+                            <span>
+                                <el-button
+                                    size="mini"
+                                    plain
+                                    icon="el-icon-download"
+                                    :disabled="!canExportCurrentChart"
+                                    @click="downloadCurrentSvg"
+                                >
+                                    SVG
+                                </el-button>
+                            </span>
+                        </el-tooltip>
+                        <el-tooltip
+                            :content="isCurrentPinned ? $t('components.LongitudinalDeltaWorkbench.actions.unpin_tooltip') : $t('components.LongitudinalDeltaWorkbench.actions.pin_tooltip')"
+                            placement="top"
+                            :open-delay="150"
                         >
-                            {{ isCurrentPinned ? "Pinned" : "+ Pin" }}
-                        </el-button>
+                            <span>
+                                <el-button
+                                    size="mini"
+                                    :type="isCurrentPinned ? 'primary' : 'default'"
+                                    :plain="!isCurrentPinned"
+                                    :icon="isCurrentPinned ? 'el-icon-check' : 'el-icon-paperclip'"
+                                    :disabled="!canExportCurrentChart"
+                                    @click="togglePinCurrentChart"
+                                >
+                                    {{ isCurrentPinned ? $t("globals.common.pinned") : $t("components.LongitudinalDeltaWorkbench.actions.pin_add") }}
+                                </el-button>
+                            </span>
+                        </el-tooltip>
                     </div>
                 </div>
 
@@ -455,8 +554,8 @@
                     <div class="ldw-chart-meta">
                         <span class="ldw-chart-feature-name">{{ currentTrajectory.feature }}</span>
                         <span class="ldw-chart-caption">
-                            Bold lines: group median &middot; Shaded band: Q25&ndash;Q75 IQR
-                            <span v-if="showDonorCurves"> &middot; Thin curves: {{ currentTrajectory.donors.length }} donor(s)</span>
+                            {{ $t("components.LongitudinalDeltaWorkbench.chart.caption_base") }}
+                            <span v-if="showDonorCurves"> {{ $tc("components.LongitudinalDeltaWorkbench.chart.caption_donors", currentTrajectory.donors.length, { count: currentTrajectory.donors.length }) }}</span>
                         </span>
                     </div>
                     <div
@@ -467,28 +566,28 @@
                 </div>
 
                 <div v-else-if="viewMode === 'interactive' && !currentTrajectory" key="ldw-chart-no-traj" class="ldw-chart-placeholder">
-                    No trajectory series returned for the selected parameters.
+                    {{ $t("components.LongitudinalDeltaWorkbench.chart.no_trajectories") }}
                 </div>
 
                 <div v-else-if="viewMode === 'publication' && publicationImgSrc" key="ldw-chart-publication" class="ldw-pub-stage">
                     <img
                         :src="publicationImgSrc"
-                        alt="Longitudinal paired donor trajectories publication plot"
+                        :alt="$t('components.LongitudinalDeltaWorkbench.chart.publication_alt')"
                         class="ldw-pub-img"
                     >
                 </div>
 
                 <div v-else key="ldw-chart-pub-empty" class="ldw-chart-placeholder">
-                    Publication SVG/PNG image was not returned by the server for this preview. Switch to Interactive view to inspect and export vector SVG.
+                    {{ $t("components.LongitudinalDeltaWorkbench.chart.publication_empty") }}
                 </div>
             </div>
 
             <div class="ldw-card ldw-table-card">
                 <div class="ldw-table-header">
                     <div class="ldw-table-title-wrap">
-                        <h4 class="ldw-section-title">Paired-Change Summary Statistics</h4>
+                        <h4 class="ldw-section-title">{{ $t("components.LongitudinalDeltaWorkbench.table.title") }}</h4>
                         <span class="ldw-section-sub">
-                            Showing {{ filteredStats.length }} of {{ featureStatsList.length }} row(s). Click any row to focus its trajectory curve.
+                            {{ $tc("components.LongitudinalDeltaWorkbench.table.subtitle", featureStatsList.length, { shown: filteredStats.length, total: featureStatsList.length }) }}
                         </span>
                     </div>
                     <el-input
@@ -496,7 +595,7 @@
                         size="mini"
                         clearable
                         prefix-icon="el-icon-search"
-                        placeholder="Search feature or visit..."
+                        :placeholder="$t('components.LongitudinalDeltaWorkbench.table.search_placeholder')"
                         class="ldw-table-search"
                         @input="currentPage = 1"
                     />
@@ -514,7 +613,7 @@
                         @sort-change="handleSortChange"
                         @row-click="handleStatRowClick"
                     >
-                        <el-table-column prop="feature" label="Feature" sortable="custom" min-width="155" show-overflow-tooltip>
+                        <el-table-column prop="feature" :label="$t('components.LongitudinalDeltaWorkbench.table.col_feature')" sortable="custom" min-width="155" show-overflow-tooltip>
                             <template slot-scope="scope">
                                 <span class="ldw-feat-cell" :class="{ 'is-active': scope.row.feature === activeFeature }">
                                     {{ scope.row.feature }}
@@ -522,19 +621,19 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="targetLevel" label="Target" sortable="custom" min-width="105" show-overflow-tooltip>
+                        <el-table-column prop="targetLevel" :label="$t('components.LongitudinalDeltaWorkbench.table.col_target')" sortable="custom" min-width="105" show-overflow-tooltip>
                             <template slot-scope="scope">
                                 <span>{{ scope.row.targetLevel }}</span>
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="nPairs" label="n Paired" sortable="custom" width="88" align="right">
+                        <el-table-column prop="nPairs" :label="$t('components.LongitudinalDeltaWorkbench.table.col_n_paired')" sortable="custom" width="88" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num">{{ scope.row.nPairs }}</span>
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="medianBaseline" label="Med T0 / Tk" sortable="custom" min-width="135" align="right">
+                        <el-table-column prop="medianBaseline" :label="$t('components.LongitudinalDeltaWorkbench.table.col_median_pair')" sortable="custom" min-width="135" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num">
                                     {{ formatNum(scope.row.medianBaseline, 3) }} / {{ formatNum(scope.row.medianTarget, 3) }}
@@ -542,13 +641,13 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="meanDelta" label="Mean Δ" sortable="custom" width="98" align="right">
+                        <el-table-column prop="meanDelta" :label="$t('components.LongitudinalDeltaWorkbench.table.col_mean_delta')" sortable="custom" width="98" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num">{{ formatSigned(scope.row.meanDelta, 3) }}</span>
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="medianDelta" label="Median Δ" sortable="custom" width="102" align="right">
+                        <el-table-column prop="medianDelta" :label="$t('components.LongitudinalDeltaWorkbench.table.col_median_delta')" sortable="custom" width="102" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num" :class="directionClass(scope.row.direction)">
                                     {{ formatSigned(scope.row.medianDelta, 3) }}
@@ -556,19 +655,19 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="cohensDz" label="Cohen's dz" sortable="custom" width="104" align="right">
+                        <el-table-column prop="cohensDz" :label="$t('components.LongitudinalDeltaWorkbench.table.col_cohens_dz')" sortable="custom" width="104" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num">{{ formatSigned(scope.row.cohensDz, 3) }}</span>
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="pairedTP" label="Paired-t p" sortable="custom" width="100" align="right">
+                        <el-table-column prop="pairedTP" :label="$t('components.LongitudinalDeltaWorkbench.table.col_paired_t_p')" sortable="custom" width="100" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num">{{ formatP(scope.row.pairedTP) }}</span>
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="pairedTQ" label="Paired-t q" sortable="custom" width="100" align="right">
+                        <el-table-column prop="pairedTQ" :label="$t('components.LongitudinalDeltaWorkbench.table.col_paired_t_q')" sortable="custom" width="100" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num" :class="{ 'is-sig': isSignificant(scope.row.pairedTQ) }">
                                     {{ formatP(scope.row.pairedTQ) }}
@@ -576,13 +675,13 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="wilcoxP" label="Wilcoxon p" sortable="custom" width="104" align="right">
+                        <el-table-column prop="wilcoxP" :label="$t('components.LongitudinalDeltaWorkbench.table.col_wilcox_p')" sortable="custom" width="104" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num">{{ formatP(scope.row.wilcoxP) }}</span>
                             </template>
                         </el-table-column>
 
-                        <el-table-column prop="wilcoxQ" label="Wilcoxon q" sortable="custom" width="104" align="right">
+                        <el-table-column prop="wilcoxQ" :label="$t('components.LongitudinalDeltaWorkbench.table.col_wilcox_q')" sortable="custom" width="104" align="right">
                             <template slot-scope="scope">
                                 <span class="ldw-num" :class="{ 'is-sig': isSignificant(scope.row.wilcoxQ) }">
                                     {{ formatP(scope.row.wilcoxQ) }}
@@ -628,12 +727,12 @@ var SUBJECT_REGEX = /(donor|subject|patient|participant|individual|pt|subj)/i;
 var TIME_REGEX = /(time|visit|day|week|month|tp)/i;
 var NUMERIC_TOKEN_REGEX = /[-+]?[0-9]*\.?[0-9]+/;
 
-var TRANSFORM_LABELS = {
-    diff: "Delta (Tk - T0)",
-    log2_fc: "log2 Fold-Rise",
-    pct_change: "% Change",
-    both_baseline_and_delta: "Baseline + Delta",
-    slope: "Per-Donor Slope"
+var TRANSFORM_LABEL_KEYS = {
+    diff: "components.LongitudinalDeltaWorkbench.transforms.export_diff",
+    log2_fc: "components.LongitudinalDeltaWorkbench.transforms.export_log2_fc",
+    pct_change: "components.LongitudinalDeltaWorkbench.transforms.export_pct_change",
+    both_baseline_and_delta: "components.LongitudinalDeltaWorkbench.transforms.export_both_baseline_and_delta",
+    slope: "components.LongitudinalDeltaWorkbench.transforms.export_slope"
 };
 
 function asArray(val) {
@@ -790,6 +889,7 @@ export default {
     },
     data: function() {
         return {
+            helpOpen: [],
             subjectColumn: "",
             timeColumn: "",
             outcomeColumn: "",
@@ -1010,14 +1110,17 @@ export default {
             var noBase = this.summaryObj.droppedNoBaseline || 0;
             var noTarg = this.summaryObj.droppedNoTarget || 0;
             if (noBase === 0 && noTarg === 0) {
-                return "No donors excluded";
+                return this.$t("components.LongitudinalDeltaWorkbench.kpi.no_donors_excluded");
             }
             var parts = [];
             if (noBase > 0) {
-                parts.push(noBase + " no T0");
+                parts.push(this.$t("components.LongitudinalDeltaWorkbench.kpi.dropped_no_baseline", { count: noBase }));
             }
             if (noTarg > 0) {
-                parts.push(noTarg + (this.previewData && this.previewData.transformMode === "slope" ? " < min visits" : " no Tk"));
+                var targKey = this.previewData && this.previewData.transformMode === "slope"
+                    ? "components.LongitudinalDeltaWorkbench.kpi.dropped_min_visits"
+                    : "components.LongitudinalDeltaWorkbench.kpi.dropped_no_target";
+                parts.push(this.$t(targKey, { count: noTarg }));
             }
             return parts.join(" · ");
         },
@@ -1352,11 +1455,17 @@ export default {
             }
             this.targetLevels = filtered;
         },
+        getTransformLabel: function(mode) {
+            var key = TRANSFORM_LABEL_KEYS[mode];
+            return key ? String(this.$t(key)) : String(mode || "");
+        },
         formatLevelLabel: function(lvl) {
             var count = this.timeLevelCounts && Object.prototype.hasOwnProperty.call(this.timeLevelCounts, lvl)
                 ? this.timeLevelCounts[lvl]
                 : null;
-            return count !== null ? lvl + " (n=" + count + ")" : lvl;
+            return count !== null
+                ? this.$t("components.LongitudinalDeltaWorkbench.fields.level_with_count", { level: lvl, count: count })
+                : lvl;
         },
         maybeInspectLevels: function() {
             if (!this.fileId || !this.subjectColumn || !this.timeColumn || this.subjectColumn === this.timeColumn) {
@@ -1386,7 +1495,7 @@ export default {
                     if (!body || body.success !== true || !body.message) {
                         self.errorMessage = body && typeof body.message === "string"
                             ? body.message
-                            : "Could not inspect timepoint levels for the selected columns.";
+                            : self.$t("components.LongitudinalDeltaWorkbench.messages.inspect_levels_error");
                         return;
                     }
                     var info = body.message;
@@ -1428,7 +1537,7 @@ export default {
                         return;
                     }
                     self.levelsLoading = false;
-                    self.errorMessage = extractApiError(err, "Failed to inspect timepoint levels.");
+                    self.errorMessage = extractApiError(err, self.$t("components.LongitudinalDeltaWorkbench.messages.inspect_levels_failed"));
                 });
         },
         buildSlopeTimeMap: function() {
@@ -1501,7 +1610,7 @@ export default {
                     if (!body || body.success !== true || !body.message) {
                         self.errorMessage = body && typeof body.message === "string"
                             ? body.message
-                            : "Could not compute longitudinal trajectory preview.";
+                            : self.$t("components.LongitudinalDeltaWorkbench.messages.preview_error");
                         return;
                     }
                     var data = body.message;
@@ -1539,7 +1648,7 @@ export default {
                     }
                     self.previewLoading = false;
                     self.featureLoading = false;
-                    self.errorMessage = extractApiError(err, "Failed to preview longitudinal trajectories.");
+                    self.errorMessage = extractApiError(err, self.$t("components.LongitudinalDeltaWorkbench.messages.preview_failed"));
                 });
         },
         handleActiveFeatureChange: function() {
@@ -1585,6 +1694,8 @@ export default {
             this.currentPage = 1;
         },
         buildTrajectoryOption: function(traj, isForExport) {
+            var self = this;
+            var defaultGroupLabel = String(this.$t("globals.common.all"));
             var levels = asArray(traj.timeLevels).map(function(x) {
                 return String(x);
             });
@@ -1599,7 +1710,7 @@ export default {
                 if (!item) {
                     continue;
                 }
-                var gName = String(item.group || "All");
+                var gName = String(item.group || defaultGroupLabel);
                 if (!groupSeen[gName]) {
                     groupSeen[gName] = true;
                     groupOrder.push(gName);
@@ -1609,7 +1720,7 @@ export default {
             }
             if (groupOrder.length === 0) {
                 for (var d0 = 0; d0 < donors.length; d0++) {
-                    var dg0 = String((donors[d0] && donors[d0].group) || "All");
+                    var dg0 = String((donors[d0] && donors[d0].group) || defaultGroupLabel);
                     if (!groupSeen[dg0]) {
                         groupSeen[dg0] = true;
                         groupOrder.push(dg0);
@@ -1703,7 +1814,7 @@ export default {
                     var donorOpacity = donors.length > 120 ? 0.18 : (donors.length > 50 ? 0.28 : 0.38);
                     for (var di = 0; di < donors.length; di++) {
                         var dn = donors[di];
-                        if (!dn || String(dn.group || "All") !== grp) {
+                        if (!dn || String(dn.group || defaultGroupLabel) !== grp) {
                             continue;
                         }
                         var rawVals = asArray(dn.values);
@@ -1743,7 +1854,7 @@ export default {
                         });
                         seriesMeta.push({
                             kind: "donor",
-                            donorId: String(dn.donorId || ("Donor_" + (di + 1))),
+                            donorId: String(dn.donorId || self.$t("components.LongitudinalDeltaWorkbench.chart.donor_fallback", { index: di + 1 })),
                             group: grp,
                             color: grpColor,
                             values: cleanVals
@@ -1822,8 +1933,8 @@ export default {
                 legendSelected[groupOrder[lg]] = hidden[groupOrder[lg]] !== false;
             }
 
-            var showLegend = groupOrder.length > 1 || (groupOrder.length === 1 && groupOrder[0] !== "All");
-            var yLabel = String(traj.feature || "Value");
+            var showLegend = groupOrder.length > 1 || (groupOrder.length === 1 && groupOrder[0] !== defaultGroupLabel);
+            var yLabel = String(traj.feature || this.$t("components.LongitudinalDeltaWorkbench.chart.default_y_label"));
             if (yLabel.length > 32) {
                 yLabel = yLabel.substring(0, 29) + "...";
             }
@@ -1868,8 +1979,8 @@ export default {
                             escapeHtml(meta.color) + ';"></span>';
                         var lines = [];
                         if (meta.kind === "donor") {
-                            lines.push('<div style="font-weight:600;margin-bottom:3px;">' + dot + "Donor: " + escapeHtml(meta.donorId) + "</div>");
-                            lines.push('<div style="color:#cbd5e1;font-size:11px;margin-bottom:4px;">Group: ' + escapeHtml(meta.group) + "</div>");
+                            lines.push('<div style="font-weight:600;margin-bottom:3px;">' + dot + escapeHtml(self.$t("components.LongitudinalDeltaWorkbench.chart.tooltip_donor", { id: meta.donorId })) + "</div>");
+                            lines.push('<div style="color:#cbd5e1;font-size:11px;margin-bottom:4px;">' + escapeHtml(self.$t("components.LongitudinalDeltaWorkbench.chart.tooltip_group", { group: meta.group })) + "</div>");
                             for (var i = 0; i < levels.length; i++) {
                                 var isCur = params.dataIndex === i;
                                 var rowStyle = isCur ? "font-weight:700;color:#ffffff;" : "color:#e2e8f0;";
@@ -1881,18 +1992,18 @@ export default {
                             }
                             return lines.join("");
                         }
-                        lines.push('<div style="font-weight:600;margin-bottom:4px;">' + dot + escapeHtml(meta.group) + " (Median &amp; IQR)</div>");
+                        lines.push('<div style="font-weight:600;margin-bottom:4px;">' + dot + escapeHtml(self.$t("components.LongitudinalDeltaWorkbench.chart.tooltip_median_iqr", { group: meta.group })) + "</div>");
                         for (var r = 0; r < meta.rows.length; r++) {
                             var mr = meta.rows[r];
                             var activeRow = params.dataIndex === r;
                             var st = activeRow ? "font-weight:700;color:#ffffff;" : "color:#e2e8f0;";
-                            var text = formatNumberText(mr.median, 3) +
-                                " [" + formatNumberText(mr.q25, 3) + ", " + formatNumberText(mr.q75, 3) + "]" +
-                                " (n=" + mr.n + ")";
+                            var rowText = formatNumberText(mr.median, 3) +
+                                " [" + formatNumberText(mr.q25, 3) + ", " + formatNumberText(mr.q75, 3) + "] " +
+                                self.$t("components.LongitudinalDeltaWorkbench.chart.tooltip_n", { count: mr.n });
                             lines.push(
                                 '<div style="display:flex;justify-content:space-between;gap:14px;' + st + '"><span>' +
                                 escapeHtml(mr.level) + '</span><span style="font-variant-numeric:tabular-nums;">' +
-                                escapeHtml(text) + "</span></div>"
+                                escapeHtml(rowText) + "</span></div>"
                             );
                         }
                         return lines.join("");
@@ -1935,10 +2046,14 @@ export default {
             };
 
             if (isForExport) {
-                var modeLbl = TRANSFORM_LABELS[this.previewData && this.previewData.transformMode ? this.previewData.transformMode : this.transformMode] || this.transformMode;
+                var modeKey = this.previewData && this.previewData.transformMode ? this.previewData.transformMode : this.transformMode;
+                var modeLbl = this.getTransformLabel(modeKey);
                 option.title = {
-                    text: String(traj.feature || "Longitudinal Trajectory"),
-                    subtext: modeLbl + " · Baseline: " + (this.previewData ? this.previewData.baselineLevel : this.baselineLevel),
+                    text: String(traj.feature || this.$t("components.LongitudinalDeltaWorkbench.chart.export_title_fallback")),
+                    subtext: this.$t("components.LongitudinalDeltaWorkbench.chart.export_subtext", {
+                        mode: modeLbl,
+                        baseline: this.previewData ? this.previewData.baselineLevel : this.baselineLevel
+                    }),
                     left: "center",
                     top: 4,
                     textStyle: { fontSize: 14, fontWeight: 600, color: "#0f172a" },
@@ -2016,7 +2131,7 @@ export default {
             var featSlug = this.currentTrajectory ? sanitizeFileSlug(this.currentTrajectory.feature) : "trajectory";
             var svgText = this.buildExportSvgText();
             if (!svgText) {
-                this.$message.warning("Could not render vector SVG for the current chart.");
+                this.$message.warning(this.$t("components.LongitudinalDeltaWorkbench.messages.svg_export_warning"));
                 return;
             }
             downloadTextBlob(svgText, "longitudinal_" + featSlug + "_" + sanitizeFileSlug(mode) + ".svg", "image/svg+xml;charset=utf-8");
@@ -2027,16 +2142,25 @@ export default {
             }
             var self = this;
             var mode = this.previewData && this.previewData.transformMode ? this.previewData.transformMode : this.transformMode;
-            var modeLbl = TRANSFORM_LABELS[mode] || mode;
+            var modeLbl = this.getTransformLabel(mode);
             var isPub = this.viewMode === "publication";
-            var featName = this.currentTrajectory ? this.currentTrajectory.feature : "Panel";
+            var featName = this.currentTrajectory ? this.currentTrajectory.feature : this.$t("components.LongitudinalDeltaWorkbench.chart.panel_fallback");
+            var pairedCount = this.summaryObj.pairedDonors;
+            var pinSubtitle = this.fileName
+                ? this.$tc("components.LongitudinalDeltaWorkbench.chart.pin_subtitle_with_file", pairedCount, { file: this.fileName, count: pairedCount })
+                : this.$tc("components.LongitudinalDeltaWorkbench.chart.pin_subtitle", pairedCount, { count: pairedCount });
             var payload = {
                 signature: this.currentFigureSignature,
                 stage: "discovery",
-                title: isPub ? "Longitudinal Trajectories (" + modeLbl + ")" : "Trajectory: " + featName,
-                subtitle: (this.fileName ? this.fileName + " · " : "") + this.summaryObj.pairedDonors + " paired donors",
+                title: isPub
+                    ? this.$t("components.LongitudinalDeltaWorkbench.chart.pin_title_pub", { mode: modeLbl })
+                    : this.$t("components.LongitudinalDeltaWorkbench.chart.pin_title_feature", { feature: featName }),
+                subtitle: pinSubtitle,
                 slug: "longitudinal_" + sanitizeFileSlug(isPub ? mode : featName),
-                caption: "Longitudinal trajectory view (" + modeLbl + ", baseline " + (this.previewData.baselineLevel || this.baselineLevel) + ")."
+                caption: this.$t("components.LongitudinalDeltaWorkbench.chart.pin_caption", {
+                    mode: modeLbl,
+                    baseline: this.previewData.baselineLevel || this.baselineLevel
+                })
             };
             if (!this.isCurrentPinned) {
                 if (isPub) {
@@ -2054,13 +2178,13 @@ export default {
                 .then(function(res) {
                     self.figurePackTick += 1;
                     if (res && res.pinned) {
-                        self.$message.success("Pinned figure to Publication Figure Pack.");
+                        self.$message.success(self.$t("components.LongitudinalDeltaWorkbench.messages.pinned_success"));
                     } else {
-                        self.$message.info("Removed figure from Publication Figure Pack.");
+                        self.$message.info(self.$t("components.LongitudinalDeltaWorkbench.messages.unpinned_info"));
                     }
                 })
                 .catch(function(err) {
-                    self.$message.error(extractApiError(err, "Could not update Publication Figure Pack."));
+                    self.$message.error(extractApiError(err, self.$t("components.LongitudinalDeltaWorkbench.messages.pin_update_error")));
                 });
         },
         saveDeltaCsv: function(openInSimon) {
@@ -2078,7 +2202,7 @@ export default {
                 .then(function(resp) {
                     var body = resp && resp.data ? resp.data : null;
                     if (!body || body.success !== true || !body.message || !body.message.objectHash) {
-                        throw new Error(body && typeof body.message === "string" ? body.message : "Failed to generate longitudinal delta CSV.");
+                        throw new Error(body && typeof body.message === "string" ? body.message : self.$t("components.LongitudinalDeltaWorkbench.messages.generate_csv_failed"));
                     }
                     generatedMeta = body.message;
                     return getDatasetTempPath({ objectHash: generatedMeta.objectHash }, { silentError: true });
@@ -2087,7 +2211,7 @@ export default {
                     var tmpMsg = tmpResp && tmpResp.data ? tmpResp.data.message : null;
                     var token = resolveTempArtifactToken(tmpMsg, generatedMeta.objectHash);
                     if (!token) {
-                        throw new Error("Could not resolve temporary CSV artifact token.");
+                        throw new Error(self.$t("components.LongitudinalDeltaWorkbench.messages.resolve_token_failed"));
                     }
                     var targetName = generatedMeta.suggestedFileName || ("dataset_" + self.fileId + "_longitudinal_" + self.transformMode + ".csv");
                     return uploadTempToWorkspace(token, targetName, { silentError: true });
@@ -2100,7 +2224,7 @@ export default {
                     self.saveTarget = "";
                     var body = uploadResp && uploadResp.data ? uploadResp.data : null;
                     if (!body || body.success !== true || !body.message) {
-                        throw new Error(body && typeof body.message === "string" ? body.message : "Failed to save delta CSV to Workspace.");
+                        throw new Error(body && typeof body.message === "string" ? body.message : self.$t("components.LongitudinalDeltaWorkbench.messages.save_csv_failed"));
                     }
                     var newFile = body.message;
                     var newId = parseInt(newFile.id, 10);
@@ -2108,7 +2232,11 @@ export default {
                     if (!/\.csv$/i.test(savedName)) {
                         savedName += ".csv";
                     }
-                    var summaryMsg = "Saved " + savedName + " (" + generatedMeta.rowCount + " rows × " + generatedMeta.colCount + " columns) to Workspace.";
+                    var summaryMsg = self.$t("components.LongitudinalDeltaWorkbench.messages.saved_summary", {
+                        name: savedName,
+                        rows: generatedMeta.rowCount,
+                        cols: generatedMeta.colCount
+                    });
                     self.savedBanner = summaryMsg;
                     self.$message.success(summaryMsg);
                     self.$emit("saved-to-workspace", {
@@ -2119,7 +2247,7 @@ export default {
                     });
                     if (openInSimon) {
                         if (!isFinite(newId) || newId <= 0) {
-                            throw new Error("Workspace did not return a valid file ID for SIMON handoff.");
+                            throw new Error(self.$t("components.LongitudinalDeltaWorkbench.messages.invalid_file_id"));
                         }
                         var pending = {
                             fileId: newId,
@@ -2154,7 +2282,7 @@ export default {
                     }
                     self.saveLoading = false;
                     self.saveTarget = "";
-                    self.errorMessage = extractApiError(err, "Could not save longitudinal delta CSV to Workspace.");
+                    self.errorMessage = extractApiError(err, self.$t("components.LongitudinalDeltaWorkbench.messages.save_csv_error"));
                 });
         },
         formatNum: function(val, digits) {
@@ -2302,6 +2430,12 @@ export default {
     font-weight: 600;
     color: #334155;
     line-height: 1.3;
+}
+
+.ldw-label-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .ldw-req {

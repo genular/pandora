@@ -1,15 +1,16 @@
 {
-	"views": {
-		"layout": {
-			"components": {
-				"TagsView": {
-					"context_menu": {
-						"close": "Close",
-						"close_others": "Close Others",
-						"close_all": "Close All"
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "layout": {
+      "components": {
+        "TagsView": {
+          "close_tab_aria": "Close tab: {title}",
+          "context_menu": {
+            "close": "Close",
+            "close_others": "Close Others",
+            "close_all": "Close All"
+          }
+        }
+      }
+    }
+  }
 }

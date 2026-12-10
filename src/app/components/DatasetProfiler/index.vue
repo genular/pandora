@@ -3,22 +3,22 @@
         <!-- Loading state (full mode) -->
         <div v-if="!compact && loading && normalizedColumns.length === 0" class="profiler-state-card" role="status" aria-live="polite">
             <i class="el-icon-loading profiler-state-spinner" aria-hidden="true"></i>
-            <div class="profiler-state-title">Profiling dataset health&hellip;</div>
-            <div class="profiler-state-desc">Inspecting column types, missingness, class balance, and hygiene flags.</div>
+            <div class="profiler-state-title">{{ $t("components.DatasetProfiler.states.loading_title") }}</div>
+            <div class="profiler-state-desc">{{ $t("components.DatasetProfiler.states.loading_desc") }}</div>
         </div>
 
         <!-- Error state (full mode) -->
         <div v-else-if="!compact && errorMessage && normalizedColumns.length === 0" class="profiler-state-card is-error" role="alert">
             <i class="el-icon-warning-outline profiler-state-icon" aria-hidden="true"></i>
-            <div class="profiler-state-title">Could not load dataset profile</div>
+            <div class="profiler-state-title">{{ $t("components.DatasetProfiler.states.error_title") }}</div>
             <div class="profiler-state-desc">{{ errorMessage }}</div>
         </div>
 
         <!-- Empty state (full mode) -->
         <div v-else-if="!compact && !loading && normalizedColumns.length === 0" class="profiler-state-card">
             <i class="el-icon-document profiler-state-icon" aria-hidden="true"></i>
-            <div class="profiler-state-title">No column metadata available</div>
-            <div class="profiler-state-desc">Select a CSV dataset to inspect its health profile and candidate targets.</div>
+            <div class="profiler-state-title">{{ $t("components.DatasetProfiler.states.empty_title") }}</div>
+            <div class="profiler-state-desc">{{ $t("components.DatasetProfiler.states.empty_desc") }}</div>
         </div>
 
         <!-- COMPACT MODE (Step 1 Pre-Flight Assistant inside FileDetails) -->
@@ -28,7 +28,7 @@
                     <span class="compact-badge-icon" aria-hidden="true">
                         <i :class="loading ? 'el-icon-loading' : 'el-icon-magic-stick'"></i>
                     </span>
-                    <span class="compact-title">Pre-Flight Assistant</span>
+                    <span class="compact-title">{{ $t("components.DatasetProfiler.compact.title") }}</span>
                     <div v-if="!loading && normalizedColumns.length > 0" class="compact-kpi-pills">
                         <span class="kpi-pill kpi-pill-neutral">
                             <span class="tabular-num">{{ formatCount(resolvedSummary.total_rows) }}</span>
@@ -36,19 +36,26 @@
                             <span class="tabular-num">{{ formatCount(resolvedSummary.total_cols) }}</span>
                         </span>
                         <span class="kpi-pill" :class="naPillClass">
-                            <span class="tabular-num">{{ formatPct(resolvedSummary.overall_na_pct) }}</span> NA
+                            <span class="tabular-num">{{ $t("components.DatasetProfiler.compact.na_pill", { pct: formatPct(resolvedSummary.overall_na_pct) }) }}</span>
                         </span>
-                        <span v-if="resolvedSummary.is_high_dimensional" class="kpi-pill kpi-pill-indigo" title="More features than samples (n << p)">
-                            n &lt;&lt; p
-                        </span>
+                        <el-tooltip
+                            v-if="resolvedSummary.is_high_dimensional"
+                            :content="$t('components.DatasetProfiler.geometry.high_dim_tooltip')"
+                            placement="top"
+                            :open-delay="120"
+                        >
+                            <span class="kpi-pill kpi-pill-indigo">
+                                {{ $t("components.DatasetProfiler.geometry.high_dim_short") }}
+                            </span>
+                        </el-tooltip>
                         <span v-else-if="resolvedSummary.total_rows > 0" class="kpi-pill kpi-pill-emerald">
-                            Balanced
+                            {{ $t("components.DatasetProfiler.geometry.balanced_short") }}
                         </span>
                         <span v-if="idOrConstantColumns.length > 0" class="kpi-pill kpi-pill-amber">
-                            <span class="tabular-num">{{ idOrConstantColumns.length }}</span> flagged
+                            <span class="tabular-num">{{ $t("components.DatasetProfiler.compact.flagged_pill", { count: idOrConstantColumns.length }) }}</span>
                         </span>
                     </div>
-                    <span v-else-if="loading" class="compact-loading-note">Scanning dataset&hellip;</span>
+                    <span v-else-if="loading" class="compact-loading-note">{{ $t("components.DatasetProfiler.compact.scanning") }}</span>
                     <span v-else-if="errorMessage" class="compact-error-note">{{ errorMessage }}</span>
                 </div>
                 <div class="compact-head-right" @click.stop>
@@ -60,24 +67,30 @@
                         :icon="showFullInline ? 'el-icon-arrow-up' : 'el-icon-data-analysis'"
                         @click="toggleFullInline"
                     >
-                        {{ showFullInline ? "Hide Full Profile" : "Full Profile" }}
+                        {{ showFullInline ? $t("components.DatasetProfiler.compact.hide_full") : $t("components.DatasetProfiler.compact.show_full") }}
                     </el-button>
-                    <button
-                        type="button"
-                        class="compact-collapse-btn"
-                        :aria-expanded="!isCompactCollapsed"
-                        :title="isCompactCollapsed ? 'Expand assistant' : 'Collapse assistant'"
-                        @click="toggleCompactCollapsed"
+                    <el-tooltip
+                        :content="isCompactCollapsed ? $t('components.DatasetProfiler.compact.expand_tooltip') : $t('components.DatasetProfiler.compact.collapse_tooltip')"
+                        placement="top"
+                        :open-delay="120"
                     >
-                        <i :class="isCompactCollapsed ? 'el-icon-arrow-down' : 'el-icon-arrow-up'"></i>
-                    </button>
+                        <button
+                            type="button"
+                            class="compact-collapse-btn"
+                            :aria-expanded="!isCompactCollapsed"
+                            :aria-label="isCompactCollapsed ? $t('components.DatasetProfiler.compact.expand_tooltip') : $t('components.DatasetProfiler.compact.collapse_tooltip')"
+                            @click="toggleCompactCollapsed"
+                        >
+                            <i :class="isCompactCollapsed ? 'el-icon-arrow-down' : 'el-icon-arrow-up'"></i>
+                        </button>
+                    </el-tooltip>
                 </div>
             </div>
 
             <div v-if="!isCompactCollapsed && !loading && normalizedColumns.length > 0" class="compact-banner-body">
                 <!-- Suggested Response chips (top 4) -->
                 <div v-if="topCompactCandidates.length > 0" class="compact-row">
-                    <span class="compact-row-label">Suggested Response:</span>
+                    <span class="compact-row-label">{{ $t("components.DatasetProfiler.compact.suggested_response") }}</span>
                     <div class="compact-chips">
                         <el-tooltip
                             v-for="col in topCompactCandidates"
@@ -88,9 +101,9 @@
                             <div slot="content" class="profiler-tooltip-box">
                                 <div class="tt-title">{{ col.original }} (#{{ col.position }})</div>
                                 <div class="tt-meta">
-                                    {{ col.uniqueCount === 2 ? "Binary" : col.uniqueCount + " classes" }}
-                                    &middot; {{ formatPct(col.naRatio * 100) }} NA
-                                    <span v-if="col.imbalanceRatio !== null"> &middot; {{ col.imbalanceRatio.toFixed(1) }}:1 ratio</span>
+                                    {{ col.uniqueCount === 2 ? $t("components.DatasetProfiler.compact.binary_label") : $t("components.DatasetProfiler.compact.classes_count", { count: col.uniqueCount }) }}
+                                    &middot; {{ $t("components.DatasetProfiler.compact.na_pill", { pct: formatPct(col.naRatio * 100) }) }}
+                                    <span v-if="col.imbalanceRatio !== null"> &middot; {{ $t("components.DatasetProfiler.compact.ratio_meta", { ratio: col.imbalanceRatio.toFixed(1) }) }}</span>
                                 </div>
                                 <div v-if="col.topLevels.length > 0" class="tt-levels">
                                     <div v-for="(lvl, lIdx) in col.topLevels.slice(0, 6)" :key="lIdx" class="tt-level-row">
@@ -110,7 +123,7 @@
                             >
                                 <i v-if="isOutcomeSelected(col.position)" class="el-icon-check chip-check" aria-hidden="true"></i>
                                 <span class="chip-name">{{ col.original }}</span>
-                                <span class="chip-count tabular-num">{{ col.uniqueCount === 2 ? "2 cls" : col.uniqueCount + " cls" }}</span>
+                                <span class="chip-count tabular-num">{{ $t("components.DatasetProfiler.compact.cls_short", { count: col.uniqueCount }) }}</span>
                                 <span v-if="col.topLevels.length > 0" class="chip-mini-bar" aria-hidden="true">
                                     <span
                                         v-for="(lvl, sIdx) in col.topLevels.slice(0, 4)"
@@ -136,20 +149,20 @@
                             icon="el-icon-remove-outline"
                             @click="emitExcludeIdOrConstant"
                         >
-                            Exclude {{ unexcludedIdOrConstantColumns.length }} ID / constant {{ unexcludedIdOrConstantColumns.length === 1 ? "col" : "cols" }}
+                            {{ $tc("components.DatasetProfiler.compact.exclude_id_const", unexcludedIdOrConstantColumns.length, { count: unexcludedIdOrConstantColumns.length }) }}
                         </el-button>
                         <span v-else-if="idOrConstantColumns.length > 0" class="compact-done-pill">
                             <i class="el-icon-circle-check" aria-hidden="true"></i>
-                            {{ idOrConstantColumns.length }} ID / constant cols excluded
+                            {{ $tc("components.DatasetProfiler.compact.id_const_excluded", idOrConstantColumns.length, { count: idOrConstantColumns.length }) }}
                         </span>
                         <span v-else class="compact-done-pill">
                             <i class="el-icon-circle-check" aria-hidden="true"></i>
-                            No ID / constant cols detected
+                            {{ $t("components.DatasetProfiler.compact.no_id_const") }}
                         </span>
                     </div>
 
                     <div v-if="recommendedPreProcess.methods.length > 0" class="compact-preprocess-pill">
-                        <span class="prep-label">Recommended preprocessing:</span>
+                        <span class="prep-label">{{ $t("components.DatasetProfiler.compact.recommended_preprocessing") }}</span>
                         <span class="prep-methods">
                             <code v-for="m in recommendedPreProcess.methods" :key="'cp_' + m" class="prep-code">{{ m }}</code>
                         </span>
@@ -162,12 +175,12 @@
                             :disabled="isRecommendedPreProcessApplied"
                             @click="emitApplyPreprocess"
                         >
-                            {{ isRecommendedPreProcessApplied ? "Applied" : "Apply" }}
+                            {{ isRecommendedPreProcessApplied ? $t("components.DatasetProfiler.compact.applied") : $t("globals.common.apply") }}
                         </el-button>
                     </div>
 
                     <div v-if="assaySuggestions.length > 0" class="compact-preprocess-pill">
-                        <span class="prep-label">Assay cues:</span>
+                        <span class="prep-label">{{ $t("components.DatasetProfiler.compact.assay_cues") }}</span>
                         <el-tooltip
                             v-for="asg in assaySuggestions"
                             :key="'cas_' + asg.key"
@@ -195,9 +208,16 @@
             <div v-if="showWorkspaceActions" class="profiler-workspace-bar">
                 <div class="ws-bar-meta">
                     <i class="el-icon-document ws-file-icon" aria-hidden="true"></i>
-                    <span class="ws-file-name" :title="fileName">{{ fileName || "Dataset" }}</span>
-                    <span v-if="resolvedSummary.is_high_dimensional" class="geom-pill is-high-dim">n &lt;&lt; p High-Dim</span>
-                    <span v-else-if="resolvedSummary.total_rows > 0" class="geom-pill is-balanced">Balanced Geometry</span>
+                    <span class="ws-file-name" :title="fileName">{{ fileName || $t("components.DatasetProfiler.workspace_bar.default_filename") }}</span>
+                    <el-tooltip
+                        v-if="resolvedSummary.is_high_dimensional"
+                        :content="$t('components.DatasetProfiler.geometry.high_dim_tooltip')"
+                        placement="top"
+                        :open-delay="120"
+                    >
+                        <span class="geom-pill is-high-dim">{{ $t("components.DatasetProfiler.geometry.high_dim_badge") }}</span>
+                    </el-tooltip>
+                    <span v-else-if="resolvedSummary.total_rows > 0" class="geom-pill is-balanced">{{ $t("components.DatasetProfiler.geometry.balanced_badge") }}</span>
                 </div>
                 <div class="ws-bar-actions">
                     <el-button
@@ -208,7 +228,7 @@
                         icon="el-icon-magic-stick"
                         @click="$emit('open-doctor')"
                     >
-                        Clean &amp; Fix
+                        {{ $t("components.DatasetProfiler.workspace_bar.clean_fix") }}
                     </el-button>
                     <el-button
                         size="mini"
@@ -217,7 +237,7 @@
                         icon="el-icon-data-line"
                         @click="$emit('open-discovery')"
                     >
-                        Open in Discovery
+                        {{ $t("components.DatasetProfiler.workspace_bar.open_discovery") }}
                     </el-button>
                     <el-button
                         size="mini"
@@ -227,18 +247,25 @@
                         icon="el-icon-cpu"
                         @click="$emit('open-analysis', null)"
                     >
-                        Train ML Models &rarr;
+                        {{ $t("components.DatasetProfiler.workspace_bar.train_ml") }}
                     </el-button>
                 </div>
             </div>
 
             <!-- 1. KPI STRIP (5 metric cards) -->
-            <section class="profiler-kpi-grid" aria-label="Dataset summary metrics">
+            <section class="profiler-kpi-grid" :aria-label="$t('components.DatasetProfiler.kpi.aria_label')">
                 <div class="kpi-card">
                     <div class="kpi-card-label">
-                        <span>Rows &times; Columns</span>
-                        <span v-if="resolvedSummary.is_high_dimensional" class="geom-pill is-high-dim">n &lt;&lt; p High-Dim</span>
-                        <span v-else-if="resolvedSummary.total_rows > 0" class="geom-pill is-balanced">Balanced</span>
+                        <span>{{ $t("components.DatasetProfiler.kpi.rows_x_columns") }}</span>
+                        <el-tooltip
+                            v-if="resolvedSummary.is_high_dimensional"
+                            :content="$t('components.DatasetProfiler.geometry.high_dim_tooltip')"
+                            placement="top"
+                            :open-delay="120"
+                        >
+                            <span class="geom-pill is-high-dim">{{ $t("components.DatasetProfiler.geometry.high_dim_badge") }}</span>
+                        </el-tooltip>
+                        <span v-else-if="resolvedSummary.total_rows > 0" class="geom-pill is-balanced">{{ $t("components.DatasetProfiler.geometry.balanced_short") }}</span>
                     </div>
                     <div class="kpi-card-value tabular-num">
                         {{ resolvedSummary.total_rows > 0 ? formatCount(resolvedSummary.total_rows) : "—" }}
@@ -247,16 +274,19 @@
                     </div>
                     <div class="kpi-card-sub tabular-num">
                         <template v-if="resolvedSummary.sample_feature_ratio !== null">
-                            n / p ratio: {{ formatRatio(resolvedSummary.sample_feature_ratio) }}
+                            {{ $t("components.DatasetProfiler.kpi.np_ratio", { ratio: formatRatio(resolvedSummary.sample_feature_ratio) }) }}
                         </template>
                         <template v-else>
-                            {{ formatCount(resolvedSummary.total_cols) }} profiled columns
+                            {{ $tc("components.DatasetProfiler.kpi.profiled_columns", resolvedSummary.total_cols, { count: formatCount(resolvedSummary.total_cols) }) }}
                         </template>
                     </div>
                 </div>
 
                 <div class="kpi-card">
-                    <div class="kpi-card-label">Complete Cases</div>
+                    <div class="kpi-card-label">
+                        <span>{{ $t("components.DatasetProfiler.kpi.complete_cases") }}</span>
+                        <help-tooltip :content="$t('components.DatasetProfiler.kpi.complete_cases_tooltip')" placement="top"></help-tooltip>
+                    </div>
                     <div class="kpi-card-value tabular-num">
                         {{ resolvedSummary.complete_rows_pct !== null ? formatPct(resolvedSummary.complete_rows_pct) : "—" }}
                     </div>
@@ -269,16 +299,16 @@
                     </div>
                     <div class="kpi-card-sub tabular-num">
                         <template v-if="resolvedSummary.complete_rows !== null && resolvedSummary.total_rows > 0">
-                            {{ formatCount(resolvedSummary.complete_rows) }} / {{ formatCount(resolvedSummary.total_rows) }} rows
+                            {{ $t("components.DatasetProfiler.kpi.rows_of_total", { complete: formatCount(resolvedSummary.complete_rows), total: formatCount(resolvedSummary.total_rows) }) }}
                         </template>
                         <template v-else>
-                            Row-level summary unavailable
+                            {{ $t("components.DatasetProfiler.kpi.row_summary_unavailable") }}
                         </template>
                     </div>
                 </div>
 
                 <div class="kpi-card">
-                    <div class="kpi-card-label">Overall Missingness</div>
+                    <div class="kpi-card-label">{{ $t("components.DatasetProfiler.kpi.overall_missingness") }}</div>
                     <div class="kpi-card-value tabular-num" :class="naValueClass">
                         {{ formatPct(resolvedSummary.overall_na_pct) }}
                     </div>
@@ -290,37 +320,40 @@
                         ></div>
                     </div>
                     <div class="kpi-card-sub tabular-num">
-                        {{ formatCount(colsWithAnyNaCount) }} {{ colsWithAnyNaCount === 1 ? "col" : "cols" }} with any NA
+                        {{ $tc("components.DatasetProfiler.kpi.cols_with_any_na", colsWithAnyNaCount, { count: formatCount(colsWithAnyNaCount) }) }}
                     </div>
                 </div>
 
                 <div class="kpi-card">
-                    <div class="kpi-card-label">Feature Types</div>
+                    <div class="kpi-card-label">{{ $t("components.DatasetProfiler.kpi.feature_types") }}</div>
                     <div class="kpi-card-value kpi-value-split tabular-num">
-                        <span>{{ formatCount(resolvedSummary.numeric_cols) }} <small>num</small></span>
+                        <span>{{ formatCount(resolvedSummary.numeric_cols) }} <small>{{ $t("components.DatasetProfiler.kpi.num_short") }}</small></span>
                         <span class="kpi-dot">&middot;</span>
-                        <span>{{ formatCount(resolvedSummary.categorical_cols) }} <small>cat</small></span>
+                        <span>{{ formatCount(resolvedSummary.categorical_cols) }} <small>{{ $t("components.DatasetProfiler.kpi.cat_short") }}</small></span>
                     </div>
                     <div class="kpi-split-bar" aria-hidden="true">
                         <div class="split-seg-num" :style="{ width: numericSharePct + '%' }"></div>
                         <div class="split-seg-cat" :style="{ width: (100 - numericSharePct) + '%' }"></div>
                     </div>
                     <div class="kpi-card-sub tabular-num">
-                        {{ formatCount(resolvedSummary.binary_cols) }} binary {{ resolvedSummary.binary_cols === 1 ? "column" : "columns" }}
+                        {{ $tc("components.DatasetProfiler.kpi.binary_columns", resolvedSummary.binary_cols, { count: formatCount(resolvedSummary.binary_cols) }) }}
                     </div>
                 </div>
 
                 <div class="kpi-card">
-                    <div class="kpi-card-label">Hygiene Flags</div>
+                    <div class="kpi-card-label">
+                        <span>{{ $t("components.DatasetProfiler.kpi.hygiene_flags") }}</span>
+                        <help-tooltip :content="$t('components.DatasetProfiler.kpi.hygiene_flags_tooltip')" placement="top"></help-tooltip>
+                    </div>
                     <div class="kpi-card-value tabular-num" :class="totalFlaggedCount > 0 ? 'is-amber' : 'is-emerald'">
                         {{ formatCount(totalFlaggedCount) }}
                     </div>
                     <div class="kpi-flag-breakdown tabular-num">
-                        <span class="flag-mini flag-id">{{ resolvedSummary.id_like_cols }} ID</span>
+                        <span class="flag-mini flag-id">{{ $t("components.DatasetProfiler.kpi.flag_id_count", { count: resolvedSummary.id_like_cols }) }}</span>
                         <span class="kpi-dot">&middot;</span>
-                        <span class="flag-mini flag-const">{{ resolvedSummary.zero_variance_cols }} const</span>
+                        <span class="flag-mini flag-const">{{ $t("components.DatasetProfiler.kpi.flag_const_count", { count: resolvedSummary.zero_variance_cols }) }}</span>
                         <span class="kpi-dot">&middot;</span>
-                        <span class="flag-mini flag-na">{{ resolvedSummary.high_na_cols }} &gt;30% NA</span>
+                        <span class="flag-mini flag-na">{{ $t("components.DatasetProfiler.kpi.flag_high_na_count", { count: resolvedSummary.high_na_cols }) }}</span>
                     </div>
                 </div>
             </section>
@@ -329,9 +362,9 @@
             <section class="profiler-section">
                 <div class="profiler-section-head">
                     <div class="section-head-left">
-                        <h4 class="section-title">Candidate Response &amp; Grouping Columns</h4>
-                        <span class="section-count tabular-num">{{ candidateTargets.length }} found</span>
-                        <span class="section-hint">Low-cardinality columns (2&ndash;12 unique values), binary &amp; balanced first</span>
+                        <h4 class="section-title">{{ $t("components.DatasetProfiler.candidates.title") }}</h4>
+                        <span class="section-count tabular-num">{{ $t("components.DatasetProfiler.candidates.found_count", { count: candidateTargets.length }) }}</span>
+                        <span class="section-hint">{{ $t("components.DatasetProfiler.candidates.hint") }}</span>
                     </div>
                     <el-button
                         v-if="candidateTargets.length > 6"
@@ -340,13 +373,13 @@
                         class="section-toggle-btn"
                         @click="showAllCandidates = !showAllCandidates"
                     >
-                        {{ showAllCandidates ? "Show top 6" : "Show all (" + candidateTargets.length + ")" }}
+                        {{ showAllCandidates ? $t("components.DatasetProfiler.candidates.show_top", { count: 6 }) : $t("components.DatasetProfiler.candidates.show_all", { count: candidateTargets.length }) }}
                     </el-button>
                 </div>
 
                 <div v-if="candidateTargets.length === 0" class="profiler-empty-inline">
                     <i class="el-icon-info" aria-hidden="true"></i>
-                    <span>No categorical or low-cardinality columns (2&ndash;12 unique values) detected for classification.</span>
+                    <span>{{ $t("components.DatasetProfiler.candidates.empty") }}</span>
                 </div>
 
                 <div v-else class="candidates-grid">
@@ -363,23 +396,37 @@
                             </div>
                             <div class="cand-badges">
                                 <span class="type-pill" :class="col.uniqueCount === 2 ? 'is-binary' : 'is-multi'">
-                                    {{ col.uniqueCount === 2 ? "Binary" : col.uniqueCount + " classes" }}
+                                    {{ col.uniqueCount === 2 ? $t("components.DatasetProfiler.compact.binary_label") : $t("components.DatasetProfiler.compact.classes_count", { count: col.uniqueCount }) }}
                                 </span>
-                                <span v-if="col.hasMinorityWarning" class="warn-pill is-rose" :title="'Smallest class has ' + col.minClassCount + ' samples'">
-                                    Minority n &lt; 5
-                                </span>
-                                <span v-else-if="col.hasImbalanceWarning" class="warn-pill is-amber" :title="'Class ratio ' + col.imbalanceRatio.toFixed(1) + ':1'">
-                                    Imbalanced (&gt;3:1)
-                                </span>
+                                <el-tooltip
+                                    v-if="col.hasMinorityWarning"
+                                    :content="$tc('components.DatasetProfiler.candidates.minority_tooltip', col.minClassCount, { count: col.minClassCount })"
+                                    placement="top"
+                                    :open-delay="120"
+                                >
+                                    <span class="warn-pill is-rose">
+                                        {{ $t("components.DatasetProfiler.candidates.minority_badge") }}
+                                    </span>
+                                </el-tooltip>
+                                <el-tooltip
+                                    v-else-if="col.hasImbalanceWarning"
+                                    :content="$t('components.DatasetProfiler.candidates.imbalanced_tooltip', { ratio: col.imbalanceRatio.toFixed(1) })"
+                                    placement="top"
+                                    :open-delay="120"
+                                >
+                                    <span class="warn-pill is-amber">
+                                        {{ $t("components.DatasetProfiler.candidates.imbalanced_badge") }}
+                                    </span>
+                                </el-tooltip>
                                 <span v-if="col.naRatio > 0" class="warn-pill is-muted tabular-num">
-                                    {{ formatPct(col.naRatio * 100) }} NA
+                                    {{ $t("components.DatasetProfiler.compact.na_pill", { pct: formatPct(col.naRatio * 100) }) }}
                                 </span>
                             </div>
                         </div>
 
                         <!-- Stacked class-balance bar -->
                         <div class="cand-balance-wrap">
-                            <div v-if="col.topLevels.length > 0" class="stacked-balance-bar" role="img" :aria-label="'Class distribution for ' + col.original">
+                            <div v-if="col.topLevels.length > 0" class="stacked-balance-bar" role="img" :aria-label="$t('components.DatasetProfiler.candidates.distribution_aria', { column: col.original })">
                                 <el-tooltip
                                     v-for="(lvl, lIdx) in col.topLevels"
                                     :key="'seg_' + col.position + '_' + lIdx"
@@ -394,22 +441,25 @@
                                 </el-tooltip>
                             </div>
                             <div v-else class="stacked-balance-placeholder">
-                                <span>Class counts available after full scan</span>
+                                <span>{{ $t("components.DatasetProfiler.candidates.counts_pending") }}</span>
                             </div>
 
                             <div v-if="col.topLevels.length > 0" class="cand-legend">
-                                <span
+                                <el-tooltip
                                     v-for="(lvl, lIdx) in col.topLevels.slice(0, 4)"
                                     :key="'leg_' + col.position + '_' + lIdx"
-                                    class="cand-legend-pill"
-                                    :title="lvl.label + ': ' + formatCount(lvl.count) + ' (' + formatPct(lvl.pct) + ')'"
+                                    :content="lvl.label + ': ' + formatCount(lvl.count) + ' (' + formatPct(lvl.pct) + ')'"
+                                    placement="top"
+                                    :open-delay="120"
                                 >
-                                    <span class="legend-dot" :style="{ backgroundColor: getPaletteColor(lIdx) }"></span>
-                                    <span class="legend-label">{{ lvl.label }}</span>
-                                    <span class="legend-val tabular-num">{{ formatCount(lvl.count) }} ({{ Math.round(lvl.pct) }}%)</span>
-                                </span>
+                                    <span class="cand-legend-pill">
+                                        <span class="legend-dot" :style="{ backgroundColor: getPaletteColor(lIdx) }"></span>
+                                        <span class="legend-label">{{ lvl.label }}</span>
+                                        <span class="legend-val tabular-num">{{ formatCount(lvl.count) }} ({{ Math.round(lvl.pct) }}%)</span>
+                                    </span>
+                                </el-tooltip>
                                 <span v-if="col.topLevels.length > 4" class="cand-legend-more tabular-num">
-                                    +{{ col.topLevels.length - 4 }} more
+                                    {{ $t("components.DatasetProfiler.candidates.more_levels", { count: col.topLevels.length - 4 }) }}
                                 </span>
                             </div>
                         </div>
@@ -424,7 +474,7 @@
                                 :icon="isOutcomeSelected(col.position) ? 'el-icon-check' : 'el-icon-aim'"
                                 @click="emitSelectOutcome(col)"
                             >
-                                {{ isOutcomeSelected(col.position) ? "Selected Response" : "Use as Response" }}
+                                {{ isOutcomeSelected(col.position) ? $t("components.DatasetProfiler.candidates.selected_response") : $t("components.DatasetProfiler.candidates.use_as_response") }}
                             </el-button>
                             <el-button
                                 v-if="showWorkspaceActions"
@@ -435,7 +485,7 @@
                                 class="btn-cand-train"
                                 @click="emitOpenAnalysis(col)"
                             >
-                                Train ML &rarr;
+                                {{ $t("components.DatasetProfiler.candidates.train_ml") }}
                             </el-button>
                         </div>
                     </article>
@@ -448,7 +498,7 @@
                     <div class="panel-head">
                         <div class="panel-title-wrap">
                             <i class="el-icon-warning-outline panel-icon is-amber" aria-hidden="true"></i>
-                            <h4 class="panel-title">Column Hygiene</h4>
+                            <h4 class="panel-title">{{ $t("components.DatasetProfiler.hygiene.title") }}</h4>
                             <span class="section-count tabular-num">{{ allFlaggedColumns.length }}</span>
                         </div>
                         <div v-if="showAnalysisActions && activePendingExcludeColumns.length > 0" class="panel-head-action">
@@ -460,39 +510,56 @@
                                 icon="el-icon-remove-outline"
                                 @click="emitExcludePendingFlagged"
                             >
-                                Exclude {{ activePendingExcludeColumns.length }} flagged {{ activePendingExcludeColumns.length === 1 ? "column" : "columns" }}
+                                {{ $tc("components.DatasetProfiler.hygiene.exclude_flagged", activePendingExcludeColumns.length, { count: activePendingExcludeColumns.length }) }}
                             </el-button>
                         </div>
                     </div>
 
                     <div v-if="allFlaggedColumns.length === 0" class="hygiene-clean-banner">
                         <i class="el-icon-circle-check" aria-hidden="true"></i>
-                        <span>All columns passed hygiene checks &mdash; no ID-like, constant, or high-missingness (&gt;30% NA) columns found.</span>
+                        <span>{{ $t("components.DatasetProfiler.hygiene.all_clean") }}</span>
                     </div>
 
                     <div v-else class="hygiene-pills-area">
                         <div class="hygiene-pills-wrap">
-                            <span
+                            <el-tooltip
                                 v-for="col in visibleFlaggedColumns"
                                 :key="'flag_' + col.position"
-                                class="hygiene-pill"
-                                :class="getFlagPillClass(col)"
-                                :title="getFlagTooltip(col)"
+                                :content="getFlagTooltip(col)"
+                                placement="top"
+                                :open-delay="120"
                             >
-                                <span class="hp-tag">{{ getPrimaryFlagLabel(col) }}</span>
-                                <span class="hp-name">{{ col.original }}</span>
-                                <span v-if="showAnalysisActions && isColumnExcluded(col.position)" class="hp-done" title="Already excluded">&check;</span>
-                                <button
-                                    v-else-if="showAnalysisActions"
-                                    type="button"
-                                    class="hp-dismiss"
-                                    :title="'Keep ' + col.original + ' (remove from batch exclude)'"
-                                    :aria-label="'Remove ' + col.original + ' from batch exclude'"
-                                    @click="dismissFlaggedColumn(col.position)"
+                                <span
+                                    class="hygiene-pill"
+                                    :class="getFlagPillClass(col)"
                                 >
-                                    &times;
-                                </button>
-                            </span>
+                                    <span class="hp-tag">{{ getPrimaryFlagLabel(col) }}</span>
+                                    <span class="hp-name">{{ col.original }}</span>
+                                    <el-tooltip
+                                        v-if="showAnalysisActions && isColumnExcluded(col.position)"
+                                        :content="$t('components.DatasetProfiler.hygiene.already_excluded')"
+                                        placement="bottom"
+                                        :open-delay="100"
+                                    >
+                                        <span class="hp-done">&check;</span>
+                                    </el-tooltip>
+                                    <el-tooltip
+                                        v-else-if="showAnalysisActions"
+                                        :content="$t('components.DatasetProfiler.hygiene.keep_tooltip', { column: col.original })"
+                                        placement="bottom"
+                                        :open-delay="100"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="hp-dismiss"
+                                            :aria-label="$t('components.DatasetProfiler.hygiene.keep_aria', { column: col.original })"
+                                            @click="dismissFlaggedColumn(col.position)"
+                                        >
+                                            &times;
+                                        </button>
+                                    </el-tooltip>
+                                </span>
+                            </el-tooltip>
                         </div>
                         <div class="hygiene-footer-links">
                             <el-button
@@ -501,7 +568,7 @@
                                 type="text"
                                 @click="showAllFlagged = !showAllFlagged"
                             >
-                                {{ showAllFlagged ? "Show fewer" : "+ " + (unDismissedFlaggedColumns.length - 12) + " more flagged" }}
+                                {{ showAllFlagged ? $t("components.DatasetProfiler.hygiene.show_fewer") : $t("components.DatasetProfiler.hygiene.more_flagged", { count: unDismissedFlaggedColumns.length - 12 }) }}
                             </el-button>
                             <el-button
                                 v-if="dismissedFlagCount > 0"
@@ -509,7 +576,7 @@
                                 type="text"
                                 @click="resetDismissedFlags"
                             >
-                                Restore {{ dismissedFlagCount }} dismissed
+                                {{ $t("components.DatasetProfiler.hygiene.restore_dismissed", { count: dismissedFlagCount }) }}
                             </el-button>
                         </div>
                     </div>
@@ -519,7 +586,7 @@
                     <div class="panel-head">
                         <div class="panel-title-wrap">
                             <i class="el-icon-magic-stick panel-icon is-indigo" aria-hidden="true"></i>
-                            <h4 class="panel-title">Smart Preprocessing</h4>
+                            <h4 class="panel-title">{{ $t("components.DatasetProfiler.preprocess.title") }}</h4>
                         </div>
                         <el-button
                             v-if="showAnalysisActions && recommendedPreProcess.methods.length > 0"
@@ -531,7 +598,7 @@
                             :disabled="isRecommendedPreProcessApplied"
                             @click="emitApplyPreprocess"
                         >
-                            {{ isRecommendedPreProcessApplied ? "Applied" : "Apply Recommended" }}
+                            {{ isRecommendedPreProcessApplied ? $t("components.DatasetProfiler.compact.applied") : $t("components.DatasetProfiler.preprocess.apply_recommended") }}
                         </el-button>
                     </div>
                     <p class="preprocess-rationale">{{ recommendedPreProcess.rationale }}</p>
@@ -549,7 +616,7 @@
                         </el-tooltip>
                     </div>
                     <div v-if="assaySuggestions.length > 0" class="assay-cues-row">
-                        <span class="assay-cues-label">Assay-aware transforms detected:</span>
+                        <span class="assay-cues-label">{{ $t("components.DatasetProfiler.preprocess.assay_detected") }}</span>
                         <el-tooltip
                             v-for="asg in assaySuggestions"
                             :key="'full_asg_' + asg.key"
@@ -573,8 +640,8 @@
             <section class="profiler-section">
                 <div class="table-toolbar">
                     <div class="table-toolbar-left">
-                        <h4 class="section-title">Column Health Explorer</h4>
-                        <div class="filter-pills" role="group" aria-label="Filter columns by type">
+                        <h4 class="section-title">{{ $t("components.DatasetProfiler.table.title") }}</h4>
+                        <div class="filter-pills" role="group" :aria-label="$t('components.DatasetProfiler.table.filter_aria')">
                             <button
                                 v-for="tab in typeFilterTabs"
                                 :key="tab.key"
@@ -594,7 +661,7 @@
                             size="mini"
                             clearable
                             prefix-icon="el-icon-search"
-                            placeholder="Search column name or #..."
+                            :placeholder="$t('components.DatasetProfiler.table.search_placeholder')"
                             class="column-search-input"
                             @input="handleSearchInput"
                             @clear="handleSearchClear"
@@ -608,7 +675,7 @@
                         size="mini"
                         class="profiler-el-table"
                         :row-key="getColumnRowKey"
-                        empty-text="No matching columns"
+                        :empty-text="$t('components.DatasetProfiler.table.empty')"
                     >
                         <el-table-column label="#" width="64" align="right">
                             <template slot-scope="scope">
@@ -616,7 +683,7 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column label="Column" min-width="180">
+                        <el-table-column :label="$t('components.DatasetProfiler.table.col_column')" min-width="180">
                             <template slot-scope="scope">
                                 <div class="col-name-cell">
                                     <span class="col-original-name" :title="scope.row.original">{{ scope.row.original }}</span>
@@ -624,7 +691,7 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column label="Type" width="110">
+                        <el-table-column :label="$t('components.DatasetProfiler.table.col_type')" width="110">
                             <template slot-scope="scope">
                                 <span class="type-pill" :class="'is-' + scope.row.typeBadgeKey">
                                     {{ scope.row.typeBadgeLabel }}
@@ -632,7 +699,7 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column label="Unique" width="88" align="right">
+                        <el-table-column :label="$t('components.DatasetProfiler.table.col_unique')" width="88" align="right">
                             <template slot-scope="scope">
                                 <span class="tabular-num col-num-cell">
                                     {{ scope.row.uniqueCount !== null ? formatCount(scope.row.uniqueCount) : "—" }}
@@ -640,7 +707,7 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column label="Missing %" width="136">
+                        <el-table-column :label="$t('components.DatasetProfiler.table.col_missing_pct')" width="136">
                             <template slot-scope="scope">
                                 <div class="na-cell">
                                     <div class="na-mini-track">
@@ -655,7 +722,7 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column label="Range / Class Split" min-width="210">
+                        <el-table-column :label="$t('components.DatasetProfiler.table.col_range_split')" min-width="210">
                             <template slot-scope="scope">
                                 <div v-if="scope.row.topLevels.length > 0 && (scope.row.isBinary || !scope.row.isNumeric || scope.row.uniqueCount <= 12)" class="split-cell">
                                     <div class="split-micro-bar">
@@ -674,7 +741,9 @@
                                 <div v-else-if="scope.row.hasNumericRange" class="range-cell tabular-num">
                                     <span>{{ formatNumber(scope.row.minVal) }}</span>
                                     <span class="range-sep">&middot;</span>
-                                    <strong title="Median">{{ formatNumber(scope.row.medianVal) }}</strong>
+                                    <el-tooltip :content="$t('components.DatasetProfiler.table.median_tooltip')" placement="top" :open-delay="120">
+                                        <strong>{{ formatNumber(scope.row.medianVal) }}</strong>
+                                    </el-tooltip>
                                     <span class="range-sep">&middot;</span>
                                     <span>{{ formatNumber(scope.row.maxVal) }}</span>
                                 </div>
@@ -682,18 +751,18 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column label="Flags" width="145">
+                        <el-table-column :label="$t('components.DatasetProfiler.table.col_flags')" width="145">
                             <template slot-scope="scope">
                                 <div v-if="scope.row.isIdLike || scope.row.isConstant || scope.row.isHighNa" class="flags-cell">
-                                    <span v-if="scope.row.isIdLike" class="flag-badge is-id">ID</span>
-                                    <span v-if="scope.row.isConstant" class="flag-badge is-const">Const</span>
-                                    <span v-if="scope.row.isHighNa" class="flag-badge is-high-na">High NA</span>
+                                    <span v-if="scope.row.isIdLike" class="flag-badge is-id">{{ $t("components.DatasetProfiler.hygiene.tag_id") }}</span>
+                                    <span v-if="scope.row.isConstant" class="flag-badge is-const">{{ $t("components.DatasetProfiler.table.flag_const") }}</span>
+                                    <span v-if="scope.row.isHighNa" class="flag-badge is-high-na">{{ $t("components.DatasetProfiler.table.flag_high_na") }}</span>
                                 </div>
-                                <span v-else class="col-ok-cell">OK</span>
+                                <span v-else class="col-ok-cell">{{ $t("components.DatasetProfiler.table.flag_ok") }}</span>
                             </template>
                         </el-table-column>
 
-                        <el-table-column v-if="showAnalysisActions" label="Action" width="118" align="right">
+                        <el-table-column v-if="showAnalysisActions" :label="$t('components.DatasetProfiler.table.col_action')" width="118" align="right">
                             <template slot-scope="scope">
                                 <div class="table-action-btns">
                                     <el-button
@@ -703,7 +772,7 @@
                                         class="tbl-act-link"
                                         @click="emitSelectOutcome(scope.row)"
                                     >
-                                        {{ isOutcomeSelected(scope.row.position) ? "Active" : "Use" }}
+                                        {{ isOutcomeSelected(scope.row.position) ? $t("components.DatasetProfiler.table.action_active") : $t("components.DatasetProfiler.table.action_use") }}
                                     </el-button>
                                     <el-button
                                         v-if="!isOutcomeSelected(scope.row.position)"
@@ -713,7 +782,7 @@
                                         :disabled="isColumnExcluded(scope.row.position)"
                                         @click="emitExcludeSingle(scope.row)"
                                     >
-                                        {{ isColumnExcluded(scope.row.position) ? "Excl." : "Exclude" }}
+                                        {{ isColumnExcluded(scope.row.position) ? $t("components.DatasetProfiler.table.action_excluded") : $t("components.DatasetProfiler.table.action_exclude") }}
                                     </el-button>
                                 </div>
                             </template>
@@ -788,7 +857,7 @@ function toFiniteNumber(v) {
     return isFinite(n) ? n : null;
 }
 
-function normalizeTopLevels(rawLevels) {
+function normalizeTopLevels(rawLevels, blankLabel, emptyLabel) {
     var list = toArr(rawLevels);
     var cleaned = [];
     var sumCount = 0;
@@ -799,7 +868,7 @@ function normalizeTopLevels(rawLevels) {
         if (!item || typeof item !== "object") {
             continue;
         }
-        var label = item.label !== null && typeof item.label !== "undefined" ? String(item.label) : "(blank)";
+        var label = item.label !== null && typeof item.label !== "undefined" ? String(item.label) : blankLabel;
         var count = toFiniteNumber(item.count);
         var pct = toFiniteNumber(item.pct);
         if (count !== null && count >= 0) {
@@ -809,7 +878,7 @@ function normalizeTopLevels(rawLevels) {
             sumRawPct += pct;
         }
         cleaned.push({
-            label: label === "" ? "(empty)" : label,
+            label: label === "" ? emptyLabel : label,
             count: count !== null ? count : 0,
             rawPct: pct,
         });
@@ -1047,22 +1116,24 @@ export default {
                 var isBinary = rawType === "binary" || rawType === "logical" || uniqueCount === 2;
 
                 var typeBadgeKey = "categorical";
-                var typeBadgeLabel = "Categorical";
+                var typeBadgeLabel = this.$t("components.DatasetProfiler.types.categorical");
                 if (rawType === "constant") {
                     typeBadgeKey = "constant";
-                    typeBadgeLabel = "Constant";
+                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.constant");
                 } else if (rawType === "text_id") {
                     typeBadgeKey = "text-id";
-                    typeBadgeLabel = "Text ID";
+                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.text_id");
                 } else if (isBinary) {
                     typeBadgeKey = "binary";
-                    typeBadgeLabel = "Binary";
+                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.binary");
                 } else if (isNumeric) {
                     typeBadgeKey = "numeric";
-                    typeBadgeLabel = rawType === "integer" ? "Integer" : "Numeric";
+                    typeBadgeLabel = rawType === "integer"
+                        ? this.$t("components.DatasetProfiler.types.integer")
+                        : this.$t("components.DatasetProfiler.types.numeric");
                 } else if (rawType === "date" || rawType === "datetime") {
                     typeBadgeKey = "categorical";
-                    typeBadgeLabel = "Date";
+                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.date");
                 }
 
                 if (isNumeric) {
@@ -1111,7 +1182,11 @@ export default {
                     highNaCount += 1;
                 }
 
-                var topLevels = normalizeTopLevels(c.top_levels);
+                var topLevels = normalizeTopLevels(
+                    c.top_levels,
+                    this.$t("components.DatasetProfiler.table.blank_value"),
+                    this.$t("components.DatasetProfiler.table.empty_value")
+                );
                 var topLevelsSummary = "";
                 if (topLevels.length > 0) {
                     var parts = [];
@@ -1450,47 +1525,47 @@ export default {
                 methods.push("medianImpute");
                 details.push({
                     method: "medianImpute",
-                    shortLabel: "Impute NAs",
-                    reason: "Replaces missing numeric entries with training-set medians without data leakage.",
+                    shortLabel: this.$t("components.DatasetProfiler.preprocess.median_impute_short"),
+                    reason: this.$t("components.DatasetProfiler.preprocess.median_impute_reason"),
                 });
-                reasons.push("missing values (" + this.formatPct(s.overall_na_pct) + ")");
+                reasons.push(this.$t("components.DatasetProfiler.preprocess.median_impute_summary", { pct: this.formatPct(s.overall_na_pct) }));
             }
             if (s.zero_variance_cols > 0) {
                 methods.push("zv");
                 details.push({
                     method: "zv",
-                    shortLabel: "Drop zero-var",
-                    reason: "Removes constant predictors that break scaling and model fitting.",
+                    shortLabel: this.$t("components.DatasetProfiler.preprocess.zv_short"),
+                    reason: this.$t("components.DatasetProfiler.preprocess.zv_reason"),
                 });
-                reasons.push(s.zero_variance_cols + " constant col" + (s.zero_variance_cols === 1 ? "" : "s"));
+                reasons.push(this.$tc("components.DatasetProfiler.preprocess.zv_summary", s.zero_variance_cols, { count: s.zero_variance_cols }));
             }
             if (s.is_high_dimensional) {
                 methods.push("nzv");
                 details.push({
                     method: "nzv",
-                    shortLabel: "Near-zero-var",
-                    reason: "Prunes sparse/near-constant features common in high-dimensional (n << p) omics matrices.",
+                    shortLabel: this.$t("components.DatasetProfiler.preprocess.nzv_short"),
+                    reason: this.$t("components.DatasetProfiler.preprocess.nzv_reason"),
                 });
-                reasons.push("high-dimensional matrix (n << p)");
+                reasons.push(this.$t("components.DatasetProfiler.preprocess.nzv_summary"));
             }
             if (s.numeric_cols > 0 || methods.length === 0) {
                 methods.push("center");
                 details.push({
                     method: "center",
-                    shortLabel: "Zero mean",
-                    reason: "Subtracts column mean for regularized, kernel, and distance-based learners.",
+                    shortLabel: this.$t("components.DatasetProfiler.preprocess.center_short"),
+                    reason: this.$t("components.DatasetProfiler.preprocess.center_reason"),
                 });
                 methods.push("scale");
                 details.push({
                     method: "scale",
-                    shortLabel: "Unit variance",
-                    reason: "Standardizes numeric features to comparable scales.",
+                    shortLabel: this.$t("components.DatasetProfiler.preprocess.scale_short"),
+                    reason: this.$t("components.DatasetProfiler.preprocess.scale_reason"),
                 });
             }
 
             var rationale = reasons.length > 0
-                ? "Tailored for " + reasons.join(", ") + " plus standard feature scaling."
-                : "Clean dataset — standard mean centering and unit-variance scaling recommended.";
+                ? this.$t("components.DatasetProfiler.preprocess.rationale_tailored", { reasons: reasons.join(", ") })
+                : this.$t("components.DatasetProfiler.preprocess.rationale_clean");
 
             return {
                 methods: methods,
@@ -1550,30 +1625,30 @@ export default {
             if (nonNegCount / total >= 0.85 && (unitFractionCount / total >= 0.7 || pctFractionCount / total >= 0.7)) {
                 out.push({
                     key: "compositional",
-                    label: "Compositional (CLR)",
+                    label: this.$t("components.DatasetProfiler.assay.compositional_label"),
                     methods: (hasNa ? ["medianImpute"] : []).concat(["clr", "center", "scale", "zv"]),
-                    reason: "Most numeric features are bounded in [0, 1] or [0, 100]; Centered Log-Ratio (clr) respects simplex geometry."
+                    reason: this.$t("components.DatasetProfiler.assay.compositional_reason")
                 });
             }
             if (nonNegCount / total >= 0.85 && highDynamicCount >= 2) {
                 out.push({
                     key: "flow",
-                    label: "Flow (asinh150)",
+                    label: this.$t("components.DatasetProfiler.assay.flow_label"),
                     methods: (hasNa ? ["medianImpute"] : []).concat(["asinh150", "pareto", "zv", "nzv"]),
-                    reason: "Non-negative features span >4 decades (max > 10,000); asinh(x/150) + Pareto scaling suits MFI / titer distributions."
+                    reason: this.$t("components.DatasetProfiler.assay.flow_reason")
                 });
                 out.push({
                     key: "cytokine",
-                    label: "Cytokine / Titer (log2_lod)",
+                    label: this.$t("components.DatasetProfiler.assay.cytokine_label"),
                     methods: (hasNa ? ["medianImpute"] : []).concat(["log2_lod", "center", "scale", "zv"]),
-                    reason: "Wide positive dynamic range; train-learned LOD/2 flooring + log2 stabilizes left-censored assays."
+                    reason: this.$t("components.DatasetProfiler.assay.cytokine_reason")
                 });
             } else if (nonNegCount / total >= 0.85 && moderateDynamicCount >= 2) {
                 out.push({
                     key: "cytof",
-                    label: "CyTOF (asinh5)",
+                    label: this.$t("components.DatasetProfiler.assay.cytof_label"),
                     methods: (hasNa ? ["medianImpute"] : []).concat(["asinh5", "pareto", "zv", "nzv"]),
-                    reason: "Non-negative moderate-range intensities detected; asinh(x/5) + Pareto scaling preserves low/high marker structure."
+                    reason: this.$t("components.DatasetProfiler.assay.cytof_reason")
                 });
             }
             return out;
@@ -1581,10 +1656,10 @@ export default {
         typeFilterTabs() {
             var c = this.profileBundle.counts;
             return [
-                { key: "all", label: "All", count: c.all },
-                { key: "numeric", label: "Numeric", count: c.numeric },
-                { key: "categorical", label: "Binary / Cat", count: c.catOrBin },
-                { key: "flagged", label: "Flagged", count: c.flagged },
+                { key: "all", label: this.$t("components.DatasetProfiler.table.filter_all"), count: c.all },
+                { key: "numeric", label: this.$t("components.DatasetProfiler.table.filter_numeric"), count: c.numeric },
+                { key: "categorical", label: this.$t("components.DatasetProfiler.table.filter_cat_bin"), count: c.catOrBin },
+                { key: "flagged", label: this.$t("components.DatasetProfiler.table.filter_flagged"), count: c.flagged },
             ];
         },
         filteredColumns() {
@@ -1733,12 +1808,12 @@ export default {
         },
         getPrimaryFlagLabel(col) {
             if (col.isIdLike) {
-                return "ID";
+                return this.$t("components.DatasetProfiler.hygiene.tag_id");
             }
             if (col.isConstant) {
-                return "Const";
+                return this.$t("components.DatasetProfiler.hygiene.tag_const");
             }
-            return ">30% NA";
+            return this.$t("components.DatasetProfiler.hygiene.tag_high_na");
         },
         getFlagPillClass(col) {
             if (col.isHighNa && !col.isIdLike && !col.isConstant) {
@@ -1752,15 +1827,19 @@ export default {
         getFlagTooltip(col) {
             var tags = [];
             if (col.isIdLike) {
-                tags.push("ID-like identifier (high uniqueness)");
+                tags.push(this.$t("components.DatasetProfiler.hygiene.reason_id"));
             }
             if (col.isConstant) {
-                tags.push("Constant / zero variance");
+                tags.push(this.$t("components.DatasetProfiler.hygiene.reason_const"));
             }
             if (col.isHighNa) {
-                tags.push("High missingness (" + this.formatPct(col.naRatio * 100) + " NA)");
+                tags.push(this.$t("components.DatasetProfiler.hygiene.reason_high_na", { pct: this.formatPct(col.naRatio * 100) }));
             }
-            return col.original + " (#" + col.position + "): " + tags.join("; ");
+            return this.$t("components.DatasetProfiler.hygiene.tooltip_format", {
+                column: col.original,
+                position: col.position,
+                reasons: tags.join("; "),
+            });
         },
         getNaBarClass(pct) {
             if (pct <= 0.01) {

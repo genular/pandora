@@ -1,14 +1,14 @@
 <template>
     <div class="register-organization-placeholder">
         <el-alert
-            title="Organization registration is coming soon"
-            description="Please create a personal account using your institutional email address instead."
+            :title="$t('views.authenticate.components.Register.components.Organization.coming_soon_title')"
+            :description="$t('views.authenticate.components.Register.components.Organization.coming_soon_description')"
             type="info"
             :closable="false"
             show-icon
         ></el-alert>
         <div class="placeholder-actions">
-            <el-button type="primary" @click="goToPrivate">Continue with personal account</el-button>
+            <el-button type="primary" @click="goToPrivate">{{ $t("views.authenticate.components.Register.components.Organization.continue_personal") }}</el-button>
         </div>
     </div>
 </template>

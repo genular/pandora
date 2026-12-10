@@ -28,14 +28,14 @@
                     class="dwb-mode-toggle"
                     @input="handleStageChange"
                 >
-                    <el-radio-button label="interactive" :disabled="interactiveDisabled">
-                        <i class="el-icon-magic-stick"></i> Interactive
+                    <el-radio-button :label="'interactive'" :disabled="interactiveDisabled">
+                        <i class="el-icon-magic-stick"></i> {{ $t("globals.common.interactive") }}
                     </el-radio-button>
-                    <el-radio-button label="publication">
-                        <i class="el-icon-document"></i> Publication
+                    <el-radio-button :label="'publication'">
+                        <i class="el-icon-document"></i> {{ $t("globals.common.publication") }}
                     </el-radio-button>
-                    <el-radio-button v-if="!isCompact && allowSplit && !interactiveDisabled" label="split">
-                        <i class="el-icon-s-grid"></i> Split
+                    <el-radio-button v-if="!isCompact && allowSplit && !interactiveDisabled" :label="'split'">
+                        <i class="el-icon-s-grid"></i> {{ $t("globals.common.split") }}
                     </el-radio-button>
                 </el-radio-group>
 
@@ -48,7 +48,7 @@
                     class="dwb-style-btn"
                     @click="styleDrawerOpen = !styleDrawerOpen"
                 >
-                    {{ styleButtonLabel }}
+                    {{ resolvedStyleButtonLabel }}
                 </el-button>
 
                 <slot name="bar-actions"></slot>
@@ -66,7 +66,7 @@
         <!-- Collapsible Publication R Style Drawer -->
         <el-drawer
             v-if="hasStyleSlot"
-            :title="styleDrawerTitle"
+            :title="resolvedStyleDrawerTitle"
             :visible.sync="styleDrawerOpen"
             direction="rtl"
             :size="isCompact ? '92%' : '390px'"
@@ -75,7 +75,7 @@
         >
             <div class="dwb-style-drawer-body">
                 <p class="dwb-style-drawer-hint">
-                    Typography, palette, layout, and ggplot2/R publication rendering aesthetics. Apply changes by re-rendering the figure.
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryWorkbenchShell.style_drawer_hint") }}
                 </p>
                 <slot name="style-drawer"></slot>
             </div>
@@ -115,11 +115,11 @@ export default {
         },
         styleButtonLabel: {
             type: String,
-            default: "R Style"
+            default: ""
         },
         styleDrawerTitle: {
             type: String,
-            default: "Publication R Plot Style"
+            default: ""
         }
     },
     data: function() {
@@ -129,6 +129,12 @@ export default {
         };
     },
     computed: {
+        resolvedStyleButtonLabel: function() {
+            return this.styleButtonLabel || this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryWorkbenchShell.style_button_label");
+        },
+        resolvedStyleDrawerTitle: function() {
+            return this.styleDrawerTitle || this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryWorkbenchShell.style_drawer_title");
+        },
         isCompact: function() {
             return this.viewportWidth < 960;
         },

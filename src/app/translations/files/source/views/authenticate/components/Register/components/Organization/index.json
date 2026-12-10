@@ -1,13 +1,17 @@
 {
-	"views": {
-		"authenticate": {
-			"components": {
-				"Register": {
-					"components": {
-						"Organization": {}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "authenticate": {
+      "components": {
+        "Register": {
+          "components": {
+            "Organization": {
+              "coming_soon_title": "Organization registration is coming soon",
+              "coming_soon_description": "Please create a personal account using your institutional email address instead.",
+              "continue_personal": "Continue with personal account"
+            }
+          }
+        }
+      }
+    }
+  }
 }

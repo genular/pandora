@@ -1,0 +1,58 @@
+{
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "DiscoverySmartGuide": {
+              "aria_label": "Smart Discovery Guide",
+              "title": "Smart Guide",
+              "starter_recipe_prefix": "Starter recipe:",
+              "apply_title": "Fill controls with: {summary}",
+              "apply_and_plot": "Apply & Plot",
+              "apply_and_plot_title": "Fill starter settings and generate plot",
+              "expand_title": "Expand column suggestions & guide",
+              "collapse_title": "Collapse Smart Guide",
+              "show": "Show",
+              "hide": "Hide",
+              "learn": {
+                "goal_heading": "What this reveals",
+                "how_to_read_heading": "How to read it",
+                "pitfall_heading": "Watch out for",
+                "tip_heading": "Tip for this dataset"
+              },
+              "rows": {
+                "grouping_clustering": "Suggested Annotations",
+                "grouping_pca": "Suggested Groups (Ellipses)",
+                "grouping_default": "Suggested Group",
+                "features_clustering": "Suggested Feature Rows",
+                "features_default": "Suggested Features",
+                "color_by_value": "Color by Value:"
+              },
+              "chips": {
+                "classes_short": "{count} cls",
+                "na_short": "{pct} NA",
+                "skew_badge": "skew",
+                "feature_hint": "Click chip to add or remove this column.",
+                "color_hint": "Overlays a continuous color gradient on the 2D scatter plot.",
+                "level_count_pct": "{count} ({pct})"
+              },
+              "actions": {
+                "exclude_title": "ID / constant columns: {columns}",
+                "exclude_button": "Exclude {count} ID / constant col | Exclude {count} ID / constant cols",
+                "excluded_done": "{count} ID / constant excluded",
+                "suggested_method": "Suggested method:",
+                "pairwise_na_tag": "pairwise NA",
+                "applied": "Applied",
+                "recommended_prep": "Recommended prep:",
+                "assay_cue": "Assay cue:",
+                "assay_cue_tooltip": "{reason} ({methods})",
+                "tsne_perplexity_hint": "Rule of thumb for n={rows}: perplexity ≈ {perplexity} (or keep Auto-tune on)"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

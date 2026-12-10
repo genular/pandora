@@ -17,7 +17,7 @@
                     type="button"
                     class="tag-close-btn el-icon-close"
                     :title="closeTabLabel"
-                    :aria-label="closeTabLabel + ': ' + formatTagTitle(tag.title)"
+                    :aria-label="$t('views.layout.components.TagsView.close_tab_aria', { title: formatTagTitle(tag.title) })"
                     @click.prevent.stop="closeSelectedTag(tag)"
                 ></button>
             </router-link>
@@ -36,11 +36,6 @@
 import ScrollPane from "@/components/ScrollPane";
 import { generateRouteTitle } from "@/utils/i18n";
 
-const ROUTE_TITLE_FALLBACKS = {
-    newAnalysis: "New Analysis",
-    dataDiscovery: "Data Discovery",
-};
-
 export default {
     components: {
         ScrollPane,
@@ -57,10 +52,8 @@ export default {
         visitedViews() {
             return this.$store.state.tagsView.visitedViews;
         },
-        closeTabLabel() {
-            return this.$te("views.layout.components.TagsView.close_tab")
-                ? this.$t("views.layout.components.TagsView.close_tab")
-                : "Close tab";
+        closeTabLabel: function () {
+            return this.$t("views.layout.components.TagsView.close_tab");
         },
     },
     watch: {
@@ -94,9 +87,6 @@ export default {
             }
             if (this.$te("sidebar." + title)) {
                 return this.$t("sidebar." + title);
-            }
-            if (ROUTE_TITLE_FALLBACKS[title]) {
-                return ROUTE_TITLE_FALLBACKS[title];
             }
             return title;
         },

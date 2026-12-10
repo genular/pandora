@@ -5,17 +5,17 @@
                 size="mini"
                 plain
                 icon="el-icon-picture-outline"
-                title="Download PNG image (2x)"
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.png_title')"
                 @click="exportChartPng"
-            >PNG</el-button>
+            >{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.png") }}</el-button>
             <el-button
                 size="mini"
                 type="success"
                 plain
                 icon="el-icon-download"
-                title="Download vector SVG"
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.svg_title')"
                 @click="exportChartSvg"
-            >SVG</el-button>
+            >{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.svg") }}</el-button>
             <el-button
                 size="mini"
                 plain
@@ -23,9 +23,9 @@
                 :class="{ 'is-pinned': isPinned }"
                 :loading="pinBusy"
                 :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
-                :title="isPinned ? 'Remove figure from Publication Pack' : 'Pin figure to Publication Pack (.zip)'"
+                :title="isPinned ? $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.unpin_title') : $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.pin_title')"
                 @click="handleTogglePin"
-            >{{ isPinned ? "Pinned" : "+ Pin" }}</el-button>
+            >{{ isPinned ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbar.pin") }}</el-button>
         </div>
         <div ref="chartEl" :class="className" :style="{ height: height, width: '100%' }"></div>
     </div>
@@ -79,8 +79,8 @@ export default {
         };
     },
     computed: {
-        exportTitle() {
-            return "Boolean Distribution Bar Chart";
+        exportTitle: function() {
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.bar_title");
         },
         exportFilename() {
             var parts = ["exploration"];
@@ -99,6 +99,11 @@ export default {
         isPinned() {
             void this.figurePackTick;
             return isFigurePinned(this.pinSignature);
+        }
+    },
+    watch: {
+        "$i18n.locale": function() {
+            this.initChart();
         }
     },
     created() {
@@ -162,11 +167,11 @@ export default {
                 });
                 var ok = downloadBase64Png(dataUrl, this.exportFilename);
                 if (!ok && this.$message) {
-                    this.$message.error("Unable to export PNG file.");
+                    this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.messages.export_png_error"));
                 }
             } catch (e) {
                 if (this.$message) {
-                    this.$message.error("Unable to export PNG file.");
+                    this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.messages.export_png_error"));
                 }
             }
         },
@@ -178,7 +183,7 @@ export default {
             var svgText = renderEchartsOptionToSvg(echarts, this._lastChartOption, dims.width, dims.height);
             if (!svgText) {
                 if (this.$message) {
-                    this.$message.warning("Unable to export SVG right now.");
+                    this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.messages.export_svg_warning"));
                 }
                 return;
             }
@@ -210,7 +215,7 @@ export default {
                 }
                 if (!svgText && !pngBase64) {
                     if (this.$message) {
-                        this.$message.warning("No rendered chart available to pin.");
+                        this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.messages.no_chart_to_pin"));
                     }
                     return;
                 }
@@ -229,16 +234,16 @@ export default {
                     self.figurePackTick += 1;
                     if (self.$message) {
                         if (res && res.pinned) {
-                            self.$message.success("Pinned figure to Publication Pack.");
+                            self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.messages.pinned_success"));
                         } else {
-                            self.$message.info("Removed figure from Publication Pack.");
+                            self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.messages.unpinned_info"));
                         }
                     }
                 })
                 .catch(function(err) {
                     self.pinBusy = false;
                     if (self.$message) {
-                        self.$message.warning((err && err.message) || "Could not update Publication Pack.");
+                        self.$message.warning((err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.messages.pin_update_error"));
                     }
                 });
         },
@@ -264,10 +269,14 @@ export default {
             if (!this.$refs.chartEl) {
                 return;
             }
+            if (this.chart) {
+                this.chart.dispose();
+                this.chart = null;
+            }
             this.chart = echarts.init(this.$refs.chartEl, "macarons");
-            const self = this;
+            var self = this;
 
-            const chartOptions = {
+            var chartOptions = {
                 tooltip: {
                     trigger: "axis",
                     axisPointer: {
@@ -283,7 +292,7 @@ export default {
                     feature: {
                         myTool1: {
                             show: true,
-                            title: "toggle data",
+                            title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbox.toggle_data"),
                             icon:
                                 "path://M432.45,595.444c0,2.177-4.661,6.82-11.305,6.82c-6.475,0-11.306-4.567-11.306-6.82s4.852-6.812,11.306-6.812C427.841,588.632,432.452,593.191,432.45,595.444L432.45,595.444z M421.155,589.876c-3.009,0-5.448,2.495-5.448,5.572s2.439,5.572,5.448,5.572c3.01,0,5.449-2.495,5.449-5.572C426.604,592.371,424.165,589.876,421.155,589.876L421.155,589.876z M421.146,591.891c-1.916,0-3.47,1.589-3.47,3.549c0,1.959,1.554,3.548,3.47,3.548s3.469-1.589,3.469-3.548C424.614,593.479,423.062,591.891,421.146,591.891L421.146,591.891zM421.146,591.891",
                             onclick: function() {
@@ -292,12 +301,12 @@ export default {
                         },
                         saveAsImage: {
                             type: "svg",
-                            title: "save as image",
+                            title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbox.save_as_image"),
                             name: "chart"
                         },
                         dataView: {
                             show: true,
-                            title: "show data"
+                            title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.toolbox.show_data")
                         }
                     }
                 },
@@ -333,13 +342,13 @@ export default {
             var types = this.statisticalData && Array.isArray(this.statisticalData.types) ? this.statisticalData.types : [];
             var seriesMap = this.statisticalData && this.statisticalData.series ? this.statisticalData.series : {};
             for (var i = 0; i < types.length; i++) {
-                var name = "Data: " + types[i];
-                var entry = seriesMap[name] && seriesMap[name].data ? seriesMap[name].data : null;
+                var rawKey = "Data: " + types[i];
+                var entry = seriesMap[rawKey] && seriesMap[rawKey].data ? seriesMap[rawKey].data : null;
                 if (!entry) {
                     continue;
                 }
                 chartOptions.series.push({
-                    name: name,
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.booleanDistributionTab.charts.data_series", { type: types[i] }),
                     type: "bar",
                     barWidth: "25%",
                     z: 10,

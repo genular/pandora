@@ -1,0 +1,59 @@
+{
+  "components": {
+    "PlotViewer": {
+      "defaults": {
+        "alt": "Rendered plot",
+        "loading_text": "Rendering visualization...",
+        "empty_title": "No plot generated yet",
+        "empty_description": "Configure your options in the settings panel and click Plot image to render.",
+        "empty_action_text": "Plot image",
+        "lightbox_title": "Plot Inspector",
+        "lightbox_alt": "Plot fullscreen view",
+        "pin_title": "PANDORA Plot"
+      },
+      "actions": {
+        "zoom": "Zoom",
+        "pin_add": "+ Pin",
+        "fit": "Fit"
+      },
+      "status": {
+        "elapsed": "Elapsed: {time}",
+        "error_title": "Could not render plot",
+        "dims": "{width} × {height} px"
+      },
+      "aria": {
+        "open_fullscreen": "Open {name} in fullscreen viewer",
+        "shortcuts_help": "Lightbox keyboard and pointer shortcuts"
+      },
+      "tooltips": {
+        "cached_title": "Cached Plot",
+        "cached_with_time": "Served from local plot cache (saved {timestamp}). Click Re-render to bypass the cache and recompute fresh output from the server.",
+        "cached_generic": "Served from local plot cache. Click Re-render to bypass the cache and recompute fresh output from the server.",
+        "rerender": "Re-render fresh plot from server (bypass cache)",
+        "zoom_fullscreen": "Inspect fullscreen (pan & zoom)",
+        "download_png": "Download PNG image",
+        "download_svg": "Download vector SVG",
+        "pin": "Pin figure to Publication Pack (.zip)",
+        "unpin": "Remove figure from Publication Pack",
+        "zoom_out": "Zoom out (-)",
+        "reset_fit": "Reset zoom to fit (0)",
+        "zoom_in": "Zoom in (+)",
+        "fit_viewport": "Fit to viewport (0)",
+        "zoom_2x": "Zoom to 200% (2×)",
+        "close_lightbox": "Close fullscreen inspector (Esc)",
+        "shortcuts_title": "Shortcuts",
+        "shortcuts_body": "Scroll or pinch to zoom · Drag to pan when zoomed · Double-click to toggle 2.5× · Press + / − to zoom, 0 to fit, and Esc to close."
+      },
+      "lightbox": {
+        "default_caption": "Scroll or pinch to zoom · Drag to pan · Double-click to toggle 2.5x · Esc to close"
+      },
+      "messages": {
+        "export_svg_error": "Unable to export SVG file.",
+        "export_png_error": "Unable to export PNG file.",
+        "unpinned_info": "Removed figure from Pack.",
+        "pinned_success": "Pinned to Figure Pack ({count})",
+        "pin_error": "Unable to pin figure to Pack."
+      }
+    }
+  }
+}

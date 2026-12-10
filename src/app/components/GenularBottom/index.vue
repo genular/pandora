@@ -59,14 +59,14 @@
                             <span class="about-hero__wordmark">PANDORA</span>
                             <span class="about-hero__version">v{{ packageVersion }}</span>
                         </div>
-                        <p class="about-hero__subtitle">Predictive Modeling &amp; Immune Data Discovery</p>
+                        <p class="about-hero__subtitle">{{ $t("components.GenularBottom.dialog.subtitle") }}</p>
                     </div>
                 </div>
                 <button
                     type="button"
                     class="about-hero__close"
-                    aria-label="Close About PANDORA dialog"
-                    title="Close"
+                    :aria-label="$t('components.GenularBottom.dialog.close_aria')"
+                    :title="$t('globals.buttons.close')"
                     @click="centerDialogVisible = false"
                 >
                     <i class="el-icon-close" aria-hidden="true"></i>
@@ -108,8 +108,8 @@
                                 <i class="fa fa-globe" aria-hidden="true"></i>
                             </span>
                             <span class="about-resource-card__body">
-                                <span class="about-resource-card__title">aTomic Lab Website</span>
-                                <span class="about-resource-card__meta">atomic-lab.org</span>
+                                <span class="about-resource-card__title">{{ $t("components.GenularBottom.dialog.links.website_title") }}</span>
+                                <span class="about-resource-card__meta">{{ $t("components.GenularBottom.dialog.links.website_meta") }}</span>
                             </span>
                             <i class="fa fa-external-link about-resource-card__ext" aria-hidden="true"></i>
                         </a>
@@ -130,8 +130,8 @@
                                     <i class="fa fa-github" aria-hidden="true"></i>
                                 </span>
                                 <span class="about-resource-card__body">
-                                    <span class="about-resource-card__title">GitHub Repository</span>
-                                    <span class="about-resource-card__meta">Source &amp; issues</span>
+                                    <span class="about-resource-card__title">{{ $t("components.GenularBottom.dialog.links.github_title") }}</span>
+                                    <span class="about-resource-card__meta">{{ $t("components.GenularBottom.dialog.links.github_meta") }}</span>
                                 </span>
                                 <i class="fa fa-external-link about-resource-card__ext" aria-hidden="true"></i>
                             </a>
@@ -153,8 +153,8 @@
                                     <i class="fa fa-language" aria-hidden="true"></i>
                                 </span>
                                 <span class="about-resource-card__body">
-                                    <span class="about-resource-card__title">Translation Community</span>
-                                    <span class="about-resource-card__meta">Crowdin locales</span>
+                                    <span class="about-resource-card__title">{{ $t("components.GenularBottom.dialog.links.translation_title") }}</span>
+                                    <span class="about-resource-card__meta">{{ $t("components.GenularBottom.dialog.links.translation_meta") }}</span>
                                 </span>
                                 <i class="fa fa-external-link about-resource-card__ext" aria-hidden="true"></i>
                             </a>
@@ -165,10 +165,10 @@
 
             <div slot="footer" class="about-dialog-footer">
                 <span class="about-dialog-footer__meta">
-                    &copy; aTomic Lab &middot; Open Science &middot; v{{ packageVersion }}
+                    {{ $t("components.GenularBottom.dialog.footer_meta", { version: packageVersion }) }}
                 </span>
                 <el-button size="small" class="about-dialog-footer__btn" @click="centerDialogVisible = false">
-                    Close
+                    {{ $t("globals.buttons.close") }}
                 </el-button>
             </div>
         </el-dialog>
@@ -217,10 +217,8 @@ export default {
                 this.SET_TERMINAL_OPEN(value);
             },
         },
-        toggleTerminalLabel() {
-            return this.$te("components.GenularBottom.buttons.terminal")
-                ? this.$t("components.GenularBottom.buttons.terminal")
-                : "Toggle terminal";
+        toggleTerminalLabel: function () {
+            return this.$t("components.GenularBottom.buttons.terminal");
         },
     },
     mounted() {

@@ -5,16 +5,20 @@
 				"components": {
 					"PanelGroup": {
 						"tasks": {
-							"title": "Tasks"
+							"title": "Tasks",
+							"subtitle": "Total runs"
 						},
 						"datasets": {
-							"title": "Datasets"
+							"title": "Datasets",
+							"subtitle": "Uploaded CSVs"
 						},
 						"models": {
-							"title": "Models"
+							"title": "Models",
+							"subtitle": "Trained classifiers"
 						},
 						"features": {
-							"title": "Features"
+							"title": "Features",
+							"subtitle": "Analyzed columns"
 						}
 					}
 				}

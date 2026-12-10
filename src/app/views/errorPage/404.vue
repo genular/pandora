@@ -5,9 +5,9 @@
                 <img class="pic-404__parent" :src="img_404" alt="404">
             </div>
             <div class="bullshit">
-                <div class="bullshit__oops">Oops!</div>
+                <div class="bullshit__oops">{{ $t("views.errorPage.page404.oops") }}</div>
                 <div class="bullshit__headline">{{ message }}</div>
-                <el-button type="danger" @click.native.prevent="handle404Refresh" class="bullshit__btn">Reinitialize application</el-button>
+                <el-button type="danger" @click.native.prevent="handle404Refresh" class="bullshit__btn">{{ $t("views.errorPage.page404.reinitialize") }}</el-button>
             </div>
         </div>
     </div>
@@ -29,8 +29,8 @@ export default {
         }
     },
     computed: {
-        message() {
-            return 'Unexpected Error'
+        message: function () {
+            return this.$t("views.errorPage.page404.headline");
         }
     }
 }

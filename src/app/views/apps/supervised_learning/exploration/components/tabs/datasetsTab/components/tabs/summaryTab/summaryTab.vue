@@ -5,8 +5,8 @@
             <div class="summary-toolbar-card">
                 <div class="summary-top-row">
                     <div class="summary-metric-bar">
-                        <span class="bar-eyebrow">Metric:</span>
-                        <div class="metric-pills-wrap" role="tablist" aria-label="Benchmark evaluation metrics">
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.metric_label") }}</span>
+                        <div class="metric-pills-wrap" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.metrics_aria')">
                             <button
                                 v-for="mItem in availableMetricOptions"
                                 :key="mItem.key"
@@ -22,9 +22,9 @@
 
                     <div class="summary-global-actions">
                         <el-radio-group v-model="stageView" size="mini" class="stage-view-switcher">
-                            <el-radio-button label="interactive">Interactive</el-radio-button>
-                            <el-radio-button label="publication">Publication</el-radio-button>
-                            <el-radio-button label="split">Split</el-radio-button>
+                            <el-radio-button :label="'interactive'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.stage_interactive") }}</el-radio-button>
+                            <el-radio-button :label="'publication'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.stage_publication") }}</el-radio-button>
+                            <el-radio-button :label="'split'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.stage_split") }}</el-radio-button>
                         </el-radio-group>
 
                         <el-button
@@ -34,16 +34,16 @@
                             round
                             icon="el-icon-refresh"
                             :loading="loading"
-                            title="Recompute cross-validation benchmark & diagnostics on R server"
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.refresh_tooltip')"
                             @click="redrawImage(true)"
                         >
-                            Refresh
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.refresh") }}
                         </el-button>
                     </div>
                 </div>
 
                 <!-- Interactive View Pills -->
-                <div class="summary-views-row" role="tablist" aria-label="Benchmark diagnostic views">
+                <div class="summary-views-row" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.toolbar.views_aria')">
                     <button
                         v-for="vDef in viewDefinitions"
                         :key="vDef.key"
@@ -86,7 +86,7 @@
                 class="summary-stage-grid"
                 :class="{ 'is-split': stageView === 'split' }"
                 v-loading="loading && stageView === 'interactive' && Boolean(structuredData)"
-                element-loading-text="Updating cross-validation benchmark diagnostics..."
+                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.updating')"
             >
                 <div v-if="stageView === 'interactive' || stageView === 'split'" class="stage-col">
                     <summary-interactive-chart
@@ -103,15 +103,15 @@
                     <plot-viewer
                         v-else
                         src=""
-                        title="Model Benchmark & CV Diagnostics"
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.interactive_title')"
                         :loading="loading"
-                        loading-text="Computing cross-validation fold diagnostics..."
+                        :loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.interactive_loading')"
                         :error-message="errorMessage"
-                        empty-title="No CV benchmark data loaded yet"
-                        empty-description="Select at least one trained model in Step 2 to inspect CV fold distributions, holdout generalization gap, and tuning profiles."
+                        :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.interactive_empty_title')"
+                        :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.interactive_empty_desc')"
                         empty-icon="el-icon-data-board"
                         :show-empty-action="selectedModelsIDs.length >= minRequiredModels"
-                        empty-action-text="Compute Benchmark"
+                        :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.compute_benchmark')"
                         @cancel="cancelSummaryRequest"
                         @generate="handleFetchSummaryPlots(false)"
                     ></plot-viewer>
@@ -120,11 +120,11 @@
                 <div v-if="stageView === 'publication' || stageView === 'split'" class="stage-col">
                     <plot-viewer
                         :src="boxplotUrl"
-                        title="Publication Cross-Validation Resampling Boxplot"
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.pub_title')"
                         filename="summaryTab_boxplot"
-                        alt="Comparison of model cross-validation performance distributions"
+                        :alt="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.pub_alt')"
                         :loading="loading"
-                        loading-text="Rendering publication model benchmark boxplot..."
+                        :loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.pub_loading')"
                         :show-svg-download="hasBoxplotSvg"
                         :has-svg-listener="true"
                         stage="exploration_summary"
@@ -133,10 +133,10 @@
                         :cached="isPlotCached"
                         :cached-at="plotCachedAt"
                         :error-message="errorMessage"
-                        empty-title="No comparison plot available"
-                        empty-description="Select at least one valid model to render cross-validation benchmark distributions."
+                        :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.pub_empty_title')"
+                        :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.pub_empty_desc')"
                         :show-empty-action="selectedModelsIDs.length >= minRequiredModels"
-                        empty-action-text="Reload plot"
+                        :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.reload_plot')"
                         @cancel="cancelSummaryRequest"
                         @generate="handleFetchSummaryPlots(false)"
                         @rerender="redrawImage(true)"
@@ -155,9 +155,9 @@
                     <template slot="title">
                         <div class="console-collapse-title">
                             <i class="el-icon-monitor" aria-hidden="true"></i>
-                            <span>Raw R caret::resamples Console Output</span>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.console.title") }}</span>
                             <span class="console-collapse-sub">
-                                ({{ summaryInfo.differences ? "Summary & Pairwise Diffs" : "Resampling Summary" }})
+                                {{ summaryInfo.differences ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.console.sub_both") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.console.sub_summary") }}
                             </span>
                         </div>
                     </template>
@@ -165,13 +165,13 @@
                     <el-row type="flex" align="top" :gutter="16" class="is-responsive-wrap summary-details-row">
                         <el-col v-if="summaryInfo.differences" :xs="24" :md="differencesColSpan">
                             <div class="summary-section-header">
-                                <span class="summary-section-title">Pairwise performance differences</span>
+                                <span class="summary-section-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.console.differences_title") }}</span>
                                 <el-button
                                     size="mini"
                                     round
                                     type="success"
                                     icon="el-icon-document-copy"
-                                    title="Copy to clipboard"
+                                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.console.copy_tooltip')"
                                     @click="copyToClipboard(summaryInfo.differences, $event)"
                                 ></el-button>
                             </div>
@@ -181,13 +181,13 @@
                         </el-col>
                         <el-col v-if="summaryInfo.summary" :xs="24" :md="summaryColSpan">
                             <div class="summary-section-header">
-                                <span class="summary-section-title">Model fitting result summaries</span>
+                                <span class="summary-section-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.console.summary_title") }}</span>
                                 <el-button
                                     size="mini"
                                     round
                                     type="success"
                                     icon="el-icon-document-copy"
-                                    title="Copy to clipboard"
+                                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.console.copy_tooltip')"
                                     @click="copyToClipboard(summaryInfo.summary, $event)"
                                 ></el-button>
                             </div>
@@ -202,8 +202,8 @@
 
         <div v-else>
             <el-alert
-                title="Notification"
-                description="Select at least one trained model in Step 2 above to inspect Cross-Validation Benchmark & Diagnostics."
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.alert.disabled_title')"
+                :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.alert.disabled_description')"
                 type="warning"
                 style="margin-top: 12px"
                 show-icon
@@ -225,29 +225,29 @@ import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPay
 import { withPlotCache } from "@/utils/plotCache";
 import SummaryInteractiveChart from "./components/SummaryInteractiveChart";
 
-var METRIC_SHORT_LABELS = {
-    ROC: "AUROC",
-    AUC: "AUROC",
+var METRIC_SHORT_LABEL_KEYS = {
+    ROC: "ROC",
+    AUC: "AUC",
     Sens: "Sens",
-    Sensitivity: "Sens",
-    Mean_Sensitivity: "Macro Sens",
+    Sensitivity: "Sensitivity",
+    Mean_Sensitivity: "Mean_Sensitivity",
     Spec: "Spec",
-    Specificity: "Spec",
-    Mean_Specificity: "Macro Spec",
+    Specificity: "Specificity",
+    Mean_Specificity: "Mean_Specificity",
     Accuracy: "Accuracy",
-    Balanced_Accuracy: "Bal. Acc",
-    Mean_Balanced_Accuracy: "Bal. Acc",
+    Balanced_Accuracy: "Balanced_Accuracy",
+    Mean_Balanced_Accuracy: "Mean_Balanced_Accuracy",
     Kappa: "Kappa",
-    F: "F1",
+    F: "F",
     F1: "F1",
-    Mean_F1: "Macro F1",
-    logLoss: "LogLoss",
+    Mean_F1: "Mean_F1",
+    logLoss: "logLoss",
     LogLoss: "LogLoss",
     RMSE: "RMSE",
-    Rsquared: "R-Squared",
+    Rsquared: "Rsquared",
     MAE: "MAE",
-    CIndex: "C-Index",
-    HazardRatio: "Hazard Ratio"
+    CIndex: "CIndex",
+    HazardRatio: "HazardRatio"
 };
 
 var LOWER_BETTER_MAP = {
@@ -321,21 +321,21 @@ function fmtSigned(val, digits) {
     return (n >= 0 ? "+" : "") + n.toFixed(d);
 }
 
-function formatDurationShort(msVal) {
+function formatDurationShort(vm, msVal) {
     var ms = Number(msVal);
     if (!isFinite(ms) || ms <= 0) {
-        return "N/A";
+        return vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.duration.na");
     }
     if (ms < 1000) {
-        return Math.round(ms) + " ms";
+        return vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.duration.ms", { value: Math.round(ms) });
     }
     var sec = ms / 1000;
     if (sec < 60) {
-        return sec.toFixed(1) + " s";
+        return vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.duration.s", { value: sec.toFixed(1) });
     }
     var mins = Math.floor(sec / 60);
     var remSec = Math.round(sec % 60);
-    return mins + "m " + remSec + "s";
+    return vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.duration.m_s", { mins: mins, secs: remSec });
 }
 
 var EMPTY_INFO = Object.freeze({
@@ -473,7 +473,7 @@ export default {
                 var k = String(raw[i]);
                 out.push({
                     key: k,
-                    shortLabel: METRIC_SHORT_LABELS[k] || k
+                    shortLabel: this.getMetricShortLabel(k)
                 });
             }
             return out;
@@ -574,34 +574,39 @@ export default {
         viewDefinitions: function() {
             var count = this.enrichedModelsSummary.length;
             var isSurv = this.effectiveOutcomeMode === "survival";
+            var pairCount = (count * (count - 1)) / 2;
             var views = [
                 {
                     key: "folds",
                     icon: "el-icon-s-data",
-                    title: isSurv ? "Concordance Benchmark" : "CV Fold Distributions",
-                    subtitle: "Per-fold boxplot & individual fold dots",
+                    title: isSurv
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.folds_title_survival")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.folds_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.folds_subtitle"),
                     disabled: false,
-                    badge: count > 0 ? count + (count === 1 ? " model" : " models") : ""
+                    badge: count > 0 ? this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.models_badge", count, { count: count }) : ""
                 },
                 {
                     key: "gap",
                     icon: "el-icon-odometer",
-                    title: "Train CV vs. Holdout Gap",
-                    subtitle: "Overfitting & generalization check",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.gap_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.gap_subtitle"),
                     disabled: false,
                     badge: ""
                 },
                 {
                     key: "pairwise",
                     icon: "el-icon-s-grid",
-                    title: "Pairwise Significance",
-                    subtitle: "Paired t-test, Wilcoxon & Holm p",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.pairwise_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.pairwise_subtitle"),
                     disabled: isSurv || count < 2,
-                    badge: count >= 2 && !isSurv ? (count * (count - 1)) / 2 + " pairs" : "2+ models",
+                    badge: count >= 2 && !isSurv
+                        ? this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.pairwise_pairs_badge", pairCount, { count: pairCount })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.pairwise_min_badge"),
                     hint: isSurv
-                        ? "Survival concordance models do not store paired caret CV folds"
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.pairwise_hint_survival")
                         : count < 2
-                            ? "Select 2 or more models in Step 2 to run paired significance tests"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.pairwise_hint_min_models")
                             : ""
                 }
             ];
@@ -609,10 +614,10 @@ export default {
                 views.push({
                     key: "tuning",
                     icon: "el-icon-set-up",
-                    title: "Tuning Profiles",
-                    subtitle: "Hyperparameter grid CV curve",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.tuning_title"),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.tuning_subtitle"),
                     disabled: false,
-                    badge: this.structuredData.tuningProfiles.length + " tuned"
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.tuning_badge", { count: this.structuredData.tuningProfiles.length })
                 });
             }
             return views;
@@ -624,7 +629,7 @@ export default {
             }
             var metricKey = this.effectiveActiveMetric;
             var low = Boolean(LOWER_BETTER_MAP[metricKey]);
-            var mShort = METRIC_SHORT_LABELS[metricKey] || metricKey;
+            var mShort = this.getMetricShortLabel(metricKey);
 
             // Rank models on active metric
             var ranked = [];
@@ -658,13 +663,17 @@ export default {
 
             // Card 1: #1 CV Benchmark Leader
             var card1 = {
-                eyebrow: "#1 CV Benchmark Leader (" + mShort + ")",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.leader_eyebrow", { metric: mShort }),
                 value: leader.model,
-                badge: isFinite(leader.holdout) ? "Holdout " + fmtNum(leader.holdout, 3) : mShort + " " + fmtNum(leader.mean, 3),
+                badge: isFinite(leader.holdout)
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.holdout_badge", { value: fmtNum(leader.holdout, 3) })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.metric_badge", { metric: mShort, value: fmtNum(leader.mean, 3) }),
                 tone: "pos",
                 subtitle: this.effectiveOutcomeMode === "survival"
-                    ? "Train C-Index " + fmtNum(leader.mean, 3) + (leader.hazardRatio != null ? " · HR " + fmtNum(leader.hazardRatio, 2) : "")
-                    : "CV Mean " + fmtNum(leader.mean, 3) + " +/- " + fmtNum(leader.sd, 3) + " across " + leader.nFolds + " folds"
+                    ? (leader.hazardRatio != null
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.leader_sub_survival_hr", { value: fmtNum(leader.mean, 3), hr: fmtNum(leader.hazardRatio, 2) })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.leader_sub_survival", { value: fmtNum(leader.mean, 3) }))
+                    : this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.leader_sub_cv", leader.nFolds, { mean: fmtNum(leader.mean, 3), sd: fmtNum(leader.sd, 3), folds: leader.nFolds })
             };
 
             // Card 2: Train-vs-Holdout Generalization
@@ -685,21 +694,25 @@ export default {
                 }
                 var isOverfit = worstOverfit.gap > 0.12;
                 card2 = {
-                    eyebrow: "Train-vs-Holdout Generalization",
-                    value: isOverfit ? worstOverfit.model + " (" + fmtSigned(worstOverfit.gap, 3) + ")" : fmtSigned(bestCalibrated.gap, 3) + " gap",
-                    badge: isOverfit ? "Overfit Warning" : "Well-Calibrated",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.generalization_eyebrow"),
+                    value: isOverfit
+                        ? worstOverfit.model + " (" + fmtSigned(worstOverfit.gap, 3) + ")"
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.gap_value", { gap: fmtSigned(bestCalibrated.gap, 3) }),
+                    badge: isOverfit
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.overfit_badge")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.calibrated_badge"),
                     tone: isOverfit ? "warn" : "pos",
                     subtitle: isOverfit
-                        ? "CV exceeds holdout test by > 0.12 on " + worstOverfit.model + " (tightest: " + bestCalibrated.model + " " + fmtSigned(bestCalibrated.gap, 3) + ")"
-                        : "Tightest calibration: " + bestCalibrated.model + " (CV " + fmtNum(bestCalibrated.mean, 3) + " vs. Holdout " + fmtNum(bestCalibrated.holdout, 3) + ")"
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.overfit_sub", { worstModel: worstOverfit.model, bestModel: bestCalibrated.model, bestGap: fmtSigned(bestCalibrated.gap, 3) })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.calibrated_sub", { model: bestCalibrated.model, cv: fmtNum(bestCalibrated.mean, 3), holdout: fmtNum(bestCalibrated.holdout, 3) })
                 };
             } else {
                 card2 = {
-                    eyebrow: "Train-vs-Holdout Generalization",
-                    value: "CV Only",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.generalization_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.cv_only"),
                     badge: mShort,
                     tone: "neutral",
-                    subtitle: "No direct holdout counterpart recorded for " + metricKey
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.no_holdout_sub", { metric: metricKey })
                 };
             }
 
@@ -707,11 +720,15 @@ export default {
             var card3;
             if (this.effectiveOutcomeMode === "survival") {
                 card3 = {
-                    eyebrow: "Survival Risk Stratification",
-                    value: leader.hazardRatio != null ? "HR " + fmtNum(leader.hazardRatio, 2) : leader.model,
-                    badge: leader.logRankPValue != null ? "p = " + (leader.logRankPValue < 0.001 ? leader.logRankPValue.toExponential(1) : fmtNum(leader.logRankPValue, 4)) : "Cox / Surv",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.survival_eyebrow"),
+                    value: leader.hazardRatio != null
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.hr_value", { hr: fmtNum(leader.hazardRatio, 2) })
+                        : leader.model,
+                    badge: leader.logRankPValue != null
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.p_badge", { value: leader.logRankPValue < 0.001 ? leader.logRankPValue.toExponential(1) : fmtNum(leader.logRankPValue, 4) })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.cox_surv_badge"),
                     tone: leader.logRankPValue != null && leader.logRankPValue < 0.05 ? "pos" : "neutral",
-                    subtitle: "Holdout log-rank separation for top concordance model " + leader.model
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.survival_sub", { model: leader.model })
                 };
             } else {
                 var mostStable = ranked[0];
@@ -723,11 +740,11 @@ export default {
                     }
                 }
                 card3 = {
-                    eyebrow: "Fold-to-Fold Stability",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.stability_eyebrow"),
                     value: mostStable.model,
-                    badge: "IQR " + fmtNum(mostStable.iqr, 3),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.iqr_badge", { iqr: fmtNum(mostStable.iqr, 3) }),
                     tone: mostStable.sd <= 0.08 ? "pos" : "neutral",
-                    subtitle: "Lowest dispersion across CV splits (SD = " + fmtNum(mostStable.sd, 3) + ", Mean = " + fmtNum(mostStable.mean, 3) + ")"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.stability_sub", { sd: fmtNum(mostStable.sd, 3), mean: fmtNum(mostStable.mean, 3) })
                 };
             }
 
@@ -752,19 +769,19 @@ export default {
                 });
                 var paretoPick = paretoCandidates[0];
                 card4 = {
-                    eyebrow: "Pareto Speed-vs-Score",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.pareto_eyebrow"),
                     value: paretoPick.model,
-                    badge: formatDurationShort(paretoPick.processingTimeMs),
+                    badge: formatDurationShort(this, paretoPick.processingTimeMs),
                     tone: "pos",
-                    subtitle: "Fastest high-scoring model (" + mShort + " = " + fmtNum(paretoPick.mean, 3) + ")"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.pareto_fastest_sub", { metric: mShort, value: fmtNum(paretoPick.mean, 3) })
                 };
             } else {
                 card4 = {
-                    eyebrow: "Pareto Speed-vs-Score",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.pareto_eyebrow"),
                     value: leader.model,
-                    badge: ranked.length + (ranked.length === 1 ? " model" : " models"),
+                    badge: this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.views.models_badge", ranked.length, { count: ranked.length }),
                     tone: "neutral",
-                    subtitle: "Top benchmark model (" + mShort + " = " + fmtNum(leader.mean, 3) + ")"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.kpi.pareto_top_sub", { metric: mShort, value: fmtNum(leader.mean, 3) })
                 };
             }
 
@@ -889,6 +906,12 @@ export default {
         this._svgStore = null;
     },
     methods: {
+        getMetricShortLabel: function(metricKey) {
+            if (Object.prototype.hasOwnProperty.call(METRIC_SHORT_LABEL_KEYS, metricKey)) {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.metrics_short." + METRIC_SHORT_LABEL_KEYS[metricKey]);
+            }
+            return metricKey;
+        },
         handleSelectView: function(vDef) {
             if (!vDef || vDef.disabled) {
                 return;
@@ -972,7 +995,7 @@ export default {
             this.loading = false;
             this.$message({
                 type: "info",
-                message: "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
+                message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.cancelled"),
                 duration: 5000
             });
         },
@@ -1003,7 +1026,7 @@ export default {
             }
             var ok = downloadBase64Svg(svgB64, this.$options.name + "_" + imageType + ".svg");
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.export_svg_error"));
             }
         },
         redrawImage: function(forceRefresh) {
@@ -1089,12 +1112,12 @@ export default {
                             self.boxplotUrl = self._blobRegistry.fromBase64(self._svgStore.boxplot, "image/svg+xml");
                         }
                         if (!self.boxplotUrl && !nextStructured) {
-                            self.errorMessage = "Cross-validation benchmark data could not be generated for the selected models.";
+                            self.errorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.generate_failed");
                         }
                         self.isPlotCached = wasCached && Boolean(self.boxplotUrl || nextStructured);
                         self.plotCachedAt = self.isPlotCached ? cachedAt : 0;
                     } else {
-                        self.errorMessage = "No summary data returned by the server.";
+                        self.errorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.no_data");
                     }
 
                     self.structuredData = nextStructured;

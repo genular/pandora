@@ -3,7 +3,7 @@
         <div v-if="!isTabDisabled">
             <el-row v-if="statisticalData.length > 0">
                 <el-col :span="24" style="text-align: center; padding: 25px; font-size: 24px">
-                    This tab is not functional in this version and it's only a placeholder for future work.
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.placeholder_notice") }}
                 </el-col>
                 <el-col :xs="24" :md="12">
                     <pie-chart className="chart3" :statisticalData="statisticalData"></pie-chart>
@@ -16,8 +16,8 @@
         <!-- ELSE if Tab is DISABLED -->
         <div v-else>
             <el-alert
-                title="Notification"
-                description="Unfortunately this function is currently disabled."
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.alert.disabled_title')"
+                :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.alert.disabled_description')"
                 type="warning"
                 style="margin-top: 20px"
                 show-icon

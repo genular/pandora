@@ -5,12 +5,107 @@
 				"analysis": {
 					"components": {
 						"PackageSelection": {
+							"banners": {
+								"outcome_hint_survival": "Pick a binary (0/1) Response event column in Step 1 above to unlock Cox Survival models and presets.",
+								"outcome_hint_regression": "Pick a numeric Response variable (≥5 unique values) in Step 1 above to unlock Continuous Regression models and presets.",
+								"outcome_hint_classification": "Pick a Response variable in Step 1 above to unlock compatible ML models and quick presets."
+							},
+							"regime": {
+								"aria_label": "Regime advisor",
+								"eyebrow": "Regime Advisor",
+								"awaiting_selection": "Awaiting cohort & predictor selection",
+								"metric_n_train": "N_train ≈ {count} {unit}",
+								"metric_p": "P = {count}",
+								"metric_p_over_n": "P/N = {ratio}",
+								"apply_recommended": "Apply Recommended Suite",
+								"enable_sampling": "Enable {method} sampling",
+								"add_median_impute": "Add medianImpute",
+								"units": {
+									"donors": "donors",
+									"samples": "samples"
+								},
+								"sampling": {
+									"down": "down",
+									"up": "up",
+									"smote": "SMOTE"
+								},
+								"presets": {
+									"high_dim_omics": {
+										"label": "High-Dimensional Omics (P >> N)",
+										"short_label": "Omics (P >> N)",
+										"subtitle": "Penalized linear, shrinkage DA & latent-component models resistant to overfitting."
+									},
+									"small_n": {
+										"label": "Small-N Regularized Screening",
+										"short_label": "Small-N Regularized",
+										"subtitle": "Low-variance regularized learners suited for pilot cohorts (N_train < 80)."
+									},
+									"clinical_tabular": {
+										"label": "Clinical Tabular",
+										"short_label": "Clinical Tabular",
+										"subtitle": "Balanced mix of interpretable linear models, ensembles & kernels for clinical panels."
+									},
+									"nonlinear_interaction": {
+										"label": "Non-Linear Interaction Suite",
+										"short_label": "Non-Linear Suite",
+										"subtitle": "Tree ensembles, boosting & smooth kernels to capture higher-order biomarker interactions."
+									},
+									"imbalanced": {
+										"label": "Imbalanced Cohort Suite",
+										"short_label": "Imbalanced Cohort",
+										"subtitle": "Class-weighted SVMs, regularized GLMs & ensembles robust to skewed prevalence (>= 3:1)."
+									},
+									"fast_sanity": {
+										"label": "Fast Sanity Run",
+										"short_label": "Fast Sanity",
+										"subtitle": "Three lightweight baseline models to verify split integrity & signal quickly."
+									}
+								},
+								"rationale": {
+									"no_profile": "Select an uploaded dataset with profiled dimensions for tailored regime scoring.",
+									"survival_high_dim": "Detected P = {nFeatures} features vs ~{nTrainEst} training {unit} (P/N = {pOverN}). Penalized Coxnet models prevent overfitting.",
+									"survival_small_n": "Pilot survival cohort (~{nTrainEst} training {unit}). Regularized Cox regression improves concordance stability.",
+									"survival_small_n_events": "Pilot survival cohort (~{nTrainEst} training {unit}, {nEvents} events). Regularized Cox regression improves concordance stability.",
+									"survival_clinical": "Clinical survival cohort (~{nTrainEst} training {unit}, P = {nFeatures}). Combine multivariable Cox PH with penalized Coxnet benchmarks.",
+									"high_dim_omics": "High-dimensional regime: P = {nFeatures} predictors vs ~{nTrainEst} training {unit} (P/N = {pOverN}). Strongly favor regularized and latent-projection models.",
+									"small_n": "Small-N cohort (~{nTrainEst} training {unit}). Low-variance regularized models resist stump collapse and high fold variance.",
+									"small_n_min_class": "Small-N cohort (~{nTrainEst} training {unit}, smallest class n = {minClassCount}). Low-variance regularized models resist stump collapse and high fold variance.",
+									"imbalanced": "Class imbalance detected ({ratio}:1). Pair class-weighted/regularized learners with CV-internal down-sampling or SMOTE.",
+									"clinical_tabular": "Well-powered tabular regime (~{nTrainEst} training {unit}, P = {nFeatures}). Benchmark interpretable linear models alongside tree ensembles and RBF SVM.",
+									"nonlinear_interaction": "Moderate-to-large multi-feature cohort (~{nTrainEst} training {unit}, P = {nFeatures}). Ensembles and kernel methods can capture non-linear feature interactions."
+								},
+								"package_warnings": {
+									"small_n_collapse_label": "Small-N collapse risk",
+									"small_n_collapse_detail": "Single decision trees often prune to a flat constant root node when training N < 80 or minority class n < 15.",
+									"p_ge_n_label": "Overparameterized (P >= N)",
+									"p_ge_n_detail": "Unregularized covariance/design matrix (P = {nFeatures}, N_train ~ {nTrainEst}) can become singular or severely overfit. Prefer glmnet, bayesglm, or sda.",
+									"data_hungry_label": "Data-hungry",
+									"data_hungry_detail": "Typically requires N_train >= 120 to tune reliably without high CV variance.",
+									"est_slow_label": "May hit timeout",
+									"est_slow_detail": "Estimated runtime (~{estMin} min) exceeds your {limitMin} min per-model limit."
+								},
+								"cohort_warnings": {
+									"missing_values": "{pct}% missing values detected without an imputation step selected (consider adding medianImpute).",
+									"small_holdout": "Estimated holdout split is small (~{count} {unit}); interpret single-split metrics with permutation testing.",
+									"class_imbalance": "Class ratio is {ratio}:1 (smallest class n = {minCount}). Consider CV-internal {method} sampling."
+								}
+							},
+							"filters": {
+								"aria_label": "Filter models",
+								"model_features_placeholder": "Filter by model features",
+								"showing_count": "Showing {visible} of {filtered}",
+								"filtered_from": " (filtered from {total})",
+								"reset": "Reset filters",
+								"add_all_filtered": "Add all {count} filtered"
+							},
 							"head": {
 								"available": {
 									"title": "Available packages"
 								},
 								"selected": {
 									"title": "Selected packages",
+									"timeout_label": "Timeout",
+									"timeout_tooltip": "Model processing timeout in minutes. If a model does not finish within this period it will be terminated.",
 									"extraction": {
 										"title": "Multi-set intersection",
 										"description": "Multi-set intersection will be limited to 200 sets. If any preprocessing imputation algorithms are selected above they will not apply."
@@ -22,6 +117,17 @@
 								}
 							},
 							"containers": {
+								"drag_to_move": "Drag to move",
+								"drag_to_reorder": "Drag to reorder or remove",
+								"unavailable_for_outcome": "Unavailable for current outcome",
+								"add_model": "Add {label}",
+								"remove_model": "Remove {label}",
+								"citations": "Citations",
+								"empty_filtered": "No models match the current filter.",
+								"empty_available": "No available models remaining.",
+								"empty_selected": "Use a preset chip above, click + on a model, or drag models here using the handle.",
+								"show_more": "Show more ({count} remaining)",
+								"show_all": "Show all",
 								"method_type": {
 									"title": "Method type",
 									"classification": "Classification",
@@ -30,12 +136,27 @@
 								},
 								"tuning_parameters": {
 									"title": "Tuning parameters"
-								},
-								"tags": {}
+								}
 							},
 							"presets": {
+								"aria_label": "Quick presets",
+								"select_outcome_to_enable": "Select a compatible response variable to enable models.",
+								"recommended_badge": "Recommended",
 								"survival_core": "Survival Core",
 								"survival_all": "All Survival Models"
+							},
+							"messages": {
+								"cleared_selected": "Selected models cleared.",
+								"added_filtered": "Added 1 filtered model. | Added {count} filtered models.",
+								"preset_already_selected": "{label} models are already selected.",
+								"preset_select_outcome_first": "Select a valid response outcome first to enable {label} models.",
+								"preset_no_matches": "No matching installed models found for {label}.",
+								"added_from_regime_preset": "Added 1 model from {label}. | Added {count} models from {label}.",
+								"added_from_preset": "Added 1 model from {label} preset. | Added {count} models from {label} preset.",
+								"enabled_sampling": "Enabled CV-internal {method} sampling.",
+								"added_median_impute": "Added medianImpute to preprocessing pipeline.",
+								"model_selected": "{label} selected!",
+								"model_deselected": "{label} de-selected!"
 							}
 						}
 					}

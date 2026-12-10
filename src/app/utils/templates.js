@@ -15,6 +15,7 @@ import {
 	sanitizeHtml,
 	triggerBlobDownload,
 } from "@/utils/sanitize";
+import { tKey } from "@/utils/i18n";
 
 var AUTH_DOWNLOAD_PATH_MARKERS = [
 	"/backend/system/filesystem/fetch-download/",
@@ -113,7 +114,7 @@ export function sanitizeUrl(url) {
 function readBlobAsText(blob) {
 	return new Promise(function (resolve, reject) {
 		if (typeof FileReader === "undefined") {
-			reject(new Error("FileReader unavailable"));
+			reject(new Error(tKey("utils.core.download.filereader_unavailable")));
 			return;
 		}
 		var reader = new FileReader();
@@ -121,7 +122,7 @@ function readBlobAsText(blob) {
 			resolve(typeof reader.result === "string" ? reader.result : "");
 		};
 		reader.onerror = function () {
-			reject(new Error("Failed to read response payload"));
+			reject(new Error(tKey("utils.core.download.read_payload_failed")));
 		};
 		reader.readAsText(blob);
 	});
@@ -136,9 +137,9 @@ function readBlobAsText(blob) {
 export function downloadBackendFile(url, filename) {
 	var normalized = normalizeSafeUrl(url);
 	if (!normalized) {
-		var invalidErr = new Error("Invalid download URL.");
+		var invalidErr = new Error(tKey("utils.core.download.invalid_url"));
 		Notification.error({
-			title: "Download failed",
+			title: tKey("utils.core.download.failed_title"),
 			message: invalidErr.message,
 			duration: 5000,
 		});
@@ -175,18 +176,21 @@ export function downloadBackendFile(url, filename) {
 								parsed.message && typeof parsed.message === "string"
 									? parsed.message
 									: parsed.message && parsed.message.display_filename
-										? "Saved to Workspace: " + parsed.message.display_filename
-										: "File action completed successfully.";
+										? tKey("utils.core.download.saved_to_workspace", { filename: parsed.message.display_filename })
+										: tKey("utils.core.download.action_completed");
 							Notification.success({
-								title: "Success",
+								title: tKey("globals.common.success"),
 								message: okMsg,
 								duration: 5000,
 							});
 							return parsed;
 						}
-						var errMsg = typeof parsed.message === "string" && parsed.message ? parsed.message : "Download request failed.";
+						var errMsg =
+							typeof parsed.message === "string" && parsed.message
+								? parsed.message
+								: tKey("utils.core.download.request_failed");
 						Notification.error({
-							title: "Download failed",
+							title: tKey("utils.core.download.failed_title"),
 							message: errMsg,
 							duration: 5000,
 						});
@@ -200,16 +204,16 @@ export function downloadBackendFile(url, filename) {
 
 			var resolvedName = resolveDownloadFilename(filename, headers, "download");
 			if (!triggerBlobDownload(blob, resolvedName)) {
-				throw new Error("Browser failed to initiate file download.");
+				throw new Error(tKey("utils.core.download.browser_init_failed"));
 			}
 			return { filename: resolvedName, size: blob.size };
 		})
 		.catch(function (error) {
 			var status = error && error.response ? error.response.status : 0;
-			return extractBlobErrorMessage(error, "Could not download file. Please try again.").then(function (msg) {
+			return extractBlobErrorMessage(error, tKey("utils.core.download.generic_failed")).then(function (msg) {
 				if (status !== 401) {
 					Notification.error({
-						title: "Download failed",
+						title: tKey("utils.core.download.failed_title"),
 						message: msg,
 						duration: 5000,
 					});
@@ -275,10 +279,13 @@ export function initAuthenticatedDownloadHandler() {
 					.then(function (response) {
 						var data = response && response.data ? response.data : null;
 						if (data && data.success === true) {
-							var savedName = data.message && data.message.display_filename ? data.message.display_filename : filename || "file";
+							var savedName =
+								data.message && data.message.display_filename
+									? data.message.display_filename
+									: filename || tKey("utils.core.download.default_file_label");
 							Notification.success({
-								title: "Saved to Workspace",
-								message: "Saved to Workspace: " + savedName,
+								title: tKey("utils.core.download.saved_to_workspace_title"),
+								message: tKey("utils.core.download.saved_to_workspace", { filename: savedName }),
 								duration: 5000,
 							});
 							return data;
@@ -288,9 +295,9 @@ export function initAuthenticatedDownloadHandler() {
 								? String(data.message.join(", "))
 								: data && typeof data.message === "string" && data.message
 									? data.message
-									: "Could not save file to Workspace.";
+									: tKey("utils.core.download.save_failed");
 						Notification.error({
-							title: "Save failed",
+							title: tKey("utils.core.download.save_failed_title"),
 							message: errText,
 							duration: 5000,
 						});
@@ -299,8 +306,11 @@ export function initAuthenticatedDownloadHandler() {
 						var status = error && error.response ? error.response.status : 0;
 						if (status !== 401) {
 							Notification.error({
-								title: "Save failed",
-								message: status === 404 ? "Temporary export expired. Please generate the download link again." : "Could not save file to Workspace.",
+								title: tKey("utils.core.download.save_failed_title"),
+								message:
+									status === 404
+										? tKey("utils.core.download.export_expired")
+										: tKey("utils.core.download.save_failed"),
 								duration: 5000,
 							});
 						}
@@ -365,13 +375,16 @@ export function downloadItemsTemplate(items) {
 				"</a>";
 		}
 		var rawObjectHash = typeof item["objectHash"] === "string" ? item["objectHash"].trim() : "";
+		var safeSendTitle = htmlentities(tKey("utils.core.download.send_to_workspace"), "ENT_QUOTES");
 		if (rawObjectHash) {
 			template +=
 				'<a class="alert_download_item_local" href="#" role="button" data-auth-download="1" data-workspace-upload-hash="' +
 				htmlentities(rawObjectHash, "ENT_QUOTES") +
 				'" data-download-filename="' +
 				safeFilename +
-				'" title="Send to Workspace"><i class="el-icon-s-promotion"></i></a>';
+				'" title="' +
+				safeSendTitle +
+				'"><i class="el-icon-s-promotion"></i></a>';
 		} else if (typeof item["local_download_url"] !== "undefined" && item["local_download_url"] && item["local_download_url"] !== item["download_url"]) {
 			var normalizedLocalUrl = normalizeSafeUrl(item["local_download_url"]);
 			var isAuthLocal = isAuthenticatedDownloadUrl(normalizedLocalUrl) || (normalizedLocalUrl && normalizedLocalUrl.indexOf("/backend/") !== -1);
@@ -384,12 +397,16 @@ export function downloadItemsTemplate(items) {
 					safeLocalUrl +
 					'" data-download-filename="' +
 					safeFilename +
-					'" title="Send to Workspace"><i class="el-icon-s-promotion"></i></a>';
+					'" title="' +
+					safeSendTitle +
+					'"><i class="el-icon-s-promotion"></i></a>';
 			} else {
 				template +=
 					'<a class="alert_download_item_local" href="' +
 					safeLocalUrl +
-					'" title="Send to Workspace" target="_blank" rel="noopener noreferrer"><i class="el-icon-s-promotion"></i></a>';
+					'" title="' +
+					safeSendTitle +
+					'" target="_blank" rel="noopener noreferrer"><i class="el-icon-s-promotion"></i></a>';
 			}
 		}
 

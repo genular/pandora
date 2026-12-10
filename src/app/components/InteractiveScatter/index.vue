@@ -6,33 +6,33 @@
                 <div v-if="displayTitle" class="scatter-title-badge" :title="displayTitle">
                     <span class="scatter-mode-dot" aria-hidden="true"></span>
                     <span class="scatter-title-text">{{ displayTitle }}</span>
-                    <span v-if="pointCount > 0" class="scatter-count-chip tabular-num">{{ formatCount(pointCount) }} pts</span>
+                    <span v-if="pointCount > 0" class="scatter-count-chip tabular-num">{{ $t("components.InteractiveScatter.toolbar.points_short", { count: formatCount(pointCount) }) }}</span>
                 </div>
 
                 <div v-if="hasValidData" class="control-inline">
-                    <span class="control-label">Color by</span>
+                    <span class="control-label">{{ $t("components.InteractiveScatter.toolbar.color_by") }}</span>
                     <el-select
                         v-model="activeColorBy"
                         size="mini"
                         class="color-by-select"
-                        placeholder="Color by"
+                        :placeholder="$t('components.InteractiveScatter.toolbar.color_by')"
                         @change="handleColorByChange"
                     >
-                        <el-option label="None (Uniform)" value="__none__"></el-option>
-                        <el-option v-if="hasClusters" label="Cluster" value="__cluster__">
+                        <el-option :label="$t('components.InteractiveScatter.toolbar.color_none')" value="__none__"></el-option>
+                        <el-option v-if="hasClusters" :label="$t('components.InteractiveScatter.toolbar.color_cluster')" value="__cluster__">
                             <span class="opt-row">
                                 <i class="el-icon-connection opt-icon is-indigo" aria-hidden="true"></i>
-                                <span>Cluster</span>
+                                <span>{{ $t("components.InteractiveScatter.toolbar.color_cluster") }}</span>
                                 <span class="opt-meta tabular-num">{{ clusterCount }}</span>
                             </span>
                         </el-option>
-                        <el-option v-if="hasMultiSplit" label="Train / Test Split" value="__split__">
+                        <el-option v-if="hasMultiSplit" :label="$t('components.InteractiveScatter.toolbar.color_split')" value="__split__">
                             <span class="opt-row">
                                 <i class="el-icon-s-operation opt-icon is-emerald" aria-hidden="true"></i>
-                                <span>Train / Test Split</span>
+                                <span>{{ $t("components.InteractiveScatter.toolbar.color_split") }}</span>
                             </span>
                         </el-option>
-                        <el-option-group v-if="groupKeys.length > 0" label="Grouping Columns">
+                        <el-option-group v-if="groupKeys.length > 0" :label="$t('components.InteractiveScatter.toolbar.group_columns')">
                             <el-option
                                 v-for="gKey in groupKeys"
                                 :key="'g_' + gKey"
@@ -45,7 +45,7 @@
                                 </span>
                             </el-option>
                         </el-option-group>
-                        <el-option-group v-if="colorVarKeys.length > 0" label="Continuous Variables">
+                        <el-option-group v-if="colorVarKeys.length > 0" :label="$t('components.InteractiveScatter.toolbar.continuous_variables')">
                             <el-option
                                 v-for="cKey in colorVarKeys"
                                 :key="'c_' + cKey"
@@ -66,7 +66,7 @@
                         v-model="showLoadings"
                         active-color="#4f46e5"
                         inactive-color="#cbd5e1"
-                        active-text="Show Loadings"
+                        :active-text="$t('components.InteractiveScatter.toolbar.show_loadings')"
                         @change="handleColorByChange"
                     ></el-switch>
                 </div>
@@ -74,34 +74,34 @@
 
             <div v-if="hasValidData" class="toolbar-group toolbar-right">
                 <el-button-group class="lasso-btn-group">
-                    <el-tooltip content="Pan, scroll-zoom & hover inspect" placement="top" :open-delay="200">
+                    <el-tooltip :content="$t('components.InteractiveScatter.toolbar.pan_hover_tooltip')" placement="top" :open-delay="200">
                         <el-button
                             size="mini"
                             :type="lassoMode === 'none' ? 'primary' : 'default'"
                             icon="el-icon-rank"
                             @click="setLassoMode('none')"
                         >
-                            <span class="btn-text">Pan / Hover</span>
+                            <span class="btn-text">{{ $t("components.InteractiveScatter.toolbar.pan_hover") }}</span>
                         </el-button>
                     </el-tooltip>
-                    <el-tooltip content="Drag a rectangle to select samples" placement="top" :open-delay="200">
+                    <el-tooltip :content="$t('components.InteractiveScatter.toolbar.box_lasso_tooltip')" placement="top" :open-delay="200">
                         <el-button
                             size="mini"
                             :type="lassoMode === 'rect' ? 'primary' : 'default'"
                             icon="el-icon-crop"
                             @click="setLassoMode('rect')"
                         >
-                            <span class="btn-text">Box Lasso</span>
+                            <span class="btn-text">{{ $t("components.InteractiveScatter.toolbar.box_lasso") }}</span>
                         </el-button>
                     </el-tooltip>
-                    <el-tooltip content="Draw a freeform polygon around samples" placement="top" :open-delay="200">
+                    <el-tooltip :content="$t('components.InteractiveScatter.toolbar.polygon_lasso_tooltip')" placement="top" :open-delay="200">
                         <el-button
                             size="mini"
                             :type="lassoMode === 'polygon' ? 'primary' : 'default'"
                             icon="el-icon-edit-outline"
                             @click="setLassoMode('polygon')"
                         >
-                            <span class="btn-text">Polygon Lasso</span>
+                            <span class="btn-text">{{ $t("components.InteractiveScatter.toolbar.polygon_lasso") }}</span>
                         </el-button>
                     </el-tooltip>
                 </el-button-group>
@@ -114,32 +114,32 @@
                     icon="el-icon-close"
                     @click="clearSelection"
                 >
-                    Clear
+                    {{ $t("globals.common.clear") }}
                 </el-button>
 
-                <el-tooltip content="Reset zoom & pan" placement="top" :open-delay="200">
+                <el-tooltip :content="$t('components.InteractiveScatter.toolbar.reset_zoom_tooltip')" placement="top" :open-delay="200">
                     <el-button
                         size="mini"
                         plain
                         icon="el-icon-refresh-left"
                         @click="resetZoom"
                     >
-                        <span class="btn-text-lg">Reset Zoom</span>
+                        <span class="btn-text-lg">{{ $t("components.InteractiveScatter.toolbar.reset_zoom") }}</span>
                     </el-button>
                 </el-tooltip>
 
-                <el-tooltip content="Export high-resolution PNG (2x)" placement="top" :open-delay="200">
+                <el-tooltip :content="$t('components.InteractiveScatter.toolbar.export_png_tooltip')" placement="top" :open-delay="200">
                     <el-button
                         size="mini"
                         plain
                         icon="el-icon-picture-outline"
                         @click="exportPng"
                     >
-                        <span class="btn-text-lg">Export PNG</span>
+                        <span class="btn-text-lg">{{ $t("components.InteractiveScatter.toolbar.export_png") }}</span>
                     </el-button>
                 </el-tooltip>
 
-                <el-tooltip content="Download vector SVG" placement="top" :open-delay="200">
+                <el-tooltip :content="$t('components.InteractiveScatter.toolbar.export_svg_tooltip')" placement="top" :open-delay="200">
                     <el-button
                         size="mini"
                         plain
@@ -147,11 +147,11 @@
                         icon="el-icon-document"
                         @click="exportSvg"
                     >
-                        <span>SVG</span>
+                        <span>{{ $t("components.InteractiveScatter.toolbar.svg") }}</span>
                     </el-button>
                 </el-tooltip>
 
-                <el-tooltip :content="isPinned ? 'Pinned in Publication Figure Pack (click to remove)' : 'Pin vector SVG to Publication Figure Pack'" placement="top" :open-delay="200">
+                <el-tooltip :content="isPinned ? $t('components.InteractiveScatter.toolbar.pin_tooltip_remove') : $t('components.InteractiveScatter.toolbar.pin_tooltip_add')" placement="top" :open-delay="200">
                     <el-button
                         size="mini"
                         :type="isPinned ? 'success' : 'default'"
@@ -161,7 +161,7 @@
                         :loading="pinning"
                         @click="handleTogglePin"
                     >
-                        <span>{{ isPinned ? "Pinned" : "+ Pin" }}</span>
+                        <span>{{ isPinned ? $t("components.InteractiveScatter.toolbar.pinned") : $t("components.InteractiveScatter.toolbar.pin") }}</span>
                     </el-button>
                 </el-tooltip>
             </div>
@@ -173,31 +173,31 @@
             class="lasso-hint-strip is-cohort-b"
         >
             <i class="el-icon-aim" aria-hidden="true"></i>
-            <span>
-                <strong>{{ cohortALabel }}</strong> locked ({{ formatCount(selectedRowIndices.length) }} pts).
-                <template v-if="lassoMode === 'rect'">Drag a rectangle</template>
-                <template v-else>Trace a freeform polygon</template>
-                to define <strong>{{ cohortBLabel }}</strong> (overlapping samples stay in {{ cohortALabel }}).
+            <span v-if="lassoMode === 'rect'">
+                {{ $t("components.InteractiveScatter.lasso_hint.cohort_b_rect", { labelA: cohortALabel, count: formatCount(selectedRowIndices.length), labelB: cohortBLabel }) }}
             </span>
-            <button type="button" class="hint-cancel-btn" @click="cancelCohortBMode">Cancel</button>
+            <span v-else>
+                {{ $t("components.InteractiveScatter.lasso_hint.cohort_b_polygon", { labelA: cohortALabel, count: formatCount(selectedRowIndices.length), labelB: cohortBLabel }) }}
+            </span>
+            <button type="button" class="hint-cancel-btn" @click="cancelCohortBMode">{{ $t("globals.buttons.cancel") }}</button>
         </div>
         <div v-else-if="hasValidData && lassoMode !== 'none' && selectedPointIndices.length === 0" class="lasso-hint-strip">
             <i class="el-icon-info" aria-hidden="true"></i>
-            <span v-if="lassoMode === 'rect'">Click and drag a box across the plot to select a sample cohort.</span>
-            <span v-else>Click and trace a freeform polygon loop to select a sample cohort.</span>
+            <span v-if="lassoMode === 'rect'">{{ $t("components.InteractiveScatter.lasso_hint.rect_prompt") }}</span>
+            <span v-else>{{ $t("components.InteractiveScatter.lasso_hint.polygon_prompt") }}</span>
         </div>
 
         <!-- Chart Canvas Stage -->
         <div ref="stageEl" class="scatter-stage" :style="{ height: resolvedHeight }">
             <div v-if="loading" class="scatter-loading-overlay" role="status" aria-live="polite">
                 <i class="el-icon-loading scatter-loading-spinner" aria-hidden="true"></i>
-                <span>Updating interactive embedding&hellip;</span>
+                <span>{{ $t("components.InteractiveScatter.stage.loading") }}</span>
             </div>
 
             <div v-if="!hasValidData && !loading" class="scatter-empty">
                 <i class="el-icon-data-analysis scatter-empty-icon" aria-hidden="true"></i>
-                <div class="scatter-empty-title">No interactive coordinates available</div>
-                <div class="scatter-empty-desc">Render an embedding plot to explore points, re-color instantly, and lasso custom cohorts.</div>
+                <div class="scatter-empty-title">{{ $t("components.InteractiveScatter.stage.empty_title") }}</div>
+                <div class="scatter-empty-desc">{{ $t("components.InteractiveScatter.stage.empty_desc") }}</div>
             </div>
 
             <div
@@ -210,18 +210,18 @@
 
         <!-- Floating Cohort Action Bar (slides up when samples are selected) -->
         <transition name="cohort-bar-slide">
-            <div v-if="hasValidData && selectedRowIndices.length > 0" class="cohort-action-bar" role="region" aria-label="Selected sample cohort actions">
+            <div v-if="hasValidData && selectedRowIndices.length > 0" class="cohort-action-bar" role="region" :aria-label="$t('components.InteractiveScatter.cohort_bar.region_aria')">
                 <div class="cohort-summary">
                     <div class="cohort-dual-pills">
                         <!-- Cohort A editable chip -->
                         <div
                             class="cohort-pill is-cohort-a"
                             :class="{ 'is-target': activeBrushTarget === 'A' && (hasCohortB || lassoMode !== 'none') }"
-                            title="Cohort A — click label to rename, or click badge to re-lasso Cohort A"
+                            :title="$t('components.InteractiveScatter.cohort_bar.cohort_a_title')"
                             @click="setBrushTarget('A')"
                         >
                             <span class="cohort-badge-dot is-a" aria-hidden="true"></span>
-                            <span class="cohort-tag-prefix">A:</span>
+                            <span class="cohort-tag-prefix">{{ $t("components.InteractiveScatter.cohort_bar.cohort_a_prefix") }}</span>
                             <input
                                 v-if="editingCohort === 'A'"
                                 ref="cohortAInput"
@@ -229,7 +229,7 @@
                                 type="text"
                                 maxlength="48"
                                 class="cohort-label-input"
-                                aria-label="Edit Cohort A label"
+                                :aria-label="$t('components.InteractiveScatter.cohort_bar.cohort_a_input_aria')"
                                 @click.stop
                                 @keydown.enter.prevent="commitCohortLabel('A')"
                                 @keydown.esc.prevent="cancelEditCohortLabel"
@@ -239,7 +239,7 @@
                                 v-else
                                 type="button"
                                 class="cohort-label-btn"
-                                title="Click to rename Cohort A"
+                                :title="$t('components.InteractiveScatter.cohort_bar.cohort_a_rename_title')"
                                 @click.stop="startEditCohortLabel('A')"
                             >
                                 <span class="cohort-label-name">{{ cohortALabel }}</span>
@@ -250,18 +250,18 @@
                             </strong>
                         </div>
 
-                        <span class="cohort-vs-sep">vs.</span>
+                        <span class="cohort-vs-sep">{{ $t("components.InteractiveScatter.cohort_bar.vs") }}</span>
 
                         <!-- Cohort B chip or + Compare Cohort B toggle -->
                         <div
                             v-if="hasCohortB"
                             class="cohort-pill is-cohort-b"
                             :class="{ 'is-target': activeBrushTarget === 'B' }"
-                            title="Cohort B — click label to rename, or click badge to re-lasso Cohort B"
+                            :title="$t('components.InteractiveScatter.cohort_bar.cohort_b_title')"
                             @click="setBrushTarget('B')"
                         >
                             <span class="cohort-badge-dot is-b" aria-hidden="true"></span>
-                            <span class="cohort-tag-prefix">B:</span>
+                            <span class="cohort-tag-prefix">{{ $t("components.InteractiveScatter.cohort_bar.cohort_b_prefix") }}</span>
                             <input
                                 v-if="editingCohort === 'B'"
                                 ref="cohortBInput"
@@ -269,7 +269,7 @@
                                 type="text"
                                 maxlength="48"
                                 class="cohort-label-input"
-                                aria-label="Edit Cohort B label"
+                                :aria-label="$t('components.InteractiveScatter.cohort_bar.cohort_b_input_aria')"
                                 @click.stop
                                 @keydown.enter.prevent="commitCohortLabel('B')"
                                 @keydown.esc.prevent="cancelEditCohortLabel"
@@ -279,7 +279,7 @@
                                 v-else
                                 type="button"
                                 class="cohort-label-btn"
-                                title="Click to rename Cohort B"
+                                :title="$t('components.InteractiveScatter.cohort_bar.cohort_b_rename_title')"
                                 @click.stop="startEditCohortLabel('B')"
                             >
                                 <span class="cohort-label-name">{{ cohortBLabel }}</span>
@@ -289,8 +289,8 @@
                             <button
                                 type="button"
                                 class="cohort-clear-b-btn"
-                                title="Clear Cohort B and return to A vs. Rest"
-                                aria-label="Clear Cohort B"
+                                :title="$t('components.InteractiveScatter.cohort_bar.cohort_b_clear_title')"
+                                :aria-label="$t('components.InteractiveScatter.cohort_bar.cohort_b_clear_aria')"
                                 @click.stop="clearCohortB"
                             >
                                 &times;
@@ -299,12 +299,12 @@
 
                         <span v-else-if="activeBrushTarget === 'B'" class="cohort-b-pending-pill">
                             <span class="pending-pulse" aria-hidden="true"></span>
-                            <span>Lasso Cohort B&hellip;</span>
+                            <span>{{ $t("components.InteractiveScatter.cohort_bar.cohort_b_pending") }}</span>
                             <button type="button" class="pending-cancel-btn" @click="cancelCohortBMode">&times;</button>
                         </span>
 
                         <template v-else>
-                            <span class="cohort-rest-text tabular-num">Rest ({{ formatCount(unselectedCount) }})</span>
+                            <span class="cohort-rest-text tabular-num">{{ $t("components.InteractiveScatter.cohort_bar.rest_with_count", { count: formatCount(unselectedCount) }) }}</span>
                             <el-button
                                 size="mini"
                                 plain
@@ -313,12 +313,12 @@
                                 icon="el-icon-plus"
                                 @click="startCohortBSelection"
                             >
-                                Compare Cohort B
+                                {{ $t("components.InteractiveScatter.cohort_bar.compare_cohort_b") }}
                             </el-button>
                         </template>
 
                         <span v-if="hasCohortB && dualExcludedCount > 0" class="cohort-excluded-note tabular-num">
-                            {{ formatCount(dualExcludedCount) }} outside A/B
+                            {{ $t("components.InteractiveScatter.cohort_bar.outside_ab", { count: formatCount(dualExcludedCount) }) }}
                         </span>
                     </div>
 
@@ -327,7 +327,7 @@
                             v-for="(pill, pIdx) in selectedCompositionPills"
                             :key="'comp_' + pIdx"
                             class="comp-pill"
-                            :title="pill.label + ': ' + pill.count + ' samples (' + pill.pct + '%)'"
+                            :title="$t('components.InteractiveScatter.cohort_bar.composition_title', { label: pill.label, count: pill.count, pct: pill.pct })"
                         >
                             <span class="comp-dot" :style="{ backgroundColor: pill.color }"></span>
                             <span class="comp-label">{{ pill.label }}</span>
@@ -339,16 +339,16 @@
                 <div class="cohort-buttons">
                     <label
                         class="cohort-ann-col-wrap"
-                        title="Column name added when saving an annotated or dual-cohort CSV"
+                        :title="$t('components.InteractiveScatter.cohort_bar.ann_col_title')"
                     >
-                        <span class="cohort-ann-col-label">Col</span>
+                        <span class="cohort-ann-col-label">{{ $t("components.InteractiveScatter.cohort_bar.ann_col_label") }}</span>
                         <input
                             v-model="annotationColumn"
                             type="text"
                             maxlength="64"
                             class="cohort-ann-col-input"
-                            placeholder="Cluster_Selection"
-                            aria-label="Annotation column name"
+                            :placeholder="defaultAnnotationColumn"
+                            :aria-label="$t('components.InteractiveScatter.cohort_bar.ann_col_aria')"
                         />
                     </label>
 
@@ -361,7 +361,7 @@
                         :disabled="anyActionLoading && !actionLoading.download"
                         @click="handleDownloadCsv"
                     >
-                        {{ hasCohortB ? "Download A+B CSV" : "Download CSV" }}
+                        {{ hasCohortB ? $t("components.InteractiveScatter.cohort_bar.download_ab_csv") : $t("components.InteractiveScatter.cohort_bar.download_csv") }}
                     </el-button>
 
                     <el-dropdown
@@ -378,19 +378,19 @@
                             :loading="actionLoading.save"
                             :disabled="anyActionLoading && !actionLoading.save"
                         >
-                            Save to Workspace
+                            {{ $t("components.InteractiveScatter.cohort_bar.save_to_workspace") }}
                             <i class="el-icon-arrow-down el-icon--right" aria-hidden="true"></i>
                         </el-button>
                         <el-dropdown-menu slot="dropdown">
                             <el-dropdown-item command="subset" icon="el-icon-document">
-                                Save Filtered Subset CSV ({{ formatCount(selectedRowIndices.length) }} rows)
+                                {{ $t("components.InteractiveScatter.cohort_bar.save_subset_item", { count: formatCount(selectedRowIndices.length) }) }}
                             </el-dropdown-item>
                             <el-dropdown-item
                                 command="annotated"
                                 icon="el-icon-collection-tag"
                                 :disabled="!hasCohortB && unselectedCount < 1"
                             >
-                                {{ hasCohortB ? "Save Annotated A+B CSV" : "Save Annotated CSV" }} ({{ resolvedAnnotationColumn }})
+                                {{ hasCohortB ? $t("components.InteractiveScatter.cohort_bar.save_annotated_ab_item", { column: resolvedAnnotationColumn }) : $t("components.InteractiveScatter.cohort_bar.save_annotated_item", { column: resolvedAnnotationColumn }) }}
                             </el-dropdown-item>
                         </el-dropdown-menu>
                     </el-dropdown>
@@ -411,7 +411,7 @@
                                 :disabled="!canTrainVsRest || (anyActionLoading && !actionLoading.simon)"
                                 @click="handleSaveAndSendToSimon"
                             >
-                                Save &amp; Send to SIMON &rarr;
+                                {{ $t("components.InteractiveScatter.cohort_bar.save_and_send_simon") }}
                             </el-button>
                         </span>
                     </el-tooltip>
@@ -432,7 +432,7 @@
                                 :disabled="!canTrainVsRest || (anyActionLoading && !actionLoading.train)"
                                 @click="handleTrainVsRest"
                             >
-                                {{ hasCohortB ? "Train ML: A vs. B" : "Train ML vs. Rest" }}
+                                {{ hasCohortB ? $t("components.InteractiveScatter.cohort_bar.train_ml_ab") : $t("components.InteractiveScatter.cohort_bar.train_ml_vs_rest") }}
                             </el-button>
                         </span>
                     </el-tooltip>
@@ -440,15 +440,18 @@
 
                 <div v-if="lastSavedFile" class="cohort-saved-notice">
                     <i class="el-icon-circle-check" aria-hidden="true"></i>
-                    <span>
-                        Saved <strong>{{ lastSavedFile.basename }}</strong><template v-if="lastSavedAnnotationColumn"> (column <code>{{ lastSavedAnnotationColumn }}</code>)</template> to Workspace.
+                    <span v-if="lastSavedAnnotationColumn">
+                        {{ $t("components.InteractiveScatter.cohort_bar.saved_notice_with_col", { filename: lastSavedFile.basename, column: lastSavedAnnotationColumn }) }}
+                    </span>
+                    <span v-else>
+                        {{ $t("components.InteractiveScatter.cohort_bar.saved_notice", { filename: lastSavedFile.basename }) }}
                     </span>
                     <el-button type="text" size="mini" class="saved-open-link" @click="openFileInDiscovery(lastSavedFile)">
-                        Open in Discovery &rarr;
+                        {{ $t("components.InteractiveScatter.cohort_bar.open_in_discovery") }}
                     </el-button>
                     <span class="saved-action-sep" aria-hidden="true">&middot;</span>
                     <el-button type="text" size="mini" class="saved-open-link" @click="sendFileToSimon(lastSavedFile, lastSavedAnnotationColumn)">
-                        Send to SIMON &rarr;
+                        {{ $t("components.InteractiveScatter.cohort_bar.send_to_simon") }}
                     </el-button>
                 </div>
             </div>
@@ -460,7 +463,7 @@
                 v-if="hasValidData && selectedRowIndices.length >= 1"
                 class="bio-inspector-strip"
                 role="region"
-                aria-label="Live cohort biomarker inspector"
+                :aria-label="$t('components.InteractiveScatter.bio_inspector.region_aria')"
             >
                 <button
                     type="button"
@@ -470,23 +473,22 @@
                 >
                     <span class="bio-head-left">
                         <i class="el-icon-data-line bio-head-icon" aria-hidden="true"></i>
-                        <strong class="bio-head-title">Bio-Inspector</strong>
+                        <strong class="bio-head-title">{{ $t("components.InteractiveScatter.bio_inspector.title") }}</strong>
                         <span class="bio-head-scope tabular-num">
-                            {{ cohortALabel }} ({{ formatCount(selectedRowIndices.length) }}) vs.
-                            {{ hasCohortB ? cohortBLabel + " (" + formatCount(secondaryRowIndices.length) + ")" : "Rest (" + formatCount(unselectedCount) + ")" }}
+                            {{ bioScopeLabel }}
                         </span>
                         <span v-if="inspectLoading" class="bio-status-chip is-loading">
-                            <i class="el-icon-loading" aria-hidden="true"></i> Computing shifts&hellip;
+                            <i class="el-icon-loading" aria-hidden="true"></i> {{ $t("components.InteractiveScatter.bio_inspector.computing") }}
                         </span>
                     </span>
                     <span class="bio-head-right">
                         <span
                             v-if="leakageDetectedCount > 0"
                             class="bio-shield-pill tabular-num"
-                            title="Detected metadata/ID columns pre-excluded in Express AutoML Leakage Shield"
+                            :title="$t('components.InteractiveScatter.bio_inspector.leakage_shield_title')"
                         >
                             <i class="el-icon-lock" aria-hidden="true"></i>
-                            Leakage Shield: {{ leakageDetectedCount }} metadata/ID col{{ leakageDetectedCount === 1 ? "" : "s" }} detected
+                            {{ $tc("components.InteractiveScatter.bio_inspector.leakage_shield_pill", leakageDetectedCount, { count: leakageDetectedCount }) }}
                         </span>
                         <i :class="bioInspectorOpen ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" class="bio-chevron" aria-hidden="true"></i>
                     </span>
@@ -502,21 +504,21 @@
                     <!-- Instant 0ms client-side metadata purity & PCA direction hints -->
                     <div v-if="visibleInstantPurityChips.length > 0 || pcaLoadingHints.length > 0" class="bio-instant-row">
                         <div v-if="visibleInstantPurityChips.length > 0" class="bio-chip-group">
-                            <span class="bio-sub-label">Metadata purity:</span>
+                            <span class="bio-sub-label">{{ $t("components.InteractiveScatter.bio_inspector.metadata_purity") }}</span>
                             <span
                                 v-for="chip in visibleInstantPurityChips"
                                 :key="'pur_' + chip.column"
                                 class="bio-purity-chip"
-                                :title="chip.column + ': ' + chip.dominantA + ' is ' + chip.pctA + '% in ' + cohortALabel + ' vs ' + chip.pctB + '% in comparator'"
+                                :title="$t('components.InteractiveScatter.bio_inspector.purity_title', { column: chip.column, dominant: chip.dominantA, pctA: chip.pctA, labelA: cohortALabel, pctB: chip.pctB })"
                             >
                                 <span class="pur-col">{{ chip.column }}:</span>
                                 <strong class="pur-val">{{ chip.dominantA }}</strong>
                                 <span class="pur-pct tabular-num">{{ chip.pctA }}%</span>
-                                <span class="pur-vs tabular-num">(vs {{ chip.pctB }}%)</span>
+                                <span class="pur-vs tabular-num">{{ $t("components.InteractiveScatter.bio_inspector.vs_pct", { pct: chip.pctB }) }}</span>
                             </span>
                         </div>
                         <div v-if="pcaLoadingHints.length > 0" class="bio-chip-group">
-                            <span class="bio-sub-label">PCA axis direction:</span>
+                            <span class="bio-sub-label">{{ $t("components.InteractiveScatter.bio_inspector.pca_axis_direction") }}</span>
                             <span
                                 v-for="hint in pcaLoadingHints"
                                 :key="'pca_h_' + hint.name"
@@ -530,18 +532,18 @@
 
                     <!-- Categorical breakdown with chi-square / Fisher's exact + Cramer's V -->
                     <div v-if="inspectCategoricalItems.length > 0" class="bio-cat-section">
-                        <span class="bio-sub-label">Categorical enrichment:</span>
+                        <span class="bio-sub-label">{{ $t("components.InteractiveScatter.bio_inspector.categorical_enrichment") }}</span>
                         <div class="bio-cat-grid">
                             <div
                                 v-for="cat in inspectCategoricalItems"
                                 :key="'cat_' + (cat.remapped || cat.column)"
                                 class="bio-cat-card"
-                                :title="cat.column + ': ' + cat.dominantA + ' (' + cat.countA + ' in ' + cohortALabel + ', ' + cat.pctA + '% vs ' + cat.countB + ', ' + cat.pctB + '%)'"
+                                :title="$t('components.InteractiveScatter.bio_inspector.cat_card_title', { column: cat.column, dominant: cat.dominantA, countA: cat.countA, labelA: cohortALabel, pctA: cat.pctA, countB: cat.countB, pctB: cat.pctB })"
                             >
                                 <span class="pur-col">{{ cat.column }}:</span>
                                 <strong class="pur-val">{{ cat.dominantA }}</strong>
                                 <span class="pur-pct tabular-num">{{ cat.pctA }}%</span>
-                                <span class="pur-vs tabular-num">(vs {{ cat.pctB }}%)</span>
+                                <span class="pur-vs tabular-num">{{ $t("components.InteractiveScatter.bio_inspector.vs_pct", { pct: cat.pctB }) }}</span>
                                 <template v-if="cat.hasTest">
                                     <span class="bio-cat-badge is-test">{{ cat.testLabel }}</span>
                                     <span class="bio-cat-badge tabular-num">p {{ cat.pText }}</span>
@@ -562,12 +564,12 @@
                     <div v-if="!isInspectUnderpowered && allInspectShifts.length > 0" class="bio-shifts-section">
                         <div class="bio-shifts-header">
                             <span class="bio-sub-label">
-                                Numeric shifts
+                                {{ $t("components.InteractiveScatter.bio_inspector.numeric_shifts") }}
                                 <span class="bio-shifts-count tabular-num">
-                                    ({{ inspectShifts.length }}/{{ allInspectShifts.length }} shown of {{ formatCount(inspectData.numericFeaturesTested || allInspectShifts.length) }})
+                                    {{ $t("components.InteractiveScatter.bio_inspector.numeric_shifts_count", { shown: inspectShifts.length, returned: allInspectShifts.length, tested: formatCount(inspectData.numericFeaturesTested || allInspectShifts.length) }) }}
                                 </span>
                             </span>
-                            <div class="bio-seg-toggle" role="group" aria-label="Numeric shift hypothesis test">
+                            <div class="bio-seg-toggle" role="group" :aria-label="$t('components.InteractiveScatter.bio_inspector.shift_test_aria')">
                                 <button
                                     type="button"
                                     class="bio-seg-btn"
@@ -575,7 +577,7 @@
                                     :aria-pressed="shiftTestMode === 'wilcoxon' ? 'true' : 'false'"
                                     @click="setShiftTestMode('wilcoxon')"
                                 >
-                                    Wilcoxon
+                                    {{ $t("components.InteractiveScatter.bio_inspector.test_wilcoxon") }}
                                 </button>
                                 <button
                                     type="button"
@@ -584,7 +586,7 @@
                                     :aria-pressed="shiftTestMode === 'welch' ? 'true' : 'false'"
                                     @click="setShiftTestMode('welch')"
                                 >
-                                    Welch t-test
+                                    {{ $t("components.InteractiveScatter.bio_inspector.test_welch") }}
                                 </button>
                             </div>
                         </div>
@@ -593,8 +595,8 @@
                         <div class="bio-chart-panel">
                             <div class="bio-chart-header">
                                 <div class="bio-chart-header-left">
-                                    <span class="bio-sub-label">Preview:</span>
-                                    <div class="bio-seg-toggle" role="group" aria-label="Bio-inspector chart preview mode">
+                                    <span class="bio-sub-label">{{ $t("components.InteractiveScatter.bio_inspector.preview_label") }}</span>
+                                    <div class="bio-seg-toggle" role="group" :aria-label="$t('components.InteractiveScatter.bio_inspector.chart_mode_aria')">
                                         <button
                                             type="button"
                                             class="bio-seg-btn"
@@ -602,7 +604,7 @@
                                             :aria-pressed="bioChartMode === 'hidden' ? 'true' : 'false'"
                                             @click="setBioChartMode('hidden')"
                                         >
-                                            Hidden
+                                            {{ $t("components.InteractiveScatter.bio_inspector.mode_hidden") }}
                                         </button>
                                         <button
                                             type="button"
@@ -611,7 +613,7 @@
                                             :aria-pressed="bioChartMode === 'bars' ? 'true' : 'false'"
                                             @click="setBioChartMode('bars')"
                                         >
-                                            Effect Bars
+                                            {{ $t("components.InteractiveScatter.bio_inspector.mode_bars") }}
                                         </button>
                                         <button
                                             type="button"
@@ -620,12 +622,12 @@
                                             :aria-pressed="bioChartMode === 'volcano' ? 'true' : 'false'"
                                             @click="setBioChartMode('volcano')"
                                         >
-                                            Mini Volcano
+                                            {{ $t("components.InteractiveScatter.bio_inspector.mode_volcano") }}
                                         </button>
                                     </div>
                                 </div>
                                 <div v-if="bioChartMode !== 'hidden'" class="bio-chart-actions">
-                                    <el-tooltip content="Download mini chart vector SVG" placement="top" :open-delay="200">
+                                    <el-tooltip :content="$t('components.InteractiveScatter.bio_inspector.export_mini_svg_tooltip')" placement="top" :open-delay="200">
                                         <button
                                             type="button"
                                             class="bio-mini-icon-btn"
@@ -633,11 +635,11 @@
                                             @click="exportBioChartSvg"
                                         >
                                             <i class="el-icon-document" aria-hidden="true"></i>
-                                            <span>SVG</span>
+                                            <span>{{ $t("components.InteractiveScatter.toolbar.svg") }}</span>
                                         </button>
                                     </el-tooltip>
                                     <el-tooltip
-                                        :content="isBioChartPinned ? 'Pinned in Publication Figure Pack (click to remove)' : 'Pin mini chart SVG to Publication Figure Pack'"
+                                        :content="isBioChartPinned ? $t('components.InteractiveScatter.bio_inspector.pin_mini_tooltip_remove') : $t('components.InteractiveScatter.bio_inspector.pin_mini_tooltip_add')"
                                         placement="top"
                                         :open-delay="200"
                                     >
@@ -649,14 +651,14 @@
                                             @click="handleTogglePinBioChart"
                                         >
                                             <i :class="isBioChartPinned ? 'el-icon-check' : 'el-icon-paperclip'" aria-hidden="true"></i>
-                                            <span>{{ isBioChartPinned ? "Pinned" : "+ Pin" }}</span>
+                                            <span>{{ isBioChartPinned ? $t("components.InteractiveScatter.toolbar.pinned") : $t("components.InteractiveScatter.toolbar.pin") }}</span>
                                         </button>
                                     </el-tooltip>
                                 </div>
                             </div>
                             <div v-if="bioChartMode !== 'hidden'" class="bio-chart-body">
                                 <div v-if="bioChartMode === 'volcano' && !hasVolcanoPoints" class="bio-empty-inline bio-chart-empty">
-                                    <span>No finite volcano coordinates returned for this selection.</span>
+                                    <span>{{ $t("components.InteractiveScatter.bio_inspector.no_volcano_points") }}</span>
                                 </div>
                                 <div
                                     v-else
@@ -684,7 +686,7 @@
                                         v-if="shiftTestMode === 'welch' && feat.hasLog2Fc"
                                         class="shift-lfc-badge tabular-num"
                                     >
-                                        log2FC {{ feat.log2FcText }}
+                                        {{ $t("components.InteractiveScatter.bio_inspector.log2fc_badge", { value: feat.log2FcText }) }}
                                     </span>
                                 </div>
                                 <div class="shift-card-metrics tabular-num">
@@ -694,19 +696,21 @@
                                 </div>
                                 <div class="shift-card-detail tabular-num">
                                     <template v-if="shiftTestMode === 'welch'">
-                                        Mean {{ feat.meanAText }} vs {{ feat.meanBText }} (&Delta; {{ feat.meanDiffText }})
+                                        {{ $t("components.InteractiveScatter.bio_inspector.mean_detail", { meanA: feat.meanAText, meanB: feat.meanBText, diff: feat.meanDiffText }) }}
                                     </template>
                                     <template v-else>
-                                        Med {{ feat.medianAText }} vs {{ feat.medianBText }}
+                                        {{ $t("components.InteractiveScatter.bio_inspector.median_detail", { medianA: feat.medianAText, medianB: feat.medianBText }) }}
                                     </template>
                                 </div>
                             </div>
                         </div>
                         <div class="bio-shifts-foot">
                             <span class="bio-shifts-foot-left tabular-num">
-                                <span>
-                                    Top {{ allInspectShifts.length }} of {{ formatCount(inspectData.numericFeaturesTested || allInspectShifts.length) }} numeric features &middot;
-                                    Cohen's <em>d</em> &amp; {{ shiftTestMode === "welch" ? "Welch t-test BH q-value" : "Wilcoxon BH q-value" }}
+                                <span v-if="shiftTestMode === 'welch'">
+                                    {{ $t("components.InteractiveScatter.bio_inspector.foot_summary_welch", { returned: allInspectShifts.length, tested: formatCount(inspectData.numericFeaturesTested || allInspectShifts.length) }) }}
+                                </span>
+                                <span v-else>
+                                    {{ $t("components.InteractiveScatter.bio_inspector.foot_summary_wilcoxon", { returned: allInspectShifts.length, tested: formatCount(inspectData.numericFeaturesTested || allInspectShifts.length) }) }}
                                 </span>
                                 <button
                                     v-if="allInspectShifts.length > 6"
@@ -714,26 +718,26 @@
                                     class="bio-toggle-more-btn"
                                     @click="showAllShifts = !showAllShifts"
                                 >
-                                    {{ showAllShifts ? "Show top 6" : "Show all " + allInspectShifts.length }}
+                                    {{ showAllShifts ? $t("components.InteractiveScatter.bio_inspector.show_top_6") : $t("components.InteractiveScatter.bio_inspector.show_all", { count: allInspectShifts.length }) }}
                                 </button>
                             </span>
                             <span class="bio-artifact-badge">
                                 <i class="el-icon-document-checked" aria-hidden="true"></i>
-                                cohort_bio_shifts.csv ready for Figure Pack
+                                {{ $t("components.InteractiveScatter.bio_inspector.artifact_ready", { filename: "cohort_bio_shifts.csv" }) }}
                             </span>
                         </div>
                     </div>
                     <div v-else-if="inspectLoading" class="bio-empty-inline">
                         <i class="el-icon-loading" aria-hidden="true"></i>
-                        <span>Running Wilcoxon, Welch t-test &amp; categorical enrichment screen&hellip;</span>
+                        <span>{{ $t("components.InteractiveScatter.bio_inspector.loading_screen") }}</span>
                     </div>
                     <div v-else-if="inspectError" class="bio-empty-inline is-warn">
                         <i class="el-icon-warning-outline" aria-hidden="true"></i>
                         <span>{{ inspectError }}</span>
-                        <button type="button" class="bio-retry-btn" @click="triggerBioInspectNow">Retry</button>
+                        <button type="button" class="bio-retry-btn" @click="triggerBioInspectNow">{{ $t("globals.common.retry") }}</button>
                     </div>
                     <div v-else-if="!isInspectUnderpowered && inspectData" class="bio-empty-inline">
-                        <span>No finite numeric feature shifts found for this selection.</span>
+                        <span>{{ $t("components.InteractiveScatter.bio_inspector.no_shifts") }}</span>
                     </div>
                 </div>
             </div>
@@ -1230,8 +1234,8 @@ export default {
                 return {
                     mode: "",
                     title: "",
-                    xLabel: "Dim 1",
-                    yLabel: "Dim 2",
+                    xLabel: this.$t("components.InteractiveScatter.chart.dim_1"),
+                    yLabel: this.$t("components.InteractiveScatter.chart.dim_2"),
                     x: [],
                     y: [],
                     rowIndices: [],
@@ -1268,7 +1272,7 @@ export default {
             for (var s = 0; s < n; s++) {
                 var lv = s < rawLabels.length && rawLabels[s] !== null && typeof rawLabels[s] !== "undefined"
                     ? String(rawLabels[s])
-                    : "Row " + rowIndices[s];
+                    : this.$t("components.InteractiveScatter.chart.row_label", { row: rowIndices[s] });
                 sampleLabels.push(lv);
             }
 
@@ -1330,8 +1334,8 @@ export default {
             return {
                 mode: d.mode ? String(d.mode) : "",
                 title: d.title ? String(d.title) : "",
-                xLabel: d.xLabel ? String(d.xLabel) : "Dim 1",
-                yLabel: d.yLabel ? String(d.yLabel) : "Dim 2",
+                xLabel: d.xLabel ? String(d.xLabel) : this.$t("components.InteractiveScatter.chart.dim_1"),
+                yLabel: d.yLabel ? String(d.yLabel) : this.$t("components.InteractiveScatter.chart.dim_2"),
                 x: x,
                 y: y,
                 rowIndices: rowIndices,
@@ -1355,9 +1359,17 @@ export default {
                 return this.normalized.title;
             }
             if (this.normalized.mode) {
-                return this.normalized.mode.toUpperCase() + " Embedding";
+                return this.$t("components.InteractiveScatter.chart.embedding_suffix", { mode: this.normalized.mode.toUpperCase() });
             }
             return "";
+        },
+        bioScopeLabel() {
+            return this.$t("components.InteractiveScatter.bio_inspector.scope", {
+                labelA: this.cohortALabel,
+                countA: this.formatCount(this.selectedRowIndices.length),
+                labelB: this.hasCohortB ? this.cohortBLabel : this.$t("components.InteractiveScatter.cohort_bar.rest"),
+                countB: this.formatCount(this.hasCohortB ? this.secondaryRowIndices.length : this.unselectedCount),
+            });
         },
         hasClusters() {
             if (this.normalized.clusters.length !== this.pointCount || this.pointCount === 0) {
@@ -1467,17 +1479,17 @@ export default {
             if (m === "umap") {
                 return "UMAP";
             }
-            return this.normalized.mode ? this.normalized.mode.toUpperCase() : "Embedding";
+            return this.normalized.mode ? this.normalized.mode.toUpperCase() : this.$t("components.InteractiveScatter.chart.embedding_generic");
         },
         activeColorLabel() {
             if (!this.activeColorBy || this.activeColorBy === "__none__") {
-                return "Uniform";
+                return this.$t("components.InteractiveScatter.toolbar.color_uniform");
             }
             if (this.activeColorBy === "__cluster__") {
-                return "Cluster";
+                return this.$t("components.InteractiveScatter.toolbar.color_cluster");
             }
             if (this.activeColorBy === "__split__") {
-                return "Train / Test Split";
+                return this.$t("components.InteractiveScatter.toolbar.color_split");
             }
             if (this.activeColorBy.indexOf("group:") === 0) {
                 return this.activeColorBy.slice(6);
@@ -1533,6 +1545,9 @@ export default {
             }
             return typeof isFigurePinned === "function" ? Boolean(isFigurePinned(this.bioChartFigureSignature)) : false;
         },
+        defaultAnnotationColumn() {
+            return DEFAULT_ANNOTATION_COLUMN;
+        },
         resolvedAnnotationColumn() {
             return sanitizeCohortLabel(this.annotationColumn, DEFAULT_ANNOTATION_COLUMN);
         },
@@ -1544,13 +1559,13 @@ export default {
         },
         trainVsRestDisabledReason() {
             if (this.selectedRowIndices.length < 2) {
-                return "Select at least 2 samples in Cohort A to train a binary cohort classifier.";
+                return this.$t("components.InteractiveScatter.cohort_bar.disabled_need_a");
             }
             if (this.hasCohortB && this.secondaryRowIndices.length < 2) {
-                return "Select at least 2 samples in Cohort B for dual-cohort ML training.";
+                return this.$t("components.InteractiveScatter.cohort_bar.disabled_need_b");
             }
             if (!this.hasCohortB && this.unselectedCount < 2) {
-                return "All (or nearly all) samples are selected \u2014 leave at least 2 unselected samples for the 'Other' class.";
+                return this.$t("components.InteractiveScatter.cohort_bar.disabled_need_rest");
             }
             return "";
         },
@@ -1588,7 +1603,7 @@ export default {
                 sources.push({ column: gk, values: d.groups[gk] });
             }
             if (this.hasClusters) {
-                sources.push({ column: "Cluster", values: d.clusters });
+                sources.push({ column: this.$t("components.InteractiveScatter.toolbar.color_cluster"), values: d.clusters });
             }
             if (sources.length === 0) {
                 return [];
@@ -1715,7 +1730,7 @@ export default {
             ) {
                 return this.inspectData.underpoweredMessage;
             }
-            return "Select at least 3 samples in each group (3 to N-3 for vs. Rest) to run differential enrichment tests.";
+            return this.$t("components.InteractiveScatter.bio_inspector.underpowered_default");
         },
         inspectCategoricalItems() {
             if (!this.inspectData || !Array.isArray(this.inspectData.categoricalBreakdown)) {
@@ -1754,7 +1769,7 @@ export default {
                     countA: isFinite(topCntA) ? topCntA : 0,
                     countB: isFinite(topCntB) ? topCntB : 0,
                     hasTest: isFinite(pVal),
-                    testLabel: testRaw === "fisher" ? "Fisher" : "\u03c7\u00b2",
+                    testLabel: testRaw === "fisher" ? this.$t("components.InteractiveScatter.bio_inspector.test_fisher") : this.$t("components.InteractiveScatter.bio_inspector.test_chisq"),
                     pText: formatPVal(pVal),
                     hasQ: isFinite(qVal),
                     qText: formatPVal(qVal),
@@ -1938,6 +1953,14 @@ export default {
         },
     },
     watch: {
+        "$i18n.locale"() {
+            if (this.hasValidData) {
+                this.renderChart();
+            }
+            if (this.bioInspectorOpen && this.canShowBioChart) {
+                this.scheduleRenderBioInspectorChart();
+            }
+        },
         interactiveData() {
             this.selectedPointIndices = [];
             this.secondaryPointIndices = [];
@@ -2291,7 +2314,7 @@ export default {
                         var errText =
                             resp && resp.data && typeof resp.data.message === "string"
                                 ? resp.data.message
-                                : "Could not compute numeric biomarker shifts.";
+                                : self.$t("components.InteractiveScatter.messages.inspect_compute_failed");
                         self.inspectError = errText;
                         self.disposeBioInspectorChart();
                     }
@@ -2302,7 +2325,7 @@ export default {
                     }
                     self._inspectCancelSource = null;
                     self.inspectLoading = false;
-                    self.inspectError = "Could not load biomarker shifts right now.";
+                    self.inspectError = self.$t("components.InteractiveScatter.messages.inspect_load_failed");
                     self.disposeBioInspectorChart();
                 });
         },
@@ -2410,11 +2433,21 @@ export default {
             if (!this.canShowBioChart || this.bioChartMode === "hidden") {
                 return null;
             }
+            var self = this;
             var isWelch = this.shiftTestMode === "welch";
-            var pLabel = isWelch ? "Welch p" : "Wilcoxon p";
-            var qLabel = isWelch ? "Welch q" : "Wilcoxon q";
+            var testName = isWelch
+                ? this.$t("components.InteractiveScatter.bio_inspector.test_welch")
+                : this.$t("components.InteractiveScatter.bio_inspector.test_wilcoxon");
+            var pLabel = isWelch
+                ? this.$t("components.InteractiveScatter.bio_inspector.welch_p_label")
+                : this.$t("components.InteractiveScatter.bio_inspector.wilcoxon_p_label");
+            var qLabel = isWelch
+                ? this.$t("components.InteractiveScatter.bio_inspector.welch_q_label")
+                : this.$t("components.InteractiveScatter.bio_inspector.wilcoxon_q_label");
+            var cohensDLabel = this.$t("components.InteractiveScatter.bio_inspector.cohens_d_label");
+            var meanDiffLabel = this.$t("components.InteractiveScatter.bio_inspector.mean_diff_label");
             var aName = this.cohortALabel;
-            var bName = this.hasCohortB ? this.cohortBLabel : "Rest";
+            var bName = this.hasCohortB ? this.cohortBLabel : this.$t("components.InteractiveScatter.cohort_bar.rest");
             var exportFlag = Boolean(forExport);
 
             if (this.bioChartMode === "volcano") {
@@ -2467,7 +2500,7 @@ export default {
                         type: "value",
                         min: -xBoundV,
                         max: xBoundV,
-                        name: "Cohen's d (" + aName + " vs. " + bName + ")",
+                        name: this.$t("components.InteractiveScatter.bio_inspector.volcano_x_axis", { labelA: aName, labelB: bName }),
                         nameLocation: "middle",
                         nameGap: 20,
                         nameTextStyle: {
@@ -2494,7 +2527,9 @@ export default {
                         type: "value",
                         min: 0,
                         max: yBoundV,
-                        name: isWelch ? "-log10(Welch q)" : "-log10(Wilcoxon q)",
+                        name: isWelch
+                            ? this.$t("components.InteractiveScatter.bio_inspector.volcano_y_welch")
+                            : this.$t("components.InteractiveScatter.bio_inspector.volcano_y_wilcoxon"),
                         nameLocation: "middle",
                         nameGap: 36,
                         nameTextStyle: {
@@ -2520,7 +2555,7 @@ export default {
                     },
                     series: [
                         {
-                            name: "Features",
+                            name: this.$t("globals.common.features"),
                             type: "scatter",
                             symbolSize: exportFlag ? 7 : 6.5,
                             data: seriesPts,
@@ -2562,7 +2597,7 @@ export default {
                 };
                 if (exportFlag) {
                     volcOpt.title = {
-                        text: "Cohort Volcano: " + aName + " vs. " + bName + " (" + (isWelch ? "Welch t-test" : "Wilcoxon") + ")",
+                        text: this.$t("components.InteractiveScatter.bio_inspector.volcano_export_title", { labelA: aName, labelB: bName, test: testName }),
                         left: 14,
                         top: 8,
                         textStyle: {
@@ -2589,9 +2624,13 @@ export default {
                             return (
                                 "<strong>" +
                                 escapeHtml(v[2]) +
-                                "</strong><br/>Cohen's d: " +
+                                "</strong><br/>" +
+                                escapeHtml(cohensDLabel) +
+                                ": " +
                                 escapeHtml(formatCohensD(v[0])) +
-                                "<br/>Mean diff: " +
+                                "<br/>" +
+                                escapeHtml(meanDiffLabel) +
+                                ": " +
                                 escapeHtml(formatSignedNum(v[3])) +
                                 "<br/>" +
                                 escapeHtml(qLabel) +
@@ -2660,7 +2699,7 @@ export default {
                     type: "value",
                     min: -xBoundB,
                     max: xBoundB,
-                    name: "Cohen's d (rose = higher in " + aName + ", blue = lower)",
+                    name: this.$t("components.InteractiveScatter.bio_inspector.bars_x_axis", { labelA: aName }),
                     nameLocation: "middle",
                     nameGap: 20,
                     nameTextStyle: {
@@ -2702,7 +2741,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Cohen's d",
+                        name: cohensDLabel,
                         type: "bar",
                         barMaxWidth: 14,
                         data: barData,
@@ -2729,7 +2768,7 @@ export default {
             };
             if (exportFlag) {
                 barOpt.title = {
-                    text: "Top Effect Sizes: " + aName + " vs. " + bName + " (" + (isWelch ? "Welch t-test" : "Wilcoxon") + ")",
+                    text: self.$t("components.InteractiveScatter.bio_inspector.bars_export_title", { labelA: aName, labelB: bName, test: testName }),
                     left: 14,
                     top: 8,
                     textStyle: {
@@ -2760,9 +2799,13 @@ export default {
                         return (
                             "<strong>" +
                             escapeHtml(datum.fullName) +
-                            "</strong><br/>Cohen's d: " +
+                            "</strong><br/>" +
+                            escapeHtml(cohensDLabel) +
+                            ": " +
                             escapeHtml(formatCohensD(datum.value)) +
-                            "<br/>Mean diff: " +
+                            "<br/>" +
+                            escapeHtml(meanDiffLabel) +
+                            ": " +
                             escapeHtml(formatSignedNum(datum.meanDiff)) +
                             "<br/>" +
                             escapeHtml(pLabel) +
@@ -2838,7 +2881,7 @@ export default {
                     window.URL.revokeObjectURL(url);
                 }, 1000);
             } catch (err) {
-                this.$message.error("Unable to export bio-inspector chart SVG.");
+                this.$message.error(this.$t("components.InteractiveScatter.messages.bio_svg_export_error"));
             }
         },
         handleTogglePinBioChart() {
@@ -2871,28 +2914,27 @@ export default {
             }
             if (!svgText && !pngBase64) {
                 this.bioChartPinning = false;
-                this.$message.error("Unable to capture cohort shift chart for Figure Pack.");
+                this.$message.error(this.$t("components.InteractiveScatter.messages.bio_chart_capture_error"));
                 return;
             }
             var isVolcano = this.bioChartMode === "volcano";
-            var testLabel = this.shiftTestMode === "welch" ? "Welch t-test" : "Wilcoxon";
-            var bName = this.hasCohortB ? this.cohortBLabel : "Rest";
+            var testLabel = this.shiftTestMode === "welch"
+                ? this.$t("components.InteractiveScatter.bio_inspector.test_welch")
+                : this.$t("components.InteractiveScatter.bio_inspector.test_wilcoxon");
+            var bName = this.hasCohortB ? this.cohortBLabel : this.$t("components.InteractiveScatter.cohort_bar.rest");
             var bCount = this.hasCohortB ? this.secondaryRowIndices.length : this.unselectedCount;
             var base = sanitizeFilenameBase(this.fileName, "cohort");
+            var datasetLabel = this.fileName || this.$t("components.InteractiveScatter.chart.dataset_fallback");
             var title = isVolcano
-                ? "Cohort Mini Volcano (" + this.cohortALabel + " vs. " + bName + ")"
-                : "Cohort Effect-Size Bars (" + this.cohortALabel + " vs. " + bName + ")";
-            var caption =
-                title +
-                " derived from " +
-                (this.fileName || "dataset") +
-                " (n=" +
-                this.selectedRowIndices.length +
-                " vs. " +
-                bCount +
-                ", Cohen's d and BH-adjusted " +
-                testLabel +
-                " q-values).";
+                ? this.$t("components.InteractiveScatter.bio_inspector.pin_volcano_title", { labelA: this.cohortALabel, labelB: bName })
+                : this.$t("components.InteractiveScatter.bio_inspector.pin_bars_title", { labelA: this.cohortALabel, labelB: bName });
+            var caption = this.$t("components.InteractiveScatter.bio_inspector.pin_caption", {
+                title: title,
+                dataset: datasetLabel,
+                nA: this.selectedRowIndices.length,
+                nB: bCount,
+                test: testLabel
+            });
 
             this.storeBioShiftsArtifact();
             Promise.resolve(
@@ -2900,7 +2942,11 @@ export default {
                     signature: this.bioChartFigureSignature,
                     stage: "discovery",
                     title: title,
-                    subtitle: [this.fileName || "dataset", testLabel, "n=" + this.selectedRowIndices.length + " vs " + bCount].join(" \u00b7 "),
+                    subtitle: [
+                        datasetLabel,
+                        testLabel,
+                        this.$t("components.InteractiveScatter.bio_inspector.pin_subtitle_n", { nA: this.selectedRowIndices.length, nB: bCount })
+                    ].join(" \u00b7 "),
                     slug: base + "_cohort_" + (isVolcano ? "volcano" : "effect_bars") + "_" + this.shiftTestMode,
                     svgText: svgText,
                     pngBase64: pngBase64,
@@ -2922,14 +2968,14 @@ export default {
                     self.bioChartPinning = false;
                     self.figurePackVersion += 1;
                     if (res && res.pinned) {
-                        self.$message.success("Pinned cohort bio-inspector chart to Figure Pack.");
+                        self.$message.success(self.$t("components.InteractiveScatter.messages.bio_chart_pinned"));
                     } else {
-                        self.$message.info("Removed cohort chart from Figure Pack.");
+                        self.$message.info(self.$t("components.InteractiveScatter.messages.bio_chart_unpinned"));
                     }
                 })
                 .catch(function() {
                     self.bioChartPinning = false;
-                    self.$message.error("Could not update Publication Figure Pack.");
+                    self.$message.error(self.$t("components.InteractiveScatter.messages.figure_pack_error"));
                 });
         },
         storeBioShiftsArtifact() {
@@ -2956,49 +3002,53 @@ export default {
             if (!feat) {
                 return "";
             }
-            var bName = this.hasCohortB ? this.cohortBLabel : "Rest";
+            var bName = this.hasCohortB ? this.cohortBLabel : this.$t("components.InteractiveScatter.cohort_bar.rest");
             var isWelch = this.shiftTestMode === "welch";
-            var summaryPart = isWelch
-                ? "Welch p: " +
-                  feat.pText +
-                  " | q: " +
-                  feat.qText +
-                  " | Mean " +
-                  this.cohortALabel +
-                  ": " +
-                  formatCoord(feat.meanA) +
-                  " vs " +
-                  bName +
-                  ": " +
-                  formatCoord(feat.meanB) +
-                  " (diff " +
-                  feat.meanDiffText +
-                  (feat.hasLog2Fc ? ", log2FC " + feat.log2FcText : "") +
-                  ")"
-                : "Wilcoxon p: " +
-                  feat.pText +
-                  " | q: " +
-                  feat.qText +
-                  " | Median " +
-                  this.cohortALabel +
-                  ": " +
-                  formatCoord(feat.medianA) +
-                  " vs " +
-                  bName +
-                  ": " +
-                  formatCoord(feat.medianB);
-            return (
-                feat.original +
-                " | Cohen's d: " +
-                feat.dText +
-                " | " +
-                summaryPart +
-                " (n=" +
-                (feat.nA || this.selectedRowIndices.length) +
-                " vs " +
-                (feat.nB || (this.hasCohortB ? this.secondaryRowIndices.length : this.unselectedCount)) +
-                ")"
-            );
+            var nA = feat.nA || this.selectedRowIndices.length;
+            var nB = feat.nB || (this.hasCohortB ? this.secondaryRowIndices.length : this.unselectedCount);
+            if (isWelch) {
+                if (feat.hasLog2Fc) {
+                    return this.$t("components.InteractiveScatter.bio_inspector.shift_tooltip_welch_lfc", {
+                        feature: feat.original,
+                        d: feat.dText,
+                        p: feat.pText,
+                        q: feat.qText,
+                        labelA: this.cohortALabel,
+                        meanA: formatCoord(feat.meanA),
+                        labelB: bName,
+                        meanB: formatCoord(feat.meanB),
+                        diff: feat.meanDiffText,
+                        log2fc: feat.log2FcText,
+                        nA: nA,
+                        nB: nB
+                    });
+                }
+                return this.$t("components.InteractiveScatter.bio_inspector.shift_tooltip_welch", {
+                    feature: feat.original,
+                    d: feat.dText,
+                    p: feat.pText,
+                    q: feat.qText,
+                    labelA: this.cohortALabel,
+                    meanA: formatCoord(feat.meanA),
+                    labelB: bName,
+                    meanB: formatCoord(feat.meanB),
+                    diff: feat.meanDiffText,
+                    nA: nA,
+                    nB: nB
+                });
+            }
+            return this.$t("components.InteractiveScatter.bio_inspector.shift_tooltip_wilcoxon", {
+                feature: feat.original,
+                d: feat.dText,
+                p: feat.pText,
+                q: feat.qText,
+                labelA: this.cohortALabel,
+                medianA: formatCoord(feat.medianA),
+                labelB: bName,
+                medianB: formatCoord(feat.medianB),
+                nA: nA,
+                nB: nB
+            });
         },
         applyBrushCursor() {
             if (!this._chart || !this.hasValidData) {
@@ -3080,7 +3130,7 @@ export default {
                 link.click();
                 document.body.removeChild(link);
             } catch (err) {
-                this.$message.error("Unable to export PNG image.");
+                this.$message.error(this.$t("components.InteractiveScatter.messages.png_export_error"));
             }
         },
         buildExportSvgString() {
@@ -3114,7 +3164,7 @@ export default {
                     window.URL.revokeObjectURL(url);
                 }, 1000);
             } catch (err) {
-                this.$message.error("Unable to export vector SVG.");
+                this.$message.error(this.$t("components.InteractiveScatter.messages.svg_export_error"));
             }
         },
         handleTogglePin() {
@@ -3143,59 +3193,68 @@ export default {
             }
             if (!svgText && !pngBase64) {
                 this.pinning = false;
-                this.$message.error("Unable to capture interactive scatter for Figure Pack.");
+                this.$message.error(this.$t("components.InteractiveScatter.messages.scatter_capture_error"));
                 return;
             }
             var base = sanitizeFilenameBase(this.fileName, "embedding");
             var modeSlug = sanitizeFilenameBase(this.normalized.mode || "scatter", "scatter").toLowerCase();
-            var subtitleParts = [this.fileName || "dataset", this.formatCount(this.pointCount) + " samples", "Color: " + this.activeColorLabel];
-            var cohortSummary = "";
+            var datasetLabel = this.fileName || this.$t("components.InteractiveScatter.chart.dataset_fallback");
+            var subtitleParts = [
+                datasetLabel,
+                this.$t("components.InteractiveScatter.chart.subtitle_samples", { count: this.formatCount(this.pointCount) }),
+                this.$t("components.InteractiveScatter.chart.subtitle_color", { color: this.activeColorLabel }),
+            ];
+            var captionParts = [
+                this.$t("components.InteractiveScatter.chart.caption_base", {
+                    title: this.displayTitle || this.$t("components.InteractiveScatter.chart.embedding_suffix", { mode: this.methodLabel }),
+                    dataset: datasetLabel,
+                    count: this.pointCount,
+                    xLabel: this.normalized.xLabel,
+                    yLabel: this.normalized.yLabel,
+                    color: this.activeColorLabel,
+                }),
+            ];
             if (this.hasCohortB) {
-                cohortSummary =
-                    " Dual lasso overlay: Cohort A '" +
-                    this.cohortALabel +
-                    "' (n=" +
-                    this.selectedRowIndices.length +
-                    ", indigo halo) vs. Cohort B '" +
-                    this.cohortBLabel +
-                    "' (n=" +
-                    this.secondaryRowIndices.length +
-                    ", emerald halo).";
-                subtitleParts.push(this.cohortALabel + " vs. " + this.cohortBLabel);
+                captionParts.push(
+                    this.$t("components.InteractiveScatter.chart.caption_dual_overlay", {
+                        labelA: this.cohortALabel,
+                        countA: this.selectedRowIndices.length,
+                        labelB: this.cohortBLabel,
+                        countB: this.secondaryRowIndices.length,
+                    })
+                );
+                subtitleParts.push(
+                    this.$t("components.InteractiveScatter.chart.subtitle_dual_names", {
+                        labelA: this.cohortALabel,
+                        labelB: this.cohortBLabel,
+                    })
+                );
             } else if (this.selectedRowIndices.length > 0) {
-                cohortSummary =
-                    " Highlighted Cohort A '" +
-                    this.cohortALabel +
-                    "' (n=" +
-                    this.selectedRowIndices.length +
-                    " / " +
-                    this.pointCount +
-                    ", indigo halo).";
-                subtitleParts.push(this.cohortALabel + " (n=" + this.selectedRowIndices.length + ")");
+                captionParts.push(
+                    this.$t("components.InteractiveScatter.chart.caption_single_overlay", {
+                        labelA: this.cohortALabel,
+                        countA: this.selectedRowIndices.length,
+                        total: this.pointCount,
+                    })
+                );
+                subtitleParts.push(
+                    this.$t("components.InteractiveScatter.chart.subtitle_single", {
+                        labelA: this.cohortALabel,
+                        countA: this.selectedRowIndices.length,
+                    })
+                );
             }
-            var loadingsNote = this.showLoadings && this.normalizedLoadings.length > 0 ? " Biplot loading vectors overlaid." : "";
-            var caption =
-                (this.displayTitle || this.methodLabel + " Embedding") +
-                " of " +
-                (this.fileName || "dataset") +
-                " (n=" +
-                this.pointCount +
-                ", axes: " +
-                this.normalized.xLabel +
-                " vs. " +
-                this.normalized.yLabel +
-                ", colored by " +
-                this.activeColorLabel +
-                ")." +
-                cohortSummary +
-                loadingsNote;
+            if (this.showLoadings && this.normalizedLoadings.length > 0) {
+                captionParts.push(this.$t("components.InteractiveScatter.chart.caption_loadings_note"));
+            }
+            var caption = captionParts.join(" ");
 
             this.storeBioShiftsArtifact();
             Promise.resolve(
                 togglePinFigure({
                     signature: this.figureSignature,
                     stage: "discovery",
-                    title: this.displayTitle || this.methodLabel + " Interactive Embedding",
+                    title: this.displayTitle || this.$t("components.InteractiveScatter.chart.interactive_embedding_suffix", { method: this.methodLabel }),
                     subtitle: subtitleParts.join(" \u00b7 "),
                     slug: base + "_" + modeSlug,
                     svgText: svgText,
@@ -3209,7 +3268,7 @@ export default {
                         pointCount: this.pointCount,
                         cohortALabel: this.cohortALabel,
                         cohortACount: this.selectedRowIndices.length,
-                        cohortBLabel: this.hasCohortB ? this.cohortBLabel : "Rest",
+                        cohortBLabel: this.hasCohortB ? this.cohortBLabel : this.$t("components.InteractiveScatter.cohort_bar.rest"),
                         cohortBCount: this.hasCohortB ? this.secondaryRowIndices.length : this.unselectedCount,
                         mode: this.hasCohortB ? "dual" : "vs_rest",
                     },
@@ -3219,14 +3278,14 @@ export default {
                     self.pinning = false;
                     self.figurePackVersion += 1;
                     if (res && res.pinned) {
-                        self.$message.success("Pinned interactive scatter SVG to Figure Pack.");
+                        self.$message.success(self.$t("components.InteractiveScatter.messages.scatter_pinned"));
                     } else {
-                        self.$message.info("Removed figure from Figure Pack.");
+                        self.$message.info(self.$t("components.InteractiveScatter.messages.scatter_unpinned"));
                     }
                 })
                 .catch(function () {
                     self.pinning = false;
-                    self.$message.error("Could not update Publication Figure Pack.");
+                    self.$message.error(self.$t("components.InteractiveScatter.messages.figure_pack_error"));
                 });
         },
         onBrushSelected(params) {
@@ -3299,7 +3358,10 @@ export default {
                     });
                     if (collected.length > 0 && filteredB.length === 0) {
                         self.$message.info(
-                            "Overlapping samples stay in " + self.cohortALabel + ". Lasso a distinct region for " + self.cohortBLabel + "."
+                            self.$t("components.InteractiveScatter.messages.overlap_stay_cohort_a", {
+                                labelA: self.cohortALabel,
+                                labelB: self.cohortBLabel,
+                            })
                         );
                     }
                     self.secondaryPointIndices = filteredB;
@@ -3418,25 +3480,24 @@ export default {
                 return "";
             }
             var label = escapeHtml(d.sampleLabels[ptIdx]);
-            var rowNum = escapeHtml(d.rowIndices[ptIdx]);
             var lines = [];
             lines.push(
                 '<div style="font-weight:700;color:#0f172a;font-size:12.5px;margin-bottom:3px;border-bottom:1px solid #e2e8f0;padding-bottom:3px;">' +
                     label +
-                    ' <span style="font-weight:500;color:#64748b;font-size:11px;">(Row #' +
-                    rowNum +
-                    ")</span></div>"
+                    ' <span style="font-weight:500;color:#64748b;font-size:11px;">' +
+                    escapeHtml(this.$t("components.InteractiveScatter.chart.row_hash", { row: d.rowIndices[ptIdx] })) +
+                    "</span></div>"
             );
             if (this.cohortASet[ptIdx]) {
                 lines.push(
-                    '<div style="display:inline-block;margin:1px 0 3px;padding:1px 6px;border-radius:999px;background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;font-size:10.5px;font-weight:700;">Cohort A: ' +
-                        escapeHtml(this.cohortALabel) +
+                    '<div style="display:inline-block;margin:1px 0 3px;padding:1px 6px;border-radius:999px;background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;font-size:10.5px;font-weight:700;">' +
+                        escapeHtml(this.$t("components.InteractiveScatter.chart.cohort_a_badge", { label: this.cohortALabel })) +
                         "</div>"
                 );
             } else if (this.cohortBSet[ptIdx]) {
                 lines.push(
-                    '<div style="display:inline-block;margin:1px 0 3px;padding:1px 6px;border-radius:999px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:10.5px;font-weight:700;">Cohort B: ' +
-                        escapeHtml(this.cohortBLabel) +
+                    '<div style="display:inline-block;margin:1px 0 3px;padding:1px 6px;border-radius:999px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:10.5px;font-weight:700;">' +
+                        escapeHtml(this.$t("components.InteractiveScatter.chart.cohort_b_badge", { label: this.cohortBLabel })) +
                         "</div>"
                 );
             }
@@ -3459,7 +3520,9 @@ export default {
             if (this.hasClusters) {
                 lines.push(
                     '<div style="display:flex;justify-content:space-between;gap:14px;font-size:11.5px;color:#334155;margin-top:2px;">' +
-                        "<span>Cluster:</span><strong>" +
+                        "<span>" +
+                        escapeHtml(this.$t("components.InteractiveScatter.chart.cluster_label")) +
+                        "</span><strong>" +
                         escapeHtml(d.clusters[ptIdx]) +
                         "</strong></div>"
                 );
@@ -3467,7 +3530,9 @@ export default {
             if (d.split.length === d.count && d.split[ptIdx] !== "NA") {
                 lines.push(
                     '<div style="display:flex;justify-content:space-between;gap:14px;font-size:11.5px;color:#334155;">' +
-                        "<span>Split:</span><strong>" +
+                        "<span>" +
+                        escapeHtml(this.$t("components.InteractiveScatter.chart.split_label")) +
+                        "</span><strong>" +
                         escapeHtml(d.split[ptIdx]) +
                         "</strong></div>"
                 );
@@ -3630,7 +3695,7 @@ export default {
                         uniformMap.push(u);
                     }
                     series.push({
-                        name: "Samples",
+                        name: this.$t("globals.common.samples"),
                         type: "scatter",
                         symbolSize: pointSize,
                         large: useLargeMode,
@@ -3750,7 +3815,7 @@ export default {
                     seriesPointMaps.push(null);
 
                     var aLegendName = isExport
-                        ? "Cohort A: " + this.cohortALabel + " (n=" + this.selectedRowIndices.length + ")"
+                        ? this.$t("components.InteractiveScatter.chart.cohort_a_legend", { label: this.cohortALabel, count: this.selectedRowIndices.length })
                         : "__selection_halo_a__";
                     series.push({
                         name: aLegendName,
@@ -3799,7 +3864,7 @@ export default {
                     seriesPointMaps.push(null);
 
                     var bLegendName = isExport
-                        ? "Cohort B: " + this.cohortBLabel + " (n=" + this.secondaryRowIndices.length + ")"
+                        ? this.$t("components.InteractiveScatter.chart.cohort_b_legend", { label: this.cohortBLabel, count: this.secondaryRowIndices.length })
                         : "__selection_halo_b__";
                     series.push({
                         name: bLegendName,
@@ -3903,27 +3968,31 @@ export default {
             };
 
             if (isExport) {
+                var exportDatasetLabel = this.fileName || this.$t("components.InteractiveScatter.chart.dataset_fallback");
                 var subBits = [
-                    this.fileName || "dataset",
-                    this.formatCount(n) + " samples",
-                    "Color: " + this.activeColorLabel,
+                    exportDatasetLabel,
+                    this.$t("components.InteractiveScatter.chart.subtitle_samples", { count: this.formatCount(n) }),
+                    this.$t("components.InteractiveScatter.chart.subtitle_color", { color: this.activeColorLabel }),
                 ];
                 if (this.hasCohortB) {
                     subBits.push(
-                        this.cohortALabel +
-                            " (n=" +
-                            this.selectedRowIndices.length +
-                            ") vs. " +
-                            this.cohortBLabel +
-                            " (n=" +
-                            this.secondaryRowIndices.length +
-                            ")"
+                        this.$t("components.InteractiveScatter.chart.subtitle_dual", {
+                            labelA: this.cohortALabel,
+                            countA: this.selectedRowIndices.length,
+                            labelB: this.cohortBLabel,
+                            countB: this.secondaryRowIndices.length,
+                        })
                     );
                 } else if (this.selectedRowIndices.length > 0) {
-                    subBits.push(this.cohortALabel + " (n=" + this.selectedRowIndices.length + ")");
+                    subBits.push(
+                        this.$t("components.InteractiveScatter.chart.subtitle_single", {
+                            labelA: this.cohortALabel,
+                            countA: this.selectedRowIndices.length,
+                        })
+                    );
                 }
                 option.title = {
-                    text: this.displayTitle || this.methodLabel + " Embedding",
+                    text: this.displayTitle || this.$t("components.InteractiveScatter.chart.embedding_suffix", { mode: this.methodLabel }),
                     subtext: subBits.join("  \u00b7  "),
                     left: "center",
                     top: 10,
@@ -4015,17 +4084,14 @@ export default {
         },
         checkDemoServer() {
             if (this.$config && this.$config.isDemoServer) {
-                var msg = this.$te && this.$te("globals.demo_server.function_disabled")
-                    ? this.$t("globals.demo_server.function_disabled")
-                    : "This action is disabled on the demo server.";
-                this.$message.warning(msg);
+                this.$message.warning(this.$t("globals.demo_server.function_disabled"));
                 return true;
             }
             return false;
         },
         ensureFileId() {
             if (this.fileId === null || typeof this.fileId === "undefined" || this.fileId === "") {
-                this.$message.warning("Dataset ID is missing; cannot export cohort.");
+                this.$message.warning(this.$t("components.InteractiveScatter.messages.missing_dataset_id"));
                 return false;
             }
             return true;
@@ -4039,9 +4105,10 @@ export default {
             return source.token;
         },
         resolveTempFilePath(msg, cancelToken) {
+            var self = this;
             var hash = msg && (msg.objectHash || msg.artifactToken || msg.saveObjectHash || msg.saveDatasetHash);
             if (!hash) {
-                return Promise.reject(new Error("Missing exported object hash."));
+                return Promise.reject(new Error(this.$t("components.InteractiveScatter.messages.missing_object_hash")));
             }
             return getDatasetTempPath({ objectHash: hash }, { cancelToken: cancelToken }).then(function (resp) {
                 if (resp && resp.data && resp.data.success === true) {
@@ -4050,7 +4117,7 @@ export default {
                         return artifactHash;
                     }
                 }
-                throw new Error("Could not resolve temporary CSV artifact token.");
+                throw new Error(self.$t("components.InteractiveScatter.messages.temp_token_error"));
             });
         },
         buildSubsetOrDualExportPayload(overrideMode) {
@@ -4112,7 +4179,7 @@ export default {
                     var msg = response && response.data && response.data.success === true ? response.data.message : null;
                     var objectHash = msg && (msg.objectHash || msg.saveObjectHash || msg.saveDatasetHash);
                     if (!objectHash) {
-                        var errMsg = (msg && msg.error) || (response && response.data && response.data.error) || "Failed to generate cohort CSV.";
+                        var errMsg = (msg && msg.error) || (response && response.data && response.data.error) || self.$t("components.InteractiveScatter.messages.generate_csv_failed");
                         self.$message.error(String(errMsg));
                         return;
                     }
@@ -4124,7 +4191,7 @@ export default {
                           sanitizeFilenameBase(self.cohortBLabel, "B")
                         : sanitizeFilenameBase(self.fileName, "dataset") + "_cohort_" + self.selectedRowIndices.length;
                     return downloadSavedObject(objectHash, cleanName, { cancelToken: cancelToken, silentError: true }).then(function () {
-                        self.$message.success("Downloading cohort CSV (" + totalExportCount + " samples).");
+                        self.$message.success(self.$t("components.InteractiveScatter.messages.downloading_csv", { count: totalExportCount }));
                     });
                 })
                 .catch(function (error) {
@@ -4132,7 +4199,7 @@ export default {
                     if (axios.isCancel(error)) {
                         return;
                     }
-                    self.$message.error("Could not download cohort CSV. Please try again.");
+                    self.$message.error(self.$t("components.InteractiveScatter.messages.download_csv_error"));
                 });
         },
         handleSaveWorkspaceCommand(command) {
@@ -4158,7 +4225,7 @@ export default {
             }
             var mode = exportMode === "annotated" || exportMode === "dual" ? exportMode : "subset";
             if (mode === "annotated" && !this.hasCohortB && this.unselectedCount < 1) {
-                this.$message.warning("Annotated CSV export requires at least 1 unselected sample.");
+                this.$message.warning(this.$t("components.InteractiveScatter.messages.annotated_needs_unselected"));
                 return;
             }
             var redirectToSimon = Boolean(options && options.sendToSimon);
@@ -4189,7 +4256,7 @@ export default {
             exportCohortCsv(this.buildSubsetOrDualExportPayload(mode), { cancelToken: cancelToken })
                 .then(function(response) {
                     if (!response || !response.data || response.data.success !== true || !response.data.message) {
-                        throw new Error("Cohort export failed.");
+                        throw new Error(self.$t("components.InteractiveScatter.messages.cohort_export_failed"));
                     }
                     var msg = response.data.message;
                     if (typeof msg.annotationColumn === "string" && msg.annotationColumn.trim()) {
@@ -4209,7 +4276,7 @@ export default {
                 .then(function(uploadResp) {
                     self.actionLoading[loadingKey] = false;
                     if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true || !uploadResp.data.message) {
-                        throw new Error("Workspace upload failed.");
+                        throw new Error(self.$t("components.InteractiveScatter.messages.workspace_upload_failed"));
                     }
                     var rawFile = uploadResp.data.message;
                     var fileRecord = buildWorkspaceFileRecord(rawFile);
@@ -4219,7 +4286,9 @@ export default {
 
                     if (redirectToSimon && fileRecord) {
                         self.$message.success(
-                            'Saved "' + fileRecord.basename + '"' + (resolvedAnnCol ? " (" + resolvedAnnCol + ")" : "") + " — opening SIMON."
+                            resolvedAnnCol
+                                ? self.$t("components.InteractiveScatter.messages.saved_opening_simon_with_col", { filename: fileRecord.basename, column: resolvedAnnCol })
+                                : self.$t("components.InteractiveScatter.messages.saved_opening_simon", { filename: fileRecord.basename })
                         );
                         self.sendFileToSimon(fileRecord, resolvedAnnCol);
                         return;
@@ -4228,15 +4297,20 @@ export default {
                     if (fileRecord && self.$notify) {
                         var h = self.$createElement;
                         var titleText = isDual
-                            ? "Dual cohort saved to Workspace"
-                            : (isAnnotated ? "Annotated cohort saved to Workspace" : "Subset cohort saved to Workspace");
-                        var detailText =
-                            fileRecord.basename +
-                            " (" +
-                            totalExportCount +
-                            " samples" +
-                            (resolvedAnnCol ? ", col: " + resolvedAnnCol : "") +
-                            ")";
+                            ? self.$t("components.InteractiveScatter.messages.notify_dual_title")
+                            : (isAnnotated
+                                ? self.$t("components.InteractiveScatter.messages.notify_annotated_title")
+                                : self.$t("components.InteractiveScatter.messages.notify_subset_title"));
+                        var detailText = resolvedAnnCol
+                            ? self.$t("components.InteractiveScatter.messages.notify_detail_with_col", {
+                                filename: fileRecord.basename,
+                                count: totalExportCount,
+                                column: resolvedAnnCol
+                            })
+                            : self.$t("components.InteractiveScatter.messages.notify_detail", {
+                                filename: fileRecord.basename,
+                                count: totalExportCount
+                            });
                         self.$notify({
                             title: titleText,
                             type: "success",
@@ -4254,7 +4328,7 @@ export default {
                                                 }
                                             }
                                         },
-                                        "Open in Discovery \u2192"
+                                        self.$t("components.InteractiveScatter.cohort_bar.open_in_discovery")
                                     ),
                                     h(
                                         "a",
@@ -4266,13 +4340,13 @@ export default {
                                                 }
                                             }
                                         },
-                                        "Send to SIMON \u2192"
+                                        self.$t("components.InteractiveScatter.cohort_bar.send_to_simon")
                                     )
                                 ])
                             ])
                         });
                     } else {
-                        self.$message.success("Saved cohort CSV to Workspace.");
+                        self.$message.success(self.$t("components.InteractiveScatter.messages.saved_workspace_success"));
                     }
                 })
                 .catch(function(error) {
@@ -4280,7 +4354,7 @@ export default {
                     if (axios.isCancel(error)) {
                         return;
                     }
-                    self.$message.error(error && error.message ? error.message : "Could not save cohort CSV to Workspace.");
+                    self.$message.error(error && error.message ? error.message : self.$t("components.InteractiveScatter.messages.save_workspace_error"));
                 });
         },
         handleTrainVsRest() {

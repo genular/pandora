@@ -1,15 +1,31 @@
 <template>
     <div class="confounder-audit-panel">
+        <!-- How to read collapsible help box -->
+        <el-collapse v-model="helpOpen" class="pandora-help-collapse">
+            <el-collapse-item name="guide">
+                <template slot="title">
+                    <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.help.title") }}</span>
+                </template>
+                <p>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.help.intro") }}</p>
+                <ul>
+                    <li>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.help.point_adjusted") }}</li>
+                    <li>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.help.point_nested") }}</li>
+                    <li>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.help.point_subgroups") }}</li>
+                </ul>
+            </el-collapse-item>
+        </el-collapse>
+
         <!-- Control Strip -->
         <div class="cap-toolbar">
             <div class="cap-controls-row">
                 <div v-if="source === 'holdout' && normalizedRankedModels.length > 0" class="cap-field">
-                    <label class="cap-label">Model</label>
+                    <label class="cap-label">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.model_label") }}</label>
                     <el-select
                         v-model="activeModelId"
                         size="mini"
                         class="cap-select-md"
-                        placeholder="Select model"
+                        :placeholder="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.model_placeholder')"
                     >
                         <el-option
                             v-for="mItem in normalizedRankedModels"
@@ -21,12 +37,18 @@
                 </div>
 
                 <div v-else-if="source === 'external' && availableScoreColumns.length > 0" class="cap-field">
-                    <label class="cap-label">Score Column</label>
+                    <label class="cap-label cap-label-row">
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.score_column_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.score_column_label')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.score_column')"
+                        ></help-tooltip>
+                    </label>
                     <el-select
                         v-model="selectedScoreColumn"
                         size="mini"
                         class="cap-select-lg"
-                        placeholder="Select score column"
+                        :placeholder="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.score_column_placeholder')"
                         @change="handleScoreColumnChange"
                     >
                         <el-option
@@ -39,12 +61,18 @@
                 </div>
 
                 <div v-if="availableClasses.length > 2" class="cap-field">
-                    <label class="cap-label">Positive Class</label>
+                    <label class="cap-label cap-label-row">
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.positive_class_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.positive_class_label')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.positive_class')"
+                        ></help-tooltip>
+                    </label>
                     <el-select
                         v-model="selectedPositiveClass"
                         size="mini"
                         class="cap-select-sm"
-                        placeholder="Class"
+                        :placeholder="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.positive_class_placeholder')"
                     >
                         <el-option
                             v-for="clsName in availableClasses"
@@ -56,7 +84,13 @@
                 </div>
 
                 <div class="cap-field cap-field-covs">
-                    <label class="cap-label">Covariates (1&ndash;8)</label>
+                    <label class="cap-label cap-label-row">
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.covariates_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.covariates_label')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.covariates')"
+                        ></help-tooltip>
+                    </label>
                     <el-select
                         v-model="selectedCovariates"
                         multiple
@@ -67,7 +101,7 @@
                         class="cap-select-covs"
                         :loading="covariatesLoading"
                         :disabled="covariateOptions.length === 0"
-                        placeholder="Select candidate confounders..."
+                        :placeholder="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.covariates_placeholder')"
                     >
                         <el-option
                             v-for="cov in covariateOptions"
@@ -79,11 +113,15 @@
                             <div class="cap-cov-opt">
                                 <span class="cap-cov-name">{{ cov.label }}</span>
                                 <span class="cap-cov-meta">
-                                    <span class="cap-cov-type">{{ cov.dataType }}</span>
-                                    <span v-if="cov.naPct > 0">{{ formatFixed(cov.naPct, 1) }}% NA</span>
-                                    <span v-if="cov.isPredictor" class="cap-cov-tag is-pred">predictor</span>
+                                    <span class="cap-cov-type">{{ formatDataType(cov.dataType) }}</span>
+                                    <span v-if="cov.naPct > 0">
+                                        {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.na_pct", { pct: formatFixed(cov.naPct, 1) }) }}
+                                    </span>
+                                    <span v-if="cov.isPredictor" class="cap-cov-tag is-pred">
+                                        {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.tag_predictor") }}
+                                    </span>
                                     <span v-if="cov.status === 'excluded'" class="cap-cov-tag is-excl">
-                                        {{ cov.excludeReason || "excluded" }}
+                                        {{ cov.excludeReason || $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.tag_excluded") }}
                                     </span>
                                 </span>
                             </div>
@@ -91,9 +129,13 @@
                     </el-select>
                 </div>
 
-                <div class="cap-switch-chip" title="Allow variables used inside the trained model to inspect variance inflation (collinearity audit)">
+                <div class="cap-switch-chip pandora-switch-row">
                     <el-switch v-model="includePredictors" size="mini"></el-switch>
-                    <span class="cap-switch-text">Include model predictors (collinearity audit)</span>
+                    <span class="cap-switch-text">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.include_predictors_label") }}</span>
+                    <help-tooltip
+                        :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.include_predictors_label')"
+                        :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.include_predictors')"
+                    ></help-tooltip>
                 </div>
             </div>
 
@@ -104,28 +146,43 @@
                         {{ alignmentBadge.label }}
                     </span>
                     <span v-if="activeOutcomeDisplay" class="cap-pill is-slate">
-                        Outcome: {{ activeOutcomeDisplay }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.outcome_pill", { outcome: activeOutcomeDisplay }) }}
                     </span>
                     <span v-if="activeMetaSource && activeMetaSource.nTotal != null" class="cap-pill is-slate">
-                        n = {{ activeMetaSource.nTotal }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.n_pill", { total: activeMetaSource.nTotal }) }}
                         <template v-if="auditResult && auditResult.nComplete != null">
-                            ({{ auditResult.nComplete }} complete)
+                            {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.n_complete_suffix", { count: auditResult.nComplete }) }}
                         </template>
                     </span>
                     <span v-if="auditResult && auditResult.epv != null" class="cap-pill" :class="Number(auditResult.epv) < 10 ? 'is-amber' : 'is-slate'">
-                        EPV: {{ formatFixed(auditResult.epv, 1) }}
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.epv_pill", { value: formatFixed(auditResult.epv, 1) }) }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.epv')"
+                            :tone="Number(auditResult.epv) < 10 ? 'warning' : 'muted'"
+                            aria-label="EPV"
+                        ></help-tooltip>
                     </span>
                     <span v-if="auditResult && auditResult.estimator === 'bayesglm_separation_fallback'" class="cap-pill is-amber">
                         <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                        BayesGLM separation fallback
+                        <span>{{ formatEstimator(auditResult.estimator) }}</span>
+                        <help-tooltip
+                            :title="formatEstimator(auditResult.estimator)"
+                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.bayesglm_fallback')"
+                            tone="warning"
+                        ></help-tooltip>
                     </span>
                 </div>
 
                 <div class="cap-btn-group">
-                    <el-radio-group v-model="scoreScale" size="mini" title="Model score scaling unit">
-                        <el-radio-button label="sd">Per 1-SD</el-radio-button>
-                        <el-radio-button label="raw">Raw</el-radio-button>
-                    </el-radio-group>
+                    <span class="cap-scale-wrap">
+                        <el-radio-group v-model="scoreScale" size="mini">
+                            <el-radio-button label="sd">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.scale_sd") }}</el-radio-button>
+                            <el-radio-button label="raw">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.scale_raw") }}</el-radio-button>
+                        </el-radio-group>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.score_scale')"
+                        ></help-tooltip>
+                    </span>
 
                     <el-button
                         type="primary"
@@ -136,36 +193,46 @@
                         :disabled="!canRunAudit"
                         @click="runAudit(false)"
                     >
-                        Run Audit
+                        {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.run_audit") }}
                     </el-button>
 
-                    <el-button
+                    <help-tooltip
                         v-if="auditResult"
-                        size="mini"
-                        plain
-                        round
-                        icon="el-icon-refresh"
-                        :loading="auditLoading"
-                        :disabled="!canRunAudit"
-                        title="Recompute confounder audit bypassing cache"
-                        @click="runAudit(true)"
-                    ></el-button>
-
-                    <el-button
-                        v-if="auditResult && auditResult.saveCsvHash"
-                        size="mini"
-                        plain
-                        round
-                        icon="el-icon-download"
-                        title="Download confounder audit results CSV"
-                        @click="handleDownloadCsv"
+                        :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.recompute_cache')"
+                        :wrap-focusable="true"
                     >
-                        CSV
-                    </el-button>
+                        <el-button
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-refresh"
+                            :loading="auditLoading"
+                            :disabled="!canRunAudit"
+                            :aria-label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.recompute_aria')"
+                            @click="runAudit(true)"
+                        ></el-button>
+                    </help-tooltip>
+
+                    <help-tooltip
+                        v-if="auditResult && auditResult.saveCsvHash"
+                        :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.download_csv')"
+                        :wrap-focusable="true"
+                    >
+                        <el-button
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-download"
+                            :aria-label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.download_csv_aria')"
+                            @click="handleDownloadCsv"
+                        >
+                            CSV
+                        </el-button>
+                    </help-tooltip>
 
                     <el-radio-group v-if="hasNonFlatAudit && publicationImageSrc" v-model="viewMode" size="mini">
-                        <el-radio-button label="interactive">Interactive</el-radio-button>
-                        <el-radio-button label="publication">Publication</el-radio-button>
+                        <el-radio-button label="interactive">{{ $t("globals.common.interactive") }}</el-radio-button>
+                        <el-radio-button label="publication">{{ $t("globals.common.publication") }}</el-radio-button>
                     </el-radio-group>
                 </div>
             </div>
@@ -175,8 +242,8 @@
         <el-alert
             v-if="activeMetaSource && activeMetaSource.isPermutedNull"
             type="warning"
-            title="Permuted Null Twin Model"
-            description="This model was trained on a permuted-label null control dataset. Model score associations represent empirical null behavior."
+            :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.alerts.permuted_null_title')"
+            :description="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.alerts.permuted_null_description')"
             show-icon
             :closable="false"
             class="cap-alert"
@@ -227,7 +294,7 @@
             key="cap-state-cov-loading"
             class="cap-empty-card"
             v-loading="true"
-            element-loading-text="Scanning cohort metadata for candidate covariates..."
+            :element-loading-text="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.scanning_covariates')"
         >
             <div class="cap-loading-spacer"></div>
         </div>
@@ -238,11 +305,11 @@
             class="cap-empty-card"
         >
             <i class="el-icon-s-check cap-empty-icon" aria-hidden="true"></i>
-            <div class="cap-empty-title">Confounder Independence Auditor</div>
+            <div class="cap-empty-title">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.not_ready_title") }}</div>
             <p class="cap-empty-desc">
                 {{ source === "external"
-                    ? "Run external cohort predictions with a ground-truth outcome column to audit model score independence against clinical covariates."
-                    : "Select a dataset split and at least one trained model to inspect candidate holdout covariates."
+                    ? $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.not_ready_external")
+                    : $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.not_ready_holdout")
                 }}
             </p>
         </div>
@@ -253,11 +320,11 @@
             class="cap-empty-card is-muted"
         >
             <i class="el-icon-info cap-empty-icon" aria-hidden="true"></i>
-            <div class="cap-empty-title">No unselected non-predictor covariates available</div>
+            <div class="cap-empty-title">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.no_covariates_title") }}</div>
             <p class="cap-empty-desc">
-                All {{ covariateOptions.length }} auxiliary column(s) in this cohort were either used as model predictors or excluded due to constant values, excessive missingness, or high categorical cardinality.
+                {{ $tc("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.no_covariates_desc", covariateOptions.length, { count: covariateOptions.length }) }}
                 <template v-if="!includePredictors && predictorOverlapCount > 0">
-                    You can enable <strong>Include model predictors (collinearity audit)</strong> to evaluate variance inflation across {{ predictorOverlapCount }} predictor column(s).
+                    {{ " " + $tc("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.no_covariates_predictor_hint", predictorOverlapCount, { count: predictorOverlapCount }) }}
                 </template>
             </p>
             <el-button
@@ -268,7 +335,7 @@
                 round
                 @click="includePredictors = true"
             >
-                Include Model Predictors ({{ predictorOverlapCount }})
+                {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.include_predictors_btn", { count: predictorOverlapCount }) }}
             </el-button>
         </div>
 
@@ -278,9 +345,9 @@
             class="cap-empty-card is-warn"
         >
             <i class="el-icon-warning-outline cap-empty-icon is-warn" aria-hidden="true"></i>
-            <div class="cap-empty-title">Flat / Constant Model Score Detected</div>
+            <div class="cap-empty-title">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.flat_score_title") }}</div>
             <p class="cap-empty-desc">
-                {{ auditResult.headline || auditResult.warning || "This model outputs near-constant predictions on the audited rows, so adjusted regression effects and incremental discrimination cannot be estimated." }}
+                {{ auditResult.headline || auditResult.warning || $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.flat_score_fallback") }}
             </p>
         </div>
 
@@ -289,18 +356,15 @@
             key="cap-state-ready"
             class="cap-empty-card"
             v-loading="auditLoading"
-            element-loading-text="Fitting multivariable adjusted regression, nested models, proxy checks & subgroup summaries..."
+            :element-loading-text="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.fitting_audit')"
         >
             <i class="el-icon-s-check cap-empty-icon" aria-hidden="true"></i>
-            <div class="cap-empty-title">Ready to Audit Score Independence</div>
+            <div class="cap-empty-title">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.ready_title") }}</div>
             <p class="cap-empty-desc">
-                {{ eligibleCovariates.length }} eligible covariate(s) detected
-                <template v-if="selectedCovariates.length > 0">
-                    &middot; <strong>{{ selectedCovariates.length }}</strong> preselected. Click <strong>Run Audit</strong> to test whether model predictions remain informative after covariate adjustment.
-                </template>
-                <template v-else>
-                    &middot; Pick 1 to 8 covariates above, then click <strong>Run Audit</strong>.
-                </template>
+                {{ selectedCovariates.length > 0
+                    ? $tc("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.ready_preselected", eligibleCovariates.length, { count: eligibleCovariates.length, selected: selectedCovariates.length })
+                    : $tc("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.ready_pick", eligibleCovariates.length, { count: eligibleCovariates.length })
+                }}
             </p>
             <el-button
                 type="primary"
@@ -311,7 +375,7 @@
                 :disabled="!canRunAudit"
                 @click="runAudit(false)"
             >
-                Run Confounder Audit
+                {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.run_confounder_audit") }}
             </el-button>
         </div>
 
@@ -321,7 +385,7 @@
             key="cap-state-results"
             class="cap-results"
             v-loading="auditLoading"
-            element-loading-text="Updating confounder audit..."
+            :element-loading-text="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.states.updating_audit')"
         >
             <!-- Verdict Banner -->
             <div class="cap-verdict-banner" :class="'is-' + verdictMeta.tone">
@@ -354,11 +418,14 @@
                 <div class="cap-chart-card">
                     <div class="cap-chart-header">
                         <div class="cap-chart-title-wrap">
-                            <span class="cap-chart-title">Multivariable Effect Forest Plot</span>
+                            <span class="cap-chart-title">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.forest_title") }}</span>
                             <span class="cap-chart-sub">
-                                {{ isRatioEffect ? "Log scale (" + effectMeasureLabel + ", 95% CI)" : "Linear scale (beta, 95% CI)" }}
+                                {{ isRatioEffect
+                                    ? $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.forest_sub_ratio", { measure: effectMeasureLabel })
+                                    : $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.forest_sub_linear")
+                                }}
                                 <template v-if="forestHasClamped">
-                                    &middot; Arrows indicate CI clipped to [0.02, 50]
+                                    &middot; {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.forest_clipped_note") }}
                                 </template>
                             </span>
                         </div>
@@ -373,20 +440,20 @@
                                 :icon="isForestPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
                                 @click="handlePinChart('forest')"
                             >
-                                {{ isForestPinned ? "Pinned" : "+ Pin" }}
+                                {{ isForestPinned ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.pin_action") }}
                             </el-button>
                         </div>
                     </div>
                     <div ref="forestCanvas" class="cap-echarts-box" :style="{ height: forestHeightPx + 'px' }"></div>
                     <div v-if="aliasedTermsList.length > 0" class="cap-chart-footnote">
-                        Aliased / dropped collinear term(s): {{ aliasedTermsList.join(", ") }}
+                        {{ $tc("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.aliased_footnote", aliasedTermsList.length, { terms: aliasedTermsList.join(", ") }) }}
                     </div>
                 </div>
 
                 <div class="cap-chart-card">
                     <div class="cap-chart-header">
                         <div class="cap-chart-title-wrap">
-                            <span class="cap-chart-title">Nested Incremental Value</span>
+                            <span class="cap-chart-title">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.nested_title") }}</span>
                             <span v-if="nestedCalloutText" class="cap-delta-pill">{{ nestedCalloutText }}</span>
                             <span v-if="phGlobalText" class="cap-ph-pill" :class="phGlobalViolation ? 'is-warn' : ''">
                                 {{ phGlobalText }}
@@ -403,7 +470,7 @@
                                 :icon="isNestedPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
                                 @click="handlePinChart('nested')"
                             >
-                                {{ isNestedPinned ? "Pinned" : "+ Pin" }}
+                                {{ isNestedPinned ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.pin_action") }}
                             </el-button>
                         </div>
                     </div>
@@ -416,8 +483,8 @@
             <div v-else-if="publicationImageSrc" key="cap-publication-view" class="cap-pub-card">
                 <div class="cap-chart-header">
                     <div class="cap-chart-title-wrap">
-                        <span class="cap-chart-title">Publication Confounder Audit Figure</span>
-                        <span class="cap-chart-sub">Server-rendered R multi-panel summary</span>
+                        <span class="cap-chart-title">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.publication_title") }}</span>
+                        <span class="cap-chart-sub">{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.publication_subtitle") }}</span>
                     </div>
                     <div class="cap-chart-actions">
                         <el-button
@@ -427,14 +494,14 @@
                             icon="el-icon-download"
                             @click="handleDownloadPublicationSvg"
                         >
-                            Download SVG
+                            {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.download_svg") }}
                         </el-button>
                     </div>
                 </div>
                 <div class="cap-pub-img-wrap">
                     <img
                         :src="publicationImageSrc"
-                        alt="Publication confounder independence audit figure"
+                        :alt="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.publication_alt')"
                         class="cap-pub-img"
                     />
                 </div>
@@ -443,7 +510,10 @@
             <!-- Detail Tables -->
             <el-card shadow="never" class="cap-tables-card">
                 <el-tabs v-model="activeTableTab" class="cap-detail-tabs">
-                    <el-tab-pane :label="'Adjusted Regression (' + adjustedRows.length + ')'" name="regression">
+                    <el-tab-pane
+                        :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tab_regression', { count: adjustedRows.length })"
+                        name="regression"
+                    >
                         <div class="cap-table-scroll">
                             <el-table
                                 :data="adjustedRows"
@@ -451,23 +521,56 @@
                                 border
                                 stripe
                                 :row-class-name="getAdjustedRowClass"
-                                empty-text="No adjusted regression terms returned"
+                                :empty-text="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.empty_regression')"
                                 style="width: 100%;"
                             >
-                                <el-table-column prop="term" label="Term" min-width="165">
+                                <el-table-column
+                                    prop="term"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_term')"
+                                    min-width="175"
+                                >
+                                    <template slot="header">
+                                        <span class="cap-th-help">
+                                            <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_term") }}</span>
+                                            <help-tooltip
+                                                :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_term')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.term')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
                                         <span :class="{ 'cap-score-term': scope.row.isModelScore }">{{ scope.row.term }}</span>
                                         <el-tag v-if="scope.row.isModelScore" size="mini" type="primary" effect="plain" style="margin-left: 6px;">
-                                            Score
+                                            {{ $t("globals.common.score") }}
                                         </el-tag>
-                                        <el-tag v-if="scope.row.aliased" size="mini" type="warning" effect="plain" style="margin-left: 6px;">
-                                            Aliased
-                                        </el-tag>
+                                        <help-tooltip
+                                            v-if="scope.row.aliased"
+                                            :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tag_aliased')"
+                                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.aliased')"
+                                            tone="warning"
+                                        >
+                                            <el-tag size="mini" type="warning" effect="plain" style="margin-left: 6px;">
+                                                {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tag_aliased") }}
+                                            </el-tag>
+                                        </help-tooltip>
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="covariate" label="Covariate" min-width="130"></el-table-column>
-                                <el-table-column prop="effectMeasure" label="Measure" width="84" align="center"></el-table-column>
-                                <el-table-column label="Estimate (95% CI)" min-width="170" align="center">
+                                <el-table-column
+                                    prop="covariate"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_covariate')"
+                                    min-width="130"
+                                ></el-table-column>
+                                <el-table-column
+                                    prop="effectMeasure"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_measure')"
+                                    width="84"
+                                    align="center"
+                                ></el-table-column>
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_estimate_ci')"
+                                    min-width="170"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">{{ formatEffectCi(scope.row) }}</span>
                                     </template>
@@ -477,7 +580,11 @@
                                         <span class="cap-tabular">{{ formatFixed(scope.row.se, 3) }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="p-value" width="102" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_pvalue')"
+                                    width="102"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <el-tag
                                             v-if="isFiniteNum(scope.row.pValue)"
@@ -490,12 +597,34 @@
                                         <span v-else>&mdash;</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="BH q-value" width="102" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_bh_qvalue')"
+                                    width="124"
+                                    align="center"
+                                >
+                                    <template slot="header">
+                                        <span class="cap-th-help">
+                                            <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_bh_qvalue") }}</span>
+                                            <help-tooltip
+                                                :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_bh_qvalue')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.bh_qvalue')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">{{ formatP(scope.row.qValue) }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Adj. VIF" width="112" align="center">
+                                <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_adj_vif')" width="124" align="center">
+                                    <template slot="header">
+                                        <span class="cap-th-help">
+                                            <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_adj_vif") }}</span>
+                                            <help-tooltip
+                                                :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_adj_vif')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.adj_vif')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
                                         <el-tag
                                             v-if="scope.row.vifInfo && isFiniteNum(scope.row.vifInfo.gvifAdj)"
@@ -508,12 +637,23 @@
                                         <span v-else>&mdash;</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="estimator" label="Estimator" min-width="135"></el-table-column>
+                                <el-table-column
+                                    prop="estimator"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_estimator')"
+                                    min-width="165"
+                                >
+                                    <template slot-scope="scope">
+                                        <span>{{ formatEstimator(scope.row.estimator) }}</span>
+                                    </template>
+                                </el-table-column>
                             </el-table>
                         </div>
                     </el-tab-pane>
 
-                    <el-tab-pane :label="'Proxy Checks (' + proxyRows.length + ')'" name="proxy">
+                    <el-tab-pane
+                        :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tab_proxy', { count: proxyRows.length })"
+                        name="proxy"
+                    >
                         <div class="cap-table-scroll">
                             <el-table
                                 :data="proxyRows"
@@ -521,43 +661,114 @@
                                 border
                                 stripe
                                 :row-class-name="getProxyRowClass"
-                                empty-text="No proxy association checks returned"
+                                :empty-text="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.empty_proxy')"
                                 style="width: 100%;"
                             >
-                                <el-table-column prop="covariate" label="Covariate" min-width="150"></el-table-column>
-                                <el-table-column prop="dataType" label="Type" width="100" align="center"></el-table-column>
-                                <el-table-column prop="test" label="Test" min-width="145"></el-table-column>
-                                <el-table-column label="Strength" width="130" align="center">
+                                <el-table-column
+                                    prop="covariate"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_covariate')"
+                                    min-width="150"
+                                ></el-table-column>
+                                <el-table-column prop="dataType" :label="$t('globals.common.type')" width="104" align="center">
+                                    <template slot-scope="scope">
+                                        <span>{{ formatDataType(scope.row.dataType) }}</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column
+                                    prop="test"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_test')"
+                                    min-width="165"
+                                >
+                                    <template slot-scope="scope">
+                                        <span>{{ formatProxyTest(scope.row.test) }}</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_strength')"
+                                    width="130"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">
                                             {{ formatMetricTag(scope.row.metricName) }} = {{ formatFixed(scope.row.strength, 3) }}
                                         </span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Rank-Biserial" width="110" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_rank_biserial')"
+                                    width="136"
+                                    align="center"
+                                >
+                                    <template slot="header">
+                                        <span class="cap-th-help">
+                                            <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_rank_biserial") }}</span>
+                                            <help-tooltip
+                                                :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_rank_biserial')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.rank_biserial')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">{{ formatFixed(scope.row.rankBiserial, 3) }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="n" label="n" width="70" align="center"></el-table-column>
-                                <el-table-column label="p-value" width="100" align="center">
+                                <el-table-column
+                                    prop="n"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_n')"
+                                    width="70"
+                                    align="center"
+                                ></el-table-column>
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_pvalue')"
+                                    width="100"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">{{ formatP(scope.row.pValue) }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="BH q-value" width="100" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_bh_qvalue')"
+                                    width="124"
+                                    align="center"
+                                >
+                                    <template slot="header">
+                                        <span class="cap-th-help">
+                                            <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_bh_qvalue") }}</span>
+                                            <help-tooltip
+                                                :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_bh_qvalue')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.bh_qvalue')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">{{ formatP(scope.row.qValue) }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Proxy Signal" width="122" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_proxy_signal')"
+                                    width="136"
+                                    align="center"
+                                >
+                                    <template slot="header">
+                                        <span class="cap-th-help">
+                                            <span>{{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_proxy_signal") }}</span>
+                                            <help-tooltip
+                                                :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_proxy_signal')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.proxy_signal')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
                                         <el-tag
                                             size="mini"
                                             :type="scope.row.proxyFlag ? 'warning' : 'success'"
                                             effect="plain"
                                         >
-                                            {{ scope.row.proxyFlag ? "Potential Proxy" : "Low Assoc." }}
+                                            {{ scope.row.proxyFlag
+                                                ? $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tag_potential_proxy")
+                                                : $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tag_low_assoc")
+                                            }}
                                         </el-tag>
                                     </template>
                                 </el-table-column>
@@ -565,30 +776,58 @@
                         </div>
                     </el-tab-pane>
 
-                    <el-tab-pane :label="'Stratified Subgroups (' + subgroupRows.length + ')'" name="subgroups">
+                    <el-tab-pane
+                        :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tab_subgroups', { count: subgroupRows.length })"
+                        name="subgroups"
+                    >
                         <div class="cap-table-scroll">
                             <el-table
                                 :data="subgroupRows"
                                 size="mini"
                                 border
                                 stripe
-                                empty-text="No stratified subgroup rows returned"
+                                :empty-text="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.empty_subgroups')"
                                 style="width: 100%;"
                             >
-                                <el-table-column prop="covariate" label="Covariate" min-width="135"></el-table-column>
-                                <el-table-column prop="stratum" label="Stratum" min-width="125"></el-table-column>
-                                <el-table-column prop="n" label="n" width="68" align="center"></el-table-column>
-                                <el-table-column label="Events" width="78" align="center">
+                                <el-table-column
+                                    prop="covariate"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_covariate')"
+                                    min-width="135"
+                                ></el-table-column>
+                                <el-table-column
+                                    prop="stratum"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_stratum')"
+                                    min-width="125"
+                                ></el-table-column>
+                                <el-table-column
+                                    prop="n"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_n')"
+                                    width="68"
+                                    align="center"
+                                ></el-table-column>
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_events')"
+                                    width="78"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">{{ scope.row.nEvents != null ? scope.row.nEvents : "-" }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Primary Metric (95% CI)" min-width="195" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_primary_metric')"
+                                    min-width="195"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <span class="cap-tabular">{{ formatSubgroupPrimary(scope.row) }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Secondary Metric" min-width="135" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_secondary_metric')"
+                                    min-width="135"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <span v-if="isFiniteNum(scope.row.secondaryMetric)" class="cap-tabular">
                                             {{ (scope.row.secondaryMetricName || "") + " " + formatFixed(scope.row.secondaryMetric, 3) }}
@@ -596,7 +835,11 @@
                                         <span v-else>&mdash;</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Pred. vs. Observed" min-width="150" align="center">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.col_pred_obs')"
+                                    min-width="150"
+                                    align="center"
+                                >
                                     <template slot-scope="scope">
                                         <span v-if="isFiniteNum(scope.row.meanPredicted) || isFiniteNum(scope.row.observedRate)" class="cap-tabular">
                                             {{ formatFixed(scope.row.meanPredicted, 3) }} / {{ formatFixed(scope.row.observedRate, 3) }}
@@ -604,14 +847,34 @@
                                         <span v-else>&mdash;</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Status" width="118" align="center">
+                                <el-table-column :label="$t('globals.common.status')" width="132" align="center">
+                                    <template slot="header">
+                                        <span class="cap-th-help">
+                                            <span>{{ $t("globals.common.status") }}</span>
+                                            <help-tooltip
+                                                :title="$t('globals.common.status')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.subgroup_status')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
+                                        <help-tooltip
+                                            v-if="scope.row.status === 'underpowered'"
+                                            :title="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tag_underpowered')"
+                                            :content="$t('views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tooltips.underpowered')"
+                                            tone="warning"
+                                        >
+                                            <el-tag size="mini" type="warning" effect="plain">
+                                                {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tag_underpowered") }}
+                                            </el-tag>
+                                        </help-tooltip>
                                         <el-tag
+                                            v-else
                                             size="mini"
-                                            :type="scope.row.status === 'underpowered' ? 'warning' : 'success'"
+                                            type="success"
                                             effect="plain"
                                         >
-                                            {{ scope.row.status === "underpowered" ? "Underpowered" : "Adequate" }}
+                                            {{ $t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.tag_adequate") }}
                                         </el-tag>
                                     </template>
                                 </el-table-column>
@@ -635,6 +898,7 @@ import {
     subscribeFigurePack,
     renderEchartsOptionToSvg
 } from "@/utils/figurePack";
+import { translateEstimator } from "@/utils/i18n";
 
 var LOG_CLAMP_MIN = 0.02;
 var LOG_CLAMP_MAX = 50;
@@ -746,6 +1010,7 @@ export default {
     },
     data: function() {
         return {
+            helpOpen: [],
             activeModelId: null,
             selectedScoreColumn: "",
             selectedPositiveClass: "",
@@ -786,7 +1051,7 @@ export default {
                     continue;
                 }
                 seen[key] = true;
-                var lbl = item.label || item.method || item.modelName || (item.id && String(item.id) !== key ? String(item.id) : "Model #" + key);
+                var lbl = item.label || item.method || item.modelName || (item.id && String(item.id) !== key ? String(item.id) : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.toolbar.model_fallback", { id: key }));
                 out.push({
                     modelID: numId,
                     label: String(lbl)
@@ -895,16 +1160,16 @@ export default {
             var meta = this.activeMetaSource;
             var mode = meta && meta.alignmentMode ? String(meta.alignmentMode) : "";
             if (mode === "exact_row_index") {
-                return { label: "Exact row index", tone: "emerald", icon: "el-icon-circle-check" };
+                return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.alignment.exact_row_index"), tone: "emerald", icon: "el-icon-circle-check" };
             }
             if (mode === "verified_split_replay") {
-                return { label: "Verified split replay", tone: "blue", icon: "el-icon-check" };
+                return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.alignment.verified_split_replay"), tone: "blue", icon: "el-icon-check" };
             }
             if (mode === "partition_auxiliary_only") {
-                return { label: "Partition auxiliary only", tone: "amber", icon: "el-icon-warning-outline" };
+                return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.alignment.partition_auxiliary_only"), tone: "amber", icon: "el-icon-warning-outline" };
             }
             if (mode === "external_cohort") {
-                return { label: "External cohort", tone: "indigo", icon: "el-icon-connection" };
+                return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.alignment.external_cohort"), tone: "indigo", icon: "el-icon-connection" };
             }
             return null;
         },
@@ -958,15 +1223,15 @@ export default {
         verdictMeta: function() {
             var v = this.auditResult && this.auditResult.verdict ? String(this.auditResult.verdict) : "";
             if (v === "independent") {
-                return { label: "Independent Predictor", tone: "emerald", icon: "el-icon-circle-check" };
+                return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.verdict.independent"), tone: "emerald", icon: "el-icon-circle-check" };
             }
             if (v === "marginal") {
-                return { label: "Marginal Independence", tone: "amber", icon: "el-icon-warning-outline" };
+                return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.verdict.marginal"), tone: "amber", icon: "el-icon-warning-outline" };
             }
             if (v === "attenuated") {
-                return { label: "Attenuated by Covariates", tone: "amber", icon: "el-icon-warning" };
+                return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.verdict.attenuated"), tone: "amber", icon: "el-icon-warning" };
             }
-            return { label: "Not Statistically Significant", tone: "slate", icon: "el-icon-info" };
+            return { label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.verdict.not_significant"), tone: "slate", icon: "el-icon-info" };
         },
         collinearityMap: function() {
             var map = Object.create(null);
@@ -1057,11 +1322,14 @@ export default {
             var parts = [];
             if (isFiniteNumber(nm.deltaMetric)) {
                 var d = Number(nm.deltaMetric);
-                parts.push("\u0394" + (nm.metricName || "Metric") + " " + (d >= 0 ? "+" : "") + d.toFixed(3));
+                parts.push(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.delta_metric", {
+                    metric: nm.metricName || this.$t("globals.common.metric"),
+                    delta: (d >= 0 ? "+" : "") + d.toFixed(3)
+                }));
             }
             var pVal = isFiniteNumber(nm.deltaPValue) ? nm.deltaPValue : nm.lrPValue;
             if (isFiniteNumber(pVal)) {
-                parts.push("p = " + fmtPValue(pVal));
+                parts.push(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.p_value_inline", { value: fmtPValue(pVal) }));
             }
             return parts.join(" · ");
         },
@@ -1070,7 +1338,7 @@ export default {
             if (!nm || !isFiniteNumber(nm.phGlobalPValue)) {
                 return "";
             }
-            return "PH global p = " + fmtPValue(nm.phGlobalPValue);
+            return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.ph_global_p", { value: fmtPValue(nm.phGlobalPValue) });
         },
         phGlobalViolation: function() {
             var nm = this.auditResult && this.auditResult.nestedModels ? this.auditResult.nestedModels : null;
@@ -1083,13 +1351,13 @@ export default {
             }
             var pieces = [];
             if (isFiniteNumber(nm.lrPValue) && isFiniteNumber(nm.deltaPValue)) {
-                pieces.push("Likelihood-ratio p = " + fmtPValue(nm.lrPValue));
+                pieces.push(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.lr_p", { value: fmtPValue(nm.lrPValue) }));
             }
             if (isFiniteNumber(nm.multinomialLrPValue)) {
-                pieces.push("Multinomial LR p = " + fmtPValue(nm.multinomialLrPValue));
+                pieces.push(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.multinomial_lr_p", { value: fmtPValue(nm.multinomialLrPValue) }));
             }
             if (isFiniteNumber(nm.partialR2)) {
-                pieces.push("Partial R\u00b2 = " + fmtFixed(nm.partialR2, 3));
+                pieces.push(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.partial_r2", { value: fmtFixed(nm.partialR2, 3) }));
             }
             if (nm.note) {
                 pieces.push(String(nm.note));
@@ -1108,29 +1376,45 @@ export default {
 
             var unadjMeasure = unadj && unadj.effectMeasure ? unadj.effectMeasure : this.effectMeasureLabel;
             var adjMeasure = adj && adj.effectMeasure ? adj.effectMeasure : this.effectMeasureLabel;
-            var unitTxt = res.scoreUnit ? String(res.scoreUnit) : (res.scoreScale === "raw" ? "Raw score unit" : "Per 1-SD score");
+            var unitTxt = res.scoreUnit
+                ? String(res.scoreUnit)
+                : (res.scoreScale === "raw"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.raw_score_unit")
+                    : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.per_sd_score_unit"));
 
             var card1 = {
-                eyebrow: "Unadjusted Effect",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.unadjusted_eyebrow"),
                 value: unadj && isFiniteNumber(unadj.estimate) ? unadjMeasure + " " + fmtFixed(unadj.estimate, 3) : "-",
                 badge: unadj && isFiniteNumber(unadj.lower95) && isFiniteNumber(unadj.upper95)
                     ? "[" + fmtFixed(unadj.lower95, 2) + ", " + fmtFixed(unadj.upper95, 2) + "]"
                     : "",
-                subtitle: (unadj && isFiniteNumber(unadj.pValue) ? "p = " + fmtPValue(unadj.pValue) + " · " : "") + unitTxt,
+                subtitle: unadj && isFiniteNumber(unadj.pValue)
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.p_with_unit", { value: fmtPValue(unadj.pValue), unit: unitTxt })
+                    : unitTxt,
                 tone: "blue"
             };
 
             var attenTxt = isFiniteNumber(sc.attenuationPct)
-                ? "Attenuation " + (Number(sc.attenuationPct) >= 0 ? "+" : "") + fmtFixed(sc.attenuationPct, 1) + "%"
-                : "Adjusted for " + this.selectedCovariates.length + " covariate(s)";
+                ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.attenuation_pct", {
+                    value: (Number(sc.attenuationPct) >= 0 ? "+" : "") + fmtFixed(sc.attenuationPct, 1)
+                })
+                : this.$tc("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.adjusted_for_covariates", this.selectedCovariates.length, {
+                    count: this.selectedCovariates.length
+                });
             var adjSig = adj && isFiniteNumber(adj.pValue) && Number(adj.pValue) < 0.05;
             var card2 = {
-                eyebrow: "Adjusted Effect & p",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.adjusted_eyebrow"),
                 value: adj && isFiniteNumber(adj.estimate) ? adjMeasure + " " + fmtFixed(adj.estimate, 3) : "-",
-                badge: adj && isFiniteNumber(adj.pValue) ? "p = " + fmtPValue(adj.pValue) : "",
-                subtitle: (adj && isFiniteNumber(adj.lower95) && isFiniteNumber(adj.upper95)
-                    ? "95% CI [" + fmtFixed(adj.lower95, 2) + ", " + fmtFixed(adj.upper95, 2) + "] · "
-                    : "") + attenTxt,
+                badge: adj && isFiniteNumber(adj.pValue)
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.p_value_inline", { value: fmtPValue(adj.pValue) })
+                    : "",
+                subtitle: adj && isFiniteNumber(adj.lower95) && isFiniteNumber(adj.upper95)
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.ci_with_detail", {
+                        lower: fmtFixed(adj.lower95, 2),
+                        upper: fmtFixed(adj.upper95, 2),
+                        detail: attenTxt
+                    })
+                    : attenTxt,
                 tone: adjSig ? "emerald" : "amber"
             };
 
@@ -1141,11 +1425,21 @@ export default {
             var combVal = nm.combined && isFiniteNumber(nm.combined.value) ? fmtFixed(nm.combined.value, 3) : "-";
             var covVal = nm.covariatesOnly && isFiniteNumber(nm.covariatesOnly.value) ? fmtFixed(nm.covariatesOnly.value, 3) : "-";
             var card3 = {
-                eyebrow: "Incremental Gain",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.incremental_eyebrow"),
                 value: deltaStr,
-                badge: isFiniteNumber(incP) ? "p = " + fmtPValue(incP) : "",
-                subtitle: "Combined " + combVal + " vs. covariates-only " + covVal +
-                    (isFiniteNumber(nm.partialR2) ? " · partial R\u00b2 " + fmtFixed(nm.partialR2, 3) : ""),
+                badge: isFiniteNumber(incP)
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.p_value_inline", { value: fmtPValue(incP) })
+                    : "",
+                subtitle: isFiniteNumber(nm.partialR2)
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.combined_vs_cov_r2", {
+                        combined: combVal,
+                        covariates: covVal,
+                        r2: fmtFixed(nm.partialR2, 3)
+                    })
+                    : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.combined_vs_cov", {
+                        combined: combVal,
+                        covariates: covVal
+                    }),
                 tone: isFiniteNumber(nm.deltaMetric) && Number(nm.deltaMetric) > 0 && isFiniteNumber(incP) && Number(incP) < 0.05 ? "emerald" : "indigo"
             };
 
@@ -1178,12 +1472,23 @@ export default {
             var pValTxt = maxProxy ? fmtFixed(maxProxy.strength, 2) : "-";
             var vValTxt = maxVif ? fmtFixed(maxVif.gvifAdj, 2) : "-";
             var vifWarn = maxVif && (maxVif.status === "moderate" || maxVif.status === "severe");
+            var card4SubParts = [
+                maxProxy
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.top_proxy", { name: maxProxy.covariate })
+                    : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.no_proxy_checks")
+            ];
+            if (maxVif) {
+                card4SubParts.push(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.max_vif_suffix", { name: maxVif.covariate }));
+            }
             var card4 = {
-                eyebrow: "Max Proxy Assoc / Max VIF",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.proxy_vif_eyebrow"),
                 value: pValTxt + " / " + vValTxt,
-                badge: proxyFlagCount > 0 ? proxyFlagCount + " proxy flag" + (proxyFlagCount > 1 ? "s" : "") : (vifWarn ? "VIF " + maxVif.status : "Low overlap"),
-                subtitle: (maxProxy ? "Top proxy: " + maxProxy.covariate : "No proxy checks") +
-                    (maxVif ? " · Max VIF: " + maxVif.covariate : ""),
+                badge: proxyFlagCount > 0
+                    ? this.$tc("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.proxy_flag_count", proxyFlagCount, { count: proxyFlagCount })
+                    : (vifWarn
+                        ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.vif_status_badge", { status: this.formatVifStatus(maxVif.status) })
+                        : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.kpi.low_overlap")),
+                subtitle: card4SubParts.join(" · "),
                 tone: proxyFlagCount > 0 || vifWarn ? "amber" : "slate"
             };
 
@@ -1284,7 +1589,85 @@ export default {
             if (name === "epsilon2") {
                 return "\u03b5\u00b2";
             }
-            return name || "stat";
+            return name || this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tables.stat_fallback");
+        },
+        formatEstimator: function(code) {
+            var mapped = translateEstimator(code);
+            return mapped || "\u2014";
+        },
+        formatProxyTest: function(testName) {
+            var raw = testName === null || testName === undefined ? "" : String(testName).trim();
+            if (!raw) {
+                return "\u2014";
+            }
+            var norm = raw.toLowerCase().replace(/[\s-]+/g, "_");
+            if (norm === "spearman") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.spearman");
+            }
+            if (norm === "kruskal_wallis" || norm === "kruskal") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.kruskal_wallis");
+            }
+            if (norm === "wilcoxon" || norm === "wilcoxon_rank_sum" || norm === "mann_whitney") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.wilcoxon");
+            }
+            if (norm === "pearson") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.pearson");
+            }
+            if (norm === "kendall") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.kendall");
+            }
+            if (norm === "chi_square" || norm === "chisq" || norm === "chi_squared") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.chi_square");
+            }
+            if (norm === "fisher" || norm === "fisher_exact") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.fisher_exact");
+            }
+            if (norm === "anova" || norm === "one_way_anova") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.anova");
+            }
+            if (norm === "welch_t" || norm === "t_test") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.tests.welch_t");
+            }
+            return raw;
+        },
+        formatDataType: function(dataType) {
+            var raw = dataType === null || dataType === undefined ? "" : String(dataType).trim();
+            if (!raw) {
+                return "";
+            }
+            var norm = raw.toLowerCase();
+            if (norm === "numeric") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.data_types.numeric");
+            }
+            if (norm === "categorical") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.data_types.categorical");
+            }
+            if (norm === "factor") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.data_types.factor");
+            }
+            if (norm === "binary") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.data_types.binary");
+            }
+            if (norm === "ordinal") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.data_types.ordinal");
+            }
+            if (norm === "logical" || norm === "boolean") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.data_types.boolean");
+            }
+            return raw;
+        },
+        formatVifStatus: function(status) {
+            var raw = status === null || status === undefined ? "" : String(status).trim().toLowerCase();
+            if (raw === "severe") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.vif_status.severe");
+            }
+            if (raw === "moderate") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.vif_status.moderate");
+            }
+            if (raw === "ok") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.vif_status.ok");
+            }
+            return status ? String(status) : "";
         },
         formatEffectCi: function(row) {
             if (!row || row.aliased || !isFiniteNumber(row.estimate)) {
@@ -1420,11 +1803,12 @@ export default {
                     if (self._covCancelSource !== cancelSrc) {
                         return;
                     }
+                    self.covariatesLoading = false;
                     var data = resp && resp.data ? resp.data : null;
                     if (!data || data.success === false || !data.message || typeof data.message !== "object") {
                         self.covariatesMeta = null;
                         self.selectedCovariates = [];
-                        self.covariatesError = (data && (data.error || data.message)) || "Failed to load candidate covariates.";
+                        self.covariatesError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.load_covariates_failed");
                         return;
                     }
                     var msg = data.message;
@@ -1467,16 +1851,14 @@ export default {
                     }
                 })
                 .catch(function(err) {
+                    if (self._covCancelSource === cancelSrc) {
+                        self.covariatesLoading = false;
+                    }
                     if (axios.isCancel(err) || self._covCancelSource !== cancelSrc) {
                         return;
                     }
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.covariatesError = errMsg || (err && err.message) || "Unable to fetch candidate covariates.";
-                })
-                .finally(function() {
-                    if (self._covCancelSource === cancelSrc) {
-                        self.covariatesLoading = false;
-                    }
+                    self.covariatesError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.fetch_covariates_failed");
                 });
         },
         runAudit: function(forceRefresh) {
@@ -1536,9 +1918,10 @@ export default {
                     if (self._auditCancelSource !== cancelSrc) {
                         return;
                     }
+                    self.auditLoading = false;
                     var data = resp && resp.data ? resp.data : null;
                     if (!data || data.success === false || !data.message || typeof data.message !== "object") {
-                        self.auditError = (data && (data.error || data.message)) || "Confounder audit failed.";
+                        self.auditError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.audit_failed");
                         return;
                     }
                     self.auditResult = data.message;
@@ -1552,16 +1935,14 @@ export default {
                     });
                 })
                 .catch(function(err) {
+                    if (self._auditCancelSource === cancelSrc) {
+                        self.auditLoading = false;
+                    }
                     if (axios.isCancel(err) || self._auditCancelSource !== cancelSrc) {
                         return;
                     }
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.auditError = errMsg || (err && err.message) || "Failed to execute confounder audit.";
-                })
-                .finally(function() {
-                    if (self._auditCancelSource === cancelSrc) {
-                        self.auditLoading = false;
-                    }
+                    self.auditError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.execute_audit_failed");
                 });
         },
         ensureChartInstance: function(propName, el) {
@@ -1621,6 +2002,7 @@ export default {
             this.resizeCharts();
         },
         renderForestPlot: function() {
+            var self = this;
             var chart = this.ensureChartInstance("_forestChart", this.$refs.forestCanvas);
             if (!chart) {
                 return;
@@ -1634,8 +2016,8 @@ export default {
             var unadj = res.scoreSummary && res.scoreSummary.unadjusted ? res.scoreSummary.unadjusted : null;
             if (unadj && isFiniteNumber(unadj.estimate)) {
                 items.push({
-                    label: "Model Score (Unadjusted)",
-                    covariate: unadj.covariate || "Model score",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.score_unadjusted"),
+                    covariate: unadj.covariate || this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.score_covariate_fallback"),
                     estimate: Number(unadj.estimate),
                     lower95: isFiniteNumber(unadj.lower95) ? Number(unadj.lower95) : Number(unadj.estimate),
                     upper95: isFiniteNumber(unadj.upper95) ? Number(unadj.upper95) : Number(unadj.estimate),
@@ -1653,7 +2035,9 @@ export default {
                     continue;
                 }
                 items.push({
-                    label: r.isModelScore ? "Model Score (Adjusted)" : String(r.term || r.covariate || "Term"),
+                    label: r.isModelScore
+                        ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.score_adjusted")
+                        : String(r.term || r.covariate || this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.term_fallback")),
                     covariate: String(r.covariate || r.term || ""),
                     estimate: Number(r.estimate),
                     lower95: isFiniteNumber(r.lower95) ? Number(r.lower95) : Number(r.estimate),
@@ -1737,7 +2121,7 @@ export default {
                     type: "log",
                     min: Math.max(LOG_CLAMP_MIN, Number((logMin * 0.78).toFixed(3))),
                     max: Math.min(LOG_CLAMP_MAX, Number((logMax * 1.28).toFixed(2))),
-                    name: measure + " (log scale, 95% CI)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.xaxis_ratio", { measure: measure }),
                     nameLocation: "middle",
                     nameGap: 30,
                     nameTextStyle: { fontWeight: "bold", color: "#334155", fontSize: 11.5 },
@@ -1757,7 +2141,7 @@ export default {
                     type: "value",
                     min: Number((linMin - pad).toFixed(3)),
                     max: Number((linMax + pad).toFixed(3)),
-                    name: "Regression Coefficient beta (95% CI)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.xaxis_linear"),
                     nameLocation: "middle",
                     nameGap: 30,
                     nameTextStyle: { fontWeight: "bold", color: "#334155", fontSize: 11.5 },
@@ -1782,18 +2166,30 @@ export default {
                             return "";
                         }
                         var v = params.data.value || [];
-                        var clipNote = (v[4] === 1 || v[5] === 1) ? " <em>(axis clamped to [0.02, 50])</em>" : "";
+                        var clipNote = (v[4] === 1 || v[5] === 1)
+                            ? " <em>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.tooltip_clamped")) + "</em>"
+                            : "";
                         var lines = [
                             "<strong>" + escapeHtml(meta.label) + "</strong>",
                             escapeHtml(measure) + ": <strong>" + escapeHtml(fmtFixed(meta.estimate, 3)) + "</strong>",
-                            "95% CI: [" + escapeHtml(fmtFixed(meta.lower95, 3)) + ", " + escapeHtml(fmtFixed(meta.upper95, 3)) + "]" + clipNote,
-                            "SE: " + escapeHtml(fmtFixed(meta.se, 3)) + " &middot; p = <strong>" + escapeHtml(fmtPValue(meta.pValue)) + "</strong>"
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.tooltip_ci", {
+                                lower: fmtFixed(meta.lower95, 3),
+                                upper: fmtFixed(meta.upper95, 3)
+                            })) + clipNote,
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.tooltip_se_p", {
+                                se: fmtFixed(meta.se, 3),
+                                p: fmtPValue(meta.pValue)
+                            }))
                         ];
                         if (isFiniteNumber(meta.qValue)) {
-                            lines.push("BH q-value: " + escapeHtml(fmtPValue(meta.qValue)));
+                            lines.push(escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.tooltip_bh_q", {
+                                q: fmtPValue(meta.qValue)
+                            })));
                         }
                         if (meta.estimator) {
-                            lines.push("Estimator: " + escapeHtml(meta.estimator));
+                            lines.push(escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.tooltip_estimator", {
+                                estimator: self.formatEstimator(meta.estimator)
+                            })));
                         }
                         return lines.join("<br/>");
                     }
@@ -1811,7 +2207,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Effect Estimate",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.series_effect_estimate"),
                         type: "custom",
                         renderItem: function(params, api) {
                             var est = api.value(0);
@@ -1894,7 +2290,9 @@ export default {
                             symbol: "none",
                             lineStyle: { color: "#94a3b8", type: "dashed", width: 1.6 },
                             label: {
-                                formatter: isRatio ? "Null (1.0)" : "Null (0.0)",
+                                formatter: isRatio
+                                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.null_ratio")
+                                    : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.null_linear"),
                                 position: "insideEndTop",
                                 color: "#64748b",
                                 fontSize: 10.5
@@ -1909,16 +2307,32 @@ export default {
             chart.setOption(opt, true);
         },
         renderNestedPlot: function() {
+            var self = this;
             var chart = this.ensureChartInstance("_nestedChart", this.$refs.nestedCanvas);
             if (!chart) {
                 return;
             }
             var nm = this.auditResult && this.auditResult.nestedModels ? this.auditResult.nestedModels : {};
-            var metricName = nm.metricName || "Metric";
+            var metricName = nm.metricName || this.$t("globals.common.metric");
             var entries = [
-                { label: "Model Score\nOnly", full: "Model Score Only", obj: nm.scoreOnly || {}, color: PANDORA_PALETTE[0] },
-                { label: "Covariates\nOnly", full: "Covariates Only", obj: nm.covariatesOnly || {}, color: "#64748b" },
-                { label: "Covariates\n+ Score", full: "Covariates + Score", obj: nm.combined || {}, color: PANDORA_PALETTE[2] }
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.nested_score_only_axis"),
+                    full: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.nested_score_only_full"),
+                    obj: nm.scoreOnly || {},
+                    color: PANDORA_PALETTE[0]
+                },
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.nested_cov_only_axis"),
+                    full: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.nested_cov_only_full"),
+                    obj: nm.covariatesOnly || {},
+                    color: "#64748b"
+                },
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.nested_combined_axis"),
+                    full: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.nested_combined_full"),
+                    obj: nm.combined || {},
+                    color: PANDORA_PALETTE[2]
+                }
             ];
 
             var cats = [];
@@ -1985,7 +2399,10 @@ export default {
                             escapeHtml(metricName) + ": <strong>" + escapeHtml(fmtFixed(d.value, 3)) + "</strong>"
                         ];
                         if (isFiniteNumber(d.lower95) && isFiniteNumber(d.upper95)) {
-                            lines.push("95% CI: [" + escapeHtml(fmtFixed(d.lower95, 3)) + ", " + escapeHtml(fmtFixed(d.upper95, 3)) + "]");
+                            lines.push(escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.tooltip_ci", {
+                                lower: fmtFixed(d.lower95, 3),
+                                upper: fmtFixed(d.upper95, 3)
+                            })));
                         }
                         return lines.join("<br/>");
                     }
@@ -2027,7 +2444,7 @@ export default {
                         }
                     },
                     {
-                        name: "95% CI",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.charts.ci_95_label"),
                         type: "custom",
                         silent: true,
                         z: 5,
@@ -2072,7 +2489,7 @@ export default {
             var opt = which === "forest" ? this._forestOption : this._nestedOption;
             var svgXml = renderEchartsOptionToSvg(echarts, opt, 860, Math.max(420, this.forestHeightPx + 80));
             if (!svgXml) {
-                this.$message.warning("Unable to export SVG right now.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.export_svg_failed"));
                 return;
             }
             var fname = "pandora_confounder_" + which + "_" + this.source + ".svg";
@@ -2083,14 +2500,18 @@ export default {
             var opt = which === "forest" ? this._forestOption : this._nestedOption;
             var isForest = which === "forest";
             var title = isForest
-                ? "Confounder Audit Forest Plot (" + this.effectMeasureLabel + ")"
-                : "Nested Incremental Value (" + ((this.auditResult && this.auditResult.nestedModels && this.auditResult.nestedModels.metricName) || "Metric") + ")";
+                ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.forest_title", { measure: this.effectMeasureLabel })
+                : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.nested_title", {
+                    metric: (this.auditResult && this.auditResult.nestedModels && this.auditResult.nestedModels.metricName) || this.$t("globals.common.metric")
+                });
             var subtitle = (this.auditResult && this.auditResult.modelLabel ? this.auditResult.modelLabel + " · " : "") +
-                (this.source === "external" ? "External Cohort" : "Holdout Partition");
+                (this.source === "external"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.source_external")
+                    : this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.source_holdout"));
             var sig = this.pinBaseSignature + "|" + which;
             var svgXml = isFigurePinned(sig) ? "" : renderEchartsOptionToSvg(echarts, opt, 860, Math.max(420, this.forestHeightPx + 80));
             if (!isFigurePinned(sig) && !svgXml) {
-                this.$message.warning("No rendered chart available to pin.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.no_chart"));
                 return;
             }
             togglePinFigure({
@@ -2103,13 +2524,13 @@ export default {
             })
                 .then(function(res) {
                     if (res && res.pinned) {
-                        self.$message.success("Pinned figure to Publication Pack.");
+                        self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.pinned_success"));
                     } else {
-                        self.$message.info("Removed figure from Publication Pack.");
+                        self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.removed_info"));
                     }
                 })
                 .catch(function(err) {
-                    self.$message.warning((err && err.message) || "Could not update Publication Pack.");
+                    self.$message.warning((err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.pin.update_failed"));
                 });
         },
         handleDownloadCsv: function() {
@@ -2181,6 +2602,25 @@ export default {
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: #475569;
+}
+
+.cap-label-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.cap-scale-wrap {
+    display: inline-flex;
+    align-items: center;
+}
+
+.cap-th-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    line-height: 1.25;
 }
 
 .cap-select-sm {

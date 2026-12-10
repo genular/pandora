@@ -1,21 +1,35 @@
 {
-	"views": {
-		"apps": {
-			"supervised_learning": {
-				"exploration": {
-					"components": {
-						"tabs": {
-							"datasetsTab": {
-								"components": {
-									"tabs": {
-										"catBoostTab": {}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "tabs": {
+              "datasetsTab": {
+                "components": {
+                  "tabs": {
+                    "catBoostTab": {
+                      "loading": "Processing",
+                      "form": {
+                        "k_folds": "k-fold size",
+                        "cv_repeats": "CV Repeats",
+                        "tune_length": "TuneLength",
+                        "random_seed": "Random Seed",
+                        "calculate": "Calculate"
+                      },
+                      "placeholder_todo": "Results view is not yet available.",
+                      "alert": {
+                        "disabled_title": "Notification",
+                        "disabled_description": "Unfortunately this function is currently disabled."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

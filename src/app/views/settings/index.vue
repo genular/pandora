@@ -1,16 +1,16 @@
 <template>
     <div class="app-container settings-container" v-loading="requestLoading" :element-loading-text="$t('globals.page_loading')">
         <header class="settings-page-header">
-            <h2 class="settings-page-title">Account &amp; System Settings</h2>
+            <h2 class="settings-page-title">{{ $t("views.settings.page.title") }}</h2>
             <p class="settings-page-subtitle">
-                Manage your profile details, API configuration, diagnostic logs, and account controls.
+                {{ $t("views.settings.page.subtitle") }}
             </p>
         </header>
         <el-row :gutter="16" class="settings-row">
             <!-- AVATAR -->
             <el-col :xs="24" :sm="24" :md="6" :lg="4" class="settings-col">
                 <el-card class="box-card avatar-card">
-                    <img :src="user_settings_server_address_backend + '/backend/user/avatar?id=' + user_id + '&size=256'" class="avatar-image" alt="User avatar" />
+                    <img :src="user_settings_server_address_backend + '/backend/user/avatar?id=' + user_id + '&size=256'" class="avatar-image" :alt="$t('views.settings.page.avatar_alt')" />
                     <div v-if="settingsForm.username || settingsForm.email" class="avatar-meta">
                         <div v-if="settingsForm.username" class="avatar-username" :title="settingsForm.username">{{ settingsForm.username }}</div>
                         <div v-if="settingsForm.email" class="avatar-email" :title="settingsForm.email">{{ settingsForm.email }}</div>
@@ -28,10 +28,26 @@
                         <el-form ref="settingsForm" :model="settingsForm" :label-position="isMobile ? 'top' : 'right'" :label-width="isMobile ? 'auto' : '155px'" size="small">
                             <!-- Account Information Section -->
                             <div class="settings-form-group">
-                                <el-form-item :label="$t('views.settings.account_information.username')">
+                                <el-form-item>
+                                    <span slot="label" class="settings-label-with-help">
+                                        <span>{{ $t("views.settings.account_information.username") }}</span>
+                                        <help-tooltip
+                                            :content="$t('views.settings.tooltips.username_managed')"
+                                            :aria-label="$t('views.settings.account_information.username')"
+                                            placement="top"
+                                        />
+                                    </span>
                                     <el-input name="username" type="text" prop="username" v-model="settingsForm.username" disabled></el-input>
                                 </el-form-item>
-                                <el-form-item :label="$t('views.settings.account_information.email_address')">
+                                <el-form-item>
+                                    <span slot="label" class="settings-label-with-help">
+                                        <span>{{ $t("views.settings.account_information.email_address") }}</span>
+                                        <help-tooltip
+                                            :content="$t('views.settings.tooltips.email_managed')"
+                                            :aria-label="$t('views.settings.account_information.email_address')"
+                                            placement="top"
+                                        />
+                                    </span>
                                     <el-input name="email_address" type="text" prop="email" v-model="settingsForm.email" disabled></el-input>
                                 </el-form-item>
                             </div>
@@ -52,27 +68,34 @@
                                 <div class="ai-provider-header">
                                     <div class="ai-provider-title">
                                         <i class="el-icon-cpu ai-provider-title-icon" aria-hidden="true"></i>
-                                        <span>AI Assistant &amp; Interpretation</span>
+                                        <span>{{ $t("views.settings.ai.title") }}</span>
+                                        <help-tooltip
+                                            v-if="showAgyApiOption"
+                                            :content="$t('views.settings.tooltips.provider_comparison')"
+                                            :aria-label="$t('views.settings.ai.radiogroup_aria')"
+                                            placement="top"
+                                            :max-width="340"
+                                        />
                                     </div>
-                                    <el-button
-                                        v-if="showAgyApiOption"
-                                        type="text"
-                                        size="mini"
-                                        icon="el-icon-refresh"
-                                        class="ai-provider-refresh-btn"
-                                        :loading="assistantStatusLoading"
-                                        title="Refresh local agy-api status"
-                                        aria-label="Refresh local agy-api status"
-                                        @click="loadAssistantStatus(true)"
-                                    >
-                                        Refresh
-                                    </el-button>
+                                    <help-tooltip v-if="showAgyApiOption" :content="$t('views.settings.ai.refresh_status_tooltip')" placement="top">
+                                        <el-button
+                                            type="text"
+                                            size="mini"
+                                            icon="el-icon-refresh"
+                                            class="ai-provider-refresh-btn"
+                                            :loading="assistantStatusLoading"
+                                            :aria-label="$t('views.settings.ai.refresh_status_tooltip')"
+                                            @click="loadAssistantStatus(true)"
+                                        >
+                                            {{ $t("globals.common.refresh") }}
+                                        </el-button>
+                                    </help-tooltip>
                                 </div>
                                 <div
                                     v-if="showAgyApiOption"
                                     class="ai-provider-cards"
                                     role="radiogroup"
-                                    aria-label="AI Assistant Backend"
+                                    :aria-label="$t('views.settings.ai.radiogroup_aria')"
                                 >
                                     <button
                                         ref="providerCardAgy"
@@ -86,7 +109,12 @@
                                         @keydown="onProviderKeydown($event, 'agy_api')"
                                     >
                                         <span class="ai-provider-card-top">
-                                            <span class="ai-provider-card-name">Local agy-api (Host)</span>
+                                            <help-tooltip :content="$t('views.settings.tooltips.provider_agy_api')" placement="top">
+                                                <span class="ai-provider-card-name">
+                                                    {{ $t("views.settings.ai.provider_local") }}
+                                                    <i class="el-icon-question ai-inline-help-icon" aria-hidden="true"></i>
+                                                </span>
+                                            </help-tooltip>
                                             <span class="ai-provider-radio-dot" aria-hidden="true"></span>
                                         </span>
                                         <span class="ai-provider-badges">
@@ -97,12 +125,16 @@
                                                 <span class="ai-status-dot" aria-hidden="true"></span>
                                                 <span>{{ agyApiOnlineLabel }}</span>
                                             </span>
-                                            <span
+                                            <help-tooltip
                                                 v-if="agyApiInfo && agyApiInfo.read_only"
-                                                class="ai-meta-tag"
+                                                :content="$t('views.settings.tooltips.read_only_sandbox')"
+                                                placement="top"
                                             >
-                                                Read-only sandbox
-                                            </span>
+                                                <span class="ai-meta-tag">
+                                                    {{ $t("views.settings.ai.read_only_sandbox") }}
+                                                    <i class="el-icon-info ai-inline-help-icon" aria-hidden="true"></i>
+                                                </span>
+                                            </help-tooltip>
                                         </span>
                                     </button>
                                     <button
@@ -117,27 +149,40 @@
                                         @keydown="onProviderKeydown($event, 'api')"
                                     >
                                         <span class="ai-provider-card-top">
-                                            <span class="ai-provider-card-name">External API</span>
+                                            <help-tooltip :content="$t('views.settings.tooltips.provider_external_api')" placement="top">
+                                                <span class="ai-provider-card-name">
+                                                    {{ $t("views.settings.ai.provider_external") }}
+                                                    <i class="el-icon-question ai-inline-help-icon" aria-hidden="true"></i>
+                                                </span>
+                                            </help-tooltip>
                                             <span class="ai-provider-radio-dot" aria-hidden="true"></span>
                                         </span>
                                         <span class="ai-provider-card-desc">
-                                            OpenAI-compatible HTTPS endpoint &amp; personal key
+                                            {{ $t("views.settings.ai.provider_external_desc") }}
                                         </span>
                                     </button>
                                 </div>
                                 <p v-if="showAgyApiOption && agyApiInfo && !agyApiInfo.running" class="ai-provider-offline-hint">
-                                    Start host service: <code>sudo systemctl start agy-api</code>
+                                    {{ $t("views.settings.ai.offline_hint_prefix") }} <code>sudo systemctl start agy-api</code>
                                 </p>
                                 <div v-if="agyApiUnavailableWarning" class="ai-provider-warning" role="alert">
                                     <div class="ai-provider-warning-text">
                                         <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                                        <span>Local <code>agy-api</code> is currently unavailable on this host or not enabled for your account. Switch back to External API to continue using AI features.</span>
+                                        <span>{{ $t("views.settings.ai.unavailable_prefix") }} <code>agy-api</code> {{ $t("views.settings.ai.unavailable_suffix") }}</span>
                                     </div>
                                     <el-button size="mini" plain class="ai-provider-warning-btn" @click="selectLlmProvider('api')">
-                                        Switch to External API
+                                        {{ $t("views.settings.ai.switch_external_btn") }}
                                     </el-button>
                                 </div>
-                                <el-form-item label="Model" class="ai-model-form-item">
+                                <el-form-item class="ai-model-form-item">
+                                    <span slot="label" class="settings-label-with-help">
+                                        <span>{{ $t("views.settings.ai.model_label") }}</span>
+                                        <help-tooltip
+                                            :content="isAgyApiSelected && showAgyApiOption ? $t('views.settings.tooltips.model_agy_api') : $t('views.settings.tooltips.model_external_api')"
+                                            :aria-label="$t('views.settings.ai.model_label')"
+                                            placement="top"
+                                        />
+                                    </span>
                                     <el-select
                                         v-if="isAgyApiSelected && showAgyApiOption"
                                         key="agy-model-select"
@@ -162,7 +207,7 @@
                                         allow-create
                                         default-first-option
                                         clearable
-                                        :placeholder="'Default (' + defaultApiModel + ')'"
+                                        :placeholder="$t('views.settings.ai.default_model_placeholder', { model: defaultApiModel })"
                                         style="width: 100%;"
                                     >
                                         <el-option
@@ -176,14 +221,22 @@
                                 <div v-if="isAgyApiSelected" class="ai-local-credentials-note">
                                     <i class="el-icon-lock ai-local-note-icon" aria-hidden="true"></i>
                                     <span>
-                                        No external API key or endpoint is needed while using local <code>agy-api</code>.
+                                        {{ $t("views.settings.ai.local_note_prefix") }} <code>agy-api</code>.
                                         <template v-if="hasLlmKey">
-                                            Your saved encrypted key<template v-if="llmApiKeyHint"> ({{ llmApiKeyHint }})</template> remains securely stored untouched.
+                                            {{ llmApiKeyHint ? $t("views.settings.ai.local_note_saved_hint", { hint: llmApiKeyHint }) : $t("views.settings.ai.local_note_saved") }}
                                         </template>
                                     </span>
                                 </div>
                                 <template v-else>
-                                    <el-form-item :label="$t('views.settings.profile_information.llm_api_key.title')">
+                                    <el-form-item>
+                                        <span slot="label" class="settings-label-with-help">
+                                            <span>{{ $t("views.settings.profile_information.llm_api_key.title") }}</span>
+                                            <help-tooltip
+                                                :content="$t('views.settings.tooltips.llm_api_key')"
+                                                :aria-label="$t('views.settings.profile_information.llm_api_key.title')"
+                                                placement="top"
+                                            />
+                                        </span>
                                         <el-input
                                             name="llm_api_key"
                                             type="password"
@@ -195,29 +248,47 @@
                                             :placeholder="llmApiKeyPlaceholder"
                                         ></el-input>
                                         <el-checkbox v-if="hasLlmKey" v-model="clearLlmKey" class="llm-key-clear-toggle" @change="onClearLlmKeyChange">
-                                            Remove saved API key
+                                            {{ $t("views.settings.ai.remove_saved_key") }}
                                         </el-checkbox>
                                     </el-form-item>
-                                    <el-form-item :label="$t('views.settings.profile_information.llm_api_endpoint.title')">
+                                    <el-form-item>
+                                        <span slot="label" class="settings-label-with-help">
+                                            <span>{{ $t("views.settings.profile_information.llm_api_endpoint.title") }}</span>
+                                            <help-tooltip
+                                                :content="$t('views.settings.tooltips.llm_api_endpoint')"
+                                                :aria-label="$t('views.settings.profile_information.llm_api_endpoint.title')"
+                                                placement="top"
+                                            />
+                                        </span>
                                         <el-input name="llm_api_endpoint" type="text" prop="llm_api_endpoint" v-model="settingsForm.llm_api_endpoint"></el-input>
                                     </el-form-item>
                                 </template>
                             </div>
                             <!-- Recovery Key Section -->
                             <div class="settings-form-group settings-form-divider">
-                                <el-form-item :label="$t('views.settings.profile_information.registration_key.title')">
+                                <el-form-item>
+                                    <span slot="label" class="settings-label-with-help">
+                                        <span>{{ $t("views.settings.profile_information.registration_key.title") }}</span>
+                                        <help-tooltip
+                                            :content="$t('views.settings.tooltips.recovery_key')"
+                                            :aria-label="$t('views.settings.profile_information.registration_key.title')"
+                                            placement="top"
+                                        />
+                                    </span>
                                     <div class="recovery-key-row">
                                         <el-input
                                             name="registration_key"
                                             type="text"
                                             readonly
                                             :value="recoveryKeyDisplay"
-                                            placeholder="No personal recovery key configured"
+                                            :placeholder="$t('views.settings.recovery.missing_placeholder')"
                                         ></el-input>
-                                        <el-button size="small" plain icon="el-icon-refresh-right" title="Generate new unique 32-char recovery key" :loading="rotatingKey" @click="handleRotateRecoveryKey">Rotate</el-button>
+                                        <help-tooltip :content="$t('views.settings.tooltips.rotate_recovery_key')" placement="top">
+                                            <el-button size="small" plain icon="el-icon-refresh-right" :loading="rotatingKey" @click="handleRotateRecoveryKey">{{ $t("views.settings.recovery.rotate_btn") }}</el-button>
+                                        </help-tooltip>
                                     </div>
                                     <p v-if="showMissingRecoveryKeyWarn" class="recovery-key-warn">
-                                        No personal recovery key is configured. Click <strong>Rotate</strong> to generate a unique 32-character recovery key for password recovery.
+                                        {{ $t("views.settings.recovery.missing_warn") }}
                                     </p>
                                 </el-form-item>
                             </div>
@@ -225,7 +296,7 @@
                         <!-- Action Buttons -->
                         <div class="settings-card-actions settings-profile-actions">
                             <el-button size="medium" plain icon="el-icon-chat-dot-round" class="settings-open-ai-btn" @click="openAiAssistant">
-                                Open AI Assistant
+                                {{ $t("views.settings.ai.open_assistant_btn") }}
                             </el-button>
                             <el-button size="medium" type="primary" class="settings-save-btn" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="updateProfile">
                                 {{ $t("views.settings.profile_information.save_button") }}
@@ -239,51 +310,66 @@
                 <el-card class="box-card">
                     <div slot="header" class="clearfix settings-card-title">
                         <i class="fa fa-key settings-card-icon" style="color: #0f766e;" aria-hidden="true"></i>
-                        <span>Personal API Keys &amp; OpenAPI Reference</span>
+                        <span>{{ $t("views.settings.api_card.title") }}</span>
                     </div>
                     <p class="settings-section-hint">
-                        Generate, reveal, copy, or delete personal API keys (up to 10 per account) and explore live OpenAPI 3.0.3 documentation with interactive endpoint testing.
+                        {{ $t("views.settings.api_card.hint") }}
                     </p>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                         <el-button size="small" type="primary" plain icon="fa fa-key" @click="$router.push('/api/index')">
-                            Manage API Keys
+                            {{ $t("views.settings.api_card.manage_btn") }}
                         </el-button>
                         <el-button size="small" plain icon="fa fa-book" @click="$router.push('/api/index?tab=reference')">
-                            OpenAPI Docs
+                            {{ $t("views.settings.api_card.docs_btn") }}
                         </el-button>
                     </div>
                 </el-card>
                 <el-card v-if="isGlobalAdmin" ref="debugCard" class="box-card" :class="{ 'is-focused-section': highlightedSection === 1 }">
                     <div slot="header" class="clearfix settings-card-title">
                         <i class="fa fa-shield settings-card-icon" style="color: #2563eb;" aria-hidden="true"></i>
-                        <span>Platform Administration &amp; Debugging</span>
+                        <span>{{ $t("views.settings.admin_card.title") }}</span>
                     </div>
                     <p class="settings-section-hint">
-                        Manage users, roles, global SIMON queues, storage, ML catalogs, and audit logs in the Administration Center, or export diagnostic bundles.
+                        {{ $t("views.settings.admin_card.hint") }}
                     </p>
                     <div style="margin-bottom: 10px;">
                         <el-button size="small" type="primary" icon="fa fa-shield" style="width: 100%; font-weight: 600;" @click="$router.push('/admin/index')">
-                            Open Administration Center
+                            {{ $t("views.settings.admin_card.open_btn") }}
                         </el-button>
                     </div>
                     <div class="debug-actions">
-                        <el-button size="small" plain icon="el-icon-refresh" :disabled="$config.isDemoServer == true" @click="triggerSystemUpdate">Update</el-button>
+                        <el-button size="small" plain icon="el-icon-refresh" :disabled="$config.isDemoServer == true" @click="triggerSystemUpdate">{{ $t("globals.common.update") }}</el-button>
                         <div class="debug-log-buttons">
-                            <el-button size="small" plain icon="el-icon-download" :disabled="$config.isDemoServer == true" @click="generateSystemLogFile">System log file</el-button>
-                            <el-button size="small" plain icon="el-icon-document" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">Browser log file</el-button>
+                            <span class="debug-btn-with-help">
+                                <help-tooltip :content="$t('views.settings.tooltips.system_log_file')" :wrap-focusable="true" placement="top">
+                                    <el-button size="small" plain icon="el-icon-download" :disabled="$config.isDemoServer == true" @click="generateSystemLogFile">{{ $t("views.settings.admin_card.system_log_btn") }}</el-button>
+                                </help-tooltip>
+                                <help-tooltip :content="$t('views.settings.tooltips.system_log_file')" :aria-label="$t('views.settings.admin_card.system_log_btn')" placement="top" />
+                            </span>
+                            <span class="debug-btn-with-help">
+                                <help-tooltip :content="$t('views.settings.tooltips.browser_log_file')" :wrap-focusable="true" placement="top">
+                                    <el-button size="small" plain icon="el-icon-document" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">{{ $t("views.settings.admin_card.browser_log_btn") }}</el-button>
+                                </help-tooltip>
+                                <help-tooltip :content="$t('views.settings.tooltips.browser_log_file')" :aria-label="$t('views.settings.admin_card.browser_log_btn')" placement="top" />
+                            </span>
                         </div>
                     </div>
                 </el-card>
                 <el-card v-else ref="debugCard" class="box-card">
                     <div slot="header" class="clearfix settings-card-title">
                         <i class="el-icon-document settings-card-icon" aria-hidden="true"></i>
-                        <span>Client Diagnostics</span>
+                        <span>{{ $t("views.settings.client_diagnostics.title") }}</span>
                     </div>
                     <p class="settings-section-hint">
-                        Export your local browser console diagnostic log if requested by your platform administrator.
+                        {{ $t("views.settings.client_diagnostics.hint") }}
                     </p>
                     <div class="debug-actions">
-                        <el-button size="small" plain icon="el-icon-document" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">Export browser log</el-button>
+                        <span class="debug-btn-with-help">
+                            <help-tooltip :content="$t('views.settings.tooltips.browser_log_file')" :wrap-focusable="true" placement="top">
+                                <el-button size="small" plain icon="el-icon-document" :disabled="$config.isDemoServer == true" @click="generateBrowserLogFile">{{ $t("views.settings.client_diagnostics.export_btn") }}</el-button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.settings.tooltips.browser_log_file')" :aria-label="$t('views.settings.client_diagnostics.export_btn')" placement="top" />
+                        </span>
                     </div>
                 </el-card>
                 <el-card ref="dangerCard" class="box-card danger-card" :class="{ 'is-focused-section': highlightedSection === 2 }">
@@ -292,7 +378,7 @@
                         <span>{{ $t("views.settings.danger_area.title") }}</span>
                     </div>
                     <p class="settings-danger-hint">
-                        Deleting your account is permanent and cannot be undone. All associated profile settings and personal workspace data will be removed.
+                        {{ $t("views.settings.danger.hint") }}
                     </p>
                     <div class="settings-card-actions">
                         <el-button size="small" type="danger" plain icon="el-icon-delete" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="deleteAccount">
@@ -303,14 +389,14 @@
             </el-col>
         </el-row>
         <el-dialog
-            title="Save Your New Recovery Key"
+            :title="$t('views.settings.recovery.dialog_title')"
             :visible.sync="recoveryKeyDialogVisible"
             width="480px"
             :close-on-click-modal="false"
             @close="clearOneTimeRecoveryKey"
         >
             <el-alert
-                title="This recovery key is shown only once. Copy and store it in a secure location before closing this dialog."
+                :title="$t('views.settings.recovery.dialog_alert')"
                 type="warning"
                 :closable="false"
                 show-icon
@@ -323,16 +409,16 @@
                     :value="oneTimeRecoveryKey"
                     class="recovery-key-once-input"
                 ></el-input>
-                <el-button size="small" type="primary" icon="el-icon-document-copy" @click="copyRecoveryKey">Copy</el-button>
+                <el-button size="small" type="primary" icon="el-icon-document-copy" @click="copyRecoveryKey">{{ $t("globals.buttons.copy") }}</el-button>
             </div>
             <span slot="footer" class="dialog-footer">
-                <el-button type="primary" size="small" @click="recoveryKeyDialogVisible = false">I have saved this key</el-button>
+                <el-button type="primary" size="small" @click="recoveryKeyDialogVisible = false">{{ $t("views.settings.recovery.dialog_confirm_saved") }}</el-button>
             </span>
         </el-dialog>
         <footer class="settings-version-footer">
-            <span>PANDORA {{ packageVersion }} ({{ packageEnviroment }})</span>
+            <span>{{ $t("views.settings.footer.version", { version: packageVersion, env: packageEnviroment }) }}</span>
             <span class="footer-sep" aria-hidden="true">&middot;</span>
-            <span>Developed by the <a href="https://atomic-lab.org" target="_blank" rel="noopener noreferrer">aTomic Lab</a></span>
+            <span>{{ $t("views.settings.footer.developed_by_prefix") }} <a href="https://atomic-lab.org" target="_blank" rel="noopener noreferrer">aTomic Lab</a></span>
         </footer>
     </div>
 </template>
@@ -431,52 +517,54 @@ export default {
         isGlobalAdmin() {
             return parseInt(this.user_role, 10) === 1;
         },
-        recoveryKeyDisplay() {
-            return this.hasRecoveryKey ? "Configured (hidden for security)" : "";
+        recoveryKeyDisplay: function () {
+            return this.hasRecoveryKey ? this.$t("views.settings.recovery.configured_display") : "";
         },
-        showMissingRecoveryKeyWarn() {
+        showMissingRecoveryKeyWarn: function () {
             return this.settingsForm && this.settingsForm.username !== null && !this.hasRecoveryKey;
         },
-        llmApiKeyPlaceholder() {
+        llmApiKeyPlaceholder: function () {
             if (this.clearLlmKey) {
-                return "Will be removed when you save";
+                return this.$t("views.settings.ai.key_placeholder_removing");
             }
             if (this.hasLlmKey) {
                 return this.llmApiKeyHint
-                    ? "Saved (" + this.llmApiKeyHint + ") — leave blank to keep"
-                    : "Saved (hidden) — leave blank to keep";
+                    ? this.$t("views.settings.ai.key_placeholder_saved_hint", { hint: this.llmApiKeyHint })
+                    : this.$t("views.settings.ai.key_placeholder_saved");
             }
-            return "Enter API key";
+            return this.$t("views.settings.ai.key_placeholder_enter");
         },
-        agyApiInfo() {
+        agyApiInfo: function () {
             return this.assistantStatus && this.assistantStatus.agy_api ? this.assistantStatus.agy_api : null;
         },
-        showAgyApiOption() {
+        showAgyApiOption: function () {
             return Boolean(this.agyApiInfo && this.agyApiInfo.available && this.agyApiInfo.allowed_for_user);
         },
-        isAgyApiSelected() {
+        isAgyApiSelected: function () {
             return this.settingsForm.llm_provider === "agy_api";
         },
-        agyApiUnavailableWarning() {
+        agyApiUnavailableWarning: function () {
             return this.isAgyApiSelected && this.assistantStatus !== null && !this.showAgyApiOption;
         },
-        agyApiModels() {
+        agyApiModels: function () {
             return this.agyApiInfo && Array.isArray(this.agyApiInfo.models) ? this.agyApiInfo.models : [];
         },
-        agyApiOnlineLabel() {
+        agyApiOnlineLabel: function () {
             if (!this.agyApiInfo || !this.agyApiInfo.running) {
-                return "Installed — service offline";
+                return this.$t("views.settings.ai.status_offline");
             }
             var workers = typeof this.agyApiInfo.healthy_workers === "number" ? this.agyApiInfo.healthy_workers : 0;
             var modelCount = this.agyApiModels.length;
-            return "Online \u00b7 " + workers + "w \u00b7 " + modelCount + " models";
+            return this.$tc("views.settings.ai.status_online", modelCount, { workers: workers, models: modelCount });
         },
-        agyModelPlaceholder() {
+        agyModelPlaceholder: function () {
             var serverDefault =
                 this.agyApiInfo && typeof this.agyApiInfo.default_model === "string" && this.agyApiInfo.default_model.trim() !== ""
                     ? this.agyApiInfo.default_model.trim()
                     : "";
-            return serverDefault ? "Server default (" + serverDefault + ")" : "Server default";
+            return serverDefault
+                ? this.$t("views.settings.ai.server_default_model", { model: serverDefault })
+                : this.$t("views.settings.ai.server_default");
         },
         systemUpdate: {
             get() {
@@ -536,12 +624,12 @@ export default {
                             this.defaultApiModel = msg.default_api_model.trim();
                         }
                     } else if (isRefresh) {
-                        this.$message.warning("Could not refresh AI assistant status.");
+                        this.$message.warning(this.$t("views.settings.toasts.assistant_status_refresh_failed"));
                     }
                 })
                 .catch(() => {
                     if (isRefresh) {
-                        this.$message.warning("Could not refresh AI assistant status.");
+                        this.$message.warning(this.$t("views.settings.toasts.assistant_status_refresh_failed"));
                     }
                 })
                 .then(() => {
@@ -637,20 +725,21 @@ export default {
         clearOneTimeRecoveryKey() {
             this.oneTimeRecoveryKey = "";
         },
-        deleteAccount() {
+        deleteAccount: function () {
             this.$message({
                 type: "info",
-                message: "Not available in this version",
+                message: this.$t("views.settings.toasts.delete_not_available"),
             });
         },
-        copyRecoveryKey() {
-            var rk = this.oneTimeRecoveryKey ? String(this.oneTimeRecoveryKey) : "";
+        copyRecoveryKey: function () {
+            var self = this;
+            var rk = self.oneTimeRecoveryKey ? String(self.oneTimeRecoveryKey) : "";
             if (!rk) {
                 return;
             }
             if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-                navigator.clipboard.writeText(rk).then(() => {
-                    this.$message.success("Recovery key copied to clipboard.");
+                navigator.clipboard.writeText(rk).then(function () {
+                    self.$message.success(self.$t("views.settings.toasts.recovery_copied"));
                 });
             } else {
                 var ta = document.createElement("textarea");
@@ -659,53 +748,54 @@ export default {
                 ta.select();
                 document.execCommand("copy");
                 document.body.removeChild(ta);
-                this.$message.success("Recovery key copied to clipboard.");
+                self.$message.success(self.$t("views.settings.toasts.recovery_copied"));
             }
         },
-        handleRotateRecoveryKey() {
-            this.$prompt(
-                "Generate a new unique 32-character personal recovery key? Your previous recovery key will stop working for password recovery. Enter your current password to confirm.",
-                "Rotate Personal Recovery Key",
+        handleRotateRecoveryKey: function () {
+            var self = this;
+            self.$prompt(
+                self.$t("views.settings.toasts.rotate_prompt_body"),
+                self.$t("views.settings.toasts.rotate_prompt_title"),
                 {
-                    confirmButtonText: "Generate Key",
-                    cancelButtonText: "Cancel",
+                    confirmButtonText: self.$t("views.settings.toasts.rotate_confirm_btn"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
                     inputType: "password",
-                    inputPlaceholder: "Current password",
+                    inputPlaceholder: self.$t("views.settings.toasts.current_password_placeholder"),
                     inputValidator: function (val) {
-                        return val && String(val).length > 0 ? true : "Current password is required.";
+                        return val && String(val).length > 0 ? true : self.$t("views.settings.toasts.current_password_required");
                     },
                     type: "warning",
                 }
             )
-                .then((promptResult) => {
+                .then(function (promptResult) {
                     var currentPassword = promptResult && typeof promptResult.value === "string" ? promptResult.value : "";
-                    this.rotatingKey = true;
+                    self.rotatingKey = true;
                     rotatePersonalRecoveryKey({ current_password: currentPassword })
-                        .then((response) => {
-                            this.rotatingKey = false;
+                        .then(function (response) {
+                            self.rotatingKey = false;
                             if (response && response.data && response.data.success && response.data.recovery_key) {
-                                this.hasRecoveryKey = true;
-                                this.$store.commit("SET_HAS_RECOVERY_KEY", true);
-                                this.oneTimeRecoveryKey = String(response.data.recovery_key);
-                                this.recoveryKeyDialogVisible = true;
+                                self.hasRecoveryKey = true;
+                                self.$store.commit("SET_HAS_RECOVERY_KEY", true);
+                                self.oneTimeRecoveryKey = String(response.data.recovery_key);
+                                self.recoveryKeyDialogVisible = true;
                             } else {
                                 var failMsg =
                                     response && response.data && typeof response.data.message === "string" && response.data.message
                                         ? response.data.message
-                                        : "Could not rotate recovery key.";
-                                this.$message.error(failMsg);
+                                        : self.$t("views.settings.toasts.rotate_failed");
+                                self.$message.error(failMsg);
                             }
                         })
-                        .catch((error) => {
-                            this.rotatingKey = false;
+                        .catch(function (error) {
+                            self.rotatingKey = false;
                             var errMsg =
                                 error && error.response && error.response.data && typeof error.response.data.message === "string" && error.response.data.message
                                     ? error.response.data.message
-                                    : "Could not rotate recovery key.";
-                            this.$message.error(errMsg);
+                                    : self.$t("views.settings.toasts.rotate_failed");
+                            self.$message.error(errMsg);
                         });
                 })
-                .catch(() => {});
+                .catch(function () {});
         },
         async updateProfile() {
             var selectedProvider = this.settingsForm.llm_provider === "agy_api" ? "agy_api" : "api";
@@ -735,17 +825,18 @@ export default {
 
             var needsPassword = emailChanged || payload.clear_llm_key === true || typeof payload.llm_api_key === "string";
             if (needsPassword) {
+                var self = this;
                 try {
                     var promptResult = await this.$prompt(
-                        "Enter your current password to confirm updating sensitive account credentials.",
-                        "Confirm Current Password",
+                        this.$t("views.settings.toasts.confirm_password_body"),
+                        this.$t("views.settings.toasts.confirm_password_title"),
                         {
-                            confirmButtonText: "Confirm & Save",
-                            cancelButtonText: "Cancel",
+                            confirmButtonText: this.$t("views.settings.toasts.confirm_and_save_btn"),
+                            cancelButtonText: this.$t("globals.buttons.cancel"),
                             inputType: "password",
-                            inputPlaceholder: "Current password",
+                            inputPlaceholder: this.$t("views.settings.toasts.current_password_placeholder"),
                             inputValidator: function (val) {
-                                return val && String(val).length > 0 ? true : "Current password is required.";
+                                return val && String(val).length > 0 ? true : self.$t("views.settings.toasts.current_password_required");
                             },
                             type: "warning",
                         }
@@ -758,7 +849,7 @@ export default {
 
             try {
                 this.requestLoading = true;
-                const response = await updateUserProfile(payload);
+                var response = await updateUserProfile(payload);
 
                 if (response && response.data && response.data.success) {
                     this.$store.commit("SET_LLM_PROVIDER", selectedProvider);
@@ -768,14 +859,16 @@ export default {
                     this.clearLlmKey = false;
                     this.$message({
                         type: "success",
-                        message: "Profile updated successfully!",
+                        message: this.$t("views.settings.toasts.profile_updated"),
                     });
                     this.getUserDetails();
                     this.loadAssistantStatus(false);
                 } else {
                     this.$message({
                         type: "error",
-                        message: "Failed to update profile: " + (response && response.data ? response.data.message : "Unknown error"),
+                        message: this.$t("views.settings.toasts.profile_update_failed", {
+                            message: (response && response.data && response.data.message) || this.$t("views.settings.toasts.unknown_error"),
+                        }),
                     });
                 }
             } catch (error) {
@@ -783,7 +876,7 @@ export default {
                 var errMsg =
                     error && error.response && error.response.data && typeof error.response.data.message === "string" && error.response.data.message
                         ? error.response.data.message
-                        : "An error occurred while updating your profile.";
+                        : this.$t("views.settings.toasts.profile_update_error");
                 this.$message({
                     type: "error",
                     message: errMsg,
@@ -792,10 +885,11 @@ export default {
                 this.requestLoading = false;
             }
         },
-        generateSystemLogFile() {
-            this.requestLoading = true;
+        generateSystemLogFile: function () {
+            var self = this;
+            self.requestLoading = true;
             ApiGenerateSystemLogFileDownloadLink({})
-                .then((response) => {
+                .then(function (response) {
                     if (
                         response &&
                         response.data &&
@@ -803,107 +897,105 @@ export default {
                         Array.isArray(response.data.message) &&
                         response.data.message.length > 0
                     ) {
-                        this.$alert(downloadItemsTemplate(response.data.message), "Download links", {
+                        self.$alert(downloadItemsTemplate(response.data.message), self.$t("views.settings.toasts.download_links_title"), {
                             dangerouslyUseHTMLString: true,
-                            callback: () => {},
+                            callback: function () {},
                         });
                     } else {
-                        this.$message({
+                        self.$message({
                             type: "error",
                             message:
                                 (response && response.data && typeof response.data.message === "string" && response.data.message) ||
-                                (this.$te("views.settings.messages.system_log_empty")
-                                    ? this.$t("views.settings.messages.system_log_empty")
-                                    : "Could not generate system log file or no log files were returned."),
+                                self.$t("views.settings.messages.system_log_empty"),
                         });
                     }
-                    this.requestLoading = false;
+                    self.requestLoading = false;
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     console.log(error);
-                    this.requestLoading = false;
-                    this.$message({
+                    self.requestLoading = false;
+                    self.$message({
                         type: "error",
-                        message: this.$te("views.settings.messages.system_log_error")
-                            ? this.$t("views.settings.messages.system_log_error")
-                            : "Failed to generate system log file. Please try again later.",
+                        message: self.$t("views.settings.messages.system_log_error"),
                     });
                 });
         },
-        generateBrowserLogFile() {
+        generateBrowserLogFile: function () {
             if (typeof console.everything !== "undefined") {
                 if (console.everything.length > 0) {
                     try {
-                        const serialized = safeSerializeForLog(console.everything, 4, 4000);
-                        const browserLog = JSON.stringify(serialized, null, 2);
+                        var serialized = safeSerializeForLog(console.everything, 4, 4000);
+                        var browserLog = JSON.stringify(serialized, null, 2);
                         this.downloadText("browser.log", browserLog, "application/json;charset=utf-8");
                     } catch (err) {
                         console.error("Failed to serialize browser log:", err);
                         this.$message({
                             type: "error",
-                            message: this.$te("views.settings.messages.browser_log_error")
-                                ? this.$t("views.settings.messages.browser_log_error")
-                                : "Failed to export browser log.",
+                            message: this.$t("views.settings.messages.browser_log_error"),
                         });
                     }
                 } else {
                     this.$message({
                         type: "info",
-                        message: "Browser log is empty",
+                        message: this.$t("views.settings.toasts.browser_log_empty"),
                     });
                 }
             } else {
                 this.$message({
                     type: "info",
-                    message: "not found",
+                    message: this.$t("views.settings.toasts.browser_log_not_found"),
                 });
             }
         },
-        triggerSystemUpdate() {
-            this.$confirm(
-                    "This operation can permanently destroy all your data and settings. The process may take a few minutes.",
-                    "Update PANDORA to the latest version?", {
-                        confirmButtonText: "OK",
-                        cancelButtonText: "Cancel",
-                        type: "warning",
-                    }
-                )
-                .then(() => {
-                    this.systemUpdate = true;
+        triggerSystemUpdate: function () {
+            var self = this;
+            self.$confirm(
+                self.$t("views.settings.toasts.update_confirm_body"),
+                self.$t("views.settings.toasts.update_confirm_title"),
+                {
+                    confirmButtonText: self.$t("globals.buttons.ok"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
+                    type: "warning",
+                }
+            )
+                .then(function () {
+                    self.systemUpdate = true;
 
                     ApiSystemUpdate()
-                        .then(response => {
-                            const ok = Boolean(response && response.data && response.data.success === true);
-                            this.$message({
+                        .then(function (response) {
+                            var ok = Boolean(response && response.data && response.data.success === true);
+                            self.$message({
                                 type: ok ? "success" : "error",
-                                message: (response && response.data && response.data.message) || (ok ? "System updated successfully." : "System update failed."),
+                                message:
+                                    (response && response.data && response.data.message) ||
+                                    self.$t(ok ? "views.settings.toasts.update_success" : "views.settings.toasts.update_failed"),
                             });
-                            this.systemUpdate = false;
-                            if (this._reloadTimer) {
-                                clearTimeout(this._reloadTimer);
+                            self.systemUpdate = false;
+                            if (self._reloadTimer) {
+                                clearTimeout(self._reloadTimer);
                             }
                             // refresh page with 3 seconds timeout
-                            this._reloadTimer = setTimeout(() => {
-                                this._reloadTimer = null;
+                            self._reloadTimer = setTimeout(function () {
+                                self._reloadTimer = null;
                                 window.location.reload();
                             }, 3000);
                         })
-                        .catch(error => {
+                        .catch(function (error) {
                             // Handle any errors that occur during the update process
                             console.error("System update failed:", error);
 
-                            this.$message({
+                            self.$message({
                                 type: "error",
-                                message: "System update failed.",
+                                message: self.$t("views.settings.toasts.update_failed"),
                             });
-                            this.systemUpdate = false;
+                            self.systemUpdate = false;
                         });
                 })
-                .catch(() => {
+                .catch(function () {
                     // This block is executed if the user cancels the update
-                    this.$message({
+                    self.$message({
                         type: "info",
-                        message: "Update canceled",
+                        message: self.$t("views.settings.toasts.update_canceled"),
                     });
                 });
         }
@@ -983,6 +1075,25 @@ export default {
                 color: #dc2626;
             }
         }
+    }
+
+    .settings-label-with-help {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        line-height: 1.3;
+    }
+
+    .ai-inline-help-icon {
+        margin-left: 3px;
+        font-size: 12px;
+        color: #8492a6;
+    }
+
+    .debug-btn-with-help {
+        display: inline-flex;
+        align-items: center;
+        gap: 1px;
     }
 
     .settings-form-divider {

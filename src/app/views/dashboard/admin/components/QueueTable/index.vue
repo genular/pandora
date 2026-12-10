@@ -25,10 +25,10 @@
                     plain
                     :loading="manualRefreshing"
                     icon="el-icon-refresh"
-                    :title="tOr('views.dashboard.admin.components.QueueTable.filters.buttons.refresh', 'Refresh')"
+                    :title="$t('views.dashboard.admin.components.QueueTable.filters.buttons.refresh')"
                     @click="handleManualRefresh"
                 >
-                    {{ tOr("views.dashboard.admin.components.QueueTable.filters.buttons.refresh", "Refresh") }}
+                    {{ $t("views.dashboard.admin.components.QueueTable.filters.buttons.refresh") }}
                 </el-button>
                 <el-button class="filter-item queue-action-btn" size="small" type="primary" plain :loading="downloadLoading" v-waves icon="el-icon-download" @click="handleDownload">
                     {{ $t("views.dashboard.admin.components.QueueTable.filters.buttons.export") }}
@@ -56,8 +56,8 @@
         <!-- Mobile Card View (< 768px) -->
         <div v-if="isMobile" class="mobile-queue-cards">
             <div v-if="selectedQueueIDs.length > 0" class="mqc-selection-bar">
-                <span>{{ selectedQueueIDs.length }} selected</span>
-                <button type="button" class="mqc-clear-sel-btn" @click="clearMobileSelection">Clear</button>
+                <span>{{ $t("views.dashboard.admin.components.QueueTable.mobile.selected_count", { count: selectedQueueIDs.length }) }}</span>
+                <button type="button" class="mqc-clear-sel-btn" @click="clearMobileSelection">{{ $t("globals.common.clear") }}</button>
             </div>
             <div v-if="queueList.length === 0" class="mobile-queue-empty">
                 <span class="mqe-icon" aria-hidden="true">
@@ -70,7 +70,7 @@
                     plain
                     icon="el-icon-close"
                     @click="clearFilter"
-                >Clear filter</el-button>
+                >{{ $t("views.dashboard.admin.components.QueueTable.mobile.clear_filter") }}</el-button>
                 <el-button
                     v-else
                     size="small"
@@ -78,7 +78,7 @@
                     class="mqe-workspace-btn"
                     icon="el-icon-folder-opened"
                     @click="goToWorkspace"
-                >Go to Workspace</el-button>
+                >{{ $t("views.dashboard.admin.components.QueueTable.mobile.go_to_workspace") }}</el-button>
             </div>
             <article
                 v-for="row in queueList"
@@ -99,7 +99,7 @@
                         <el-checkbox
                             class="mqc-checkbox"
                             :value="isQueueRowSelected(row)"
-                            :aria-label="'Select task ' + row.queueID"
+                            :aria-label="$t('views.dashboard.admin.components.QueueTable.mobile.select_task_aria', { id: row.queueID })"
                             @click.native.stop
                             @change="toggleMobileRowSelection(row, $event)"
                         ></el-checkbox>
@@ -118,8 +118,8 @@
                                     size="mini"
                                     type="success"
                                     plain
-                                    :title="tOr('globals.buttons.save', 'Save')"
-                                    :aria-label="tOr('globals.buttons.save', 'Save')"
+                                    :title="$t('globals.buttons.save')"
+                                    :aria-label="$t('globals.buttons.save')"
                                     @click.stop="saveTableField(row, 'queueName')"
                                     icon="el-icon-check"
                                     circle
@@ -128,8 +128,8 @@
                                     size="mini"
                                     type="info"
                                     plain
-                                    :title="tOr('globals.buttons.cancel', 'Cancel')"
-                                    :aria-label="tOr('globals.buttons.cancel', 'Cancel')"
+                                    :title="$t('globals.buttons.cancel')"
+                                    :aria-label="$t('globals.buttons.cancel')"
                                     @click.stop="cancelTableFieldEdit(row, 'queueName')"
                                     icon="el-icon-close"
                                     circle
@@ -142,8 +142,8 @@
                                 v-if="row.edit && typeof row.edit.queueName !== 'undefined'"
                                 type="button"
                                 class="mqc-rename-btn"
-                                :title="tOr('views.dashboard.admin.components.QueueTable.table.operations.rename.title', 'Rename task')"
-                                :aria-label="tOr('views.dashboard.admin.components.QueueTable.table.operations.rename.title', 'Rename task')"
+                                :title="$t('views.dashboard.admin.components.QueueTable.table.operations.rename.title')"
+                                :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.rename.title')"
                                 @click.stop="startTableFieldEdit(row, 'queueName')"
                             >
                                 <i class="el-icon-edit" aria-hidden="true"></i>
@@ -183,11 +183,11 @@
                         <span v-if="row.queueProcessingTime">{{ row.queueProcessingTime | millisecondsToStr }}</span>
                         <span v-else>N/A</span>
                     </span>
-                    <span class="mqc-chip">
+                    <span class="mqc-chip" :title="$t('views.dashboard.admin.components.QueueTable.table.header_tooltips.sparsity')">
                         <span v-if="Number(row.sparsity) < 0.5" class="el-icon-success" aria-hidden="true"></span>
                         <span v-else-if="Number(row.sparsity) >= 0.5 && Number(row.sparsity) < 0.75" class="el-icon-warning" aria-hidden="true"></span>
                         <span v-else class="el-icon-error" aria-hidden="true"></span>
-                        <span>Sparsity {{ Math.round((Number(row.sparsity) || 0) * 100).toFixed(0) }}%</span>
+                        <span>{{ $t("views.dashboard.admin.components.QueueTable.mobile.sparsity_value", { percent: Math.round((Number(row.sparsity) || 0) * 100).toFixed(0) }) }}</span>
                     </span>
                     <span class="mqc-chip">
                         <span>{{ $t("views.dashboard.admin.components.QueueTable.table.header.extraction.title") }}:
@@ -197,7 +197,7 @@
                             }}</span>
                     </span>
                     <span v-if="getExpectedModelsCount(row) > 0" class="mqc-chip">
-                        <span>{{ row.modelsTotal || 0 }}/{{ getExpectedModelsCount(row) }} models</span>
+                        <span>{{ $tc("views.dashboard.admin.components.QueueTable.mobile.models_progress", getExpectedModelsCount(row), { done: row.modelsTotal || 0, total: getExpectedModelsCount(row) }) }}</span>
                     </span>
                 </div>
 
@@ -210,7 +210,7 @@
                         class="mqc-btn mqc-btn-explore"
                         icon="el-icon-data-analysis"
                         @click.stop="handleOperations('explore', row)"
-                    >Explore</el-button>
+                    >{{ $t("views.dashboard.admin.components.QueueTable.mobile.actions.explore") }}</el-button>
                     <el-button
                         v-if="canPauseRow(row)"
                         size="mini"
@@ -219,7 +219,7 @@
                         class="mqc-btn"
                         icon="el-icon-video-pause"
                         @click.stop="handleOperations('pause', row)"
-                    >Pause</el-button>
+                    >{{ $t("views.dashboard.admin.components.QueueTable.mobile.actions.pause") }}</el-button>
                     <el-button
                         v-if="canResumeRow(row)"
                         size="mini"
@@ -228,7 +228,7 @@
                         class="mqc-btn"
                         icon="el-icon-video-play"
                         @click.stop="handleOperations('resume', row)"
-                    >Resume</el-button>
+                    >{{ $t("views.dashboard.admin.components.QueueTable.mobile.actions.resume") }}</el-button>
                     <el-button
                         v-if="canCancelRow(row)"
                         size="mini"
@@ -237,21 +237,21 @@
                         class="mqc-btn"
                         icon="el-icon-close"
                         @click.stop="handleOperations('cancel', row)"
-                    >Cancel</el-button>
+                    >{{ $t("globals.buttons.cancel") }}</el-button>
                     <el-button
                         size="mini"
                         plain
                         class="mqc-btn"
                         icon="el-icon-info"
                         @click.stop="handleOperations('info', row)"
-                    >Info</el-button>
+                    >{{ $t("globals.common.info") }}</el-button>
                     <el-button
                         size="mini"
                         plain
                         class="mqc-btn"
                         icon="el-icon-download"
                         @click.stop="handleOperations('download', row)"
-                    >Download</el-button>
+                    >{{ $t("globals.common.download") }}</el-button>
                     <el-button
                         size="mini"
                         type="danger"
@@ -259,7 +259,7 @@
                         class="mqc-btn mqc-btn-delete"
                         icon="el-icon-delete"
                         @click.stop="handleOperations('delete', row)"
-                    >Delete</el-button>
+                    >{{ $t("globals.common.delete") }}</el-button>
                 </div>
 
                 <!-- Row 4: Expandable Live Telemetry toggle and drawer -->
@@ -270,7 +270,7 @@
                         class="mqc-telemetry-toggle"
                         :icon="isQueueExpanded(row.queueID) ? 'el-icon-arrow-up' : 'el-icon-arrow-down'"
                         @click.stop="toggleMobileTelemetry(row.queueID)"
-                    >{{ isQueueExpanded(row.queueID) ? "Hide Telemetry" : "Live Telemetry" }}</el-button>
+                    >{{ isQueueExpanded(row.queueID) ? $t("views.dashboard.admin.components.QueueTable.mobile.hide_telemetry") : $t("views.dashboard.admin.components.QueueTable.mobile.live_telemetry") }}</el-button>
                 </div>
                 <div v-if="isQueueExpanded(row.queueID)" class="mqc-telemetry-wrap" @click.stop>
                     <queue-telemetry-drawer
@@ -302,7 +302,22 @@
             :row-class-name="queueTableRowClassName"
             style="width: 100%"
         >
-            <el-table-column type="expand" width="38">
+            <el-table-column
+                type="expand"
+                width="38"
+                align="center"
+            >
+                <template slot="header">
+                    <span class="queue-expand-header-help">
+                        <help-tooltip
+                            icon="el-icon-data-line"
+                            :title="$t('views.dashboard.admin.components.QueueTable.table.header.telemetry')"
+                            :content="$t('views.dashboard.admin.components.QueueTable.table.header_tooltips.expand')"
+                            :aria-label="$t('views.dashboard.admin.components.QueueTable.table.header_tooltips.expand')"
+                            placement="top"
+                        />
+                    </span>
+                </template>
                 <template slot-scope="scope">
                     <div class="queue-telemetry-expand-wrap">
                         <queue-telemetry-drawer
@@ -352,8 +367,8 @@
                             <el-button
                                 v-if="!scope.row.edit.queueName"
                                 size="mini"
-                                :title="tOr('views.dashboard.admin.components.QueueTable.table.operations.rename.title', 'Rename task')"
-                                :aria-label="tOr('views.dashboard.admin.components.QueueTable.table.operations.rename.title', 'Rename task')"
+                                :title="$t('views.dashboard.admin.components.QueueTable.table.operations.rename.title')"
+                                :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.rename.title')"
                                 @click.stop="startTableFieldEdit(scope.row, 'queueName')"
                                 icon="el-icon-edit"
                                 circle
@@ -363,8 +378,8 @@
                                     size="mini"
                                     type="success"
                                     plain
-                                    :title="tOr('globals.buttons.save', 'Save')"
-                                    :aria-label="tOr('globals.buttons.save', 'Save')"
+                                    :title="$t('globals.buttons.save')"
+                                    :aria-label="$t('globals.buttons.save')"
                                     @click.stop="saveTableField(scope.row, 'queueName')"
                                     icon="el-icon-check"
                                     circle
@@ -373,8 +388,8 @@
                                     size="mini"
                                     type="info"
                                     plain
-                                    :title="tOr('globals.buttons.cancel', 'Cancel')"
-                                    :aria-label="tOr('globals.buttons.cancel', 'Cancel')"
+                                    :title="$t('globals.buttons.cancel')"
+                                    :aria-label="$t('globals.buttons.cancel')"
                                     @click.stop="cancelTableFieldEdit(scope.row, 'queueName')"
                                     icon="el-icon-close"
                                     circle
@@ -477,16 +492,16 @@
                 "
             >
                 <template slot-scope="scope">
-                    <span class="queue-tabular-val" v-if="scope.row.sparsity < 0.5">
-                        <span class="el-icon-success"></span>
+                    <span class="queue-tabular-val" :title="$t('views.dashboard.admin.components.QueueTable.table.header_tooltips.sparsity')" v-if="scope.row.sparsity < 0.5">
+                        <span class="el-icon-success" aria-hidden="true"></span>
                         {{ Math.round((Number(scope.row.sparsity) || 0) * 100).toFixed(0) }}%
                     </span>
-                    <span class="queue-tabular-val" v-else-if="scope.row.sparsity >= 0.5 && scope.row.sparsity < 0.75">
-                        <span class="el-icon-warning"></span>
+                    <span class="queue-tabular-val" :title="$t('views.dashboard.admin.components.QueueTable.table.header_tooltips.sparsity')" v-else-if="scope.row.sparsity >= 0.5 && scope.row.sparsity < 0.75">
+                        <span class="el-icon-warning" aria-hidden="true"></span>
                         {{ Math.round((Number(scope.row.sparsity) || 0) * 100).toFixed(0) }}%
                     </span>
-                    <span class="queue-tabular-val" v-else>
-                        <span class="el-icon-error"></span>
+                    <span class="queue-tabular-val" :title="$t('views.dashboard.admin.components.QueueTable.table.header_tooltips.sparsity')" v-else>
+                        <span class="el-icon-error" aria-hidden="true"></span>
                         {{ Math.round((Number(scope.row.sparsity) || 0) * 100).toFixed(0) }}%
                     </span>
                 </template>
@@ -542,8 +557,8 @@
                         <el-button
                             v-if="Number(scope.row.status) === 5"
                             size="mini"
-                            :title="tOr('views.dashboard.admin.components.QueueTable.table.operations.explore.title', 'Explore results')"
-                            :aria-label="tOr('views.dashboard.admin.components.QueueTable.table.operations.explore.title', 'Explore results')"
+                            :title="$t('views.dashboard.admin.components.QueueTable.table.operations.explore.title')"
+                            :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.explore.title')"
                             type="success"
                             plain
                             circle
@@ -583,8 +598,8 @@
                         <el-button
                             v-if="canResumeRow(scope.row)"
                             size="mini"
-                            :title="tOr('views.dashboard.admin.components.QueueTable.table.operations.resume.title', 'Resume queue')"
-                            :aria-label="tOr('views.dashboard.admin.components.QueueTable.table.operations.resume.title', 'Resume queue')"
+                            :title="$t('views.dashboard.admin.components.QueueTable.table.operations.resume.title')"
+                            :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.resume.title')"
                             type="primary"
                             plain
                             circle
@@ -594,8 +609,8 @@
                         <el-button
                             v-if="canCancelRow(scope.row)"
                             size="mini"
-                            :title="tOr('views.dashboard.admin.components.QueueTable.table.operations.cancel.title', 'Cancel queue')"
-                            :aria-label="tOr('views.dashboard.admin.components.QueueTable.table.operations.cancel.title', 'Cancel queue')"
+                            :title="$t('views.dashboard.admin.components.QueueTable.table.operations.cancel.title')"
+                            :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.cancel.title')"
                             type="danger"
                             plain
                             circle
@@ -670,10 +685,10 @@
                                 <span class="qdd-hero__meta-item">
                                     <i class="el-icon-timer" aria-hidden="true"></i>
                                     <span v-if="activeQueueDisplay.queueProcessingTime > 0">{{ activeQueueDisplay.queueProcessingTime | millisecondsToStr }}</span>
-                                    <span v-else>0s / Pending</span>
+                                    <span v-else>{{ $t("views.dashboard.admin.components.QueueTable.dialog.runtime_pending") }}</span>
                                 </span>
                                 <span class="qdd-hero__meta-item">
-                                    <span>Sparsity {{ Math.round((Number(activeQueueDisplay.sparsity) || 0) * 100).toFixed(0) }}%</span>
+                                    <span>{{ $t("views.dashboard.admin.components.QueueTable.mobile.sparsity_value", { percent: Math.round((Number(activeQueueDisplay.sparsity) || 0) * 100).toFixed(0) }) }}</span>
                                 </span>
                             </div>
                         </div>
@@ -681,8 +696,8 @@
                     <button
                         type="button"
                         class="qdd-hero__close"
-                        :aria-label="tOr('globals.buttons.close', 'Close')"
-                        :title="tOr('globals.buttons.close', 'Close')"
+                        :aria-label="$t('globals.buttons.close')"
+                        :title="$t('globals.buttons.close')"
                         @click="closeQueueDetailsDialog"
                     >
                         <i class="el-icon-close" aria-hidden="true"></i>
@@ -713,12 +728,12 @@
                         <div class="qdd-kpi__sub" :title="dialogKpiSummary.bestSub">{{ dialogKpiSummary.bestSub }}</div>
                     </div>
                     <div class="qdd-kpi-card">
-                        <div class="qdd-kpi__eyebrow">Cohort &amp; Features</div>
+                        <div class="qdd-kpi__eyebrow">{{ $t("views.dashboard.admin.components.QueueTable.dialog.kpi.cohort_features") }}</div>
                         <div class="qdd-kpi__value">{{ dialogKpiSummary.cohortValue }}</div>
                         <div class="qdd-kpi__sub">{{ dialogKpiSummary.cohortSub }}</div>
                     </div>
                     <div class="qdd-kpi-card">
-                        <div class="qdd-kpi__eyebrow">Model Execution</div>
+                        <div class="qdd-kpi__eyebrow">{{ $t("views.dashboard.admin.components.QueueTable.dialog.kpi.model_execution") }}</div>
                         <div class="qdd-kpi__value" :class="dialogKpiSummary.modelsToneClass">{{ dialogKpiSummary.modelsValue }}</div>
                         <div class="qdd-kpi__sub">{{ dialogKpiSummary.modelsSub }}</div>
                     </div>
@@ -733,9 +748,9 @@
                 <section class="qdd-section">
                     <div class="qdd-section__header">
                         <div class="qdd-section__title-group">
-                            <h4 class="qdd-section__title">Data Splits</h4>
+                            <h4 class="qdd-section__title">{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.title") }}</h4>
                             <span class="qdd-count-pill">
-                                <template v-if="currentQueueResamples.length > 1">{{ selectedResampleIDs.length }} / {{ currentQueueResamples.length }} selected</template>
+                                <template v-if="currentQueueResamples.length > 1">{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.selected_ratio", { selected: selectedResampleIDs.length, total: currentQueueResamples.length }) }}</template>
                                 <template v-else>{{ currentQueueResamples.length }}</template>
                             </span>
                         </div>
@@ -745,12 +760,12 @@
                                 type="button"
                                 class="qdd-mini-link"
                                 @click="selectResamplePreset('real')"
-                            >Real only</button>
+                            >{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.real_only") }}</button>
                             <button
                                 type="button"
                                 class="qdd-mini-link"
                                 @click="selectResamplePreset('all')"
-                            >Select all</button>
+                            >{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.select_all") }}</button>
                         </div>
                     </div>
 
@@ -758,10 +773,10 @@
                     <div v-if="!resamplesListLoading && currentQueueResamples.length === 0" class="qdd-empty-box">
                         <div class="qdd-empty-box__title">
                             <i class="el-icon-info" aria-hidden="true"></i>
-                            <span>No train/test splits were executed for this task.</span>
+                            <span>{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.empty_title") }}</span>
                         </div>
                         <p v-if="activeQueueDisplay.configuredPackages.length > 0" class="qdd-empty-box__sub">
-                            Configured algorithms ({{ activeQueueDisplay.configuredPackages.length }}):
+                            {{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.configured_algorithms", { count: activeQueueDisplay.configuredPackages.length }) }}
                             <span
                                 v-for="pkg in activeQueueDisplay.configuredPackages"
                                 :key="'cfgp-' + pkg.id + '-' + pkg.internal_id"
@@ -790,11 +805,11 @@
                                 <div class="qdd-split-card__left">
                                     <el-checkbox
                                         :value="isResampleSelected(split.resampleID)"
-                                        :aria-label="'Select split ' + split.resampleID"
+                                        :aria-label="$t('views.dashboard.admin.components.QueueTable.dialog.splits.select_split_aria', { id: split.resampleID })"
                                         @click.native.stop
                                         @change="setMobileResampleChecked(split, $event)"
                                     ></el-checkbox>
-                                    <span class="qdd-mono-id">Split #{{ split.resampleID }}</span>
+                                    <span class="qdd-mono-id">{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.split_number", { id: split.resampleID }) }}</span>
                                     <span class="qdd-source-badge" :class="getResampleSourceClass(split)">
                                         {{ getResampleSourceLabel(split) }}
                                     </span>
@@ -809,16 +824,16 @@
                             </div>
                             <div class="qdd-split-card__stats">
                                 <span class="qdd-stat-pill">
-                                    <strong>{{ hasMetricValue(split.samplesTotal) ? split.samplesTotal : "N/A" }}</strong> samples
+                                    <strong>{{ hasMetricValue(split.samplesTotal) ? split.samplesTotal : "N/A" }}</strong> {{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.samples_unit") }}
                                     <template v-if="Number(split.samplesTraining) > 0 || Number(split.samplesTesting) > 0">
-                                        ({{ split.samplesTraining }} train / {{ split.samplesTesting }} test)
+                                        {{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.train_test_paren", { train: split.samplesTraining, test: split.samplesTesting }) }}
                                     </template>
                                 </span>
                                 <span class="qdd-stat-pill">
-                                    <strong>{{ hasMetricValue(split.featuresTotal) ? split.featuresTotal : "N/A" }}</strong> features
+                                    <strong>{{ hasMetricValue(split.featuresTotal) ? split.featuresTotal : "N/A" }}</strong> {{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.features_unit") }}
                                 </span>
                                 <span class="qdd-stat-pill">
-                                    <strong>{{ Number(split.models_success || 0) }}/{{ Number(split.modelsTotal || 0) }}</strong> models
+                                    <strong>{{ Number(split.models_success || 0) }}/{{ Number(split.modelsTotal || 0) }}</strong> {{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.models_unit") }}
                                 </span>
                             </div>
                         </div>
@@ -842,24 +857,24 @@
                         :max-height="210"
                     >
                         <el-table-column type="selection" reserve-selection width="40" align="center"></el-table-column>
-                        <el-table-column align="center" width="70" label="Split" prop="resampleID">
+                        <el-table-column align="center" width="70" :label="$t('globals.common.split')" prop="resampleID">
                             <template slot-scope="scope">
                                 <span class="qdd-mono-id">#{{ scope.row.resampleID }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column align="center" width="116" label="Source">
+                        <el-table-column align="center" width="116" :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.title')">
                             <template slot-scope="scope">
                                 <span class="qdd-source-badge" :class="getResampleSourceClass(scope.row)">
                                     {{ getResampleSourceLabel(scope.row) }}
                                 </span>
                             </template>
                         </el-table-column>
-                        <el-table-column align="left" min-width="104" label="Target" :show-overflow-tooltip="true">
+                        <el-table-column align="left" min-width="104" :label="$t('views.dashboard.admin.components.QueueTable.dialog.splits.col_target')" :show-overflow-tooltip="true">
                             <template slot-scope="scope">
                                 <span class="qdd-target-text">{{ scope.row.outcomeLabel || activeQueueDisplay.primaryOutcome || "—" }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column align="center" min-width="184" prop="samplesTotal" sortable label="Samples (Train / Test)">
+                        <el-table-column align="center" min-width="184" prop="samplesTotal" sortable :label="$t('views.dashboard.admin.components.QueueTable.dialog.splits.col_samples_split')">
                             <template slot-scope="scope">
                                 <span v-if="hasMetricValue(scope.row.samplesTotal)" class="queue-tabular-val">
                                     <strong>{{ scope.row.samplesTotal }}</strong>
@@ -870,13 +885,13 @@
                                 <span v-else class="queue-muted-val">N/A</span>
                             </template>
                         </el-table-column>
-                        <el-table-column align="center" width="92" prop="featuresTotal" sortable label="Features">
+                        <el-table-column align="center" width="92" prop="featuresTotal" sortable :label="$t('views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.total_features')">
                             <template slot-scope="scope">
                                 <span v-if="hasMetricValue(scope.row.featuresTotal)" class="queue-tabular-val">{{ scope.row.featuresTotal }}</span>
                                 <span v-else class="queue-muted-val">N/A</span>
                             </template>
                         </el-table-column>
-                        <el-table-column align="center" width="86" prop="modelsTotal" label="Models">
+                        <el-table-column align="center" width="86" prop="modelsTotal" :label="$t('globals.common.models')">
                             <template slot-scope="scope">
                                 <span class="queue-tabular-val">
                                     <strong>{{ Number(scope.row.models_success || 0) }}</strong>
@@ -884,7 +899,7 @@
                                 </span>
                             </template>
                         </el-table-column>
-                        <el-table-column align="center" width="102" prop="processing_time" label="Duration">
+                        <el-table-column align="center" width="102" prop="processing_time" :label="$t('globals.common.duration')">
                             <template slot-scope="scope">
                                 <span v-if="hasMetricValue(scope.row.processing_time) && Number(scope.row.processing_time) > 0" class="queue-tabular-val">
                                     {{ scope.row.processing_time | millisecondsToStr }}
@@ -900,7 +915,7 @@
                     <div class="qdd-models-toolbar">
                         <div class="qdd-models-toolbar__top">
                             <div class="qdd-section__title-group">
-                                <h4 class="qdd-section__title">Models Leaderboard</h4>
+                                <h4 class="qdd-section__title">{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.title") }}</h4>
                                 <span class="qdd-count-pill">{{ displayedModelsList.length }}</span>
                                 <div v-if="failedModelsCount > 0" class="qdd-status-filter-pills">
                                     <button
@@ -908,24 +923,24 @@
                                         class="qdd-filter-pill"
                                         :class="{ 'is-active': modelStatusFilter === 'all' }"
                                         @click="modelStatusFilter = 'all'"
-                                    >All ({{ modelsList.length }})</button>
+                                    >{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.filter_all", { count: modelsList.length }) }}</button>
                                     <button
                                         type="button"
                                         class="qdd-filter-pill"
                                         :class="{ 'is-active': modelStatusFilter === 'success' }"
                                         @click="modelStatusFilter = 'success'"
-                                    >Passed ({{ succeededModelsCount }})</button>
+                                    >{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.filter_passed", { count: succeededModelsCount }) }}</button>
                                     <button
                                         type="button"
                                         class="qdd-filter-pill is-danger"
                                         :class="{ 'is-active': modelStatusFilter === 'failed' }"
                                         @click="modelStatusFilter = 'failed'"
-                                    >Failed ({{ failedModelsCount }})</button>
+                                    >{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.filter_failed", { count: failedModelsCount }) }}</button>
                                 </div>
                             </div>
 
                             <div class="qdd-metrics-picker" v-if="availablePerformanceVars.length > 0">
-                                <span class="qdd-metrics-picker__label">Metrics</span>
+                                <span class="qdd-metrics-picker__label">{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.metrics_label") }}</span>
                                 <el-select
                                     class="qdd-metrics-select"
                                     v-model="selectedPerformace"
@@ -970,7 +985,7 @@
                                 size="mini"
                                 clearable
                                 prefix-icon="el-icon-search"
-                                placeholder="Filter algorithm..."
+                                :placeholder="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.filter_placeholder')"
                                 class="qdd-model-search"
                             ></el-input>
                         </div>
@@ -980,9 +995,9 @@
                     <div v-if="!modelsListLoading && displayedModelsList.length === 0" class="qdd-empty-box is-compact">
                         <div class="qdd-empty-box__title">
                             <i class="el-icon-tickets" aria-hidden="true"></i>
-                            <span v-if="selectedResampleIDs.length === 0">Select a data split above to inspect trained models.</span>
-                            <span v-else-if="modelsList.length === 0">No trained models recorded for the selected split yet.</span>
-                            <span v-else>No models match the active status/search filter.</span>
+                            <span v-if="selectedResampleIDs.length === 0">{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.empty_no_split") }}</span>
+                            <span v-else-if="modelsList.length === 0">{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.empty_no_models") }}</span>
+                            <span v-else>{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.empty_no_matches") }}</span>
                         </div>
                     </div>
 
@@ -1004,10 +1019,10 @@
                         >
                             <div class="qdd-model-card__head">
                                 <div class="qdd-model-card__title-wrap">
-                                    <span v-if="Number(mRow.status) <= 0" class="qdd-rank-badge is-failed" title="Failed">
+                                    <span v-if="Number(mRow.status) <= 0" class="qdd-rank-badge is-failed" :title="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.status_failed')">
                                         <i class="el-icon-warning" aria-hidden="true"></i>
                                     </span>
-                                    <span v-else-if="mRow.isPermutedNull" class="qdd-rank-badge is-null" title="Permuted Null Control">
+                                    <span v-else-if="mRow.isPermutedNull" class="qdd-rank-badge is-null" :title="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.permuted_null_control')">
                                         NULL
                                     </span>
                                     <span v-else class="qdd-rank-badge" :class="{ 'is-first': (mRow.rank || (mIdx + 1)) === 1 }">
@@ -1017,8 +1032,8 @@
                                         <span class="qdd-model-card__label">{{ getModelDisplayLabel(mRow) }}</span>
                                         <div class="qdd-model-card__codes">
                                             <code v-if="mRow.modelName" class="qdd-code-tag">{{ mRow.modelName }}</code>
-                                            <span class="qdd-meta-dot">Model #{{ mRow.modelID }}</span>
-                                            <span v-if="selectedResampleIDs.length > 1" class="qdd-meta-dot">Split #{{ mRow.resampleID }}</span>
+                                            <span class="qdd-meta-dot">{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.model_number", { id: mRow.modelID }) }}</span>
+                                            <span v-if="selectedResampleIDs.length > 1" class="qdd-meta-dot">{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.split_number", { id: mRow.resampleID }) }}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1063,19 +1078,19 @@
 
                             <!-- Touch-accessible inline error box when a model failed or was skipped -->
                             <div
-                                v-if="Number(mRow.status) <= 0 || Number(mRow.status) === 3 || mRow.errorSummary || mRow.remediationHint"
+                                v-if="hasModelDiagnostic(mRow)"
                                 class="qdd-model-error-box"
                                 :class="{ 'is-skipped': Number(mRow.status) === 3 }"
                             >
                                 <i class="el-icon-warning-outline" aria-hidden="true"></i>
                                 <div class="qdd-model-error-box__body">
                                     <div class="qdd-model-error-box__summary">
-                                        <span v-if="mRow.errorCode && (mRow.errorSummary || mRow.remediationHint)" class="qdd-err-code is-inline-start">{{ mRow.errorCode }}</span>
-                                        <span>{{ mRow.errorSummary || mRow.error || (Number(mRow.status) === 3 ? "Model training was skipped." : "Model training did not complete.") }}</span>
+                                        <span v-if="mRow.errorCode && (getModelDiagnostic(mRow).summary || getModelDiagnostic(mRow).hint)" class="qdd-err-code is-inline-start">{{ mRow.errorCode }}</span>
+                                        <span>{{ getModelErrorText(mRow) }}</span>
                                     </div>
-                                    <div v-if="mRow.remediationHint" class="qdd-remediation-hint">
+                                    <div v-if="getModelDiagnostic(mRow).hint" class="qdd-remediation-hint">
                                         <i class="el-icon-info" aria-hidden="true"></i>
-                                        <span>{{ mRow.remediationHint }}</span>
+                                        <span>{{ getModelDiagnostic(mRow).hint }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -1102,20 +1117,20 @@
                         style="width: 100%"
                         :max-height="310"
                     >
-                        <el-table-column align="center" width="68" label="Rank">
+                        <el-table-column align="center" width="68" :label="$t('globals.common.rank')">
                             <template slot-scope="scope">
                                 <div v-if="Number(scope.row.status) <= 0 || Number(scope.row.status) === 3">
                                     <el-tooltip effect="dark" placement="top-start">
                                         <div slot="content">
-                                            <span v-if="scope.row.errorCode && (scope.row.errorSummary || scope.row.remediationHint)">[{{ scope.row.errorCode }}] </span>
+                                            <span v-if="scope.row.errorCode && (getModelDiagnostic(scope.row).summary || getModelDiagnostic(scope.row).hint)">[{{ scope.row.errorCode }}] </span>
                                             <span v-else>{{ $t("views.dashboard.admin.components.QueueTable.dialog.models_table.header.status.options.error") }}: </span>
-                                            <span>{{ scope.row.errorSummary || scope.row.error || (Number(scope.row.status) === 3 ? "Skipped" : "Failed") }}</span>
-                                            <div v-if="scope.row.remediationHint" class="qdd-tooltip-hint">{{ scope.row.remediationHint }}</div>
+                                            <span>{{ getModelTooltipErrorText(scope.row) }}</span>
+                                            <div v-if="getModelDiagnostic(scope.row).hint" class="qdd-tooltip-hint">{{ getModelDiagnostic(scope.row).hint }}</div>
                                         </div>
                                         <span class="qdd-rank-badge is-failed"><i class="el-icon-warning"></i></span>
                                     </el-tooltip>
                                 </div>
-                                <span v-else-if="scope.row.isPermutedNull" class="qdd-rank-badge is-null" title="Permuted Null Control">NULL</span>
+                                <span v-else-if="scope.row.isPermutedNull" class="qdd-rank-badge is-null" :title="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.permuted_null_control')">NULL</span>
                                 <span v-else class="qdd-rank-badge" :class="{ 'is-first': (scope.row.rank || (scope.$index + 1)) === 1 }">
                                     #{{ scope.row.rank || (scope.$index + 1) }}
                                 </span>
@@ -1134,34 +1149,34 @@
                                     <div class="qdd-algo-cell__main">
                                         <span class="qdd-algo-cell__label">{{ getModelDisplayLabel(scope.row) }}</span>
                                         <code v-if="scope.row.modelName" class="qdd-code-tag">{{ scope.row.modelName }}</code>
-                                        <span v-if="scope.row.isPermutedNull" class="qdd-null-tag">Permuted Null</span>
+                                        <span v-if="scope.row.isPermutedNull" class="qdd-null-tag">{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.permuted_null") }}</span>
                                     </div>
                                     <div class="qdd-algo-cell__sub">
-                                        <span>Model #{{ scope.row.modelID }}</span>
-                                        <template v-if="Number(scope.row.status) <= 0 || Number(scope.row.status) === 3 || scope.row.errorSummary || scope.row.remediationHint">
-                                            <span v-if="scope.row.errorCode && (scope.row.errorSummary || scope.row.remediationHint)" class="qdd-err-code">{{ scope.row.errorCode }}</span>
+                                        <span>{{ $t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.model_number", { id: scope.row.modelID }) }}</span>
+                                        <template v-if="hasModelDiagnostic(scope.row)">
+                                            <span v-if="scope.row.errorCode && (getModelDiagnostic(scope.row).summary || getModelDiagnostic(scope.row).hint)" class="qdd-err-code">{{ scope.row.errorCode }}</span>
                                             <span
-                                                v-if="scope.row.errorSummary || scope.row.error"
+                                                v-if="getModelDiagnostic(scope.row).summary"
                                                 class="qdd-algo-cell__err"
-                                                :title="scope.row.errorSummary || scope.row.error"
+                                                :title="getModelDiagnostic(scope.row).summary"
                                             >
-                                                · {{ scope.row.errorSummary || scope.row.error }}
+                                                · {{ getModelDiagnostic(scope.row).summary }}
                                             </span>
                                         </template>
                                     </div>
                                     <div
-                                        v-if="(Number(scope.row.status) <= 0 || Number(scope.row.status) === 3 || scope.row.errorSummary || scope.row.remediationHint) && scope.row.remediationHint"
+                                        v-if="hasModelDiagnostic(scope.row) && getModelDiagnostic(scope.row).hint"
                                         class="qdd-remediation-hint"
-                                        :title="scope.row.remediationHint"
+                                        :title="getModelDiagnostic(scope.row).hint"
                                     >
                                         <i class="el-icon-info" aria-hidden="true"></i>
-                                        <span>{{ scope.row.remediationHint }}</span>
+                                        <span>{{ getModelDiagnostic(scope.row).hint }}</span>
                                     </div>
                                 </div>
                             </template>
                         </el-table-column>
 
-                        <el-table-column v-if="currentQueueResamples.length > 1" align="center" width="76" label="Split">
+                        <el-table-column v-if="currentQueueResamples.length > 1" align="center" width="76" :label="$t('globals.common.split')">
                             <template slot-scope="scope">
                                 <span class="qdd-mono-id">#{{ scope.row.resampleID }}</span>
                             </template>
@@ -1172,7 +1187,7 @@
                             width="112"
                             prop="training_time"
                             sortable
-                            label="Runtime"
+                            :label="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.col_runtime')"
                         >
                             <template slot-scope="scope">
                                 <span v-if="hasMetricValue(scope.row.training_time) && Number(scope.row.training_time) > 0" class="queue-tabular-val">
@@ -1225,21 +1240,21 @@
                         type="button"
                         class="qdd-copy-chip"
                         :disabled="!hasMetricValue(selectedQueueID)"
-                        :title="tOr('globals.buttons.copy', 'Click to copy')"
+                        :title="$t('globals.buttons.copy')"
                         @click="copyBadgeText(selectedQueueID, $event)"
                     >
                         <i class="el-icon-document-copy" aria-hidden="true"></i>
-                        <span>Queue #{{ hasMetricValue(selectedQueueID) ? selectedQueueID : "—" }}</span>
+                        <span>{{ $t("views.dashboard.admin.components.QueueTable.dialog.footer.queue_number", { id: hasMetricValue(selectedQueueID) ? selectedQueueID : "—" }) }}</span>
                     </button>
                     <button
                         v-if="selectedResampleIDs.length > 0"
                         type="button"
                         class="qdd-copy-chip"
-                        :title="tOr('globals.buttons.copy', 'Click to copy')"
+                        :title="$t('globals.buttons.copy')"
                         @click="copyBadgeText(selectedResampleIDs.join(', '), $event)"
                     >
                         <i class="el-icon-document-copy" aria-hidden="true"></i>
-                        <span>Split #{{ selectedResampleIDs.join(", ") }}</span>
+                        <span>{{ $t("views.dashboard.admin.components.QueueTable.dialog.splits.split_number", { id: selectedResampleIDs.join(", ") }) }}</span>
                     </button>
                 </div>
                 <div class="qdd-footer__actions">
@@ -1249,7 +1264,7 @@
                         plain
                         icon="el-icon-download"
                         @click="handleDialogOperation('download')"
-                    >{{ $t("views.dashboard.admin.components.QueueTable.table.operations.download.title") || "Download" }}</el-button>
+                    >{{ $t("views.dashboard.admin.components.QueueTable.table.operations.download.title") }}</el-button>
                     <el-button
                         v-if="Number(activeQueueDisplay.status) === 5"
                         size="small"
@@ -1257,11 +1272,11 @@
                         class="qdd-explore-cta"
                         icon="el-icon-data-analysis"
                         @click="handleDialogOperation('explore')"
-                    >{{ tOr("views.dashboard.admin.components.QueueTable.table.operations.explore.title", "Explore Results") }}</el-button>
+                    >{{ $t("views.dashboard.admin.components.QueueTable.table.operations.explore.title") }}</el-button>
                     <el-button
                         size="small"
                         @click="closeQueueDetailsDialog"
-                    >{{ tOr("globals.buttons.close", "Close") }}</el-button>
+                    >{{ $t("globals.buttons.close") }}</el-button>
                 </div>
             </div>
         </el-dialog>
@@ -1292,6 +1307,7 @@ import handleClipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 import queueWatcherBus from "@/utils/queueWatcherBus";
+import { translateTelemetryError, translateTelemetryStage } from "@/utils/i18n";
 import QueueTelemetryDrawer from "./QueueTelemetryDrawer.vue";
 
 var TERMINAL_TELEMETRY_STATUSES = [2, 5, 6, 7];
@@ -1439,17 +1455,11 @@ export default {
         hasActiveFilter() {
             return Boolean(this.queueFilterQuery.queueID && String(this.queueFilterQuery.queueID).trim().length > 0);
         },
-        emptyTableText() {
+        emptyTableText: function () {
             if (this.hasActiveFilter) {
-                return this.tOr(
-                    "views.dashboard.admin.components.QueueTable.table.no_filter_matches",
-                    "No tasks match the current filter"
-                );
+                return this.$t("views.dashboard.admin.components.QueueTable.table.no_filter_matches");
             }
-            return this.tOr(
-                "views.dashboard.admin.components.QueueTable.table.no_data",
-                "No analysis tasks yet — select a dataset in Workspace to start"
-            );
+            return this.$t("views.dashboard.admin.components.QueueTable.table.no_data");
         },
         currentQueueResamples() {
             if (!this.hasMetricValue(this.selectedQueueID)) {
@@ -1482,11 +1492,11 @@ export default {
             const qid = sum && this.hasMetricValue(sum.queueID)
                 ? sum.queueID
                 : (row ? this.getRowQueueID(row) : this.selectedQueueID);
-            const rawMode = sum && sum.outcomeMode ? String(sum.outcomeMode).toLowerCase() : "classification";
-            const modeMap = {
-                classification: "Classification",
-                regression: "Regression",
-                survival: "Survival",
+            var rawMode = sum && sum.outcomeMode ? String(sum.outcomeMode).toLowerCase() : "classification";
+            var modeMap = {
+                classification: this.$t("globals.common.classification"),
+                regression: this.$t("globals.common.regression"),
+                survival: this.$t("globals.common.survival"),
             };
             const outcomes = sum && Array.isArray(sum.outcomes) ? sum.outcomes : [];
             let primaryOutcome = "";
@@ -1510,7 +1520,7 @@ export default {
                 backwardSelection: sum ? Number(sum.backwardSelection || 0) : 0,
                 impute: sum ? Number(sum.impute || 0) : 0,
                 outcomeMode: modeMap[rawMode] ? rawMode : "classification",
-                outcomeModeLabel: modeMap[rawMode] || "Classification",
+                outcomeModeLabel: modeMap[rawMode] || this.$t("globals.common.classification"),
                 outcomes: outcomes,
                 primaryOutcome: primaryOutcome,
                 survivalTimeColumn: sum && sum.survivalTimeColumn ? sum.survivalTimeColumn : null,
@@ -1532,39 +1542,44 @@ export default {
                     : (row ? Number(row.modelsSuccess || 0) : 0),
             };
         },
-        activeQueueConfigChips() {
-            const d = this.activeQueueDisplay;
-            const chips = [];
+        activeQueueConfigChips: function () {
+            var d = this.activeQueueDisplay;
+            var chips = [];
             if (d.outcomes && d.outcomes.length > 0) {
-                const oNames = [];
-                for (let i = 0; i < d.outcomes.length; i++) {
-                    const o = d.outcomes[i];
+                var oNames = [];
+                for (var i = 0; i < d.outcomes.length; i++) {
+                    var o = d.outcomes[i];
                     if (o && o.original) {
-                        let lbl = o.original;
+                        var lbl = o.original;
                         if (d.outcomeMode === "classification" && o.uniqueCount && Number(o.uniqueCount) >= 2) {
-                            lbl += " (" + Number(o.uniqueCount) + " classes)";
+                            var classCount = Number(o.uniqueCount);
+                            lbl += " " + this.$tc(
+                                "views.dashboard.admin.components.QueueTable.dialog.config.classes_paren",
+                                classCount,
+                                { count: classCount }
+                            );
                         }
                         oNames.push(lbl);
                     }
                 }
                 if (d.outcomeMode === "survival" && d.survivalTimeColumn) {
-                    chips.push({ label: "Survival", value: d.survivalTimeColumn + " / " + oNames.join(", "), tone: "primary" });
+                    chips.push({ label: this.$t("globals.common.survival"), value: d.survivalTimeColumn + " / " + oNames.join(", "), tone: "primary" });
                 } else if (oNames.length > 0) {
-                    chips.push({ label: "Target", value: oNames.join(", "), tone: "primary" });
+                    chips.push({ label: this.$t("views.dashboard.admin.components.QueueTable.dialog.splits.col_target"), value: oNames.join(", "), tone: "primary" });
                 }
             }
             if (d.partitionSplit && d.partitionSplit > 0 && d.partitionSplit < 100) {
                 chips.push({
-                    label: "Split",
+                    label: this.$t("globals.common.split"),
                     value: d.partitionSplit + "% / " + (100 - d.partitionSplit) + "%",
                     tone: "",
                 });
             }
             if (d.groupColumn) {
-                chips.push({ label: "Donor CV", value: d.groupColumn, tone: "accent" });
+                chips.push({ label: this.$t("views.dashboard.admin.components.QueueTable.dialog.config.donor_cv"), value: d.groupColumn, tone: "accent" });
             }
             if (d.preProcess && d.preProcess.length > 0) {
-                const ppMap = {
+                var ppMap = {
                     asinh5: "Arcsinh (/5)",
                     asinh150: "Arcsinh (/150)",
                     log2_lod: "log2(x+LOD)",
@@ -1573,22 +1588,22 @@ export default {
                     YeoJohnson: "Yeo-Johnson",
                     BoxCox: "Box-Cox",
                 };
-                const ppFormatted = d.preProcess.map(function (p) {
+                var ppFormatted = d.preProcess.map(function (p) {
                     return ppMap[p] || p;
                 });
-                chips.push({ label: "Prep", value: ppFormatted.join(", "), tone: "" });
+                chips.push({ label: this.$t("views.dashboard.admin.components.QueueTable.dialog.config.prep"), value: ppFormatted.join(", "), tone: "" });
             }
             if (d.imbalanceSampling && d.imbalanceSampling !== "none") {
-                chips.push({ label: "Sampling", value: d.imbalanceSampling.toUpperCase(), tone: "accent" });
+                chips.push({ label: this.$t("views.dashboard.admin.components.QueueTable.dialog.config.sampling"), value: d.imbalanceSampling.toUpperCase(), tone: "accent" });
             }
             if (d.backwardSelection > 0) {
-                chips.push({ label: "", value: "RFE Active", tone: "accent" });
+                chips.push({ label: "", value: this.$t("views.dashboard.admin.components.QueueTable.dialog.config.rfe_active"), tone: "accent" });
             }
             if (d.queueExtraction > 0) {
-                chips.push({ label: "", value: "Feature Extraction", tone: "" });
+                chips.push({ label: "", value: this.$t("views.dashboard.admin.components.QueueTable.dialog.config.feature_extraction"), tone: "" });
             }
             if (d.permuteLabels || this.hasPermutedNullResamples) {
-                chips.push({ label: "", value: "Permuted Null Control", tone: "warn" });
+                chips.push({ label: "", value: this.$t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.permuted_null_control"), tone: "warn" });
             }
             return chips;
         },
@@ -1739,16 +1754,20 @@ export default {
                 }
             }
 
-            let bestEyebrow = "Top · " + pTitle;
-            let bestValue = "Pending";
-            let bestSub = d.packagesCount > 0 ? d.packagesCount + " configured algorithms" : "No models evaluated yet";
+            var bestEyebrow = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.top_metric", { metric: pTitle });
+            var bestValue = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.pending");
+            var bestSub = d.packagesCount > 0
+                ? this.$tc("views.dashboard.admin.components.QueueTable.dialog.kpi.configured_algorithms_count", d.packagesCount, { count: d.packagesCount })
+                : this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.no_models_evaluated");
             if (bestModel && bestNum !== null) {
-                const pctStr = this.formatInspectorMetricPct(pKey, bestNum);
+                var pctStr = this.formatInspectorMetricPct(pKey, bestNum);
                 bestValue = pctStr ? pctStr : this.formatInspectorMetric(pKey, bestNum);
                 bestSub = this.getModelDisplayLabel(bestModel) + (bestModel.modelName ? " (" + bestModel.modelName + ")" : "");
             } else if (Number(d.status) === 2) {
-                bestEyebrow = "Configured";
-                bestValue = d.packagesCount > 0 ? d.packagesCount + " algorithms" : "Canceled";
+                bestEyebrow = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.configured");
+                bestValue = d.packagesCount > 0
+                    ? this.$tc("views.dashboard.admin.components.QueueTable.dialog.kpi.algorithms_count", d.packagesCount, { count: d.packagesCount })
+                    : this.$t("views.dashboard.admin.components.QueueTable.status_map.2");
                 if (d.configuredPackages.length > 0) {
                     bestSub = d.configuredPackages
                         .slice(0, 3)
@@ -1757,69 +1776,79 @@ export default {
                         })
                         .join(", ") + (d.configuredPackages.length > 3 ? " +" + (d.configuredPackages.length - 3) : "");
                 } else {
-                    bestSub = "Stopped before model training";
+                    bestSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.stopped_before_training");
                 }
             }
 
             // 2. Cohort & Features KPI
-            const activeSplit = this.selectedResampleRows.length > 0 ? this.selectedResampleRows[0] : null;
-            let cohortValue = "—";
-            let cohortSub = d.featuresCount > 0 ? d.featuresCount + " selected features" : "Awaiting split metadata";
+            var activeSplit = this.selectedResampleRows.length > 0 ? this.selectedResampleRows[0] : null;
+            var cohortValue = "—";
+            var cohortSub = d.featuresCount > 0
+                ? this.$tc("views.dashboard.admin.components.QueueTable.dialog.kpi.selected_features_count", d.featuresCount, { count: d.featuresCount })
+                : this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.awaiting_split_meta");
             if (activeSplit) {
-                const nTot = Number(activeSplit.samplesTotal || 0);
-                const nTr = Number(activeSplit.samplesTraining || 0);
-                const nTe = Number(activeSplit.samplesTesting || 0);
-                const fTot = Number(activeSplit.featuresTotal || d.featuresCount || 0);
-                cohortValue = (nTot > 0 ? nTot + " samples" : "N/A") + (fTot > 0 ? " · " + fTot + " feat" : "");
+                var nTot = Number(activeSplit.samplesTotal || 0);
+                var nTr = Number(activeSplit.samplesTraining || 0);
+                var nTe = Number(activeSplit.samplesTesting || 0);
+                var fTot = Number(activeSplit.featuresTotal || d.featuresCount || 0);
+                var samplesText = nTot > 0
+                    ? this.$tc("views.dashboard.admin.components.QueueTable.dialog.kpi.samples_count", nTot, { count: nTot })
+                    : "N/A";
+                cohortValue = fTot > 0
+                    ? this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.cohort_with_feat", { samples: samplesText, features: fTot })
+                    : samplesText;
                 if (nTr > 0 || nTe > 0) {
-                    cohortSub = nTr + " train / " + nTe + " test";
+                    cohortSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.train_test_ratio", { train: nTr, test: nTe });
                     if (this.selectedResampleRows.length > 1) {
-                        cohortSub += " (+" + (this.selectedResampleRows.length - 1) + " split)";
+                        var extraSplits = this.selectedResampleRows.length - 1;
+                        cohortSub += " " + this.$tc("views.dashboard.admin.components.QueueTable.dialog.kpi.extra_splits_suffix", extraSplits, { count: extraSplits });
                     }
                 } else if (d.partitionSplit) {
-                    cohortSub = d.partitionSplit + "% / " + (100 - d.partitionSplit) + "% planned split";
+                    cohortSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.planned_split", { train: d.partitionSplit, test: 100 - d.partitionSplit });
                 }
             } else if (d.featuresCount > 0) {
-                cohortValue = d.featuresCount + " features";
+                cohortValue = this.$tc("views.dashboard.admin.components.QueueTable.dialog.kpi.features_count", d.featuresCount, { count: d.featuresCount });
                 cohortSub = d.partitionSplit
-                    ? d.partitionSplit + "% train / " + (100 - d.partitionSplit) + "% test"
+                    ? this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.planned_train_test_pct", { train: d.partitionSplit, test: 100 - d.partitionSplit })
                     : d.outcomeModeLabel;
             }
 
             // 3. Model Execution KPI
-            const totalM = this.modelsList.length > 0 ? this.modelsList.length : d.modelsTotal;
-            const succM = this.modelsList.length > 0 ? this.succeededModelsCount : d.modelsSuccess;
-            const failM = Math.max(0, totalM - succM);
-            let modelsValue = succM + " / " + totalM + " passed";
-            let modelsToneClass = succM > 0 && failM === 0 ? "is-emerald" : (failM > 0 ? "is-amber" : "");
-            let modelsSub = d.queueProcessingTime > 0
-                ? "Task runtime " + this.$options.filters.millisecondsToStr(d.queueProcessingTime)
-                : "No active model runtime";
+            var totalM = this.modelsList.length > 0 ? this.modelsList.length : d.modelsTotal;
+            var succM = this.modelsList.length > 0 ? this.succeededModelsCount : d.modelsSuccess;
+            var failM = Math.max(0, totalM - succM);
+            var modelsValue = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.models_passed", { passed: succM, total: totalM });
+            var modelsToneClass = succM > 0 && failM === 0 ? "is-emerald" : (failM > 0 ? "is-amber" : "");
+            var modelsSub = d.queueProcessingTime > 0
+                ? this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.task_runtime", { duration: this.$options.filters.millisecondsToStr(d.queueProcessingTime) })
+                : this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.no_active_runtime");
             if (totalM === 0) {
-                const expected = d.packagesCount * Math.max(1, this.currentQueueResamples.length || 1);
-                modelsValue = "0 / " + expected + " run";
+                var expected = d.packagesCount * Math.max(1, this.currentQueueResamples.length || 1);
+                modelsValue = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.models_run", { run: 0, total: expected });
                 modelsToneClass = "";
             } else if (failM > 0) {
-                modelsSub = failM + " failed · tap Failed filter below";
+                modelsSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.models_failed_hint", { count: failM });
             }
 
             // 4. Statistical Benchmark KPI
-            let benchEyebrow = "Benchmark";
-            let benchValue = d.outcomeModeLabel;
-            let benchSub = d.partitionSplit ? d.partitionSplit + "% / " + (100 - d.partitionSplit) + "% holdout" : "Standard evaluation";
-            let benchToneClass = "";
-            const cs = activeSplit && activeSplit.chanceStats ? activeSplit.chanceStats : null;
+            var benchEyebrow = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.benchmark");
+            var benchValue = d.outcomeModeLabel;
+            var benchSub = d.partitionSplit
+                ? this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.holdout_split", { train: d.partitionSplit, test: 100 - d.partitionSplit })
+                : this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.standard_evaluation");
+            var benchToneClass = "";
+            var cs = activeSplit && activeSplit.chanceStats ? activeSplit.chanceStats : null;
             if (cs && cs.thresholds && cs.thresholds.theoretical && typeof cs.thresholds.theoretical.alpha05 === "number") {
-                const thr05 = Number(cs.thresholds.theoretical.alpha05);
-                const theo = Number(cs.theoreticalChance || 0.5);
-                const nir = Number(cs.majorityClassNIR || theo);
-                benchEyebrow = "95% Chance (n=" + cs.nTest + ")";
+                var thr05 = Number(cs.thresholds.theoretical.alpha05);
+                var theo = Number(cs.theoreticalChance || 0.5);
+                var nir = Number(cs.majorityClassNIR || theo);
+                benchEyebrow = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.chance_eyebrow", { n: cs.nTest });
                 benchValue = (thr05 * 100).toFixed(1) + "%";
-                let topAcc = null;
-                for (let k = 0; k < this.modelsList.length; k++) {
-                    const cand = this.modelsList[k];
+                var topAcc = null;
+                for (var k = 0; k < this.modelsList.length; k++) {
+                    var cand = this.modelsList[k];
                     if (cand && Number(cand.status) > 0 && !cand.isPermutedNull && cand.performance) {
-                        const aVal = parseNumericMetric(cand.performance.Accuracy);
+                        var aVal = parseNumericMetric(cand.performance.Accuracy);
                         if (aVal !== null && (topAcc === null || aVal > topAcc)) {
                             topAcc = aVal;
                         }
@@ -1828,17 +1857,17 @@ export default {
                 if (topAcc !== null) {
                     if (topAcc >= thr05) {
                         benchToneClass = "is-emerald";
-                        benchSub = "Top Acc >= p=0.05 limit (NIR " + (nir * 100).toFixed(0) + "%)";
+                        benchSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.chance_above", { nir: (nir * 100).toFixed(0) });
                     } else {
                         benchToneClass = "is-amber";
-                        benchSub = "Base " + (theo * 100).toFixed(0) + "% · NIR " + (nir * 100).toFixed(1) + "% (small-n)";
+                        benchSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.chance_below_small_n", { base: (theo * 100).toFixed(0), nir: (nir * 100).toFixed(1) });
                     }
                 } else {
-                    benchSub = "Base " + (theo * 100).toFixed(0) + "% · NIR " + (nir * 100).toFixed(1) + "%";
+                    benchSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.chance_base", { base: (theo * 100).toFixed(0), nir: (nir * 100).toFixed(1) });
                 }
             } else if (d.groupColumn) {
-                benchValue = "Donor GroupKFold";
-                benchSub = "Grouped by " + d.groupColumn;
+                benchValue = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.donor_group_kfold");
+                benchSub = this.$t("views.dashboard.admin.components.QueueTable.dialog.kpi.grouped_by", { column: d.groupColumn });
             }
 
             return {
@@ -1856,27 +1885,27 @@ export default {
                 benchToneClass: benchToneClass,
             };
         },
-        lastUpdatedLabel() {
+        lastUpdatedLabel: function () {
             if (!this.lastUpdatedAt) {
                 return "";
             }
-            const diffSec = Math.max(0, Math.floor((this.nowTick - this.lastUpdatedAt) / 1000));
-            const prefix = this.hasActiveQueueTasks
-                ? this.tOr("views.dashboard.admin.components.QueueTable.poll.live", "Live")
-                : this.tOr("views.dashboard.admin.components.QueueTable.poll.idle", "Idle");
+            var diffSec = Math.max(0, Math.floor((this.nowTick - this.lastUpdatedAt) / 1000));
+            var prefix = this.hasActiveQueueTasks
+                ? this.$t("views.dashboard.admin.components.QueueTable.poll.live")
+                : this.$t("views.dashboard.admin.components.QueueTable.poll.idle");
             if (diffSec < 10) {
-                return prefix + " \u00B7 updated just now";
+                return this.$t("views.dashboard.admin.components.QueueTable.poll.updated_just_now", { status: prefix });
             }
             if (diffSec < 60) {
-                return prefix + " \u00B7 updated " + diffSec + "s ago";
+                return this.$t("views.dashboard.admin.components.QueueTable.poll.updated_seconds_ago", { status: prefix, seconds: diffSec });
             }
-            const mins = Math.floor(diffSec / 60);
-            return prefix + " \u00B7 updated " + mins + "m ago";
+            var mins = Math.floor(diffSec / 60);
+            return this.$t("views.dashboard.admin.components.QueueTable.poll.updated_minutes_ago", { status: prefix, minutes: mins });
         },
-        pollStatusTooltip() {
+        pollStatusTooltip: function () {
             return this.hasActiveQueueTasks
-                ? "Auto-refreshing every 5s while tasks are active"
-                : "Auto-refreshing every 60s when all tasks are idle";
+                ? this.$t("views.dashboard.admin.components.QueueTable.poll.tooltip_live")
+                : this.$t("views.dashboard.admin.components.QueueTable.poll.tooltip_idle");
         },
     },
     created() {
@@ -2047,11 +2076,39 @@ export default {
                 }
             });
         },
-        tOr(key, fallback) {
-            return this.$te && this.$te(key) ? this.$t(key) : fallback;
-        },
         hasMetricValue(val) {
             return val !== null && typeof val !== "undefined" && val !== "";
+        },
+        hasModelDiagnostic: function (mRow) {
+            if (!mRow) {
+                return false;
+            }
+            return Boolean(Number(mRow.status) <= 0 || Number(mRow.status) === 3 || mRow.errorCode || mRow.errorSummary || mRow.remediationHint);
+        },
+        getModelDiagnostic: function (mRow) {
+            if (!mRow) {
+                return { summary: "", hint: "" };
+            }
+            var rawFallback = mRow.errorSummary || mRow.error || "";
+            return translateTelemetryError(mRow.errorCode, rawFallback, mRow.remediationHint || "");
+        },
+        getModelErrorText: function (mRow) {
+            var diag = this.getModelDiagnostic(mRow);
+            if (diag.summary) {
+                return diag.summary;
+            }
+            return Number(mRow && mRow.status) === 3
+                ? this.$t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.model_skipped")
+                : this.$t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.model_incomplete");
+        },
+        getModelTooltipErrorText: function (mRow) {
+            var diag = this.getModelDiagnostic(mRow);
+            if (diag.summary) {
+                return diag.summary;
+            }
+            return Number(mRow && mRow.status) === 3
+                ? this.$t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.status_skipped")
+                : this.$t("views.dashboard.admin.components.QueueTable.dialog.leaderboard.status_failed");
         },
         cancelRequestSource(propName) {
             if (this[propName] && typeof this[propName].cancel === "function") {
@@ -2068,11 +2125,19 @@ export default {
         isActiveRunningStatus(status) {
             return ACTIVE_RUNNING_STATUSES.indexOf(Number(status)) !== -1;
         },
-        formatActiveProgressSubtitle: function(summary) {
+        formatActiveProgressSubtitle: function (summary) {
             if (!summary || !summary.activeModelLabel) {
                 return "";
             }
-            return "Running " + summary.activeModelLabel + (summary.activeStage ? " \u00B7 " + summary.activeStage : "");
+            if (summary.activeStage) {
+                return this.$t("views.dashboard.admin.components.QueueTable.progress.running_stage", {
+                    model: summary.activeModelLabel,
+                    stage: translateTelemetryStage(summary.activeStage),
+                });
+            }
+            return this.$t("views.dashboard.admin.components.QueueTable.progress.running_only", {
+                model: summary.activeModelLabel,
+            });
         },
         findQueueRowById: function(queueId) {
             if (!this.hasMetricValue(queueId) || !Array.isArray(this.queueList)) {
@@ -2219,7 +2284,7 @@ export default {
                     var errMsg =
                         payload && typeof payload.message === "string" && payload.message
                             ? payload.message
-                            : "Failed to load queue telemetry.";
+                            : self.$t("views.dashboard.admin.components.QueueTable.messages.telemetry_load_failed");
                     self.$set(self.telemetryByQueueId, key, {
                         data: current.data,
                         loading: false,
@@ -2238,7 +2303,7 @@ export default {
                         delete self._telemetryCancelTokens[key];
                     }
                     var current = self.getTelemetryEntry(queueId);
-                    var errMsg = err && err.message ? err.message : "Unable to load queue telemetry.";
+                    var errMsg = err && err.message ? err.message : self.$t("views.dashboard.admin.components.QueueTable.messages.telemetry_load_unable");
                     self.$set(self.telemetryByQueueId, key, {
                         data: current.data,
                         loading: false,
@@ -2538,10 +2603,7 @@ export default {
             if (trimmedValue.length === 0) {
                 this.$message({
                     type: "warning",
-                    message: this.tOr(
-                        "views.dashboard.admin.components.QueueTable.messages.name_empty",
-                        "Task name cannot be empty."
-                    ),
+                    message: this.$t("views.dashboard.admin.components.QueueTable.messages.name_empty"),
                 });
                 this.cancelTableFieldEdit(row, columnName);
                 return;
@@ -2589,44 +2651,86 @@ export default {
                 });
         },
 
+        syncExpandToggleA11y: function () {
+            var self = this;
+            this.$nextTick(function () {
+                var table = self.$refs.queueTable;
+                var tableEl = table && table.$el ? table.$el : null;
+                if (!tableEl || typeof tableEl.querySelectorAll !== "function") {
+                    return;
+                }
+                var label = self.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.expand_row_toggle");
+                var icons = tableEl.querySelectorAll(".el-table__expand-icon");
+                for (var i = 0; i < icons.length; i++) {
+                    icons[i].setAttribute("title", label);
+                    icons[i].setAttribute("aria-label", label);
+                }
+            });
+        },
         /**
-         * Used to render header filters on 1st main datasets table
-         * @param  {[type]} h              [description]
-         * @param  {[type]} options.column [description]
-         * @param  {[type]} options.store  [description]
-         * @param  {[type]} tableReference [description]
-         * @return {[type]}                [description]
+         * Used to render header tooltips on main queue table columns
+         * @param  {Function} h
+         * @param  {Object}   ctx
+         * @param  {string}   tableKey
+         * @return {*}
          */
-        renderHeader(h, { column }, tableKey) {
-            let element = column.label;
-            const compactLabels = tableKey === "queueTable"
+        renderHeader: function (h, ctx, tableKey) {
+            var column = ctx.column;
+            var element = column.label;
+            var compactLabels = tableKey === "queueTable"
                 ? {
-                      queueProcessingTime: "Duration",
-                      queueExtraction: "Extract",
-                      sparsity: "Sparsity",
-                      resamplesTotal: "Splits",
-                      modelsTotal: "Models",
-                      modelsSuccess: "Success",
+                      queueProcessingTime: this.$t("views.dashboard.admin.components.QueueTable.table.header_compact.queueProcessingTime"),
+                      queueExtraction: this.$t("views.dashboard.admin.components.QueueTable.table.header_compact.queueExtraction"),
+                      sparsity: this.$t("views.dashboard.admin.components.QueueTable.table.header_compact.sparsity"),
+                      resamplesTotal: this.$t("views.dashboard.admin.components.QueueTable.table.header_compact.resamplesTotal"),
+                      modelsTotal: this.$t("views.dashboard.admin.components.QueueTable.table.header_compact.modelsTotal"),
+                      modelsSuccess: this.$t("views.dashboard.admin.components.QueueTable.table.header_compact.modelsSuccess"),
+                  }
+                : null;
+            var headerTooltips = tableKey === "queueTable"
+                ? {
+                      queueName: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.queueName"),
+                      created: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.created"),
+                      queueProcessingTime: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.queueProcessingTime"),
+                      status: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.status"),
+                      queueExtraction: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.queueExtraction"),
+                      sparsity: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.sparsity"),
+                      resamplesTotal: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.resamplesTotal"),
+                      modelsTotal: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.modelsTotal"),
+                      modelsSuccess: this.$t("views.dashboard.admin.components.QueueTable.table.header_tooltips.modelsSuccess"),
                   }
                 : null;
 
             if (typeof column.property !== "undefined") {
-                let sortable = "";
-                if (column.sortable) {
-                    sortable = "-sortable";
-                }
-                const displayLabel =
-                    compactLabels && Object.prototype.hasOwnProperty.call(compactLabels, column.property)
-                        ? compactLabels[column.property]
-                        : column.label;
+                var sortable = column.sortable ? "-sortable" : "";
+                var hasCompact = compactLabels && Object.prototype.hasOwnProperty.call(compactLabels, column.property);
+                var displayLabel = hasCompact ? compactLabels[column.property] : column.label;
+                var hasTooltip = headerTooltips && Object.prototype.hasOwnProperty.call(headerTooltips, column.property);
+                var tooltipContent = hasTooltip ? headerTooltips[column.property] : column.label;
+                var tooltipTitle = hasTooltip ? column.label : "";
                 element = h("span", { class: "custom-table-header-labels" + sortable }, [
                     h("span", { class: "custom-table-header-labels-text" }, [
                         h(
-                            "el-tooltip",
+                            "help-tooltip",
                             {
-                                props: { content: column.label, placement: "top" },
+                                props: {
+                                    content: tooltipContent,
+                                    title: tooltipTitle,
+                                    placement: "top",
+                                    maxWidth: 280,
+                                    inline: true,
+                                    wrapFocusable: true,
+                                },
                             },
-                            [h("span", { class: "custom-table-header-text-" + column.property }, displayLabel)]
+                            [
+                                h(
+                                    "span",
+                                    {
+                                        class: "custom-table-header-text-" + column.property + (hasTooltip ? " custom-table-header-trigger" : ""),
+                                    },
+                                    displayLabel
+                                ),
+                            ]
                         ),
                     ]),
                 ]);
@@ -2683,27 +2787,42 @@ export default {
             }
             return Boolean(row.isPermutedNull) || Number(row.dataSource) === 3;
         },
-        getResampleSourceLabel(row) {
+        getResampleSourceLabel: function (row) {
             if (!row) {
-                return "Initial";
+                return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.initial");
             }
             if (row.dataSourceLabel) {
                 if (this.isPermutedNullRow(row) && row.parentResampleID) {
-                    return "Permuted Null (of #" + row.parentResampleID + ")";
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.permuted_null_of", { id: row.parentResampleID });
                 }
-                return row.dataSourceLabel;
+                switch (row.dataSourceLabel) {
+                    case "Initial":
+                        return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.initial");
+                    case "Predicted":
+                        return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.predicted");
+                    case "Permuted Null":
+                        return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.permuted_null");
+                    case "Original RFE":
+                        return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.original_rfe");
+                    case "RFE":
+                        return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.rfe");
+                    default:
+                        return row.dataSourceLabel;
+                }
             }
-            const ds = Number(row.dataSource);
+            var ds = Number(row.dataSource);
             if (ds === 3) {
-                return row.parentResampleID ? "Permuted Null (of #" + row.parentResampleID + ")" : "Permuted Null";
+                return row.parentResampleID
+                    ? this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.permuted_null_of", { id: row.parentResampleID })
+                    : this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.permuted_null");
             }
             if (ds === 2) {
-                return "Original RFE";
+                return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.original_rfe");
             }
             if (ds === 0) {
-                return "RFE";
+                return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.rfe");
             }
-            return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.initial") || "Initial";
+            return this.$t("views.dashboard.admin.components.QueueTable.dialog.resamples_table.header.source.options.initial");
         },
         getResampleSourceClass(row) {
             const ds = row ? Number(row.dataSource) : 1;
@@ -2821,62 +2940,53 @@ export default {
             ];
             return lowerList.indexOf(String(metricKey)) !== -1;
         },
-        getPerformanceVariableTitle(item) {
-            const key = "globals.performanceVariables.options." + String(item) + ".title";
-            if (item && this.$te && this.$te(key)) {
+        getPerformanceVariableTitle: function (item) {
+            var key = "globals.performanceVariables.options." + String(item) + ".title";
+            if (item && this.$te && (this.$te(key) || this.$te(key, "en"))) {
                 return this.$t(key);
             }
-            const fallbackMap = {
-                RMSE: "RMSE",
-                Rsquared: "R-squared (R2)",
-                MAE: "MAE",
-                PearsonR: "Pearson r",
-                SpearmanRho: "Spearman rho",
-                MedAE: "Median AE",
-                ExplainedVariance: "Explained Variance",
-                CIndex: "Harrell's C-Index",
-                TrainCIndex: "Training C-Index",
-                LogRankPValue: "Log-rank p-value",
-                HazardRatio: "Hazard Ratio (HR)",
-                IntegratedBrier: "Integrated Brier Score",
-                MedianSurvival: "Median Survival",
-            };
-            return fallbackMap[item] || String(item || "");
+            return String(item || "");
         },
-        getPerformanceVariableShortTitle(item) {
-            const shortMap = {
-                Accuracy: "Accuracy",
-                BalancedAccuracy: "Balanced Acc",
-                "Balanced Accuracy": "Balanced Acc",
-                PredictAUC: "Test AUC",
-                TrainAUC: "Train AUC",
-                prAUC: "PR-AUC",
-                TrainprAUC: "Train PR-AUC",
-                F1: "F1 Score",
-                Sensitivity: "Sensitivity",
-                Specificity: "Specificity",
-                Precision: "Precision",
-                Recall: "Recall",
-                Kappa: "Kappa",
-                PosPredValue: "PPV",
-                NegPredValue: "NPV",
-                RMSE: "RMSE",
-                TrainRMSE: "Train RMSE",
-                Rsquared: "R²",
-                TrainRsquared: "Train R²",
-                MAE: "MAE",
-                TrainMAE: "Train MAE",
-                PearsonR: "Pearson r",
-                SpearmanRho: "Spearman ρ",
-                CIndex: "C-Index",
-                TrainCIndex: "Train C-Index",
-                LogRankPValue: "Log-rank p",
-                HazardRatio: "Hazard Ratio",
-            };
-            if (Object.prototype.hasOwnProperty.call(shortMap, item)) {
-                return shortMap[item];
+        getPerformanceVariableShortTitle: function (item) {
+            var normalized = item === "Balanced Accuracy" ? "BalancedAccuracy" : item;
+            switch (normalized) {
+                case "BalancedAccuracy":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.BalancedAccuracy");
+                case "PredictAUC":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.PredictAUC");
+                case "TrainAUC":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.TrainAUC");
+                case "TrainprAUC":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.TrainprAUC");
+                case "Kappa":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.Kappa");
+                case "PosPredValue":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.PosPredValue");
+                case "NegPredValue":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.NegPredValue");
+                case "TrainRMSE":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.TrainRMSE");
+                case "Rsquared":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.Rsquared");
+                case "TrainRsquared":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.TrainRsquared");
+                case "TrainMAE":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.TrainMAE");
+                case "PearsonR":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.PearsonR");
+                case "SpearmanRho":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.SpearmanRho");
+                case "CIndex":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.CIndex");
+                case "TrainCIndex":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.TrainCIndex");
+                case "LogRankPValue":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.LogRankPValue");
+                case "HazardRatio":
+                    return this.$t("views.dashboard.admin.components.QueueTable.dialog.metric_short.HazardRatio");
+                default:
+                    return this.getPerformanceVariableTitle(item);
             }
-            return this.getPerformanceVariableTitle(item);
         },
         formatInspectorMetric(metricKey, val) {
             const num = parseNumericMetric(val);
@@ -3063,9 +3173,9 @@ export default {
 
             if (runningIds.length > 0 && deletableIds.length === 0) {
                 this.$message({
-                    message: this.tOr(
+                    message: this.$t(
                         "views.dashboard.admin.components.QueueTable.messages.bulk_delete_all_running",
-                        "Cannot delete running tasks (ID: " + runningIds.join(", ") + "). Pause or wait for completion first."
+                        { ids: runningIds.join(", ") }
                     ),
                     type: "warning",
                     duration: 5000,
@@ -3077,14 +3187,19 @@ export default {
             this.confirmAndDeleteQueues(deletableIds, runningIds, true);
         },
         confirmAndDeleteQueues(idsToDelete, skippedRunningIds, isBulk) {
-            let description = this.$t("views.dashboard.admin.components.QueueTable.table.operations.delete.dialog.description");
+            var description = this.$t("views.dashboard.admin.components.QueueTable.table.operations.delete.dialog.description");
             if (Array.isArray(skippedRunningIds) && skippedRunningIds.length > 0) {
                 description +=
-                    " (Note: running task(s) " +
-                    skippedRunningIds.join(", ") +
-                    " will be skipped. " +
-                    idsToDelete.length +
-                    " task(s) will be deleted.)";
+                    " (" +
+                    this.$tc(
+                        "views.dashboard.admin.components.QueueTable.table.operations.delete.dialog.skip_running_note",
+                        idsToDelete.length,
+                        {
+                            skippedIds: skippedRunningIds.join(", "),
+                            count: idsToDelete.length,
+                        }
+                    ) +
+                    ")";
             }
 
             this.$confirm(
@@ -3150,12 +3265,14 @@ export default {
                                 if (Array.isArray(skippedRunningIds) && skippedRunningIds.length > 0) {
                                     this.$message({
                                         type: "warning",
-                                        message:
-                                            "Deleted " +
-                                            idsToDelete.length +
-                                            " task(s). Skipped running task(s): " +
-                                            skippedRunningIds.join(", ") +
-                                            ".",
+                                        message: this.$tc(
+                                            "views.dashboard.admin.components.QueueTable.messages.bulk_delete_partial_skipped",
+                                            idsToDelete.length,
+                                            {
+                                                count: idsToDelete.length,
+                                                skippedIds: skippedRunningIds.join(", "),
+                                            }
+                                        ),
                                         duration: 5000,
                                         showClose: true,
                                     });
@@ -3256,14 +3373,11 @@ export default {
 
             if (action === "cancel") {
                 this.$confirm(
-                    this.tOr(
+                    this.$t(
                         "views.dashboard.admin.components.QueueTable.table.operations.cancel.dialog.description",
-                        "Cancel task #" + qid + "? Queued work will be marked inactive."
+                        { id: qid }
                     ),
-                    this.tOr(
-                        "views.dashboard.admin.components.QueueTable.table.operations.cancel.dialog.title",
-                        "Cancel task"
-                    ),
+                    this.$t("views.dashboard.admin.components.QueueTable.table.operations.cancel.dialog.title"),
                     { type: "warning" }
                 )
                     .then(performCall)
@@ -3275,14 +3389,11 @@ export default {
                     });
             } else if (action === "pause") {
                 this.$confirm(
-                    this.tOr(
+                    this.$t(
                         "views.dashboard.admin.components.QueueTable.table.operations.pause.dialog.description",
-                        "Request cooperative pause for task #" + qid + "? Running models will stop after the current checkpoint."
+                        { id: qid }
                     ),
-                    this.tOr(
-                        "views.dashboard.admin.components.QueueTable.table.operations.pause.dialog.title",
-                        "Pause task"
-                    ),
+                    this.$t("views.dashboard.admin.components.QueueTable.table.operations.pause.dialog.title"),
                     { type: "warning" }
                 )
                     .then(performCall)
@@ -3310,17 +3421,18 @@ export default {
                 ApiGenarateFileDownloadLink({ downloadType: "queue", recordID: qid })
                     .then((response) => {
                         if (response && response.data && response.data.success === true && Array.isArray(response.data.message) && response.data.message.length > 0) {
-                            this.$alert(downloadItemsTemplate(response.data.message), "Download links", {
-                                dangerouslyUseHTMLString: true,
-                                callback: () => {},
-                            });
+                            this.$alert(
+                                downloadItemsTemplate(response.data.message),
+                                this.$t("views.dashboard.admin.components.QueueTable.dialog.download_links_title"),
+                                {
+                                    dangerouslyUseHTMLString: true,
+                                    callback: () => {},
+                                }
+                            );
                         } else {
                             this.$message({
                                 type: "info",
-                                message: this.tOr(
-                                    "views.dashboard.admin.components.QueueTable.messages.no_downloads",
-                                    "No downloadable files available for this task yet."
-                                ),
+                                message: this.$t("views.dashboard.admin.components.QueueTable.messages.no_downloads"),
                             });
                         }
                         this.queueListLoading = false;
@@ -3411,7 +3523,7 @@ export default {
             };
             const entry = statusMap[code] || {
                 class: "info",
-                value: this.tOr("views.dashboard.admin.components.QueueTable.status_map.unknown", "Unknown") + " (" + status + ")",
+                value: this.$t("views.dashboard.admin.components.QueueTable.status_map.unknown") + " (" + status + ")",
             };
             return entry[type];
         },
@@ -3540,6 +3652,7 @@ export default {
                     }
 
                     this.syncPaginationControl();
+                    this.syncExpandToggleA11y();
 
                     // Reopen Queue Details modal once on mount if requested via ?details= or sessionStorage
                     if (this._pendingDetailsQueueID !== null) {
@@ -3970,6 +4083,10 @@ export default {
         },
     },
     watch: {
+        "$i18n.locale": function () {
+            this.syncExpandToggleA11y();
+        },
+
         selectedQueueID: function (newVal) {
             if (newVal === "" && this.$refs.queueTable) {
                 this.$refs.queueTable.setCurrentRow();
@@ -4009,6 +4126,7 @@ export default {
                             });
                         }
                         table.doLayout();
+                        this.syncExpandToggleA11y();
                     }
                     const splitsTable = this.$refs.resamplesDetailsTable;
                     if (this.dialogQueueDetails && splitsTable && preservedSplitIds.length > 0) {
@@ -4605,6 +4723,22 @@ export default {
                 background-color: #f8fafc;
             }
         }
+    }
+
+    .queue-expand-header-help {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+
+        .pandora-help-trigger {
+            margin-left: 0;
+        }
+    }
+
+    .custom-table-header-trigger {
+        border-bottom: 1px dotted #94a3b8;
+        cursor: help;
     }
 
     .queue-telemetry-expand-wrap {

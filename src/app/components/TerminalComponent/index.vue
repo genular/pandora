@@ -19,7 +19,7 @@
             class="resize-handle-left"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize panel width"
+            :aria-label="$t('components.TerminalComponent.resize.panel_width_aria')"
             @mousedown="startResize('right', $event)"
             @touchstart.prevent="startResize('right', $event)"
         >
@@ -44,7 +44,7 @@
                         @click="mainTab = 'logs'"
                     >
                         <span class="mode-tab-desktop">{{ logsTabLabel }}</span>
-                        <span class="mode-tab-mobile">Console</span>
+                        <span class="mode-tab-mobile">{{ $t("components.TerminalComponent.tabs.logs_mobile") }}</span>
                     </button>
                     <button
                         type="button"
@@ -60,7 +60,7 @@
 
                 <!-- Multi-User Isolation Indicator / Admin System Diagnostics Switch -->
                 <div v-if="mainTab === 'logs'" class="scope-control-wrap">
-                    <div v-if="isAdmin" class="scope-segmented" role="group" aria-label="Log scope">
+                    <div v-if="isAdmin" class="scope-segmented" role="group" :aria-label="$t('components.TerminalComponent.scope.group_aria')">
                         <button
                             type="button"
                             class="scope-seg-btn"
@@ -70,7 +70,7 @@
                         >
                             <i class="el-icon-lock" aria-hidden="true"></i>
                             <span class="scope-lbl-full">{{ myActivityLabel }}</span>
-                            <span class="scope-lbl-short">Mine</span>
+                            <span class="scope-lbl-short">{{ $t("components.TerminalComponent.scope.my_activity_short") }}</span>
                         </button>
                         <button
                             type="button"
@@ -81,7 +81,7 @@
                         >
                             <i class="el-icon-monitor" aria-hidden="true"></i>
                             <span class="scope-lbl-full">{{ systemScopeLabel }}</span>
-                            <span class="scope-lbl-short">Sys</span>
+                            <span class="scope-lbl-short">{{ $t("components.TerminalComponent.scope.system_short") }}</span>
                         </button>
                     </div>
                     <span v-else class="privacy-scope-pill" :title="myActivityTooltip">
@@ -159,13 +159,13 @@
                     class="utility-button"
                 ></el-button>
 
-                <div v-if="!isCompact" class="dock-switcher" role="group" aria-label="Panel dock position">
+                <div v-if="!isCompact" class="dock-switcher" role="group" :aria-label="$t('components.TerminalComponent.dock.group_aria')">
                     <button
                         type="button"
                         class="dock-btn"
                         data-dock="bottom"
-                        title="Dock bottom"
-                        aria-label="Dock bottom"
+                        :title="$t('components.TerminalComponent.dock.bottom')"
+                        :aria-label="$t('components.TerminalComponent.dock.bottom')"
                         :class="{ 'is-active': effectiveMode === 'bottom' }"
                         :aria-pressed="String(effectiveMode === 'bottom')"
                         @click="selectDockPosition('bottom')"
@@ -179,8 +179,8 @@
                         type="button"
                         class="dock-btn"
                         data-dock="right"
-                        title="Dock right"
-                        aria-label="Dock right"
+                        :title="$t('components.TerminalComponent.dock.right')"
+                        :aria-label="$t('components.TerminalComponent.dock.right')"
                         :class="{ 'is-active': effectiveMode === 'right' }"
                         :aria-pressed="String(effectiveMode === 'right')"
                         @click="selectDockPosition('right')"
@@ -194,8 +194,8 @@
                         type="button"
                         class="dock-btn"
                         data-dock="float"
-                        title="Float window"
-                        aria-label="Float window"
+                        :title="$t('components.TerminalComponent.dock.float')"
+                        :aria-label="$t('components.TerminalComponent.dock.float')"
                         :class="{ 'is-active': effectiveMode === 'float' }"
                         :aria-pressed="String(effectiveMode === 'float')"
                         @click="selectDockPosition('float')"
@@ -238,7 +238,7 @@
         <div v-if="mainTab === 'logs'" class="terminal-body">
             <!-- Filter Toolbar -->
             <div v-if="logTabKeys.length > 0" class="terminal-filter-bar">
-                <div class="level-filter-group" role="group" aria-label="Filter by severity">
+                <div class="level-filter-group" role="group" :aria-label="$t('components.TerminalComponent.filters.severity_aria')">
                     <button
                         type="button"
                         class="level-chip"
@@ -292,7 +292,7 @@
                         v-if="searchQuery"
                         type="button"
                         class="search-clear-btn"
-                        aria-label="Clear filter"
+                        :aria-label="$t('components.TerminalComponent.filters.clear_aria')"
                         @click="searchQuery = ''"
                     >
                         <i class="el-icon-circle-close" aria-hidden="true"></i>
@@ -333,7 +333,7 @@
                                     <span
                                         v-if="normalizedLogType === 'all-activity' && item.channel"
                                         class="log-channel-chip"
-                                    >{{ item.channel }}</span>
+                                    >{{ formatChannelChip(item.channel) }}</span>
                                     <span v-if="item.scope" class="log-scope-chip">{{ item.scope }}</span>
                                     <span class="log-message-text">{{ item.message }}</span>
                                 </div>
@@ -391,7 +391,7 @@
                         class="ai-model-select"
                         :placeholder="assistantModelPlaceholder"
                         :disabled="assistantSending || (!assistantStatus && assistantStatusLoading)"
-                        aria-label="Model override"
+                        :aria-label="$t('components.TerminalComponent.assistant.model_override_aria')"
                     >
                         <el-option
                             v-for="opt in assistantModelOptions"
@@ -412,13 +412,13 @@
                         <div class="ai-ctx-pop">
                             <div class="ai-ctx-row">
                                 <div class="ai-ctx-row-head">
-                                    <span class="ai-ctx-title">Page &amp; plot stats</span>
+                                    <span class="ai-ctx-title">{{ $t("components.TerminalComponent.assistant.context.page_stats_title") }}</span>
                                     <el-switch
                                         v-model="assistantAttachContext"
                                         size="mini"
                                         active-color="#2563eb"
                                         inactive-color="#30363d"
-                                        aria-label="Toggle page and plot stats context"
+                                        :aria-label="$t('components.TerminalComponent.assistant.context.page_stats_aria')"
                                     ></el-switch>
                                 </div>
                                 <div class="ai-ctx-caption">
@@ -440,21 +440,21 @@
                             <div class="ai-ctx-divider"></div>
                             <div class="ai-ctx-row">
                                 <div class="ai-ctx-row-head">
-                                    <span class="ai-ctx-title">Workspace data tools</span>
+                                    <span class="ai-ctx-title">{{ $t("components.TerminalComponent.assistant.context.tools_title") }}</span>
                                     <el-switch
                                         v-model="assistantEnableTools"
                                         size="mini"
                                         active-color="#2563eb"
                                         inactive-color="#30363d"
-                                        aria-label="Toggle workspace data tools"
+                                        :aria-label="$t('components.TerminalComponent.assistant.context.tools_aria')"
                                     ></el-switch>
                                 </div>
                                 <div class="ai-ctx-caption">
-                                    Read-only lookup across your datasets, queues, models, feature importances &amp; on-demand R stats.
+                                    {{ $t("components.TerminalComponent.assistant.context.tools_caption") }}
                                 </div>
                             </div>
                             <div class="ai-ctx-footer">
-                                Aggregated stats only — raw rows are never sent.
+                                {{ $t("components.TerminalComponent.assistant.context.privacy_footer") }}
                             </div>
                         </div>
                         <button
@@ -463,10 +463,10 @@
                             class="ai-tool-btn ai-context-btn ai-context-pill"
                             :class="{ 'is-active': assistantContextAnyActive }"
                             :aria-pressed="String(assistantContextAnyActive)"
-                            aria-label="Configure page context and workspace data tools"
+                            :aria-label="$t('components.TerminalComponent.assistant.context.button_aria')"
                         >
                             <i class="el-icon-paperclip" aria-hidden="true"></i>
-                            <span>Context</span>
+                            <span>{{ $t("components.TerminalComponent.assistant.context.button") }}</span>
                             <span v-if="assistantContextHasCaptured" class="ai-context-dot" aria-hidden="true"></span>
                             <span v-if="assistantContextBadgeText" class="ai-context-badge">{{ assistantContextBadgeText }}</span>
                         </button>
@@ -476,8 +476,8 @@
                         type="button"
                         class="ai-tool-btn"
                         :disabled="assistantMessages.length === 0"
-                        title="Export chat as Markdown"
-                        aria-label="Export chat as Markdown"
+                        :title="$t('components.TerminalComponent.assistant.toolbar.export_markdown')"
+                        :aria-label="$t('components.TerminalComponent.assistant.toolbar.export_markdown')"
                         @click="exportAssistantMarkdown"
                     >
                         <i class="el-icon-download" aria-hidden="true"></i>
@@ -486,12 +486,12 @@
                     <button
                         type="button"
                         class="ai-tool-btn ai-new-btn"
-                        title="New chat"
-                        aria-label="New chat"
+                        :title="$t('components.TerminalComponent.assistant.toolbar.new_chat')"
+                        :aria-label="$t('components.TerminalComponent.assistant.toolbar.new_chat')"
                         @click="startNewAssistantChat"
                     >
                         <i class="el-icon-plus" aria-hidden="true"></i>
-                        <span>New</span>
+                        <span>{{ $t("components.TerminalComponent.assistant.toolbar.new_short") }}</span>
                     </button>
                 </div>
             </div>
@@ -504,7 +504,7 @@
                         <span class="ai-typing-dots" aria-hidden="true">
                             <span></span><span></span><span></span>
                         </span>
-                        <div class="assistant-card-desc">Checking AI Assistant availability…</div>
+                        <div class="assistant-card-desc">{{ $t("components.TerminalComponent.assistant.onboarding.checking_availability") }}</div>
                     </div>
                 </div>
 
@@ -512,14 +512,14 @@
                 <div v-else-if="!assistantStatusLoading && !assistantStatus && assistantStatusError && assistantMessages.length === 0" class="assistant-empty-state">
                     <div class="assistant-card is-warning">
                         <i class="el-icon-warning-outline assistant-card-icon is-warn" aria-hidden="true"></i>
-                        <div class="assistant-card-title">Unable to reach AI status endpoint</div>
+                        <div class="assistant-card-title">{{ $t("components.TerminalComponent.assistant.onboarding.status_unreachable_title") }}</div>
                         <p class="assistant-card-desc">{{ assistantStatusError }}</p>
                         <div class="assistant-card-actions">
                             <button type="button" class="ai-cta-btn is-primary" @click="loadAssistantStatus(true)">
-                                Retry check
+                                {{ $t("components.TerminalComponent.assistant.onboarding.retry_check") }}
                             </button>
                             <button type="button" class="ai-cta-btn is-secondary" @click="openAssistantSettings">
-                                Open Settings
+                                {{ $t("components.TerminalComponent.assistant.onboarding.open_settings") }}
                             </button>
                         </div>
                     </div>
@@ -532,50 +532,49 @@
                 >
                     <div v-if="assistantCanEnableLocalAgy" class="assistant-card is-local-ready">
                         <i class="el-icon-cpu assistant-card-icon is-emerald" aria-hidden="true"></i>
-                        <div class="assistant-card-title">Local agy-api is detected and ready</div>
+                        <div class="assistant-card-title">{{ $t("components.TerminalComponent.assistant.onboarding.local_ready_title") }}</div>
                         <p class="assistant-card-desc">
-                            Your host is running <code>agy-api</code>
+                            {{ $t("components.TerminalComponent.assistant.onboarding.local_ready_prefix") }} <code>agy-api</code>
                             <template v-if="assistantAgyInfo.healthy_workers > 0">
-                                ({{ assistantAgyInfo.healthy_workers }} healthy
-                                {{ assistantAgyInfo.healthy_workers === 1 ? "worker" : "workers" }}<template v-if="assistantAgyInfo.models && assistantAgyInfo.models.length > 0"> · {{ assistantAgyInfo.models.length }} models</template>)
+                                ({{ $tc("components.TerminalComponent.assistant.onboarding.local_ready_workers", assistantAgyInfo.healthy_workers, { count: assistantAgyInfo.healthy_workers }) }}<template v-if="assistantAgyInfo.models && assistantAgyInfo.models.length > 0"> · {{ $tc("components.TerminalComponent.assistant.onboarding.local_ready_models", assistantAgyInfo.models.length, { count: assistantAgyInfo.models.length }) }}</template>)
                             </template>
                             <template v-if="assistantAgyInfo.read_only || assistantAgyInfo.sandbox_mode === 'summary'">
-                                in a read-only sandbox
+                                {{ $t("components.TerminalComponent.assistant.onboarding.local_ready_sandbox") }}
                             </template>.
-                            Your account is currently set to External API without a configured key.
+                            {{ $t("components.TerminalComponent.assistant.onboarding.local_ready_suffix") }}
                         </p>
                         <div class="assistant-card-actions">
                             <button type="button" class="ai-cta-btn is-emerald" @click="openAssistantSettings">
-                                Open Settings to enable agy-api
+                                {{ $t("components.TerminalComponent.assistant.onboarding.enable_agy_cta") }}
                             </button>
                         </div>
                     </div>
 
                     <div v-else-if="assistantProvider === 'agy_api'" class="assistant-card is-warning">
                         <i class="el-icon-warning-outline assistant-card-icon is-warn" aria-hidden="true"></i>
-                        <div class="assistant-card-title">Local agy-api is offline</div>
+                        <div class="assistant-card-title">{{ $t("components.TerminalComponent.assistant.onboarding.agy_offline_title") }}</div>
                         <p class="assistant-card-desc">
-                            {{ assistantStatus.ready_reason || "The host agy-api service is currently unreachable. Start the service and retry, or switch to an External API in Account Settings." }}
+                            {{ assistantStatus.ready_reason || $t("components.TerminalComponent.assistant.onboarding.agy_offline_fallback") }}
                         </p>
                         <div class="assistant-card-actions">
                             <button type="button" class="ai-cta-btn is-primary" @click="loadAssistantStatus(true)">
-                                Retry check
+                                {{ $t("components.TerminalComponent.assistant.onboarding.retry_check") }}
                             </button>
                             <button type="button" class="ai-cta-btn is-secondary" @click="openAssistantSettings">
-                                Open Settings
+                                {{ $t("components.TerminalComponent.assistant.onboarding.open_settings") }}
                             </button>
                         </div>
                     </div>
 
                     <div v-else class="assistant-card">
                         <i class="el-icon-key assistant-card-icon" aria-hidden="true"></i>
-                        <div class="assistant-card-title">Configure your AI API key</div>
+                        <div class="assistant-card-title">{{ $t("components.TerminalComponent.assistant.onboarding.configure_key_title") }}</div>
                         <p class="assistant-card-desc">
-                            {{ assistantStatus.ready_reason || "Add an encrypted OpenAI-compatible API key in Account Settings to start chatting with the PANDORA AI Assistant." }}
+                            {{ assistantStatus.ready_reason || $t("components.TerminalComponent.assistant.onboarding.configure_key_fallback") }}
                         </p>
                         <div class="assistant-card-actions">
                             <button type="button" class="ai-cta-btn is-primary" @click="openAssistantSettings">
-                                Configure API key in Settings
+                                {{ $t("components.TerminalComponent.assistant.onboarding.configure_key_cta") }}
                             </button>
                         </div>
                     </div>
@@ -589,7 +588,7 @@
                                 <path d="M8 1.2l1.35 3.65L13 6.2l-3.65 1.35L8 11.2 6.65 7.55 3 6.2l3.65-1.35L8 1.2zm4.2 8.1l.68 1.82 1.82.68-1.82.68-.68 1.82-.68-1.82-1.82-.68 1.82-.68.68-1.82zM3.4 10.1l.52 1.38 1.38.52-1.38.52-.52 1.38-.52-1.38-1.38-.52 1.38-.52.52-1.38z" />
                             </svg>
                         </div>
-                        <div class="assistant-welcome-title">PANDORA AI Assistant</div>
+                        <div class="assistant-welcome-title">{{ $t("components.TerminalComponent.assistant.welcome_title") }}</div>
                         <p class="assistant-welcome-subtitle">{{ assistantEmptySubtitle }}</p>
                         <div class="assistant-starter-grid assistant-starters">
                             <button
@@ -605,7 +604,7 @@
                                     <i
                                         v-if="chip.attachPlot"
                                         class="el-icon-picture-outline starter-chip-plot-icon"
-                                        title="Automatically attaches the primary visible plot"
+                                        :title="$t('components.TerminalComponent.assistant.starters.attach_plot_tooltip')"
                                         aria-hidden="true"
                                     ></i>
                                 </span>
@@ -716,11 +715,11 @@
                                     type="button"
                                     class="ai-copy-btn"
                                     :class="{ 'is-copied': assistantCopiedId === msg.id }"
-                                    :aria-label="assistantCopiedId === msg.id ? 'Copied' : 'Copy reply'"
+                                    :aria-label="assistantCopiedId === msg.id ? $t('components.TerminalComponent.assistant.thread.copied') : $t('components.TerminalComponent.assistant.thread.copy_reply_aria')"
                                     @click="copyAssistantMessage(msg)"
                                 >
                                     <i :class="assistantCopiedId === msg.id ? 'el-icon-check' : 'el-icon-copy-document'" aria-hidden="true"></i>
-                                    <span>{{ assistantCopiedId === msg.id ? "Copied" : "Copy" }}</span>
+                                    <span>{{ assistantCopiedId === msg.id ? $t("components.TerminalComponent.assistant.thread.copied") : $t("globals.buttons.copy") }}</span>
                                 </button>
                             </div>
                         </div>
@@ -733,7 +732,7 @@
                                 <span class="ai-typing-dots" aria-hidden="true">
                                     <span></span><span></span><span></span>
                                 </span>
-                                <span class="ai-thinking-label">{{ assistantLivePhase || "Thinking…" }}</span>
+                                <span class="ai-thinking-label">{{ assistantLivePhase || $t("components.TerminalComponent.assistant.thread.thinking") }}</span>
                                 <span class="ai-thinking-elapsed">{{ assistantElapsedSeconds }}s</span>
                             </div>
                             <div v-if="assistantLiveSteps.length > 0" class="ai-live-steps">
@@ -781,7 +780,7 @@
                         class="ai-error-retry-btn is-text-only"
                         @click="retryLastAssistantWithoutImages"
                     >
-                        Retry without image
+                        {{ $t("components.TerminalComponent.assistant.error_banner.retry_without_image") }}
                     </button>
                     <button
                         v-if="assistantLastFailedPrompt && !assistantSending"
@@ -789,12 +788,12 @@
                         class="ai-error-retry-btn"
                         @click="retryLastAssistantPrompt"
                     >
-                        Retry
+                        {{ $t("globals.common.retry") }}
                     </button>
                     <button
                         type="button"
                         class="ai-error-dismiss-btn"
-                        aria-label="Dismiss error"
+                        :aria-label="$t('components.TerminalComponent.assistant.error_banner.dismiss_aria')"
                         @click="dismissAssistantError"
                     >
                         <i class="el-icon-close" aria-hidden="true"></i>
@@ -829,8 +828,8 @@
                         <button
                             type="button"
                             class="ai-attachment-remove"
-                            aria-label="Remove attached image"
-                            title="Remove attached image"
+                            :aria-label="$t('components.TerminalComponent.assistant.attachments.remove_aria')"
+                            :title="$t('components.TerminalComponent.assistant.attachments.remove_aria')"
                             @click="removeAssistantAttachment(att.id)"
                         >
                             &times;
@@ -839,13 +838,13 @@
                 </div>
 
                 <div v-if="showPlotAttachSuggestion" class="ai-plot-suggest-bar">
-                    <span class="ai-plot-suggest-text">Let AI inspect what is on screen:</span>
+                    <span class="ai-plot-suggest-text">{{ $t("components.TerminalComponent.assistant.attachments.suggest_text") }}</span>
                     <button
                         type="button"
                         class="ai-plot-suggest-btn"
                         @click="attachPrimaryVisiblePlot"
                     >
-                        + Attach visible plot
+                        {{ $t("components.TerminalComponent.assistant.attachments.suggest_btn") }}
                     </button>
                 </div>
 
@@ -861,7 +860,7 @@
                         <div class="ai-plot-pop">
                             <div class="ai-plot-pop-header">
                                 <span class="ai-plot-pop-title">
-                                    Visible plots
+                                    {{ $t("components.TerminalComponent.assistant.attachments.picker_title") }}
                                     <span v-if="!assistantPlotScanning" class="ai-plot-pop-count">({{ assistantVisiblePlots.length }})</span>
                                 </span>
                                 <div class="ai-plot-pop-header-right">
@@ -870,8 +869,8 @@
                                         type="button"
                                         class="ai-plot-rescan-btn"
                                         :disabled="assistantPlotScanning"
-                                        title="Rescan visible plots"
-                                        aria-label="Rescan visible plots"
+                                        :title="$t('components.TerminalComponent.assistant.attachments.rescan_tooltip')"
+                                        :aria-label="$t('components.TerminalComponent.assistant.attachments.rescan_tooltip')"
                                         @click="scanAttachablePlots"
                                     >
                                         <i :class="assistantPlotScanning ? 'el-icon-loading' : 'el-icon-refresh'" aria-hidden="true"></i>
@@ -881,11 +880,11 @@
 
                             <div v-if="assistantPlotScanning" class="ai-plot-pop-loading">
                                 <i class="el-icon-loading" aria-hidden="true"></i>
-                                <span>Scanning rendered charts…</span>
+                                <span>{{ $t("components.TerminalComponent.assistant.attachments.scanning") }}</span>
                             </div>
 
                             <div v-else-if="assistantVisiblePlots.length === 0" class="ai-plot-pop-empty">
-                                No rendered charts detected on this view. You can also paste any screenshot with Ctrl+V.
+                                {{ $t("components.TerminalComponent.assistant.attachments.empty") }}
                             </div>
 
                             <div v-else class="ai-plot-grid">
@@ -918,7 +917,7 @@
                             </div>
 
                             <div v-if="assistantPackFigures.length > 0" class="ai-plot-pack-section">
-                                <div class="ai-plot-pack-heading">Figure Pack ({{ assistantPackFigures.length }})</div>
+                                <div class="ai-plot-pack-heading">{{ $t("components.TerminalComponent.assistant.attachments.figure_pack_heading", { count: assistantPackFigures.length }) }}</div>
                                 <div class="ai-plot-pack-row">
                                     <button
                                         v-for="pf in assistantPackFigures"
@@ -947,8 +946,8 @@
                             class="ai-attach-plot-btn"
                             :class="{ 'has-attachments': assistantAttachments.length > 0 }"
                             :disabled="assistantSending"
-                            title="Attach visible plot (or paste screenshot with Ctrl+V)"
-                            aria-label="Attach visible plot"
+                            :title="$t('components.TerminalComponent.assistant.attachments.attach_btn_tooltip')"
+                            :aria-label="$t('components.TerminalComponent.assistant.attachments.attach_btn_aria')"
                         >
                             <svg
                                 viewBox="0 0 16 16"
@@ -975,8 +974,8 @@
                         rows="1"
                         maxlength="16000"
                         class="assistant-textarea"
-                        placeholder="Ask about your data, plots, QC, or models… (Enter to send, Shift+Enter for newline)"
-                        aria-label="Message AI Assistant"
+                        :placeholder="$t('components.TerminalComponent.assistant.composer.placeholder')"
+                        :aria-label="$t('components.TerminalComponent.assistant.composer.input_aria')"
                         :disabled="assistantSending"
                         @input="handleComposerInput"
                         @keydown="handleComposerKeydown"
@@ -994,24 +993,24 @@
                             v-if="assistantSending"
                             type="button"
                             class="ai-send-btn is-stop"
-                            title="Stop generating"
-                            aria-label="Stop response"
+                            :title="$t('components.TerminalComponent.assistant.composer.stop_tooltip')"
+                            :aria-label="$t('components.TerminalComponent.assistant.composer.stop_aria')"
                             @click="stopAssistantRequest"
                         >
                             <i class="el-icon-video-pause" aria-hidden="true"></i>
-                            <span>Stop</span>
+                            <span>{{ $t("components.TerminalComponent.assistant.composer.stop") }}</span>
                         </button>
                         <button
                             v-else
                             type="button"
                             class="ai-send-btn is-send"
                             :disabled="!canSendAssistant"
-                            :title="assistantEffectiveReady ? 'Send message (Enter)' : 'Configure an AI backend in Settings first'"
-                            aria-label="Send message"
+                            :title="assistantEffectiveReady ? $t('components.TerminalComponent.assistant.composer.send_tooltip_ready') : $t('components.TerminalComponent.assistant.composer.send_tooltip_unconfigured')"
+                            :aria-label="$t('components.TerminalComponent.assistant.composer.send_aria')"
                             @click="sendAssistantMessage()"
                         >
                             <i class="el-icon-s-promotion" aria-hidden="true"></i>
-                            <span>Send</span>
+                            <span>{{ $t("components.TerminalComponent.assistant.composer.send") }}</span>
                         </button>
                     </div>
                 </div>
@@ -1023,7 +1022,7 @@
             v-if="effectiveMode === 'float'"
             class="float-resize-handle"
             role="separator"
-            aria-label="Resize floating window"
+            :aria-label="$t('components.TerminalComponent.resize.floating_window_aria')"
             @mousedown.stop="startResize('float-resize', $event)"
             @touchstart.stop.prevent="startResize('float-resize', $event)"
         ></div>
@@ -1077,6 +1076,13 @@ const ALLOWED_IMAGE_MIMES = {
     "image/webp": true,
 };
 const SAFE_INTERNAL_ROUTE_RE = /^\/(dashboard|workspace|pandora|editing|discovery|settings|api|analysis|exploration|apps)(\/|\?|$)/i;
+var CHANNEL_LABEL_KEYS = {
+    "all-activity": "components.TerminalComponent.channels.all_activity",
+    simon: "components.TerminalComponent.channels.simon",
+    "plots-discovery": "components.TerminalComponent.channels.plots_discovery",
+    analysis: "components.TerminalComponent.channels.analysis",
+    "workspace-api": "components.TerminalComponent.channels.workspace_api",
+};
 
 var markdownItInstance = null;
 var markdownItPromise = null;
@@ -1360,7 +1366,7 @@ function sanitizeToolTrace(rawTrace) {
     return cleaned;
 }
 
-function sanitizeAttachmentsMeta(rawMeta) {
+function sanitizeAttachmentsMeta(rawMeta, fallbackLabel) {
     if (!Array.isArray(rawMeta) || rawMeta.length === 0) {
         return [];
     }
@@ -1370,7 +1376,7 @@ function sanitizeAttachmentsMeta(rawMeta) {
         if (!item || typeof item !== "object") {
             continue;
         }
-        var label = typeof item.label === "string" && item.label.trim() ? item.label.trim().slice(0, 120) : "Attached image";
+        var label = typeof item.label === "string" && item.label.trim() ? item.label.trim().slice(0, 120) : (fallbackLabel || "");
         out.push({ label: label });
     }
     return out;
@@ -1468,7 +1474,7 @@ function normalizeAttachmentItem(raw, fallbackLabel) {
     var label =
         typeof raw.label === "string" && raw.label.trim()
             ? raw.label.trim().slice(0, 120)
-            : fallbackLabel || "Attached plot";
+            : fallbackLabel || "";
     return {
         id: raw.id ? String(raw.id) : "img-" + Date.now() + "-" + Math.floor(Math.random() * 10000),
         label: label,
@@ -1811,26 +1817,36 @@ export default {
             }
             return this.assistantEffectiveReady ? "is-sky" : "is-amber";
         },
-        assistantStatusPillLabel() {
+        assistantStatusPillLabel: function () {
             if (this.assistantStatusLoading && !this.assistantStatus) {
-                return "Checking AI…";
+                return this.$t("components.TerminalComponent.assistant.status.checking");
             }
             if (!this.assistantStatus) {
-                return "Retry status";
+                return this.$t("components.TerminalComponent.assistant.status.retry");
             }
             if (this.assistantProvider === "agy_api") {
-                return this.assistantEffectiveReady ? "agy-api · online" : "agy-api · offline";
+                return this.$t(
+                    this.assistantEffectiveReady
+                        ? "components.TerminalComponent.assistant.status.agy_online"
+                        : "components.TerminalComponent.assistant.status.agy_offline"
+                );
             }
-            return this.assistantEffectiveReady ? "External API" : "Configure AI";
+            return this.$t(
+                this.assistantEffectiveReady
+                    ? "components.TerminalComponent.assistant.status.external_api"
+                    : "components.TerminalComponent.assistant.status.configure"
+            );
         },
-        assistantStatusPillTitle() {
+        assistantStatusPillTitle: function () {
             if (!this.assistantStatus) {
-                return "Click to re-check AI Assistant status";
+                return this.$t("components.TerminalComponent.assistant.status.title_recheck");
             }
             if (this.assistantStatus.ready_reason && !this.assistantEffectiveReady) {
-                return this.assistantStatus.ready_reason + " — click to open Settings";
+                return this.$t("components.TerminalComponent.assistant.status.title_reason_settings", {
+                    reason: this.assistantStatus.ready_reason,
+                });
             }
-            return "Open Account Settings to manage AI provider and credentials";
+            return this.$t("components.TerminalComponent.assistant.status.title_open_settings");
         },
         assistantModelOptions() {
             const options = [];
@@ -1883,32 +1899,38 @@ export default {
             }
             return options;
         },
-        assistantModelPlaceholder() {
-            const savedModel = this.assistantStatus && this.assistantStatus.model ? String(this.assistantStatus.model) : "";
+        assistantModelPlaceholder: function () {
+            var savedModel = this.assistantStatus && this.assistantStatus.model ? String(this.assistantStatus.model) : "";
             if (this.assistantProvider === "agy_api") {
-                const agyDefault = savedModel || (this.assistantAgyInfo.default_model ? String(this.assistantAgyInfo.default_model) : "");
-                return agyDefault ? "default (" + agyDefault + ")" : "default model";
+                var agyDefault = savedModel || (this.assistantAgyInfo.default_model ? String(this.assistantAgyInfo.default_model) : "");
+                return agyDefault
+                    ? this.$t("components.TerminalComponent.assistant.model_default_named", { model: agyDefault })
+                    : this.$t("components.TerminalComponent.assistant.model_default");
             }
-            const apiDefault =
+            var apiDefault =
                 savedModel ||
                 (this.assistantStatus && this.assistantStatus.default_api_model
                     ? String(this.assistantStatus.default_api_model)
                     : API_MODEL_PRESETS[0]);
-            return "default (" + apiDefault + ")";
+            return this.$t("components.TerminalComponent.assistant.model_default_named", { model: apiDefault });
         },
-        assistantEmptySubtitle() {
-            const chosenModel = this.assistantSelectedModel || (this.assistantStatus && this.assistantStatus.model) || "";
+        assistantEmptySubtitle: function () {
+            var chosenModel = this.assistantSelectedModel || (this.assistantStatus && this.assistantStatus.model) || "";
             if (this.assistantProvider === "agy_api") {
-                const agy = this.assistantAgyInfo;
-                const modelName = chosenModel || agy.default_model || "";
-                const prefix =
-                    agy.read_only || agy.sandbox_mode === "summary"
-                        ? "Read-only host sandbox via agy-api"
-                        : "Connected to host agy-api";
+                var agy = this.assistantAgyInfo;
+                var modelName = chosenModel || agy.default_model || "";
+                var prefix = String(
+                    this.$t(
+                        agy.read_only || agy.sandbox_mode === "summary"
+                            ? "components.TerminalComponent.assistant.subtitle.agy_sandbox"
+                            : "components.TerminalComponent.assistant.subtitle.agy_connected"
+                    )
+                );
                 return modelName ? prefix + " · " + modelName : prefix;
             }
-            const apiModel = chosenModel || (this.assistantStatus && this.assistantStatus.default_api_model) || API_MODEL_PRESETS[0];
-            return apiModel ? "Connected to external OpenAI-compatible API · " + apiModel : "Connected to external OpenAI-compatible API";
+            var apiModel = chosenModel || (this.assistantStatus && this.assistantStatus.default_api_model) || API_MODEL_PRESETS[0];
+            var extPrefix = String(this.$t("components.TerminalComponent.assistant.subtitle.external_connected"));
+            return apiModel ? extPrefix + " · " + apiModel : extPrefix;
         },
         assistantContextPayload() {
             const routePath = this.$route && this.$route.path ? String(this.$route.path).slice(0, 200) : "/";
@@ -1992,36 +2014,54 @@ export default {
             }
             return ctx;
         },
-        assistantContextSummaryLines() {
-            const ctx = this.assistantContextPayload;
-            const lines = [
-                { label: "View", value: ctx.view_title || "Dashboard" },
-                { label: "Route", value: ctx.route || "/" },
+        assistantContextSummaryLines: function () {
+            var ctx = this.assistantContextPayload;
+            var lines = [
+                {
+                    label: this.$t("components.TerminalComponent.assistant.context.label_view"),
+                    value: ctx.view_title || this.$t("components.TerminalComponent.assistant.context.default_view"),
+                },
+                {
+                    label: this.$t("components.TerminalComponent.assistant.context.label_route"),
+                    value: ctx.route || "/",
+                },
             ];
             if (ctx.active_tab) {
-                lines.push({ label: "Tab", value: ctx.active_tab });
+                lines.push({
+                    label: this.$t("components.TerminalComponent.assistant.context.label_tab"),
+                    value: ctx.active_tab,
+                });
             }
             lines.push({
-                label: "Files",
-                value: ctx.selected_files && ctx.selected_files.length > 0 ? ctx.selected_files.join(", ") : "None selected",
+                label: this.$t("components.TerminalComponent.assistant.context.label_files"),
+                value:
+                    ctx.selected_files && ctx.selected_files.length > 0
+                        ? ctx.selected_files.join(", ")
+                        : this.$t("components.TerminalComponent.assistant.context.none_selected"),
             });
             if (ctx.dataset_summary) {
-                const parts = [];
+                var parts = [];
                 if (ctx.dataset_summary.rows) {
-                    parts.push(ctx.dataset_summary.rows + " rows");
+                    parts.push(this.$t("components.TerminalComponent.assistant.context.rows_count", { count: ctx.dataset_summary.rows }));
                 }
                 if (ctx.dataset_summary.cols) {
-                    parts.push(ctx.dataset_summary.cols + " cols");
+                    parts.push(this.$t("components.TerminalComponent.assistant.context.cols_count", { count: ctx.dataset_summary.cols }));
                 }
                 if (ctx.dataset_summary.outcome) {
-                    parts.push("outcome: " + ctx.dataset_summary.outcome);
+                    parts.push(this.$t("components.TerminalComponent.assistant.context.outcome_value", { outcome: ctx.dataset_summary.outcome }));
                 }
                 if (parts.length > 0) {
-                    lines.push({ label: "Summary", value: parts.join(", ") });
+                    lines.push({
+                        label: this.$t("components.TerminalComponent.assistant.context.label_summary"),
+                        value: parts.join(", "),
+                    });
                 }
             }
             if (ctx.queue_id) {
-                lines.push({ label: "Queue", value: "#" + ctx.queue_id });
+                lines.push({
+                    label: this.$t("components.TerminalComponent.assistant.context.label_queue"),
+                    value: "#" + ctx.queue_id,
+                });
             }
             return lines;
         },
@@ -2052,21 +2092,19 @@ export default {
             }
             return String(this.assistantRecentAnalytics.length);
         },
-        assistantContextQuickCaption() {
+        assistantContextQuickCaption: function () {
             var ctx = this.assistantContextPayload;
             var parts = [];
-            parts.push(ctx.view_title || ctx.route || "Dashboard");
+            parts.push(ctx.view_title || ctx.route || String(this.$t("components.TerminalComponent.assistant.context.default_view")));
             if (ctx.active_tab) {
                 parts.push(ctx.active_tab);
             }
             if (ctx.queue_id) {
-                parts.push("Queue #" + ctx.queue_id);
+                parts.push(String(this.$t("components.TerminalComponent.assistant.context.queue_number", { id: ctx.queue_id })));
             }
             var fileCount = Array.isArray(ctx.selected_files) ? ctx.selected_files.length : 0;
-            if (fileCount === 1) {
-                parts.push("1 file");
-            } else if (fileCount > 1) {
-                parts.push(fileCount + " files");
+            if (fileCount > 0) {
+                parts.push(String(this.$tc("components.TerminalComponent.assistant.context.file_count", fileCount, { count: fileCount })));
             }
             return parts.join(" · ");
         },
@@ -2087,25 +2125,25 @@ export default {
                     !this.assistantSending
             );
         },
-        assistantStarterPrompts() {
-            const path = this.$route && this.$route.path ? String(this.$route.path).toLowerCase() : "";
+        assistantStarterPrompts: function () {
+            var path = this.$route && this.$route.path ? String(this.$route.path).toLowerCase() : "";
             if (path.indexOf("workspace") !== -1) {
                 return [
                     {
-                        label: "Audit dataset QC",
-                        prompt: "Audit the formatting, missing values, duplicates, and class balance QC of my latest uploaded dataset.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.ws_audit_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.ws_audit_prompt"),
                     },
                     {
-                        label: "Best model overall",
-                        prompt: "What is my best trained model across all queues by PredictAUC, and how does it perform across holdout metrics?",
+                        label: this.$t("components.TerminalComponent.assistant.starters.ws_best_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.ws_best_prompt"),
                     },
                     {
-                        label: "Compare recent queues",
-                        prompt: "List and compare my recent modeling queues, including outcome, preprocessing, sample counts, and top scores.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.ws_compare_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.ws_compare_prompt"),
                     },
                     {
-                        label: "Summarize my workspace",
-                        prompt: "Summarize my workspace: uploaded datasets, completed or failed queues, and recommended next analysis steps.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.ws_summary_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.ws_summary_prompt"),
                     },
                 ];
             }
@@ -2121,24 +2159,24 @@ export default {
             ) {
                 return [
                     {
-                        label: "Check batch effects (PVCA)",
-                        prompt: "Run a batch and variance partitioning (PVCA) audit on my active dataset and check whether candidate batch columns are confounded with the outcome.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.disc_pvca_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.disc_pvca_prompt"),
                     },
                     {
-                        label: "Interpret brushed cohort",
-                        prompt: "Interpret the differential shifts (Wilcoxon, Welch t-test, and categorical chi-square/Fisher enrichment) for my active brushed cohort selection or PCA grouping.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.disc_cohort_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.disc_cohort_prompt"),
                     },
                     {
-                        label: "Top drivers of PC1 & PC2",
-                        prompt: "Which variables are the strongest positive and negative loading drivers of PC1 and PC2, and what might they reflect?",
+                        label: this.$t("components.TerminalComponent.assistant.starters.disc_pc_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.disc_pc_prompt"),
                     },
                     {
-                        label: "Recommend ML algorithms",
-                        prompt: "Use the regime advisor on my active dataset to recommend installed algorithms suited to its N, P, missingness, and class balance, and flag overfitting risks.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.disc_algo_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.disc_algo_prompt"),
                     },
                     {
-                        label: "Explain the visible plot",
-                        prompt: "Explain the visible plot on my screen and highlight key quantitative patterns, group separation, outliers, and caveats.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.disc_plot_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.disc_plot_prompt"),
                         attachPlot: true,
                     },
                 ];
@@ -2146,20 +2184,20 @@ export default {
             if (path.indexOf("start-analysis") !== -1) {
                 return [
                     {
-                        label: "Recommend regime suite",
-                        prompt: "Run get_regime_advice on my selected dataset and recommend the best installed SIMON algorithm suite along with any overfitting or small-N collapse warnings.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.start_regime_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.start_regime_prompt"),
                     },
                     {
-                        label: "Check donor/batch leakage",
-                        prompt: "Check my selected dataset for repeated subject/donor IDs requiring grouped splits, longitudinal timepoints for delta modeling, or batch variables needing train-only ComBat adjustment.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.start_leakage_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.start_leakage_prompt"),
                     },
                     {
-                        label: "Audit dataset QC",
-                        prompt: "Audit the missing values, zero-variance features, outliers, and class balance QC of my selected dataset before launching SIMON.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.start_audit_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.start_audit_prompt"),
                     },
                     {
-                        label: "Strongest correlations",
-                        prompt: "Identify collinear feature pairs in my selected dataset and advise on preprocessing or imputation choices.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.start_corr_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.start_corr_prompt"),
                     },
                 ];
             }
@@ -2173,44 +2211,44 @@ export default {
             ) {
                 return [
                     {
-                        label: "Audit confounders",
-                        prompt: "Run a confounder independence audit on my leading model in this queue — list available covariates if needed, and report adjusted OR/beta/HR, incremental gain, VIF, and proxy correlations.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.exp_confounder_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.exp_confounder_prompt"),
                     },
                     {
-                        label: "Forecast sample size N*",
-                        prompt: "Run a learning-curve sample-size forecast on the top models in this queue to estimate projected performance and minimum N* for 80% and 90% power.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.exp_sample_size_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.exp_sample_size_prompt"),
                     },
                     {
-                        label: "Check overfitting gap",
-                        prompt: "Check the training-versus-holdout gap and consensus important features across models in this queue to flag potential overfitting.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.exp_overfit_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.exp_overfit_prompt"),
                     },
                     {
-                        label: "Explain queue failures",
-                        prompt: "Inspect live telemetry for this queue to summarize succeeded, failed, and skipped models with actionable remediation hints.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.exp_failures_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.exp_failures_prompt"),
                     },
                     {
-                        label: "Explain the visible plot",
-                        prompt: "Explain the visible plot on my screen and relate what is shown to this queue's quantitative model metrics.",
+                        label: this.$t("components.TerminalComponent.assistant.starters.exp_plot_label"),
+                        prompt: this.$t("components.TerminalComponent.assistant.starters.exp_plot_prompt"),
                         attachPlot: true,
                     },
                 ];
             }
             return [
                 {
-                    label: "Live queue telemetry",
-                    prompt: "Check the live queue telemetry for my most recent modeling queue, including progress, ETA, active stage, and why any models failed or were skipped.",
+                    label: this.$t("components.TerminalComponent.assistant.starters.def_telemetry_label"),
+                    prompt: this.$t("components.TerminalComponent.assistant.starters.def_telemetry_prompt"),
                 },
                 {
-                    label: "Best model across all queues",
-                    prompt: "Which model performs best across all of my queues, and what are its main holdout and training metrics?",
+                    label: this.$t("components.TerminalComponent.assistant.starters.def_best_label"),
+                    prompt: this.$t("components.TerminalComponent.assistant.starters.def_best_prompt"),
                 },
                 {
-                    label: "Top features of best model",
-                    prompt: "Identify my top-performing model across all queues and list its most important original features with scores and ranks.",
+                    label: this.$t("components.TerminalComponent.assistant.starters.def_features_label"),
+                    prompt: this.$t("components.TerminalComponent.assistant.starters.def_features_prompt"),
                 },
                 {
-                    label: "Audit latest dataset QC",
-                    prompt: "Run a QC audit on my latest uploaded dataset and highlight malformed tokens, missingness, duplicates, or constant columns.",
+                    label: this.$t("components.TerminalComponent.assistant.starters.def_audit_label"),
+                    prompt: this.$t("components.TerminalComponent.assistant.starters.def_audit_prompt"),
                 },
             ];
         },
@@ -2264,155 +2302,113 @@ export default {
             }
             return counts;
         },
-        activeCountBadge() {
+        activeCountBadge: function () {
             if (this.hasActiveFilter) {
-                return this.activeFilteredEntries.length + " / " + this.activeDisplayedCount + " shown";
+                return this.$t("components.TerminalComponent.counts.filtered_shown", {
+                    filtered: this.activeFilteredEntries.length,
+                    displayed: this.activeDisplayedCount,
+                });
             }
             if (this.activeTotalCount > this.activeDisplayedCount) {
-                return this.activeDisplayedCount + " / " + this.activeTotalCount + " events";
+                return this.$t("components.TerminalComponent.counts.buffered_events", {
+                    displayed: this.activeDisplayedCount,
+                    total: this.activeTotalCount,
+                });
             }
-            return this.activeDisplayedCount + (this.activeDisplayedCount === 1 ? " event" : " events");
+            return this.$tc("components.TerminalComponent.counts.event_count", this.activeDisplayedCount, {
+                count: this.activeDisplayedCount,
+            });
         },
-        activeCountTooltip() {
+        activeCountTooltip: function () {
             if (this.activeTotalCount > MAX_LOG_LINES && this.activeDisplayedCount === MAX_LOG_LINES) {
-                return "Showing latest " + MAX_LOG_LINES + " of " + this.activeTotalCount + " events";
+                return this.$t("components.TerminalComponent.counts.latest_tooltip", {
+                    max: MAX_LOG_LINES,
+                    total: this.activeTotalCount,
+                });
             }
             return this.activeCountBadge;
         },
-        logsTabLabel() {
-            return this.$te("components.TerminalComponent.tabs.logs")
-                ? this.$t("components.TerminalComponent.tabs.logs")
-                : "Activity Console";
+        logsTabLabel: function () {
+            return this.$t("components.TerminalComponent.tabs.logs");
         },
-        assistantTabLabel() {
-            return this.$te("components.TerminalComponent.tabs.assistant")
-                ? this.$t("components.TerminalComponent.tabs.assistant")
-                : "Assistant";
+        assistantTabLabel: function () {
+            return this.$t("components.TerminalComponent.tabs.assistant");
         },
-        myActivityLabel() {
-            return this.$te("components.TerminalComponent.scope.my_activity")
-                ? this.$t("components.TerminalComponent.scope.my_activity")
-                : "My Activity";
+        myActivityLabel: function () {
+            return this.$t("components.TerminalComponent.scope.my_activity");
         },
-        myActivityTooltip() {
-            return this.$te("components.TerminalComponent.scope.my_activity_tooltip")
-                ? this.$t("components.TerminalComponent.scope.my_activity_tooltip")
-                : "Private to your account — peers cannot view your logs";
+        myActivityTooltip: function () {
+            return this.$t("components.TerminalComponent.scope.my_activity_tooltip");
         },
-        systemScopeLabel() {
-            return this.$te("components.TerminalComponent.scope.system")
-                ? this.$t("components.TerminalComponent.scope.system")
-                : "System";
+        systemScopeLabel: function () {
+            return this.$t("components.TerminalComponent.scope.system");
         },
-        systemScopeTooltip() {
-            return this.$te("components.TerminalComponent.scope.system_tooltip")
-                ? this.$t("components.TerminalComponent.scope.system_tooltip")
-                : "Administrator view — sanitized server operational logs";
+        systemScopeTooltip: function () {
+            return this.$t("components.TerminalComponent.scope.system_tooltip");
         },
-        filterPlaceholderLabel() {
-            return this.$te("components.TerminalComponent.filters.placeholder")
-                ? this.$t("components.TerminalComponent.filters.placeholder")
-                : "Filter logs...";
+        filterPlaceholderLabel: function () {
+            return this.$t("components.TerminalComponent.filters.placeholder");
         },
-        filterAllLabel() {
-            return this.$te("components.TerminalComponent.filters.all")
-                ? this.$t("components.TerminalComponent.filters.all")
-                : "All";
+        filterAllLabel: function () {
+            return this.$t("components.TerminalComponent.filters.all");
         },
-        filterOkLabel() {
-            return this.$te("components.TerminalComponent.filters.ok")
-                ? this.$t("components.TerminalComponent.filters.ok")
-                : "OK";
+        filterOkLabel: function () {
+            return this.$t("components.TerminalComponent.filters.ok");
         },
-        filterWarnLabel() {
-            return this.$te("components.TerminalComponent.filters.warn")
-                ? this.$t("components.TerminalComponent.filters.warn")
-                : "Warn";
+        filterWarnLabel: function () {
+            return this.$t("components.TerminalComponent.filters.warn");
         },
-        filterErrorLabel() {
-            return this.$te("components.TerminalComponent.filters.error")
-                ? this.$t("components.TerminalComponent.filters.error")
-                : "Error";
+        filterErrorLabel: function () {
+            return this.$t("components.TerminalComponent.filters.error");
         },
-        noFilterMatchesLabel() {
-            return this.$te("components.TerminalComponent.filters.no_matches")
-                ? this.$t("components.TerminalComponent.filters.no_matches")
-                : "No log entries match your active filter.";
+        noFilterMatchesLabel: function () {
+            return this.$t("components.TerminalComponent.filters.no_matches");
         },
-        resetFiltersLabel() {
-            return this.$te("components.TerminalComponent.filters.reset")
-                ? this.$t("components.TerminalComponent.filters.reset")
-                : "Reset filters";
+        resetFiltersLabel: function () {
+            return this.$t("components.TerminalComponent.filters.reset");
         },
-        scrollToggleLabel() {
-            if (this.scrollEnabled) {
-                return this.$te("components.TerminalComponent.actions.pause_scroll")
-                    ? this.$t("components.TerminalComponent.actions.pause_scroll")
-                    : "Pause auto-scroll";
-            }
-            return this.$te("components.TerminalComponent.actions.resume_scroll")
-                ? this.$t("components.TerminalComponent.actions.resume_scroll")
-                : "Resume auto-scroll";
+        scrollToggleLabel: function () {
+            return this.$t(
+                this.scrollEnabled
+                    ? "components.TerminalComponent.actions.pause_scroll"
+                    : "components.TerminalComponent.actions.resume_scroll"
+            );
         },
-        downloadLogsLabel() {
-            return this.$te("components.TerminalComponent.actions.download")
-                ? this.$t("components.TerminalComponent.actions.download")
-                : "Export .log file";
+        downloadLogsLabel: function () {
+            return this.$t("components.TerminalComponent.actions.download");
         },
-        clearLogsLabel() {
-            return this.$te("components.TerminalComponent.actions.clear")
-                ? this.$t("components.TerminalComponent.actions.clear")
-                : "Clear log view";
+        clearLogsLabel: function () {
+            return this.$t("components.TerminalComponent.actions.clear");
         },
-        clearHistoryLabel() {
-            return this.$te("components.TerminalComponent.actions.clear_history")
-                ? this.$t("components.TerminalComponent.actions.clear_history")
-                : "Clear saved personal log history";
+        clearHistoryLabel: function () {
+            return this.$t("components.TerminalComponent.actions.clear_history");
         },
-        copyLogsLabel() {
-            return this.$te("components.TerminalComponent.actions.copy")
-                ? this.$t("components.TerminalComponent.actions.copy")
-                : "Copy logs";
+        copyLogsLabel: function () {
+            return this.$t("components.TerminalComponent.actions.copy");
         },
-        maximizeLabel() {
-            return this.$te("components.TerminalComponent.actions.maximize")
-                ? this.$t("components.TerminalComponent.actions.maximize")
-                : "Maximize";
+        maximizeLabel: function () {
+            return this.$t("components.TerminalComponent.actions.maximize");
         },
-        restoreLabel() {
-            return this.$te("components.TerminalComponent.actions.restore")
-                ? this.$t("components.TerminalComponent.actions.restore")
-                : "Restore";
+        restoreLabel: function () {
+            return this.$t("components.TerminalComponent.actions.restore");
         },
-        closeLabel() {
-            return this.$te("components.TerminalComponent.actions.close")
-                ? this.$t("components.TerminalComponent.actions.close")
-                : "Close";
+        closeLabel: function () {
+            return this.$t("components.TerminalComponent.actions.close");
         },
-        resizeHandleLabel() {
-            return this.$te("components.TerminalComponent.actions.resize")
-                ? this.$t("components.TerminalComponent.actions.resize")
-                : "Resize terminal";
+        resizeHandleLabel: function () {
+            return this.$t("components.TerminalComponent.actions.resize");
         },
-        waitingLogsLabel() {
-            return this.$te("components.TerminalComponent.waiting_logs")
-                ? this.$t("components.TerminalComponent.waiting_logs")
-                : "Loading activity stream...";
+        waitingLogsLabel: function () {
+            return this.$t("components.TerminalComponent.waiting_logs");
         },
-        emptyLogTabLabel() {
-            return this.$te("components.TerminalComponent.empty_tab")
-                ? this.$t("components.TerminalComponent.empty_tab")
-                : "No activity recorded in this channel yet — run an analysis, plot, or upload to stream live events.";
+        emptyLogTabLabel: function () {
+            return this.$t("components.TerminalComponent.empty_tab");
         },
-        assistantComingSoonTitle() {
-            return this.$te("components.TerminalComponent.assistant.coming_soon_title")
-                ? this.$t("components.TerminalComponent.assistant.coming_soon_title")
-                : "AI Assistant coming soon";
+        assistantComingSoonTitle: function () {
+            return this.$t("components.TerminalComponent.assistant.coming_soon_title");
         },
-        assistantComingSoonDesc() {
-            return this.$te("components.TerminalComponent.assistant.coming_soon_desc")
-                ? this.$t("components.TerminalComponent.assistant.coming_soon_desc")
-                : "Interactive analysis guidance and automated log diagnostics will appear here in a future release.";
+        assistantComingSoonDesc: function () {
+            return this.$t("components.TerminalComponent.assistant.coming_soon_desc");
         },
     },
     watch: {
@@ -2791,21 +2787,22 @@ export default {
             this.$set(this.displayLogs, tab, Object.freeze([]));
             this.$set(this.unreadTabs, tab, false);
         },
-        clearPersistedUserLogs() {
+        clearPersistedUserLogs: function () {
+            var self = this;
             if (this.logScope !== "user") {
                 this.clearActiveLogs();
                 return;
             }
             clearLiveLogs({})
-                .then((res) => {
+                .then(function (res) {
                     if (res && res.data && res.data.success) {
-                        this.resetStreamState();
-                        this.$message.success("Cleared personal activity log history");
-                        this.fetchLogs();
+                        self.resetStreamState();
+                        self.$message.success(self.$t("components.TerminalComponent.log_messages.history_cleared"));
+                        self.fetchLogs();
                     }
                 })
-                .catch(() => {
-                    this.$message.error("Unable to clear log history");
+                .catch(function () {
+                    self.$message.error(self.$t("components.TerminalComponent.log_messages.history_clear_failed"));
                 });
         },
         formatEntriesForExport(entries) {
@@ -2821,7 +2818,7 @@ export default {
             }
             const list = this.activeFilteredEntries;
             if (!list || list.length === 0) {
-                this.$message.info("No log entries to export");
+                this.$message.info(this.$t("components.TerminalComponent.log_messages.nothing_to_export"));
                 return;
             }
             const textContent = this.formatEntriesForExport(list) + "\n";
@@ -2842,33 +2839,34 @@ export default {
                 window.URL.revokeObjectURL(url);
             }, 1500);
         },
-        copyToClipboard(event) {
+        copyToClipboard: function (event) {
+            var self = this;
             if (this.mainTab !== "logs") {
                 return;
             }
-            const list = this.activeFilteredEntries;
-            const activeLogs = this.formatEntriesForExport(list);
+            var list = this.activeFilteredEntries;
+            var activeLogs = this.formatEntriesForExport(list);
             if (!activeLogs) {
-                this.$message.info("No log lines to copy");
+                this.$message.info(this.$t("components.TerminalComponent.log_messages.nothing_to_copy"));
                 return;
             }
             if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
                 navigator.clipboard
                     .writeText(activeLogs)
-                    .then(() => {
-                        this.$message.success("Copied to clipboard");
+                    .then(function () {
+                        self.$message.success(self.$t("globals.common.copied"));
                     })
-                    .catch(() => {
+                    .catch(function () {
                         if (event) {
                             handleClipboard(activeLogs, event);
                         } else {
-                            this.$message.error("Failed to copy");
+                            self.$message.error(self.$t("globals.common.copy_failed"));
                         }
                     });
             } else if (event) {
                 handleClipboard(activeLogs, event);
             } else {
-                this.$message.error("Failed to copy");
+                this.$message.error(this.$t("globals.common.copy_failed"));
             }
         },
         cancelInFlightRequest() {
@@ -3107,8 +3105,17 @@ export default {
                 .replace(/[^a-z0-9]+/g, "-")
                 .replace(/^-+|-+$/g, "");
         },
-        formatLabel(normalizedLogType) {
+        formatLabel: function (normalizedLogType) {
+            var key = CHANNEL_LABEL_KEYS[normalizedLogType];
+            if (key) {
+                return String(this.$t(key));
+            }
             return this.tabLabels[normalizedLogType] || this._originalLabels[normalizedLogType] || normalizedLogType;
+        },
+        formatChannelChip: function (channelName) {
+            var norm = this.normalizeLogType(channelName);
+            var key = CHANNEL_LABEL_KEYS[norm];
+            return key ? String(this.$t(key)) : channelName;
         },
         formatCompactCount(n) {
             const num = Number(n) || 0;
@@ -3126,14 +3133,22 @@ export default {
             }
             return this.formatCompactCount(shown);
         },
-        formatTabBadgeTooltip(normalizedLogType) {
-            const label = this.formatLabel(normalizedLogType);
-            const total = this.lineCounts[normalizedLogType] || 0;
-            const shown = this.displayLogs[normalizedLogType] ? this.displayLogs[normalizedLogType].length : 0;
+        formatTabBadgeTooltip: function (normalizedLogType) {
+            var label = this.formatLabel(normalizedLogType);
+            var total = this.lineCounts[normalizedLogType] || 0;
+            var shown = this.displayLogs[normalizedLogType] ? this.displayLogs[normalizedLogType].length : 0;
             if (total > MAX_LOG_LINES && shown === MAX_LOG_LINES) {
-                return label + " — showing last " + shown + " of " + total + " events";
+                return this.$t("components.TerminalComponent.counts.tab_latest_tooltip", {
+                    label: label,
+                    shown: shown,
+                    total: total,
+                });
             }
-            return label + " — " + shown + (shown === 1 ? " event" : " events");
+            var eventsText = this.$tc("components.TerminalComponent.counts.event_count", shown, { count: shown });
+            return this.$t("components.TerminalComponent.counts.tab_count_tooltip", {
+                label: label,
+                events: eventsText,
+            });
         },
         getActiveLogContainer() {
             if (!this.activeTab) {
@@ -3350,7 +3365,7 @@ export default {
                                     session_cache: m.session_cache ? String(m.session_cache) : "",
                                     latency_ms: typeof m.latency_ms === "number" ? m.latency_ms : null,
                                     tool_trace: m.role === "assistant" ? sanitizeToolTrace(m.tool_trace) : [],
-                                    attachmentsMeta: m.role === "user" ? sanitizeAttachmentsMeta(m.attachmentsMeta) : [],
+                                    attachmentsMeta: m.role === "user" ? sanitizeAttachmentsMeta(m.attachmentsMeta, String(this.$t("components.TerminalComponent.assistant.attachments.fallback_image"))) : [],
                                     createdAt: typeof m.createdAt === "number" ? m.createdAt : Date.now(),
                                 });
                             }
@@ -3391,7 +3406,7 @@ export default {
                         entry.tool_trace = sanitizeToolTrace(m.tool_trace);
                     }
                     if (m.role === "user" && Array.isArray(m.attachmentsMeta) && m.attachmentsMeta.length > 0) {
-                        entry.attachmentsMeta = sanitizeAttachmentsMeta(m.attachmentsMeta);
+                        entry.attachmentsMeta = sanitizeAttachmentsMeta(m.attachmentsMeta, String(this.$t("components.TerminalComponent.assistant.attachments.fallback_image")));
                     }
                     serializable.push(entry);
                 }
@@ -3465,9 +3480,9 @@ export default {
             }
             return formatAssistantLatency(totalMs);
         },
-        formatTraceToggleLabel(trace) {
+        formatTraceToggleLabel: function (trace) {
             var count = Array.isArray(trace) ? trace.length : 0;
-            var base = "Used " + count + (count === 1 ? " tool" : " tools");
+            var base = String(this.$tc("components.TerminalComponent.assistant.thread.used_tools", count, { count: count }));
             var dur = this.formatTraceDuration(trace);
             return dur ? base + " · " + dur : base;
         },
@@ -3527,8 +3542,8 @@ export default {
             }
             return false;
         },
-        addAssistantAttachment(rawImg, prepend) {
-            var norm = normalizeAttachmentItem(rawImg, "Attached plot");
+        addAssistantAttachment: function (rawImg, prepend) {
+            var norm = normalizeAttachmentItem(rawImg, String(this.$t("components.TerminalComponent.assistant.attachments.fallback_plot")));
             if (!norm) {
                 return false;
             }
@@ -3544,20 +3559,23 @@ export default {
                 return true;
             }
             if (this.assistantAttachments.length >= MAX_ASSISTANT_IMAGES) {
-                this.assistantPlotPickerNote = "Up to " + MAX_ASSISTANT_IMAGES + " images can be attached per message.";
+                this.assistantPlotPickerNote = this.$t("components.TerminalComponent.assistant.attachments.max_per_message", {
+                    max: MAX_ASSISTANT_IMAGES,
+                });
                 return false;
             }
             this.assistantAttachments = this.assistantAttachments.concat([norm]);
             this.assistantPlotPickerNote = "";
             return true;
         },
-        removeAssistantAttachment(id) {
+        removeAssistantAttachment: function (id) {
             this.assistantAttachments = this.assistantAttachments.filter(function (item) {
                 return item && item.id !== id;
             });
             this.assistantPlotPickerNote = "";
         },
-        capturePrimaryVisiblePlot() {
+        capturePrimaryVisiblePlot: function () {
+            var fallbackVisible = String(this.$t("components.TerminalComponent.assistant.attachments.fallback_visible_plot"));
             return Promise.resolve()
                 .then(function () {
                     return captureVisiblePlots(1280);
@@ -3567,14 +3585,14 @@ export default {
                         if (!Array.isArray(plots) || plots.length === 0) {
                             return null;
                         }
-                        return normalizeAttachmentItem(plots[0], "Visible plot");
+                        return normalizeAttachmentItem(plots[0], fallbackVisible);
                     },
                     function () {
                         return null;
                     }
                 );
         },
-        attachPrimaryVisiblePlot() {
+        attachPrimaryVisiblePlot: function () {
             var self = this;
             this.capturePrimaryVisiblePlot().then(function (img) {
                 if (self._destroyed) {
@@ -3591,7 +3609,7 @@ export default {
                 } else {
                     self.assistantPageHasPlots = false;
                     if (self.$message) {
-                        self.$message.info("No rendered chart detected on the current view.");
+                        self.$message.info(self.$t("components.TerminalComponent.assistant.attachments.no_visible_chart"));
                     }
                 }
             });
@@ -3652,13 +3670,17 @@ export default {
                 var rawPlots = results[0];
                 var normalizedPlots = [];
                 for (var i = 0; i < rawPlots.length; i++) {
-                    var norm = normalizeAttachmentItem(rawPlots[i], "Plot " + (i + 1));
+                    var norm = normalizeAttachmentItem(
+                        rawPlots[i],
+                        String(self.$t("components.TerminalComponent.assistant.attachments.fallback_numbered_plot", { index: i + 1 }))
+                    );
                     if (norm) {
                         normalizedPlots.push(norm);
                     }
                 }
                 var rawPack = results[1];
                 var packItems = [];
+                var pinnedFallback = String(self.$t("components.TerminalComponent.assistant.attachments.fallback_pinned_figure"));
                 for (var j = 0; j < rawPack.length && packItems.length < 8; j++) {
                     var fig = rawPack[j];
                     if (!fig || !fig.id) {
@@ -3666,7 +3688,7 @@ export default {
                     }
                     var pLabel = fig.panelLabel ? String(fig.panelLabel).trim() : "";
                     var fTitle = fig.title ? String(fig.title).trim() : "";
-                    var label = pLabel && fTitle ? pLabel + ": " + fTitle : fTitle || pLabel || "Pinned figure";
+                    var label = pLabel && fTitle ? pLabel + ": " + fTitle : fTitle || pLabel || pinnedFallback;
                     packItems.push({
                         id: String(fig.id),
                         label: label,
@@ -3700,14 +3722,16 @@ export default {
                 return;
             }
             if (this.assistantAttachments.length >= MAX_ASSISTANT_IMAGES) {
-                this.assistantPlotPickerNote = "Up to " + MAX_ASSISTANT_IMAGES + " images can be attached per message.";
+                this.assistantPlotPickerNote = this.$t("components.TerminalComponent.assistant.attachments.max_per_message", {
+                    max: MAX_ASSISTANT_IMAGES,
+                });
                 return;
             }
             var self = this;
             var fig = packItem.rawFig;
             var src = resolvePackFigureSource(fig);
             if (!src) {
-                this.assistantPlotPickerNote = "Pinned figure has no rasterizable image payload.";
+                this.assistantPlotPickerNote = this.$t("components.TerminalComponent.assistant.attachments.no_raster_payload");
                 return;
             }
             rasterizeFigureToPng(src, 1280, packItem.label)
@@ -3723,7 +3747,7 @@ export default {
                             return;
                         }
                         if (!img) {
-                            self.assistantPlotPickerNote = "Could not prepare pinned figure image.";
+                            self.assistantPlotPickerNote = self.$t("components.TerminalComponent.assistant.attachments.prepare_pinned_failed");
                             return;
                         }
                         var tagged = Object.assign({}, img, {
@@ -3734,24 +3758,31 @@ export default {
                     },
                     function () {
                         if (!self._destroyed) {
-                            self.assistantPlotPickerNote = "Could not prepare pinned figure image.";
+                            self.assistantPlotPickerNote = self.$t("components.TerminalComponent.assistant.attachments.prepare_pinned_failed");
                         }
                     }
                 );
         },
-        attachImageFiles(files) {
+        attachImageFiles: function (files) {
             if (!files || !files.length) {
                 return;
             }
             var remaining = MAX_ASSISTANT_IMAGES - this.assistantAttachments.length;
             if (remaining <= 0) {
                 if (this.$message) {
-                    this.$message.warning("You can attach up to " + MAX_ASSISTANT_IMAGES + " images per message.");
+                    this.$message.warning(
+                        this.$t("components.TerminalComponent.assistant.attachments.max_warning", { max: MAX_ASSISTANT_IMAGES })
+                    );
                 }
                 return;
             }
             if (files.length > remaining && this.$message) {
-                this.$message.warning("Only the first " + remaining + (remaining === 1 ? " image was" : " images were") + " attached (max " + MAX_ASSISTANT_IMAGES + ").");
+                this.$message.warning(
+                    this.$tc("components.TerminalComponent.assistant.attachments.partial_attach_warning", remaining, {
+                        count: remaining,
+                        max: MAX_ASSISTANT_IMAGES,
+                    })
+                );
             }
             var self = this;
             var slice = files.slice(0, remaining);
@@ -3953,10 +3984,10 @@ export default {
                             this._pendingAutoSend = false;
                         }
                     } else {
-                        const msg =
+                        var msg =
                             response && response.data && typeof response.data.message === "string"
                                 ? response.data.message
-                                : "Could not load AI Assistant configuration.";
+                                : this.$t("components.TerminalComponent.assistant.errors.load_config_failed");
                         this.assistantStatusError = msg;
                     }
                 })
@@ -3968,7 +3999,7 @@ export default {
                         return;
                     }
                     this.assistantStatusLoading = false;
-                    let msg = "Unable to check AI backend status. Please try again.";
+                    var msg = this.$t("components.TerminalComponent.assistant.errors.check_status_failed");
                     if (error && error.response && error.response.data && typeof error.response.data.message === "string") {
                         msg = error.response.data.message;
                     }
@@ -4009,7 +4040,11 @@ export default {
                 parts.push("agy-api");
             }
             if (msg.session_cache) {
-                parts.push("cache " + String(msg.session_cache).toUpperCase());
+                parts.push(
+                    this.$t("components.TerminalComponent.assistant.thread.cache_state", {
+                        state: String(msg.session_cache).toUpperCase(),
+                    })
+                );
             }
             const latencyText = formatAssistantLatency(msg.latency_ms);
             if (latencyText) {
@@ -4051,7 +4086,7 @@ export default {
                     document.body.removeChild(ta);
                     markCopied();
                 } catch (e) {
-                    this.$message.error("Unable to copy message");
+                    this.$message.error(this.$t("components.TerminalComponent.assistant.errors.copy_failed"));
                 }
             };
             if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -4064,21 +4099,25 @@ export default {
             if (!this.assistantMessages.length || typeof window === "undefined" || typeof Blob === "undefined") {
                 return;
             }
-            const stampDate = new Date().toISOString().slice(0, 10);
-            const sections = [
-                "# PANDORA AI Assistant Chat (" + stampDate + ")",
+            var stampDate = new Date().toISOString().slice(0, 10);
+            var sections = [
+                this.$t("components.TerminalComponent.assistant.export.heading", { date: stampDate }),
                 "",
-                "- Thread ID: `" + this.assistantThreadId + "`",
-                "- Exported: " + new Date().toISOString(),
+                this.$t("components.TerminalComponent.assistant.export.thread_id", { id: this.assistantThreadId }),
+                this.$t("components.TerminalComponent.assistant.export.exported_at", { timestamp: new Date().toISOString() }),
                 "",
             ];
             for (var i = 0; i < this.assistantMessages.length; i++) {
                 var m = this.assistantMessages[i];
                 if (m.role === "user") {
-                    sections.push("## You");
+                    sections.push(this.$t("components.TerminalComponent.assistant.export.role_user"));
                 } else {
                     var meta = this.formatAssistantMeta(m);
-                    sections.push(meta ? "## Assistant (" + meta + ")" : "## Assistant");
+                    sections.push(
+                        meta
+                            ? this.$t("components.TerminalComponent.assistant.export.role_assistant_meta", { meta: meta })
+                            : this.$t("components.TerminalComponent.assistant.export.role_assistant")
+                    );
                 }
                 sections.push("");
                 sections.push(String(m.content || ""));
@@ -4308,8 +4347,9 @@ export default {
             var attachedItems = [];
             if (!withoutImages) {
                 var sourceImgs = hasOverrideImages ? opts.overrideImages : this.assistantAttachments;
+                var imgFallback = String(this.$t("components.TerminalComponent.assistant.attachments.fallback_image"));
                 for (var imgIdx = 0; imgIdx < sourceImgs.length && attachedItems.length < MAX_ASSISTANT_IMAGES; imgIdx++) {
-                    var normImg = normalizeAttachmentItem(sourceImgs[imgIdx], "Attached image");
+                    var normImg = normalizeAttachmentItem(sourceImgs[imgIdx], imgFallback);
                     if (normImg) {
                         attachedItems.push(normImg);
                     }
@@ -4380,7 +4420,7 @@ export default {
 
             this.assistantError = "";
             this.assistantLastErrorCode = "";
-            this.assistantLivePhase = "Thinking…";
+            this.assistantLivePhase = this.$t("components.TerminalComponent.assistant.thread.thinking");
             this.assistantLiveSteps = [];
             this.assistantSending = true;
             this.startElapsedTimer();
@@ -4443,7 +4483,10 @@ export default {
                             }
                         } else if (eventName === "tool_start") {
                             var toolName = data && data.tool ? String(data.tool) : "tool";
-                            var startLabel = data && typeof data.label === "string" && data.label.trim() ? data.label.trim() : "Running " + toolName + "…";
+                            var startLabel =
+                                data && typeof data.label === "string" && data.label.trim()
+                                    ? data.label.trim()
+                                    : String(self.$t("components.TerminalComponent.assistant.thread.running_tool", { tool: toolName }));
                             self.assistantLivePhase = startLabel;
                             if (self.assistantLiveSteps.length < 16) {
                                 self.assistantLiveSteps = self.assistantLiveSteps.concat([
@@ -4571,7 +4614,7 @@ export default {
                                 ? envelope.message.trim()
                                 : envelope && typeof envelope.error === "string" && envelope.error.trim()
                                     ? envelope.error.trim()
-                                    : "The AI Assistant returned an unexpected response.";
+                                    : self.$t("components.TerminalComponent.assistant.errors.unexpected_response");
                         self.assistantError = errMsg;
                         self.assistantLastErrorCode = errCode || "";
                         self.assistantLastFailedPrompt = promptText;
@@ -4631,20 +4674,22 @@ export default {
                         errMsg =
                             error && typeof error.message === "string" && error.message.trim()
                                 ? error.message.trim()
-                                : "The selected model does not support attached images. You can retry without the image using workspace stats and tools.";
+                                : self.$t("components.TerminalComponent.assistant.errors.vision_unsupported");
                     } else if (status === 429) {
                         errMsg =
                             retrySec > 0
-                                ? "Rate limit reached. Please retry in " + Math.ceil(retrySec) + "s."
-                                : "Rate limit reached. Please wait briefly before retrying.";
+                                ? self.$t("components.TerminalComponent.assistant.errors.rate_limit_seconds", {
+                                      seconds: Math.ceil(retrySec),
+                                  })
+                                : self.$t("components.TerminalComponent.assistant.errors.rate_limit_generic");
                     } else if (status === 503) {
-                        errMsg = "AI backend service is temporarily unavailable.";
+                        errMsg = self.$t("components.TerminalComponent.assistant.errors.service_unavailable");
                     } else if (errCode === "ECONNABORTED") {
-                        errMsg = "Request timed out while waiting for the AI backend.";
+                        errMsg = self.$t("components.TerminalComponent.assistant.errors.timeout");
                     } else if (error && typeof error.message === "string" && error.message.trim()) {
                         errMsg = error.message.trim();
                     } else {
-                        errMsg = "Unable to send message. Please check your connection and try again.";
+                        errMsg = self.$t("components.TerminalComponent.assistant.errors.send_failed");
                     }
                     self.assistantError = errMsg;
                     self.assistantLastErrorCode = errCode;

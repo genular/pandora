@@ -1,16 +1,39 @@
 {
-	"views": {
-		"authenticate": {
-			"components": {
-				"Login": {
-					"username": "Username",
-					"password": "Password",
-					"reset_password": "Forgot password",
-					"sign_in": "Sign in",
-					"sign_up": "Sign up now",
-					"login_error": "Username, password or both are incorrect!"
-				}
-			}
-		}
-	}
+  "views": {
+    "authenticate": {
+      "components": {
+        "Login": {
+          "username": "Username",
+          "password": "Password",
+          "reset_password": "Forgot password",
+          "sign_in": "Sign in",
+          "sign_up": "Sign up now",
+          "login_error": "Username, password or both are incorrect!",
+          "lead": "Enter your username or email address to continue.",
+          "try_again_in": "Try again in {time}",
+          "identifier_label": "Username or email",
+          "identifier_placeholder": "username or email@institution.org",
+          "caps_lock_on": "Caps Lock is on",
+          "show_password": "Show password",
+          "hide_password": "Hide password",
+          "show_password_shortcut": "Show password (Alt+Shift+P)",
+          "hide_password_shortcut": "Hide password (Alt+Shift+P)",
+          "signing_in": "Signing in...",
+          "forgot_password_link": "Forgot password?",
+          "create_account_link": "Create account",
+          "attempts_remaining": "1 attempt remaining before a temporary cooldown. | {count} attempts remaining before a temporary cooldown.",
+          "cooldown_ended": "Cooldown ended. You can try signing in again.",
+          "captcha_rate_limited": "Too many verification code requests. Please wait before trying again.",
+          "captcha_loading": "Loading security verification code...",
+          "captcha_enter": "Please enter the security verification code.",
+          "captcha_invalid": "Security verification code did not match. Please try the new code.",
+          "captcha_invalid_inline": "Code did not match or expired. Enter the new code above.",
+          "captcha_required": "Please complete the security verification below to sign in.",
+          "captcha_required_inline": "Enter the security code shown above.",
+          "rate_limited": "Too many failed sign-in attempts. Please wait before trying again.",
+          "account_suspended": "This account has been suspended. Please contact an administrator."
+        }
+      }
+    }
+  }
 }

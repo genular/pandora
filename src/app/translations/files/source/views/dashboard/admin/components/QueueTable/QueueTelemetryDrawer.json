@@ -1,0 +1,85 @@
+{
+	"views": {
+		"dashboard": {
+			"admin": {
+				"components": {
+					"QueueTelemetryDrawer": {
+						"loading": "Loading live queue telemetry...",
+						"modes": {
+							"survival_cox": "Survival (Cox)"
+						},
+						"chips": {
+							"group": "Group: {column}",
+							"group_tooltip": "Donor- or subject-disjoint train/test and cross-validation folds keep the same subject out of both training and test partitions.",
+							"time": "Time: {column}",
+							"time_tooltip": "Longitudinal timepoint column retained for study design tracking and excluded from model predictors.",
+							"batch": "{method} ({column})",
+							"ols_train_only": "{method} (train-only)",
+							"batch_tooltip": "Batch and covariate adjustment fit strictly on each training fold and applied out-of-sample to avoid data leakage.",
+							"cv": "CV: {summary}",
+							"cv_tooltip": "Inner cross-validation resampling scheme run inside each training split to tune hyperparameters and compare candidate fits.",
+							"permuted_null": "Permuted Null Twin",
+							"permuted_null_tooltip": "Negative-control twin split with randomly shuffled outcome labels used to benchmark empirical chance performance."
+						},
+						"cv": {
+							"k_fold": "{folds}-fold CV",
+							"repeated": "{folds}-fold × {repeats} repeated CV"
+						},
+						"meta": {
+							"elapsed_label": "Elapsed:",
+							"eta_label": "ETA:",
+							"eta_estimating": "Estimating after 1st model...",
+							"eta_tooltip": "Estimated remaining wall-clock time extrapolated from completed model runtimes in this task."
+						},
+						"active": {
+							"running": "Running",
+							"attempt": "(attempt {count})",
+							"stage_label": "stage:",
+							"split": "split #{id}",
+							"ram": "RAM: {rss}",
+							"ram_with_limit": "RAM: {rss} / {limit}",
+							"ram_tooltip": "Isolated per-model proportional set size (PSS) memory usage compared against the safety watchdog cap. Exceeding this limit stops only the offending worker."
+						},
+						"stale_heartbeat": {
+							"last_update": "last update",
+							"message": "No worker heartbeat received since {timestamp}. If this queue was interrupted externally, the next cron cycle will automatically mark stranded running slots and resume queued algorithms."
+						},
+						"progress": {
+							"aria_label": "Task model execution progress",
+							"segment_title": "{status}: {count}"
+						},
+						"status": {
+							"all": "All",
+							"running": "Running",
+							"succeeded": "Succeeded",
+							"failed": "Failed",
+							"skipped": "Skipped",
+							"queued": "Queued",
+							"not_run": "Not run"
+						},
+						"status_tooltips": {
+							"failed": "Runtime, timeout, memory limit, or isolated worker crash error during model execution.",
+							"skipped": "Incompatible with this cohort outcome, class count, or data type, or restricted algorithm.",
+							"not_run": "Task was paused or canceled before this algorithm was launched."
+						},
+						"resamples": {
+							"all": "All Splits ({count})",
+							"null_suffix": "(Null)"
+						},
+						"table": {
+							"algorithm": "Algorithm",
+							"diagnostic": "Diagnostic / Remediation",
+							"stage_tooltip": "Current or final execution stage reported by the isolated model worker (loading, preprocessing, feature selection, training, evaluating, or saving).",
+							"duration_tooltip": "Elapsed runtime while running, or recorded processing time once finished, alongside peak worker RSS memory when available.",
+							"diagnostic_tooltip": "Structured failure code, summary, and remediation guidance for failed or skipped models. Expand Show detail to inspect the raw worker excerpt.",
+							"empty_filter": "No algorithms match the \"{filter}\" filter.",
+							"null_tag": "null",
+							"peak_mem": "peak {mem}",
+							"default_error": "Model did not produce a valid fit."
+						}
+					}
+				}
+			}
+		}
+	}
+}

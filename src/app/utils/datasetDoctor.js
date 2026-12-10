@@ -8,6 +8,7 @@
  * vendor.bundle.js grows by 0 KiB.
  */
 import { PREPROCESS_ORDER, ASSAY_PRESETS } from "@/utils/preprocessing";
+import { tKey, tcKey } from "@/utils/i18n";
 
 export var MAX_CLIENT_FULL_BYTES = 25 * 1024 * 1024;
 export var HEAD_SAMPLE_BYTES = 4 * 1024 * 1024;
@@ -339,16 +340,16 @@ export function isExcelFileName(fileName) {
  */
 export function formatDelimiterLabel(delim) {
     if (delim === ",") {
-        return "Comma (,)";
+        return tKey("utils.datasetDoctor.delimiters.comma");
     }
     if (delim === ";") {
-        return "Semicolon (;)";
+        return tKey("utils.datasetDoctor.delimiters.semicolon");
     }
     if (delim === "\t") {
-        return "Tab (\\t)";
+        return tKey("utils.datasetDoctor.delimiters.tab");
     }
     if (delim === "|") {
-        return "Pipe (|)";
+        return tKey("utils.datasetDoctor.delimiters.pipe");
     }
     return String(delim || ",");
 }
@@ -1054,7 +1055,7 @@ function readBlobAsArrayBuffer(blob) {
                 resolve(evt.target.result);
             };
             reader.onerror = function() {
-                reject(new Error("Could not read file bytes from disk."));
+                reject(new Error(tKey("utils.datasetDoctor.errors.read_bytes")));
             };
             reader.readAsArrayBuffer(blob);
             return;
@@ -1063,7 +1064,7 @@ function readBlobAsArrayBuffer(blob) {
             blob.arrayBuffer().then(resolve, reject);
             return;
         }
-        reject(new Error("FileReader API is unavailable in this environment."));
+        reject(new Error(tKey("utils.datasetDoctor.errors.no_filereader")));
     });
 }
 
@@ -1071,7 +1072,7 @@ function loadXlsxModule() {
     return import(/* webpackChunkName: "xlsx" */ "xlsx").then(function(mod) {
         var XLSX = mod && mod.read ? mod : (mod && mod.default ? mod.default : null);
         if (!XLSX || typeof XLSX.read !== "function") {
-            throw new Error("Excel spreadsheet reader could not be loaded.");
+            throw new Error(tKey("utils.datasetDoctor.errors.xlsx_load_failed"));
         }
         return XLSX;
     });
@@ -1112,7 +1113,7 @@ function detectGridPreamble(grid) {
 function buildExcelSheetState(baseRawState, sheetName, XLSX, opts) {
     var ws = baseRawState._workbook.Sheets[sheetName];
     if (!ws) {
-        throw new Error("Worksheet \"" + sheetName + "\" was not found in this workbook.");
+        throw new Error(tKey("utils.datasetDoctor.errors.sheet_not_found", { sheet: sheetName }));
     }
 
     var formulaErrors = [];
@@ -1175,7 +1176,7 @@ function buildExcelSheetState(baseRawState, sheetName, XLSX, opts) {
  */
 export function inspectLocalFile(file, options) {
     if (!file) {
-        return Promise.reject(new Error("No file supplied for inspection."));
+        return Promise.reject(new Error(tKey("utils.datasetDoctor.errors.no_file")));
     }
     var opts = normalizeDoctorOptions(options);
     var fileName = file.name || "dataset.csv";
@@ -1184,9 +1185,7 @@ export function inspectLocalFile(file, options) {
     if (isExcelFileName(fileName)) {
         if (fileSize > MAX_CLIENT_FULL_BYTES) {
             return Promise.reject(
-                new Error(
-                    "Excel workbooks larger than 25 MB cannot be converted in the browser. Please export the sheet you need as CSV or TSV and upload it again."
-                )
+                new Error(tKey("utils.datasetDoctor.errors.excel_too_large"))
             );
         }
         return Promise.all([readBlobAsArrayBuffer(file), loadXlsxModule()]).then(function(results) {
@@ -1195,7 +1194,7 @@ export function inspectLocalFile(file, options) {
             var workbook = XLSX.read(new Uint8Array(buf), { type: "array", cellDates: false });
             var sheetNames = Array.isArray(workbook.SheetNames) ? workbook.SheetNames.slice() : [];
             if (sheetNames.length === 0) {
-                throw new Error("This Excel workbook contains no readable worksheets.");
+                throw new Error(tKey("utils.datasetDoctor.errors.excel_no_sheets"));
             }
             var sheetMeta = [];
             var defaultSheet = sheetNames[0];
@@ -1296,7 +1295,7 @@ export function inspectLocalFile(file, options) {
  */
 export function loadExcelSheet(rawState, sheetName, options) {
     if (!rawState || rawState.sourceKind !== "excel" || !rawState._workbook) {
-        return Promise.reject(new Error("No loaded Excel workbook is available for sheet switching."));
+        return Promise.reject(new Error(tKey("utils.datasetDoctor.errors.no_workbook")));
     }
     var opts = normalizeDoctorOptions(options);
     if (rawState._xlsx) {
@@ -1746,10 +1745,10 @@ function buildHeaderPlan(rawHeaders, opts) {
         if (isBlank) {
             var fallbackName = "Column_" + (c + 1);
             blankCols.push(fallbackName);
-            pushExample(blankExamples, "Col " + (c + 1) + ": " + JSON.stringify(raw) + " -> " + fallbackName);
+            pushExample(blankExamples, tKey("utils.datasetDoctor.examples.col_rename", { col: c + 1, before: JSON.stringify(raw), after: fallbackName }));
         } else if (hasWsIssue) {
             whitespaceCols.push(flattened);
-            pushExample(wsExamples, "Col " + (c + 1) + ": " + JSON.stringify(raw) + " -> " + JSON.stringify(flattened));
+            pushExample(wsExamples, tKey("utils.datasetDoctor.examples.col_rename", { col: c + 1, before: JSON.stringify(raw), after: JSON.stringify(flattened) }));
         }
 
         if (hasSpecial) {
@@ -1782,7 +1781,7 @@ function buildHeaderPlan(rawHeaders, opts) {
         detectSeen[key] = (detectSeen[key] || 0) + 1;
         if (detectSeen[key] >= 2) {
             pushUniqueBounded(duplicateCols, key, 25);
-            pushExample(dupExamples, "Col " + (d + 1) + ": " + JSON.stringify(key) + " -> " + JSON.stringify(key + "_" + detectSeen[key]));
+            pushExample(dupExamples, tKey("utils.datasetDoctor.examples.col_rename", { col: d + 1, before: JSON.stringify(key), after: JSON.stringify(key + "_" + detectSeen[key]) }));
         }
     }
 
@@ -1933,26 +1932,27 @@ function buildMlRecommendations(colMeta, colPostStats, colDiagList, keptColIndic
                         type: "rare_class",
                         severity: "warning",
                         column: colLabel,
-                        message: "Column \"" + colLabel + "\" has minority class \"" + minClassName + "\" with only " + minClassCount + " sample" + (minClassCount === 1 ? "" : "s") + " (< 5); stratified CV folds may drop it."
+                        message: tcKey("utils.datasetDoctor.ml.note_rare_class", minClassCount, { column: colLabel, label: minClassName, count: minClassCount })
                     });
                 }
                 if (minClassCount !== null && minClassCount > 0) {
                     var ratio = maxClassCount / minClassCount;
+                    var roundedRatio = Math.round(ratio * 10) / 10;
                     if (ratio > 10 && imbalanceNotes.length < 3) {
                         imbalanceNotes.push({
                             type: "severe_imbalance",
                             severity: "warning",
                             column: colLabel,
-                            ratio: Math.round(ratio * 10) / 10,
-                            message: "Severe class imbalance in \"" + colLabel + "\" (" + maxClassName + ":" + minClassName + " = " + (Math.round(ratio * 10) / 10) + ":1). Prefer PR-AUC, balanced accuracy, or class resampling."
+                            ratio: roundedRatio,
+                            message: tKey("utils.datasetDoctor.ml.note_severe_imbalance", { column: colLabel, majority: maxClassName, minority: minClassName, ratio: roundedRatio })
                         });
                     } else if (ratio > 3 && imbalanceNotes.length < 3) {
                         imbalanceNotes.push({
                             type: "class_imbalance",
                             severity: "info",
                             column: colLabel,
-                            ratio: Math.round(ratio * 10) / 10,
-                            message: "Moderate class imbalance in \"" + colLabel + "\" (" + maxClassName + ":" + minClassName + " = " + (Math.round(ratio * 10) / 10) + ":1). Consider balanced metrics or stratified splits."
+                            ratio: roundedRatio,
+                            message: tKey("utils.datasetDoctor.ml.note_class_imbalance", { column: colLabel, majority: maxClassName, minority: minClassName, ratio: roundedRatio })
                         });
                     }
                 }
@@ -1984,41 +1984,43 @@ function buildMlRecommendations(colMeta, colPostStats, colDiagList, keptColIndic
     var overallNaPct = numericCellTotal > 0 ? Math.round((numericNaTotal / numericCellTotal) * 1000) / 10 : 0;
 
     if (isCytof) {
-        addMethod("asinh5", "Detected " + cytofMarkerHits + " cytometry-style marker headers with intensities above 200 and small negative values; arcsinh(x/5) stabilizes variance.", "info");
+        addMethod("asinh5", tKey("utils.datasetDoctor.ml.asinh5_reason", { count: cytofMarkerHits }), "info");
         suggestedPreset = findAssayPreset("cytof");
     } else if (isCompositional) {
-        addMethod("clr", "At least 80% of rows across " + compositionalEligibleCols + " non-negative numeric columns sum to ~1 or ~100%; Centered Log-Ratio (CLR) removes simplex closure artifacts.", "info");
+        addMethod("clr", tKey("utils.datasetDoctor.ml.clr_reason", { count: compositionalEligibleCols }), "info");
         suggestedPreset = findAssayPreset("compositional");
     } else if (hadAnyCensored || highDynamicCols.length > 0) {
         var logReason = hadAnyCensored
-            ? "Censored assay values (<x / >x / <LOD) were detected; log2_lod applies a train-learned LOD/2 log2 transform without leakage."
-            : highDynamicCols.length + " non-negative numeric column" + (highDynamicCols.length === 1 ? "" : "s") + " span > 1,000x dynamic range (e.g. " + highDynamicCols.slice(0, 3).join(", ") + ").";
+            ? tKey("utils.datasetDoctor.ml.log2_lod_censored")
+            : tcKey("utils.datasetDoctor.ml.log2_lod_range", highDynamicCols.length, { count: highDynamicCols.length, examples: highDynamicCols.slice(0, 3).join(", ") });
         addMethod("log2_lod", logReason, "info");
         suggestedPreset = findAssayPreset("cytokine");
     } else if (medianAbsSkew !== null && medianAbsSkew > 2) {
-        addMethod("YeoJohnson", "Median |skewness| across numeric features is " + medianAbsSkew + " (> 2); Yeo-Johnson reduces heavy tails and handles zeros/negatives.", "info");
+        addMethod("YeoJohnson", tKey("utils.datasetDoctor.ml.yeo_johnson_reason", { skew: medianAbsSkew }), "info");
     }
 
     if (zvCols.length > 0) {
-        addMethod("zv", zvCols.length + " constant (zero-variance) column" + (zvCols.length === 1 ? "" : "s") + " remain (" + zvCols.slice(0, 3).join(", ") + ").", "warning");
+        addMethod("zv", tcKey("utils.datasetDoctor.ml.zv_reason", zvCols.length, { count: zvCols.length, examples: zvCols.slice(0, 3).join(", ") }), "warning");
     }
     if (nzvCols.length > 0) {
-        addMethod("nzv", nzvCols.length + " near-zero-variance column" + (nzvCols.length === 1 ? "" : "s") + " (>= 95% identical values, <= 10% unique ratio).", "info");
+        addMethod("nzv", tcKey("utils.datasetDoctor.ml.nzv_reason", nzvCols.length, { count: nzvCols.length }), "info");
     }
 
     if (numericNaTotal > 0) {
         if (overallNaPct <= 15 && numericColCount >= 5) {
-            addMethod("knnImpute", "Remaining numeric missingness is " + overallNaPct + "% (<= 15%) across " + numericColCount + " numeric columns; KNN imputation preserves feature correlation inside CV folds.", "info");
+            addMethod("knnImpute", tKey("utils.datasetDoctor.ml.knn_impute_reason", { pct: overallNaPct, cols: numericColCount }), "info");
         } else {
-            addMethod("medianImpute", "Remaining numeric missingness is " + overallNaPct + "%; median imputation robustly fills gaps inside CV folds.", "info");
+            addMethod("medianImpute", tKey("utils.datasetDoctor.ml.median_impute_reason", { pct: overallNaPct }), "info");
         }
     }
 
     if (sdRatio !== null && sdRatio > 10) {
         var scaleSev = sdRatio > 100 ? "warning" : "info";
-        var scalePrefix = sdRatio > 100 ? "Large feature scale disparity" : "Moderate feature scale difference";
-        addMethod("center", scalePrefix + " (max/min SD ratio = " + sdRatio + "x); centering prevents large-unit features from dominating PCA/distances.", scaleSev);
-        addMethod("scale", scalePrefix + " (max/min SD ratio = " + sdRatio + "x); unit-variance scaling equalizes feature weights.", scaleSev);
+        var scalePrefix = sdRatio > 100
+            ? tKey("utils.datasetDoctor.ml.scale_large")
+            : tKey("utils.datasetDoctor.ml.scale_moderate");
+        addMethod("center", tKey("utils.datasetDoctor.ml.center_reason", { prefix: scalePrefix, ratio: sdRatio }), scaleSev);
+        addMethod("scale", tKey("utils.datasetDoctor.ml.scale_reason", { prefix: scalePrefix, ratio: sdRatio }), scaleSev);
     }
 
     if (!suggestedPreset && methods.indexOf("center") !== -1) {
@@ -2029,14 +2031,14 @@ function buildMlRecommendations(colMeta, colPostStats, colDiagList, keptColIndic
         notes.push({
             type: "small_sample_size",
             severity: "warning",
-            message: "Small sample size (n = " + nOut + " < 20). Avoid 10-fold CV; prefer 3-5 folds, repeated CV, or leave-one-out validation to reduce split variance."
+            message: tKey("utils.datasetDoctor.ml.note_small_sample_size", { n: nOut })
         });
     }
     if (nOut > 0 && pOut > 5 * nOut) {
         notes.push({
             type: "high_dimensional",
             severity: "info",
-            message: "High-dimensional table (p = " + pOut + " > 5 * n = " + (5 * nOut) + "). Enable feature selection (RFE) or regularized models such as glmnet, sparseLDA, or rf."
+            message: tKey("utils.datasetDoctor.ml.note_high_dimensional", { p: pOut, threshold: 5 * nOut })
         });
     }
     for (var rn = 0; rn < rareClassNotes.length; rn++) {
@@ -2260,13 +2262,13 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
         isRowEmpty[r] = allBlank;
         if (allBlank) {
             emptyRowCount++;
-            pushExample(emptyRowExamples, "Row " + (r + 1) + " (line " + (skipOffset + r + 2) + ") is completely blank");
+            pushExample(emptyRowExamples, tKey("utils.datasetDoctor.examples.row_blank", { row: r + 1, line: skipOffset + r + 2 }));
             continue;
         }
         nonEmptyRowCount++;
         if (colCount > 0 && row.length < colCount) {
             raggedShortCount++;
-            pushExample(raggedFixExamples, "Row " + (r + 1) + " (line " + (skipOffset + r + 2) + "): " + row.length + " cells (expected " + colCount + ")");
+            pushExample(raggedFixExamples, tKey("utils.datasetDoctor.examples.row_short", { row: r + 1, line: skipOffset + r + 2, actual: row.length, expected: colCount }));
         } else if (colCount > 0 && row.length > colCount) {
             var hasOverflowContent = false;
             var overflowVals = [];
@@ -2281,10 +2283,11 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             }
             if (hasOverflowContent) {
                 raggedOverflowCount++;
-                pushExample(raggedOverflowExamples, "Row " + (r + 1) + " (line " + (skipOffset + r + 2) + "): " + row.length + " cells, extra: " + overflowVals.join(", "));
+                pushExample(raggedOverflowExamples, tKey("utils.datasetDoctor.examples.row_overflow", { row: r + 1, line: skipOffset + r + 2, actual: row.length, extra: overflowVals.join(", ") }));
             } else {
+                var trailingCount = row.length - colCount;
                 raggedLongEmptyCount++;
-                pushExample(raggedFixExamples, "Row " + (r + 1) + " (line " + (skipOffset + r + 2) + "): " + (row.length - colCount) + " blank trailing cell" + (row.length - colCount === 1 ? "" : "s"));
+                pushExample(raggedFixExamples, tcKey("utils.datasetDoctor.examples.row_trailing_blank", trailingCount, { row: r + 1, line: skipOffset + r + 2, count: trailingCount }));
             }
         }
     }
@@ -2503,7 +2506,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                 if (candLabel) {
                     mc3.sentinelHits[candLabel] = (mc3.sentinelHits[candLabel] || 0) + 1;
                     if (!mc3.sentinelExamples[candLabel]) {
-                        mc3.sentinelExamples[candLabel] = "Row " + (r3 + 1) + " · " + mc3.name + ": " + t3;
+                        mc3.sentinelExamples[candLabel] = tKey("utils.datasetDoctor.examples.row_col_val", { row: r3 + 1, column: mc3.name, value: t3 });
                     }
                 } else {
                     mc3.sentinelOtherVals.push(np3.value);
@@ -2588,7 +2591,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                                 to: canonical,
                                 count: vCnt
                             });
-                            pushExample(labelVariantExamples, mcs.name + ": " + JSON.stringify(variant) + " -> " + JSON.stringify(canonical) + " (" + vCnt + ")");
+                            pushExample(labelVariantExamples, tKey("utils.datasetDoctor.examples.label_variant", { column: mcs.name, variant: JSON.stringify(variant), canonical: JSON.stringify(canonical), count: vCnt }));
                         }
                     }
                 }
@@ -2607,7 +2610,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             excelDateGeneCount++;
             if (!excelDateGeneSeen["H:" + ghVal]) {
                 excelDateGeneSeen["H:" + ghVal] = true;
-                pushExample(excelDateGenes, "Header col " + (gh + 1) + ": " + JSON.stringify(ghVal));
+                pushExample(excelDateGenes, tKey("utils.datasetDoctor.examples.header_col", { col: gh + 1, value: JSON.stringify(ghVal) }));
             }
         }
     }
@@ -2622,7 +2625,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                 excelDateGeneCount++;
                 if (!excelDateGeneSeen["R:" + gVal]) {
                     excelDateGeneSeen["R:" + gVal] = true;
-                    pushExample(excelDateGenes, "Row " + (gr + 1) + " · " + colMeta[0].name + ": " + JSON.stringify(gVal));
+                    pushExample(excelDateGenes, tKey("utils.datasetDoctor.examples.row_col_val", { row: gr + 1, column: colMeta[0].name, value: JSON.stringify(gVal) }));
                 }
             }
         }
@@ -2854,7 +2857,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                 detectCounts.whitespace++;
                 track.hasWhitespace = true;
                 pushUniqueBounded(detectCols.whitespace, meta.name, 15);
-                pushExample(detectExamples.whitespace, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(beforeStr) + " -> " + JSON.stringify(trimmed));
+                pushExample(detectExamples.whitespace, tKey("utils.datasetDoctor.examples.row_col_change", { row: rowNumber, column: meta.name, before: JSON.stringify(beforeStr), after: JSON.stringify(trimmed) }));
                 if (opts.trim_whitespace) {
                     summary.whitespace_trimmed++;
                 }
@@ -2873,7 +2876,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                     track.hasDisguisedNa = true;
                     recordMissingToken(trimmed, "custom", meta.name, true);
                     pushUniqueBounded(detectCols.disguisedNa, meta.name, 20);
-                    pushExample(detectExamples.disguisedNa, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> NA");
+                    pushExample(detectExamples.disguisedNa, tKey("utils.datasetDoctor.examples.row_col_na", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed) }));
                     afterStr = "NA";
                     cellKind = "na";
                     cellReason = "custom_na";
@@ -2886,7 +2889,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                     track.hasDisguisedNa = true;
                     recordMissingToken(trimmed, naCat, meta.name, opts.standardize_na);
                     pushUniqueBounded(detectCols.disguisedNa, meta.name, 20);
-                    pushExample(detectExamples.disguisedNa, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> NA");
+                    pushExample(detectExamples.disguisedNa, tKey("utils.datasetDoctor.examples.row_col_na", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed) }));
                     if (opts.standardize_na) {
                         afterStr = "NA";
                         cellKind = "na";
@@ -2899,7 +2902,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                     track.hasDisguisedNa = true;
                     recordMissingToken(trimmed, "numeric_only", meta.name, opts.standardize_na);
                     pushUniqueBounded(detectCols.disguisedNa, meta.name, 20);
-                    pushExample(detectExamples.disguisedNa, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> NA");
+                    pushExample(detectExamples.disguisedNa, tKey("utils.datasetDoctor.examples.row_col_na", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed) }));
                     if (opts.standardize_na) {
                         afterStr = "NA";
                         cellKind = "na";
@@ -2912,7 +2915,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                     track.hasInf = true;
                     recordMissingToken(trimmed, "infinity", meta.name, opts.convert_inf);
                     pushUniqueBounded(detectCols.inf, meta.name, 15);
-                    pushExample(detectExamples.inf, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> NA");
+                    pushExample(detectExamples.inf, tKey("utils.datasetDoctor.examples.row_col_na", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed) }));
                     if (opts.convert_inf) {
                         afterStr = "NA";
                         cellKind = "na";
@@ -2925,7 +2928,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                     detectCounts.booleans++;
                     pushUniqueBounded(detectCols.booleans, meta.name, 15);
                     if (trimmed !== bEntry.canonical) {
-                        pushExample(detectExamples.booleans, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> " + bEntry.canonical);
+                        pushExample(detectExamples.booleans, tKey("utils.datasetDoctor.examples.row_col_change", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed), after: bEntry.canonical }));
                     }
                     if (opts.standardize_booleans && trimmed !== bEntry.canonical) {
                         afterStr = bEntry.canonical;
@@ -2940,7 +2943,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                             detectCounts.decimalComma++;
                             track.hasDecimalComma = true;
                             pushUniqueBounded(detectCols.decimalComma, meta.name, 20);
-                            pushExample(detectExamples.decimalComma, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> " + fmtNum.cleaned);
+                            pushExample(detectExamples.decimalComma, tKey("utils.datasetDoctor.examples.row_col_change", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed), after: fmtNum.cleaned }));
                             if (opts.fix_decimal_comma) {
                                 afterStr = fmtNum.cleaned;
                                 cellKind = "changed";
@@ -2951,7 +2954,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                             detectCounts.thousands++;
                             track.hasThousands = true;
                             pushUniqueBounded(detectCols.thousands, meta.name, 20);
-                            pushExample(detectExamples.thousands, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> " + fmtNum.cleaned);
+                            pushExample(detectExamples.thousands, tKey("utils.datasetDoctor.examples.row_col_change", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed), after: fmtNum.cleaned }));
                             if (opts.strip_thousands) {
                                 afterStr = fmtNum.cleaned;
                                 cellKind = "changed";
@@ -2971,7 +2974,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                         if (uTok && uTok.unitKey === meta.extractedUnitKey) {
                             detectCounts.units++;
                             pushUniqueBounded(detectCols.units, meta.name, 20);
-                            pushExample(detectExamples.units, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> " + uTok.cleaned);
+                            pushExample(detectExamples.units, tKey("utils.datasetDoctor.examples.row_col_change", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed), after: uTok.cleaned }));
                             if (opts.strip_units) {
                                 afterStr = uTok.cleaned;
                                 cellKind = "changed";
@@ -2985,7 +2988,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                                 track.hasCensored = true;
                                 pushUniqueBounded(detectCols.censored, meta.name, 20);
                                 var previewCensTarget = opts.censored_policy === "half_lod" ? cTok.halfLod : "NA";
-                                pushExample(detectExamples.censored, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed) + " -> " + previewCensTarget);
+                                pushExample(detectExamples.censored, tKey("utils.datasetDoctor.examples.row_col_change", { row: rowNumber, column: meta.name, before: JSON.stringify(trimmed), after: previewCensTarget }));
                                 if (opts.censored_policy === "na") {
                                     afterStr = "NA";
                                     cellKind = "na";
@@ -3005,7 +3008,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
                                 detectCounts.mixedNumeric++;
                                 track.hasMixedNumeric = true;
                                 pushUniqueBounded(detectCols.mixedNumeric, meta.name, 20);
-                                pushExample(detectExamples.mixedNumeric, "Row " + rowNumber + " · " + meta.name + ": " + JSON.stringify(trimmed));
+                                pushExample(detectExamples.mixedNumeric, tKey("utils.datasetDoctor.examples.row_col_val", { row: rowNumber, column: meta.name, value: JSON.stringify(trimmed) }));
                                 if (opts.coerce_mixed_numeric) {
                                     afterStr = "NA";
                                     cellKind = "na";
@@ -3061,7 +3064,7 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
         if (seenRowHashes[rowKey]) {
             isRowDuplicate[ri] = true;
             duplicateRowCount++;
-            pushExample(duplicateRowExamples, "Row " + rowNumber + " duplicates row " + seenRowHashes[rowKey]);
+            pushExample(duplicateRowExamples, tKey("utils.datasetDoctor.examples.row_duplicate", { row: rowNumber, original: seenRowHashes[rowKey] }));
             if (opts.deduplicate_rows) {
                 summary.duplicates_removed++;
                 rowChanged = true;
@@ -3422,12 +3425,12 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "unclosed_quote",
             optionKey: null,
             severity: "error",
-            title: "Unclosed quotation mark at line " + state.unclosedQuoteLine,
-            plainWhy: "An opening double quote (\") has no matching closing quote before the end of the file, merging subsequent rows into a single corrupted field.",
-            recommendation: "Check line " + state.unclosedQuoteLine + " in your source file (or try switching the delimiter above) and escape literal quotes as \"\".",
+            title: tKey("utils.datasetDoctor.issues.unclosed_quote.title", { line: state.unclosedQuoteLine }),
+            plainWhy: tKey("utils.datasetDoctor.issues.unclosed_quote.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.unclosed_quote.recommendation", { line: state.unclosedQuoteLine }),
             count: 1,
             columns: [],
-            examples: ["Unclosed quote starts on line " + state.unclosedQuoteLine]
+            examples: [tKey("utils.datasetDoctor.examples.unclosed_quote_line", { line: state.unclosedQuoteLine })]
         });
         deduct(45, false);
     }
@@ -3444,12 +3447,15 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "min_geometry",
             optionKey: null,
             severity: "error",
-            title: "Table too small (" + effectiveRowsBefore + " row" + (effectiveRowsBefore === 1 ? "" : "s") + " × " + effectiveColsBefore + " column" + (effectiveColsBefore === 1 ? "" : "s") + ")",
-            plainWhy: "PANDORA requires at least 3 columns and 2 non-empty data rows. A single-column result usually means the wrong delimiter or top preamble rows were parsed.",
-            recommendation: "Adjust the Delimiter or Skip top rows controls above until your real header and columns align.",
+            title: tKey("utils.datasetDoctor.issues.min_geometry.title", {
+                rows: tcKey("utils.datasetDoctor.issues.min_geometry.row_count", effectiveRowsBefore, { count: effectiveRowsBefore }),
+                cols: tcKey("utils.datasetDoctor.issues.min_geometry.col_count", effectiveColsBefore, { count: effectiveColsBefore })
+            }),
+            plainWhy: tKey("utils.datasetDoctor.issues.min_geometry.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.min_geometry.recommendation"),
             count: 1,
             columns: [],
-            examples: ["Detected " + effectiveRowsBefore + " data rows and " + effectiveColsBefore + " columns with " + formatDelimiterLabel(state.delimiter)]
+            examples: [tKey("utils.datasetDoctor.examples.geom_detected", { rows: effectiveRowsBefore, cols: effectiveColsBefore, delimiter: formatDelimiterLabel(state.delimiter) })]
         });
         deduct(50, !geomBlockedAfter);
     } else if (geomBlockedAfter) {
@@ -3457,12 +3463,12 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "min_geometry",
             optionKey: null,
             severity: "error",
-            title: "Selected column/row drops leave only " + rowsOut + " × " + colsOut,
-            plainWhy: "The active filters reduce the dataset below PANDORA's minimum of 3 columns and 2 data rows.",
-            recommendation: "Relax optional column/row removal filters (such as high-missingness threshold or constant-column drop).",
+            title: tKey("utils.datasetDoctor.issues.min_geometry.after_title", { rows: rowsOut, cols: colsOut }),
+            plainWhy: tKey("utils.datasetDoctor.issues.min_geometry.after_why"),
+            recommendation: tKey("utils.datasetDoctor.issues.min_geometry.after_recommendation"),
             count: 1,
             columns: [],
-            examples: ["Output geometry with current toggles: " + rowsOut + " rows × " + colsOut + " columns"]
+            examples: [tKey("utils.datasetDoctor.examples.geom_output", { rows: rowsOut, cols: colsOut })]
         });
         scoreAfter -= 50;
     }
@@ -3470,21 +3476,21 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
     // (7) Excel workbook conversion note
     if (state.sourceKind === "excel") {
         var sheetLabel = state.activeSheet || "Sheet1";
-        var multiText = state.sheetNames && state.sheetNames.length > 1
-            ? " (" + state.sheetNames.length + " sheets detected; exporting \"" + sheetLabel + "\")"
-            : " (exporting \"" + sheetLabel + "\")";
+        var excelTitle = state.sheetNames && state.sheetNames.length > 1
+            ? tKey("utils.datasetDoctor.issues.excel_workbook.title_multi", { count: state.sheetNames.length, sheet: sheetLabel })
+            : tKey("utils.datasetDoctor.issues.excel_workbook.title_single", { sheet: sheetLabel });
         safeFixes.push({
             id: "excel_workbook",
             optionKey: null,
             alwaysApplied: true,
             severity: "info",
-            title: "Convert Excel workbook to UTF-8 CSV" + multiText,
-            plainWhy: "PANDORA's backend and R analysis pipelines expect a single flat comma-delimited UTF-8 CSV table rather than a binary .xlsx/.xls workbook.",
-            recommendation: "Choose the desired worksheet in the bar above; saving will automatically convert it into a standard .csv file.",
+            title: excelTitle,
+            plainWhy: tKey("utils.datasetDoctor.issues.excel_workbook.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.excel_workbook.recommendation"),
             count: state.sheetNames ? state.sheetNames.length : 1,
             columns: [],
             examples: state.sheetMeta ? state.sheetMeta.slice(0, 5).map(function(sm) {
-                return sm.name + " (" + sm.rows + " × " + sm.cols + ")";
+                return sm.name + " (" + sm.rows + " \u00d7 " + sm.cols + ")";
             }) : []
         });
         deduct(10, true);
@@ -3497,12 +3503,12 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             optionKey: null,
             alwaysApplied: true,
             severity: "warning",
-            title: "Remove " + state.encoding + " byte-order mark (BOM)",
-            plainWhy: "Excel often prepends hidden BOM bytes at the start of a file, which can silently corrupt the very first column name (e.g. \"\\uFEFFSample_ID\").",
-            recommendation: "Automatically stripped when saving the cleaned UTF-8 CSV.",
+            title: tKey("utils.datasetDoctor.issues.bom_detected.title", { encoding: state.encoding }),
+            plainWhy: tKey("utils.datasetDoctor.issues.bom_detected.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.bom_detected.recommendation"),
             count: 1,
             columns: colCount > 0 ? [colMeta[0].name] : [],
-            examples: ["Leading BOM marker stripped (" + state.encoding + " -> UTF-8)"]
+            examples: [tKey("utils.datasetDoctor.examples.bom_stripped", { encoding: state.encoding })]
         });
         deduct(5, true);
     }
@@ -3511,22 +3517,24 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
     var isLegacyEnc = state.encoding && state.encoding !== "UTF-8" && state.encoding !== "UTF-8-BOM" && state.encoding !== "XLSX";
     if (isLegacyEnc || state.hasReplacementChars) {
         var encTitle = isLegacyEnc
-            ? "Convert " + state.encoding + " text encoding to UTF-8"
-            : "Detected " + state.replacementCount + " corrupted Unicode replacement character" + (state.replacementCount === 1 ? "" : "s") + " (U+FFFD)";
+            ? tKey("utils.datasetDoctor.issues.legacy_encoding.title_convert", { encoding: state.encoding })
+            : tcKey("utils.datasetDoctor.issues.legacy_encoding.title_replacement", state.replacementCount, { count: state.replacementCount });
         safeFixes.push({
             id: "legacy_encoding",
             optionKey: null,
             alwaysApplied: true,
             severity: "warning",
             title: encTitle,
-            plainWhy: "Non-UTF-8 byte sequences (common in European Excel exports) can break R string matching, plot labels, and header lookups.",
+            plainWhy: tKey("utils.datasetDoctor.issues.legacy_encoding.why"),
             recommendation: state.hasReplacementChars
-                ? "Re-export as UTF-8 from the source tool if garbled \"\uFFFD\" characters appear in sample or gene names."
-                : "Automatically re-encoded cleanly as UTF-8 when saved.",
+                ? tKey("utils.datasetDoctor.issues.legacy_encoding.recommendation_replacement")
+                : tKey("utils.datasetDoctor.issues.legacy_encoding.recommendation_convert"),
             count: state.hasReplacementChars ? state.replacementCount : 1,
             columns: [],
             examples: [
-                isLegacyEnc ? ("Decoded fallback encoding: " + state.encoding + " -> UTF-8") : ("Found " + state.replacementCount + " U+FFFD characters")
+                isLegacyEnc
+                    ? tKey("utils.datasetDoctor.examples.legacy_decoded", { encoding: state.encoding })
+                    : tcKey("utils.datasetDoctor.examples.replacement_found", state.replacementCount, { count: state.replacementCount })
             ]
         });
         deduct(12, !state.hasReplacementChars);
@@ -3538,20 +3546,28 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
     // (3) Mixed / CRLF / CR-only line endings & embedded NUL bytes
     if (state.hasNulBytes || state.lineEndings === "mixed" || state.lineEndings === "CR" || state.lineEndings === "CRLF") {
         var leParts = [];
+        var nulText = "";
+        var endingsText = "";
         if (state.hasNulBytes) {
-            leParts.push((state.nulCount || 1) + " embedded NUL byte" + (state.nulCount === 1 ? "" : "s"));
+            var nulNum = state.nulCount || 1;
+            nulText = tcKey("utils.datasetDoctor.issues.line_endings_or_nul.part_nul", nulNum, { count: nulNum });
+            leParts.push(nulText);
         }
         if (state.lineEndings !== "LF") {
-            leParts.push(state.lineEndings + " line endings");
+            endingsText = tKey("utils.datasetDoctor.issues.line_endings_or_nul.part_endings", { kind: state.lineEndings });
+            leParts.push(endingsText);
         }
+        var leTitle = nulText && endingsText
+            ? tKey("utils.datasetDoctor.issues.line_endings_or_nul.title_both", { nul: nulText, endings: endingsText })
+            : tKey("utils.datasetDoctor.issues.line_endings_or_nul.title", { details: nulText || endingsText });
         safeFixes.push({
             id: "line_endings_or_nul",
             optionKey: null,
             alwaysApplied: true,
             severity: state.hasNulBytes || state.lineEndings === "CR" ? "warning" : "info",
-            title: "Normalize " + leParts.join(" and ") + " to Unix LF",
-            plainWhy: "Embedded NUL bytes truncate C/R parsers immediately, legacy Mac CR-only endings collapse the whole file into 1 line, and mixed/CRLF endings leave stray \"\\r\" characters on the last column.",
-            recommendation: "Automatically normalized to clean Unix LF (\\n) with NUL bytes removed on export.",
+            title: leTitle,
+            plainWhy: tKey("utils.datasetDoctor.issues.line_endings_or_nul.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.line_endings_or_nul.recommendation"),
             count: (state.nulCount || 0) + (state.lineEndings !== "LF" ? 1 : 0),
             columns: [],
             examples: leParts
@@ -3562,37 +3578,41 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
     // (4) sep= directive & metadata preamble rows
     if (state.sepDirective !== null || (state.skipRows || 0) > 0) {
         var preCount = state.skipRows || 1;
-        var preDetail = state.sepDirective !== null
-            ? "Excel sep=" + (state.sepDirective === "\t" ? "\\t" : state.sepDirective) + " hint" + (preCount > 1 ? " and " + (preCount - 1) + " preamble line" + (preCount - 1 === 1 ? "" : "s") : "")
-            : preCount + " metadata/banner line" + (preCount === 1 ? "" : "s") + " above the header";
+        var sepText = state.sepDirective === "\t" ? "\\t" : state.sepDirective;
+        var preTitle = state.sepDirective !== null
+            ? (preCount > 1
+                ? tcKey("utils.datasetDoctor.issues.preamble_rows.title_sep_and_lines", preCount - 1, { sep: sepText, count: preCount - 1 })
+                : tKey("utils.datasetDoctor.issues.preamble_rows.title_sep_only", { sep: sepText }))
+            : tcKey("utils.datasetDoctor.issues.preamble_rows.title_lines", preCount, { count: preCount });
         safeFixes.push({
             id: "preamble_rows",
             optionKey: null,
             alwaysApplied: true,
             severity: "warning",
-            title: "Skip " + preDetail,
-            plainWhy: "PANDORA reads line 1 as column names. Comment headers (#), title banners, or Excel sep= directives shift the real header out of place.",
-            recommendation: "Verify the Skip top rows value (" + (state.skipRows || 0) + ") aligns your real column names in the preview tab.",
+            title: preTitle,
+            plainWhy: tKey("utils.datasetDoctor.issues.preamble_rows.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.preamble_rows.recommendation", { skipRows: state.skipRows || 0 }),
             count: preCount,
             columns: [],
-            examples: ["Header starts on file line " + ((state.skipRows || 0) + 1)]
+            examples: [tKey("utils.datasetDoctor.examples.header_line", { line: (state.skipRows || 0) + 1 })]
         });
         deduct(15, true);
     }
 
     // (5) Non-comma delimiter
     if (state.sourceKind !== "excel" && state.delimiter && state.delimiter !== ",") {
+        var delimLabel = formatDelimiterLabel(state.delimiter);
         safeFixes.push({
             id: "non_comma_delimiter",
             optionKey: null,
             alwaysApplied: true,
             severity: "warning",
-            title: "Convert " + formatDelimiterLabel(state.delimiter) + " delimiter to Comma (,)",
-            plainWhy: "Workspace CSV validation requires RFC 4180 comma-separated fields. Semicolon, tab, or pipe exports trigger \"delimiters_check\" rejections or merge all features into one column.",
-            recommendation: "Automatically converted to properly quoted comma-separated CSV on export.",
+            title: tKey("utils.datasetDoctor.issues.non_comma_delimiter.title", { delimiter: delimLabel }),
+            plainWhy: tKey("utils.datasetDoctor.issues.non_comma_delimiter.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.non_comma_delimiter.recommendation"),
             count: colCount,
             columns: [],
-            examples: ["Input: " + formatDelimiterLabel(state.delimiter) + " -> Output: Comma (,)"]
+            examples: [tKey("utils.datasetDoctor.examples.delimiter_map", { delimiter: delimLabel })]
         });
         deduct(20, true);
     }
@@ -3600,14 +3620,16 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
     // (9) Disguised missing tokens (+ custom + Excel formula errors)
     var totalDisguisedNa = detectCounts.disguisedNa + detectCounts.customNa;
     if (totalDisguisedNa > 0) {
-        var excelNote = state.excelFormulaErrorCount > 0 ? " (incl. " + state.excelFormulaErrorCount + " Excel formula errors)" : "";
+        var naTitle = state.excelFormulaErrorCount > 0
+            ? tcKey("utils.datasetDoctor.issues.disguised_na.title_with_excel", totalDisguisedNa, { count: totalDisguisedNa, excelCount: state.excelFormulaErrorCount })
+            : tcKey("utils.datasetDoctor.issues.disguised_na.title", totalDisguisedNa, { count: totalDisguisedNa });
         safeFixes.push({
             id: "disguised_na",
             optionKey: "standardize_na",
             severity: "warning",
-            title: "Standardize " + totalDisguisedNa + " disguised missing/error token" + (totalDisguisedNa === 1 ? "" : "s") + " to NA" + excelNote,
-            plainWhy: "Tokens such as NaaN, N/A, None, missing, #DIV/0! (and nd/- inside numeric columns) cause R to demote entire numeric biomarker columns into categorical text. Ambiguous tokens like \"ND\" in text columns are left untouched.",
-            recommendation: "Keep enabled so every missing cell uses standard NA consistently across Discovery and Predictive pipelines.",
+            title: naTitle,
+            plainWhy: tKey("utils.datasetDoctor.issues.disguised_na.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.disguised_na.recommendation"),
             count: totalDisguisedNa,
             columns: detectCols.disguisedNa,
             examples: detectExamples.disguisedNa
@@ -3621,9 +3643,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "infinity_values",
             optionKey: "convert_inf",
             severity: "warning",
-            title: "Convert " + detectCounts.inf + " infinite value" + (detectCounts.inf === 1 ? "" : "s") + " (Inf / -Inf) to NA",
-            plainWhy: "Infinite numbers produced by division by zero break PCA/SVD, centering/scaling, correlation matrices, and machine-learning model training.",
-            recommendation: "Convert Inf/-Inf to NA so downstream imputation handles them safely inside CV folds.",
+            title: tcKey("utils.datasetDoctor.issues.infinity_values.title", detectCounts.inf, { count: detectCounts.inf }),
+            plainWhy: tKey("utils.datasetDoctor.issues.infinity_values.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.infinity_values.recommendation"),
             count: detectCounts.inf,
             columns: detectCols.inf,
             examples: detectExamples.inf
@@ -3637,9 +3659,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "decimal_comma",
             optionKey: "fix_decimal_comma",
             severity: "warning",
-            title: "Convert " + detectCounts.decimalComma + " European decimal comma" + (detectCounts.decimalComma === 1 ? "" : "s") + " to decimal point",
-            plainWhy: "R expects dots (3.14) rather than commas (3,14) for decimals; localized exports turn continuous numeric measurements into text strings.",
-            recommendation: "Keep enabled to convert unambiguous decimal commas (e.g. 3,14 -> 3.14, 1.234,56 -> 1234.56).",
+            title: tcKey("utils.datasetDoctor.issues.decimal_comma.title", detectCounts.decimalComma, { count: detectCounts.decimalComma }),
+            plainWhy: tKey("utils.datasetDoctor.issues.decimal_comma.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.decimal_comma.recommendation"),
             count: detectCounts.decimalComma,
             columns: detectCols.decimalComma,
             examples: detectExamples.decimalComma
@@ -3653,9 +3675,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "thousands_separator",
             optionKey: "strip_thousands",
             severity: "warning",
-            title: "Strip thousands separators from " + detectCounts.thousands + " number" + (detectCounts.thousands === 1 ? "" : "s"),
-            plainWhy: "Formatted numbers such as \"1,234.56\" or \"12 345\" are parsed as character text instead of numeric values by R's fread().",
-            recommendation: "Keep enabled to remove grouping commas and spaces safely.",
+            title: tcKey("utils.datasetDoctor.issues.thousands_separator.title", detectCounts.thousands, { count: detectCounts.thousands }),
+            plainWhy: tKey("utils.datasetDoctor.issues.thousands_separator.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.thousands_separator.recommendation"),
             count: detectCounts.thousands,
             columns: detectCols.thousands,
             examples: detectExamples.thousands
@@ -3669,9 +3691,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "whitespace_padding",
             optionKey: "trim_whitespace",
             severity: "info",
-            title: "Trim padding whitespace & invisible Unicode in " + detectCounts.whitespace + " cell" + (detectCounts.whitespace === 1 ? "" : "s"),
-            plainWhy: "Leading/trailing spaces, non-breaking spaces (NBSP), and zero-width Unicode split identical group labels into duplicates (e.g. \"Responder\" vs \"Responder \").",
-            recommendation: "Keep enabled to trim padding and strip invisible control characters.",
+            title: tcKey("utils.datasetDoctor.issues.whitespace_padding.title", detectCounts.whitespace, { count: detectCounts.whitespace }),
+            plainWhy: tKey("utils.datasetDoctor.issues.whitespace_padding.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.whitespace_padding.recommendation"),
             count: detectCounts.whitespace,
             columns: detectCols.whitespace,
             examples: detectExamples.whitespace
@@ -3685,9 +3707,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "blank_headers",
             optionKey: "fix_headers",
             severity: "warning",
-            title: "Name " + headerPlan.blankCols.length + " blank or unnamed header" + (headerPlan.blankCols.length === 1 ? "" : "s"),
-            plainWhy: "Empty headers or pandas \"Unnamed: 0\" placeholders hinder column selection and mapping inside PANDORA.",
-            recommendation: "Assign deterministic Column_N placeholder names.",
+            title: tcKey("utils.datasetDoctor.issues.blank_headers.title", headerPlan.blankCols.length, { count: headerPlan.blankCols.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.blank_headers.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.blank_headers.recommendation"),
             count: headerPlan.blankCols.length,
             columns: headerPlan.blankCols,
             examples: headerPlan.blankExamples
@@ -3701,9 +3723,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "duplicate_headers",
             optionKey: "fix_headers",
             severity: "warning",
-            title: "Disambiguate " + headerPlan.duplicateCols.length + " duplicate header name" + (headerPlan.duplicateCols.length === 1 ? "" : "s"),
-            plainWhy: "Duplicate column names collide during feature selection, formula generation, and plotting in R.",
-            recommendation: "Append unique numeric suffixes (_2, _3, ...).",
+            title: tcKey("utils.datasetDoctor.issues.duplicate_headers.title", headerPlan.duplicateCols.length, { count: headerPlan.duplicateCols.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.duplicate_headers.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.duplicate_headers.recommendation"),
             count: headerPlan.duplicateCols.length,
             columns: headerPlan.duplicateCols,
             examples: headerPlan.dupExamples
@@ -3717,9 +3739,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "header_whitespace",
             optionKey: "fix_headers",
             severity: "warning",
-            title: "Clean line breaks & padding whitespace in " + headerPlan.whitespaceCols.length + " header" + (headerPlan.whitespaceCols.length === 1 ? "" : "s"),
-            plainWhy: "Multi-line wrapped Excel headers embed newline characters inside column names, breaking CSV header scanners and labels.",
-            recommendation: "Collapse internal line breaks/tabs to single spaces and trim edges.",
+            title: tcKey("utils.datasetDoctor.issues.header_whitespace.title", headerPlan.whitespaceCols.length, { count: headerPlan.whitespaceCols.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.header_whitespace.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.header_whitespace.recommendation"),
             count: headerPlan.whitespaceCols.length,
             columns: headerPlan.whitespaceCols,
             examples: headerPlan.wsExamples
@@ -3733,9 +3755,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "empty_rows",
             optionKey: "drop_empty_rows",
             severity: "info",
-            title: "Drop " + emptyRowCount + " completely empty row" + (emptyRowCount === 1 ? "" : "s"),
-            plainWhy: "Blank spacer or trailing spreadsheet rows inflate sample counts and add all-NA dummy records.",
-            recommendation: "Keep enabled to remove fully empty rows.",
+            title: tcKey("utils.datasetDoctor.issues.empty_rows.title", emptyRowCount, { count: emptyRowCount }),
+            plainWhy: tKey("utils.datasetDoctor.issues.empty_rows.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.empty_rows.recommendation"),
             count: emptyRowCount,
             columns: [],
             examples: emptyRowExamples
@@ -3747,12 +3769,14 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "empty_cols",
             optionKey: "drop_empty_cols",
             severity: "info",
-            title: "Drop " + emptyColNames.length + " completely empty column" + (emptyColNames.length === 1 ? "" : "s"),
-            plainWhy: "Blank trailing Excel columns contain zero measurements and add noise to dataset schemas.",
-            recommendation: "Keep enabled to remove columns with zero populated cells.",
+            title: tcKey("utils.datasetDoctor.issues.empty_cols.title", emptyColNames.length, { count: emptyColNames.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.empty_cols.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.empty_cols.recommendation"),
             count: emptyColNames.length,
             columns: emptyColNames,
-            examples: emptyColNames.slice(0, MAX_EXAMPLES_PER_ISSUE).map(function(n) { return n + " (0 populated cells)"; })
+            examples: emptyColNames.slice(0, MAX_EXAMPLES_PER_ISSUE).map(function(n) {
+                return tKey("utils.datasetDoctor.examples.empty_col", { column: n });
+            })
         });
         deduct(5, opts.drop_empty_cols);
     }
@@ -3764,9 +3788,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "ragged_rows",
             optionKey: "fix_ragged_rows",
             severity: "warning",
-            title: "Repair " + raggedSafeCount + " ragged row" + (raggedSafeCount === 1 ? "" : "s") + " (pad short / trim blank tail)",
-            plainWhy: "Rows with fewer columns than the header or extra trailing blank commas misalign records in strict CSV parsers.",
-            recommendation: "Pad missing trailing slots with NA and remove empty trailing slots.",
+            title: tcKey("utils.datasetDoctor.issues.ragged_rows.title", raggedSafeCount, { count: raggedSafeCount }),
+            plainWhy: tKey("utils.datasetDoctor.issues.ragged_rows.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.ragged_rows.recommendation"),
             count: raggedSafeCount,
             columns: [],
             examples: raggedFixExamples
@@ -3778,9 +3802,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "ragged_overflow_nonempty",
             optionKey: null,
             severity: "warning",
-            title: raggedOverflowCount + " row" + (raggedOverflowCount === 1 ? " has" : "s have") + " extra non-empty overflow cells",
-            plainWhy: "These rows contain populated values beyond the last column header (often caused by an unquoted comma inside a text note). They are never silently deleted.",
-            recommendation: "Inspect the listed rows in your spreadsheet software and quote any embedded delimiters or add a missing column header.",
+            title: tcKey("utils.datasetDoctor.issues.ragged_overflow_nonempty.title", raggedOverflowCount, { count: raggedOverflowCount }),
+            plainWhy: tKey("utils.datasetDoctor.issues.ragged_overflow_nonempty.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.ragged_overflow_nonempty.recommendation"),
             count: raggedOverflowCount,
             columns: [],
             examples: raggedOverflowExamples
@@ -3794,16 +3818,16 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
         var unitSummaryExamples = [];
         for (var uc = 0; uc < colCount; uc++) {
             if (colMeta[uc].extractedUnit) {
-                pushExample(unitSummaryExamples, colMeta[uc].name + " (unit: " + colMeta[uc].extractedUnit + ")");
+                pushExample(unitSummaryExamples, tKey("utils.datasetDoctor.examples.col_unit", { column: colMeta[uc].name, unit: colMeta[uc].extractedUnit }));
             }
         }
         optionalFixes.push({
             id: "strip_units",
             optionKey: "strip_units",
             severity: "info",
-            title: "Strip recurring measurement units from " + detectCounts.units + " cell" + (detectCounts.units === 1 ? "" : "s"),
-            plainWhy: "Inline units like \"%\", \"mg/L\", or \"pg/mL\" prevent numeric parsing even when every row shares the same unit.",
-            recommendation: "Review that units are consistent per column before stripping; extracted units are documented in the audit report.",
+            title: tcKey("utils.datasetDoctor.issues.strip_units.title", detectCounts.units, { count: detectCounts.units }),
+            plainWhy: tKey("utils.datasetDoctor.issues.strip_units.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.strip_units.recommendation"),
             count: detectCounts.units,
             columns: detectCols.units,
             examples: detectExamples.units.length > 0 ? detectExamples.units : unitSummaryExamples
@@ -3817,9 +3841,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "censored_values",
             optionKey: "censored_policy",
             severity: "warning",
-            title: "Handle " + detectCounts.censored + " censored assay reading" + (detectCounts.censored === 1 ? "" : "s") + " (<x, >x, <LOD, BDL)",
-            plainWhy: "Limit-of-detection qualifiers keep assay columns stored as text strings. How they should be represented depends on your statistical plan.",
-            recommendation: "Choose Keep as-is, Convert to NA, or Half-LOD (<x -> x/2, >x -> x; symbolic <LOD/BDL -> NA).",
+            title: tcKey("utils.datasetDoctor.issues.censored_values.title", detectCounts.censored, { count: detectCounts.censored }),
+            plainWhy: tKey("utils.datasetDoctor.issues.censored_values.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.censored_values.recommendation"),
             count: detectCounts.censored,
             columns: detectCols.censored,
             examples: detectExamples.censored
@@ -3833,9 +3857,12 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "mixed_numeric",
             optionKey: "coerce_mixed_numeric",
             severity: "warning",
-            title: "Coerce " + detectCounts.mixedNumeric + " non-numeric text cell" + (detectCounts.mixedNumeric === 1 ? "" : "s") + " in numeric column" + (detectCols.mixedNumeric.length === 1 ? "" : "s") + " to NA",
-            plainWhy: "Even a single stray typo (e.g. \"5.2o\" or \"pending\") inside an otherwise numeric column blocks numeric plotting, scaling, and regression.",
-            recommendation: "Inspect the flagged examples to confirm they are typos rather than real measurements before coercing to NA.",
+            title: tKey("utils.datasetDoctor.issues.mixed_numeric.title", {
+                cells: tcKey("utils.datasetDoctor.issues.mixed_numeric.cell_count", detectCounts.mixedNumeric, { count: detectCounts.mixedNumeric }),
+                columns: tcKey("utils.datasetDoctor.issues.mixed_numeric.column_word", detectCols.mixedNumeric.length)
+            }),
+            plainWhy: tKey("utils.datasetDoctor.issues.mixed_numeric.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.mixed_numeric.recommendation"),
             count: detectCounts.mixedNumeric,
             columns: detectCols.mixedNumeric,
             examples: detectExamples.mixedNumeric
@@ -3850,9 +3877,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "sentinel_values",
             optionKey: "sentinel_values",
             severity: "info",
-            title: "Replace suspected sentinel code" + (sentLabels.length === 1 ? "" : "s") + " (" + sentLabels.join(", ") + ") with NA",
-            plainWhy: "Extreme placeholder codes like -999 or 9999 fall far outside each column's IQR or invert its sign; left numeric, they severely skew means, correlations, and models.",
-            recommendation: "Select only codes you confirm represent missing measurements in your study protocol.",
+            title: tcKey("utils.datasetDoctor.issues.sentinel_values.title", sentLabels.length, { labels: sentLabels.join(", ") }),
+            plainWhy: tKey("utils.datasetDoctor.issues.sentinel_values.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.sentinel_values.recommendation"),
             count: sentinelTotalCount,
             columns: sentinelColsAll,
             examples: sentinelExamplesAll,
@@ -3872,9 +3899,12 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "label_variants",
             optionKey: "merge_label_variants",
             severity: "warning",
-            title: "Merge " + labelVariantDetailMap.length + " categorical spelling/case variant" + (labelVariantDetailMap.length === 1 ? "" : "s") + " (" + labelVariantCellCount + " cell" + (labelVariantCellCount === 1 ? "" : "s") + ")",
-            plainWhy: "Capitalization drift (e.g. \"responder\" vs \"Responder\" vs \"RESPONDER\") creates spurious outcome classes and fragments group comparisons.",
-            recommendation: "Enable to map minor spelling/case variants onto the most frequent spelling in each column.",
+            title: tKey("utils.datasetDoctor.issues.label_variants.title", {
+                variants: tcKey("utils.datasetDoctor.issues.label_variants.variant_count", labelVariantDetailMap.length, { count: labelVariantDetailMap.length }),
+                cells: tcKey("utils.datasetDoctor.issues.label_variants.cell_count", labelVariantCellCount, { count: labelVariantCellCount })
+            }),
+            plainWhy: tKey("utils.datasetDoctor.issues.label_variants.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.label_variants.recommendation"),
             count: labelVariantCellCount,
             columns: labelVariantCols,
             examples: labelVariantExamples,
@@ -3889,9 +3919,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "mixed_booleans",
             optionKey: "standardize_booleans",
             severity: "info",
-            title: "Standardize mixed boolean encoding in " + detectCols.booleans.length + " column" + (detectCols.booleans.length === 1 ? "" : "s"),
-            plainWhy: "Mixing Yes/No with TRUE/FALSE, T/F, or 1/0 turns a binary indicator into 3-6 distinct factor levels.",
-            recommendation: "Enable to normalize all mixed logical values to canonical TRUE / FALSE.",
+            title: tcKey("utils.datasetDoctor.issues.mixed_booleans.title", detectCols.booleans.length, { count: detectCols.booleans.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.mixed_booleans.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.mixed_booleans.recommendation"),
             count: detectCounts.booleans,
             columns: detectCols.booleans,
             examples: detectExamples.booleans
@@ -3905,9 +3935,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "duplicate_rows",
             optionKey: "deduplicate_rows",
             severity: "warning",
-            title: "Remove " + duplicateRowCount + " exact duplicate row" + (duplicateRowCount === 1 ? "" : "s") + " (keep first)",
-            plainWhy: "Duplicate rows cause data leakage across train/test cross-validation folds and artificially inflate model performance metrics.",
-            recommendation: "Enable if identical rows are accidental repeated exports rather than legitimate biological replicates.",
+            title: tcKey("utils.datasetDoctor.issues.duplicate_rows.title", duplicateRowCount, { count: duplicateRowCount }),
+            plainWhy: tKey("utils.datasetDoctor.issues.duplicate_rows.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.duplicate_rows.recommendation"),
             count: duplicateRowCount,
             columns: [],
             examples: duplicateRowExamples
@@ -3921,9 +3951,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "constant_cols",
             optionKey: "drop_constant_cols",
             severity: "info",
-            title: "Drop " + constantColNames.length + " constant (zero-variance) column" + (constantColNames.length === 1 ? "" : "s"),
-            plainWhy: "Columns with only a single distinct non-missing value carry zero predictive information and cause divide-by-zero errors during Z-score scaling.",
-            recommendation: "Drop here or keep the \"zv\" step enabled during PANDORA preprocessing.",
+            title: tcKey("utils.datasetDoctor.issues.constant_cols.title", constantColNames.length, { count: constantColNames.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.constant_cols.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.constant_cols.recommendation"),
             count: constantColNames.length,
             columns: constantColNames,
             examples: constantColNames.slice(0, MAX_EXAMPLES_PER_ISSUE)
@@ -3937,9 +3967,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "high_na_cols",
             optionKey: "drop_high_na_threshold",
             severity: "info",
-            title: highNaColNames.length + " column" + (highNaColNames.length === 1 ? " exceeds" : "s exceed") + " 50% missing values",
-            plainWhy: "Heavily missing features weaken imputation reliability and can cause complete-case routines to drop most samples.",
-            recommendation: "Optionally choose a drop threshold (> 50%, > 70%, or > 90%) after verifying the missingness is not scientifically informative.",
+            title: tcKey("utils.datasetDoctor.issues.high_na_cols.title", highNaColNames.length, { count: highNaColNames.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.high_na_cols.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.high_na_cols.recommendation"),
             count: highNaColNames.length,
             columns: highNaColNames,
             examples: highNaColNames.slice(0, MAX_EXAMPLES_PER_ISSUE)
@@ -3953,9 +3983,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "header_special_chars",
             optionKey: "sanitize_header_chars",
             severity: "info",
-            title: "Sanitize special characters in " + headerPlan.specialCharCols.length + " column header" + (headerPlan.specialCharCols.length === 1 ? "" : "s"),
-            plainWhy: "Characters outside A-Z, 0-9, ., _, and - (such as spaces, /, %, or parentheses) are automatically rewritten in some R formulas.",
-            recommendation: "Optional: replace runs of special characters with underscores (_) for clean formula identifiers.",
+            title: tcKey("utils.datasetDoctor.issues.header_special_chars.title", headerPlan.specialCharCols.length, { count: headerPlan.specialCharCols.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.header_special_chars.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.header_special_chars.recommendation"),
             count: headerPlan.specialCharCols.length,
             columns: headerPlan.specialCharCols,
             examples: headerPlan.specialExamples
@@ -3969,12 +3999,12 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "transposed_matrix",
             optionKey: "transpose",
             severity: "warning",
-            title: "Suspected transposed matrix (" + nonEmptyRowCount + " rows × " + nonEmptyColIndices.length + " cols — features in rows)",
-            plainWhy: "Column 1 looks like gene/feature identifiers while almost every remaining column is numeric, and the table is much wider than it is tall. PANDORA expects samples in rows and features in columns.",
-            recommendation: "Enable Transpose to flip rows and columns (samples as rows, features as columns) and verify the Preview tab.",
+            title: tKey("utils.datasetDoctor.issues.transposed_matrix.title", { rows: nonEmptyRowCount, cols: nonEmptyColIndices.length }),
+            plainWhy: tKey("utils.datasetDoctor.issues.transposed_matrix.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.transposed_matrix.recommendation"),
             count: nonEmptyColIndices.length,
             columns: colCount > 0 ? [colMeta[0].name] : [],
-            examples: [nonEmptyRowCount + " × " + nonEmptyColIndices.length + " -> " + (nonEmptyColIndices.length - 1) + " rows × " + (nonEmptyRowCount + 1) + " cols"]
+            examples: [tKey("utils.datasetDoctor.examples.transpose_shape", { rowsIn: nonEmptyRowCount, colsIn: nonEmptyColIndices.length, rowsOut: nonEmptyColIndices.length - 1, colsOut: nonEmptyRowCount + 1 })]
         });
         deduct(10, opts.transpose);
     }
@@ -3985,9 +4015,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "excel_date_genes",
             optionKey: null,
             severity: "warning",
-            title: "Possible Excel date-mangled gene symbol" + (excelDateGeneCount === 1 ? "" : "s") + " (" + excelDateGeneCount + " detected)",
-            plainWhy: "Microsoft Excel silently converts gene symbols such as MARCH1, SEPT2, DEC1, and OCT4 into calendar dates (1-Mar, 2-Sep, 1-Dec, 4-Oct). Because conversion is ambiguous, these cells are never auto-edited.",
-            recommendation: "Re-export from the original pipeline without opening in Excel (or import columns explicitly as Text).",
+            title: tcKey("utils.datasetDoctor.issues.excel_date_genes.title", excelDateGeneCount, { count: excelDateGeneCount }),
+            plainWhy: tKey("utils.datasetDoctor.issues.excel_date_genes.why"),
+            recommendation: tKey("utils.datasetDoctor.issues.excel_date_genes.recommendation"),
             count: excelDateGeneCount,
             columns: colCount > 0 ? [colMeta[0].name] : [],
             examples: excelDateGenes
@@ -4001,9 +4031,9 @@ function runDoctorPipeline(rawState, rawOptions, collectFullOutput) {
             id: "duplicate_sample_ids",
             optionKey: null,
             severity: "warning",
-            title: "Repeated sample identifier" + (duplicateSampleIds.length === 1 ? "" : "s") + " in \"" + colMeta[0].name + "\"",
-            plainWhy: "Nearly all entries in \"" + colMeta[0].name + "\" are unique, suggesting an ID column, yet some IDs appear more than once (technical replicates or repeated subjects should be grouped during CV).",
-            recommendation: "Verify whether repeated IDs represent accidental duplicates or longitudinal subjects before splitting train/test folds.",
+            title: tcKey("utils.datasetDoctor.issues.duplicate_sample_ids.title", duplicateSampleIds.length, { column: colMeta[0].name }),
+            plainWhy: tKey("utils.datasetDoctor.issues.duplicate_sample_ids.why", { column: colMeta[0].name }),
+            recommendation: tKey("utils.datasetDoctor.issues.duplicate_sample_ids.recommendation"),
             count: duplicateSampleIds.length,
             columns: [colMeta[0].name],
             examples: duplicateSampleIds.map(function(id) { return colMeta[0].name + ": " + JSON.stringify(id); })
@@ -4335,64 +4365,68 @@ export function buildCleaningAuditReport(fileName, outputName, diagnosis, summar
     var lines = [];
 
     lines.push("====================================================================");
-    lines.push("PANDORA Data Intake Doctor - Reproducible Cleaning & Audit Report");
+    lines.push(tKey("utils.datasetDoctor.report.title"));
     lines.push("====================================================================");
-    lines.push("Generated (UTC):     " + new Date().toISOString());
-    lines.push("Input filename:      " + (fileName || stats.fileName || "unknown"));
-    lines.push("Output filename:     " + (outputName || buildDefaultOutputName(fileName || stats.fileName, true)));
-    lines.push("Input file size:     " + formatBytesHuman(stats.fileSize || 0));
+    lines.push(tKey("utils.datasetDoctor.report.generated_utc", { timestamp: new Date().toISOString() }));
+    lines.push(tKey("utils.datasetDoctor.report.input_filename", { name: fileName || stats.fileName || tKey("utils.datasetDoctor.report.unknown_filename") }));
+    lines.push(tKey("utils.datasetDoctor.report.output_filename", { name: outputName || buildDefaultOutputName(fileName || stats.fileName, true) }));
+    lines.push(tKey("utils.datasetDoctor.report.input_filesize", { size: formatBytesHuman(stats.fileSize || 0) }));
     if (stats.sourceKind === "excel") {
-        lines.push("Inspection mode:     Excel workbook (sheet: " + (stats.activeSheet || "Sheet1") + ")");
+        lines.push(tKey("utils.datasetDoctor.report.mode_excel", { sheet: stats.activeSheet || "Sheet1" }));
     } else if (stats.sourceKind === "server") {
-        lines.push("Inspection mode:     Server workspace dataset sample (full clean executed server-side)");
+        lines.push(tKey("utils.datasetDoctor.report.mode_server"));
     } else if (stats.isSampled) {
-        lines.push("Inspection mode:     Head byte sample (" + formatBytesHuman(stats.sampleBytes || HEAD_SAMPLE_BYTES) + " previewed)");
+        lines.push(tKey("utils.datasetDoctor.report.mode_sampled", { size: formatBytesHuman(stats.sampleBytes || HEAD_SAMPLE_BYTES) }));
     } else {
-        lines.push("Inspection mode:     Full client-side scan");
+        lines.push(tKey("utils.datasetDoctor.report.mode_full"));
     }
-    lines.push("Detected encoding:   " + (stats.encoding || "UTF-8") + (stats.hasBom ? " (BOM stripped)" : ""));
-    lines.push("Line endings:        " + (stats.lineEndings || "LF") + " -> LF (\\n)");
+    lines.push(
+        stats.hasBom
+            ? tKey("utils.datasetDoctor.report.encoding_line_bom", { encoding: stats.encoding || "UTF-8" })
+            : tKey("utils.datasetDoctor.report.encoding_line", { encoding: stats.encoding || "UTF-8" })
+    );
+    lines.push(tKey("utils.datasetDoctor.report.line_endings", { endings: stats.lineEndings || "LF" }));
     if (stats.hasNulBytes) {
-        lines.push("Embedded NUL bytes:  " + (stats.nulCount || 0) + " removed");
+        lines.push(tKey("utils.datasetDoctor.report.nul_bytes", { count: stats.nulCount || 0 }));
     }
     if (stats.hasReplacementChars) {
-        lines.push("Replacement U+FFFD:  " + (stats.replacementCount || 0) + " present in source");
+        lines.push(tKey("utils.datasetDoctor.report.replacement_chars", { count: stats.replacementCount || 0 }));
     }
-    lines.push("Delimiter:           " + formatDelimiterLabel(stats.detectedDelimiter || ",") + " -> Comma (,) [parsed as: " + formatDelimiterLabel(stats.delimiter || ",") + "]");
+    lines.push(tKey("utils.datasetDoctor.report.delimiter_line", { detected: formatDelimiterLabel(stats.detectedDelimiter || ","), parsed: formatDelimiterLabel(stats.delimiter || ",") }));
     if (stats.sepDirective) {
-        lines.push("Excel sep= hint:     sep=" + (stats.sepDirective === "\t" ? "\\t" : stats.sepDirective));
+        lines.push(tKey("utils.datasetDoctor.report.sep_directive", { sep: stats.sepDirective === "\t" ? "\\t" : stats.sepDirective }));
     }
-    lines.push("Skipped top rows:    " + (stats.skipRows || 0) + " (auto-detected: " + (stats.detectedSkipRows || 0) + ")");
-    lines.push("Readiness score:     " + (typeof diag.scoreBefore === "number" ? diag.scoreBefore : 100) + "/100 -> " + (typeof diag.scoreAfter === "number" ? diag.scoreAfter : 100) + "/100");
-    lines.push("Dimensions:          " + (stats.rowsTotal || sum.rows_in || 0) + " rows x " + (stats.colsTotal || sum.cols_in || 0) + " cols -> " + (sum.rows_out || 0) + " rows x " + (sum.cols_out || 0) + " cols");
-    lines.push("Rescued numeric col: " + (stats.rescuedNumericCols || 0));
+    lines.push(tKey("utils.datasetDoctor.report.skipped_rows", { skip: stats.skipRows || 0, detected: stats.detectedSkipRows || 0 }));
+    lines.push(tKey("utils.datasetDoctor.report.readiness_score", { before: typeof diag.scoreBefore === "number" ? diag.scoreBefore : 100, after: typeof diag.scoreAfter === "number" ? diag.scoreAfter : 100 }));
+    lines.push(tKey("utils.datasetDoctor.report.dimensions_line", { rowsIn: stats.rowsTotal || sum.rows_in || 0, colsIn: stats.colsTotal || sum.cols_in || 0, rowsOut: sum.rows_out || 0, colsOut: sum.cols_out || 0 }));
+    lines.push(tKey("utils.datasetDoctor.report.rescued_numeric_cols", { count: stats.rescuedNumericCols || 0 }));
     lines.push("");
 
     lines.push("--------------------------------------------------------------------");
-    lines.push("1. Summary of Applied Transformations");
+    lines.push(tKey("utils.datasetDoctor.report.section_summary"));
     lines.push("--------------------------------------------------------------------");
     var metricRows = [
-        ["Total modified cells", sum.total_cells_changed || 0],
-        ["Disguised missing tokens -> NA", sum.na_tokens_replaced || 0],
-        ["Custom missing tokens -> NA", sum.custom_na_replaced || 0],
-        ["Infinity values (Inf/-Inf) -> NA", sum.inf_replaced || 0],
-        ["European decimal commas fixed", sum.decimal_commas_fixed || 0],
-        ["Thousands separators stripped", sum.thousands_stripped || 0],
-        ["Recurring units stripped", sum.units_stripped || 0],
-        ["Censored readings transformed (" + opts.censored_policy + ")", sum.censored_transformed || 0],
-        ["Residual mixed-type text -> NA", sum.mixed_coerced || 0],
-        ["Sentinel values -> NA", sum.sentinels_replaced || 0],
-        ["Categorical label variants merged", sum.labels_merged || 0],
-        ["Mixed booleans -> TRUE/FALSE", sum.booleans_standardized || 0],
-        ["Whitespace / invisible chars trimmed", sum.whitespace_trimmed || 0],
-        ["Headers renamed / sanitized", sum.headers_renamed || 0],
-        ["Empty rows dropped", sum.empty_rows_dropped || 0],
-        ["Empty columns dropped", sum.empty_cols_dropped || 0],
-        ["Ragged rows padded/trimmed", sum.ragged_rows_fixed || 0],
-        ["Exact duplicate rows removed", sum.duplicates_removed || 0],
-        ["Constant columns dropped", sum.constant_cols_dropped || 0],
-        ["High-missingness columns dropped (>" + (opts.drop_high_na_threshold || 0) + "%)", sum.high_na_cols_dropped || 0],
-        ["Matrix transposed (rows <-> cols)", sum.transposed ? "Yes" : "No"]
+        [tKey("utils.datasetDoctor.report.metric_total_changed"), sum.total_cells_changed || 0],
+        [tKey("utils.datasetDoctor.report.metric_disguised_na"), sum.na_tokens_replaced || 0],
+        [tKey("utils.datasetDoctor.report.metric_custom_na"), sum.custom_na_replaced || 0],
+        [tKey("utils.datasetDoctor.report.metric_inf"), sum.inf_replaced || 0],
+        [tKey("utils.datasetDoctor.report.metric_decimal_comma"), sum.decimal_commas_fixed || 0],
+        [tKey("utils.datasetDoctor.report.metric_thousands"), sum.thousands_stripped || 0],
+        [tKey("utils.datasetDoctor.report.metric_units"), sum.units_stripped || 0],
+        [tKey("utils.datasetDoctor.report.metric_censored", { policy: opts.censored_policy }), sum.censored_transformed || 0],
+        [tKey("utils.datasetDoctor.report.metric_mixed"), sum.mixed_coerced || 0],
+        [tKey("utils.datasetDoctor.report.metric_sentinels"), sum.sentinels_replaced || 0],
+        [tKey("utils.datasetDoctor.report.metric_labels_merged"), sum.labels_merged || 0],
+        [tKey("utils.datasetDoctor.report.metric_booleans"), sum.booleans_standardized || 0],
+        [tKey("utils.datasetDoctor.report.metric_whitespace"), sum.whitespace_trimmed || 0],
+        [tKey("utils.datasetDoctor.report.metric_headers_renamed"), sum.headers_renamed || 0],
+        [tKey("utils.datasetDoctor.report.metric_empty_rows"), sum.empty_rows_dropped || 0],
+        [tKey("utils.datasetDoctor.report.metric_empty_cols"), sum.empty_cols_dropped || 0],
+        [tKey("utils.datasetDoctor.report.metric_ragged_rows"), sum.ragged_rows_fixed || 0],
+        [tKey("utils.datasetDoctor.report.metric_duplicates"), sum.duplicates_removed || 0],
+        [tKey("utils.datasetDoctor.report.metric_constant_cols"), sum.constant_cols_dropped || 0],
+        [tKey("utils.datasetDoctor.report.metric_high_na_cols", { threshold: opts.drop_high_na_threshold || 0 }), sum.high_na_cols_dropped || 0],
+        [tKey("utils.datasetDoctor.report.metric_transposed"), sum.transposed ? tKey("globals.common.yes") : tKey("globals.common.no")]
     ];
     for (var mr = 0; mr < metricRows.length; mr++) {
         var label = metricRows[mr][0];
@@ -4400,27 +4434,39 @@ export function buildCleaningAuditReport(fileName, outputName, diagnosis, summar
         lines.push("  " + label + new Array(padLen + 1).join(" ") + metricRows[mr][1]);
     }
     if (opts.custom_na_tokens.length > 0) {
-        lines.push("  Custom NA tokens configured: " + opts.custom_na_tokens.join(", "));
+        lines.push(tKey("utils.datasetDoctor.report.custom_na_configured", { tokens: opts.custom_na_tokens.join(", ") }));
     }
     if (opts.sentinel_values.length > 0) {
-        lines.push("  Sentinel values replaced:    " + opts.sentinel_values.join(", "));
+        lines.push(tKey("utils.datasetDoctor.report.sentinels_replaced", { values: opts.sentinel_values.join(", ") }));
     }
     lines.push("");
 
     var missingTokens = Array.isArray(diag.missingTokens) ? diag.missingTokens : [];
     if (missingTokens.length > 0) {
         lines.push("--------------------------------------------------------------------");
-        lines.push("2. Detected Disguised Missing & Error Tokens");
+        lines.push(tKey("utils.datasetDoctor.report.section_missing_tokens"));
         lines.push("--------------------------------------------------------------------");
         for (var mt = 0; mt < missingTokens.length; mt++) {
             var tok = missingTokens[mt];
-            lines.push(
-                "  - " + JSON.stringify(tok.token) +
-                " | count: " + tok.count +
-                " | category: " + tok.category +
-                " | action: " + (tok.willConvert ? "Converted to NA" : "Kept as-is") +
-                (tok.columns && tok.columns.length > 0 ? " | columns: " + tok.columns.slice(0, 6).join(", ") : "")
-            );
+            var actionText = tok.willConvert
+                ? tKey("utils.datasetDoctor.report.action_converted")
+                : tKey("utils.datasetDoctor.report.action_kept");
+            if (tok.columns && tok.columns.length > 0) {
+                lines.push(tKey("utils.datasetDoctor.report.token_row_cols", {
+                    token: JSON.stringify(tok.token),
+                    count: tok.count,
+                    category: tok.category,
+                    action: actionText,
+                    columns: tok.columns.slice(0, 6).join(", ")
+                }));
+            } else {
+                lines.push(tKey("utils.datasetDoctor.report.token_row", {
+                    token: JSON.stringify(tok.token),
+                    count: tok.count,
+                    category: tok.category,
+                    action: actionText
+                }));
+            }
         }
         lines.push("");
     }
@@ -4429,7 +4475,7 @@ export function buildCleaningAuditReport(fileName, outputName, diagnosis, summar
     var unitCols = Object.keys(extractedUnits);
     if (unitCols.length > 0) {
         lines.push("--------------------------------------------------------------------");
-        lines.push("3. Extracted Measurement Units (Stripped from Cell Values)");
+        lines.push(tKey("utils.datasetDoctor.report.section_units"));
         lines.push("--------------------------------------------------------------------");
         for (var ui = 0; ui < unitCols.length; ui++) {
             lines.push("  - " + unitCols[ui] + ": " + extractedUnits[unitCols[ui]]);
@@ -4441,7 +4487,7 @@ export function buildCleaningAuditReport(fileName, outputName, diagnosis, summar
     var mergeCols = Object.keys(mergeMap);
     if (mergeCols.length > 0) {
         lines.push("--------------------------------------------------------------------");
-        lines.push("4. Merged Categorical Label Spellings");
+        lines.push(tKey("utils.datasetDoctor.report.section_label_merges"));
         lines.push("--------------------------------------------------------------------");
         for (var mc = 0; mc < mergeCols.length; mc++) {
             var colName = mergeCols[mc];
@@ -4465,33 +4511,33 @@ export function buildCleaningAuditReport(fileName, outputName, diagnosis, summar
             var item = list[i];
             lines.push("  * " + item.title);
             if (item.recommendation) {
-                lines.push("    Action: " + item.recommendation);
+                lines.push(tKey("utils.datasetDoctor.report.issue_action", { recommendation: item.recommendation }));
             }
             if (item.examples && item.examples.length > 0) {
-                lines.push("    Examples: " + item.examples.slice(0, 5).join(" ; "));
+                lines.push(tKey("utils.datasetDoctor.report.issue_examples", { examples: item.examples.slice(0, 5).join(" ; ") }));
             }
         }
         lines.push("");
     }
 
-    appendIssueGroup("Blocking Errors", issues.blocking);
-    appendIssueGroup("Advisories (Manual Review / Never Auto-Edited)", issues.advisories);
+    appendIssueGroup(tKey("utils.datasetDoctor.report.group_blocking"), issues.blocking);
+    appendIssueGroup(tKey("utils.datasetDoctor.report.group_advisories"), issues.advisories);
 
     var ml = diag.mlRecommendations || { methods: [], reasons: [], notes: [], suggestedPreset: null };
     lines.push("--------------------------------------------------------------------");
-    lines.push("Downstream PANDORA Preprocessing Recommendations");
+    lines.push(tKey("utils.datasetDoctor.report.section_ml"));
     lines.push("--------------------------------------------------------------------");
     if (ml.suggestedPreset) {
-        lines.push("  Suggested assay preset: " + ml.suggestedPreset.label + " (" + ml.suggestedPreset.tooltip + ")");
+        lines.push(tKey("utils.datasetDoctor.report.suggested_preset", { label: ml.suggestedPreset.label, tooltip: ml.suggestedPreset.tooltip }));
     }
-    lines.push("  Ordered methods:        " + (ml.methods && ml.methods.length > 0 ? ml.methods.join(", ") : "None required"));
+    lines.push(tKey("utils.datasetDoctor.report.ordered_methods", { methods: ml.methods && ml.methods.length > 0 ? ml.methods.join(", ") : tKey("utils.datasetDoctor.report.none_required") }));
     if (ml.reasons && ml.reasons.length > 0) {
         for (var ri = 0; ri < ml.reasons.length; ri++) {
             lines.push("    - " + ml.reasons[ri].method + ": " + ml.reasons[ri].reason);
         }
     }
     if (ml.notes && ml.notes.length > 0) {
-        lines.push("  Statistical notes:");
+        lines.push(tKey("utils.datasetDoctor.report.statistical_notes"));
         for (var ni = 0; ni < ml.notes.length; ni++) {
             lines.push("    - " + ml.notes[ni].message);
         }
@@ -4499,20 +4545,26 @@ export function buildCleaningAuditReport(fileName, outputName, diagnosis, summar
     lines.push("");
 
     lines.push("--------------------------------------------------------------------");
-    lines.push("Suggested Methods-Section Summary");
+    lines.push(tKey("utils.datasetDoctor.report.section_methods"));
     lines.push("--------------------------------------------------------------------");
+    var preambleClause = (stats.skipRows || 0) > 0
+        ? tcKey("utils.datasetDoctor.report.methods_preamble_clause", stats.skipRows, { count: stats.skipRows })
+        : "";
     lines.push(
-        "Prior to analysis in PANDORA, tabular input \"" + (fileName || stats.fileName || "dataset") +
-        "\" (" + (stats.encoding || "UTF-8") + ", " + formatDelimiterLabel(stats.delimiter || ",") +
-        ((stats.skipRows || 0) > 0 ? ", " + stats.skipRows + " leading preamble line(s) skipped" : "") +
-        ") was standardized to RFC 4180 UTF-8 comma-delimited CSV (\"" +
-        (outputName || buildDefaultOutputName(fileName || stats.fileName, true)) +
-        "\", " + (sum.rows_out || 0) + " rows x " + (sum.cols_out || 0) + " columns; readiness score " +
-        (typeof diag.scoreBefore === "number" ? diag.scoreBefore : 100) + "/100 to " +
-        (typeof diag.scoreAfter === "number" ? diag.scoreAfter : 100) + "/100; " +
-        (sum.total_cells_changed || 0) + " cell value(s) normalized, including " +
-        (sum.na_tokens_replaced || 0) + " standardized NA token(s); censored value policy: " +
-        opts.censored_policy + ")."
+        tKey("utils.datasetDoctor.report.methods_summary", {
+            inputName: fileName || stats.fileName || tKey("utils.datasetDoctor.report.default_dataset_name"),
+            encoding: stats.encoding || "UTF-8",
+            delimiter: formatDelimiterLabel(stats.delimiter || ","),
+            preamble: preambleClause,
+            outputName: outputName || buildDefaultOutputName(fileName || stats.fileName, true),
+            rowsOut: sum.rows_out || 0,
+            colsOut: sum.cols_out || 0,
+            scoreBefore: typeof diag.scoreBefore === "number" ? diag.scoreBefore : 100,
+            scoreAfter: typeof diag.scoreAfter === "number" ? diag.scoreAfter : 100,
+            cellsChanged: sum.total_cells_changed || 0,
+            naReplaced: sum.na_tokens_replaced || 0,
+            policy: opts.censored_policy
+        })
     );
 
     return lines.join("\n") + "\n";

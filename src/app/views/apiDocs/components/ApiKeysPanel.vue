@@ -4,13 +4,13 @@
         <div class="security-banner" role="note">
             <i class="el-icon-lock security-banner__icon" aria-hidden="true"></i>
             <div class="security-banner__body">
-                <strong>Encrypted at rest &amp; session-protected.</strong>
-                Keys are hashed with <code>SHA-256</code> for verification and encrypted with <code>AES-256-GCM</code> so only you can reveal or copy them while signed into your browser. API keys inherit your exact account permissions
-                <span v-if="isGlobalAdmin"> (including Global Administrator routes)</span>
-                <span v-else> (all administrator endpoints return <code>HTTP 403</code>)</span>
-                and cannot create, reveal, or delete other keys.
+                <strong>{{ $t("views.apiDocs.keys.banner_strong") }}</strong>
+                {{ $t("views.apiDocs.keys.banner_intro", { hash: "SHA-256", cipher: "AES-256-GCM" }) }}
+                <span v-if="isGlobalAdmin"> {{ $t("views.apiDocs.keys.banner_scope_admin") }}</span>
+                <span v-else> {{ $t("views.apiDocs.keys.banner_scope_user") }}</span>
+                {{ " " + $t("views.apiDocs.keys.banner_outro") }}
                 <span v-if="isGlobalAdmin && encryptionSource === 'secret_fallback'" class="security-banner__tip">
-                    Tip: set <code>PANDORA_APP_KEY</code> (or <code>default.security.app_key</code>) in production to decouple key encryption from <code>default.secret</code>.
+                    {{ $t("views.apiDocs.keys.banner_tip") }}
                 </span>
             </div>
         </div>
@@ -19,50 +19,49 @@
         <section class="panel-card">
             <div class="panel-card__header">
                 <div class="panel-card__title-group">
-                    <h2 class="panel-card__title">Personal API Keys</h2>
+                    <h2 class="panel-card__title">{{ $t("views.apiDocs.keys.panel_title") }}</h2>
                     <span class="quota-pill" :class="{ 'is-full': keys.length >= maxKeys }">
-                        {{ keys.length }} / {{ maxKeys }} used
+                        {{ $t("views.apiDocs.keys.quota_used", { used: keys.length, max: maxKeys }) }}
                     </span>
                 </div>
                 <div class="panel-card__actions">
                     <el-button size="small" plain icon="el-icon-refresh" :loading="loading" @click="$emit('refresh')">
-                        Refresh
+                        {{ $t("globals.common.refresh") }}
                     </el-button>
-                    <el-tooltip
+                    <help-tooltip
                         :disabled="keys.length < maxKeys"
-                        content="Maximum of 10 API keys reached. Delete an unused key to create a new one."
+                        :content="$t('views.apiDocs.keys.quota_full_tooltip', { max: maxKeys })"
+                        :wrap-focusable="keys.length >= maxKeys"
                         placement="top"
                     >
-                        <span>
-                            <el-button
-                                size="small"
-                                type="primary"
-                                icon="el-icon-plus"
-                                :disabled="keys.length >= maxKeys"
-                                @click="openCreateDialog"
-                            >
-                                Generate API Key
-                            </el-button>
-                        </span>
-                    </el-tooltip>
+                        <el-button
+                            size="small"
+                            type="primary"
+                            icon="el-icon-plus"
+                            :disabled="keys.length >= maxKeys"
+                            @click="openCreateDialog"
+                        >
+                            {{ $t("views.apiDocs.keys.generate_btn") }}
+                        </el-button>
+                    </help-tooltip>
                 </div>
             </div>
 
             <div v-if="loading && keys.length === 0" class="empty-state">
                 <i class="el-icon-loading" aria-hidden="true"></i>
-                <p>Loading your API keys…</p>
+                <p>{{ $t("views.apiDocs.keys.loading") }}</p>
             </div>
 
             <div v-else-if="keys.length === 0" class="empty-state">
                 <div class="empty-state__icon">
                     <i class="fa fa-key" aria-hidden="true"></i>
                 </div>
-                <h3 class="empty-state__title">No API keys yet</h3>
+                <h3 class="empty-state__title">{{ $t("views.apiDocs.keys.empty_title") }}</h3>
                 <p class="empty-state__text">
-                    Generate a labeled personal API key to call PANDORA's Backend, R Plots, and R Analysis endpoints from Python, R, <code>curl</code>, or CI pipelines.
+                    {{ $t("views.apiDocs.keys.empty_text") }}
                 </p>
                 <el-button type="primary" size="small" icon="el-icon-plus" @click="openCreateDialog">
-                    Generate your first API key
+                    {{ $t("views.apiDocs.keys.generate_first_btn") }}
                 </el-button>
             </div>
 
@@ -72,13 +71,13 @@
                     <table class="keys-table">
                         <thead>
                             <tr>
-                                <th>Name</th>
-                                <th>API Key</th>
-                                <th>Status</th>
-                                <th>Created</th>
-                                <th>Last Used</th>
-                                <th>Expires</th>
-                                <th class="col-actions">Actions</th>
+                                <th>{{ $t("globals.common.name") }}</th>
+                                <th>{{ $t("views.apiDocs.keys.col_api_key") }}</th>
+                                <th>{{ $t("globals.common.status") }}</th>
+                                <th>{{ $t("globals.common.created") }}</th>
+                                <th>{{ $t("views.apiDocs.keys.col_last_used") }}</th>
+                                <th>{{ $t("views.apiDocs.keys.col_expires") }}</th>
+                                <th class="col-actions">{{ $t("globals.common.actions") }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -92,7 +91,7 @@
                                             {{ revealedKeys[row.id] ? revealedKeys[row.id].value : row.masked_key }}
                                         </code>
                                         <span v-if="revealedKeys[row.id]" class="reveal-hint">
-                                            Auto-hides shortly
+                                            {{ $t("views.apiDocs.keys.reveal_auto_hide", { seconds: revealTtlSeconds }) }}
                                         </span>
                                     </div>
                                 </td>
@@ -107,11 +106,11 @@
                                         <div>{{ formatTs(row.last_used_at) }}</div>
                                         <div v-if="row.last_used_ip" class="meta-sub">{{ row.last_used_ip }}</div>
                                     </div>
-                                    <span v-else class="meta-muted">Never used</span>
+                                    <span v-else class="meta-muted">{{ $t("views.apiDocs.keys.never_used") }}</span>
                                 </td>
                                 <td class="col-meta">
                                     <span v-if="row.expires_at">{{ formatTs(row.expires_at) }}</span>
-                                    <span v-else class="meta-muted">Never</span>
+                                    <span v-else class="meta-muted">{{ $t("views.apiDocs.keys.never") }}</span>
                                 </td>
                                 <td class="col-actions">
                                     <div class="action-group">
@@ -122,7 +121,7 @@
                                             :loading="Boolean(revealingIds[row.id])"
                                             @click="toggleReveal(row)"
                                         >
-                                            {{ revealedKeys[row.id] ? "Hide" : "Reveal" }}
+                                            {{ revealedKeys[row.id] ? $t("views.apiDocs.keys.hide_btn") : $t("views.apiDocs.keys.reveal_btn") }}
                                         </el-button>
                                         <el-button
                                             size="mini"
@@ -131,7 +130,7 @@
                                             :loading="Boolean(copyingIds[row.id])"
                                             @click="copyKey(row)"
                                         >
-                                            Copy
+                                            {{ $t("globals.buttons.copy") }}
                                         </el-button>
                                         <el-button
                                             size="mini"
@@ -141,7 +140,7 @@
                                             :loading="Boolean(deletingIds[row.id])"
                                             @click="confirmDelete(row)"
                                         >
-                                            Delete
+                                            {{ $t("globals.common.delete") }}
                                         </el-button>
                                     </div>
                                 </td>
@@ -160,18 +159,21 @@
                         <code class="key-code key-card__code" :class="{ 'is-revealed': Boolean(revealedKeys[row.id]) }">
                             {{ revealedKeys[row.id] ? revealedKeys[row.id].value : row.masked_key }}
                         </code>
+                        <span v-if="revealedKeys[row.id]" class="reveal-hint key-card__reveal-hint">
+                            {{ $t("views.apiDocs.keys.reveal_auto_hide", { seconds: revealTtlSeconds }) }}
+                        </span>
                         <dl class="key-card__meta">
                             <div>
-                                <dt>Created</dt>
+                                <dt>{{ $t("globals.common.created") }}</dt>
                                 <dd>{{ formatTs(row.created_at) }}</dd>
                             </div>
                             <div>
-                                <dt>Last used</dt>
-                                <dd>{{ row.last_used_at ? formatTs(row.last_used_at) : "Never" }}</dd>
+                                <dt>{{ $t("views.apiDocs.keys.col_last_used") }}</dt>
+                                <dd>{{ row.last_used_at ? formatTs(row.last_used_at) : $t("views.apiDocs.keys.never") }}</dd>
                             </div>
                             <div>
-                                <dt>Expires</dt>
-                                <dd>{{ row.expires_at ? formatTs(row.expires_at) : "Never" }}</dd>
+                                <dt>{{ $t("views.apiDocs.keys.col_expires") }}</dt>
+                                <dd>{{ row.expires_at ? formatTs(row.expires_at) : $t("views.apiDocs.keys.never") }}</dd>
                             </div>
                         </dl>
                         <div class="key-card__actions">
@@ -182,7 +184,7 @@
                                 :loading="Boolean(revealingIds[row.id])"
                                 @click="toggleReveal(row)"
                             >
-                                {{ revealedKeys[row.id] ? "Hide" : "Reveal" }}
+                                {{ revealedKeys[row.id] ? $t("views.apiDocs.keys.hide_btn") : $t("views.apiDocs.keys.reveal_btn") }}
                             </el-button>
                             <el-button
                                 size="mini"
@@ -191,7 +193,7 @@
                                 :loading="Boolean(copyingIds[row.id])"
                                 @click="copyKey(row)"
                             >
-                                Copy
+                                {{ $t("globals.buttons.copy") }}
                             </el-button>
                             <el-button
                                 size="mini"
@@ -201,7 +203,7 @@
                                 :loading="Boolean(deletingIds[row.id])"
                                 @click="confirmDelete(row)"
                             >
-                                Delete
+                                {{ $t("globals.common.delete") }}
                             </el-button>
                         </div>
                     </article>
@@ -213,30 +215,50 @@
         <section class="panel-card">
             <div class="panel-card__header panel-card__header--wrap">
                 <div>
-                    <h2 class="panel-card__title">Quick Start Examples</h2>
+                    <h2 class="panel-card__title">{{ $t("views.apiDocs.keys.quickstart_title") }}</h2>
                     <p class="panel-card__subtitle">
-                        Send your personal API key via HTTP headers (query parameters are rejected for API keys).
+                        {{ $t("views.apiDocs.keys.quickstart_subtitle") }}
                     </p>
                 </div>
                 <div class="snippet-controls">
-                    <el-radio-group v-model="snippetHeaderMode" size="mini">
-                        <el-radio-button label="bearer">Bearer</el-radio-button>
-                        <el-radio-button label="x-api-key">X-API-Key</el-radio-button>
-                        <el-radio-button label="x-token">X-TOKEN</el-radio-button>
-                    </el-radio-group>
+                    <span class="header-mode-group">
+                        <el-radio-group v-model="snippetHeaderMode" size="mini">
+                            <el-radio-button :label="'bearer'">
+                                <help-tooltip :content="$t('views.apiDocs.keys.header_bearer_tooltip')" placement="top">
+                                    <span>Bearer</span>
+                                </help-tooltip>
+                            </el-radio-button>
+                            <el-radio-button :label="'x-api-key'">
+                                <help-tooltip :content="$t('views.apiDocs.keys.header_x_api_key_tooltip')" placement="top">
+                                    <span>X-API-Key</span>
+                                </help-tooltip>
+                            </el-radio-button>
+                            <el-radio-button :label="'x-token'">
+                                <help-tooltip :content="$t('views.apiDocs.keys.header_x_token_tooltip')" placement="top">
+                                    <span>X-TOKEN</span>
+                                </help-tooltip>
+                            </el-radio-button>
+                        </el-radio-group>
+                        <help-tooltip
+                            :content="$t('views.apiDocs.keys.header_modes_tooltip')"
+                            :aria-label="$t('views.apiDocs.explorer.header_format_label')"
+                            placement="top"
+                            :max-width="340"
+                        />
+                    </span>
                     <el-button
                         v-if="firstRevealedSecret"
                         size="mini"
                         plain
                         @click="useRevealedInSnippets = !useRevealedInSnippets"
                     >
-                        {{ useRevealedInSnippets ? "Mask key" : "Insert revealed key" }}
+                        {{ useRevealedInSnippets ? $t("views.apiDocs.keys.mask_key_btn") : $t("views.apiDocs.keys.insert_revealed_btn") }}
                     </el-button>
                 </div>
             </div>
 
             <div class="snippet-bar">
-                <div class="snippet-lang-tabs" role="tablist" aria-label="Example language">
+                <div class="snippet-lang-tabs" role="tablist" :aria-label="$t('views.apiDocs.keys.example_lang_aria')">
                     <button
                         v-for="lang in snippetLangs"
                         :key="lang.id"
@@ -251,7 +273,7 @@
                     </button>
                 </div>
                 <el-button size="mini" plain icon="el-icon-document-copy" @click="copySnippet">
-                    Copy snippet
+                    {{ $t("views.apiDocs.keys.copy_snippet_btn") }}
                 </el-button>
             </div>
             <pre class="code-block"><code>{{ activeSnippet }}</code></pre>
@@ -259,27 +281,35 @@
 
         <!-- Base64 submitData helper -->
         <section class="panel-card">
-            <button
-                type="button"
-                class="collapsible-trigger"
-                :aria-expanded="showBase64Helper"
-                @click="showBase64Helper = !showBase64Helper"
-            >
-                <div>
-                    <h2 class="panel-card__title">Base64 <code>submitData</code> Encoder / Decoder</h2>
-                    <p class="panel-card__subtitle">
-                        Convert JSON payloads to and from PANDORA's URL-encoded Base64 path/form string format.
-                    </p>
-                </div>
-                <i :class="showBase64Helper ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" aria-hidden="true"></i>
-            </button>
+            <div class="collapsible-header">
+                <button
+                    type="button"
+                    class="collapsible-trigger"
+                    :aria-expanded="showBase64Helper"
+                    @click="showBase64Helper = !showBase64Helper"
+                >
+                    <div>
+                        <h2 class="panel-card__title">{{ $t("views.apiDocs.keys.b64_title_prefix") }} <code>submitData</code> {{ $t("views.apiDocs.keys.b64_title_suffix") }}</h2>
+                        <p class="panel-card__subtitle">
+                            {{ $t("views.apiDocs.keys.b64_subtitle") }}
+                        </p>
+                    </div>
+                    <i :class="showBase64Helper ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" aria-hidden="true"></i>
+                </button>
+                <help-tooltip
+                    :content="$t('views.apiDocs.keys.b64_tooltip')"
+                    :aria-label="$t('views.apiDocs.keys.b64_title_prefix') + ' submitData'"
+                    placement="top"
+                    :max-width="340"
+                />
+            </div>
 
             <div v-if="showBase64Helper" class="b64-helper">
                 <div class="b64-presets">
-                    <span class="b64-presets__label">Presets:</span>
+                    <span class="b64-presets__label">{{ $t("views.apiDocs.keys.presets_label") }}</span>
                     <button
                         v-for="preset in base64Presets"
-                        :key="preset.label"
+                        :key="preset.id"
                         type="button"
                         class="preset-chip"
                         @click="applyBase64Preset(preset)"
@@ -289,33 +319,33 @@
                 </div>
                 <div class="b64-grid">
                     <div class="b64-col">
-                        <label class="field-label" for="pandora-b64-json">Raw JSON</label>
+                        <label class="field-label" for="pandora-b64-json">{{ $t("views.apiDocs.keys.raw_json_label") }}</label>
                         <el-input
                             id="pandora-b64-json"
                             v-model="rawJsonInput"
                             type="textarea"
                             :rows="5"
                             class="mono-input"
-                            placeholder='{"selectedDirectory": "uploads"}'
+                            :placeholder="b64JsonPlaceholder"
                         ></el-input>
                         <div class="b64-actions">
-                            <el-button size="mini" type="primary" @click="handleEncodeBase64">Encode →</el-button>
+                            <el-button size="mini" type="primary" @click="handleEncodeBase64">{{ $t("views.apiDocs.keys.encode_btn") }}</el-button>
                         </div>
                     </div>
                     <div class="b64-col">
-                        <label class="field-label" for="pandora-b64-encoded">URL-encoded Base64</label>
+                        <label class="field-label" for="pandora-b64-encoded">{{ $t("views.apiDocs.keys.encoded_b64_label") }}</label>
                         <el-input
                             id="pandora-b64-encoded"
                             v-model="encodedB64Input"
                             type="textarea"
                             :rows="5"
                             class="mono-input"
-                            placeholder="Encoded submitData string..."
+                            :placeholder="$t('views.apiDocs.keys.encoded_placeholder')"
                         ></el-input>
                         <div class="b64-actions">
-                            <el-button size="mini" plain @click="handleDecodeBase64">← Decode</el-button>
+                            <el-button size="mini" plain @click="handleDecodeBase64">{{ $t("views.apiDocs.keys.decode_btn") }}</el-button>
                             <el-button size="mini" plain icon="el-icon-document-copy" :disabled="!encodedB64Input" @click="copyEncodedBase64">
-                                Copy encoded
+                                {{ $t("views.apiDocs.keys.copy_encoded_btn") }}
                             </el-button>
                         </div>
                     </div>
@@ -326,7 +356,7 @@
 
         <!-- Generate API key dialog -->
         <el-dialog
-            :title="createdKey ? 'API Key Generated' : 'Generate Personal API Key'"
+            :title="createdKey ? $t('views.apiDocs.keys.dialog_created_title') : $t('views.apiDocs.keys.dialog_create_title')"
             :visible.sync="createDialogVisible"
             :width="isCompact ? '94%' : '480px'"
             :close-on-click-modal="false"
@@ -335,60 +365,60 @@
         >
             <div v-if="!createdKey">
                 <el-form label-position="top" size="small" @submit.native.prevent="submitCreateKey">
-                    <el-form-item label="Key name" required>
+                    <el-form-item :label="$t('views.apiDocs.keys.field_key_name')" required>
                         <el-input
                             v-model="createForm.name"
                             maxlength="80"
                             show-word-limit
-                            placeholder="e.g., Lab Python pipeline, RStudio notebook"
+                            :placeholder="$t('views.apiDocs.keys.placeholder_key_name')"
                             autofocus
                         ></el-input>
                     </el-form-item>
-                    <el-form-item label="Expiration">
+                    <el-form-item :label="$t('views.apiDocs.keys.field_expiration')">
                         <el-select v-model="createForm.expiryPreset" style="width: 100%;">
-                            <el-option label="Never expires" value="never"></el-option>
-                            <el-option label="30 days" value="30"></el-option>
-                            <el-option label="90 days (recommended for scripts)" value="90"></el-option>
-                            <el-option label="180 days" value="180"></el-option>
-                            <el-option label="1 year (365 days)" value="365"></el-option>
-                            <el-option label="Custom date…" value="custom"></el-option>
+                            <el-option :label="$t('views.apiDocs.keys.expiry_never')" value="never"></el-option>
+                            <el-option :label="$t('views.apiDocs.keys.expiry_30')" value="30"></el-option>
+                            <el-option :label="$t('views.apiDocs.keys.expiry_90_rec')" value="90"></el-option>
+                            <el-option :label="$t('views.apiDocs.keys.expiry_180')" value="180"></el-option>
+                            <el-option :label="$t('views.apiDocs.keys.expiry_365')" value="365"></el-option>
+                            <el-option :label="$t('views.apiDocs.keys.expiry_custom')" value="custom"></el-option>
                         </el-select>
                     </el-form-item>
-                    <el-form-item v-if="createForm.expiryPreset === 'custom'" label="Expiration date (end of day)" required>
+                    <el-form-item v-if="createForm.expiryPreset === 'custom'" :label="$t('views.apiDocs.keys.field_custom_date')" required>
                         <el-date-picker
                             v-model="createForm.customDate"
                             type="date"
                             value-format="yyyy-MM-dd"
-                            placeholder="Select a future date"
+                            :placeholder="$t('views.apiDocs.keys.placeholder_custom_date')"
                             :picker-options="futureDatePickerOptions"
                             style="width: 100%;"
                         ></el-date-picker>
                     </el-form-item>
                 </el-form>
                 <p class="dialog-hint">
-                    This key will have your current account access ({{ isGlobalAdmin ? "Global Administrator" : "Standard User" }}). Keep it out of public repositories.
+                    {{ $t("views.apiDocs.keys.create_dialog_hint", { scope: isGlobalAdmin ? $t("views.apiDocs.keys.scope_admin_label") : $t("views.apiDocs.keys.scope_user_label") }) }}
                 </p>
             </div>
             <div v-else class="created-key-box">
                 <div class="created-key-box__badge">
                     <i class="el-icon-success" aria-hidden="true"></i>
-                    <span><strong>{{ createdKey.name }}</strong> is active now</span>
+                    <span>{{ $t("views.apiDocs.keys.created_active_now", { name: createdKey.name }) }}</span>
                 </div>
                 <pre class="created-key-box__value"><code>{{ createdKey.api_key }}</code></pre>
                 <el-button type="primary" size="small" icon="el-icon-document-copy" style="width: 100%;" @click="copyCreatedKey">
-                    Copy API Key
+                    {{ $t("views.apiDocs.keys.copy_api_key_btn") }}
                 </el-button>
                 <p class="dialog-hint" style="margin-top: 10px;">
-                    Stored encrypted with AES-256-GCM — you can also return here later to reveal, copy, or delete this key anytime while signed in.
+                    {{ $t("views.apiDocs.keys.created_storage_hint") }}
                 </p>
             </div>
             <span slot="footer" class="dialog-footer">
                 <template v-if="!createdKey">
-                    <el-button size="small" @click="createDialogVisible = false">Cancel</el-button>
-                    <el-button size="small" type="primary" :loading="creating" @click="submitCreateKey">Generate Key</el-button>
+                    <el-button size="small" @click="createDialogVisible = false">{{ $t("globals.buttons.cancel") }}</el-button>
+                    <el-button size="small" type="primary" :loading="creating" @click="submitCreateKey">{{ $t("views.apiDocs.keys.generate_key_btn") }}</el-button>
                 </template>
                 <template v-else>
-                    <el-button size="small" type="primary" plain @click="createDialogVisible = false">Done</el-button>
+                    <el-button size="small" type="primary" plain @click="createDialogVisible = false">{{ $t("globals.common.done") }}</el-button>
                 </template>
             </span>
         </el-dialog>
@@ -470,12 +500,8 @@ export default {
             snippetLang: "curl",
             snippetHeaderMode: "bearer",
             useRevealedInSnippets: false,
-            snippetLangs: [
-                { id: "curl", label: "cURL" },
-                { id: "python", label: "Python (requests)" },
-                { id: "r", label: "R (httr2)" },
-            ],
             showBase64Helper: false,
+            b64JsonPlaceholder: '{"selectedDirectory": "uploads"}',
             rawJsonInput: JSON.stringify(
                 { selectedDirectory: "uploads", sort: "DESC", sort_by: "id", include_directories: true },
                 null,
@@ -483,23 +509,38 @@ export default {
             ),
             encodedB64Input: "",
             base64Error: "",
-            base64Presets: [
-                {
-                    label: "List Workspace uploads",
-                    payload: { selectedDirectory: "uploads", sort: "DESC", sort_by: "id", include_directories: true },
-                },
-                {
-                    label: "Public Benchmark Atlas",
-                    payload: { page: 1, limit: 24, sort_by: "id", sort: "ASC", custom: "", category: "all" },
-                },
-                {
-                    label: "File details (id=1)",
-                    payload: { selectedFilesIDs: [1] },
-                },
-            ],
         };
     },
     computed: {
+        revealTtlSeconds: function () {
+            return Math.round(REVEAL_TTL_MS / 1000);
+        },
+        snippetLangs: function () {
+            return [
+                { id: "curl", label: "cURL" },
+                { id: "python", label: this.$t("views.apiDocs.keys.lang_python") },
+                { id: "r", label: this.$t("views.apiDocs.keys.lang_r") },
+            ];
+        },
+        base64Presets: function () {
+            return [
+                {
+                    id: "list_uploads",
+                    label: this.$t("views.apiDocs.keys.preset_list_uploads"),
+                    payload: { selectedDirectory: "uploads", sort: "DESC", sort_by: "id", include_directories: true },
+                },
+                {
+                    id: "public_atlas",
+                    label: this.$t("views.apiDocs.keys.preset_public_atlas"),
+                    payload: { page: 1, limit: 24, sort_by: "id", sort: "ASC", custom: "", category: "all" },
+                },
+                {
+                    id: "file_details",
+                    label: this.$t("views.apiDocs.keys.preset_file_details"),
+                    payload: { selectedFilesIDs: [1] },
+                },
+            ];
+        },
         firstRevealedSecret: function () {
             var ids = Object.keys(this.revealedKeys);
             for (var i = 0; i < ids.length; i++) {
@@ -646,12 +687,12 @@ export default {
         formatTs: formatTimestamp,
         statusLabel: function (row) {
             if (row && row.is_expired) {
-                return "Expired";
+                return this.$t("views.apiDocs.keys.status_expired");
             }
             if (isExpiringSoon(row)) {
-                return "Expiring soon";
+                return this.$t("views.apiDocs.keys.status_expiring_soon");
             }
-            return "Active";
+            return this.$t("globals.common.active");
         },
         statusClass: function (row) {
             if (row && row.is_expired) {
@@ -675,13 +716,13 @@ export default {
             var self = this;
             var name = String(self.createForm.name || "").trim();
             if (!name) {
-                self.$message.warning("Please enter a descriptive name for this API key.");
+                self.$message.warning(self.$t("views.apiDocs.keys.toasts.name_required"));
                 return;
             }
             var payload = { name: name };
             if (self.createForm.expiryPreset === "custom") {
                 if (!self.createForm.customDate) {
-                    self.$message.warning("Please pick a future expiration date.");
+                    self.$message.warning(self.$t("views.apiDocs.keys.toasts.custom_date_required"));
                     return;
                 }
                 payload.expires_at = self.createForm.customDate;
@@ -698,14 +739,14 @@ export default {
                         self.setRevealedKey(data.key.id, data.key.api_key);
                         self.$emit("changed");
                     } else {
-                        self.$message.error((data && data.message) || "Could not create API key.");
+                        self.$message.error((data && data.message) || self.$t("views.apiDocs.keys.toasts.create_failed"));
                     }
                 })
                 .catch(function (err) {
                     var msg =
                         err && err.response && err.response.data && err.response.data.message
                             ? err.response.data.message
-                            : "Could not create API key.";
+                            : self.$t("views.apiDocs.keys.toasts.create_failed");
                     self.$message.error(msg);
                 })
                 .then(function () {
@@ -748,14 +789,14 @@ export default {
                     if (data && data.success && data.key && data.key.api_key) {
                         self.setRevealedKey(row.id, data.key.api_key);
                     } else {
-                        self.$message.error((data && data.message) || "Unable to reveal API key.");
+                        self.$message.error((data && data.message) || self.$t("views.apiDocs.keys.toasts.reveal_failed"));
                     }
                 })
                 .catch(function (err) {
                     var msg =
                         err && err.response && err.response.data && err.response.data.message
                             ? err.response.data.message
-                            : "Unable to reveal API key.";
+                            : self.$t("views.apiDocs.keys.toasts.reveal_failed");
                     self.$message.error(msg);
                 })
                 .then(function () {
@@ -769,10 +810,10 @@ export default {
             if (existing && existing.value) {
                 copyTextToClipboard(existing.value)
                     .then(function () {
-                        self.$message.success('Copied "' + row.name + '" to clipboard.');
+                        self.$message.success(self.$t("views.apiDocs.keys.toasts.copied_named", { name: row.name }));
                     })
                     .catch(function () {
-                        self.$message.error("Clipboard copy failed. Reveal the key and copy it manually.");
+                        self.$message.error(self.$t("views.apiDocs.keys.toasts.clipboard_failed_manual"));
                     });
                 return;
             }
@@ -781,16 +822,16 @@ export default {
                 .then(function (res) {
                     var data = res && res.data ? res.data : null;
                     if (!data || !data.success || !data.key || !data.key.api_key) {
-                        throw new Error((data && data.message) || "Unable to fetch API key.");
+                        throw new Error((data && data.message) || self.$t("views.apiDocs.keys.toasts.fetch_key_failed"));
                     }
                     return copyTextToClipboard(data.key.api_key).catch(function () {
                         // Reveal inline if asynchronous clipboard permission was blocked
                         self.setRevealedKey(row.id, data.key.api_key);
-                        throw new Error("Key revealed inline — press Ctrl/Cmd+C to copy.");
+                        throw new Error(self.$t("views.apiDocs.keys.toasts.revealed_inline_copy"));
                     });
                 })
                 .then(function () {
-                    self.$message.success('Copied "' + row.name + '" to clipboard.');
+                    self.$message.success(self.$t("views.apiDocs.keys.toasts.copied_named", { name: row.name }));
                 })
                 .catch(function (err) {
                     var msg =
@@ -798,7 +839,7 @@ export default {
                             ? err.response.data.message
                             : err && err.message
                             ? err.message
-                            : "Failed to copy API key.";
+                            : self.$t("views.apiDocs.keys.toasts.copy_key_failed");
                     self.$message.warning(msg);
                 })
                 .then(function () {
@@ -812,20 +853,20 @@ export default {
             }
             copyTextToClipboard(self.createdKey.api_key)
                 .then(function () {
-                    self.$message.success("API key copied to clipboard.");
+                    self.$message.success(self.$t("views.apiDocs.keys.toasts.copied_created"));
                 })
                 .catch(function () {
-                    self.$message.warning("Select and copy the key text above manually.");
+                    self.$message.warning(self.$t("views.apiDocs.keys.toasts.select_copy_manual"));
                 });
         },
         confirmDelete: function (row) {
             var self = this;
             self.$confirm(
-                'Permanently delete "' + row.name + '" (' + row.masked_key + ")? Any script using this key will immediately receive HTTP 401.",
-                "Delete API Key",
+                self.$t("views.apiDocs.keys.toasts.delete_confirm", { name: row.name, masked: row.masked_key }),
+                self.$t("views.apiDocs.keys.toasts.delete_title"),
                 {
-                    confirmButtonText: "Delete & Revoke",
-                    cancelButtonText: "Cancel",
+                    confirmButtonText: self.$t("views.apiDocs.keys.toasts.delete_confirm_btn"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
                     type: "warning",
                 }
             )
@@ -837,18 +878,18 @@ export default {
                             var data = res && res.data ? res.data : null;
                             if (data && data.success) {
                                 self.hideRevealedKey(keyId);
-                                self.$message.success('Deleted API key "' + row.name + '".');
+                                self.$message.success(self.$t("views.apiDocs.keys.toasts.deleted_named", { name: row.name }));
                                 self.$emit("deleted", row.id);
                                 self.$emit("changed");
                             } else {
-                                self.$message.error((data && data.message) || "Failed to delete API key.");
+                                self.$message.error((data && data.message) || self.$t("views.apiDocs.keys.toasts.delete_failed"));
                             }
                         })
                         .catch(function (err) {
                             var msg =
                                 err && err.response && err.response.data && err.response.data.message
                                     ? err.response.data.message
-                                    : "Failed to delete API key.";
+                                    : self.$t("views.apiDocs.keys.toasts.delete_failed");
                             self.$message.error(msg);
                         })
                         .then(function () {
@@ -863,10 +904,10 @@ export default {
             var self = this;
             copyTextToClipboard(self.activeSnippet)
                 .then(function () {
-                    self.$message.success("Snippet copied to clipboard.");
+                    self.$message.success(self.$t("views.apiDocs.keys.toasts.snippet_copied"));
                 })
                 .catch(function () {
-                    self.$message.error("Failed to copy snippet.");
+                    self.$message.error(self.$t("views.apiDocs.keys.toasts.snippet_copy_failed"));
                 });
         },
         applyBase64Preset: function (preset) {
@@ -879,7 +920,9 @@ export default {
                 var parsed = JSON.parse(this.rawJsonInput);
                 this.encodedB64Input = encodeBase64Utf8(JSON.stringify(parsed));
             } catch (e) {
-                this.base64Error = "Invalid JSON: " + (e && e.message ? e.message : "check syntax.");
+                this.base64Error = this.$t("views.apiDocs.keys.toasts.invalid_json", {
+                    detail: e && e.message ? e.message : this.$t("views.apiDocs.keys.toasts.check_syntax"),
+                });
             }
         },
         handleDecodeBase64: function () {
@@ -892,17 +935,17 @@ export default {
                     this.rawJsonInput = decoded;
                 }
             } catch (e) {
-                this.base64Error = "Unable to decode Base64 input.";
+                this.base64Error = this.$t("views.apiDocs.keys.toasts.decode_failed");
             }
         },
         copyEncodedBase64: function () {
             var self = this;
             copyTextToClipboard(self.encodedB64Input)
                 .then(function () {
-                    self.$message.success("Encoded submitData copied.");
+                    self.$message.success(self.$t("views.apiDocs.keys.toasts.encoded_copied"));
                 })
                 .catch(function () {
-                    self.$message.error("Copy failed.");
+                    self.$message.error(self.$t("views.apiDocs.shell.toasts.copy_failed"));
                 });
         },
     },
@@ -1236,6 +1279,11 @@ export default {
         margin-bottom: 10px;
     }
 
+    &__reveal-hint {
+        display: block;
+        margin: -6px 0 8px;
+    }
+
     &__meta {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1324,8 +1372,21 @@ export default {
     text-transform: none;
 }
 
+.header-mode-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.collapsible-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .collapsible-trigger {
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     border: none;
     background: transparent;
     padding: 0;

@@ -1,0 +1,17 @@
+{
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "DiscoveryWorkbenchShell": {
+              "style_button_label": "R Style",
+              "style_drawer_title": "Publication R Plot Style",
+              "style_drawer_hint": "Typography, palette, layout, and ggplot2/R publication rendering aesthetics. Apply changes by re-rendering the figure."
+            }
+          }
+        }
+      }
+    }
+  }
+}

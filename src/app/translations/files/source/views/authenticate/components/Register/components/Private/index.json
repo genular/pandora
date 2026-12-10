@@ -1,13 +1,141 @@
 {
-	"views": {
-		"authenticate": {
-			"components": {
-				"Register": {
-					"components": {
-						"Private": {}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "authenticate": {
+      "components": {
+        "Register": {
+          "components": {
+            "Private": {
+              "steps": {
+                "step1_title": "Step 1",
+                "step1_desc": "Create personal account",
+                "step2_title": "Step 2",
+                "step2_desc": "Welcome"
+              },
+              "fix_following": "Please fix the following before creating your account:",
+              "try_again_in": "Try again in {time}",
+              "fields": {
+                "username": {
+                  "label": "Username",
+                  "placeholder": "e.g. j.doe",
+                  "hint": "3–32 characters: letters, numbers, _, ., or -."
+                },
+                "email": {
+                  "label": "Institutional email",
+                  "placeholder": "name@institution.org",
+                  "hint": "Use a university or organization email address."
+                },
+                "password": {
+                  "label": "Password",
+                  "placeholder": "At least 8 characters"
+                },
+                "confirm_password": {
+                  "label": "Confirm password",
+                  "placeholder": "Re-enter password",
+                  "show": "Show confirm password",
+                  "hide": "Hide confirm password"
+                },
+                "first_name": {
+                  "label": "First name",
+                  "placeholder": "John"
+                },
+                "last_name": {
+                  "label": "Last name",
+                  "placeholder": "Doe"
+                },
+                "phone": {
+                  "label": "Phone number",
+                  "placeholder": "+44 7500 000000"
+                },
+                "registration_key": {
+                  "label": "Registration code",
+                  "placeholder": "Invite or registration key",
+                  "hint": "Provided by your instance admin or request portal."
+                }
+              },
+              "caps_lock_on": "Caps Lock is on",
+              "show_password": "Show password",
+              "hide_password": "Hide password",
+              "show_password_shortcut": "Show password (Alt+Shift+P)",
+              "hide_password_shortcut": "Hide password (Alt+Shift+P)",
+              "password_checks": {
+                "length": "8+ chars",
+                "lower": "Lowercase",
+                "upper": "Uppercase",
+                "number": "Number",
+                "symbol": "Symbol"
+              },
+              "actions": {
+                "creating": "Creating account...",
+                "checking": "Checking details...",
+                "submit": "Create account"
+              },
+              "reg_code_help": {
+                "prompt": "Don't have a registration code?",
+                "request_link": "Request one here"
+              },
+              "welcome": {
+                "title": "Welcome to PANDORA, {name}!",
+                "subtitle": "Your account has been created and is ready to use.",
+                "bootstrap_admin": "Global Administrator (Initial Instance Account)",
+                "recovery_title": "Personal Password Recovery Key",
+                "recovery_length": "32 characters",
+                "recovery_desc": "Store this unique key in a password manager or safe location. It is exclusive to your account:",
+                "copied": "Copied",
+                "copy_key": "Copy key",
+                "recovery_reminder": "Make sure to save your recovery key — it is required to reset your password offline.",
+                "continue": "Continue to PANDORA"
+              },
+              "messages": {
+                "recovery_copied": "Personal recovery key copied to clipboard.",
+                "recovery_copy_manual": "Please select and copy your recovery key manually.",
+                "cooldown_ended": "Cooldown ended. You can try creating your account again.",
+                "captcha_rate_limited": "Too many verification code requests. Please pause a moment and try again.",
+                "captcha_loading": "Loading security verification code...",
+                "captcha_enter": "Please enter the security verification code.",
+                "captcha_invalid_inline": "Code did not match or expired. Enter the new code above.",
+                "captcha_required_inline": "Enter the security code shown above.",
+                "create_failed": "Cannot create account. Please review the form details and try again.",
+                "timeout": "Request timed out while creating your account. Please try again.",
+                "network_error": "Unable to reach the server. Please check your connection and try again.",
+                "auto_login_failed": "Unable to sign in automatically. Please use the Sign In tab above."
+              },
+              "validation": {
+                "password_min": "Password must be at least 8 characters.",
+                "password_max": "Password cannot exceed 128 characters.",
+                "confirm_required": "Please confirm your password.",
+                "passwords_mismatch": "Passwords do not match.",
+                "first_name_required": "First name is required.",
+                "last_name_required": "Last name is required.",
+                "username_min": "Username must be at least 3 characters.",
+                "username_max": "Username cannot exceed 32 characters.",
+                "username_chars": "Only letters, numbers, '_', '.', and '-' are allowed.",
+                "email_required": "Please enter your email address.",
+                "email_invalid": "Please enter a valid email address.",
+                "email_institutional": "Please use an institutional or company email address.",
+                "registration_key_invalid_format": "Please enter a valid registration code.",
+                "value_unavailable": "This value is not available.",
+                "username_taken": "This username is already taken.",
+                "email_registered": "This email address is already registered.",
+                "registration_key_invalid": "Invalid registration code.",
+                "verify_failed": "Unable to verify availability. Please try again.",
+                "rate_limited_hint": "Too many checks — pause a moment and try again."
+              },
+              "plan": {
+                "price_per_period": "{price} {currency} / {period}",
+                "parallel_processing": "Parallel processing x{count}",
+                "cpu_cores": "CPU Cores: {count}",
+                "storage_gb": "Storage {size} GB",
+                "private_projects": "{count} private project | {count} private projects",
+                "public_models": "{count} public model | {count} public models",
+                "bandwidth": "Bandwidth",
+                "support": "Support",
+                "exploratory_analysis": "Exploratory analysis",
+                "select": "Select"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

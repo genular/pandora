@@ -13,51 +13,59 @@
                     v-model="showTopLabels"
                     size="mini"
                 >
-                    Top Labels
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.top_labels") }}
                 </el-checkbox>
                 <el-checkbox
                     v-if="activeView === 'qq' || activeView === 'split'"
                     v-model="showCutoffLines"
                     size="mini"
                 >
-                    Cutoffs
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.cutoffs") }}
                 </el-checkbox>
 
-                <el-button
-                    size="mini"
-                    plain
-                    icon="el-icon-download"
-                    title="Download vector SVG of interactive SAM chart"
-                    :disabled="!hasChartData"
-                    @click="handleExportInteractiveSvg"
+                <help-tooltip
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.export_svg_tooltip')"
+                    :wrap-focusable="true"
                 >
-                    SVG
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        icon="el-icon-download"
+                        :disabled="!hasChartData"
+                        @click="handleExportInteractiveSvg"
+                    >
+                        SVG
+                    </el-button>
+                </help-tooltip>
 
-                <el-button
-                    size="mini"
-                    plain
-                    :type="isPinned ? 'success' : ''"
-                    :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
-                    :title="isPinned ? 'Remove interactive figure from Publication Pack' : 'Pin interactive figure to Publication Pack'"
-                    :disabled="!hasChartData"
-                    @click="handleTogglePin"
+                <help-tooltip
+                    :content="isPinned ? $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.unpin_tooltip') : $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.pin_tooltip')"
+                    :wrap-focusable="true"
                 >
-                    {{ isPinned ? "Pinned" : "+ Pin" }}
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        :type="isPinned ? 'success' : ''"
+                        :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
+                        :disabled="!hasChartData"
+                        @click="handleTogglePin"
+                    >
+                        {{ isPinned ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.pin_button") }}
+                    </el-button>
+                </help-tooltip>
             </div>
         </div>
 
         <div v-if="activeView === 'split'" key="sam-stage-split" class="sam-dual-grid">
             <div class="sam-panel-box">
                 <div class="mini-panel-caption">
-                    <span>SAM Observed vs. Expected d Corridor · Click any biomarker point to inspect 1D PDP</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.caption_qq_split") }}</span>
                 </div>
                 <div ref="splitQqCanvas" class="echarts-canvas is-sam-split"></div>
             </div>
             <div class="sam-panel-box">
                 <div class="mini-panel-caption">
-                    <span>Differential Volcano Profile ({{ volcanoAxisSummary }}) · Click any point to inspect 1D PDP</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.caption_volcano_split", { axes: volcanoAxisSummary }) }}</span>
                 </div>
                 <div ref="splitVolcanoCanvas" class="echarts-canvas is-sam-split"></div>
             </div>
@@ -66,10 +74,10 @@
         <div v-else key="sam-stage-single" class="single-canvas-wrap">
             <div class="mini-panel-caption">
                 <span v-if="activeView === 'tradeoff'">
-                    Click any point along the Δ vs. FDR curve to snap the active threshold to that exact Δ
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.caption_tradeoff") }}
                 </span>
                 <span v-else>
-                    Click any biomarker point to open its 1D Partial Dependence / ICE profile
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.caption_single") }}
                 </span>
             </div>
             <div ref="singleCanvas" class="echarts-canvas is-sam-single"></div>
@@ -145,12 +153,17 @@ function truncateLabel(text, maxLen) {
     return s.slice(0, lim - 1) + "…";
 }
 
-function buildBiomarkerTooltipHtml(d, activeDelta) {
+function buildBiomarkerTooltipHtml(d, activeDelta, vm) {
     if (!d) {
         return "";
     }
     var statusColor = d.status === "UP" ? COLOR_UP : d.status === "DOWN" ? COLOR_DOWN : "#64748b";
-    var statusLabel = d.status === "UP" ? "UP-REGULATED" : d.status === "DOWN" ? "DOWN-REGULATED" : "NON-SIGNIFICANT";
+    var statusLabel =
+        d.status === "UP"
+            ? vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.status_up")
+            : d.status === "DOWN"
+                ? vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.status_down")
+                : vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.status_ns");
     var html =
         '<div style="font-size:12px;line-height:1.5;min-width:200px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:3px;">' +
@@ -163,13 +176,19 @@ function buildBiomarkerTooltipHtml(d, activeDelta) {
         escapeHtml(statusLabel) +
         "</span>" +
         "</div>" +
-        "<div>Observed SAM Score (d): <strong>" +
+        "<div>" +
+        escapeHtml(vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_obs_d")) +
+        " <strong>" +
         escapeHtml(fmtSigned(d.dObs, 4)) +
         "</strong></div>" +
-        "<div>Expected Order Stat (d<sub>exp</sub>): <strong>" +
+        "<div>" +
+        escapeHtml(vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_exp_d")) +
+        " <strong>" +
         escapeHtml(fmtSigned(d.dExp, 4)) +
         "</strong></div>" +
-        "<div>Deviation (d − d<sub>exp</sub>): <strong>" +
+        "<div>" +
+        escapeHtml(vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_dev_d")) +
+        " <strong>" +
         escapeHtml(fmtSigned(d.diffD, 4)) +
         "</strong> <span style=\"color:#64748b;\">(Δ = " +
         escapeHtml(fmtNum(activeDelta, 3)) +
@@ -177,21 +196,33 @@ function buildBiomarkerTooltipHtml(d, activeDelta) {
 
     if (isFiniteNum(d.foldChange)) {
         html +=
-            "<div>Fold Change: <strong>" +
+            "<div>" +
+            escapeHtml(vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_fold_change")) +
+            " <strong>" +
             escapeHtml(fmtNum(d.foldChange, 4)) +
             "</strong>" +
             (isFiniteNum(d.log2Fc) ? " (log<sub>2</sub>FC = " + escapeHtml(fmtSigned(d.log2Fc, 3)) + ")" : "") +
             "</div>";
     }
     if (isFiniteNum(d.qValuePct)) {
-        html += "<div>Empirical FDR q-value: <strong>" + escapeHtml(fmtNum(d.qValuePct, 2)) + "%</strong></div>";
+        html +=
+            "<div>" +
+            escapeHtml(vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_fdr_q")) +
+            " <strong>" +
+            escapeHtml(fmtNum(d.qValuePct, 2)) +
+            "%</strong></div>";
     }
     if (isFiniteNum(d.permP)) {
-        html += "<div>Permutation p-value: <strong>" + escapeHtml(fmtPValue(d.permP)) + "</strong></div>";
+        html +=
+            "<div>" +
+            escapeHtml(vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_perm_p")) +
+            " <strong>" +
+            escapeHtml(fmtPValue(d.permP)) +
+            "</strong></div>";
     }
     html +=
         '<div style="margin-top:4px;padding-top:3px;border-top:1px dashed rgba(148,163,184,0.3);color:#2563eb;font-size:11px;font-weight:600;">' +
-        "Click point to inspect 1D PDP / ICE profile &rarr;" +
+        escapeHtml(vm.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_click_pdp")) +
         "</div></div>";
     return html;
 }
@@ -255,7 +286,7 @@ export default {
             if (this.contrastInfo && this.contrastInfo.response_type) {
                 return String(this.contrastInfo.response_type);
             }
-            return "SAM Differential Analysis";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.response_fallback");
         },
         volcanoSpec: function() {
             var rows = Array.isArray(this.allFeatures) ? this.allFeatures : [];
@@ -288,26 +319,37 @@ export default {
             return {
                 useLog2Fc: useLog2Fc,
                 usePermP: usePermP,
-                xLabel: useLog2Fc ? "Log2 Fold Change (log₂ FC)" : "Observed SAM Score (d)",
-                yLabel: usePermP ? "-log₁₀(Permutation p-value)" : "-log₁₀(Empirical FDR q)"
+                xLabel: useLog2Fc
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_log2_fc")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_sam_d"),
+                yLabel: usePermP
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_neg_log10_p")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_neg_log10_q")
             };
         },
         volcanoAxisSummary: function() {
             var spec = this.volcanoSpec;
-            return (spec.useLog2Fc ? "log₂ FC" : "SAM d") + " vs. " + (spec.usePermP ? "-log₁₀ p" : "-log₁₀ q");
+            var xShort = spec.useLog2Fc
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_short_log2_fc")
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_short_sam_d");
+            var yShort = spec.usePermP
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_short_p")
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_short_q");
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_summary_pair", { x: xShort, y: yShort });
         },
         chartTitle: function() {
             var base = this.responseTypeLabel;
+            var deltaStr = fmtNum(this.activeDelta, 3);
             if (this.activeView === "qq") {
-                return base + " · SAM Observed vs. Expected Score Corridor (Δ = " + fmtNum(this.activeDelta, 3) + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.title_qq", { base: base, delta: deltaStr });
             }
             if (this.activeView === "volcano") {
-                return base + " · Differential Volcano Plot (Δ = " + fmtNum(this.activeDelta, 3) + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.title_volcano", { base: base, delta: deltaStr });
             }
             if (this.activeView === "tradeoff") {
-                return base + " · Threshold Δ vs. Median FDR & Called Biomarkers";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.title_tradeoff", { base: base });
             }
-            return base + " · SAM Q-Q Corridor & Differential Volcano (Δ = " + fmtNum(this.activeDelta, 3) + ")";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.title_split", { base: base, delta: deltaStr });
         },
         chartSubtitle: function() {
             if (this.contrastInfo && this.contrastInfo.direction_note) {
@@ -316,12 +358,16 @@ export default {
             return "";
         },
         pinSignature: function() {
+            var canonicalResponse =
+                this.contrastInfo && this.contrastInfo.response_type
+                    ? String(this.contrastInfo.response_type)
+                    : "SAM Differential Analysis";
             return [
                 "sam_interactive",
                 String(this.queueId || 0),
                 String(this.resampleId || 0),
                 this.activeView,
-                this.responseTypeLabel,
+                canonicalResponse,
                 fmtNum(this.activeDelta, 3),
                 this.showTopLabels ? "l1" : "l0",
                 this.showCutoffLines ? "c1" : "c0"
@@ -356,6 +402,9 @@ export default {
             this.scheduleRender();
         },
         showCutoffLines: function() {
+            this.scheduleRender();
+        },
+        "$i18n.locale": function() {
             this.scheduleRender();
         }
     },
@@ -618,12 +667,16 @@ export default {
             };
         },
         buildQqOption: function() {
+            var self = this;
             var b = this.buildQqDataBundle();
             if (!b) {
                 return null;
             }
             var del = isFiniteNum(this.activeDelta) ? this.activeDelta : 0;
             var activeDel = del;
+            var upName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_up", { count: b.upPts.length });
+            var downName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_down", { count: b.downPts.length });
+            var nsName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_ns", { count: b.nsPts.length });
 
             var cutMarkLines = [];
             if (this.showCutoffLines) {
@@ -634,7 +687,7 @@ export default {
                         label: {
                             show: true,
                             position: "insideStartTop",
-                            formatter: "cutup " + fmtSigned(this.cutup, 2),
+                            formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.mark_cutup", { value: fmtSigned(this.cutup, 2) }),
                             color: COLOR_UP,
                             fontSize: 10.5,
                             fontWeight: 600
@@ -648,7 +701,7 @@ export default {
                         label: {
                             show: true,
                             position: "insideEndBottom",
-                            formatter: "cutlow " + fmtSigned(this.cutlow, 2),
+                            formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.mark_cutlow", { value: fmtSigned(this.cutlow, 2) }),
                             color: COLOR_DOWN,
                             fontSize: 10.5,
                             fontWeight: 600
@@ -671,7 +724,7 @@ export default {
                     itemWidth: 10,
                     itemHeight: 10,
                     textStyle: { fontSize: 11.5, color: "#334155" },
-                    data: ["UP (" + b.upPts.length + ")", "DOWN (" + b.downPts.length + ")", "NS (" + b.nsPts.length + ")"]
+                    data: [upName, downName, nsName]
                 },
                 tooltip: {
                     trigger: "item",
@@ -684,12 +737,12 @@ export default {
                         if (!params || !params.data || !params.data.geneName) {
                             return "";
                         }
-                        return buildBiomarkerTooltipHtml(params.data, activeDel);
+                        return buildBiomarkerTooltipHtml(params.data, activeDel, self);
                     }
                 },
                 xAxis: {
                     type: "value",
-                    name: "Expected Order Statistic (d_exp)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_d_exp"),
                     nameLocation: "middle",
                     nameGap: 28,
                     min: b.xLo,
@@ -701,7 +754,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Observed SAM Score (d_obs)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_d_obs"),
                     nameLocation: "middle",
                     nameGap: 42,
                     min: b.yLo,
@@ -713,7 +766,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Identity y = x",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_identity"),
                         type: "line",
                         silent: true,
                         symbol: "none",
@@ -734,7 +787,7 @@ export default {
                                 : undefined
                     },
                     {
-                        name: "Upper +Δ Corridor",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_upper_corridor"),
                         type: "line",
                         silent: true,
                         symbol: "none",
@@ -747,7 +800,7 @@ export default {
                         ]
                     },
                     {
-                        name: "Lower -Δ Corridor",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_lower_corridor"),
                         type: "line",
                         silent: true,
                         symbol: "none",
@@ -760,14 +813,14 @@ export default {
                         ]
                     },
                     {
-                        name: "NS (" + b.nsPts.length + ")",
+                        name: nsName,
                         type: "scatter",
                         symbolSize: 5.5,
                         itemStyle: { color: COLOR_NS, opacity: 0.55 },
                         data: b.nsPts
                     },
                     {
-                        name: "DOWN (" + b.downPts.length + ")",
+                        name: downName,
                         type: "scatter",
                         symbolSize: 7.5,
                         itemStyle: { color: COLOR_DOWN, opacity: 0.92 },
@@ -784,7 +837,7 @@ export default {
                         data: b.downPts
                     },
                     {
-                        name: "UP (" + b.upPts.length + ")",
+                        name: upName,
                         type: "scatter",
                         symbolSize: 7.5,
                         itemStyle: { color: COLOR_UP, opacity: 0.92 },
@@ -880,11 +933,15 @@ export default {
             };
         },
         buildVolcanoOption: function() {
+            var self = this;
             var b = this.buildVolcanoDataBundle();
             if (!b) {
                 return null;
             }
             var activeDel = isFiniteNum(this.activeDelta) ? this.activeDelta : 0;
+            var upName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_up", { count: b.upPts.length });
+            var downName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_down", { count: b.downPts.length });
+            var nsName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_ns", { count: b.nsPts.length });
 
             return {
                 animation: false,
@@ -900,7 +957,7 @@ export default {
                     itemWidth: 10,
                     itemHeight: 10,
                     textStyle: { fontSize: 11.5, color: "#334155" },
-                    data: ["UP (" + b.upPts.length + ")", "DOWN (" + b.downPts.length + ")", "NS (" + b.nsPts.length + ")"]
+                    data: [upName, downName, nsName]
                 },
                 tooltip: {
                     trigger: "item",
@@ -913,7 +970,7 @@ export default {
                         if (!params || !params.data || !params.data.geneName) {
                             return "";
                         }
-                        return buildBiomarkerTooltipHtml(params.data, activeDel);
+                        return buildBiomarkerTooltipHtml(params.data, activeDel, self);
                     }
                 },
                 xAxis: {
@@ -942,7 +999,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Zero Effect",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_zero_effect"),
                         type: "line",
                         silent: true,
                         symbol: "none",
@@ -954,14 +1011,14 @@ export default {
                         ]
                     },
                     {
-                        name: "NS (" + b.nsPts.length + ")",
+                        name: nsName,
                         type: "scatter",
                         symbolSize: 5.5,
                         itemStyle: { color: COLOR_NS, opacity: 0.55 },
                         data: b.nsPts
                     },
                     {
-                        name: "DOWN (" + b.downPts.length + ")",
+                        name: downName,
                         type: "scatter",
                         symbolSize: 7.5,
                         itemStyle: { color: COLOR_DOWN, opacity: 0.92 },
@@ -978,7 +1035,7 @@ export default {
                         data: b.downPts
                     },
                     {
-                        name: "UP (" + b.upPts.length + ")",
+                        name: upName,
                         type: "scatter",
                         symbolSize: 7.5,
                         itemStyle: { color: COLOR_UP, opacity: 0.92 },
@@ -1041,8 +1098,12 @@ export default {
                 return null;
             }
 
+            var self = this;
             var activeDel = isFiniteNum(this.activeDelta) ? this.activeDelta : minD;
             var clampedMarkDelta = Math.max(minD, Math.min(maxD, activeDel));
+            var calledName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_called");
+            var fdrMedName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_median_fdr");
+            var fdr90Name = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_p90_fdr");
 
             return {
                 animation: false,
@@ -1056,7 +1117,7 @@ export default {
                     top: 6,
                     right: 16,
                     textStyle: { fontSize: 11.5, color: "#334155" },
-                    data: ["Called Biomarkers", "Median FDR (%)", "90th Pct FDR (%)"]
+                    data: [calledName, fdrMedName, fdr90Name]
                 },
                 tooltip: {
                     trigger: "axis",
@@ -1086,31 +1147,37 @@ export default {
                         return (
                             '<div style="font-size:12px;line-height:1.5;min-width:195px;">' +
                             '<div style="font-weight:700;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin-bottom:4px;">' +
-                            "Threshold Δ = " +
-                            escapeHtml(fmtNum(meta.delta, 4)) +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_threshold_delta", { delta: fmtNum(meta.delta, 4) })) +
                             "</div>" +
-                            '<div><span style="color:#2563eb;font-weight:700;">●</span> Called Biomarkers: <strong>' +
+                            '<div><span style="color:#2563eb;font-weight:700;">●</span> ' +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_called")) +
+                            " <strong>" +
                             escapeHtml(String(meta.n_called)) +
                             "</strong></div>" +
-                            '<div><span style="color:#d97706;font-weight:700;">●</span> Median FDR: <strong>' +
+                            '<div><span style="color:#d97706;font-weight:700;">●</span> ' +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_median_fdr")) +
+                            " <strong>" +
                             escapeHtml(fdrStr) +
                             "</strong></div>" +
-                            '<div><span style="color:#f59e0b;font-weight:700;">●</span> 90th Pct FDR: <strong>' +
+                            '<div><span style="color:#f59e0b;font-weight:700;">●</span> ' +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_p90_fdr")) +
+                            " <strong>" +
                             escapeHtml(fdr90Str) +
                             "</strong></div>" +
-                            "<div>Expected False Positives: <strong>~" +
+                            "<div>" +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_expected_fp")) +
+                            " <strong>~" +
                             escapeHtml(fmtNum(meta.med_false_pos, 2)) +
                             "</strong></div>" +
                             '<div style="margin-top:4px;padding-top:3px;border-top:1px dashed #cbd5e1;color:#2563eb;font-size:11px;font-weight:600;">' +
-                            "Click to apply Δ = " +
-                            escapeHtml(fmtNum(meta.delta, 3)) +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.tooltip_click_apply_delta", { delta: fmtNum(meta.delta, 3) })) +
                             "</div></div>"
                         );
                     }
                 },
                 xAxis: {
                     type: "value",
-                    name: "SAM Threshold Delta (Δ)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_delta"),
                     nameLocation: "middle",
                     nameGap: 28,
                     min: minD,
@@ -1123,7 +1190,7 @@ export default {
                 yAxis: [
                     {
                         type: "value",
-                        name: "Called Biomarkers",
+                        name: calledName,
                         min: 0,
                         max: Math.ceil(maxCalled * 1.08),
                         nameTextStyle: { fontSize: 12, fontWeight: 700, color: COLOR_CALLED },
@@ -1133,7 +1200,7 @@ export default {
                     },
                     {
                         type: "value",
-                        name: "Estimated FDR (%)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_est_fdr"),
                         min: 0,
                         max: 100,
                         nameTextStyle: { fontSize: 12, fontWeight: 700, color: COLOR_FDR },
@@ -1148,7 +1215,7 @@ export default {
                 ],
                 series: [
                     {
-                        name: "Called Biomarkers",
+                        name: calledName,
                         type: "line",
                         yAxisIndex: 0,
                         smooth: false,
@@ -1165,7 +1232,7 @@ export default {
                             label: {
                                 show: true,
                                 position: "end",
-                                formatter: "Active Δ = " + fmtNum(activeDel, 3),
+                                formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.mark_active_delta", { delta: fmtNum(activeDel, 3) }),
                                 color: "#0f172a",
                                 fontWeight: 700,
                                 fontSize: 11,
@@ -1177,7 +1244,7 @@ export default {
                         }
                     },
                     {
-                        name: "Median FDR (%)",
+                        name: fdrMedName,
                         type: "line",
                         yAxisIndex: 1,
                         smooth: false,
@@ -1189,7 +1256,7 @@ export default {
                         data: fdrMedData
                     },
                     {
-                        name: "90th Pct FDR (%)",
+                        name: fdr90Name,
                         type: "line",
                         yAxisIndex: 1,
                         smooth: false,
@@ -1213,18 +1280,21 @@ export default {
                 return this.buildQqOption() || this.buildVolcanoOption();
             }
             var del = isFiniteNum(this.activeDelta) ? this.activeDelta : 0;
+            var upName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_up", { count: qq.upPts.length });
+            var downName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_down", { count: qq.downPts.length });
+            var nsName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.series_ns", { count: qq.nsPts.length });
 
             return {
                 animation: false,
                 title: [
                     {
-                        text: "A. SAM Observed vs. Expected d Corridor (Δ = " + fmtNum(del, 3) + ")",
+                        text: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.export_panel_a", { delta: fmtNum(del, 3) }),
                         left: "6%",
                         top: 8,
                         textStyle: { fontSize: 13, fontWeight: "bold", color: "#0f172a" }
                     },
                     {
-                        text: "B. Differential Volcano Profile",
+                        text: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.export_panel_b"),
                         left: "55%",
                         top: 8,
                         textStyle: { fontSize: 13, fontWeight: "bold", color: "#0f172a" }
@@ -1236,7 +1306,7 @@ export default {
                     itemWidth: 10,
                     itemHeight: 10,
                     textStyle: { fontSize: 11.5, color: "#334155" },
-                    data: ["UP (" + qq.upPts.length + ")", "DOWN (" + qq.downPts.length + ")", "NS (" + qq.nsPts.length + ")"]
+                    data: [upName, downName, nsName]
                 },
                 grid: [
                     { left: "6%", width: "40%", top: 44, bottom: 52 },
@@ -1246,7 +1316,7 @@ export default {
                     {
                         gridIndex: 0,
                         type: "value",
-                        name: "Expected Order Statistic (d_exp)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_d_exp"),
                         nameLocation: "middle",
                         nameGap: 28,
                         min: qq.xLo,
@@ -1270,7 +1340,7 @@ export default {
                     {
                         gridIndex: 0,
                         type: "value",
-                        name: "Observed SAM Score (d_obs)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.axis_d_obs"),
                         nameLocation: "middle",
                         nameGap: 40,
                         min: qq.yLo,
@@ -1331,7 +1401,7 @@ export default {
                         ]
                     },
                     {
-                        name: "NS (" + qq.nsPts.length + ")",
+                        name: nsName,
                         type: "scatter",
                         xAxisIndex: 0,
                         yAxisIndex: 0,
@@ -1340,7 +1410,7 @@ export default {
                         data: qq.nsPts
                     },
                     {
-                        name: "DOWN (" + qq.downPts.length + ")",
+                        name: downName,
                         type: "scatter",
                         xAxisIndex: 0,
                         yAxisIndex: 0,
@@ -1358,7 +1428,7 @@ export default {
                         data: qq.downPts
                     },
                     {
-                        name: "UP (" + qq.upPts.length + ")",
+                        name: upName,
                         type: "scatter",
                         xAxisIndex: 0,
                         yAxisIndex: 0,
@@ -1388,7 +1458,7 @@ export default {
                         ]
                     },
                     {
-                        name: "NS (" + qq.nsPts.length + ")",
+                        name: nsName,
                         type: "scatter",
                         xAxisIndex: 1,
                         yAxisIndex: 1,
@@ -1397,7 +1467,7 @@ export default {
                         data: vc.nsPts
                     },
                     {
-                        name: "DOWN (" + qq.downPts.length + ")",
+                        name: downName,
                         type: "scatter",
                         xAxisIndex: 1,
                         yAxisIndex: 1,
@@ -1415,7 +1485,7 @@ export default {
                         data: vc.downPts
                     },
                     {
-                        name: "UP (" + qq.upPts.length + ")",
+                        name: upName,
                         type: "scatter",
                         xAxisIndex: 1,
                         yAxisIndex: 1,
@@ -1544,7 +1614,7 @@ export default {
         handleExportInteractiveSvg: function() {
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("Unable to export interactive SAM SVG right now.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.export_svg_failed"));
                 return;
             }
             var slug = ("sam_" + this.activeView + "_resample_" + String(this.resampleId || 0))
@@ -1556,13 +1626,13 @@ export default {
             var self = this;
             if (this.isPinned) {
                 unpinFigure(this.pinSignature).then(function() {
-                    self.$message.info("Removed SAM figure from Publication Pack.");
+                    self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.unpin_success"));
                 });
                 return;
             }
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("No rendered SAM chart available to pin.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.pin_no_chart"));
                 return;
             }
             pinFigure({
@@ -1574,10 +1644,10 @@ export default {
                 caption: this.chartTitle + (this.chartSubtitle ? " · " + this.chartSubtitle : "")
             })
                 .then(function() {
-                    self.$message.success("Pinned SAM figure to Publication Pack.");
+                    self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.pin_success"));
                 })
                 .catch(function(err) {
-                    self.$message.warning((err && err.message) || "Could not pin SAM figure.");
+                    self.$message.warning((err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.chart.pin_failed"));
                 });
         }
     }

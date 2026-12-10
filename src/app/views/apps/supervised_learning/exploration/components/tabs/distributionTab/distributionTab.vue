@@ -37,10 +37,17 @@ export default {
         }
     },
     components: { subTabPane },
-    data() {
+    data: function () {
         return {
             activeDistributionSubTabName: "distributionTraining",
-            distributionTabsMapOptions: [
+        };
+    },
+    mounted() {
+        console.log("mounted: " + this.$options.name);
+    },
+    computed: {
+        distributionTabsMapOptions: function () {
+            return [
                 {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.distributionTab.index.tabs.distributionTraining.title"),
                     view: "distributionTraining",
@@ -59,13 +66,8 @@ export default {
                     key: "distributionResample",
                     icon: "fa fa-balance-scale",
                 }
-            ],
-        };
-    },
-    mounted() {
-        console.log("mounted: " + this.$options.name);
-    },
-    computed: {
+            ];
+        },
         selectedFeatureSetId: {
             get() {
                 return this.$store.getters.pandoraExplorationSelectedFeatureSetId;

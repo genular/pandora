@@ -50,6 +50,9 @@
         }
     },
     "scripts": {
+        "i18n:build": "node scripts/i18n-build.js",
+        "i18n:check": "node scripts/i18n-build.js --check",
+        "i18n:audit": "node scripts/i18n-audit.js --strict",
         "start:dev": "webpack-dev-server --progress --colors --config=.webpack-config/webpack.app.config.js --env=development --target=web",
         "start:prod": "webpack-dev-server --progress --colors --config=.webpack-config/webpack.app.config.js --env=production --target=web",
         "webpack:web:dev": "webpack --config=.webpack-config/webpack.app.config.js --env=development --target=web",

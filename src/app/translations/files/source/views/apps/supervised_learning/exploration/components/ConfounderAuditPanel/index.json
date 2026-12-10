@@ -1,0 +1,231 @@
+{
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "ConfounderAuditPanel": {
+              "help": {
+                "title": "How to read this confounder audit",
+                "intro": "Multivariable regression tests whether the model's prediction score remains independently associated with the outcome after adjusting for demographics, batch, or clinical covariates.",
+                "point_adjusted": "Compare the unadjusted and adjusted score estimates (OR, HR, or beta). Large attenuation toward the null (1.0 for OR/HR, 0.0 for beta) suggests part of the signal overlaps with the selected covariates.",
+                "point_nested": "Nested models compare covariates alone against covariates plus model score to measure incremental predictive gain, while proxy checks flag covariates strongly correlated with the score itself.",
+                "point_subgroups": "Stratified subgroup rows check consistency of discrimination and predicted-versus-observed rates across covariate strata; treat strata marked Underpowered with caution."
+              },
+              "toolbar": {
+                "model_label": "Model",
+                "model_placeholder": "Select model",
+                "model_fallback": "Model #{id}",
+                "score_column_label": "Score Column",
+                "score_column_placeholder": "Select score column",
+                "positive_class_label": "Positive Class",
+                "positive_class_placeholder": "Class",
+                "covariates_label": "Covariates (1–8)",
+                "covariates_placeholder": "Select candidate confounders...",
+                "na_pct": "{pct}% NA",
+                "tag_predictor": "predictor",
+                "tag_excluded": "excluded",
+                "include_predictors_label": "Include model predictors (collinearity audit)",
+                "outcome_pill": "Outcome: {outcome}",
+                "n_pill": "n = {total}",
+                "n_complete_suffix": "({count} complete)",
+                "epv_pill": "EPV: {value}",
+                "scale_sd": "Per 1-SD",
+                "scale_raw": "Raw",
+                "run_audit": "Run Audit",
+                "recompute_aria": "Recompute confounder audit bypassing cache",
+                "download_csv_aria": "Download confounder audit results CSV"
+              },
+              "tooltips": {
+                "score_column": "Predicted probability, linear risk score, or ensemble score column from the external cohort predictions CSV to evaluate as the primary exposure.",
+                "positive_class": "Reference outcome class treated as the event (1 vs. rest) when fitting adjusted binary logistic regression for multiclass models.",
+                "covariates": "Select 1 to 8 auxiliary demographic, batch, or clinical variables to adjust for simultaneously in the multivariable regression and stratified checks.",
+                "include_predictors": "Allow variables used inside the trained model to be selected as covariates so you can inspect variance inflation and collinearity overlap with the model score.",
+                "score_scale": "Choose Per 1-SD to report standardized OR, HR, or beta per one standard deviation increase in model score (comparable across models), or Raw for effect per one raw score unit.",
+                "epv": "Events per variable (effective outcome events or observations divided by model degrees of freedom). Values below 10 indicate elevated risk of overfitting, sparse-data bias, or wide confidence intervals.",
+                "bayesglm_fallback": "Automatically switched to BayesGLM with weakly informative Student-t/Cauchy priors because standard maximum-likelihood regression encountered complete or quasi-complete separation.",
+                "recompute_cache": "Recompute confounder audit bypassing cache",
+                "download_csv": "Download confounder audit results CSV",
+                "term": "Model score and encoded covariate regression terms entered jointly into the multivariable model. Terms marked Aliased were dropped due to exact linear collinearity.",
+                "aliased": "Dropped from estimation because this term is an exact linear combination of other covariates or the intercept (perfect collinearity).",
+                "bh_qvalue": "Benjamini-Hochberg false discovery rate (FDR) adjusted p-value accounting for multiple hypothesis testing across rows in this table.",
+                "adj_vif": "Adjusted generalized variance inflation factor, GVIF^(1/(2·Df)), making collinearity comparable across continuous and multi-level categorical terms (roughly > 2 moderate, > 5 severe collinearity).",
+                "rank_biserial": "Signed rank-biserial correlation reported for two-level categorical covariates (ranges from -1 to +1, indicating magnitude and direction of score shift between groups).",
+                "proxy_signal": "Highlights covariates strongly associated with the model's prediction score (strong effect size or BH q < 0.05), suggesting the score may partly act as a proxy for that covariate.",
+                "subgroup_status": "Indicates whether a stratum contains enough samples and outcome events for stable performance estimation. Strata flagged Underpowered have small sample or event counts and wide uncertainty.",
+                "underpowered": "Too few samples or outcome events in this stratum to estimate discrimination or calibration reliably."
+              },
+              "alignment": {
+                "exact_row_index": "Exact row index",
+                "verified_split_replay": "Verified split replay",
+                "partition_auxiliary_only": "Partition auxiliary only",
+                "external_cohort": "External cohort"
+              },
+              "alerts": {
+                "permuted_null_title": "Permuted Null Twin Model",
+                "permuted_null_description": "This model was trained on a permuted-label null control dataset. Model score associations represent empirical null behavior."
+              },
+              "states": {
+                "scanning_covariates": "Scanning cohort metadata for candidate covariates...",
+                "not_ready_title": "Confounder Independence Auditor",
+                "not_ready_external": "Run external cohort predictions with a ground-truth outcome column to audit model score independence against clinical covariates.",
+                "not_ready_holdout": "Select a dataset split and at least one trained model to inspect candidate holdout covariates.",
+                "no_covariates_title": "No unselected non-predictor covariates available",
+                "no_covariates_desc": "All {count} auxiliary column in this cohort was either used as a model predictor or excluded due to constant values, excessive missingness, or high categorical cardinality. | All {count} auxiliary columns in this cohort were either used as model predictors or excluded due to constant values, excessive missingness, or high categorical cardinality.",
+                "no_covariates_predictor_hint": "You can enable \"Include model predictors (collinearity audit)\" to evaluate variance inflation across {count} predictor column. | You can enable \"Include model predictors (collinearity audit)\" to evaluate variance inflation across {count} predictor columns.",
+                "include_predictors_btn": "Include Model Predictors ({count})",
+                "flat_score_title": "Flat / Constant Model Score Detected",
+                "flat_score_fallback": "This model outputs near-constant predictions on the audited rows, so adjusted regression effects and incremental discrimination cannot be estimated.",
+                "fitting_audit": "Fitting multivariable adjusted regression, nested models, proxy checks & subgroup summaries...",
+                "ready_title": "Ready to Audit Score Independence",
+                "ready_preselected": "{count} eligible covariate detected · {selected} preselected. Click Run Audit to test whether model predictions remain informative after covariate adjustment. | {count} eligible covariates detected · {selected} preselected. Click Run Audit to test whether model predictions remain informative after covariate adjustment.",
+                "ready_pick": "{count} eligible covariate detected · Pick 1 to 8 covariates above, then click Run Audit. | {count} eligible covariates detected · Pick 1 to 8 covariates above, then click Run Audit.",
+                "run_confounder_audit": "Run Confounder Audit",
+                "updating_audit": "Updating confounder audit..."
+              },
+              "verdict": {
+                "independent": "Independent Predictor",
+                "marginal": "Marginal Independence",
+                "attenuated": "Attenuated by Covariates",
+                "not_significant": "Not Statistically Significant"
+              },
+              "kpi": {
+                "raw_score_unit": "Raw score unit",
+                "per_sd_score_unit": "Per 1-SD score",
+                "unadjusted_eyebrow": "Unadjusted Effect",
+                "p_value_inline": "p = {value}",
+                "p_with_unit": "p = {value} · {unit}",
+                "adjusted_eyebrow": "Adjusted Effect & p",
+                "attenuation_pct": "Attenuation {value}%",
+                "adjusted_for_covariates": "Adjusted for {count} covariate | Adjusted for {count} covariates",
+                "ci_with_detail": "95% CI [{lower}, {upper}] · {detail}",
+                "incremental_eyebrow": "Incremental Gain",
+                "combined_vs_cov": "Combined {combined} vs. covariates-only {covariates}",
+                "combined_vs_cov_r2": "Combined {combined} vs. covariates-only {covariates} · partial R² {r2}",
+                "proxy_vif_eyebrow": "Max Proxy Assoc / Max VIF",
+                "proxy_flag_count": "{count} proxy flag | {count} proxy flags",
+                "vif_status_badge": "VIF {status}",
+                "low_overlap": "Low overlap",
+                "top_proxy": "Top proxy: {name}",
+                "no_proxy_checks": "No proxy checks",
+                "max_vif_suffix": "Max VIF: {name}"
+              },
+              "vif_status": {
+                "ok": "ok",
+                "moderate": "moderate",
+                "severe": "severe"
+              },
+              "charts": {
+                "forest_title": "Multivariable Effect Forest Plot",
+                "forest_sub_ratio": "Log scale ({measure}, 95% CI)",
+                "forest_sub_linear": "Linear scale (beta, 95% CI)",
+                "forest_clipped_note": "Arrows indicate CI clipped to [0.02, 50]",
+                "pin_action": "+ Pin",
+                "aliased_footnote": "Aliased / dropped collinear term: {terms} | Aliased / dropped collinear terms: {terms}",
+                "nested_title": "Nested Incremental Value",
+                "delta_metric": "Δ{metric} {delta}",
+                "ph_global_p": "PH global p = {value}",
+                "lr_p": "Likelihood-ratio p = {value}",
+                "multinomial_lr_p": "Multinomial LR p = {value}",
+                "partial_r2": "Partial R² = {value}",
+                "publication_title": "Publication Confounder Audit Figure",
+                "publication_subtitle": "Server-rendered R multi-panel summary",
+                "download_svg": "Download SVG",
+                "publication_alt": "Publication confounder independence audit figure",
+                "score_unadjusted": "Model Score (Unadjusted)",
+                "score_covariate_fallback": "Model score",
+                "score_adjusted": "Model Score (Adjusted)",
+                "term_fallback": "Term",
+                "xaxis_ratio": "{measure} (log scale, 95% CI)",
+                "xaxis_linear": "Regression Coefficient beta (95% CI)",
+                "tooltip_clamped": "(axis clamped to [0.02, 50])",
+                "tooltip_ci": "95% CI: [{lower}, {upper}]",
+                "tooltip_se_p": "SE: {se} · p = {p}",
+                "tooltip_bh_q": "BH q-value: {q}",
+                "tooltip_estimator": "Estimator: {estimator}",
+                "series_effect_estimate": "Effect Estimate",
+                "null_ratio": "Null (1.0)",
+                "null_linear": "Null (0.0)",
+                "nested_score_only_axis": "Model Score\nOnly",
+                "nested_score_only_full": "Model Score Only",
+                "nested_cov_only_axis": "Covariates\nOnly",
+                "nested_cov_only_full": "Covariates Only",
+                "nested_combined_axis": "Covariates\n+ Score",
+                "nested_combined_full": "Covariates + Score",
+                "ci_95_label": "95% CI"
+              },
+              "tables": {
+                "tab_regression": "Adjusted Regression ({count})",
+                "tab_proxy": "Proxy Checks ({count})",
+                "tab_subgroups": "Stratified Subgroups ({count})",
+                "empty_regression": "No adjusted regression terms returned",
+                "empty_proxy": "No proxy association checks returned",
+                "empty_subgroups": "No stratified subgroup rows returned",
+                "col_term": "Term",
+                "col_covariate": "Covariate",
+                "col_measure": "Measure",
+                "col_estimate_ci": "Estimate (95% CI)",
+                "col_pvalue": "p-value",
+                "col_bh_qvalue": "BH q-value",
+                "col_adj_vif": "Adj. VIF",
+                "col_estimator": "Estimator",
+                "col_test": "Test",
+                "col_strength": "Strength",
+                "col_rank_biserial": "Rank-Biserial",
+                "col_n": "n",
+                "col_proxy_signal": "Proxy Signal",
+                "col_stratum": "Stratum",
+                "col_events": "Events",
+                "col_primary_metric": "Primary Metric (95% CI)",
+                "col_secondary_metric": "Secondary Metric",
+                "col_pred_obs": "Pred. vs. Observed",
+                "tag_aliased": "Aliased",
+                "tag_potential_proxy": "Potential Proxy",
+                "tag_low_assoc": "Low Assoc.",
+                "tag_underpowered": "Underpowered",
+                "tag_adequate": "Adequate",
+                "stat_fallback": "stat"
+              },
+              "tests": {
+                "spearman": "Spearman rank correlation",
+                "kruskal_wallis": "Kruskal-Wallis test",
+                "wilcoxon": "Wilcoxon rank-sum test",
+                "pearson": "Pearson correlation",
+                "kendall": "Kendall rank correlation",
+                "chi_square": "Chi-square test",
+                "fisher_exact": "Fisher's exact test",
+                "anova": "One-way ANOVA",
+                "welch_t": "Welch's t-test"
+              },
+              "data_types": {
+                "numeric": "numeric",
+                "categorical": "categorical",
+                "factor": "factor",
+                "binary": "binary",
+                "ordinal": "ordinal",
+                "boolean": "boolean"
+              },
+              "pin": {
+                "forest_title": "Confounder Audit Forest Plot ({measure})",
+                "nested_title": "Nested Incremental Value ({metric})",
+                "source_external": "External Cohort",
+                "source_holdout": "Holdout Partition",
+                "pinned_success": "Pinned figure to Publication Pack.",
+                "removed_info": "Removed figure from Publication Pack.",
+                "update_failed": "Could not update Publication Pack.",
+                "no_chart": "No rendered chart available to pin."
+              },
+              "messages": {
+                "load_covariates_failed": "Failed to load candidate covariates.",
+                "fetch_covariates_failed": "Unable to fetch candidate covariates.",
+                "audit_failed": "Confounder audit failed.",
+                "execute_audit_failed": "Failed to execute confounder audit.",
+                "export_svg_failed": "Unable to export SVG right now."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

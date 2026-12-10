@@ -2,8 +2,8 @@
     <div class="rocAnalysisTab-container">
         <div v-if="isTabDisabled === true">
             <el-alert
-                :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
-                description="Select one or more trained models in Step 2 above to open the Diagnostic & Clinical Evaluation Workbench."
+                :title="$t('globals.alerts.feature_unavailable_title')"
+                :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.alert.disabled_description')"
                 type="warning"
                 style="margin-top: 16px"
                 show-icon
@@ -16,7 +16,7 @@
             <div class="roc-toolbar-card">
                 <div class="roc-toolbar-row roc-toolbar-top">
                     <!-- Best-First Ranked Model Pills + Overlay Toggle -->
-                    <div class="roc-model-pills" role="tablist" aria-label="Evaluated models">
+                    <div class="roc-model-pills" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.evaluated_models_aria')">
                         <button
                             v-if="canOverlayModels"
                             type="button"
@@ -25,7 +25,7 @@
                             @click="toggleOverlayModels(true)"
                         >
                             <i class="el-icon-data-analysis" aria-hidden="true"></i>
-                            <span>Overlay All ({{ rankedModelPills.length }})</span>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.overlay_all", { count: rankedModelPills.length }) }}</span>
                         </button>
                         <button
                             v-for="(mPill, mIdx) in rankedModelPills"
@@ -47,7 +47,7 @@
                     <!-- Right Actions: Class Picker, Publication Styling Drawer, RData, Describe, Help -->
                     <div class="roc-top-actions">
                         <div v-if="resolvedPlotMode === 'classification' && availableClassNames.length > 1" class="roc-inline-field">
-                            <span class="rif-lbl">Target Class:</span>
+                            <span class="rif-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.target_class") }}</span>
                             <el-select v-model="activeTargetClass" size="mini" style="width: 138px;" @change="handleTargetClassSelect">
                                 <el-option
                                     v-for="clsName in availableClassNames"
@@ -66,31 +66,33 @@
                             :type="styleDrawerOpen ? 'primary' : 'default'"
                             @click="styleDrawerOpen = !styleDrawerOpen"
                         >
-                            Publication Style
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.publication_style") }}
                         </el-button>
 
-                        <el-button
-                            size="mini"
-                            type="primary"
-                            plain
-                            round
-                            icon="el-icon-refresh"
-                            :loading="loadingPlot"
-                            title="Recompute evaluation diagnostics"
-                            @click="redrawImage(true)"
-                        ></el-button>
+                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.recompute_tooltip')" placement="top">
+                            <el-button
+                                size="mini"
+                                type="primary"
+                                plain
+                                round
+                                icon="el-icon-refresh"
+                                :loading="loadingPlot"
+                                :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.recompute_tooltip')"
+                                @click="redrawImage(true)"
+                            ></el-button>
+                        </help-tooltip>
 
-                        <el-button
-                            v-if="saveObjectHash"
-                            size="mini"
-                            plain
-                            round
-                            icon="el-icon-download"
-                            title="Download cached R evaluation workspace (.RData)"
-                            @click="downloadRawData"
-                        >
-                            RData
-                        </el-button>
+                        <help-tooltip v-if="saveObjectHash" :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.rdata_tooltip')" placement="top">
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-download"
+                                @click="downloadRawData"
+                            >
+                                RData
+                            </el-button>
+                        </help-tooltip>
 
                         <el-button
                             size="mini"
@@ -101,7 +103,7 @@
                             :disabled="!hasAnyRenderedPlot || loadingPlot"
                             @click="openDescribeDialog"
                         >
-                            Describe
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.describe") }}
                         </el-button>
 
                         <el-button
@@ -111,7 +113,7 @@
                             icon="el-icon-question"
                             @click="showHelpDialog = true"
                         >
-                            Help
+                            {{ $t("globals.help.help") }}
                         </el-button>
                     </div>
                 </div>
@@ -120,80 +122,108 @@
                 <div v-if="styleDrawerOpen" class="roc-style-drawer">
                     <div class="rsd-grid">
                         <div v-if="resolvedPlotMode === 'classification'" class="rsd-item">
-                            <label>Outcome Filter</label>
-                            <el-select v-model="settingsForm.selectedOutcomeOptionsIDs" collapse-tags multiple size="mini" placeholder="All classes">
+                            <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.outcome_filter") }}</label>
+                            <el-select v-model="settingsForm.selectedOutcomeOptionsIDs" collapse-tags multiple size="mini" :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.all_classes_placeholder')">
                                 <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="item.class_original" :value="item.id"></el-option>
                             </el-select>
                         </div>
                         <div class="rsd-item">
-                            <label>ggplot2 Theme</label>
+                            <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.ggplot_theme") }}</label>
                             <el-select v-model="settingsForm.theme" size="mini">
                                 <el-option v-for="item in selectedOptions.theme" :key="item.id" :label="item.name" :value="item.id"></el-option>
                             </el-select>
                         </div>
                         <div class="rsd-item">
-                            <label>Color Palette</label>
+                            <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.color_palette") }}</label>
                             <el-select v-model="settingsForm.colorPalette" size="mini">
                                 <el-option v-for="item in selectedOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id"></el-option>
                             </el-select>
                         </div>
                         <div class="rsd-item">
-                            <label>Font Size</label>
+                            <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.font_size") }}</label>
                             <el-input-number v-model="settingsForm.fontSize" size="mini" :min="8" :max="36" :step="1" controls-position="right"></el-input-number>
                         </div>
                         <div class="rsd-item">
-                            <label>Point Size</label>
+                            <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.point_size") }}</label>
                             <el-input-number v-model="settingsForm.pointSize" size="mini" :min="0.2" :max="8" :step="0.5" controls-position="right"></el-input-number>
                         </div>
                         <div class="rsd-item">
-                            <label>Aspect Ratio</label>
+                            <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.aspect_ratio") }}</label>
                             <el-input-number v-model="settingsForm.aspect_ratio" size="mini" :min="0.8" :max="2.5" :step="0.1" controls-position="right"></el-input-number>
                         </div>
                         <div class="rsd-item">
-                            <label>Plot Size (in)</label>
+                            <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.plot_size_in") }}</label>
                             <el-input-number v-model="settingsForm.plot_size" size="mini" :min="5" :max="24" :step="1" controls-position="right"></el-input-number>
                         </div>
                         <div v-if="resolvedPlotMode === 'classification'" class="rsd-item rsd-switch">
-                            <label>95% Bootstrap CI Ribbon</label>
+                            <div class="pandora-field-label-row">
+                                <label>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.ci_ribbon") }}</label>
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.ci_ribbon')"
+                                    placement="top"
+                                ></help-tooltip>
+                            </div>
                             <el-switch v-model="settingsForm.showCiRibbon"></el-switch>
                         </div>
                     </div>
                     <div class="rsd-footer">
-                        <el-button size="mini" plain @click="resetStyleSettings">Reset Defaults</el-button>
+                        <el-button size="mini" plain @click="resetStyleSettings">{{ $t("globals.buttons.reset_defaults") }}</el-button>
                         <el-button size="mini" type="primary" :loading="loadingPlot" @click="applyPublicationStyling">
-                            Apply &amp; Re-render Publication SVG
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.style_drawer.apply_rerender") }}
                         </el-button>
                     </div>
                 </div>
 
                 <!-- Row 2: Diagnostic Mode Switcher + Partition Switcher + Interactive/Publication Stage Switcher -->
                 <div class="roc-toolbar-row roc-toolbar-bottom">
-                    <div class="roc-diag-pills" role="tablist" aria-label="Diagnostic mode">
-                        <button
+                    <div class="roc-diag-pills" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.diagnostic_mode_aria')">
+                        <help-tooltip
                             v-for="dOpt in diagnosticModeOptions"
                             :key="'dm-' + dOpt.key"
-                            type="button"
-                            class="roc-diag-pill"
-                            :class="{ 'is-active': activeDiagnosticView === dOpt.key }"
-                            @click="setDiagnosticView(dOpt.key)"
+                            :content="dOpt.tooltip"
+                            placement="top"
                         >
-                            <i :class="dOpt.icon" aria-hidden="true"></i>
-                            <span>{{ dOpt.label }}</span>
-                        </button>
+                            <button
+                                type="button"
+                                class="roc-diag-pill"
+                                :class="{ 'is-active': activeDiagnosticView === dOpt.key }"
+                                @click="setDiagnosticView(dOpt.key)"
+                            >
+                                <i :class="dOpt.icon" aria-hidden="true"></i>
+                                <span>{{ dOpt.label }}</span>
+                            </button>
+                        </help-tooltip>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diagnostic_mode_group')"
+                            placement="top"
+                        ></help-tooltip>
                     </div>
 
                     <div class="roc-stage-controls">
-                        <el-radio-group v-if="activeDiagnosticView !== 'confounderAudit'" v-model="evalViewMode" size="mini">
-                            <el-radio-button label="testing">Testing</el-radio-button>
-                            <el-radio-button label="training">Training</el-radio-button>
-                            <el-radio-button label="side-by-side">Side-by-Side</el-radio-button>
-                        </el-radio-group>
+                        <span v-if="activeDiagnosticView !== 'confounderAudit'" class="roc-ctrl-with-help">
+                            <el-radio-group v-model="evalViewMode" size="mini">
+                                <el-radio-button :label="'testing'">{{ $t("globals.common.testing") }}</el-radio-button>
+                                <el-radio-button :label="'training'">{{ $t("globals.common.training") }}</el-radio-button>
+                                <el-radio-button label="side-by-side">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.side_by_side") }}</el-radio-button>
+                            </el-radio-group>
+                            <help-tooltip
+                                :title="$t('views.apps.supervised_learning.exploration.roc.view_mode')"
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.eval_partition')"
+                                placement="top"
+                            ></help-tooltip>
+                        </span>
 
-                        <el-radio-group v-if="hasPublicationCounterpart" v-model="stageMode" size="mini">
-                            <el-radio-button label="interactive">Interactive</el-radio-button>
-                            <el-radio-button label="publication">Publication</el-radio-button>
-                            <el-radio-button label="split">Split</el-radio-button>
-                        </el-radio-group>
+                        <span v-if="hasPublicationCounterpart" class="roc-ctrl-with-help">
+                            <el-radio-group v-model="stageMode" size="mini">
+                                <el-radio-button :label="'interactive'">{{ $t("globals.common.interactive") }}</el-radio-button>
+                                <el-radio-button :label="'publication'">{{ $t("globals.common.publication") }}</el-radio-button>
+                                <el-radio-button :label="'split'">{{ $t("globals.common.split") }}</el-radio-button>
+                            </el-radio-group>
+                            <help-tooltip
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.stage_mode')"
+                                placement="top"
+                            ></help-tooltip>
+                        </span>
                     </div>
                 </div>
             </div>
@@ -203,7 +233,7 @@
                 <div class="rfb-copy">
                     <i class="el-icon-warning-outline" aria-hidden="true"></i>
                     <span>
-                        <strong>{{ activeModelKey }}</strong> produced constant predictions (0-split stump / zero variance) on the holdout partition, yielding chance-level discrimination.
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.flat_banner.message", { model: activeModelKey }) }}
                     </span>
                 </div>
                 <el-button
@@ -214,7 +244,7 @@
                     round
                     @click="selectSingleModel(bestNonFlatModelId)"
                 >
-                    Switch to #1 {{ bestNonFlatModelId }} &rarr;
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.flat_banner.switch_button", { model: bestNonFlatModelId }) }} &rarr;
                 </el-button>
             </div>
 
@@ -253,19 +283,19 @@
                     src=""
                     :title="workbenchTitle"
                     :loading="loadingPlot"
-                    loading-text="Computing ROC, Calibration, Decision Curves & DeLong confidence intervals..."
+                    :loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.loading_text')"
                     :error-message="plotErrorMessage"
-                    empty-title="No evaluation diagnostics generated yet"
-                    empty-description="Select one or more trained models to compute interactive ROC, PR, Calibration, and Decision Curve diagnostics."
+                    :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.title')"
+                    :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.description')"
                     :show-empty-action="true"
-                    empty-action-text="Compute Diagnostics"
+                    :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.action')"
                     @cancel="cancelPlotRequest"
                     @generate="redrawImage(false)"
                 ></plot-viewer>
             </div>
 
             <!-- Main Visual Diagnostic Stage -->
-            <div v-else key="roc-main-stage" v-loading="loadingPlot" element-loading-text="Updating evaluation diagnostics...">
+            <div v-else key="roc-main-stage" v-loading="loadingPlot" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.updating_text')">
                 <!-- Interactive Stage (Single Partition or Side-by-Side Testing vs Training) -->
                 <div v-if="effectiveStageMode !== 'publication'" key="roc-stage-interactive" class="roc-interactive-grid" :class="{ 'is-dual': evalViewMode === 'side-by-side' }">
                     <div v-for="partKey in visiblePartitions" :key="'ic-part-' + partKey" class="roc-stage-col">
@@ -294,19 +324,24 @@
                 <div v-if="effectiveStageMode !== 'interactive' && hasPublicationCounterpart" key="roc-stage-pub" class="roc-pub-grid" :class="{ 'is-dual': evalViewMode === 'side-by-side' }">
                     <div v-for="partKey in visiblePartitions" :key="'pub-part-' + partKey" class="roc-stage-col">
                         <div class="roc-pub-header">
-                            <span class="rph-title">Publication R Figure ({{ partKey === 'testing' ? 'Testing Holdout' : 'Training CV' }})</span>
-                            <el-radio-group
+                            <span class="rph-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.publication.header_title", { partition: getPartitionLabel(partKey) }) }}</span>
+                            <span
                                 v-if="resolvedPlotMode === 'classification' && activeDiagnosticView === 'roc' && !overlayModels && hasMulticlassOvo(partKey)"
-                                v-model="ovoToggle[partKey]"
-                                size="mini"
+                                class="roc-ctrl-with-help"
                             >
-                                <el-radio-button label="ova">One-vs-All</el-radio-button>
-                                <el-radio-button label="ovo">One-vs-One</el-radio-button>
-                            </el-radio-group>
+                                <el-radio-group v-model="ovoToggle[partKey]" size="mini">
+                                    <el-radio-button :label="'ova'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.publication.one_vs_all") }}</el-radio-button>
+                                    <el-radio-button :label="'ovo'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.publication.one_vs_one") }}</el-radio-button>
+                                </el-radio-group>
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.ova_ovo')"
+                                    placement="top"
+                                ></help-tooltip>
+                            </span>
                         </div>
                         <plot-viewer
                             :src="resolvePublicationUrl(partKey)"
-                            :title="(partKey === 'testing' ? 'Testing' : 'Training') + ' · ' + (overlayModels ? 'Model Comparison' : activeModelKey)"
+                            :title="getPublicationViewerTitle(partKey)"
                             :filename="'eval_' + resolvedPlotMode + '_' + partKey + '_' + (overlayModels ? 'comparison' : activeModelKey)"
                             :loading="loadingPlot"
                             :show-svg-download="Boolean(resolvePublicationSvg(partKey))"
@@ -329,25 +364,35 @@
                 >
                     <div class="rcw-header">
                         <div class="rcw-title-wrap">
-                            <span class="rcw-title">Decision Cutoff &amp; Holdout Sample Explorer</span>
+                            <span class="rcw-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.title") }}</span>
                             <span class="rcw-sub">
-                                Model: <strong>{{ activeModelKey }}</strong> &middot;
-                                Positive Class: <strong>{{ activeTargetClass }}</strong> &middot;
-                                Partition: <strong>{{ primaryEvalPartition === 'testing' ? 'Testing Holdout' : 'Training CV' }}</strong>
-                                ({{ activeCutoffConfig.nPos }} pos / {{ activeCutoffConfig.nNeg }} neg)
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.model_label") }} <strong>{{ activeModelKey }}</strong> &middot;
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.positive_class_label") }} <strong>{{ activeTargetClass }}</strong> &middot;
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.partition_label") }} <strong>{{ getPartitionLabel(primaryEvalPartition) }}</strong>
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.counts_parens", { nPos: activeCutoffConfig.nPos, nNeg: activeCutoffConfig.nNeg }) }}
                             </span>
                         </div>
                         <div class="rcw-presets">
-                            <el-button size="mini" :type="Math.abs(cutoffThreshold - 0.5) < 0.005 ? 'primary' : 'default'" plain round @click="applyCutoffPreset('default_050')">0.50 Default</el-button>
-                            <el-button size="mini" plain round @click="applyCutoffPreset('youden')">Max Youden's J</el-button>
-                            <el-button size="mini" plain round @click="applyCutoffPreset('f1')">Max F1</el-button>
-                            <el-button size="mini" plain round @click="applyCutoffPreset('sens90')">Sens &ge; 90%</el-button>
-                            <el-button size="mini" plain round @click="applyCutoffPreset('spec90')">Spec &ge; 90%</el-button>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.preset_default_050')" placement="top">
+                                <el-button size="mini" :type="Math.abs(cutoffThreshold - 0.5) < 0.005 ? 'primary' : 'default'" plain round @click="applyCutoffPreset('default_050')">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.preset_default_050") }}</el-button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.preset_youden')" placement="top">
+                                <el-button size="mini" plain round @click="applyCutoffPreset('youden')">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.preset_youden") }}</el-button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.preset_f1')" placement="top">
+                                <el-button size="mini" plain round @click="applyCutoffPreset('f1')">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.preset_f1") }}</el-button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.preset_sens90')" placement="top">
+                                <el-button size="mini" plain round @click="applyCutoffPreset('sens90')">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.preset_sens90") }}</el-button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.preset_spec90')" placement="top">
+                                <el-button size="mini" plain round @click="applyCutoffPreset('spec90')">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.preset_spec90") }}</el-button>
+                            </help-tooltip>
                         </div>
                     </div>
 
                     <div class="rcw-slider-row">
-                        <span class="rcw-slider-lbl">Probability Cutoff: <strong>{{ cutoffThreshold.toFixed(2) }}</strong></span>
+                        <span class="rcw-slider-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.slider_label") }} <strong>{{ cutoffThreshold.toFixed(2) }}</strong></span>
                         <div class="rcw-slider-track">
                             <el-slider v-model="cutoffThreshold" :min="0.01" :max="0.99" :step="0.01" :show-tooltip="true"></el-slider>
                         </div>
@@ -357,31 +402,31 @@
                     <div v-if="activeCutoffPoint" class="rcw-metrics-layout">
                         <div class="rcw-cm-grid">
                             <div class="cm-box cm-tp">
-                                <span class="cm-tag">True Pos (TP)</span>
+                                <span class="cm-tag">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.cm_tp") }}</span>
                                 <strong>{{ activeCutoffPoint.tp }}</strong>
                             </div>
                             <div class="cm-box cm-fp">
-                                <span class="cm-tag">False Pos (FP)</span>
+                                <span class="cm-tag">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.cm_fp") }}</span>
                                 <strong>{{ activeCutoffPoint.fp }}</strong>
                             </div>
                             <div class="cm-box cm-fn">
-                                <span class="cm-tag">False Neg (FN)</span>
+                                <span class="cm-tag">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.cm_fn") }}</span>
                                 <strong>{{ activeCutoffPoint.fn }}</strong>
                             </div>
                             <div class="cm-box cm-tn">
-                                <span class="cm-tag">True Neg (TN)</span>
+                                <span class="cm-tag">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.cm_tn") }}</span>
                                 <strong>{{ activeCutoffPoint.tn }}</strong>
                             </div>
                         </div>
 
                         <div class="rcw-op-stats">
-                            <div class="op-chip"><span>Sensitivity</span><strong>{{ formatEvalPct(activeCutoffPoint.sensitivity) }}</strong></div>
-                            <div class="op-chip"><span>Specificity</span><strong>{{ formatEvalPct(activeCutoffPoint.specificity) }}</strong></div>
-                            <div class="op-chip"><span>Precision (PPV)</span><strong>{{ formatEvalPct(activeCutoffPoint.ppv) }}</strong></div>
-                            <div class="op-chip"><span>NPV</span><strong>{{ formatEvalPct(activeCutoffPoint.npv) }}</strong></div>
-                            <div class="op-chip"><span>F1 Score</span><strong>{{ formatEvalNum(activeCutoffPoint.f1, 3) }}</strong></div>
-                            <div class="op-chip"><span>Balanced Acc</span><strong>{{ formatEvalPct(activeCutoffPoint.balancedAccuracy) }}</strong></div>
-                            <div class="op-chip"><span>Youden's J</span><strong>{{ formatEvalNum(activeCutoffPoint.youdenJ, 3) }}</strong></div>
+                            <div class="op-chip"><span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_sensitivity") }}</span><strong>{{ formatEvalPct(activeCutoffPoint.sensitivity) }}</strong></div>
+                            <div class="op-chip"><span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_specificity") }}</span><strong>{{ formatEvalPct(activeCutoffPoint.specificity) }}</strong></div>
+                            <div class="op-chip"><span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_ppv") }}</span><strong>{{ formatEvalPct(activeCutoffPoint.ppv) }}</strong></div>
+                            <div class="op-chip"><span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_npv") }}</span><strong>{{ formatEvalPct(activeCutoffPoint.npv) }}</strong></div>
+                            <div class="op-chip"><span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_f1") }}</span><strong>{{ formatEvalNum(activeCutoffPoint.f1, 3) }}</strong></div>
+                            <div class="op-chip"><span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_balanced_acc") }}</span><strong>{{ formatEvalPct(activeCutoffPoint.balancedAccuracy) }}</strong></div>
+                            <div class="op-chip"><span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_youden_j") }}</span><strong>{{ formatEvalNum(activeCutoffPoint.youdenJ, 3) }}</strong></div>
                         </div>
                     </div>
 
@@ -389,35 +434,41 @@
                     <div v-if="holdoutSampleRows.length > 0" class="rcw-samples-section">
                         <div class="rcw-samples-bar">
                             <div class="rcw-samples-title">
-                                Holdout Sample Predictions at Cutoff {{ cutoffThreshold.toFixed(2) }}
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.samples_title", { threshold: cutoffThreshold.toFixed(2) }) }}
                                 <el-tag size="mini" :type="misclassifiedHoldoutCount > 0 ? 'danger' : 'success'" effect="plain" style="margin-left: 6px;">
-                                    {{ misclassifiedHoldoutCount }} misclassified / {{ holdoutSampleRows.length }} holdout samples
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.misclassified_tag", { errors: misclassifiedHoldoutCount, total: holdoutSampleRows.length }) }}
                                 </el-tag>
                             </div>
-                            <el-radio-group v-model="sampleFilterMode" size="mini">
-                                <el-radio-button label="all">All ({{ holdoutSampleRows.length }})</el-radio-button>
-                                <el-radio-button label="errors">Errors ({{ misclassifiedHoldoutCount }})</el-radio-button>
-                                <el-radio-button label="borderline">Borderline ({{ borderlineHoldoutCount }})</el-radio-button>
-                            </el-radio-group>
+                            <span class="roc-ctrl-with-help">
+                                <el-radio-group v-model="sampleFilterMode" size="mini">
+                                    <el-radio-button :label="'all'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.filter_all", { count: holdoutSampleRows.length }) }}</el-radio-button>
+                                    <el-radio-button :label="'errors'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.filter_errors", { count: misclassifiedHoldoutCount }) }}</el-radio-button>
+                                    <el-radio-button :label="'borderline'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.filter_borderline", { count: borderlineHoldoutCount }) }}</el-radio-button>
+                                </el-radio-group>
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.borderline_filter')"
+                                    placement="top"
+                                ></help-tooltip>
+                            </span>
                         </div>
 
                         <el-table :data="filteredHoldoutSampleRows" size="mini" border stripe max-height="260" style="width: 100%;">
-                            <el-table-column prop="sampleId" label="Sample ID" width="120" sortable></el-table-column>
-                            <el-table-column prop="trueClass" label="Observed Class" min-width="115" sortable></el-table-column>
-                            <el-table-column prop="predProb" label="P(Positive)" width="115" align="center" sortable>
+                            <el-table-column prop="sampleId" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sample_id')" width="120" sortable></el-table-column>
+                            <el-table-column prop="trueClass" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.observed_class')" min-width="115" sortable></el-table-column>
+                            <el-table-column prop="predProb" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.p_positive')" width="115" align="center" sortable>
                                 <template slot-scope="scope">
                                     <strong>{{ formatEvalNum(scope.row.predProb, 3) }}</strong>
                                 </template>
                             </el-table-column>
-                            <el-table-column prop="predAtCutoff" label="Call @ Cutoff" min-width="115"></el-table-column>
-                            <el-table-column label="Outcome" width="132" align="center">
+                            <el-table-column prop="predAtCutoff" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.call_at_cutoff')" min-width="115"></el-table-column>
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.outcome')" width="132" align="center">
                                 <template slot-scope="scope">
                                     <el-tag size="mini" :type="scope.row.isError ? 'danger' : 'success'" effect="plain">
                                         {{ scope.row.outcomeTag }}
                                     </el-tag>
                                 </template>
                             </el-table-column>
-                            <el-table-column label="Local Attribution" width="156" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.local_attribution')" width="156" align="center">
                                 <template slot-scope="scope">
                                     <el-button
                                         type="text"
@@ -426,7 +477,7 @@
                                         class="explain-sample-link"
                                         @click="handleExplainSampleInShapley({ sampleId: scope.row.sampleId, model: activeModelKey })"
                                     >
-                                        Explain in Shapley &rarr;
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.explain_in_shapley") }} &rarr;
                                     </el-button>
                                 </template>
                             </el-table-column>
@@ -438,32 +489,44 @@
                 <div v-if="resolvedPlotMode === 'classification' && (pairwiseDeLongRows.length > 0 || deduplicatedDelongRows.length > 0)" class="roc-tables-grid">
                     <el-card v-if="pairwiseDeLongRows.length > 0" shadow="never" class="mode-metrics-card">
                         <div slot="header" class="mode-metrics-header">
-                            <span>Pairwise DeLong AUROC Significance Test ({{ primaryEvalPartition === 'testing' ? 'Testing Holdout' : 'Training CV' }})</span>
-                            <el-tag size="mini" type="info" effect="plain">Positive: {{ activeTargetClass }}</el-tag>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.pairwise_delong_header", { partition: getPartitionLabel(primaryEvalPartition) }) }}</span>
+                            <el-tag size="mini" type="info" effect="plain">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.positive_tag", { className: activeTargetClass }) }}</el-tag>
                         </div>
                         <el-table :data="pairwiseDeLongRows" size="mini" border stripe max-height="240" style="width: 100%;">
-                            <el-table-column label="Model Comparison" min-width="165">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.model_comparison')" min-width="165">
                                 <template slot-scope="scope">
-                                    <strong>{{ scope.row.modelA }}</strong> vs. <span>{{ scope.row.modelB }}</span>
+                                    <strong>{{ scope.row.modelA }}</strong> {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.vs_label") }} <span>{{ scope.row.modelB }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column label="AUROC A / B" width="132" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.auroc_ab')" width="132" align="center">
                                 <template slot-scope="scope">
                                     {{ formatEvalNum(scope.row.aucA, 3) }} / {{ formatEvalNum(scope.row.aucB, 3) }}
                                 </template>
                             </el-table-column>
-                            <el-table-column label="Delta AUROC" width="108" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.delta_auroc')" width="108" align="center">
                                 <template slot-scope="scope">
                                     <span :class="scope.row.deltaAuc > 0 ? 'pos-delta' : ''">{{ scope.row.deltaAuc >= 0 ? '+' : '' }}{{ formatEvalNum(scope.row.deltaAuc, 3) }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column label="DeLong Z" width="90" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.delong_z')" width="110" align="center">
+                                <template slot="header">
+                                    <span class="roc-th-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.delong_z") }}</span>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.col_delong_z')" placement="top"></help-tooltip>
+                                    </span>
+                                </template>
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.zStat, 2) }}</template>
                             </el-table-column>
-                            <el-table-column label="p-value" width="98" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.p_value')" width="98" align="center">
                                 <template slot-scope="scope">{{ formatEvalP(scope.row.pValue) }}</template>
                             </el-table-column>
-                            <el-table-column label="BH FDR q" width="102" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.bh_fdr_q')" width="118" align="center">
+                                <template slot="header">
+                                    <span class="roc-th-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.bh_fdr_q") }}</span>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.col_bh_fdr_q')" placement="top"></help-tooltip>
+                                    </span>
+                                </template>
                                 <template slot-scope="scope">
                                     <el-tag size="mini" :type="scope.row.bhAdjP !== null && Number(scope.row.bhAdjP) < 0.05 ? 'success' : 'info'" effect="plain">
                                         {{ formatEvalP(scope.row.bhAdjP) }}
@@ -475,27 +538,33 @@
 
                     <el-card v-if="deduplicatedDelongRows.length > 0" shadow="never" class="mode-metrics-card">
                         <div slot="header" class="mode-metrics-header">
-                            <span>AUROC, DeLong 95% CI, Calibration &amp; PR Summary</span>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.delong_summary_header") }}</span>
                         </div>
                         <el-table :data="deduplicatedDelongRows" size="mini" border stripe max-height="240" style="width: 100%;">
-                            <el-table-column prop="split" label="Partition" width="92"></el-table-column>
-                            <el-table-column prop="model" label="Model" min-width="110">
+                            <el-table-column prop="split" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.partition')" width="92"></el-table-column>
+                            <el-table-column prop="model" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.model')" min-width="110">
                                 <template slot-scope="scope">
                                     <strong>{{ scope.row.model }}</strong>
                                 </template>
                             </el-table-column>
-                            <el-table-column prop="classLabel" label="Class" min-width="105" show-overflow-tooltip></el-table-column>
+                            <el-table-column prop="classLabel" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.class_col')" min-width="105" show-overflow-tooltip></el-table-column>
                             <el-table-column label="AUROC" width="84" align="center">
                                 <template slot-scope="scope"><strong>{{ formatEvalNum(scope.row.auc, 3) }}</strong></template>
                             </el-table-column>
-                            <el-table-column prop="ciRange" label="95% DeLong CI" width="142" align="center"></el-table-column>
+                            <el-table-column prop="ciRange" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.ci_95_delong')" width="142" align="center"></el-table-column>
                             <el-table-column label="PR-AUC" width="84" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.prAuc, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="Brier / ECE" width="124" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.brier_ece')" width="138" align="center">
+                                <template slot="header">
+                                    <span class="roc-th-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.brier_ece") }}</span>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.col_brier_ece')" placement="top"></help-tooltip>
+                                    </span>
+                                </template>
                                 <template slot-scope="scope">{{ scope.row.brierEceLabel }}</template>
                             </el-table-column>
-                            <el-table-column prop="countsLabel" label="Pos / Neg" width="92" align="center"></el-table-column>
+                            <el-table-column prop="countsLabel" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.pos_neg')" width="92" align="center"></el-table-column>
                         </el-table>
                     </el-card>
                 </div>
@@ -503,24 +572,24 @@
                 <!-- REGRESSION: Metrics Summary + Holdout Outlier Table with Shapley Handoff -->
                 <div v-if="resolvedPlotMode === 'regression'" class="roc-tables-grid">
                     <el-card v-if="regressionMetricsRows.length > 0" shadow="never" class="mode-metrics-card">
-                        <div slot="header" class="mode-metrics-header">Regression Performance Summary</div>
+                        <div slot="header" class="mode-metrics-header">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.regression_summary_header") }}</div>
                         <el-table :data="regressionMetricsRows" size="mini" border stripe style="width: 100%;">
-                            <el-table-column prop="split" label="Partition" width="95"></el-table-column>
-                            <el-table-column prop="model" label="Model" min-width="115"></el-table-column>
-                            <el-table-column prop="n" label="N" width="66" align="center"></el-table-column>
+                            <el-table-column prop="split" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.partition')" width="95"></el-table-column>
+                            <el-table-column prop="model" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.model')" min-width="115"></el-table-column>
+                            <el-table-column prop="n" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.n_col')" width="66" align="center"></el-table-column>
                             <el-table-column label="RMSE" width="90" align="center">
                                 <template slot-scope="scope"><strong>{{ formatEvalNum(scope.row.RMSE, 3) }}</strong></template>
                             </el-table-column>
                             <el-table-column label="MAE" width="90" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.MAE, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="R^2" width="86" align="center">
+                            <el-table-column label="R²" width="86" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.Rsquared, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="Pearson r" width="95" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.pearson_r')" width="95" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.PearsonR, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="Spearman rho" width="110" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.spearman_rho')" width="110" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.SpearmanRho, 3) }}</template>
                             </el-table-column>
                         </el-table>
@@ -528,28 +597,28 @@
 
                     <el-card v-if="regressionHoldoutSampleRows.length > 0" shadow="never" class="mode-metrics-card">
                         <div slot="header" class="mode-metrics-header">
-                            <span>Holdout Sample Residuals ({{ activeModelKey }})</span>
-                            <el-tag size="mini" type="info" effect="plain">Sorted by |Std. Residual|</el-tag>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.regression_residuals_header", { model: activeModelKey }) }}</span>
+                            <el-tag size="mini" type="info" effect="plain">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sorted_by_std_resid") }}</el-tag>
                         </div>
                         <el-table :data="regressionHoldoutSampleRows" size="mini" border stripe max-height="240" style="width: 100%;">
-                            <el-table-column prop="sampleId" label="Sample ID" width="118"></el-table-column>
-                            <el-table-column label="Observed" width="96" align="center">
+                            <el-table-column prop="sampleId" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sample_id')" width="118"></el-table-column>
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.observed')" width="96" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.observed, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="Predicted" width="96" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.predicted')" width="96" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.predicted, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="Residual" width="96" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.residual')" width="96" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.residual, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="Std. Resid" width="96" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.std_resid')" width="96" align="center">
                                 <template slot-scope="scope">
                                     <el-tag size="mini" :type="scope.row.isOutlier ? 'danger' : 'info'" effect="plain">
-                                        {{ formatEvalNum(scope.row.stdResidual, 2) }} SD
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sd_value", { value: formatEvalNum(scope.row.stdResidual, 2) }) }}
                                     </el-tag>
                                 </template>
                             </el-table-column>
-                            <el-table-column label="Local Attribution" min-width="145" align="center">
+                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.local_attribution')" min-width="145" align="center">
                                 <template slot-scope="scope">
                                     <el-button
                                         type="text"
@@ -558,7 +627,7 @@
                                         class="explain-sample-link"
                                         @click="handleExplainSampleInShapley({ sampleId: scope.row.sampleId, model: activeModelKey })"
                                     >
-                                        Explain in Shapley &rarr;
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.explain_in_shapley") }} &rarr;
                                     </el-button>
                                 </template>
                             </el-table-column>
@@ -568,48 +637,103 @@
 
                 <!-- SURVIVAL: Concordance & Cox Summary Table -->
                 <el-card v-if="resolvedPlotMode === 'survival' && survivalMetricsRows.length > 0" shadow="never" class="mode-metrics-card" style="margin-top: 12px;">
-                    <div slot="header" class="mode-metrics-header">Survival Concordance &amp; Cox Risk Stratification Summary</div>
+                    <div slot="header" class="mode-metrics-header">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.survival_summary_header") }}</div>
                     <el-table :data="survivalMetricsRows" size="mini" border stripe style="width: 100%;">
-                        <el-table-column prop="model" label="Model" min-width="115"></el-table-column>
-                        <el-table-column prop="engine" label="Engine" width="115"></el-table-column>
-                        <el-table-column label="Test C-Index" width="115" align="center">
+                        <el-table-column prop="model" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.model')" min-width="115"></el-table-column>
+                        <el-table-column prop="engine" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.engine')" width="115"></el-table-column>
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.test_cindex')" width="132" align="center">
+                            <template slot="header">
+                                <span class="roc-th-help">
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.test_cindex") }}</span>
+                                    <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.col_test_cindex')" placement="top"></help-tooltip>
+                                </span>
+                            </template>
                             <template slot-scope="scope"><strong>{{ formatEvalNum(scope.row.testCIndex, 3) }}</strong></template>
                         </el-table-column>
-                        <el-table-column label="Train C-Index" width="115" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.train_cindex')" width="134" align="center">
+                            <template slot="header">
+                                <span class="roc-th-help">
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.train_cindex") }}</span>
+                                    <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.col_train_cindex')" placement="top"></help-tooltip>
+                                </span>
+                            </template>
                             <template slot-scope="scope">{{ formatEvalNum(scope.row.trainCIndex, 3) }}</template>
                         </el-table-column>
-                        <el-table-column label="Log-Rank p" width="115" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.logrank_p')" width="128" align="center">
+                            <template slot="header">
+                                <span class="roc-th-help">
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.logrank_p") }}</span>
+                                    <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.col_logrank_p')" placement="top"></help-tooltip>
+                                </span>
+                            </template>
                             <template slot-scope="scope">{{ formatEvalP(scope.row.logRankPValue) }}</template>
                         </el-table-column>
-                        <el-table-column label="Hazard Ratio (95% CI)" min-width="175" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.hazard_ratio_ci')" min-width="195" align="center">
+                            <template slot="header">
+                                <span class="roc-th-help">
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.hazard_ratio_ci") }}</span>
+                                    <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.col_hr_ci')" placement="top"></help-tooltip>
+                                </span>
+                            </template>
                             <template slot-scope="scope">{{ formatHrCi(scope.row) }}</template>
                         </el-table-column>
-                        <el-table-column prop="nActiveFeatures" label="Active Features" width="125" align="center"></el-table-column>
+                        <el-table-column prop="nActiveFeatures" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.active_features')" width="125" align="center"></el-table-column>
                     </el-table>
                 </el-card>
             </div>
 
             <!-- Help Dialog -->
-            <el-dialog title="Diagnostic & Clinical Evaluation Guide" :visible.sync="showHelpDialog" width="640px">
+            <el-dialog :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.title')" :visible.sync="showHelpDialog" width="680px">
                 <div class="help-dialog-content">
+                    <h4>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.section_classification") }}</h4>
                     <p>
-                        <strong>ROC &amp; Pairwise DeLong Tests:</strong> Receiver Operating Characteristic (ROC) curves quantify rank discrimination across all probability thresholds, paired with exact DeLong 95% confidence intervals and pairwise DeLong hypothesis tests between competing models.
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.roc_delong_label") }}</strong>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.roc_delong_body") }}
                     </p>
                     <p>
-                        <strong>Precision-Recall (PR-AUC):</strong> Evaluates positive predictive value (PPV) vs. sensitivity relative to the cohort prevalence baseline, providing sharper insight under class imbalance.
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.pr_auc_label") }}</strong>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.pr_auc_body") }}
                     </p>
                     <p>
-                        <strong>Probability Calibration (Brier &amp; ECE):</strong> Assesses whether predicted probabilities match empirical event rates (e.g., whether a 70% predicted risk corresponds to a 70% observed incidence), summarized by the Brier Score, Expected Calibration Error (ECE), and logistic calibration slope.
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.calibration_label") }}</strong>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.calibration_body") }}
                     </p>
                     <p>
-                        <strong>Decision Curve Analysis (DCA):</strong> Quantifies clinical Net Benefit across threshold probabilities relative to default <em>Treat-All</em> and <em>Treat-None</em> strategies (Vickers &amp; Elkin, 2006).
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.dca_label") }}</strong>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.dca_body") }}
                     </p>
                     <p>
-                        <strong>Closed-Loop Sample Attribution:</strong> Click <em>Explain in Shapley &rarr;</em> on any misclassified or borderline holdout sample (or regression residual outlier) to jump directly to patient-level Shapley &amp; LIME attributions in Model Interpretation.
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.shapley_label") }}</strong>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.shapley_body") }}
+                    </p>
+
+                    <h4>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.section_cutoffs") }}</h4>
+                    <p>
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.cutoffs_label") }}</strong>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.cutoffs_body") }}
+                    </p>
+                    <p>
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.multiclass_label") }}</strong>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.multiclass_body") }}
+                    </p>
+
+                    <h4>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.section_regression") }}</h4>
+                    <p>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.regression_body") }}
+                    </p>
+
+                    <h4>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.section_survival") }}</h4>
+                    <p>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.survival_body") }}
+                    </p>
+
+                    <h4>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.section_confounder") }}</h4>
+                    <p>
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.help_dialog.confounder_body") }}
                     </p>
                 </div>
                 <span slot="footer" class="dialog-footer">
-                    <el-button size="small" @click="showHelpDialog = false">Close</el-button>
+                    <el-button size="small" @click="showHelpDialog = false">{{ $t("globals.buttons.close") }}</el-button>
                 </span>
             </el-dialog>
 
@@ -623,12 +747,12 @@
                 @close="cancelDescribeRequest"
             >
                 <template slot="title">
-                    <span>Detailed Evaluation Description (LLM Generated / Verify Quantitative Claims)</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.describe_dialog.title") }}</span>
                 </template>
                 <div
                     class="describe-dialog-body"
                     v-loading="describeLoading"
-                    element-loading-text="Generating AI clinical & diagnostic summary for the active model..."
+                    :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.describe_dialog.loading_text')"
                 >
                     <div v-if="describeBlocks.length > 0" class="description-content">
                         <template v-for="(blk, bIdx) in describeBlocks">
@@ -640,12 +764,12 @@
                         <el-alert :title="describeError" type="error" show-icon :closable="false"></el-alert>
                     </div>
                     <div v-else class="loading-message">
-                        <p>Analyzing active model diagnostic curves...</p>
+                        <p>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.describe_dialog.analyzing_text") }}</p>
                     </div>
                 </div>
                 <span slot="footer" class="dialog-footer">
-                    <el-button :disabled="!describeResult" @click="copyToClipboard($event)">Copy</el-button>
-                    <el-button @click="showDescribeDialog = false">Close</el-button>
+                    <el-button :disabled="!describeResult" @click="copyToClipboard($event)">{{ $t("globals.buttons.copy") }}</el-button>
+                    <el-button @click="showDescribeDialog = false">{{ $t("globals.buttons.close") }}</el-button>
                 </span>
             </el-dialog>
         </div>
@@ -834,23 +958,24 @@ export default {
         },
         workbenchTitle: function() {
             if (this.resolvedPlotMode === "survival") {
-                return "Survival Concordance & Kaplan-Meier Diagnostics";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.titles.survival");
             }
             if (this.resolvedPlotMode === "regression") {
-                return "Regression Residual & Fit Diagnostics";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.titles.regression");
             }
-            return "ROC, Calibration & Decision Curve Workbench";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.titles.classification");
         },
         structuredData: function() {
             return this.rawResponseData && this.rawResponseData.structured ? this.rawResponseData.structured : null;
         },
         rankedModelPills: function() {
             var struct = this.structuredData;
+            var self = this;
             if (struct && Array.isArray(struct.rankedModels) && struct.rankedModels.length > 0) {
                 return struct.rankedModels.map(function(rm) {
                     var badge = "";
                     if (rm.isFlat) {
-                        badge = "flat stump";
+                        badge = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.flat_stump_badge");
                     } else if (typeof rm.primaryMetricValue === "number" && isFinite(rm.primaryMetricValue)) {
                         badge = (rm.primaryMetricName || "") + " " + rm.primaryMetricValue.toFixed(3);
                     }
@@ -922,7 +1047,7 @@ export default {
                     if (isFinite(mid) && mid > 0) {
                         out.push({
                             modelID: mid,
-                            label: "Model #" + String(mid)
+                            label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.toolbar.model_fallback", { id: String(mid) })
                         });
                     }
                 }
@@ -944,25 +1069,85 @@ export default {
         diagnosticModeOptions: function() {
             if (this.resolvedPlotMode === "regression") {
                 return [
-                    { key: "obs_pred", label: "Observed vs. Predicted", icon: "el-icon-data-line" },
-                    { key: "residuals_pred", label: "Residuals & Outliers", icon: "el-icon-aim" },
-                    { key: "confounderAudit", label: "Confounder Audit", icon: "el-icon-s-check" }
+                    {
+                        key: "obs_pred",
+                        label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.obs_pred"),
+                        tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_obs_pred"),
+                        icon: "el-icon-data-line"
+                    },
+                    {
+                        key: "residuals_pred",
+                        label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.residuals_pred"),
+                        tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_residuals_pred"),
+                        icon: "el-icon-aim"
+                    },
+                    {
+                        key: "confounderAudit",
+                        label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.confounder_audit"),
+                        tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_confounder_audit"),
+                        icon: "el-icon-s-check"
+                    }
                 ];
             }
             if (this.resolvedPlotMode === "survival") {
                 return [
-                    { key: "km_curve", label: "Kaplan-Meier Curves", icon: "el-icon-data-line" },
-                    { key: "hr_forest", label: "Cox HR Forest", icon: "el-icon-s-operation" },
-                    { key: "confounderAudit", label: "Confounder Audit", icon: "el-icon-s-check" }
+                    {
+                        key: "km_curve",
+                        label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.km_curve"),
+                        tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_km_curve"),
+                        icon: "el-icon-data-line"
+                    },
+                    {
+                        key: "hr_forest",
+                        label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.hr_forest"),
+                        tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_hr_forest"),
+                        icon: "el-icon-s-operation"
+                    },
+                    {
+                        key: "confounderAudit",
+                        label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.confounder_audit"),
+                        tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_confounder_audit"),
+                        icon: "el-icon-s-check"
+                    }
                 ];
             }
             return [
-                { key: "roc", label: "ROC & DeLong", icon: "el-icon-data-line" },
-                { key: "pr", label: "Precision-Recall", icon: "el-icon-s-marketing" },
-                { key: "calibration", label: "Calibration (Brier/ECE)", icon: "el-icon-odometer" },
-                { key: "dca", label: "Decision Curve (DCA)", icon: "el-icon-first-aid-kit" },
-                { key: "cutoff", label: "Cutoff & Samples", icon: "el-icon-aim" },
-                { key: "confounderAudit", label: "Confounder Audit", icon: "el-icon-s-check" }
+                {
+                    key: "roc",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.roc"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_roc"),
+                    icon: "el-icon-data-line"
+                },
+                {
+                    key: "pr",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.pr"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_pr"),
+                    icon: "el-icon-s-marketing"
+                },
+                {
+                    key: "calibration",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.calibration"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_calibration"),
+                    icon: "el-icon-odometer"
+                },
+                {
+                    key: "dca",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.dca"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_dca"),
+                    icon: "el-icon-first-aid-kit"
+                },
+                {
+                    key: "cutoff",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.cutoff"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_cutoff"),
+                    icon: "el-icon-aim"
+                },
+                {
+                    key: "confounderAudit",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.diagnostic_modes.confounder_audit"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tooltips.diag_confounder_audit"),
+                    icon: "el-icon-s-check"
+                }
             ];
         },
         activeDiagnosticView: function() {
@@ -1046,7 +1231,9 @@ export default {
             }
 
             var part = this.primaryEvalPartition;
-            var partLbl = part === "testing" ? "Holdout" : "Train CV";
+            var partLbl = part === "testing"
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.holdout_short")
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.train_cv_short");
 
             if (this.resolvedPlotMode === "regression") {
                 var regM = this.rawResponseData.regressionMetrics && this.rawResponseData.regressionMetrics[part]
@@ -1058,31 +1245,33 @@ export default {
                 if (!regM) return [];
                 return [
                     {
-                        eyebrow: partLbl + " Root Mean Sq. Error",
-                        value: "RMSE " + this.formatEvalNum(regM.RMSE, 3),
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_rmse_eyebrow", { partition: partLbl }),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_rmse_val", { value: this.formatEvalNum(regM.RMSE, 3) }),
                         badge: mk,
-                        subtitle: regTr && part === "testing" ? "Train CV RMSE " + this.formatEvalNum(regTr.RMSE, 3) + " (n = " + (regM.n || "-") + ")" : "n = " + (regM.n || "-") + " observations",
+                        subtitle: regTr && part === "testing"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_rmse_sub_train", { value: this.formatEvalNum(regTr.RMSE, 3), n: regM.n || "-" })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_rmse_sub_n", { n: regM.n || "-" }),
                         tone: "primary"
                     },
                     {
-                        eyebrow: partLbl + " Mean Absolute Error",
-                        value: "MAE " + this.formatEvalNum(regM.MAE, 3),
-                        badge: this.regressionOutlierCount > 0 ? this.regressionOutlierCount + " outliers" : "0 outliers",
-                        subtitle: "|Std. Residual| >= 1.96 flagged in red",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_mae_eyebrow", { partition: partLbl }),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_mae_val", { value: this.formatEvalNum(regM.MAE, 3) }),
+                        badge: this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_outliers_badge", this.regressionOutlierCount, { count: this.regressionOutlierCount }),
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_outliers_sub"),
                         tone: "emerald"
                     },
                     {
-                        eyebrow: "Explained Variance (R^2)",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_r2_eyebrow"),
                         value: this.formatEvalNum(regM.Rsquared, 3),
-                        badge: regTr && part === "testing" ? "Train " + this.formatEvalNum(regTr.Rsquared, 3) : "",
-                        subtitle: "Squared linear correlation on " + partLbl.toLowerCase(),
+                        badge: regTr && part === "testing" ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_train_badge", { value: this.formatEvalNum(regTr.Rsquared, 3) }) : "",
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_r2_sub", { partition: String(partLbl).toLowerCase() }),
                         tone: "indigo"
                     },
                     {
-                        eyebrow: "Rank & Linear Concordance",
-                        value: "r = " + this.formatEvalNum(regM.PearsonR, 3),
-                        badge: "rho = " + this.formatEvalNum(regM.SpearmanRho, 3),
-                        subtitle: "Pearson r and monotonic Spearman rho",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_corr_eyebrow"),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_r_val", { value: this.formatEvalNum(regM.PearsonR, 3) }),
+                        badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_rho_badge", { value: this.formatEvalNum(regM.SpearmanRho, 3) }),
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.reg_corr_sub"),
                         tone: "amber"
                     }
                 ];
@@ -1093,31 +1282,33 @@ export default {
                 if (!sm) return [];
                 return [
                     {
-                        eyebrow: "Holdout Harrell's C-Index",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_cindex_eyebrow"),
                         value: this.formatEvalNum(sm.testCIndex, 3),
                         badge: mk,
-                        subtitle: "Train CV C-Index: " + this.formatEvalNum(sm.trainCIndex, 3),
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_cindex_sub", { value: this.formatEvalNum(sm.trainCIndex, 3) }),
                         tone: "primary"
                     },
                     {
-                        eyebrow: "Risk Group Log-Rank Test",
-                        value: "p = " + this.formatEvalP(sm.logRankPValue),
-                        badge: sm.logRankPValue != null && Number(sm.logRankPValue) < 0.05 ? "Significant" : "Stratified",
-                        subtitle: "Train-median risk cutoff: " + this.formatEvalNum(sm.riskMedianTrain, 3),
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_logrank_eyebrow"),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_logrank_val", { value: this.formatEvalP(sm.logRankPValue) }),
+                        badge: sm.logRankPValue != null && Number(sm.logRankPValue) < 0.05
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_significant")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_stratified"),
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_logrank_sub", { value: this.formatEvalNum(sm.riskMedianTrain, 3) }),
                         tone: sm.logRankPValue != null && Number(sm.logRankPValue) < 0.05 ? "emerald" : "neutral"
                     },
                     {
-                        eyebrow: "High vs. Low Hazard Ratio",
-                        value: "HR " + this.formatEvalNum(sm.hazardRatio, 2),
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_hr_eyebrow"),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_hr_val", { value: this.formatEvalNum(sm.hazardRatio, 2) }),
                         badge: sm.hrLower95 != null && sm.hrUpper95 != null ? "[" + Number(sm.hrLower95).toFixed(2) + ", " + Number(sm.hrUpper95).toFixed(2) + "]" : "",
-                        subtitle: "95% Wald confidence interval",
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_hr_sub"),
                         tone: "indigo"
                     },
                     {
-                        eyebrow: "Active Cox Predictors",
-                        value: String(sm.nActiveFeatures != null ? sm.nActiveFeatures : "-") + " features",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_features_eyebrow"),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_features_val", { count: String(sm.nActiveFeatures != null ? sm.nActiveFeatures : "-") }),
                         badge: sm.engine || mk,
-                        subtitle: "Non-zero hazard coefficients in model",
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.surv_features_sub"),
                         tone: "amber"
                     }
                 ];
@@ -1145,51 +1336,61 @@ export default {
                 ? ((cls && structPart.dca[cls]) || structPart.dca[Object.keys(structPart.dca)[0]])
                 : null;
 
+            var trainPrefix = ciTrEntry && part === "testing" && ciTrEntry.auc != null
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_train_prefix", { value: this.formatEvalNum(ciTrEntry.auc, 3) })
+                : "";
+            var targetLabel = cls || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_primary_fallback");
+
             var cards = [];
             cards.push({
-                eyebrow: partLbl + " Discrimination (" + mk + ")",
-                value: ciEntry && ciEntry.auc != null ? "AUROC " + this.formatEvalNum(ciEntry.auc, 3) : "AUROC -",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_disc_eyebrow", { partition: partLbl, model: mk }),
+                value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_auroc_val", { value: ciEntry && ciEntry.auc != null ? this.formatEvalNum(ciEntry.auc, 3) : "-" }),
                 badge: ciEntry ? this.formatCiBracket(ciEntry.lower95, ciEntry.upper95) : "",
-                subtitle: (ciTrEntry && part === "testing" && ciTrEntry.auc != null ? "Train CV " + this.formatEvalNum(ciTrEntry.auc, 3) + " | " : "") +
-                    "Target: " + (cls || "Primary"),
+                subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_target_sub", { trainPrefix: trainPrefix, target: targetLabel }),
                 tone: "primary"
             });
 
             var prRatio = prEntry && prEntry.prAucIntegral != null && prEntry.prevalenceBaseline > 0
-                ? (Number(prEntry.prAucIntegral) / Number(prEntry.prevalenceBaseline)).toFixed(2) + "x prev"
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_pr_ratio", { ratio: (Number(prEntry.prAucIntegral) / Number(prEntry.prevalenceBaseline)).toFixed(2) })
                 : "";
             cards.push({
-                eyebrow: "Precision-Recall (PR-AUC)",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_pr_eyebrow"),
                 value: prEntry && prEntry.prAucIntegral != null ? this.formatEvalNum(prEntry.prAucIntegral, 3) : "-",
                 badge: prRatio,
                 subtitle: prEntry && prEntry.prevalenceBaseline != null
-                    ? "Prevalence baseline " + this.formatEvalNum(prEntry.prevalenceBaseline, 3) + " (" + prEntry.nPos + "+ / " + prEntry.nNeg + "-)"
-                    : "Integral area under precision-recall curve",
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_pr_sub_prev", { baseline: this.formatEvalNum(prEntry.prevalenceBaseline, 3), nPos: prEntry.nPos, nNeg: prEntry.nNeg })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_pr_sub_default"),
                 tone: "emerald"
             });
 
-            var bssTxt = calEntry && typeof calEntry.brierSkillScore === "number" && isFinite(calEntry.brierSkillScore)
-                ? "Skill " + (calEntry.brierSkillScore >= 0 ? "+" : "") + (calEntry.brierSkillScore * 100).toFixed(1) + "%"
+            var skillPrefix = calEntry && typeof calEntry.brierSkillScore === "number" && isFinite(calEntry.brierSkillScore)
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_skill_prefix", { signed: (calEntry.brierSkillScore >= 0 ? "+" : "") + (calEntry.brierSkillScore * 100).toFixed(1) })
                 : "";
             cards.push({
-                eyebrow: "Probability Calibration",
-                value: calEntry && calEntry.brierScore != null ? "Brier " + this.formatEvalNum(calEntry.brierScore, 3) : "Pending",
-                badge: calEntry && calEntry.ece != null ? "ECE " + this.formatEvalNum(calEntry.ece, 3) : "",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_cal_eyebrow"),
+                value: calEntry && calEntry.brierScore != null
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_brier_val", { value: this.formatEvalNum(calEntry.brierScore, 3) })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_pending"),
+                badge: calEntry && calEntry.ece != null
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_ece_badge", { value: this.formatEvalNum(calEntry.ece, 3) })
+                    : "",
                 subtitle: calEntry
-                    ? (bssTxt ? bssTxt + " vs null | " : "") + "Slope " + this.formatEvalNum(calEntry.calibrationSlope, 2)
-                    : "Reliability diagram & calibration error",
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_cal_sub_slope", { skillPrefix: skillPrefix, slope: this.formatEvalNum(calEntry.calibrationSlope, 2) })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_cal_sub_default"),
                 tone: "indigo"
             });
 
             var youdenPreset = this.activeCutoffConfig && this.activeCutoffConfig.presets ? this.activeCutoffConfig.presets.youden : null;
             var dcaWindow = dcaEntry && typeof dcaEntry.usefulRangeMin === "number" && typeof dcaEntry.usefulRangeMax === "number"
-                ? "DCA Net Benefit > defaults: " + dcaEntry.usefulRangeMin.toFixed(2) + " - " + dcaEntry.usefulRangeMax.toFixed(2)
-                : "Adjust threshold slider to inspect TP/FP/FN/TN";
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_dca_window", { min: dcaEntry.usefulRangeMin.toFixed(2), max: dcaEntry.usefulRangeMax.toFixed(2) })
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_dca_default");
             cards.push({
-                eyebrow: "Optimal Cutoff & Clinical DCA",
-                value: youdenPreset && youdenPreset.threshold != null ? "Thr* = " + Number(youdenPreset.threshold).toFixed(2) : "Thr = " + this.cutoffThreshold.toFixed(2),
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_cutoff_eyebrow"),
+                value: youdenPreset && youdenPreset.threshold != null
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_thr_opt_val", { value: Number(youdenPreset.threshold).toFixed(2) })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_thr_cur_val", { value: this.cutoffThreshold.toFixed(2) }),
                 badge: youdenPreset
-                    ? "Sens " + this.formatEvalPct(youdenPreset.sensitivity) + " / Spec " + this.formatEvalPct(youdenPreset.specificity)
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_sens_spec_badge", { sens: this.formatEvalPct(youdenPreset.sensitivity), spec: this.formatEvalPct(youdenPreset.specificity) })
                     : "",
                 subtitle: dcaWindow,
                 tone: "amber"
@@ -1260,7 +1461,7 @@ export default {
                             : "-";
 
                         rows.push({
-                            split: sp === "testing" ? "Testing" : "Training",
+                            split: sp === "testing" ? this.$t("globals.common.testing") : this.$t("globals.common.training"),
                             model: mk,
                             classLabel: ck,
                             auc: sub.auc,
@@ -1283,9 +1484,10 @@ export default {
                 return [];
             }
             var thr = Number(this.cutoffThreshold || 0.5);
-            var posCls = (this.structuredData && this.structuredData.primaryClass) || this.activeTargetClass || "Positive";
+            var self = this;
+            var posCls = (this.structuredData && this.structuredData.primaryClass) || this.activeTargetClass || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.default_positive");
             var allCls = this.availableClassNames;
-            var negCls = "Negative";
+            var negCls = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.default_negative");
             for (var c = 0; c < allCls.length; c++) {
                 if (allCls[c] !== posCls) {
                     negCls = allCls[c];
@@ -1297,14 +1499,14 @@ export default {
             return mObj.holdoutSamples.map(function(s) {
                 var prob = Number(s.predProb);
                 var callPos = isFinite(prob) && prob >= thr;
-                var predLbl = isBin ? (callPos ? posCls : negCls) : (callPos ? posCls : ("Not " + posCls));
+                var predLbl = isBin ? (callPos ? posCls : negCls) : (callPos ? posCls : self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.not_class", { className: posCls }));
                 var truePos = Boolean(s.isPositive);
                 var isErr = callPos !== truePos;
-                var tag = "Correct";
-                if (callPos && truePos) tag = "True Positive";
-                else if (!callPos && !truePos) tag = "True Negative";
-                else if (callPos && !truePos) tag = "False Positive";
-                else tag = "False Negative";
+                var tag = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.tag_correct");
+                if (callPos && truePos) tag = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.tag_tp");
+                else if (!callPos && !truePos) tag = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.tag_tn");
+                else if (callPos && !truePos) tag = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.tag_fp");
+                else tag = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.tag_fn");
 
                 return {
                     sampleId: s.sampleId,
@@ -1361,7 +1563,7 @@ export default {
                     var val = sec[mk];
                     if (val && typeof val === "object") {
                         rows.push({
-                            split: sp === "testing" ? "Testing" : "Training",
+                            split: sp === "testing" ? this.$t("globals.common.testing") : this.$t("globals.common.training"),
                             model: mk,
                             n: val.n,
                             RMSE: val.RMSE,
@@ -1506,6 +1708,21 @@ export default {
         this.clearPlotAssets();
     },
     methods: {
+        getPartitionLabel: function(partKey) {
+            return partKey === "testing"
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.testing_holdout")
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.training_cv");
+        },
+        getPublicationViewerTitle: function(partKey) {
+            var partition = partKey === "testing" ? this.$t("globals.common.testing") : this.$t("globals.common.training");
+            var scope = this.overlayModels
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.model_comparison")
+                : this.activeModelKey;
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.pub_title", {
+                partition: partition,
+                scope: scope
+            });
+        },
         getStorageScope: function() {
             var qid = this.effectiveQueueId;
             var sid = parsePositiveInt(this.selectedFeatureSetId);
@@ -1713,7 +1930,7 @@ export default {
         downloadPublicationSvg: function(partKey) {
             var svgB64 = this.resolvePublicationSvg(partKey);
             if (!svgB64) {
-                this.$message.warning("SVG asset is not available for this figure.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.svg_unavailable"));
                 return;
             }
             var slot = this.resolvePublicationSlot(partKey);
@@ -1951,10 +2168,10 @@ export default {
 
                         self.persistRocState();
                         if (validIds.length === 0 && !respData.structured) {
-                            self.plotErrorMessage = "No evaluation diagnostics could be generated for the selected models.";
+                            self.plotErrorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.no_diagnostics_generated");
                         }
                     } else {
-                        self.plotErrorMessage = "No evaluation diagnostic data returned by the server.";
+                        self.plotErrorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.no_data_returned");
                     }
                     self.loadingPlot = false;
                 })
@@ -1989,7 +2206,7 @@ export default {
                 navigator.clipboard
                     .writeText(textToCopy)
                     .then(function() {
-                        self.$message({ message: "Description copied to clipboard!", type: "success" });
+                        self.$message({ message: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.description_copied"), type: "success" });
                     })
                     .catch(function() {
                         clipboard(textToCopy, event);
@@ -2029,7 +2246,7 @@ export default {
             this.cancelDescribeRequest();
             var images = this.collectActiveModelImages();
             if (images.length === 0) {
-                this.describeError = "No publication PNG image is available for AI description.";
+                this.describeError = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.describe_dialog.no_png_error");
                 return;
             }
             var modelsList = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
@@ -2699,13 +2916,40 @@ export default {
     font-weight: 700;
 }
 
+.roc-ctrl-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.roc-th-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+}
+
 .help-dialog-content {
     font-size: 13px;
     line-height: 1.55;
     color: #334155;
 
+    h4 {
+        margin: 14px 0 6px;
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #0f172a;
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 3px;
+
+        &:first-child {
+            margin-top: 0;
+        }
+    }
+
     p {
-        margin: 0 0 10px;
+        margin: 0 0 8px;
     }
 }
 

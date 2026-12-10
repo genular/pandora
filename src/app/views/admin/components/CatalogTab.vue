@@ -8,7 +8,7 @@
                 @click="section = 'packages'"
             >
                 <i class="el-icon-cpu" aria-hidden="true"></i>
-                SIMON ML Packages ({{ packages.length }})
+                {{ $t("views.admin.catalog.seg_packages", { count: packages.length }) }}
             </button>
             <button
                 type="button"
@@ -17,7 +17,7 @@
                 @click="section = 'datasets'"
             >
                 <i class="el-icon-collection" aria-hidden="true"></i>
-                Public Datasets Catalog ({{ publicDatasets.length }})
+                {{ $t("views.admin.catalog.seg_datasets", { count: publicDatasets.length }) }}
             </button>
         </div>
 
@@ -26,66 +26,75 @@
             <div class="panel-card__header">
                 <div class="panel-card__title">
                     <i class="el-icon-cpu" aria-hidden="true"></i>
-                    <span>SIMON Machine Learning Algorithms ({{ packages.length }})</span>
+                    <span>{{ $t("views.admin.catalog.packages_title", { count: packages.length }) }}</span>
                 </div>
                 <div class="filter-toolbar">
                     <el-input
                         v-model="pkgFilters.search"
                         size="small"
                         clearable
-                        placeholder="Filter by label, ID, or tag..."
+                        :placeholder="$t('views.admin.catalog.search_placeholder')"
                         prefix-icon="el-icon-search"
                         class="toolbar-search"
                         @input="fetchPackages"
                         @clear="fetchPackages"
                     ></el-input>
-                    <el-select v-model="pkgFilters.mode" size="small" clearable placeholder="All problem types" class="toolbar-select" @change="fetchPackages">
-                        <el-option label="Classification" value="classification"></el-option>
-                        <el-option label="Regression" value="regression"></el-option>
-                        <el-option label="Survival" value="survival"></el-option>
+                    <el-select v-model="pkgFilters.mode" size="small" clearable :placeholder="$t('views.admin.catalog.all_problem_types')" class="toolbar-select" @change="fetchPackages">
+                        <el-option :label="$t('globals.common.classification')" value="classification"></el-option>
+                        <el-option :label="$t('globals.common.regression')" value="regression"></el-option>
+                        <el-option :label="$t('globals.common.survival')" value="survival"></el-option>
                     </el-select>
-                    <el-select v-model="pkgFilters.installed" size="small" clearable placeholder="All states" class="toolbar-select" @change="fetchPackages">
-                        <el-option label="Enabled" :value="1"></el-option>
-                        <el-option label="Disabled" :value="0"></el-option>
+                    <el-select v-model="pkgFilters.installed" size="small" clearable :placeholder="$t('views.admin.catalog.all_states')" class="toolbar-select" @change="fetchPackages">
+                        <el-option :label="$t('globals.common.enabled')" :value="1"></el-option>
+                        <el-option :label="$t('globals.common.disabled')" :value="0"></el-option>
                     </el-select>
-                    <el-button size="small" type="primary" plain icon="el-icon-refresh" :loading="syncingR" @click="syncFromR">
-                        Sync from R Pool
-                    </el-button>
+                    <span class="action-with-help">
+                        <help-tooltip :content="$t('views.admin.catalog.sync_r_tooltip')" placement="top">
+                            <el-button size="small" type="primary" plain icon="el-icon-refresh" :loading="syncingR" @click="syncFromR">
+                                {{ $t("views.admin.catalog.sync_r_btn") }}
+                            </el-button>
+                        </help-tooltip>
+                        <help-tooltip
+                            :content="$t('views.admin.catalog.sync_r_tooltip')"
+                            :aria-label="$t('views.admin.catalog.sync_r_btn')"
+                            placement="top"
+                        />
+                    </span>
                 </div>
             </div>
 
             <div class="responsive-table-wrap">
                 <el-table :data="paginatedPackages" size="small" stripe style="width: 100%">
-                    <el-table-column label="Algorithm" min-width="220">
+                    <el-table-column :label="$t('views.admin.catalog.col_algorithm')" min-width="220">
                         <template slot-scope="scope">
                             <div><strong>{{ scope.row.label }}</strong></div>
                             <div class="sub-muted"><code>{{ scope.row.internal_id }}</code> &middot; #{{ scope.row.id }}</div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Capabilities" min-width="190">
+                    <el-table-column :label="$t('views.admin.catalog.col_capabilities')" min-width="190">
                         <template slot-scope="scope">
                             <div class="cap-tags">
-                                <span v-if="scope.row.classification" class="cap-pill is-cls">Classification</span>
-                                <span v-if="scope.row.regression" class="cap-pill is-reg">Regression</span>
-                                <span v-if="scope.row.survival" class="cap-pill is-surv">Survival</span>
+                                <span v-if="scope.row.classification" class="cap-pill is-cls">{{ $t("globals.common.classification") }}</span>
+                                <span v-if="scope.row.regression" class="cap-pill is-reg">{{ $t("globals.common.regression") }}</span>
+                                <span v-if="scope.row.survival" class="cap-pill is-surv">{{ $t("globals.common.survival") }}</span>
                             </div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Tags" min-width="180">
+                    <el-table-column :label="$t('views.admin.catalog.col_tags')" min-width="180">
                         <template slot-scope="scope">
                             <span class="sub-muted">{{ (scope.row.tags || []).slice(0, 4).join(", ") || "—" }}</span>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Trained Models" width="125" align="center">
+                    <el-table-column :label="$t('views.admin.catalog.col_trained_models')" width="125" align="center">
                         <template slot-scope="scope">
                             <strong>{{ scope.row.trained_models_count }}</strong>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Enabled" width="115" align="right">
+                    <el-table-column :label="$t('globals.common.enabled')" width="115" align="right">
                         <template slot-scope="scope">
                             <el-switch
                                 :value="scope.row.installed"
@@ -112,46 +121,62 @@
             <div class="panel-card__header">
                 <div class="panel-card__title">
                     <i class="el-icon-collection" aria-hidden="true"></i>
-                    <span>Public Datasets Catalog ({{ publicDatasets.length }})</span>
+                    <span>{{ $t("views.admin.catalog.datasets_title", { count: publicDatasets.length }) }}</span>
                 </div>
                 <div class="filter-toolbar">
-                    <el-button size="small" type="success" plain icon="el-icon-download" :loading="syncingDefaults" @click="syncDefaultAtlas">
-                        Sync Default Atlas
-                    </el-button>
-                    <el-button size="small" icon="el-icon-refresh" @click="fetchPublicDatasets">Refresh</el-button>
+                    <span class="action-with-help">
+                        <help-tooltip :content="$t('views.admin.catalog.sync_atlas_tooltip')" placement="top">
+                            <el-button size="small" type="success" plain icon="el-icon-download" :loading="syncingDefaults" @click="syncDefaultAtlas">
+                                {{ $t("views.admin.catalog.sync_atlas_btn") }}
+                            </el-button>
+                        </help-tooltip>
+                        <help-tooltip
+                            :content="$t('views.admin.catalog.sync_atlas_tooltip')"
+                            :aria-label="$t('views.admin.catalog.sync_atlas_btn')"
+                            placement="top"
+                        />
+                    </span>
+                    <el-button size="small" icon="el-icon-refresh" @click="fetchPublicDatasets">{{ $t("globals.common.refresh") }}</el-button>
                     <el-button size="small" type="primary" icon="el-icon-plus" @click="openDatasetDialog(null)">
-                        Add Public Dataset
+                        {{ $t("views.admin.catalog.add_dataset_btn") }}
                     </el-button>
                 </div>
             </div>
 
             <div v-if="publicDatasets.length === 0" class="empty-state-mini">
-                No datasets in the Public Catalog yet. Click <strong>Sync Default Atlas</strong> to restore the built-in cross-modality benchmarks, click <strong>Add Public Dataset</strong>, or publish any CSV file from the <strong>Storage &amp; Datasets</strong> tab.
+                {{ $t("views.admin.catalog.empty_datasets") }}
             </div>
             <div v-else class="responsive-table-wrap">
                 <el-table :data="publicDatasets" size="small" stripe style="width: 100%">
-                    <el-table-column label="Title &amp; Description" min-width="260">
+                    <el-table-column :label="$t('views.admin.catalog.col_title_desc')" min-width="260">
                         <template slot-scope="scope">
                             <div><strong>#{{ scope.row.id }} {{ scope.row.title }}</strong></div>
-                            <div class="sub-muted">{{ scope.row.description || "No description" }}</div>
+                            <div class="sub-muted">{{ scope.row.description || $t("views.admin.catalog.no_description") }}</div>
                         </template>
                     </el-table-column>
-                    <el-table-column label="Modality / Format" min-width="175">
+                    <el-table-column :label="$t('views.admin.catalog.col_modality_format')" min-width="175">
                         <template slot-scope="scope">
-                            <span class="sub-muted">{{ scope.row.format || "CSV (tabular)" }}</span>
+                            <span class="sub-muted">{{ scope.row.format || $t("views.admin.catalog.default_format") }}</span>
                         </template>
                     </el-table-column>
-                    <el-table-column label="Dimensions" width="135">
+                    <el-table-column :label="$t('views.admin.common.dimensions')" width="135">
                         <template slot-scope="scope">
                             {{ scope.row.rows }} &times; {{ scope.row.columns }}
                         </template>
                     </el-table-column>
-                    <el-table-column prop="source" label="Source" min-width="140"></el-table-column>
-                    <el-table-column prop="updated" label="Updated" width="145"></el-table-column>
-                    <el-table-column label="Actions" width="150" align="right">
+                    <el-table-column prop="source" :label="$t('views.admin.common.source')" min-width="140"></el-table-column>
+                    <el-table-column prop="updated" :label="$t('globals.common.updated')" width="145"></el-table-column>
+                    <el-table-column :label="$t('globals.common.actions')" width="150" align="right">
                         <template slot-scope="scope">
-                            <el-button size="mini" plain @click="openDatasetDialog(scope.row)">Edit</el-button>
-                            <el-button size="mini" type="danger" plain icon="el-icon-delete" @click="confirmDeleteDataset(scope.row)"></el-button>
+                            <el-button size="mini" plain @click="openDatasetDialog(scope.row)">{{ $t("globals.common.edit") }}</el-button>
+                            <el-button
+                                size="mini"
+                                type="danger"
+                                plain
+                                icon="el-icon-delete"
+                                :aria-label="$t('views.admin.catalog.delete_dataset_aria')"
+                                @click="confirmDeleteDataset(scope.row)"
+                            ></el-button>
                         </template>
                     </el-table-column>
                 </el-table>
@@ -159,48 +184,57 @@
         </div>
 
         <!-- Add / Edit Public Dataset Modal -->
-        <el-dialog :title="dsDialog.form.id ? 'Edit Public Dataset' : 'Add Public Dataset'" :visible.sync="dsDialog.visible" width="520px" append-to-body>
+        <el-dialog :title="dsDialog.form.id ? $t('views.admin.catalog.edit_dialog_title') : $t('views.admin.catalog.add_dialog_title')" :visible.sync="dsDialog.visible" width="520px" append-to-body>
             <el-form :model="dsDialog.form" label-position="top" size="small">
-                <el-form-item label="Title *">
-                    <el-input v-model="dsDialog.form.title" placeholder="Dataset title"></el-input>
+                <el-form-item :label="$t('views.admin.catalog.field_title_req')">
+                    <el-input v-model="dsDialog.form.title" :placeholder="$t('views.admin.catalog.placeholder_title')"></el-input>
                 </el-form-item>
-                <el-form-item v-if="!dsDialog.form.id" label="Source Workspace CSV File ID (optional — auto-copies dataset & dimensions)">
+                <el-form-item v-if="!dsDialog.form.id">
+                    <span slot="label" class="field-label-inline">
+                        <span>{{ $t("views.admin.catalog.field_source_file_id") }}</span>
+                        <help-tooltip
+                            :content="$t('views.admin.catalog.source_file_id_tooltip')"
+                            :aria-label="$t('views.admin.catalog.field_source_file_id')"
+                            placement="top"
+                            :max-width="330"
+                        />
+                    </span>
                     <el-input-number v-model="dsDialog.form.source_file_id" :min="0" style="width: 100%"></el-input-number>
                 </el-form-item>
-                <el-form-item label="Modality / Format">
-                    <el-input v-model="dsDialog.form.format" placeholder="e.g. Mass Cytometry (CyTOF) · asinh5"></el-input>
+                <el-form-item :label="$t('views.admin.catalog.col_modality_format')">
+                    <el-input v-model="dsDialog.form.format" :placeholder="$t('views.admin.catalog.placeholder_format')"></el-input>
                 </el-form-item>
-                <el-form-item label="Description">
+                <el-form-item :label="$t('views.admin.common.description')">
                     <el-input v-model="dsDialog.form.description" type="textarea" :rows="3"></el-input>
                 </el-form-item>
                 <el-row :gutter="12">
                     <el-col :xs="24" :sm="12">
-                        <el-form-item label="Rows">
+                        <el-form-item :label="$t('globals.common.rows')">
                             <el-input-number v-model="dsDialog.form.rows" :min="6" style="width: 100%"></el-input-number>
                         </el-form-item>
                     </el-col>
                     <el-col :xs="24" :sm="12">
-                        <el-form-item label="Columns">
+                        <el-form-item :label="$t('globals.common.columns')">
                             <el-input-number v-model="dsDialog.form.columns" :min="6" style="width: 100%"></el-input-number>
                         </el-form-item>
                     </el-col>
                 </el-row>
                 <el-row :gutter="12">
                     <el-col :xs="24" :sm="12">
-                        <el-form-item label="Source">
+                        <el-form-item :label="$t('views.admin.common.source')">
                             <el-input v-model="dsDialog.form.source"></el-input>
                         </el-form-item>
                     </el-col>
                     <el-col :xs="24" :sm="12">
-                        <el-form-item label="Reference / DOI">
+                        <el-form-item :label="$t('views.admin.catalog.field_ref_doi')">
                             <el-input v-model="dsDialog.form.references"></el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
             </el-form>
             <span slot="footer">
-                <el-button size="small" @click="dsDialog.visible = false">Cancel</el-button>
-                <el-button size="small" type="primary" :loading="dsDialog.saving" @click="submitSaveDataset">Save Dataset</el-button>
+                <el-button size="small" @click="dsDialog.visible = false">{{ $t("globals.buttons.cancel") }}</el-button>
+                <el-button size="small" type="primary" :loading="dsDialog.saving" @click="submitSaveDataset">{{ $t("views.admin.catalog.save_dataset_btn") }}</el-button>
             </span>
         </el-dialog>
     </div>
@@ -276,72 +310,81 @@ export default {
                 });
         },
         togglePackage: function (pkg, nextVal) {
+            var self = this;
             adminUpdatePackages({
                 action: "toggle",
                 package_id: pkg.id,
                 installed: Boolean(nextVal),
             })
-                .then(() => {
+                .then(function () {
                     pkg.installed = Boolean(nextVal);
-                    this.$message.success((nextVal ? "Enabled " : "Disabled ") + pkg.label);
-                    this.$emit("mutated");
+                    self.$message.success(
+                        self.$t(nextVal ? "views.admin.catalog.toasts.pkg_enabled" : "views.admin.catalog.toasts.pkg_disabled", {
+                            label: pkg.label,
+                        })
+                    );
+                    self.$emit("mutated");
                 })
-                .catch(() => {
-                    this.fetchPackages();
+                .catch(function () {
+                    self.fetchPackages();
                 });
         },
         syncFromR: function () {
-            this.syncingR = true;
+            var self = this;
+            self.syncingR = true;
             adminUpdatePackages({ action: "sync_from_r" })
-                .then((res) => {
-                    this.syncingR = false;
+                .then(function (res) {
+                    self.syncingR = false;
                     var d = res && res.data && res.data.data ? res.data.data : {};
-                    this.$message.success(
-                        "Synchronized packages with R analysis pool (" + (d.inserted || 0) + " added, " + (d.updated || 0) + " refreshed)."
+                    self.$message.success(
+                        self.$t("views.admin.catalog.toasts.sync_r_success", {
+                            inserted: d.inserted || 0,
+                            updated: d.updated || 0,
+                        })
                     );
-                    this.fetchPackages();
-                    this.$emit("mutated");
+                    self.fetchPackages();
+                    self.$emit("mutated");
                 })
-                .catch((err) => {
-                    this.syncingR = false;
-                    var msg = (err && err.response && err.response.data && err.response.data.message) || "Package sync failed.";
-                    this.$message.error(msg);
+                .catch(function (err) {
+                    self.syncingR = false;
+                    var msg = (err && err.response && err.response.data && err.response.data.message) || self.$t("views.admin.catalog.toasts.sync_r_failed");
+                    self.$message.error(msg);
                 });
         },
         fetchPublicDatasets: function () {
-            this.dsLoading = true;
+            var self = this;
+            self.dsLoading = true;
             adminFetchPublicDatasets()
-                .then((res) => {
-                    this.dsLoading = false;
+                .then(function (res) {
+                    self.dsLoading = false;
                     var d = res && res.data && res.data.data ? res.data.data : null;
-                    this.publicDatasets = d && Array.isArray(d.items) ? d.items : [];
+                    self.publicDatasets = d && Array.isArray(d.items) ? d.items : [];
                 })
-                .catch(() => {
-                    this.dsLoading = false;
+                .catch(function () {
+                    self.dsLoading = false;
                 });
         },
         syncDefaultAtlas: function () {
-            this.syncingDefaults = true;
+            var self = this;
+            self.syncingDefaults = true;
             adminSyncDefaultPublicDatasets({ refresh_metadata: true })
-                .then((res) => {
-                    this.syncingDefaults = false;
+                .then(function (res) {
+                    self.syncingDefaults = false;
                     var d = res && res.data && res.data.data ? res.data.data : {};
-                    this.$message.success(
-                        "Synced default benchmark atlas (" +
-                            (d.inserted || 0) +
-                            " added, " +
-                            (d.updated || 0) +
-                            " refreshed, " +
-                            (d.archives_synced || 0) +
-                            " archives provisioned)."
+                    self.$message.success(
+                        self.$t("views.admin.catalog.toasts.sync_atlas_success", {
+                            inserted: d.inserted || 0,
+                            updated: d.updated || 0,
+                            archives: d.archives_synced || 0,
+                        })
                     );
-                    this.fetchPublicDatasets();
-                    this.$emit("mutated");
+                    self.fetchPublicDatasets();
+                    self.$emit("mutated");
                 })
-                .catch((err) => {
-                    this.syncingDefaults = false;
-                    var msg = (err && err.response && err.response.data && err.response.data.message) || "Could not sync default benchmark atlas.";
-                    this.$message.error(msg);
+                .catch(function (err) {
+                    self.syncingDefaults = false;
+                    var msg = (err && err.response && err.response.data && err.response.data.message) || self.$t("views.admin.catalog.toasts.sync_atlas_failed");
+                    self.$message.error(msg);
                 });
         },
         openDatasetDialog: function (row) {
@@ -350,7 +393,7 @@ export default {
                     id: row.id,
                     source_file_id: 0,
                     title: row.title || "",
-                    format: row.format || "CSV (tabular)",
+                    format: row.format || this.$t("views.admin.catalog.default_format"),
                     description: row.description || "",
                     rows: row.rows || 100,
                     columns: row.columns || 25,
@@ -362,42 +405,52 @@ export default {
                     id: 0,
                     source_file_id: 0,
                     title: "",
-                    format: "CSV (tabular)",
+                    format: this.$t("views.admin.catalog.default_format"),
                     description: "",
                     rows: 100,
                     columns: 25,
-                    source: "PANDORA Instance",
+                    source: this.$t("views.admin.storage.default_source"),
                     references: "",
                 };
             }
             this.dsDialog.visible = true;
         },
         submitSaveDataset: function () {
-            this.dsDialog.saving = true;
-            adminSavePublicDataset(this.dsDialog.form)
-                .then(() => {
-                    this.dsDialog.saving = false;
-                    this.dsDialog.visible = false;
-                    this.$message.success("Public dataset saved.");
-                    this.fetchPublicDatasets();
-                    this.$emit("mutated");
+            var self = this;
+            self.dsDialog.saving = true;
+            adminSavePublicDataset(self.dsDialog.form)
+                .then(function () {
+                    self.dsDialog.saving = false;
+                    self.dsDialog.visible = false;
+                    self.$message.success(self.$t("views.admin.catalog.toasts.dataset_saved"));
+                    self.fetchPublicDatasets();
+                    self.$emit("mutated");
                 })
-                .catch((err) => {
-                    this.dsDialog.saving = false;
-                    var msg = (err && err.response && err.response.data && err.response.data.message) || "Could not save dataset.";
-                    this.$message.error(msg);
+                .catch(function (err) {
+                    self.dsDialog.saving = false;
+                    var msg = (err && err.response && err.response.data && err.response.data.message) || self.$t("views.admin.catalog.toasts.save_dataset_failed");
+                    self.$message.error(msg);
                 });
         },
         confirmDeleteDataset: function (row) {
-            this.$confirm('Remove "' + row.title + '" from the Public Datasets Catalog?', "Remove Dataset", { type: "warning" })
-                .then(() => {
-                    adminDeletePublicDataset({ id: row.id }).then(() => {
-                        this.$message.success("Public dataset removed.");
-                        this.fetchPublicDatasets();
-                        this.$emit("mutated");
+            var self = this;
+            self.$confirm(
+                self.$t("views.admin.catalog.toasts.remove_dataset_confirm", { title: row.title }),
+                self.$t("views.admin.catalog.toasts.remove_dataset_title"),
+                {
+                    confirmButtonText: self.$t("globals.buttons.ok"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
+                    type: "warning",
+                }
+            )
+                .then(function () {
+                    adminDeletePublicDataset({ id: row.id }).then(function () {
+                        self.$message.success(self.$t("views.admin.catalog.toasts.dataset_removed"));
+                        self.fetchPublicDatasets();
+                        self.$emit("mutated");
                     });
                 })
-                .catch(() => {});
+                .catch(function () {});
         },
     },
 };
@@ -465,6 +518,13 @@ export default {
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+}
+
+.action-with-help,
+.field-label-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .toolbar-search {

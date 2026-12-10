@@ -3,19 +3,19 @@
         <div class="cm-header">
             <div class="cm-title-wrap">
                 <span class="cm-live-dot" aria-hidden="true"></span>
-                <span class="cm-title">Cross-Model Biomarker Concordance Matrix (0–100%)</span>
-                <span class="cm-sub">Click any cell to inspect its 1D PDP / ICE profile</span>
+                <span class="cm-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.title") }}</span>
+                <span class="cm-sub">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.subtitle") }}</span>
             </div>
             <div class="cm-actions">
                 <el-button
                     size="mini"
                     plain
                     icon="el-icon-download"
-                    title="Download vector SVG"
+                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.svg_title')"
                     :disabled="!hasData"
                     @click="exportSvg"
                 >
-                    SVG
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.svg") }}
                 </el-button>
                 <el-button
                     size="mini"
@@ -25,7 +25,7 @@
                     :disabled="!hasData"
                     @click="togglePin"
                 >
-                    {{ isPinned ? "Pinned" : "+ Pin" }}
+                    {{ isPinned ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.pin") }}
                 </el-button>
             </div>
         </div>
@@ -104,6 +104,9 @@ export default {
     },
     watch: {
         matrix: function() {
+            this.scheduleRender();
+        },
+        "$i18n.locale": function() {
             this.scheduleRender();
         }
     },
@@ -194,6 +197,10 @@ export default {
                 });
             }
 
+            var self = this;
+            var modelLabelTxt = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.tooltip_model");
+            var importanceLabelTxt = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.tooltip_importance");
+            var ctaTxt = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.tooltip_cta");
             var showCellText = feats.length <= 22 && models.length <= 8;
             var opt = {
                 backgroundColor: "#ffffff",
@@ -205,16 +212,25 @@ export default {
                     formatter: function(params) {
                         var d = (params && params.data) || {};
                         var val = Array.isArray(d.value) ? d.value[2] : 0;
+                        var rankSuffix = d.rank
+                            ? " " + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.tooltip_rank", { rank: d.rank }))
+                            : "";
                         return (
                             "<strong>" +
                             escapeHtml(d.featureLabel) +
-                            "</strong><br/>Model: <strong>" +
+                            "</strong><br/>" +
+                            escapeHtml(modelLabelTxt) +
+                            " <strong>" +
                             escapeHtml(d.modelLabel) +
-                            "</strong><br/>Importance: <strong>" +
+                            "</strong><br/>" +
+                            escapeHtml(importanceLabelTxt) +
+                            " <strong>" +
                             escapeHtml(Number(val).toFixed(1)) +
-                            "%</strong>" +
-                            (d.rank ? " (Rank #" + escapeHtml(d.rank) + ")" : "") +
-                            "<br/><span style='color:#93c5fd'>Click to inspect 1D PDP / ICE &rarr;</span>"
+                            "</strong>" +
+                            rankSuffix +
+                            "<br/><span style='color:#93c5fd'>" +
+                            escapeHtml(ctaTxt) +
+                            "</span>"
                         );
                     }
                 },
@@ -245,7 +261,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Cross-Model Importance",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.series_name"),
                         type: "heatmap",
                         data: cellData,
                         label: {
@@ -271,7 +287,6 @@ export default {
                 ]
             };
 
-            var self = this;
             this._lastOpt = opt;
             this._chart.setOption(opt, true);
             this._chart.resize();
@@ -300,7 +315,7 @@ export default {
             var self = this;
             if (this.isPinned) {
                 unpinFigure(this.pinSignature).then(function() {
-                    self.$message.info("Removed figure from Publication Pack.");
+                    self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.unpinned_info"));
                 });
                 return;
             }
@@ -309,12 +324,12 @@ export default {
             pinFigure({
                 signature: this.pinSignature,
                 stage: "exploration_varimp",
-                title: "Cross-Model Biomarker Concordance Matrix",
+                title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.pin_title"),
                 subtitle: this.modelList.join(" · "),
                 svgText: svg,
-                caption: "Normalized variable importance (0–100%) across selected trained models."
+                caption: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.pin_caption")
             }).then(function() {
-                self.$message.success("Pinned Cross-Model Concordance Matrix to Publication Pack.");
+                self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap.pinned_success"));
             });
         }
     }

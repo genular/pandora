@@ -1,8 +1,20 @@
 <template>
     <div class="sample-picker-card">
         <div class="sample-filter-row">
-            <span class="picker-eyebrow">Cohort Filter:</span>
-            <div class="filter-pills-group" role="group" aria-label="Filter holdout samples">
+            <span class="picker-label-help">
+                <span class="picker-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.cohort_filter_label") }}</span>
+                <help-tooltip
+                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.cohort_filter_help_title')"
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.cohort_filter_help')"
+                    :max-width="320"
+                    placement="top"
+                ></help-tooltip>
+            </span>
+            <div
+                class="filter-pills-group"
+                role="group"
+                :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.filter_group_aria')"
+            >
                 <button
                     v-for="flt in filterOptions"
                     :key="flt.key"
@@ -17,35 +29,51 @@
             </div>
 
             <div class="local-engine-toggle">
-                <el-button
+                <help-tooltip
                     v-if="samples.length >= 2 && !compareSampleId"
-                    size="mini"
-                    type="primary"
-                    plain
-                    round
-                    icon="el-icon-copy-document"
-                    title="Compare two holdout samples side-by-side"
-                    @click="enableAutoContrastSample"
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.compare_sample_tooltip')"
+                    placement="top"
                 >
-                    + Compare Sample
-                </el-button>
-                <el-button
+                    <el-button
+                        size="mini"
+                        type="primary"
+                        plain
+                        round
+                        icon="el-icon-copy-document"
+                        @click="enableAutoContrastSample"
+                    >
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.compare_sample") }}
+                    </el-button>
+                </help-tooltip>
+                <help-tooltip
                     v-else-if="compareSampleId"
-                    size="mini"
-                    type="warning"
-                    plain
-                    round
-                    icon="el-icon-close"
-                    title="Exit 2-sample contrast view"
-                    @click="$emit('select-compare-sample', '')"
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.clear_contrast_tooltip')"
+                    placement="top"
                 >
-                    Clear Contrast
-                </el-button>
+                    <el-button
+                        size="mini"
+                        type="warning"
+                        plain
+                        round
+                        icon="el-icon-close"
+                        @click="$emit('select-compare-sample', '')"
+                    >
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.clear_contrast") }}
+                    </el-button>
+                </help-tooltip>
 
-                <span class="picker-eyebrow">Attribution:</span>
+                <span class="picker-label-help">
+                    <span class="picker-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.attribution_label") }}</span>
+                    <help-tooltip
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.attribution_help_title')"
+                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.attribution_help')"
+                        :max-width="340"
+                        placement="top"
+                    ></help-tooltip>
+                </span>
                 <el-radio-group :value="localView" size="mini" @input="$emit('update:localView', $event)">
-                    <el-radio-button label="shapley">Shapley (Exact φ)</el-radio-button>
-                    <el-radio-button label="lime">LIME (Local R²)</el-radio-button>
+                    <el-radio-button :label="'shapley'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.attribution_shapley") }}</el-radio-button>
+                    <el-radio-button :label="'lime'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.attribution_lime") }}</el-radio-button>
                 </el-radio-group>
             </div>
         </div>
@@ -53,23 +81,29 @@
         <!-- Sample A Primary Picker Row -->
         <div class="sample-selector-row">
             <div class="sample-stepper-wrap">
-                <span v-if="compareSampleId" class="sample-slot-tag is-a">Sample A</span>
-                <el-button
-                    size="mini"
-                    plain
-                    circle
-                    icon="el-icon-arrow-left"
-                    title="Previous sample"
-                    :disabled="filteredSamples.length <= 1"
-                    @click="stepSample(-1)"
-                ></el-button>
+                <span v-if="compareSampleId" class="sample-slot-tag is-a">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.sample_a") }}</span>
+                <help-tooltip
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.prev_sample')"
+                    :wrap-focusable="true"
+                    placement="top"
+                >
+                    <el-button
+                        size="mini"
+                        plain
+                        circle
+                        icon="el-icon-arrow-left"
+                        :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.prev_sample')"
+                        :disabled="filteredSamples.length <= 1"
+                        @click="stepSample(-1)"
+                    ></el-button>
+                </help-tooltip>
 
                 <el-select
                     :value="activeSampleId"
                     filterable
                     size="small"
                     class="sample-select-input"
-                    placeholder="Search sample ID or outcome..."
+                    :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.search_sample_a')"
                     @change="handleSelectSample"
                 >
                     <el-option
@@ -81,30 +115,39 @@
                         <div class="sample-option-row">
                             <span class="opt-id">{{ s.sampleId }}</span>
                             <span class="opt-meta">
-                                True: <strong>{{ s.trueOutcome }}</strong> · Pred: <strong>{{ formatPredForModel(s) }}</strong>
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.option_true_label") }}
+                                <strong>{{ s.trueOutcome }}</strong> ·
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.option_pred_label") }}
+                                <strong>{{ formatPredForModel(s) }}</strong>
                             </span>
-                            <span v-if="isSampleError(s)" class="opt-err-badge">Error</span>
+                            <span v-if="isSampleError(s)" class="opt-err-badge">{{ $t("globals.common.error") }}</span>
                         </div>
                     </el-option>
                 </el-select>
 
-                <el-button
-                    size="mini"
-                    plain
-                    circle
-                    icon="el-icon-arrow-right"
-                    title="Next sample"
-                    :disabled="filteredSamples.length <= 1"
-                    @click="stepSample(1)"
-                ></el-button>
+                <help-tooltip
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.next_sample')"
+                    :wrap-focusable="true"
+                    placement="top"
+                >
+                    <el-button
+                        size="mini"
+                        plain
+                        circle
+                        icon="el-icon-arrow-right"
+                        :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.next_sample')"
+                        :disabled="filteredSamples.length <= 1"
+                        @click="stepSample(1)"
+                    ></el-button>
+                </help-tooltip>
             </div>
 
             <div v-if="currentSampleObj" class="sample-status-badges">
                 <span class="status-pill is-truth">
-                    Observed: <strong>{{ currentSampleObj.trueOutcome }}</strong>
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.observed_label") }} <strong>{{ currentSampleObj.trueOutcome }}</strong>
                 </span>
                 <span class="status-pill is-pred">
-                    {{ activeModel }} Pred: <strong>{{ formatPredForModel(currentSampleObj) }}</strong>
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.model_pred_label", { model: activeModel }) }} <strong>{{ formatPredForModel(currentSampleObj) }}</strong>
                     <span v-if="getPredLabelForModel(currentSampleObj)">({{ getPredLabelForModel(currentSampleObj) }})</span>
                 </span>
                 <span
@@ -112,7 +155,7 @@
                     :class="isSampleError(currentSampleObj) ? 'is-mismatch' : 'is-match'"
                 >
                     <i :class="isSampleError(currentSampleObj) ? 'el-icon-warning' : 'el-icon-circle-check'" aria-hidden="true"></i>
-                    {{ isSampleError(currentSampleObj) ? (outcomeMode === "classification" ? "Misclassified" : "High Residual / Discordant") : "Concordant" }}
+                    {{ formatSampleStatus(currentSampleObj) }}
                 </span>
             </div>
         </div>
@@ -120,13 +163,13 @@
         <!-- Sample B Contrastive Picker Row (only visible when Compare 2 Samples is active) -->
         <div v-if="compareSampleId" class="sample-selector-row is-compare-row">
             <div class="sample-stepper-wrap">
-                <span class="sample-slot-tag is-b">Sample B</span>
+                <span class="sample-slot-tag is-b">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.sample_b") }}</span>
                 <el-select
                     :value="compareSampleId"
                     filterable
                     size="small"
                     class="sample-select-input"
-                    placeholder="Select contrasting sample B..."
+                    :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.search_sample_b')"
                     @change="$emit('select-compare-sample', $event)"
                 >
                     <el-option
@@ -139,31 +182,38 @@
                         <div class="sample-option-row">
                             <span class="opt-id">{{ s.sampleId }}</span>
                             <span class="opt-meta">
-                                True: <strong>{{ s.trueOutcome }}</strong> · Pred: <strong>{{ formatPredForModel(s) }}</strong>
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.option_true_label") }}
+                                <strong>{{ s.trueOutcome }}</strong> ·
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.option_pred_label") }}
+                                <strong>{{ formatPredForModel(s) }}</strong>
                             </span>
-                            <span v-if="isSampleError(s)" class="opt-err-badge">Error</span>
+                            <span v-if="isSampleError(s)" class="opt-err-badge">{{ $t("globals.common.error") }}</span>
                         </div>
                     </el-option>
                 </el-select>
 
-                <el-button
-                    size="mini"
-                    plain
-                    round
-                    icon="el-icon-sort"
-                    title="Swap Sample A and Sample B"
-                    @click="swapSamples"
+                <help-tooltip
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.swap_ab_tooltip')"
+                    placement="top"
                 >
-                    Swap A/B
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        round
+                        icon="el-icon-sort"
+                        @click="swapSamples"
+                    >
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.swap_ab") }}
+                    </el-button>
+                </help-tooltip>
             </div>
 
             <div v-if="compareSampleObj" class="sample-status-badges">
                 <span class="status-pill is-truth">
-                    Observed: <strong>{{ compareSampleObj.trueOutcome }}</strong>
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.observed_label") }} <strong>{{ compareSampleObj.trueOutcome }}</strong>
                 </span>
                 <span class="status-pill is-pred">
-                    {{ activeModel }} Pred: <strong>{{ formatPredForModel(compareSampleObj) }}</strong>
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.model_pred_label", { model: activeModel }) }} <strong>{{ formatPredForModel(compareSampleObj) }}</strong>
                     <span v-if="getPredLabelForModel(compareSampleObj)">({{ getPredLabelForModel(compareSampleObj) }})</span>
                 </span>
                 <span
@@ -171,7 +221,7 @@
                     :class="isSampleError(compareSampleObj) ? 'is-mismatch' : 'is-match'"
                 >
                     <i :class="isSampleError(compareSampleObj) ? 'el-icon-warning' : 'el-icon-circle-check'" aria-hidden="true"></i>
-                    {{ isSampleError(compareSampleObj) ? (outcomeMode === "classification" ? "Misclassified" : "High Residual / Discordant") : "Concordant" }}
+                    {{ formatSampleStatus(compareSampleObj) }}
                 </span>
             </div>
         </div>
@@ -262,13 +312,32 @@ export default {
         },
         filterOptions: function () {
             return [
-                { key: "all", label: "All Samples", count: this.samples.length },
-                { key: "highest", label: "Highest Score", count: this.highestList.length },
-                { key: "lowest", label: "Lowest Score", count: this.lowestList.length },
-                { key: "borderline", label: "Borderline", count: this.borderlineList.length },
+                {
+                    key: "all",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.filter_all"),
+                    count: this.samples.length,
+                },
+                {
+                    key: "highest",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.filter_highest"),
+                    count: this.highestList.length,
+                },
+                {
+                    key: "lowest",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.filter_lowest"),
+                    count: this.lowestList.length,
+                },
+                {
+                    key: "borderline",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.filter_borderline"),
+                    count: this.borderlineList.length,
+                },
                 {
                     key: "errors",
-                    label: this.outcomeMode === "classification" ? "Misclassified" : "High Error",
+                    label:
+                        this.outcomeMode === "classification"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.filter_misclassified")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.filter_high_error"),
                     count: this.errorsList.length,
                 },
             ];
@@ -349,9 +418,23 @@ export default {
             var p = this.getPredNumForModel(s);
             return isFinite(p) ? p.toFixed(3) : "-";
         },
+        formatSampleStatus: function (s) {
+            if (this.isSampleError(s)) {
+                return this.outcomeMode === "classification"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.status_misclassified")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.status_high_residual");
+            }
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.status_concordant");
+        },
         formatSampleOptionLabel: function (s) {
-            var errTag = this.isSampleError(s) ? " [Mismatch]" : "";
-            return s.sampleId + " · True: " + s.trueOutcome + " · Pred: " + this.formatPredForModel(s) + errTag;
+            var params = {
+                sampleId: s.sampleId,
+                truth: s.trueOutcome,
+                pred: this.formatPredForModel(s),
+            };
+            return this.isSampleError(s)
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.option_label_mismatch", params)
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.option_label", params);
         },
         setFilter: function (key) {
             this.activeFilter = key;
@@ -451,6 +534,12 @@ export default {
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: #64748b;
+}
+
+.picker-label-help {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
 }
 
 .filter-pills-group {

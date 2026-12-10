@@ -15,14 +15,14 @@
                     <i class="el-icon-cpu"></i>
                 </span>
                 <div class="express-header-copy">
-                    <div class="express-header-title">Express AutoML Screening</div>
+                    <div class="express-header-title">{{ $t("components.ExpressAutoMLDialog.header.title") }}</div>
                     <div class="express-header-sub">
-                        {{ methodLabel || "Embedding" }} &middot; {{ fileName || "dataset" }}
+                        {{ displayMethodLabel }} &middot; {{ displayFileName }}
                     </div>
                 </div>
             </div>
             <span class="express-mode-badge" :class="isDualMode ? 'is-dual' : 'is-rest'">
-                {{ isDualMode ? "Cohort A vs. Cohort B \u2014 Dual Lasso" : "Cohort A vs. Rest" }}
+                {{ isDualMode ? $t("components.ExpressAutoMLDialog.header.mode_dual") : $t("components.ExpressAutoMLDialog.header.mode_rest") }}
             </span>
         </div>
 
@@ -31,39 +31,49 @@
             <div class="success-icon-ring" aria-hidden="true">
                 <i class="el-icon-check"></i>
             </div>
-            <h3 class="success-title">Analysis Queued Successfully</h3>
+            <h3 class="success-title">{{ $t("components.ExpressAutoMLDialog.success.title") }}</h3>
             <p class="success-subtitle">
-                Training runs asynchronously in the background. You can track live progress from the top workflow bar without leaving Discovery.
+                {{ $t("components.ExpressAutoMLDialog.success.subtitle") }}
             </p>
             <div class="success-meta-grid">
                 <div class="success-meta-item">
-                    <span class="meta-k">Queue ID</span>
+                    <span class="meta-k">{{ $t("components.ExpressAutoMLDialog.success.queue_id") }}</span>
                     <strong class="meta-v tabular-num">#{{ launchResult.queueId }}</strong>
                 </div>
                 <div class="success-meta-item">
-                    <span class="meta-k">Ensemble</span>
-                    <strong class="meta-v">{{ launchResult.modelIds.length }} models ({{ launchResult.presetLabel }})</strong>
+                    <span class="meta-k">{{ $t("components.ExpressAutoMLDialog.success.ensemble") }}</span>
+                    <strong class="meta-v">{{ $tc("components.ExpressAutoMLDialog.success.ensemble_value", launchResult.modelIds.length, { count: launchResult.modelIds.length, preset: launchResult.presetLabel }) }}</strong>
                 </div>
                 <div class="success-meta-item is-wide">
-                    <span class="meta-k">Derived Workspace CSV</span>
+                    <span class="meta-k">{{ $t("components.ExpressAutoMLDialog.success.derived_csv") }}</span>
                     <strong class="meta-v is-mono">{{ launchResult.fileRecord.basename }}</strong>
                 </div>
                 <div class="success-meta-item">
-                    <span class="meta-k">Target Column</span>
+                    <span class="meta-k">{{ $t("components.ExpressAutoMLDialog.success.target_column") }}</span>
                     <strong class="meta-v is-mono">{{ launchResult.outcomeColumn }}</strong>
                 </div>
                 <div class="success-meta-item">
-                    <span class="meta-k">Classes</span>
-                    <strong class="meta-v">{{ launchResult.labelA }} vs. {{ launchResult.labelB }}</strong>
+                    <span class="meta-k">{{ $t("components.ExpressAutoMLDialog.success.classes") }}</span>
+                    <strong class="meta-v">{{ $t("components.ExpressAutoMLDialog.success.classes_value", { labelA: launchResult.labelA, labelB: launchResult.labelB }) }}</strong>
                 </div>
                 <div class="success-meta-item is-wide">
-                    <span class="meta-k">Models</span>
+                    <span class="meta-k">{{ $t("components.ExpressAutoMLDialog.success.models") }}</span>
                     <span class="meta-v is-tags">
-                        <span v-for="mid in launchResult.modelIds" :key="'sm_' + mid" class="mini-code-pill">{{ mid }}</span>
+                        <help-tooltip
+                            v-for="mid in launchResult.modelIds"
+                            :key="'sm_' + mid"
+                            :title="mid"
+                            :content="getModelTooltip(mid)"
+                            placement="top"
+                            :max-width="260"
+                            wrap-focusable
+                        >
+                            <span class="mini-code-pill" :class="{ 'has-tip': Boolean(getModelTooltip(mid)) }">{{ mid }}</span>
+                        </help-tooltip>
                     </span>
                 </div>
                 <div v-if="launchResult.excludedColumns.length > 0" class="success-meta-item is-wide">
-                    <span class="meta-k">Leakage Shield Excluded ({{ launchResult.excludedColumns.length }})</span>
+                    <span class="meta-k">{{ $t("components.ExpressAutoMLDialog.success.excluded_heading", { count: launchResult.excludedColumns.length }) }}</span>
                     <span class="meta-v is-muted">{{ launchResult.excludedColumns.join(", ") }}</span>
                 </div>
             </div>
@@ -78,7 +88,7 @@
                         <i class="el-icon-loading" aria-hidden="true"></i>
                         {{ currentStepLabel }}
                     </span>
-                    <span class="stepper-elapsed tabular-num">{{ elapsedSeconds }}s</span>
+                    <span class="stepper-elapsed tabular-num">{{ $t("components.ExpressAutoMLDialog.stepper.elapsed", { seconds: elapsedSeconds }) }}</span>
                 </div>
                 <div class="stepper-track">
                     <div
@@ -117,7 +127,7 @@
                         plain
                         @click="handleExcludeInvalidAndRetry"
                     >
-                        Exclude {{ errorInvalidCols.length }} flagged col{{ errorInvalidCols.length === 1 ? "" : "s" }} &amp; retry
+                        {{ $tc("components.ExpressAutoMLDialog.error.exclude_and_retry", errorInvalidCols.length, { count: errorInvalidCols.length }) }}
                     </el-button>
                     <el-button
                         v-if="!isRunning"
@@ -126,7 +136,7 @@
                         plain
                         @click="handleAdvancedSetup"
                     >
-                        Open in Full Setup &rarr;
+                        {{ $t("components.ExpressAutoMLDialog.error.open_full_setup") }}
                     </el-button>
                 </div>
             </div>
@@ -135,14 +145,14 @@
             <section class="express-section">
                 <div class="section-heading">
                     <span class="section-num">1</span>
-                    <span class="section-title">Target Subgroup Definition</span>
+                    <span class="section-title">{{ $t("components.ExpressAutoMLDialog.sections.target.title") }}</span>
                 </div>
 
                 <div class="target-inputs-grid">
                     <div class="field-group">
                         <label class="field-label" :for="uid + '_label_a'">
                             <span class="dot is-indigo" aria-hidden="true"></span>
-                            Cohort A Label
+                            {{ $t("components.ExpressAutoMLDialog.sections.target.label_a") }}
                         </label>
                         <el-input
                             :id="uid + '_label_a'"
@@ -150,14 +160,14 @@
                             size="small"
                             maxlength="48"
                             :disabled="isRunning"
-                            placeholder="Selected"
+                            :placeholder="$t('components.ExpressAutoMLDialog.sections.target.placeholder_a')"
                         ></el-input>
                     </div>
 
                     <div class="field-group">
                         <label class="field-label" :for="uid + '_label_b'">
                             <span class="dot" :class="isDualMode ? 'is-emerald' : 'is-slate'" aria-hidden="true"></span>
-                            {{ isDualMode ? "Cohort B Label" : "Rest Label" }}
+                            {{ isDualMode ? $t("components.ExpressAutoMLDialog.sections.target.label_b_dual") : $t("components.ExpressAutoMLDialog.sections.target.label_b_rest") }}
                         </label>
                         <el-input
                             :id="uid + '_label_b'"
@@ -165,19 +175,19 @@
                             size="small"
                             maxlength="48"
                             :disabled="isRunning"
-                            :placeholder="isDualMode ? 'Cohort_B' : 'Other'"
+                            :placeholder="isDualMode ? $t('components.ExpressAutoMLDialog.sections.target.placeholder_b_dual') : $t('components.ExpressAutoMLDialog.sections.target.placeholder_b_rest')"
                         ></el-input>
                     </div>
 
                     <div class="field-group">
-                        <label class="field-label" :for="uid + '_target_col'">Target Column Name</label>
+                        <label class="field-label" :for="uid + '_target_col'">{{ $t("components.ExpressAutoMLDialog.sections.target.target_column") }}</label>
                         <el-input
                             :id="uid + '_target_col'"
                             v-model="targetColumn"
                             size="small"
                             maxlength="48"
                             :disabled="isRunning"
-                            placeholder="lasso_cohort"
+                            :placeholder="$t('components.ExpressAutoMLDialog.sections.target.placeholder_target')"
                         ></el-input>
                     </div>
                 </div>
@@ -201,7 +211,7 @@
                             <span class="tabular-num">{{ countA }} ({{ pctA }}%)</span>
                         </span>
                         <span class="bal-total tabular-num">
-                            {{ totalModelingCount }} samples<template v-if="isDualMode && excludedRowCount > 0"> &middot; {{ excludedRowCount }} excluded</template>
+                            {{ $tc("components.ExpressAutoMLDialog.sections.target.samples_count", totalModelingCount, { count: totalModelingCount }) }}<template v-if="isDualMode && excludedRowCount > 0"> {{ $t("components.ExpressAutoMLDialog.sections.target.excluded_rows", { count: excludedRowCount }) }}</template>
                         </span>
                         <span class="bal-side is-b">
                             <span class="tabular-num">{{ countB }} ({{ pctB }}%)</span>
@@ -209,7 +219,11 @@
                             <span class="dot" :class="isDualMode ? 'is-emerald' : 'is-slate'" aria-hidden="true"></span>
                         </span>
                     </div>
-                    <div class="balance-bar-track" role="img" :aria-label="cleanLabelA + ' ' + pctA + '% vs ' + cleanLabelB + ' ' + pctB + '%'">
+                    <div
+                        class="balance-bar-track"
+                        role="img"
+                        :aria-label="$t('components.ExpressAutoMLDialog.sections.target.balance_aria', { labelA: cleanLabelA, pctA: pctA, labelB: cleanLabelB, pctB: pctB })"
+                    >
                         <div class="balance-bar-a" :style="{ width: pctA + '%' }"></div>
                         <div class="balance-bar-b" :class="{ 'is-dual': isDualMode }" :style="{ width: pctB + '%' }"></div>
                     </div>
@@ -217,17 +231,25 @@
                     <div v-if="isImbalanced" class="imbalance-row">
                         <span class="imbalance-pill">
                             <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                            Class imbalance ({{ minorityPctText }} minority)
+                            {{ $t("components.ExpressAutoMLDialog.sections.target.imbalance_pill", { pct: minorityPctText }) }}
                         </span>
-                        <label class="upsample-toggle">
-                            <el-switch
-                                v-model="upsampleMinority"
-                                :disabled="isRunning"
-                                active-color="#4f46e5"
-                                inactive-color="#cbd5e1"
-                            ></el-switch>
-                            <span>Up-sample minority class (in-fold)</span>
-                        </label>
+                        <span class="upsample-control">
+                            <label class="upsample-toggle">
+                                <el-switch
+                                    v-model="upsampleMinority"
+                                    :disabled="isRunning"
+                                    active-color="#4f46e5"
+                                    inactive-color="#cbd5e1"
+                                ></el-switch>
+                                <span>{{ $t("components.ExpressAutoMLDialog.sections.target.upsample_label") }}</span>
+                            </label>
+                            <help-tooltip
+                                :title="$t('components.ExpressAutoMLDialog.sections.target.upsample_title')"
+                                :content="$t('components.ExpressAutoMLDialog.sections.target.upsample_tooltip')"
+                                placement="top"
+                                :max-width="320"
+                            />
+                        </span>
                     </div>
                 </div>
             </section>
@@ -236,47 +258,61 @@
             <section class="express-section">
                 <div class="section-heading">
                     <span class="section-num">2</span>
-                    <span class="section-title">Automatic Leakage Shield</span>
+                    <span class="section-title">{{ $t("components.ExpressAutoMLDialog.sections.shield.title") }}</span>
+                    <help-tooltip
+                        :title="$t('components.ExpressAutoMLDialog.sections.shield.help_title')"
+                        :content="$t('components.ExpressAutoMLDialog.sections.shield.help_tooltip')"
+                        placement="top"
+                        :max-width="360"
+                        tone="warning"
+                    />
                     <span v-if="effectiveInspectLoading" class="section-status-pill">
-                        <i class="el-icon-loading" aria-hidden="true"></i> Scanning columns&hellip;
+                        <i class="el-icon-loading" aria-hidden="true"></i> {{ $t("components.ExpressAutoMLDialog.sections.shield.scanning") }}
                     </span>
                     <span v-else-if="excludedCount > 0" class="section-status-pill is-shielded tabular-num">
-                        {{ excludedCount }} / {{ leakageItems.length }} excluded
+                        {{ $t("components.ExpressAutoMLDialog.sections.shield.excluded_ratio", { excluded: excludedCount, total: leakageItems.length }) }}
                     </span>
                     <div v-if="leakageItems.length > 1 && !isRunning" class="shield-bulk-links">
-                        <button type="button" class="text-link-btn" @click="setAllShieldExcluded(true)">Exclude all</button>
+                        <button type="button" class="text-link-btn" @click="setAllShieldExcluded(true)">{{ $t("components.ExpressAutoMLDialog.sections.shield.exclude_all") }}</button>
                         <span class="sep">&middot;</span>
-                        <button type="button" class="text-link-btn" @click="setAllShieldExcluded(false)">Keep all</button>
+                        <button type="button" class="text-link-btn" @click="setAllShieldExcluded(false)">{{ $t("components.ExpressAutoMLDialog.sections.shield.keep_all") }}</button>
                     </div>
                 </div>
 
                 <div class="shield-banner">
                     <i class="el-icon-lock shield-icon" aria-hidden="true"></i>
                     <span>
-                        Excluded automatically so models learn from real numeric features instead of cheating on sample IDs or known metadata/outcomes. Click any chip to toggle.
+                        {{ $t("components.ExpressAutoMLDialog.sections.shield.banner") }}
                     </span>
                 </div>
 
                 <div v-if="leakageItems.length > 0" class="shield-chips-wrap">
-                    <button
+                    <el-tooltip
                         v-for="item in leakageItems"
                         :key="'shield_' + item.key"
-                        type="button"
-                        class="shield-chip"
-                        :class="{ 'is-excluded': isCandidateExcluded(item.key) }"
-                        :disabled="isRunning"
-                        :aria-pressed="isCandidateExcluded(item.key) ? 'true' : 'false'"
-                        :title="(isCandidateExcluded(item.key) ? 'Excluded from predictors: ' : 'Included in predictors: ') + item.original + ' (' + formatReasonLabel(item.reason) + ')'"
-                        @click="toggleShieldCandidate(item.key)"
+                        :content="getShieldChipTooltip(item)"
+                        placement="top"
+                        :open-delay="150"
                     >
-                        <i :class="isCandidateExcluded(item.key) ? 'el-icon-circle-close' : 'el-icon-circle-check'" aria-hidden="true"></i>
-                        <span class="chip-col-name">{{ item.original }}</span>
-                        <span class="chip-reason">{{ formatReasonLabel(item.reason) }}</span>
-                    </button>
+                        <span>
+                            <button
+                                type="button"
+                                class="shield-chip"
+                                :class="{ 'is-excluded': isCandidateExcluded(item.key) }"
+                                :disabled="isRunning"
+                                :aria-pressed="isCandidateExcluded(item.key) ? 'true' : 'false'"
+                                @click="toggleShieldCandidate(item.key)"
+                            >
+                                <i :class="isCandidateExcluded(item.key) ? 'el-icon-circle-close' : 'el-icon-circle-check'" aria-hidden="true"></i>
+                                <span class="chip-col-name">{{ item.original }}</span>
+                                <span class="chip-reason">{{ formatReasonLabel(item.reason) }}</span>
+                            </button>
+                        </span>
+                    </el-tooltip>
                 </div>
                 <div v-else-if="!effectiveInspectLoading" class="shield-empty-note">
                     <i class="el-icon-circle-check" aria-hidden="true"></i>
-                    <span>No obvious sample-ID, constant, or categorical metadata columns detected.</span>
+                    <span>{{ $t("components.ExpressAutoMLDialog.sections.shield.empty_note") }}</span>
                 </div>
             </section>
 
@@ -284,10 +320,10 @@
             <section class="express-section">
                 <div class="section-heading">
                     <span class="section-num">3</span>
-                    <span class="section-title">Model Ensemble Preset</span>
+                    <span class="section-title">{{ $t("components.ExpressAutoMLDialog.sections.preset.title") }}</span>
                 </div>
 
-                <div class="preset-cards-grid" role="radiogroup" aria-label="Model ensemble preset">
+                <div class="preset-cards-grid" role="radiogroup" :aria-label="$t('components.ExpressAutoMLDialog.sections.preset.radiogroup_aria')">
                     <button
                         v-for="preset in presets"
                         :key="preset.key"
@@ -305,15 +341,49 @@
                         </div>
                         <p class="preset-card-desc">{{ preset.description }}</p>
                         <div class="preset-model-list">
-                            <span v-for="mId in preset.ids" :key="preset.key + '_' + mId" class="mini-code-pill">{{ mId }}</span>
+                            <help-tooltip
+                                v-for="mId in preset.ids"
+                                :key="preset.key + '_' + mId"
+                                :title="mId"
+                                :content="getModelTooltip(mId)"
+                                placement="top"
+                                :max-width="260"
+                                :wrap-focusable="false"
+                            >
+                                <span class="mini-code-pill has-tip">{{ mId }}</span>
+                            </help-tooltip>
                         </div>
                     </button>
                 </div>
 
                 <div class="preprocess-summary-line">
                     <i class="el-icon-s-operation" aria-hidden="true"></i>
-                    <span>
-                        In-fold leak-free: <code>zv, nzv, medianImpute, center, scale</code> &middot; 75/25 stratified split<template v-if="effectiveImbalanceSampling === 'up'"> &middot; <code>up</code>-sampled minority</template>
+                    <span class="preprocess-summary-text">
+                        <span>{{ $t("components.ExpressAutoMLDialog.sections.preset.preprocess_prefix") }}</span>
+                        <span v-for="(tok, tIdx) in preprocessTokens" :key="'pp_' + tok.code" class="preprocess-token-item">
+                            <help-tooltip
+                                :title="tok.code"
+                                :content="tok.tooltip"
+                                placement="top"
+                                :max-width="260"
+                                wrap-focusable
+                            >
+                                <code class="preprocess-token">{{ tok.code }}</code>
+                            </help-tooltip><span v-if="tIdx < preprocessTokens.length - 1">, </span>
+                        </span>
+                        <span> &middot; {{ $t("components.ExpressAutoMLDialog.sections.preset.preprocess_split") }}</span>
+                        <template v-if="effectiveImbalanceSampling === 'up'">
+                            <span> &middot; </span>
+                            <help-tooltip
+                                :title="upsampleTokenCode"
+                                :content="$t('components.ExpressAutoMLDialog.preprocess_tips.up')"
+                                placement="top"
+                                :max-width="260"
+                                wrap-focusable
+                            >
+                                <code class="preprocess-token">{{ upsampleTokenCode }}</code>
+                            </help-tooltip><span>{{ $t("components.ExpressAutoMLDialog.sections.preset.preprocess_upsampled_suffix") }}</span>
+                        </template>
                     </span>
                 </div>
             </section>
@@ -323,10 +393,10 @@
         <div slot="footer" class="express-dialog-footer">
             <template v-if="launchResult">
                 <el-button size="small" @click="dialogVisible = false">
-                    Stay in Discovery (track in top bar)
+                    {{ $t("components.ExpressAutoMLDialog.footer.stay_in_discovery") }}
                 </el-button>
                 <el-button size="small" type="primary" icon="el-icon-s-data" class="btn-express-primary" @click="openQueueDashboard">
-                    Open Queue Dashboard
+                    {{ $t("components.ExpressAutoMLDialog.footer.open_dashboard") }}
                 </el-button>
             </template>
             <template v-else>
@@ -338,11 +408,11 @@
                     :disabled="isRunning || Boolean(labelValidationError) || !hasEnoughSamples"
                     @click="handleAdvancedSetup"
                 >
-                    Customize in Full Setup &rarr;
+                    {{ $t("components.ExpressAutoMLDialog.footer.customize_full_setup") }}
                 </el-button>
                 <div class="footer-right-actions">
                     <el-button size="small" :disabled="isRunning || advancedLoading" @click="dialogVisible = false">
-                        Cancel
+                        {{ $t("globals.buttons.cancel") }}
                     </el-button>
                     <el-button
                         size="small"
@@ -353,7 +423,7 @@
                         :disabled="isRunning || advancedLoading || Boolean(labelValidationError) || !hasEnoughSamples"
                         @click="handleLaunchExpress"
                     >
-                        Launch Express AutoML
+                        {{ $t("components.ExpressAutoMLDialog.footer.launch") }}
                     </el-button>
                 </div>
             </template>
@@ -379,32 +449,70 @@ import { updateTrainingStage } from "@/utils/closedLoopSession";
 var PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
 var EXPRESS_PREPROCESS = ["zv", "nzv", "medianImpute", "center", "scale"];
 
-var EXPRESS_PRESETS = [
+var EXPRESS_PRESET_DEFS = [
     {
         key: "fast_baseline",
-        label: "Fast 5-Model Screening",
-        description: "Fastest closed-loop screening across linear, Bayesian, and tree baselines.",
+        labelKey: "components.ExpressAutoMLDialog.sections.preset.fast_baseline_label",
+        descKey: "components.ExpressAutoMLDialog.sections.preset.fast_baseline_desc",
         ids: ["rpart", "lda", "glmnet", "nb", "rf"],
     },
     {
         key: "interpretable",
-        label: "Interpretable Clinical",
-        description: "Transparent coefficients, regularized linear weights, and readable rules.",
+        labelKey: "components.ExpressAutoMLDialog.sections.preset.interpretable_label",
+        descKey: "components.ExpressAutoMLDialog.sections.preset.interpretable_desc",
         ids: ["glm", "glmnet", "bayesglm", "lda", "rpart", "C5.0"],
     },
     {
         key: "tree_boosting",
-        label: "Tree & Boosting Power",
-        description: "High-capacity non-linear ensembles for complex omics interactions.",
+        labelKey: "components.ExpressAutoMLDialog.sections.preset.tree_boosting_label",
+        descKey: "components.ExpressAutoMLDialog.sections.preset.tree_boosting_desc",
         ids: ["rf", "ranger", "xgbTree", "gbm", "C5.0", "rpart"],
     },
 ];
 
-var LAUNCH_STEPS = [
-    { num: 1, label: "1/4 Exporting cohort CSV", shortLabel: "1/4 Export CSV" },
-    { num: 2, label: "2/4 Uploading to Workspace", shortLabel: "2/4 Upload" },
-    { num: 3, label: "3/4 Validating split & packages", shortLabel: "3/4 Validate" },
-    { num: 4, label: "4/4 Queueing models", shortLabel: "4/4 Queue" },
+var MODEL_TOOLTIP_KEYS = {
+    rpart: "components.ExpressAutoMLDialog.models.rpart",
+    lda: "components.ExpressAutoMLDialog.models.lda",
+    glmnet: "components.ExpressAutoMLDialog.models.glmnet",
+    nb: "components.ExpressAutoMLDialog.models.nb",
+    rf: "components.ExpressAutoMLDialog.models.rf",
+    glm: "components.ExpressAutoMLDialog.models.glm",
+    bayesglm: "components.ExpressAutoMLDialog.models.bayesglm",
+    "C5.0": "components.ExpressAutoMLDialog.models.c50",
+    ranger: "components.ExpressAutoMLDialog.models.ranger",
+    xgbTree: "components.ExpressAutoMLDialog.models.xgbTree",
+    gbm: "components.ExpressAutoMLDialog.models.gbm",
+};
+
+var PREPROCESS_TOOLTIP_KEYS = {
+    zv: "components.ExpressAutoMLDialog.preprocess_tips.zv",
+    nzv: "components.ExpressAutoMLDialog.preprocess_tips.nzv",
+    medianImpute: "components.ExpressAutoMLDialog.preprocess_tips.medianImpute",
+    center: "components.ExpressAutoMLDialog.preprocess_tips.center",
+    scale: "components.ExpressAutoMLDialog.preprocess_tips.scale",
+};
+
+var LAUNCH_STEP_DEFS = [
+    {
+        num: 1,
+        labelKey: "components.ExpressAutoMLDialog.stepper.step_1_label",
+        shortKey: "components.ExpressAutoMLDialog.stepper.step_1_short",
+    },
+    {
+        num: 2,
+        labelKey: "components.ExpressAutoMLDialog.stepper.step_2_label",
+        shortKey: "components.ExpressAutoMLDialog.stepper.step_2_short",
+    },
+    {
+        num: 3,
+        labelKey: "components.ExpressAutoMLDialog.stepper.step_3_label",
+        shortKey: "components.ExpressAutoMLDialog.stepper.step_3_short",
+    },
+    {
+        num: 4,
+        labelKey: "components.ExpressAutoMLDialog.stepper.step_4_label",
+        shortKey: "components.ExpressAutoMLDialog.stepper.step_4_short",
+    },
 ];
 
 var uidCounter = 0;
@@ -568,7 +676,7 @@ function extractMessageColumnNames(rawData) {
     return out;
 }
 
-function parsePreAnalysisFailure(respData) {
+function parsePreAnalysisFailure(respData, translateFn) {
     var details = [];
     var invalidCols = [];
     var seenInvalid = Object.create(null);
@@ -602,15 +710,16 @@ function parsePreAnalysisFailure(respData) {
                 }
             }
             if (cols.length > 0) {
-                var preview = cols.slice(0, 6).join(", ") + (cols.length > 6 ? " (+" + (cols.length - 6) + " more)" : "");
-                details.push("Non-numeric or invalid columns detected: " + preview + ".");
+                var moreSuffix = cols.length > 6 ? translateFn("components.ExpressAutoMLDialog.messages.invalid_cols_more", { count: cols.length - 6 }) : "";
+                var preview = cols.slice(0, 6).join(", ") + moreSuffix;
+                details.push(translateFn("components.ExpressAutoMLDialog.messages.invalid_cols_list", { preview: preview }));
             } else {
-                details.push("One or more predictor columns contain non-numeric or invalid values.");
+                details.push(translateFn("components.ExpressAutoMLDialog.messages.invalid_cols_generic"));
             }
         } else if (code === "no_resamples") {
-            details.push("No valid train/test resamples could be generated for this cohort size (try selecting slightly larger cohorts or adjusting settings in Full Setup).");
+            details.push(translateFn("components.ExpressAutoMLDialog.messages.no_resamples"));
         } else if (code === "queue_exists") {
-            details.push("An identical analysis queue already exists on your Dashboard.");
+            details.push(translateFn("components.ExpressAutoMLDialog.messages.queue_exists"));
         } else if (code) {
             details.push(code.replace(/_/g, " ") + (msg.data ? ": " + String(msg.data) : ""));
         }
@@ -714,11 +823,11 @@ export default {
         },
         fileName: {
             type: String,
-            default: "dataset",
+            default: "",
         },
         methodLabel: {
             type: String,
-            default: "Embedding",
+            default: "",
         },
         mode: {
             type: String,
@@ -811,19 +920,54 @@ export default {
                 this.$emit("update:visible", Boolean(val));
             },
         },
-        presets() {
-            return EXPRESS_PRESETS;
+        upsampleTokenCode: function () {
+            return "up";
         },
-        launchSteps() {
-            return LAUNCH_STEPS;
+        displayFileName: function () {
+            return this.fileName || this.$t("components.ExpressAutoMLDialog.defaults.dataset");
         },
-        selectedPreset() {
-            for (var i = 0; i < EXPRESS_PRESETS.length; i++) {
-                if (EXPRESS_PRESETS[i].key === this.selectedPresetKey) {
-                    return EXPRESS_PRESETS[i];
+        displayMethodLabel: function () {
+            return this.methodLabel || this.$t("components.ExpressAutoMLDialog.defaults.embedding");
+        },
+        preprocessTokens: function () {
+            var self = this;
+            return EXPRESS_PREPROCESS.map(function (code) {
+                var key = PREPROCESS_TOOLTIP_KEYS[code];
+                return {
+                    code: code,
+                    tooltip: key ? String(self.$t(key)) : "",
+                };
+            });
+        },
+        presets: function () {
+            var self = this;
+            return EXPRESS_PRESET_DEFS.map(function (def) {
+                return {
+                    key: def.key,
+                    label: String(self.$t(def.labelKey)),
+                    description: String(self.$t(def.descKey)),
+                    ids: def.ids,
+                };
+            });
+        },
+        launchSteps: function () {
+            var self = this;
+            return LAUNCH_STEP_DEFS.map(function (def) {
+                return {
+                    num: def.num,
+                    label: String(self.$t(def.labelKey)),
+                    shortLabel: String(self.$t(def.shortKey)),
+                };
+            });
+        },
+        selectedPreset: function () {
+            var list = this.presets;
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].key === this.selectedPresetKey) {
+                    return list[i];
                 }
             }
-            return EXPRESS_PRESETS[0];
+            return list[0];
         },
         isDualMode() {
             return this.mode === "dual" && Array.isArray(this.cohortBRowIndices) && this.cohortBRowIndices.length > 0;
@@ -887,34 +1031,37 @@ export default {
         cleanTargetColumn() {
             return sanitizeToken(this.targetColumn, "lasso_cohort");
         },
-        sanitizedPreviewNote() {
+        sanitizedPreviewNote: function () {
             var changes = [];
             var rawA = String(this.labelA || "").trim();
             var rawB = String(this.labelB || "").trim();
             var rawCol = String(this.targetColumn || "").trim();
             if (rawA && rawA !== this.cleanLabelA) {
-                changes.push('Cohort A \u2192 "' + this.cleanLabelA + '"');
+                changes.push(this.$t("components.ExpressAutoMLDialog.sections.target.sanitize_a", { value: this.cleanLabelA }));
             }
             if (rawB && rawB !== this.cleanLabelB) {
-                changes.push((this.isDualMode ? "Cohort B" : "Rest") + ' \u2192 "' + this.cleanLabelB + '"');
+                var bKey = this.isDualMode
+                    ? "components.ExpressAutoMLDialog.sections.target.sanitize_b_dual"
+                    : "components.ExpressAutoMLDialog.sections.target.sanitize_b_rest";
+                changes.push(this.$t(bKey, { value: this.cleanLabelB }));
             }
             if (rawCol && rawCol !== this.cleanTargetColumn) {
-                changes.push('Column \u2192 "' + this.cleanTargetColumn + '"');
+                changes.push(this.$t("components.ExpressAutoMLDialog.sections.target.sanitize_col", { value: this.cleanTargetColumn }));
             }
             if (changes.length === 0) {
                 return "";
             }
-            return "R-safe labels applied on export: " + changes.join(", ") + ".";
+            return this.$t("components.ExpressAutoMLDialog.sections.target.sanitize_note", { changes: changes.join(", ") });
         },
-        labelValidationError() {
+        labelValidationError: function () {
             if (!this.hasEnoughSamples) {
-                return "Both classes need at least 2 samples to run binary classification.";
+                return this.$t("components.ExpressAutoMLDialog.validation.min_samples");
             }
             if (!String(this.labelA || "").trim() || !String(this.labelB || "").trim()) {
-                return "Provide non-empty labels for both cohorts.";
+                return this.$t("components.ExpressAutoMLDialog.validation.non_empty_labels");
             }
             if (this.cleanLabelA.toLowerCase() === this.cleanLabelB.toLowerCase()) {
-                return "Cohort labels must be distinct (case-insensitive).";
+                return this.$t("components.ExpressAutoMLDialog.validation.distinct_labels");
             }
             return "";
         },
@@ -997,13 +1144,14 @@ export default {
         isRunning() {
             return Boolean(this.expressLoading);
         },
-        currentStepLabel() {
-            for (var i = 0; i < LAUNCH_STEPS.length; i++) {
-                if (LAUNCH_STEPS[i].num === this.activeStep) {
-                    return LAUNCH_STEPS[i].label + "\u2026";
+        currentStepLabel: function () {
+            var steps = this.launchSteps;
+            for (var i = 0; i < steps.length; i++) {
+                if (steps[i].num === this.activeStep) {
+                    return steps[i].label + "\u2026";
                 }
             }
-            return "Preparing Express AutoML\u2026";
+            return this.$t("components.ExpressAutoMLDialog.stepper.preparing");
         },
         exportCacheKey() {
             return [
@@ -1101,24 +1249,37 @@ export default {
                 this.$set(this.userToggledKeys, items[i].key, true);
             }
         },
-        formatReasonLabel(reason) {
+        getModelTooltip: function (modelId) {
+            var key = MODEL_TOOLTIP_KEYS[modelId];
+            return key ? String(this.$t(key)) : "";
+        },
+        getShieldChipTooltip: function (item) {
+            var key = this.isCandidateExcluded(item.key)
+                ? "components.ExpressAutoMLDialog.sections.shield.chip_excluded_tooltip"
+                : "components.ExpressAutoMLDialog.sections.shield.chip_included_tooltip";
+            return String(this.$t(key, {
+                column: item.original,
+                reason: this.formatReasonLabel(item.reason),
+            }));
+        },
+        formatReasonLabel: function (reason) {
             var r = String(reason || "").toLowerCase();
             if (r === "id_like") {
-                return "ID-like";
+                return this.$t("components.ExpressAutoMLDialog.sections.shield.reasons.id_like");
             }
             if (r === "categorical_metadata") {
-                return "Metadata";
+                return this.$t("components.ExpressAutoMLDialog.sections.shield.reasons.categorical_metadata");
             }
             if (r === "constant") {
-                return "Constant";
+                return this.$t("components.ExpressAutoMLDialog.sections.shield.reasons.constant");
             }
             if (r === "active_group") {
-                return "Grouping";
+                return this.$t("components.ExpressAutoMLDialog.sections.shield.reasons.active_group");
             }
             if (r === "non_numeric" || r === "high_cardinality_text") {
-                return "Non-numeric";
+                return this.$t("components.ExpressAutoMLDialog.sections.shield.reasons.non_numeric");
             }
-            return r ? r.replace(/_/g, " ") : "Metadata";
+            return r ? r.replace(/_/g, " ") : this.$t("components.ExpressAutoMLDialog.sections.shield.reasons.categorical_metadata");
         },
         fetchFallbackInspect() {
             if (this.fileId === null || typeof this.fileId === "undefined" || this.fileId === "" || !this.hasEnoughSamples) {
@@ -1181,10 +1342,11 @@ export default {
                 this._elapsedTimer = null;
             }
         },
-        resolveTempFilePath(msg, cancelToken) {
+        resolveTempFilePath: function (msg, cancelToken) {
+            var self = this;
             var hash = msg && (msg.objectHash || msg.artifactToken || msg.saveObjectHash || msg.saveDatasetHash);
             if (!hash) {
-                return Promise.reject(new Error("Missing exported object hash."));
+                return Promise.reject(new Error(this.$t("components.ExpressAutoMLDialog.messages.missing_object_hash")));
             }
             return getDatasetTempPath({ objectHash: hash }, { cancelToken: cancelToken }).then(function (resp) {
                 if (resp && resp.data && resp.data.success === true) {
@@ -1193,7 +1355,7 @@ export default {
                         return artifactHash;
                     }
                 }
-                throw new Error("Could not resolve temporary CSV artifact token.");
+                throw new Error(self.$t("components.ExpressAutoMLDialog.messages.resolve_token_failed"));
             });
         },
         ensureExportedWorkspaceFile(cancelToken, onStep) {
@@ -1230,7 +1392,7 @@ export default {
                         var serverMsg =
                             response && response.data && typeof response.data.message === "string"
                                 ? response.data.message
-                                : "Cohort CSV export failed.";
+                                : self.$t("components.ExpressAutoMLDialog.messages.export_failed");
                         throw new Error(serverMsg);
                     }
                     if (response.data.message.annotationColumn) {
@@ -1246,12 +1408,12 @@ export default {
                 })
                 .then(function (uploadResp) {
                     if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true || !uploadResp.data.message) {
-                        throw new Error("Could not upload cohort CSV to Workspace.");
+                        throw new Error(self.$t("components.ExpressAutoMLDialog.messages.upload_failed"));
                     }
                     var newFile = uploadResp.data.message;
                     var fileRecord = buildWorkspaceFileRecord(newFile);
                     if (!fileRecord) {
-                        throw new Error("Invalid file metadata returned from Workspace.");
+                        throw new Error(self.$t("components.ExpressAutoMLDialog.messages.invalid_file_meta"));
                     }
                     var headerEntries = extractHeaderEntries(newFile);
                     self.$emit("saved-to-workspace", newFile);
@@ -1463,7 +1625,12 @@ export default {
                         startedAt: null,
                     });
 
-                    self.$message.success('Created "' + bundle.fileRecord.basename + '" with target column ' + bundle.actualAnnCol + ".");
+                    self.$message.success(
+                        self.$t("components.ExpressAutoMLDialog.messages.created_for_setup", {
+                            filename: bundle.fileRecord.basename,
+                            column: bundle.actualAnnCol,
+                        })
+                    );
                     self.$emit("update:visible", false);
                     self.$router.push({
                         path: "/apps/supervised-learning/start-analysis",
@@ -1476,7 +1643,7 @@ export default {
                     if (axios.isCancel(err)) {
                         return;
                     }
-                    self.errorMessage = err && err.message ? err.message : "Could not prepare dataset for Full Analysis Setup.";
+                    self.errorMessage = err && err.message ? err.message : self.$t("components.ExpressAutoMLDialog.messages.prepare_setup_failed");
                 });
         },
         handleLaunchExpress() {
@@ -1518,7 +1685,7 @@ export default {
                     self.activeStep = 3;
                     var hit = findHeaderEntry(bundle.headerEntries, bundle.actualAnnCol);
                     if (!hit || !hit.entry) {
-                        throw new Error('Could not locate generated target column "' + bundle.actualAnnCol + '" in uploaded CSV header.');
+                        throw new Error(self.$t("components.ExpressAutoMLDialog.messages.missing_target_column", { column: bundle.actualAnnCol }));
                     }
                     state.outcomeObj = toFeatureObject(hit.entry, bundle.actualAnnCol, hit.index + 1, 2);
                     state.excludeFeatures = self.mapExcludedHeaderObjects(bundle.headerEntries, bundle.actualAnnCol, state.outcomeObj);
@@ -1526,14 +1693,14 @@ export default {
                         return f.original;
                     });
                     if (bundle.headerEntries.length - 1 - state.excludeFeatures.length < 1) {
-                        throw new Error("All candidate predictor columns are excluded by the Leakage Shield. Uncheck at least 1 column to train a model.");
+                        throw new Error(self.$t("components.ExpressAutoMLDialog.messages.all_excluded"));
                     }
                     return self.ensurePackagesLoaded(bundle.fileRecord, source.token);
                 })
                 .then(function (allPackages) {
                     var matched = matchPresetPackages(allPackages, preset.ids);
                     if (matched.length === 0) {
-                        throw new Error("No binary classification algorithms are currently available on the backend.");
+                        throw new Error(self.$t("components.ExpressAutoMLDialog.messages.no_algorithms"));
                     }
                     state.matchedPkgs = matched;
                     state.matchedPkgInternalIds = matched.map(function (pkg) {
@@ -1593,11 +1760,13 @@ export default {
                         if (queueID > 0) {
                             cancelDatasetQueueTask({ queueID: queueID }, { silentError: true }).catch(function () {});
                         }
-                        var parsedErr = parsePreAnalysisFailure(respData || {});
+                        var parsedErr = parsePreAnalysisFailure(respData || {}, function (key, params) {
+                            return self.$t(key, params);
+                        });
                         var err = new Error(
                             validCount === 0 && respData && respData.success === true
-                                ? "Pre-analysis validation produced no valid train/test resamples for Express AutoML."
-                                : "Pre-analysis validation could not queue this cohort automatically."
+                                ? self.$t("components.ExpressAutoMLDialog.messages.no_valid_resamples")
+                                : self.$t("components.ExpressAutoMLDialog.messages.preanalysis_failed")
                         );
                         err.details = parsedErr.details;
                         err.invalidCols = parsedErr.invalidCols;
@@ -1622,7 +1791,7 @@ export default {
                         if (state.queueID > 0) {
                             cancelDatasetQueueTask({ queueID: state.queueID }, { silentError: true }).catch(function () {});
                         }
-                        throw new Error("The backend declined to queue the validated analysis task. Try opening it in Full Setup.");
+                        throw new Error(self.$t("components.ExpressAutoMLDialog.messages.queue_declined"));
                     }
 
                     var fileRecord = state.bundle.fileRecord;
@@ -1656,7 +1825,10 @@ export default {
                         fileRecord: fileRecord,
                     });
                     self.$message.success(
-                        "Express AutoML Queue #" + state.queueID + " started (" + state.matchedPkgInternalIds.length + " models)."
+                        self.$tc("components.ExpressAutoMLDialog.messages.queue_started", state.matchedPkgInternalIds.length, {
+                            queueId: state.queueID,
+                            count: state.matchedPkgInternalIds.length,
+                        })
                     );
                 })
                 .catch(function (err) {
@@ -1666,7 +1838,7 @@ export default {
                     if (axios.isCancel(err)) {
                         return;
                     }
-                    self.errorMessage = err && err.message ? err.message : "Could not launch Express AutoML.";
+                    self.errorMessage = err && err.message ? err.message : self.$t("components.ExpressAutoMLDialog.messages.launch_failed");
                     self.errorDetails = err && Array.isArray(err.details) ? err.details : [];
                     self.errorInvalidCols = err && Array.isArray(err.invalidCols) ? err.invalidCols : [];
                 });
@@ -2116,6 +2288,12 @@ export default {
     font-weight: 600;
 }
 
+.upsample-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
 .upsample-toggle {
     display: inline-flex;
     align-items: center;
@@ -2301,6 +2479,11 @@ export default {
     font-family: monospace;
     font-size: 10.5px;
     font-weight: 600;
+
+    &.has-tip {
+        cursor: help;
+        border-bottom: 1px dotted #94a3b8;
+    }
 }
 
 .preprocess-summary-line {
@@ -2321,6 +2504,11 @@ export default {
         background: #e2e8f0;
         padding: 0 4px;
         border-radius: 3px;
+    }
+
+    .preprocess-token {
+        cursor: help;
+        border-bottom: 1px dotted #94a3b8;
     }
 }
 

@@ -1,3 +1,5 @@
+import { tKey } from "@/utils/i18n";
+
 export function formatBytes(bytes) {
     var num = Number(bytes);
     if (!isFinite(num) || num <= 0) {
@@ -33,44 +35,44 @@ export function formatDuration(seconds) {
 export function roleMeta(role) {
     var r = parseInt(role, 10) || 2;
     if (r === 1) {
-        return { label: "Global Admin", tone: "admin", icon: "fa fa-shield" };
+        return { label: tKey("views.admin.common.roles.global_admin"), tone: "admin", icon: "fa fa-shield" };
     }
     if (r === 3) {
-        return { label: "Org Admin", tone: "org-admin", icon: "el-icon-office-building" };
+        return { label: tKey("views.admin.common.roles.org_admin"), tone: "org-admin", icon: "el-icon-office-building" };
     }
     if (r === 4) {
-        return { label: "Org User", tone: "org-user", icon: "el-icon-user" };
+        return { label: tKey("views.admin.common.roles.org_user"), tone: "org-user", icon: "el-icon-user" };
     }
-    return { label: "Standard User", tone: "user", icon: "el-icon-user" };
+    return { label: tKey("views.admin.common.roles.standard_user"), tone: "user", icon: "el-icon-user" };
 }
 
 export function queueStatusMeta(status) {
     var s = parseInt(status, 10);
     if (s === 0) {
-        return { label: "Draft", tone: "muted" };
+        return { label: tKey("views.admin.common.statuses.draft"), tone: "muted" };
     }
     if (s === 1) {
-        return { label: "Queued", tone: "info" };
+        return { label: tKey("views.admin.common.statuses.queued"), tone: "info" };
     }
     if (s === 2) {
-        return { label: "Canceled", tone: "muted" };
+        return { label: tKey("views.admin.common.statuses.canceled"), tone: "muted" };
     }
     if (s === 3 || s === 4) {
-        return { label: "Running", tone: "running" };
+        return { label: tKey("views.admin.common.statuses.running"), tone: "running" };
     }
     if (s === 5) {
-        return { label: "Completed", tone: "success" };
+        return { label: tKey("views.admin.common.statuses.completed"), tone: "success" };
     }
     if (s === 6) {
-        return { label: "Failed", tone: "danger" };
+        return { label: tKey("views.admin.common.statuses.failed"), tone: "danger" };
     }
     if (s === 7) {
-        return { label: "Paused", tone: "warning" };
+        return { label: tKey("views.admin.common.statuses.paused"), tone: "warning" };
     }
     if (s === 8) {
-        return { label: "Resumed", tone: "running" };
+        return { label: tKey("views.admin.common.statuses.resumed"), tone: "running" };
     }
-    return { label: "Status " + s, tone: "muted" };
+    return { label: tKey("views.admin.common.statuses.unknown_status", { status: s }), tone: "muted" };
 }
 
 export function copyTextToClipboard(text) {

@@ -1,15 +1,23 @@
 {
-    "components": {
-        "ErrorLog": {
-            "dialog": {
-                "title": "Error Log Overview",
-                "help-us": "Please help us improve PANDORA and report following errors to our github tracker.",
-                "more-info": "More information here"
-            },
-            "table": {
-                "title": "General information",
-                "message": "Message"
-            }
-        }
+  "components": {
+    "ErrorLog": {
+      "dialog": {
+        "title": "Error Log Overview",
+        "help-us": "Please help us improve PANDORA and report following errors to our github tracker.",
+        "more-info": "More information here"
+      },
+      "actions": {
+        "clear": "Clear error log",
+        "copy": "Copy error log to clipboard"
+      },
+      "table": {
+        "title": "General information",
+        "message": "Message",
+        "info": "Info",
+        "error_in": "{tag} error in {info}",
+        "url": "URL",
+        "traceback": "Traceback"
+      }
     }
+  }
 }

@@ -1,0 +1,15 @@
+{
+  "components": {
+    "ColumnSelect": {
+      "placeholder": "Type to search columns...",
+      "missing_values_title": "Missing values: {value}",
+      "unique_values_title": "Unique values",
+      "unique_badge": "{count}u",
+      "categorical_title": "Categorical / non-numeric",
+      "categorical_badge": "cat",
+      "truncated_hint": "Showing {shown} of {total} — type to filter",
+      "na_lt_one": "<1% NA",
+      "na_percent": "{pct}% NA"
+    }
+  }
+}

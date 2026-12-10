@@ -3,9 +3,9 @@
         <div class="exploration-context-bar">
             <div class="context-bar-top">
                 <div class="context-title-block">
-                    <h2 class="context-heading">Results Exploration</h2>
+                    <h2 class="context-heading">{{ $t("views.apps.supervised_learning.exploration.header.title") }}</h2>
                     <p class="context-subtitle">
-                        Inspect dataset splits, compare trained models, and explore variable importance &amp; ROC curves
+                        {{ $t("views.apps.supervised_learning.exploration.header.subtitle") }}
                     </p>
                 </div>
                 <div class="header-badges">
@@ -14,28 +14,28 @@
                         <span>{{ outcomeModeLabel }}</span>
                     </span>
                     <el-tooltip placement="top" v-if="selectedQueueID">
-                        <div slot="content">{{ $t("globals.buttons.copy") }} ({{ $t("views.apps.supervised_learning.exploration.header.selected_queue") }}: {{ selectedQueueID }})</div>
+                        <div slot="content">{{ $t("views.apps.supervised_learning.exploration.header.copy_tooltip", { action: $t("globals.buttons.copy"), label: $t("views.apps.supervised_learning.exploration.header.selected_queue"), value: selectedQueueID }) }}</div>
                         <button type="button" class="context-pill is-queue" @click="copyToClipboard(selectedQueueID, $event)">
                             <i class="el-icon-collection-tag" aria-hidden="true"></i>
-                            <span>Queue #{{ selectedQueueID }}</span>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.header.queue_pill", { id: selectedQueueID }) }}</span>
                         </button>
                     </el-tooltip>
                     <el-tooltip placement="top" v-if="selectedFeatureSetId > 0">
-                        <div slot="content">{{ $t("globals.buttons.copy") }} ({{ $t("views.apps.supervised_learning.exploration.header.selected_dataset") }}: {{ selectedFeatureSetId }})</div>
+                        <div slot="content">{{ $t("views.apps.supervised_learning.exploration.header.copy_tooltip", { action: $t("globals.buttons.copy"), label: $t("views.apps.supervised_learning.exploration.header.selected_dataset"), value: selectedFeatureSetId }) }}</div>
                         <button type="button" class="context-pill is-split" @click="copyToClipboard(selectedFeatureSetId, $event)">
                             <i class="el-icon-files" aria-hidden="true"></i>
-                            <span>Split #{{ selectedFeatureSetId }}</span>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.header.split_pill", { id: selectedFeatureSetId }) }}</span>
                         </button>
                     </el-tooltip>
                     <el-tooltip placement="top" v-if="selectedModelsIDs.length > 0">
-                        <div slot="content">{{ $t("globals.buttons.copy") }} (IDs: {{ selectedModelsIDs.join(", ") }})</div>
+                        <div slot="content">{{ $t("views.apps.supervised_learning.exploration.header.copy_ids_tooltip", { action: $t("globals.buttons.copy"), ids: selectedModelsIDs.join(", ") }) }}</div>
                         <button type="button" class="context-pill is-models" @click="copyToClipboard(JSON.stringify(selectedModelsIDs), $event)">
                             <i class="el-icon-cpu" aria-hidden="true"></i>
-                            <span>{{ selectedModelsIDs.length }} {{ selectedModelsIDs.length === 1 ? "model" : "models" }} selected</span>
+                            <span>{{ $tc("views.apps.supervised_learning.exploration.header.models_selected", selectedModelsIDs.length, { count: selectedModelsIDs.length }) }}</span>
                         </button>
                     </el-tooltip>
                     <span v-else-if="selectedFeatureSetId > 0" class="context-pill is-neutral">
-                        0 models selected
+                        {{ $tc("views.apps.supervised_learning.exploration.header.models_selected", 0, { count: 0 }) }}
                     </span>
                     <el-button
                         v-if="hasSelectedQueue && !loadError"
@@ -46,29 +46,29 @@
                         :disabled="selectedFeatureSetId < 1"
                         @click="manuscriptDialogVisible = true"
                     >
-                        Manuscript / Report
+                        {{ $t("views.apps.supervised_learning.exploration.header.manuscript_report") }}
                     </el-button>
                 </div>
             </div>
 
             <div v-if="hasSelectedQueue" class="context-bar-controls">
                 <div class="control-group">
-                    <label class="control-label">Outcome</label>
+                    <label class="control-label">{{ $t("views.apps.supervised_learning.exploration.controls.outcome_label") }}</label>
                     <el-select
                         class="header-select"
                         v-model="selectedOutcomeOptionsIDs"
                         collapse-tags
                         size="small"
                         multiple
-                        placeholder="Outcome class"
+                        :placeholder="$t('views.apps.supervised_learning.exploration.controls.outcome_placeholder')"
                         @change="handleOutcomeSelectionChange"
                     >
-                        <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
+                        <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="$t('views.apps.supervised_learning.exploration.controls.outcome_option', { name: getOutcomeOptionLabel(item) })" :value="item.id">
                         </el-option>
                     </el-select>
                 </div>
                 <div class="control-group">
-                    <label class="control-label">Performance metrics</label>
+                    <label class="control-label">{{ $t("views.apps.supervised_learning.exploration.controls.performance_label") }}</label>
                     <el-select
                         class="header-select"
                         v-model="jobDetailsData.performance"
@@ -90,15 +90,15 @@
         <div v-if="!hasSelectedQueue" class="exploration-state-alert">
             <el-alert
                 type="warning"
-                title="No analysis queue selected"
+                :title="$t('views.apps.supervised_learning.exploration.alerts.no_queue_title')"
                 show-icon
                 :closable="false"
             >
                 <div class="alert-body-content">
-                    <span>Select a completed supervised learning queue from the Dashboard to explore dataset splits, trained models, and evaluation plots.</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.alerts.no_queue_description") }}</span>
                     <div class="alert-action-row">
                         <el-button type="primary" size="small" icon="el-icon-back" @click="goToDashboard">
-                            Go to Dashboard
+                            {{ $t("views.apps.supervised_learning.exploration.alerts.go_to_dashboard") }}
                         </el-button>
                     </div>
                 </div>
@@ -108,7 +108,7 @@
         <div v-else-if="loadError" class="exploration-state-alert">
             <el-alert
                 type="error"
-                title="Unable to load queue exploration results"
+                :title="$t('views.apps.supervised_learning.exploration.alerts.load_error_title')"
                 show-icon
                 :closable="false"
             >
@@ -116,7 +116,7 @@
                     <span>{{ loadError }}</span>
                     <div class="alert-action-row">
                         <el-button type="primary" size="small" icon="el-icon-back" @click="goToDashboard">
-                            Back to Dashboard
+                            {{ $t("views.apps.supervised_learning.exploration.alerts.back_to_dashboard") }}
                         </el-button>
                     </div>
                 </div>
@@ -137,10 +137,10 @@
                 </keep-alive>
             </div>
             <el-tabs v-else v-model="activeTabName" type="border-card" class="tab-container">
-                <el-tab-pane v-for="item in tabMapOptions" :label="item.label" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
+                <el-tab-pane v-for="item in tabMapOptions" :label="$t(item.labelKey)" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
                     <span slot="label">
                         <i :class="item.icon"></i>
-                        {{ item.label }}
+                        {{ $t(item.labelKey) }}
                     </span>
                     <keep-alive>
                         <tab-pane
@@ -226,7 +226,7 @@ export default {
             manuscriptDialogVisible: false,
             lastExternalCohortResult: null,
             tabMapOptions: [
-                { label: "Datasets", key: "datasetsTab", icon: "el-icon-date", restriction: ["jobDetailsData", "resamplesList"] }
+                { labelKey: "views.apps.supervised_learning.exploration.tabs.datasets", key: "datasetsTab", icon: "el-icon-date", restriction: ["jobDetailsData", "resamplesList"] }
             ],
 
             initialMeasurements: [],
@@ -258,12 +258,12 @@ export default {
         },
         outcomeModeLabel() {
             if (this.outcomeMode === "survival") {
-                return "Survival Analysis";
+                return this.$t("views.apps.supervised_learning.exploration.outcome_modes.survival");
             }
             if (this.outcomeMode === "regression") {
-                return "Continuous Regression";
+                return this.$t("views.apps.supervised_learning.exploration.outcome_modes.regression");
             }
-            return "Classification";
+            return this.$t("views.apps.supervised_learning.exploration.outcome_modes.classification");
         },
         activeTabName: {
             get() {
@@ -796,7 +796,7 @@ export default {
                         this._loadedQueueID = null;
                         this.jobDetailsData = createEmptyJobDetailsData();
                         var serverMsg = response && response.data && typeof response.data.message === "string" ? response.data.message.trim() : "";
-                        this.loadError = serverMsg || ("Could not load Queue #" + String(requestedQueueID) + ". It may have been deleted or is unavailable.");
+                        this.loadError = serverMsg || this.$t("views.apps.supervised_learning.exploration.errors.load_unavailable", { id: String(requestedQueueID) });
                         // Something went wrong, cannot fetch details from Server
                         this.$message({
                             message: this.$t("globals.errors.request_general"),
@@ -817,7 +817,7 @@ export default {
                     this._cancelSource = null;
                     this._loadedQueueID = null;
                     this.jobDetailsData = createEmptyJobDetailsData();
-                    this.loadError = "Could not load Queue #" + String(requestedQueueID) + ". Please check your connection or return to the Dashboard.";
+                    this.loadError = this.$t("views.apps.supervised_learning.exploration.errors.load_connection", { id: String(requestedQueueID) });
                     console.log(error);
                     this.explorationLoading = false;
                 });
@@ -874,26 +874,21 @@ export default {
         copyToClipboard(content, event) {
             clipboard(content, event);
         },
+        getOutcomeOptionLabel(item) {
+            if (!item) {
+                return "";
+            }
+            if (Number(item.id) === 0 || item.class_remapped === "overall") {
+                return this.$t("views.apps.supervised_learning.exploration.controls.outcome_overall");
+            }
+            return item.class_original || "";
+        },
         getPerformanceVariableTitle(item) {
             var key = "globals.performanceVariables.options." + String(item) + ".title";
             if (item && this.$te(key)) {
                 return this.$t(key);
             }
-            var fallbackMap = {
-                RMSE: "RMSE",
-                Rsquared: "R-squared (R2)",
-                MAE: "MAE",
-                PearsonR: "Pearson r",
-                SpearmanRho: "Spearman rho",
-                MedAE: "Median AE",
-                ExplainedVariance: "Explained Variance",
-                CIndex: "Harrell's C-Index",
-                LogRankPValue: "Log-rank p-value",
-                HazardRatio: "Hazard Ratio (HR)",
-                IntegratedBrier: "Integrated Brier Score",
-                MedianSurvival: "Median Survival"
-            };
-            return fallbackMap[item] || String(item || "");
+            return String(item || "");
         },
         handleExternalCohortComplete(payload) {
             this.lastExternalCohortResult = payload || null;

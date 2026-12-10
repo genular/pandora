@@ -1,0 +1,185 @@
+{
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "BatchVarianceAuditPanel": {
+              "title": "Batch & Metadata Variance Audit",
+              "subtitle": "Quantify technical vs. biological variance via PVCA-lite and marginal PERMANOVA, detect pairwise confounding, and preview batch correction before modeling.",
+              "preprocess_tag": "Pre-process: {methods}",
+              "help": {
+                "title": "How to read this audit",
+                "intro": "Use this audit before predictive modeling to measure how much variance in your feature matrix aligns with technical factors (e.g., plate, site, run) versus biological variables (e.g., outcome, treatment), and to catch confounded designs early.",
+                "pvca": "PVCA-lite: Projects the preprocessed numeric matrix onto principal components capturing dominant variance, fits a linear model of the selected metadata factors on each PC (Type II sums of squares, with sequential Type I fallback if factors are aliased), and aggregates variance shares weighted by each PC's eigenvalue alongside the unexplained residual share.",
+                "permanova": "Marginal PERMANOVA (vegan::adonis2): Runs a non-parametric permutation test on pairwise Euclidean sample distances with by = \"margin\", evaluating each factor's unique variance contribution (R²) after controlling for every other included factor simultaneously.",
+                "exploratory_caveat": "Exploratory preview vs. leak-free SIMON modeling: Preview batch adjustment shown here is fit on the entire dataset strictly for visual diagnosis. Because full-dataset adjustment leaks distributional information across splits, always use the handoff button to configure train-only batch adjustment inside SIMON, where correction parameters are fit strictly within training data and resampling folds.",
+                "confounding": "Pairwise confounding detection: Tests every pair of selected metadata columns using an appropriate association metric (Cramér's V, ANOVA η², Kruskal ε², or Spearman ρ) and flags severe collinearity (≥ 0.70), pure batches containing only a single class, or empty contingency-table cells where batch correction can erase genuine biology."
+              },
+              "fields": {
+                "factors_label": "Metadata Factors (1–8)",
+                "factors_tooltip": "Choose 1 to 8 non-constant categorical or numeric metadata columns to evaluate jointly in PVCA-lite, marginal PERMANOVA, and the pairwise confounding matrix. High-cardinality text columns (>50 unique values) are omitted automatically.",
+                "factors_placeholder": "Select 1 to 8 metadata columns",
+                "batch_label": "Primary Batch Column (optional)",
+                "batch_tooltip": "Technical grouping factor such as processing batch, center, plate, or sequencing run. Selecting a batch column unlocks the exploratory before-vs-after PVCA and PCA preview as well as one-click handoff to SIMON.",
+                "batch_placeholder": "Enables adjustment preview",
+                "outcome_label": "Primary Outcome Column (optional)",
+                "outcome_tooltip": "Biological endpoint or phenotype of interest. Highlighted in the Outcome Variance KPI card, optional PCA scatter coloring, and severe Batch × Outcome confounding alerts.",
+                "outcome_placeholder": "Highlights batch × outcome",
+                "preview_method_label": "Preview Method",
+                "preview_method_tooltip": "EB ComBat applies empirical-Bayes shrinkage to adjust both batch mean shifts and scale/variance differences (stabilizing small batches). Batch Centering shifts per-batch means only without rescaling variance. OLS Residualize subtracts linear ordinary least-squares effects of batch per feature. ComBat + OLS combines EB ComBat with residual linear removal. All previews here are fit on the full dataset for exploration only — fit train-only adjustment in SIMON for modeling.",
+                "permanova_perms_label": "PERMANOVA Perms",
+                "permanova_perms_tooltip": "Number of random permutations used by vegan::adonis2 to compute empirical p-values. More permutations stabilize estimates and lower the minimum attainable p-value, 1 / (perms + 1): 0.0100 for 99, 0.0050 for 199, and 0.0020 for 499, at moderately higher compute time.",
+                "meta_num_levels": "num · {count} lvls",
+                "meta_numeric": "numeric",
+                "meta_levels": "{count} lvls"
+              },
+              "actions": {
+                "run_audit": "Run Variance Audit",
+                "open_in_simon": "Configure Train-Only Adjustment in SIMON →",
+                "svg": "SVG",
+                "pin": "+ Pin",
+                "pinned": "Pinned"
+              },
+              "empty": {
+                "title": "No variance audit run yet",
+                "description": "Choose 1–8 candidate metadata factors (plus an optional primary batch and outcome column), then click {action}."
+              },
+              "kpi": {
+                "batch_label": "Batch Variance (Before → After)",
+                "batch_tooltip": "PC-weighted PVCA-lite percentage of variance attributed to the Primary Batch column before and after exploratory preview adjustment. A large drop alongside preserved Outcome Variance suggests removable technical shift.",
+                "outcome_label": "Outcome Variance (Before → After)",
+                "outcome_tooltip": "PC-weighted PVCA-lite percentage of variance attributed to the Primary Outcome column before and after exploratory preview adjustment. A sharp decline after batch adjustment warns that biological signal overlaps with batch.",
+                "residual_label": "Residual Unexplained",
+                "residual_tooltip": "Percentage of retained-PC variance not explained by the selected metadata factors. Includes unmeasured biology, individual heterogeneity, nonlinear structure, and measurement noise.",
+                "confounding_label": "Confounding Risk",
+                "confounding_tooltip": "Highest pairwise dependency risk across selected metadata factors, prioritizing Batch × Outcome overlap. Severe indicates strength ≥ 0.70 or a pure batch containing only one class.",
+                "no_batch_selected": "No primary batch selected",
+                "no_outcome_selected": "No primary outcome selected",
+                "not_in_pvca": "{column} not in PVCA model",
+                "delta_pp": "{column} ({diff} pp)",
+                "before_only": "{column} (before only)",
+                "variable_features": "{used} variable features",
+                "variable_features_of_total": "{used} / {total} variable features",
+                "batch_outcome_confounded": "Batch × outcome confounded",
+                "severe_pairs_flagged": "{count} severe pair flagged | {count} severe pairs flagged",
+                "add_two_factors": "Add ≥ 2 factors to test",
+                "pairs_checked": "{count} pair checked | {count} pairs checked"
+              },
+              "severity": {
+                "severe": "Severe",
+                "single_factor": "Single Factor",
+                "moderate": "Moderate",
+                "mild": "Mild",
+                "low": "Low"
+              },
+              "confounding_alert": {
+                "batch_outcome_title": "Severe Batch × Outcome Confounding Detected — Batch Adjustment May Remove True Biological Signal",
+                "general_title": "Severe Pairwise Confounding Detected Among Selected Metadata Factors",
+                "pair_item": "{factorA} × {factorB} ({metric} = {value})",
+                "pair_item_flagged": "{factorA} × {factorB} ({metric} = {value}, {flags})",
+                "metric_fallback": "assoc",
+                "flag_pure_batch": "pure batch",
+                "flag_zero_cells": "zero cells"
+              },
+              "pvca": {
+                "title": "PVCA-lite Variance Partitioning",
+                "tooltip": "Stacked horizontal breakdown of weighted variance explained across retained principal components before (and, when a primary batch is set, after) exploratory preview adjustment. Shares sum to 100% including Residual.",
+                "subtitle": "Weighted across {pcs} PCs ({cumVar}% cumulative variance, n={rows} complete rows, {varianceType}).",
+                "variance_type_1": "Type I sequential fallback",
+                "variance_type_2": "Type II SS",
+                "before_bar": "Before Adjustment",
+                "after_bar": "After {method} Preview",
+                "export_subtext": "{pcs} PCs ({cumVar}% cumulative var)",
+                "pin_caption": "Exploratory PVCA-lite variance decomposition across {pcs} PCs ({cumVar}% cumulative variance)."
+              },
+              "pca": {
+                "title": "PCA PC1 – PC2 Preview: Before vs. After {method}",
+                "no_adjustment_applied": "No adjustment applied by preview fit.",
+                "color_batch": "Batch",
+                "color_outcome": "Outcome",
+                "before_pane": "Before Adjustment",
+                "after_pane": "After {method} Preview",
+                "hint_select_batch": "Select a {field} above and re-run the audit to display the side-by-side Before vs. After PC1–PC2 scatter preview.",
+                "caption_subsampled": "Displaying stratified subsample of {displayed} / {total} samples. Colored by {colorBy}.",
+                "caption_all": "Displaying all {displayed} samples. Colored by {colorBy}.",
+                "axis_pc1": "PC1 ({pct}%)",
+                "axis_pc2": "PC2 ({pct}%)",
+                "tooltip_coords": "PC1: {pc1} · PC2: {pc2}",
+                "pin_title": "PCA Before vs. After {method}",
+                "pin_subtitle_color": "colored by {colorBy}",
+                "pin_caption": "Exploratory PC1–PC2 comparison before and after {method} preview (colored by {colorBy})."
+              },
+              "permanova": {
+                "title": "Marginal PERMANOVA (vegan::adonis2)",
+                "tooltip": "Multivariate permutation ANOVA fitted with by = \"margin\" so each row reflects the unique variance explained by that factor given all other factors in the formula (independent of column entry order).",
+                "subtitle": "Euclidean distance · by margin · {perms} permutations · n={rows}",
+                "subsampled_note": "(stratified subsample from {total} complete rows)",
+                "col_factor": "Factor",
+                "col_df": "Df",
+                "col_df_tooltip": "Degrees of freedom consumed by the factor (levels − 1 for categorical columns; 1 for continuous numeric columns; remaining degrees of freedom for Residual).",
+                "col_r2": "R² (%)",
+                "col_r2_tooltip": "Marginal percentage of total multivariate Euclidean sum of squares uniquely attributable to this factor after adjusting for all other factors. Under correlated designs, marginal terms do not need to sum to 100%.",
+                "col_pseudo_f": "Pseudo-F",
+                "col_pseudo_f_tooltip": "Multivariate F-ratio comparing a factor's marginal mean square to the residual mean square. Larger values indicate stronger separation relative to residual dispersion.",
+                "col_p_value": "p-value",
+                "unavailable": "Marginal PERMANOVA results are unavailable for this factor configuration."
+              },
+              "confounding": {
+                "title": "Pairwise Confounding Matrix",
+                "tooltip": "Cross-checks pairs of metadata columns to spot collinearity or imbalanced cross-tabulations before removing batch effects. Batch × Outcome pairs are pinned to the top.",
+                "subtitle": "Association strength across metadata factors, batch, and outcome (severe when strength ≥ 0.70 or a batch contains a single class).",
+                "col_factor_a": "Factor A",
+                "col_factor_b": "Factor B",
+                "col_metric": "Metric",
+                "col_metric_tooltip": "Effect-size metric selected by variable pair type: Cramér's V (0–1) for categorical × categorical, ANOVA η² or non-parametric Kruskal-Wallis ε² (0–1) for categorical × numeric, and Spearman rank correlation ρ (−1 to +1) for numeric × numeric.",
+                "col_strength": "Strength",
+                "col_p_value": "p-value",
+                "col_flags": "Pure Batch / Zero Cells",
+                "col_flags_tooltip": "Pure Batch: at least one categorical level (e.g., a batch) contains exclusively a single level of the paired variable, making technical and biological effects inseparable. Zero Cells: one or more cross-tabulation combinations have zero observed samples, indicating an incomplete/unbalanced factorial design.",
+                "col_severity": "Severity",
+                "batch_outcome_badge": "Batch × Outcome",
+                "flag_pure_batch": "Pure batch",
+                "flag_zero_cells": "Zero cells",
+                "empty_hint": "Select at least 2 valid metadata factors (or add batch and outcome columns) to evaluate pairwise confounding."
+              },
+              "metrics": {
+                "cramers_v": "Cramér's V",
+                "kruskal_epsilon2": "Kruskal ε²",
+                "anova_eta2": "ANOVA η²",
+                "spearman_rho": "Spearman ρ"
+              },
+              "warnings": {
+                "heading": "Audit Notes & Warnings ({count})",
+                "dropped_factor": "Dropped factor \"{column}\": {reason}",
+                "reason_invalid": "invalid",
+                "pvca_before_type1": "PVCA-lite (Before) used sequential Type I SS fallback.",
+                "pvca_before_type1_aliased": "PVCA-lite (Before) used sequential Type I SS fallback due to aliased pair(s): {pairs}.",
+                "pvca_after_type1": "PVCA-lite (After) used sequential Type I SS fallback.",
+                "pvca_after_type1_aliased": "PVCA-lite (After) used sequential Type I SS fallback due to aliased pair(s): {pairs}.",
+                "preview_fallback": "Batch adjustment preview fallback: {reason}"
+              },
+              "labels": {
+                "residual": "Residual",
+                "missing": "Missing",
+                "all": "All",
+                "row_fallback": "Row_{index}"
+              },
+              "messages": {
+                "compute_failed": "Could not compute batch variance audit.",
+                "compute_error": "Failed to compute batch variance audit.",
+                "pvca_svg_failed": "Could not render PVCA-lite SVG.",
+                "pvca_pinned": "Pinned PVCA-lite chart to Publication Figure Pack.",
+                "pvca_unpinned": "Removed PVCA-lite chart from Publication Figure Pack.",
+                "pca_svg_failed": "Could not render Before/After PCA SVG.",
+                "pca_pinned": "Pinned Before/After PCA comparison to Publication Figure Pack.",
+                "pca_unpinned": "Removed Before/After PCA comparison from Publication Figure Pack.",
+                "figure_pack_error": "Could not update Publication Figure Pack."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

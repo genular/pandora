@@ -1,0 +1,230 @@
+{
+  "components": {
+    "TerminalComponent": {
+      "tabs": {
+        "logs_mobile": "Console"
+      },
+      "scope": {
+        "group_aria": "Log scope",
+        "my_activity_short": "Mine",
+        "system_short": "Sys"
+      },
+      "dock": {
+        "group_aria": "Panel dock position",
+        "bottom": "Dock bottom",
+        "right": "Dock right",
+        "float": "Float window"
+      },
+      "resize": {
+        "panel_width_aria": "Resize panel width",
+        "floating_window_aria": "Resize floating window"
+      },
+      "filters": {
+        "severity_aria": "Filter by severity",
+        "clear_aria": "Clear filter"
+      },
+      "channels": {
+        "all_activity": "All Activity",
+        "simon": "SIMON",
+        "plots_discovery": "Plots & Discovery",
+        "analysis": "Analysis",
+        "workspace_api": "Workspace & API"
+      },
+      "counts": {
+        "filtered_shown": "{filtered} / {displayed} shown",
+        "buffered_events": "{displayed} / {total} events",
+        "event_count": "{count} event | {count} events",
+        "latest_tooltip": "Showing latest {max} of {total} events",
+        "tab_latest_tooltip": "{label} — showing last {shown} of {total} events",
+        "tab_count_tooltip": "{label} — {events}"
+      },
+      "log_messages": {
+        "history_cleared": "Cleared personal activity log history",
+        "history_clear_failed": "Unable to clear log history",
+        "nothing_to_export": "No log entries to export",
+        "nothing_to_copy": "No log lines to copy"
+      },
+      "assistant": {
+        "welcome_title": "PANDORA AI Assistant",
+        "model_override_aria": "Model override",
+        "model_default_named": "default ({model})",
+        "model_default": "default model",
+        "status": {
+          "checking": "Checking AI…",
+          "retry": "Retry status",
+          "agy_online": "agy-api · online",
+          "agy_offline": "agy-api · offline",
+          "external_api": "External API",
+          "configure": "Configure AI",
+          "title_recheck": "Click to re-check AI Assistant status",
+          "title_reason_settings": "{reason} — click to open Settings",
+          "title_open_settings": "Open Account Settings to manage AI provider and credentials"
+        },
+        "context": {
+          "button": "Context",
+          "button_aria": "Configure page context and workspace data tools",
+          "page_stats_title": "Page & plot stats",
+          "page_stats_aria": "Toggle page and plot stats context",
+          "tools_title": "Workspace data tools",
+          "tools_aria": "Toggle workspace data tools",
+          "tools_caption": "Read-only lookup across your datasets, queues, models, feature importances & on-demand R stats.",
+          "privacy_footer": "Aggregated stats only — raw rows are never sent.",
+          "label_view": "View",
+          "label_route": "Route",
+          "label_tab": "Tab",
+          "label_files": "Files",
+          "label_summary": "Summary",
+          "label_queue": "Queue",
+          "default_view": "Dashboard",
+          "none_selected": "None selected",
+          "rows_count": "{count} rows",
+          "cols_count": "{count} cols",
+          "outcome_value": "outcome: {outcome}",
+          "queue_number": "Queue #{id}",
+          "file_count": "{count} file | {count} files"
+        },
+        "toolbar": {
+          "export_markdown": "Export chat as Markdown",
+          "new_chat": "New chat",
+          "new_short": "New"
+        },
+        "onboarding": {
+          "checking_availability": "Checking AI Assistant availability…",
+          "status_unreachable_title": "Unable to reach AI status endpoint",
+          "retry_check": "Retry check",
+          "open_settings": "Open Settings",
+          "local_ready_title": "Local agy-api is detected and ready",
+          "local_ready_prefix": "Your host is running",
+          "local_ready_workers": "{count} healthy worker | {count} healthy workers",
+          "local_ready_models": "{count} model | {count} models",
+          "local_ready_sandbox": "in a read-only sandbox",
+          "local_ready_suffix": "Your account is currently set to External API without a configured key.",
+          "enable_agy_cta": "Open Settings to enable agy-api",
+          "agy_offline_title": "Local agy-api is offline",
+          "agy_offline_fallback": "The host agy-api service is currently unreachable. Start the service and retry, or switch to an External API in Account Settings.",
+          "configure_key_title": "Configure your AI API key",
+          "configure_key_fallback": "Add an encrypted OpenAI-compatible API key in Account Settings to start chatting with the PANDORA AI Assistant.",
+          "configure_key_cta": "Configure API key in Settings"
+        },
+        "subtitle": {
+          "agy_sandbox": "Read-only host sandbox via agy-api",
+          "agy_connected": "Connected to host agy-api",
+          "external_connected": "Connected to external OpenAI-compatible API"
+        },
+        "starters": {
+          "attach_plot_tooltip": "Automatically attaches the primary visible plot",
+          "ws_audit_label": "Audit dataset QC",
+          "ws_audit_prompt": "Audit the formatting, missing values, duplicates, and class balance QC of my latest uploaded dataset.",
+          "ws_best_label": "Best model overall",
+          "ws_best_prompt": "What is my best trained model across all queues by PredictAUC, and how does it perform across holdout metrics?",
+          "ws_compare_label": "Compare recent queues",
+          "ws_compare_prompt": "List and compare my recent modeling queues, including outcome, preprocessing, sample counts, and top scores.",
+          "ws_summary_label": "Summarize my workspace",
+          "ws_summary_prompt": "Summarize my workspace: uploaded datasets, completed or failed queues, and recommended next analysis steps.",
+          "disc_pvca_label": "Check batch effects (PVCA)",
+          "disc_pvca_prompt": "Run a batch and variance partitioning (PVCA) audit on my active dataset and check whether candidate batch columns are confounded with the outcome.",
+          "disc_cohort_label": "Interpret brushed cohort",
+          "disc_cohort_prompt": "Interpret the differential shifts (Wilcoxon, Welch t-test, and categorical chi-square/Fisher enrichment) for my active brushed cohort selection or PCA grouping.",
+          "disc_pc_label": "Top drivers of PC1 & PC2",
+          "disc_pc_prompt": "Which variables are the strongest positive and negative loading drivers of PC1 and PC2, and what might they reflect?",
+          "disc_algo_label": "Recommend ML algorithms",
+          "disc_algo_prompt": "Use the regime advisor on my active dataset to recommend installed algorithms suited to its N, P, missingness, and class balance, and flag overfitting risks.",
+          "disc_plot_label": "Explain the visible plot",
+          "disc_plot_prompt": "Explain the visible plot on my screen and highlight key quantitative patterns, group separation, outliers, and caveats.",
+          "start_regime_label": "Recommend regime suite",
+          "start_regime_prompt": "Run get_regime_advice on my selected dataset and recommend the best installed SIMON algorithm suite along with any overfitting or small-N collapse warnings.",
+          "start_leakage_label": "Check donor/batch leakage",
+          "start_leakage_prompt": "Check my selected dataset for repeated subject/donor IDs requiring grouped splits, longitudinal timepoints for delta modeling, or batch variables needing train-only ComBat adjustment.",
+          "start_audit_label": "Audit dataset QC",
+          "start_audit_prompt": "Audit the missing values, zero-variance features, outliers, and class balance QC of my selected dataset before launching SIMON.",
+          "start_corr_label": "Strongest correlations",
+          "start_corr_prompt": "Identify collinear feature pairs in my selected dataset and advise on preprocessing or imputation choices.",
+          "exp_confounder_label": "Audit confounders",
+          "exp_confounder_prompt": "Run a confounder independence audit on my leading model in this queue — list available covariates if needed, and report adjusted OR/beta/HR, incremental gain, VIF, and proxy correlations.",
+          "exp_sample_size_label": "Forecast sample size N*",
+          "exp_sample_size_prompt": "Run a learning-curve sample-size forecast on the top models in this queue to estimate projected performance and minimum N* for 80% and 90% power.",
+          "exp_overfit_label": "Check overfitting gap",
+          "exp_overfit_prompt": "Check the training-versus-holdout gap and consensus important features across models in this queue to flag potential overfitting.",
+          "exp_failures_label": "Explain queue failures",
+          "exp_failures_prompt": "Inspect live telemetry for this queue to summarize succeeded, failed, and skipped models with actionable remediation hints.",
+          "exp_plot_label": "Explain the visible plot",
+          "exp_plot_prompt": "Explain the visible plot on my screen and relate what is shown to this queue's quantitative model metrics.",
+          "def_telemetry_label": "Live queue telemetry",
+          "def_telemetry_prompt": "Check the live queue telemetry for my most recent modeling queue, including progress, ETA, active stage, and why any models failed or were skipped.",
+          "def_best_label": "Best model across all queues",
+          "def_best_prompt": "Which model performs best across all of my queues, and what are its main holdout and training metrics?",
+          "def_features_label": "Top features of best model",
+          "def_features_prompt": "Identify my top-performing model across all queues and list its most important original features with scores and ranks.",
+          "def_audit_label": "Audit latest dataset QC",
+          "def_audit_prompt": "Run a QC audit on my latest uploaded dataset and highlight malformed tokens, missingness, duplicates, or constant columns."
+        },
+        "thread": {
+          "used_tools": "Used {count} tool | Used {count} tools",
+          "copied": "Copied",
+          "copy_reply_aria": "Copy reply",
+          "thinking": "Thinking…",
+          "running_tool": "Running {tool}…",
+          "cache_state": "cache {state}"
+        },
+        "error_banner": {
+          "retry_without_image": "Retry without image",
+          "dismiss_aria": "Dismiss error"
+        },
+        "attachments": {
+          "remove_aria": "Remove attached image",
+          "suggest_text": "Let AI inspect what is on screen:",
+          "suggest_btn": "+ Attach visible plot",
+          "picker_title": "Visible plots",
+          "rescan_tooltip": "Rescan visible plots",
+          "scanning": "Scanning rendered charts…",
+          "empty": "No rendered charts detected on this view. You can also paste any screenshot with Ctrl+V.",
+          "figure_pack_heading": "Figure Pack ({count})",
+          "attach_btn_tooltip": "Attach visible plot (or paste screenshot with Ctrl+V)",
+          "attach_btn_aria": "Attach visible plot",
+          "fallback_image": "Attached image",
+          "fallback_plot": "Attached plot",
+          "fallback_visible_plot": "Visible plot",
+          "fallback_numbered_plot": "Plot {index}",
+          "fallback_pinned_figure": "Pinned figure",
+          "max_per_message": "Up to {max} images can be attached per message.",
+          "no_visible_chart": "No rendered chart detected on the current view.",
+          "no_raster_payload": "Pinned figure has no rasterizable image payload.",
+          "prepare_pinned_failed": "Could not prepare pinned figure image.",
+          "max_warning": "You can attach up to {max} images per message.",
+          "partial_attach_warning": "Only the first {count} image was attached (max {max}). | Only the first {count} images were attached (max {max})."
+        },
+        "composer": {
+          "placeholder": "Ask about your data, plots, QC, or models… (Enter to send, Shift+Enter for newline)",
+          "input_aria": "Message AI Assistant",
+          "stop_tooltip": "Stop generating",
+          "stop_aria": "Stop response",
+          "stop": "Stop",
+          "send_tooltip_ready": "Send message (Enter)",
+          "send_tooltip_unconfigured": "Configure an AI backend in Settings first",
+          "send_aria": "Send message",
+          "send": "Send"
+        },
+        "export": {
+          "heading": "# PANDORA AI Assistant Chat ({date})",
+          "thread_id": "- Thread ID: `{id}`",
+          "exported_at": "- Exported: {timestamp}",
+          "role_user": "## You",
+          "role_assistant_meta": "## Assistant ({meta})",
+          "role_assistant": "## Assistant"
+        },
+        "errors": {
+          "copy_failed": "Unable to copy message",
+          "load_config_failed": "Could not load AI Assistant configuration.",
+          "check_status_failed": "Unable to check AI backend status. Please try again.",
+          "unexpected_response": "The AI Assistant returned an unexpected response.",
+          "vision_unsupported": "The selected model does not support attached images. You can retry without the image using workspace stats and tools.",
+          "rate_limit_seconds": "Rate limit reached. Please retry in {seconds}s.",
+          "rate_limit_generic": "Rate limit reached. Please wait briefly before retrying.",
+          "service_unavailable": "AI backend service is temporarily unavailable.",
+          "timeout": "Request timed out while waiting for the AI backend.",
+          "send_failed": "Unable to send message. Please check your connection and try again."
+        }
+      }
+    }
+  }
+}

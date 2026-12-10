@@ -2,9 +2,9 @@
     <div class="samrAnalysisTab-container">
         <div v-if="!isTabDisabled">
             <el-row :gutter="16" class="editing-split-row">
-                <el-col :xs="24" :md="9" v-loading="loadingOptions" element-loading-text="Processing">
+                <el-col :xs="24" :md="9" v-loading="loadingOptions" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.loading')">
                     <el-form ref="settingsForm" :model="settingsForm" class="pandora-settings-form" label-width="200px">
-                        <el-form-item label="k-fold size">
+                        <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.form.k_folds')">
                             <el-slider
                                 v-model="settingsForm.kFolds.value"
                                 :min="settingOptions.kFolds.min"
@@ -14,7 +14,7 @@
                             >
                             </el-slider>
                         </el-form-item>
-                        <el-form-item label="CV Repeats">
+                        <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.form.cv_repeats')">
                             <el-slider
                                 v-model="settingsForm.cvRepeats.value"
                                 :min="settingOptions.cvRepeats.min"
@@ -24,7 +24,7 @@
                             >
                             </el-slider>
                         </el-form-item>
-                        <el-form-item label="TuneLength">
+                        <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.form.tune_length')">
                             <el-slider
                                 v-model="settingsForm.tuneLength.value"
                                 :min="settingOptions.tuneLength.min"
@@ -34,18 +34,18 @@
                             >
                             </el-slider>
                         </el-form-item>
-                        <el-form-item label="Random Seed">
+                        <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.form.random_seed')">
                             <el-input-number v-model="settingsForm.random_seed" :min="1" :max="10000"> </el-input-number>
                         </el-form-item>
                         <el-form-item>
-                            <el-button type="primary" :loading="loadingResults" round @click="recalculateCatBoost">Calculate</el-button>
+                            <el-button type="primary" :loading="loadingResults" round @click="recalculateCatBoost">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.form.calculate") }}</el-button>
                         </el-form-item>
                     </el-form>
                 </el-col>
-                <el-col :xs="24" :md="15" v-loading="loadingResults" element-loading-text="Processing">
+                <el-col :xs="24" :md="15" v-loading="loadingResults" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.loading')">
                     <el-row>
                         <el-col :span="24" style="text-align: center;">
-                            TODO
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.placeholder_todo") }}
                         </el-col>
                     </el-row>
                 </el-col>
@@ -53,7 +53,7 @@
         </div>
         <!-- ELSE if Tab is DISABLED -->
         <div v-else>
-            <el-alert title="Notification" description="Unfortunately this function is currently disabled." type="warning" style="margin-top: 20px;" show-icon :closable="false">
+            <el-alert :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.alert.disabled_title')" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.catBoostTab.alert.disabled_description')" type="warning" style="margin-top: 20px;" show-icon :closable="false">
             </el-alert>
         </div>
     </div>

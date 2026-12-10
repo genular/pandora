@@ -11,51 +11,97 @@
             <div class="stage-layer-controls">
                 <!-- Mode 1 Instant Client-Side Layer Toggles (Mean Curve / ICE-Only / IQR / LOESS Trend / Rug) -->
                 <template v-if="activeMode === 'effects' && !compareModels">
-                    <el-checkbox v-model="showMeanCurve" size="mini">Mean Curve</el-checkbox>
-                    <el-checkbox v-if="effectType !== 'ale_1d'" v-model="showIceLines" size="mini">ICE Lines</el-checkbox>
-                    <el-checkbox v-if="effectType !== 'ale_1d'" v-model="showIqrBand" size="mini">25–75% IQR</el-checkbox>
-                    <el-checkbox v-model="showLoessTrend" size="mini">LOESS Trend</el-checkbox>
-                    <el-checkbox v-model="showRugTicks" size="mini">Rug</el-checkbox>
+                    <el-checkbox v-model="showMeanCurve" size="mini">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_mean_curve") }}</el-checkbox>
+                    <el-checkbox v-if="effectType !== 'ale_1d'" v-model="showIceLines" size="mini">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_ice_lines") }}</el-checkbox>
+                    <span v-if="effectType !== 'ale_1d'" class="layer-toggle-item">
+                        <el-checkbox v-model="showIqrBand" size="mini">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_iqr_band") }}</el-checkbox>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_iqr_band')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_iqr_help')"
+                            :max-width="290"
+                            placement="top"
+                        ></help-tooltip>
+                    </span>
+                    <span class="layer-toggle-item">
+                        <el-checkbox v-model="showLoessTrend" size="mini">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_loess_trend") }}</el-checkbox>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_loess_trend')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_loess_help')"
+                            :max-width="290"
+                            placement="top"
+                        ></help-tooltip>
+                    </span>
+                    <span class="layer-toggle-item">
+                        <el-checkbox v-model="showRugTicks" size="mini">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_rug") }}</el-checkbox>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_rug')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_rug_help')"
+                            :max-width="290"
+                            placement="top"
+                        ></help-tooltip>
+                    </span>
                 </template>
 
                 <!-- Mode 2 Screening Toggle + Convex-Hull Extrapolation Mask + Sample Overlay -->
                 <template v-if="activeMode === 'interactions'">
-                    <el-radio-group v-model="hStatScope" size="mini">
-                        <el-radio-button label="overall">Overall H</el-radio-button>
-                        <el-radio-button label="pairwise">Pairwise H</el-radio-button>
-                    </el-radio-group>
-                    <el-checkbox
-                        v-model="maskConvexHull"
-                        size="mini"
-                        title="Mask extrapolated 2D grid cells outside the observed sample convex hull"
-                    >
-                        Convex Hull
-                    </el-checkbox>
-                    <el-checkbox v-model="showSurfaceSamples" size="mini">Samples</el-checkbox>
+                    <span class="layer-toggle-item">
+                        <el-radio-group v-model="hStatScope" size="mini">
+                            <el-radio-button :label="'overall'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.h_stat_overall") }}</el-radio-button>
+                            <el-radio-button :label="'pairwise'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.h_stat_pairwise") }}</el-radio-button>
+                        </el-radio-group>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.h_stat_help_title')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.h_stat_help')"
+                            :max-width="330"
+                            placement="top"
+                        ></help-tooltip>
+                    </span>
+                    <span class="layer-toggle-item">
+                        <el-checkbox v-model="maskConvexHull" size="mini">
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_convex_hull") }}
+                        </el-checkbox>
+                        <help-tooltip
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_convex_hull')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toggle_convex_hull_help')"
+                            :max-width="300"
+                            placement="top"
+                        ></help-tooltip>
+                    </span>
+                    <el-checkbox v-model="showSurfaceSamples" size="mini">{{ $t("globals.common.samples") }}</el-checkbox>
                 </template>
 
-                <el-button
-                    size="mini"
-                    plain
-                    icon="el-icon-download"
-                    title="Download vector SVG of interactive chart"
-                    :disabled="!hasChartData"
-                    @click="handleExportInteractiveSvg"
+                <help-tooltip
+                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.export_svg_tooltip')"
+                    :wrap-focusable="true"
+                    placement="top"
                 >
-                    SVG
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        icon="el-icon-download"
+                        :disabled="!hasChartData"
+                        @click="handleExportInteractiveSvg"
+                    >
+                        SVG
+                    </el-button>
+                </help-tooltip>
 
-                <el-button
-                    size="mini"
-                    plain
-                    :type="isPinned ? 'success' : ''"
-                    :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
-                    :title="isPinned ? 'Remove interactive figure from Publication Pack' : 'Pin interactive figure to Publication Pack'"
-                    :disabled="!hasChartData"
-                    @click="handleTogglePin"
+                <help-tooltip
+                    :content="isPinned ? $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.pin_remove_tooltip') : $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.pin_add_tooltip')"
+                    :wrap-focusable="true"
+                    placement="top"
                 >
-                    {{ isPinned ? "Pinned" : "+ Pin" }}
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        :type="isPinned ? 'success' : ''"
+                        :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
+                        :disabled="!hasChartData"
+                        @click="handleTogglePin"
+                    >
+                        {{ isPinned ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.pin_add_label") }}
+                    </el-button>
+                </help-tooltip>
             </div>
         </div>
 
@@ -63,18 +109,13 @@
         <div v-if="activeMode === 'interactions'" key="stage-interactions" class="interactions-dual-grid">
             <div class="interaction-panel-box">
                 <div class="mini-panel-caption">
-                    <span>Click any bar to inspect its 2D interaction surface</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.caption_click_bar_interaction") }}</span>
                 </div>
                 <div ref="secondaryCanvas" class="echarts-canvas is-interaction-bar"></div>
             </div>
             <div class="interaction-panel-box">
                 <div class="mini-panel-caption">
-                    <span>
-                        {{ surfaceType === "ale_2d" ? "Second-Order 2D ALE Surface" : "Joint 2D Partial Dependence Surface" }}
-                        <template v-if="maskConvexHull && activeSurfaceCoveragePct !== null">
-                            · Convex-Hull Masked ({{ activeSurfaceCoveragePct }}% empirical grid support)
-                        </template>
-                    </span>
+                    <span>{{ surfaceCaptionText }}</span>
                 </div>
                 <div ref="primaryCanvas" class="echarts-canvas is-interaction-surface"></div>
             </div>
@@ -84,33 +125,57 @@
         <div v-else-if="activeMode === 'global'" key="stage-global" class="global-stage-wrap">
             <div v-show="globalSubView === 'importance' || globalSubView === 'both'" class="global-block">
                 <div class="mini-panel-caption">
-                    <span>Click any biomarker bar to open its 1D Feature Effect profile</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.caption_click_bar_effect") }}</span>
                 </div>
                 <div ref="primaryCanvas" class="echarts-canvas is-global-imp"></div>
             </div>
 
             <div v-show="globalSubView === 'surrogate' || globalSubView === 'both'" class="global-block">
                 <div class="mini-panel-caption">
-                    <span>Interactive Global Decision-Tree Surrogate (click internal nodes to expand/collapse branches)</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.caption_surrogate_tree") }}</span>
                 </div>
                 <div ref="secondaryCanvas" class="echarts-canvas is-surrogate-tree"></div>
 
                 <div v-if="surrogateRules.length > 0" class="surrogate-rules-table-wrap">
-                    <div class="rules-table-heading">Explicit Surrogate Decision Rules (Ranked High &rarr; Low Prediction)</div>
+                    <div class="rules-table-heading">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.rules_table_heading") }}</div>
                     <el-table :data="surrogateRules" size="mini" border stripe style="width: 100%">
-                        <el-table-column prop="nodeId" label="Leaf" width="68" align="center">
+                        <el-table-column prop="nodeId" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_leaf')" width="68" align="center">
                             <template slot-scope="scope">#{{ scope.row.nodeId }}</template>
                         </el-table-column>
-                        <el-table-column prop="rule" label="IF Condition (Biomarker Thresholds)" min-width="240"></el-table-column>
-                        <el-table-column label="Cohort Support" width="144" align="center">
-                            <template slot-scope="scope">{{ scope.row.nSamples }} ({{ scope.row.pctSamples }}%)</template>
+                        <el-table-column prop="rule" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_condition')" min-width="240"></el-table-column>
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_support')" width="144" align="center">
+                            <template slot-scope="scope">
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_support_value", { count: scope.row.nSamples, pct: scope.row.pctSamples }) }}
+                            </template>
                         </el-table-column>
-                        <el-table-column label="Surrogate Pred" width="140" align="center">
+                        <el-table-column width="160" align="center">
+                            <template slot="header">
+                                <span class="table-header-help">
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_surrogate_pred") }}</span>
+                                    <help-tooltip
+                                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_surrogate_pred')"
+                                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_surrogate_pred_help')"
+                                        :max-width="290"
+                                        placement="top"
+                                    ></help-tooltip>
+                                </span>
+                            </template>
                             <template slot-scope="scope">
                                 <strong>{{ formatFixed(scope.row.surrogatePrediction, 3) }}</strong>
                             </template>
                         </el-table-column>
-                        <el-table-column label="Black-Box Mean [IQR]" width="168" align="center">
+                        <el-table-column width="192" align="center">
+                            <template slot="header">
+                                <span class="table-header-help">
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_blackbox_mean_iqr") }}</span>
+                                    <help-tooltip
+                                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_blackbox_mean_iqr')"
+                                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_blackbox_mean_iqr_help')"
+                                        :max-width="300"
+                                        placement="top"
+                                    ></help-tooltip>
+                                </span>
+                            </template>
                             <template slot-scope="scope">
                                 {{ formatFixed(scope.row.meanBlackBoxPrediction, 3) }}
                                 [{{ formatFixed(scope.row.q25BlackBox, 2) }}–{{ formatFixed(scope.row.q75BlackBox, 2) }}]
@@ -130,10 +195,12 @@
             <div class="local-contrast-dual-grid">
                 <div class="interaction-panel-box">
                     <div class="mini-panel-caption contrast-panel-caption">
-                        <span class="contrast-slot-badge is-a">Sample A</span>
+                        <span class="contrast-slot-badge is-a">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.sample_a") }}</span>
                         <strong>{{ localSampleA.sampleId }}</strong>
                         <span>
-                            · True: <strong>{{ localSampleA.trueOutcome || "N/A" }}</strong> · Pred:
+                            · {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.contrast_meta_true") }}
+                            <strong>{{ localSampleA.trueOutcome || $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.na") }}</strong>
+                            · {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.contrast_meta_pred") }}
                             <strong>{{ formatFixed(localSampleA.prediction, 4) }}</strong>
                         </span>
                     </div>
@@ -142,10 +209,12 @@
 
                 <div class="interaction-panel-box">
                     <div class="mini-panel-caption contrast-panel-caption">
-                        <span class="contrast-slot-badge is-b">Sample B</span>
+                        <span class="contrast-slot-badge is-b">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sample_picker.sample_b") }}</span>
                         <strong>{{ localSampleB.sampleId }}</strong>
                         <span>
-                            · True: <strong>{{ localSampleB.trueOutcome || "N/A" }}</strong> · Pred:
+                            · {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.contrast_meta_true") }}
+                            <strong>{{ localSampleB.trueOutcome || $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.na") }}</strong>
+                            · {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.contrast_meta_pred") }}
                             <strong>{{ formatFixed(localSampleB.prediction, 4) }}</strong>
                         </span>
                     </div>
@@ -155,24 +224,32 @@
 
             <div v-if="contrastRows.length > 0" class="surrogate-rules-table-wrap">
                 <div class="rules-table-heading">
-                    Contrastive Biomarker Attribution Table ({{ localView === "lime" ? "Δw = Weight A − Weight B" : "Δφ = Shapley A − Shapley B" }}, Ranked by |Δ|)
+                    {{
+                        localView === "lime"
+                            ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.contrast_table_heading_lime")
+                            : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.contrast_table_heading_shapley")
+                    }}
                 </div>
                 <el-table :data="contrastRows" size="mini" border stripe style="width: 100%">
-                    <el-table-column label="Biomarker" min-width="170">
+                    <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_biomarker')" min-width="170">
                         <template slot-scope="scope">
-                            <button
+                            <help-tooltip
                                 v-if="scope.row.remapped && scope.row.remapped !== '_other'"
-                                type="button"
-                                class="contrast-feat-link"
-                                title="Inspect 1D Feature Effect profile"
-                                @click="$emit('inspect-feature-effect', scope.row.remapped)"
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.inspect_effect_tooltip')"
+                                placement="top"
                             >
-                                {{ scope.row.display }}
-                            </button>
+                                <button
+                                    type="button"
+                                    class="contrast-feat-link"
+                                    @click="$emit('inspect-feature-effect', scope.row.remapped)"
+                                >
+                                    {{ scope.row.display }}
+                                </button>
+                            </help-tooltip>
                             <span v-else>{{ scope.row.display }}</span>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="'Sample A (' + localSampleA.sampleId + ')'" min-width="165" align="center">
+                    <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_sample_a', { sampleId: localSampleA.sampleId })" min-width="165" align="center">
                         <template slot-scope="scope">
                             <span class="contrast-val-meta">{{ scope.row.valA }}</span>
                             <span
@@ -183,7 +260,7 @@
                             </span>
                         </template>
                     </el-table-column>
-                    <el-table-column :label="'Sample B (' + localSampleB.sampleId + ')'" min-width="165" align="center">
+                    <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_sample_b', { sampleId: localSampleB.sampleId })" min-width="165" align="center">
                         <template slot-scope="scope">
                             <span class="contrast-val-meta">{{ scope.row.valB }}</span>
                             <span
@@ -194,7 +271,7 @@
                             </span>
                         </template>
                     </el-table-column>
-                    <el-table-column label="Net Difference (A − B)" width="172" align="center">
+                    <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.col_net_diff')" width="172" align="center">
                         <template slot-scope="scope">
                             <strong
                                 class="contrast-delta-pill"
@@ -304,7 +381,7 @@ export default {
         },
         yAxisLabel: {
             type: String,
-            default: "Model Prediction",
+            default: "",
         },
         structured: {
             type: Object,
@@ -434,10 +511,16 @@ export default {
                 var vB = itemB ? (itemB.value !== undefined && itemB.value !== "" ? String(itemB.value) : "-") : "-";
                 if (!useLime) {
                     if (itemA && itemA.cohortPercentile !== null && itemA.cohortPercentile !== undefined) {
-                        vA += " (p" + itemA.cohortPercentile + ")";
+                        vA = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.percentile_suffix", {
+                            value: vA,
+                            percentile: itemA.cohortPercentile,
+                        });
                     }
                     if (itemB && itemB.cohortPercentile !== null && itemB.cohortPercentile !== undefined) {
-                        vB += " (p" + itemB.cohortPercentile + ")";
+                        vB = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.percentile_suffix", {
+                            value: vB,
+                            percentile: itemB.cohortPercentile,
+                        });
                     }
                 }
                 var aVal = itemA ? (useLime ? Number(itemA.weight) || 0 : Number(itemA.phi) || 0) : 0;
@@ -472,53 +555,106 @@ export default {
             }
             return surf.inHullCoveragePct;
         },
+        resolvedYAxisLabel: function () {
+            return (
+                this.yAxisLabel ||
+                this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.y_axis.default")
+            );
+        },
+        surfaceCaptionText: function () {
+            var base =
+                this.surfaceType === "ale_2d"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.caption_surface_ale")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.caption_surface_pdp");
+            if (this.maskConvexHull && this.activeSurfaceCoveragePct !== null) {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.caption_surface_masked_suffix", {
+                    surface: base,
+                    pct: this.activeSurfaceCoveragePct,
+                });
+            }
+            return base;
+        },
         chartTitle: function () {
-            var modelPart = this.compareModels ? "Multi-Model Comparison" : this.activeModel || "Model";
+            var modelFallback = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.model_fallback");
+            var activeModelLabel = this.activeModel || modelFallback;
+            var modelPart = this.compareModels
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.multi_model_label")
+                : activeModelLabel;
             if (this.activeMode === "effects") {
                 var effMap = {
-                    pdp_ice: !this.showMeanCurve && this.showIceLines ? "ICE Trajectories (ICE-Only)" : "Partial Dependence & ICE",
-                    c_ice: !this.showMeanCurve && this.showIceLines ? "Centered ICE Trajectories" : "Centered ICE (c-ICE)",
-                    ale_1d: "1D Accumulated Local Effect (ALE)",
+                    pdp_ice:
+                        !this.showMeanCurve && this.showIceLines
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_ice_only")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_pdp_ice"),
+                    c_ice:
+                        !this.showMeanCurve && this.showIceLines
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_c_ice_only")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_c_ice"),
+                    ale_1d: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_ale_1d"),
                 };
-                return modelPart + " · " + (effMap[this.effectType] || "Feature Effect");
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_format", {
+                    model: modelPart,
+                    detail:
+                        effMap[this.effectType] ||
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_effect_default"),
+                });
             }
             if (this.activeMode === "interactions") {
-                return (this.activeModel || "Model") + " · Feature Interaction Screening & 2D Surface";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_interactions", {
+                    model: activeModelLabel,
+                });
             }
             if (this.activeMode === "global") {
-                return modelPart + " · Global Attribution & Surrogate Rules";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_global", {
+                    model: modelPart,
+                });
             }
             if (this.activeMode === "local") {
                 if (this.isLocalContrastActive) {
-                    return (
-                        (this.activeModel || "Model") +
-                        " · Contrastive " +
-                        (this.localView === "lime" ? "LIME Comparison" : "Shapley Waterfalls") +
-                        " (" +
-                        this.localSampleA.sampleId +
-                        " vs. " +
-                        this.localSampleB.sampleId +
-                        ")"
-                    );
+                    return this.localView === "lime"
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_local_contrast_lime", {
+                              model: activeModelLabel,
+                              sampleA: this.localSampleA.sampleId,
+                              sampleB: this.localSampleB.sampleId,
+                          })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_local_contrast_shapley", {
+                              model: activeModelLabel,
+                              sampleA: this.localSampleA.sampleId,
+                              sampleB: this.localSampleB.sampleId,
+                          });
                 }
-                return (
-                    (this.activeModel || "Model") +
-                    " · " +
-                    (this.localView === "lime" ? "LIME Local Surrogate" : "Shapley Additive Waterfall") +
-                    (this.activeSampleId ? " (" + this.activeSampleId + ")" : "")
-                );
+                if (this.localView === "lime") {
+                    return this.activeSampleId
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_local_lime_sample", {
+                              model: activeModelLabel,
+                              sampleId: this.activeSampleId,
+                          })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_local_lime", {
+                              model: activeModelLabel,
+                          });
+                }
+                return this.activeSampleId
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_local_shapley_sample", {
+                          model: activeModelLabel,
+                          sampleId: this.activeSampleId,
+                      })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_local_shapley", {
+                          model: activeModelLabel,
+                      });
             }
-            return "Interactive Model Interpretation";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.title_default");
         },
         chartSubtitle: function () {
             if (this.activeMode === "effects") {
-                return "Hover individual trajectories for sample metadata";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.subtitle_effects");
             }
             if (this.activeMode === "local") {
                 if (this.isLocalContrastActive) {
-                    return "Synchronized X-axis scale across Sample A and Sample B";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.subtitle_local_contrast");
                 }
-                return "Exact feature contributions from cohort baseline to sample prediction";
+                return this.localView === "lime"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.subtitle_local_lime")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.subtitle_local_shapley");
             }
             return "";
         },
@@ -636,6 +772,9 @@ export default {
             this.scheduleRender();
         },
         hStatScope: function () {
+            this.scheduleRender();
+        },
+        "$i18n.locale": function () {
             this.scheduleRender();
         },
     },
@@ -803,15 +942,17 @@ export default {
                 return;
             }
 
+            var self = this;
             var isNum = Boolean(fObj.isNumeric);
             var isAle = this.effectType === "ale_1d";
             var isCentered = this.effectType === "c_ice";
             var series = [];
+            var baseYAxis = this.resolvedYAxisLabel;
             var yLabel = isAle
-                ? "Centered 1D ALE (" + this.yAxisLabel + ")"
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_centered_ale", { yAxisLabel: baseYAxis })
                 : isCentered
-                ? "Δ " + this.yAxisLabel + " (vs. p10)"
-                : this.yAxisLabel;
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_centered_ice", { yAxisLabel: baseYAxis })
+                : baseYAxis;
 
             var gridX = isAle && Array.isArray(fObj.aleX) && fObj.aleX.length > 0 ? fObj.aleX : fObj.gridX || [];
             var meanY = isAle && Array.isArray(fObj.aleY) && fObj.aleY.length > 0 ? fObj.aleY : isCentered ? fObj.cPdpY || [] : fObj.pdpY || [];
@@ -862,7 +1003,7 @@ export default {
                         });
                     }
                     series.push({
-                        name: "ICE: " + ic.sampleId,
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_ice_sample", { sampleId: ic.sampleId }),
                         type: "line",
                         data: pts,
                         showSymbol: false,
@@ -895,7 +1036,7 @@ export default {
                     q75Pts.push([gridX[bi], hiArr[bi]]);
                 }
                 series.push({
-                    name: "25th Percentile (ICE)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_ice_q25"),
                     type: "line",
                     data: q25Pts,
                     showSymbol: false,
@@ -903,7 +1044,7 @@ export default {
                     z: 3,
                 });
                 series.push({
-                    name: "75th Percentile (ICE)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_ice_q75"),
                     type: "line",
                     data: q75Pts,
                     showSymbol: false,
@@ -924,7 +1065,12 @@ export default {
                           symbol: "none",
                           lineStyle: { color: "#64748b", type: "dashed", width: 1.2 },
                           label: {
-                              formatter: isAle || isCentered ? "Zero Shift" : "Baseline " + fmtNum(refLineVal, 3),
+                              formatter:
+                                  isAle || isCentered
+                                      ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.mark_zero_shift")
+                                      : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.mark_baseline", {
+                                            value: fmtNum(refLineVal, 3),
+                                        }),
                               position: "insideEndTop",
                               color: "#475569",
                               fontSize: 11,
@@ -941,7 +1087,11 @@ export default {
             }
             if (this.showMeanCurve) {
                 series.push({
-                    name: isAle ? "1D ALE Curve" : isCentered ? "Mean Centered Shift" : "Mean PDP Curve",
+                    name: isAle
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_ale_curve")
+                        : isCentered
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_c_pdp_curve")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_pdp_curve"),
                     type: "line",
                     data: meanPts,
                     symbol: "circle",
@@ -954,7 +1104,9 @@ export default {
                 markLineAttached = true;
             } else if (this.showLoessTrend && !this.showIceLines) {
                 series.push({
-                    name: isAle ? "ALE Grid Evaluations" : "PDP Grid Evaluations",
+                    name: isAle
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_ale_grid")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_pdp_grid"),
                     type: "scatter",
                     data: meanPts,
                     symbolSize: 6,
@@ -970,7 +1122,7 @@ export default {
                     loessPts.push(isNum ? [gridX[lk], loessY[lk]] : loessY[lk]);
                 }
                 series.push({
-                    name: "LOESS Macro Trend",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_loess_trend"),
                     type: "line",
                     data: loessPts,
                     smooth: 0.22,
@@ -1015,7 +1167,7 @@ export default {
                     }
                 }
                 series.push({
-                    name: "Cohort Samples (Rug)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_rug"),
                     type: "scatter",
                     symbol: "rect",
                     symbolSize: [2.5, 11],
@@ -1038,15 +1190,31 @@ export default {
                         var xv = Array.isArray(params.value) ? params.value[0] : params.name;
                         var yv = Array.isArray(params.value) ? params.value[1] : params.value;
                         if (d && d.sampleId) {
+                            var naStr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.na");
                             return (
                                 "<strong>" +
                                 escapeHtml(d.sampleId) +
-                                "</strong><br/>Observed Truth: " +
-                                escapeHtml(d.trueOutcome || "N/A") +
-                                (d.observedX !== undefined ? "<br/>Observed Feature: " + escapeHtml(fmtNum(d.observedX, 3)) : "") +
-                                "<br/>Profile @ X=" +
-                                escapeHtml(fmtNum(xv, 3)) +
-                                ": <strong>" +
+                                "</strong><br/>" +
+                                escapeHtml(
+                                    self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_observed_truth", {
+                                        value: d.trueOutcome || naStr,
+                                    })
+                                ) +
+                                (d.observedX !== undefined
+                                    ? "<br/>" +
+                                      escapeHtml(
+                                          self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_observed_feature", {
+                                              value: fmtNum(d.observedX, 3),
+                                          })
+                                      )
+                                    : "") +
+                                "<br/>" +
+                                escapeHtml(
+                                    self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_profile_at_x", {
+                                        x: fmtNum(xv, 3),
+                                    })
+                                ) +
+                                " <strong>" +
                                 escapeHtml(fmtNum(yv, 4)) +
                                 "</strong>"
                             );
@@ -1058,7 +1226,11 @@ export default {
                             escapeHtml(fObj.display) +
                             ": " +
                             escapeHtml(isNum ? fmtNum(xv, 3) : xv) +
-                            "<br/>Effect: <strong>" +
+                            "<br/>" +
+                            escapeHtml(
+                                self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_effect")
+                            ) +
+                            " <strong>" +
                             escapeHtml(fmtNum(yv, 4)) +
                             "</strong>"
                         );
@@ -1138,7 +1310,9 @@ export default {
                 var col = PANDORA_PALETTE[i % PANDORA_PALETTE.length];
                 var isFlat = Boolean(flatLookup[mName]);
                 series.push({
-                    name: mName + (isFlat ? " (Flat)" : ""),
+                    name: isFlat
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_model_flat", { model: mName })
+                        : mName,
                     type: "line",
                     data: pts,
                     symbol: "circle",
@@ -1152,11 +1326,12 @@ export default {
                 });
             }
 
+            var baseYAxisLbl = this.resolvedYAxisLabel;
             var yLbl = isAle
-                ? "Centered 1D ALE (" + this.yAxisLabel + ")"
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_centered_ale", { yAxisLabel: baseYAxisLbl })
                 : isCentered
-                ? "Δ " + this.yAxisLabel + " (vs. p10)"
-                : this.yAxisLabel;
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_centered_ice", { yAxisLabel: baseYAxisLbl })
+                : baseYAxisLbl;
 
             var opt = {
                 backgroundColor: "#ffffff",
@@ -1243,7 +1418,13 @@ export default {
                         },
                         xAxis: {
                             type: "value",
-                            name: usePair ? "Pairwise H with " + (ia.focalFeature ? ia.focalFeature.display : "Focal") : "Overall Friedman H",
+                            name: usePair
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_pairwise_h", {
+                                      feature: ia.focalFeature
+                                          ? ia.focalFeature.display
+                                          : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_focal_fallback"),
+                                  })
+                                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_overall_h"),
                             nameLocation: "middle",
                             nameGap: 24,
                             min: 0,
@@ -1261,7 +1442,7 @@ export default {
                         },
                         series: [
                             {
-                                name: "Interaction H",
+                                name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_interaction_h"),
                                 type: "bar",
                                 data: vals,
                                 barMaxWidth: 20,
@@ -1339,7 +1520,10 @@ export default {
 
                 var surfSeries = [
                     {
-                        name: this.surfaceType === "ale_2d" ? "2D ALE" : "2D PDP",
+                        name:
+                            this.surfaceType === "ale_2d"
+                                ? "2D ALE"
+                                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_pdp_2d"),
                         type: "heatmap",
                         data: visibleCells,
                         emphasis: {
@@ -1388,7 +1572,7 @@ export default {
                         }
                     }
                     surfSeries.push({
-                        name: "Holdout Samples",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_holdout_samples"),
                         type: "scatter",
                         data: sampleCells,
                         symbolSize: 7,
@@ -1426,12 +1610,19 @@ export default {
                                 return (
                                     "<strong>" +
                                     escapeHtml(params.data.sampleId) +
-                                    "</strong><br/>Truth: " +
-                                    escapeHtml(params.data.trueOutcome) +
-                                    "<br/>X: " +
-                                    escapeHtml(fmtNum(params.data.rawX, 3)) +
-                                    " · Y: " +
-                                    escapeHtml(fmtNum(params.data.rawY, 3))
+                                    "</strong><br/>" +
+                                    escapeHtml(
+                                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_truth", {
+                                            value: params.data.trueOutcome,
+                                        })
+                                    ) +
+                                    "<br/>" +
+                                    escapeHtml(
+                                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_xy", {
+                                            x: fmtNum(params.data.rawX, 3),
+                                            y: fmtNum(params.data.rawY, 3),
+                                        })
+                                    )
                                 );
                             }
                             var v = params.value || [];
@@ -1443,7 +1634,11 @@ export default {
                                 escapeHtml(ia.partnerFeature ? ia.partnerFeature.display : "Y") +
                                 ": <strong>" +
                                 escapeHtml(yCats[v[1]] || "") +
-                                "</strong><br/>Effect: <strong>" +
+                                "</strong><br/>" +
+                                escapeHtml(
+                                    self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_effect")
+                                ) +
+                                " <strong>" +
                                 escapeHtml(fmtNum(v[2], 4)) +
                                 "</strong>"
                             );
@@ -1452,7 +1647,9 @@ export default {
                     xAxis: {
                         type: "category",
                         data: xCats,
-                        name: ia.focalFeature ? ia.focalFeature.display : "Feature X",
+                        name: ia.focalFeature
+                            ? ia.focalFeature.display
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_feature_x_fallback"),
                         nameLocation: "middle",
                         nameGap: 32,
                         nameTextStyle: { fontWeight: "bold", fontSize: 11.5 },
@@ -1461,7 +1658,9 @@ export default {
                     yAxis: {
                         type: "category",
                         data: yCats,
-                        name: ia.partnerFeature ? ia.partnerFeature.display : "Feature Y",
+                        name: ia.partnerFeature
+                            ? ia.partnerFeature.display
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_feature_y_fallback"),
                         nameLocation: "middle",
                         nameGap: 56,
                         nameTextStyle: { fontWeight: "bold", fontSize: 11.5 },
@@ -1536,7 +1735,7 @@ export default {
                             tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, confine: true },
                             xAxis: {
                                 type: "value",
-                                name: "Normalized Holdout Importance (0–100)",
+                                name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_norm_importance"),
                                 nameLocation: "middle",
                                 nameGap: 26,
                                 max: 100,
@@ -1581,19 +1780,27 @@ export default {
                                     return (
                                         "<strong>" +
                                         escapeHtml(d.display) +
-                                        "</strong><br/>Median Loss Increase: <strong>+" +
+                                        "</strong><br/>" +
+                                        escapeHtml(
+                                            self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_median_loss")
+                                        ) +
+                                        " <strong>+" +
                                         escapeHtml(fmtNum(d.value, 4)) +
-                                        "</strong><br/>5th–95th Interval: [" +
-                                        escapeHtml(fmtNum(d.q05, 4)) +
-                                        ", " +
-                                        escapeHtml(fmtNum(d.q95, 4)) +
-                                        "]"
+                                        "</strong><br/>" +
+                                        escapeHtml(
+                                            self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_interval_q05_q95", {
+                                                q05: fmtNum(d.q05, 4),
+                                                q95: fmtNum(d.q95, 4),
+                                            })
+                                        )
                                     );
                                 },
                             },
                             xAxis: {
                                 type: "value",
-                                name: (gl && gl.lossMetricLabel) || "Holdout Permutation Loss Increase",
+                                name:
+                                    (gl && gl.lossMetricLabel) ||
+                                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_perm_loss"),
                                 nameLocation: "middle",
                                 nameGap: 28,
                                 nameTextStyle: { fontWeight: "bold", color: "#1e293b" },
@@ -1605,7 +1812,7 @@ export default {
                             },
                             series: [
                                 {
-                                    name: "Permutation Loss Increase",
+                                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_perm_loss"),
                                     type: "bar",
                                     data: barData,
                                     barMaxWidth: 22,
@@ -1646,24 +1853,46 @@ export default {
                                 var d = (params && params.data) || {};
                                 if (d.isLeaf) {
                                     return (
-                                        "<strong>Leaf #" +
-                                        escapeHtml(d.nodeId) +
-                                        " (n=" +
-                                        escapeHtml(d.nSamples) +
-                                        ")</strong><br/>Branch: " +
-                                        escapeHtml(d.condition) +
-                                        "<br/>Surrogate Pred: <strong>" +
+                                        "<strong>" +
+                                        escapeHtml(
+                                            self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_leaf_header", {
+                                                nodeId: d.nodeId,
+                                                count: d.nSamples,
+                                            })
+                                        ) +
+                                        "</strong><br/>" +
+                                        escapeHtml(
+                                            self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_branch", {
+                                                condition: d.condition,
+                                            })
+                                        ) +
+                                        "<br/>" +
+                                        escapeHtml(
+                                            self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_surrogate_pred")
+                                        ) +
+                                        " <strong>" +
                                         escapeHtml(fmtNum(d.prediction, 4)) +
-                                        "</strong><br/>Black-Box Mean: " +
-                                        escapeHtml(fmtNum(d.meanBlackBox, 4))
+                                        "</strong><br/>" +
+                                        escapeHtml(
+                                            self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_blackbox_mean", {
+                                                value: fmtNum(d.meanBlackBox, 4),
+                                            })
+                                        )
                                     );
                                 }
                                 return (
-                                    "<strong>Node #" +
-                                    escapeHtml(d.nodeId) +
-                                    " (n=" +
-                                    escapeHtml(d.nSamples) +
-                                    ")</strong><br/>Split Biomarker: <strong>" +
+                                    "<strong>" +
+                                    escapeHtml(
+                                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_node_header", {
+                                            nodeId: d.nodeId,
+                                            count: d.nSamples,
+                                        })
+                                    ) +
+                                    "</strong><br/>" +
+                                    escapeHtml(
+                                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_split_biomarker")
+                                    ) +
+                                    " <strong>" +
                                     escapeHtml(d.splitFeature || "") +
                                     "</strong>"
                                 );
@@ -1731,7 +1960,8 @@ export default {
             if (!sExp) {
                 return null;
             }
-            var yAxisLbl = this.yAxisLabel;
+            var self = this;
+            var yAxisLbl = this.resolvedYAxisLabel;
             var leftGrid = isCompactContrast ? 166 : 215;
             var labelW = isCompactContrast ? 152 : 200;
 
@@ -1770,7 +2000,9 @@ export default {
                             },
                             xAxis: {
                                 type: "value",
-                                name: "LIME Local Weight (" + yAxisLbl + ")",
+                                name: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.axis_lime_weight", {
+                                    yAxisLabel: yAxisLbl,
+                                }),
                                 nameLocation: "middle",
                                 nameGap: 28,
                                 min: xLo,
@@ -1785,7 +2017,7 @@ export default {
                             },
                             series: [
                                 {
-                                    name: "LIME Weight",
+                                    name: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_lime_weight"),
                                     type: "bar",
                                     data: lData,
                                     barMaxWidth: 20,
@@ -1810,7 +2042,10 @@ export default {
                 var next = cur + phi;
                 var lbl = cb.featureValueLabel || cb.display;
                 if (cb.cohortPercentile !== null && cb.cohortPercentile !== undefined && !cb.isRemainder) {
-                    lbl += " (p" + cb.cohortPercentile + ")";
+                    lbl = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.percentile_suffix", {
+                        value: lbl,
+                        percentile: cb.cohortPercentile,
+                    });
                 }
                 steps.push({
                     label: lbl,
@@ -1860,10 +2095,18 @@ export default {
                                 return (
                                     "<strong>" +
                                     escapeHtml(d ? d.labelName : "") +
-                                    "</strong><br/>Shapley φ: <strong>" +
+                                    "</strong><br/>" +
+                                    escapeHtml(
+                                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_shapley_phi")
+                                    ) +
+                                    " <strong>" +
                                     (phiVal >= 0 ? "+" : "") +
                                     escapeHtml(fmtNum(phiVal, 4)) +
-                                    "</strong><br/>Cumulative: " +
+                                    "</strong><br/>" +
+                                    escapeHtml(
+                                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.tooltip_cumulative")
+                                    ) +
+                                    " " +
                                     escapeHtml(fmtNum(v[1], 4)) +
                                     " &rarr; <strong>" +
                                     escapeHtml(fmtNum(v[2], 4)) +
@@ -1889,7 +2132,7 @@ export default {
                         },
                         series: [
                             {
-                                name: "Shapley Attribution",
+                                name: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.series_shapley_attr"),
                                 type: "custom",
                                 renderItem: function (params, api) {
                                     var catIndex = api.value(0);
@@ -1925,7 +2168,9 @@ export default {
                                             xAxis: baseV,
                                             lineStyle: { color: "#64748b", type: "dashed", width: 1.4 },
                                             label: {
-                                                formatter: "E[f(X)] " + fmtNum(baseV, 3),
+                                                formatter: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.mark_baseline_expectation", {
+                                                    value: fmtNum(baseV, 3),
+                                                }),
                                                 position: "end",
                                                 color: "#475569",
                                                 fontSize: 10.5,
@@ -1935,7 +2180,9 @@ export default {
                                             xAxis: predV,
                                             lineStyle: { color: "#0f172a", type: "solid", width: 1.8 },
                                             label: {
-                                                formatter: "f(x) " + fmtNum(predV, 3),
+                                                formatter: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.mark_sample_prediction", {
+                                                    value: fmtNum(predV, 3),
+                                                }),
                                                 position: "end",
                                                 color: "#0f172a",
                                                 fontWeight: "bold",
@@ -2013,7 +2260,9 @@ export default {
         handleExportInteractiveSvg: function () {
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("Unable to export interactive SVG right now.");
+                this.$message.warning(
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toast_export_svg_failed")
+                );
                 return;
             }
             var slug = (this.chartTitle || "model_interpretation").toLowerCase().replace(/[^a-z0-9]+/g, "_");
@@ -2023,13 +2272,17 @@ export default {
             var self = this;
             if (this.isPinned) {
                 unpinFigure(this.pinSignature).then(function () {
-                    self.$message.info("Removed figure from Publication Pack.");
+                    self.$message.info(
+                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toast_unpinned")
+                    );
                 });
                 return;
             }
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("No rendered chart available to pin.");
+                this.$message.warning(
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toast_pin_empty")
+                );
                 return;
             }
             pinFigure({
@@ -2038,13 +2291,21 @@ export default {
                 title: this.chartTitle,
                 subtitle: this.chartSubtitle,
                 svgText: svgXml,
-                caption: this.chartTitle + " (" + this.yAxisLabel + ")",
+                caption: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.pin_caption", {
+                    title: this.chartTitle,
+                    yAxisLabel: this.resolvedYAxisLabel,
+                }),
             })
                 .then(function () {
-                    self.$message.success("Pinned interactive figure to Publication Pack.");
+                    self.$message.success(
+                        self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toast_pinned")
+                    );
                 })
                 .catch(function (err) {
-                    self.$message.warning((err && err.message) || "Could not pin figure.");
+                    self.$message.warning(
+                        (err && err.message) ||
+                            self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.chart.toast_pin_failed")
+                    );
                 });
         },
     },
@@ -2104,6 +2365,13 @@ export default {
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
+}
+
+.layer-toggle-item,
+.table-header-help {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
 }
 
 .echarts-canvas {

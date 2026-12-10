@@ -1,24 +1,285 @@
 {
-	"views": {
-		"apps": {
-			"unsupervised_learning": {
-				"editing": {
-					"components": {
-						"tabs": {
-							"umapTab": {
-								"title": "UMAP analysis",
-								"tabs": {
-									"embedding": "UMAP",
-									"clustered": "Clustered UMAP",
-									"dataset_analysis": "Dataset Analysis",
-									"markers": "Cluster Markers",
-									"marker_heatmap": "Top Cluster Marker Heatmap"
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "tabs": {
+              "umapTab": {
+                "title": "UMAP analysis",
+                "alert": {
+                  "function_disabled": {
+                    "description": "Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                  }
+                },
+                "sections": {
+                  "column_selection": "Column Selection",
+                  "clustering_settings": "Clustering Settings",
+                  "preprocessing_split": "Preprocessing & Split",
+                  "dataset_analysis": "Dataset Analysis"
+                },
+                "form": {
+                  "columns": {
+                    "title": "Columns",
+                    "description": "Please select columns you wish to analyze and plot. Leaving this empty will take all columns except excluded ones.",
+                    "placeholder": "Type to search"
+                  },
+                  "export_column_metadata": "Export column metadata (Excel)",
+                  "first_n_columns": "First (n) columns",
+                  "exclude_columns": "Exclude Columns",
+                  "grouping_variable": {
+                    "title": "Grouping variable",
+                    "description": "Optional categorical column(s) (< 10% unique values, ≥ 2 levels) for supervised metric-learning UMAP tabs and optional train/test partition projection."
+                  },
+                  "color_variable": {
+                    "title": "Color variable",
+                    "description": "Optional continuous numeric column(s) used to color interactive scatter plots. Included in selected features automatically."
+                  },
+                  "clust_algorithm": {
+                    "options": {
+                      "Louvain": {
+                        "name": "KNN graph and Louvain",
+                        "description": "KNN graph and Louvain community detection"
+                      },
+                      "Hierarchical": {
+                        "name": "Hierarchical clustering",
+                        "description": "Ward/linkage agglomerative clustering on 2D or high-dim space."
+                      },
+                      "Mclust": {
+                        "name": "Mclust",
+                        "description": "Gaussian finite mixture model-based clustering."
+                      },
+                      "Density": {
+                        "name": "Density-based clustering",
+                        "description": "DBSCAN density reachability and connectivity clustering."
+                      }
+                    }
+                  },
+                  "knn_clusters": {
+                    "title": "K neighbors",
+                    "description": "Nearest neighbors used for the KNN graph (default 30 for UMAP Louvain)."
+                  },
+                  "best_cluster": {
+                    "label": "Best cluster",
+                    "placeholder": "Select method",
+                    "options": {
+                      "SIMON": {
+                        "name": "SIMON",
+                        "description": "Runs SIMON analysis and selects the best clustering by weighted AUROC, modularity, and silhouette scores."
+                      },
+                      "Modularity": {
+                        "name": "Modularity",
+                        "description": "Optimizes clustering based on the modularity score measuring strength of cluster separation."
+                      },
+                      "Silhouette": {
+                        "name": "Silhouette",
+                        "description": "Evaluates clustering by average silhouette score indicating intra-cluster cohesion."
+                      },
+                      "Overall": {
+                        "name": "Overall",
+                        "description": "Combines modularity, silhouette, Davies-Bouldin, and Calinski-Harabasz metrics."
+                      }
+                    }
+                  },
+                  "resolution_increments": {
+                    "title": "Resolution increments",
+                    "description": "Step sizes tested during Louvain community detection (typical: 0.05–0.4).",
+                    "placeholder": "Select increments"
+                  },
+                  "min_modularities": {
+                    "title": "Minimum modularity",
+                    "description": "Minimum modularity thresholds tested for accepting community divisions.",
+                    "placeholder": "Select modularities"
+                  },
+                  "target_clusters_range": {
+                    "title": "Target clusters range",
+                    "description": "Preferred minimum and maximum number of clusters (e.g., 3 to 6).",
+                    "to": "to"
+                  },
+                  "simon_columns_label": "Selected Columns (SIMON)",
+                  "weights": {
+                    "title": "Weights",
+                    "description": "Weights for AUROC, modularity, and silhouette scores (must sum to 1.00).",
+                    "sum": "Sum: {total}",
+                    "balance": "Balance",
+                    "auroc": "AUROC ({value})",
+                    "modularity": "Modularity ({value})",
+                    "silhouette": "Silhouette ({value})"
+                  },
+                  "eps_quantile": {
+                    "title": "epsQuantile",
+                    "description": "Quantile of k-nearest-neighbor distances used to determine the DBSCAN neighborhood density radius (eps)."
+                  },
+                  "exclude_outliers": {
+                    "title": "Exclude outliers",
+                    "description": "Exclude DBSCAN-detected sparse outliers before clustering."
+                  },
+                  "cluster_groups_label": "Cluster groups",
+                  "preprocess_tooltip": "Apply assay transforms and caret preprocessing before UMAP. When Partition split < 100%, preprocessing is fit strictly on Training rows to prevent data leakage.",
+                  "remove_na": {
+                    "title": "Remove NA",
+                    "description": "Drop rows with missing (NA) values before calculating UMAP."
+                  },
+                  "partition_split": {
+                    "title": "Partition split (%)",
+                    "description": "Used when a grouping variable is selected to fit supervised UMAP on the Training split and project Testing samples."
+                  },
+                  "dataset_analysis_type": {
+                    "label": "Dataset analysis type",
+                    "options": {
+                      "heatmap": "Heatmap",
+                      "cluster": "Clustered Hierarchical Analysis"
+                    }
+                  },
+                  "grouped_display": {
+                    "title": "Grouped display",
+                    "description": "Display mean values per cluster on the heatmap (scaled by row when enabled)."
+                  },
+                  "remove_outliers_downstream": {
+                    "title": "Remove outliers downstream",
+                    "description": "Exclude outlier cluster rows from the heatmap display and exported ML dataset."
+                  },
+                  "sort_column_label": "Sort column",
+                  "sort_column_cluster_label": "pandora_cluster (Cluster)",
+                  "cluster_linkage_label": "Cluster linkage",
+                  "cluster_ordering_label": "Cluster ordering",
+                  "select_placeholder": "Select",
+                  "theme": "Theme",
+                  "color": "Color",
+                  "colorblind": "Colorblind-safe: {value}",
+                  "legend_position": {
+                    "label": "Legend position",
+                    "options": {
+                      "left": "Left",
+                      "right": "Right",
+                      "none": "None"
+                    }
+                  },
+                  "font_size": "Font size",
+                  "point_size": "Point size",
+                  "ratio": "Ratio",
+                  "plot_size": "Plot size"
+                },
+                "buttons": {
+                  "plot_image": "Plot image",
+                  "apply_and_rerender": "Apply & Re-render",
+                  "dataset_actions": "Dataset Actions"
+                },
+                "workbench": {
+                  "title": "UMAP Embedding Workbench",
+                  "style_button": "R Style",
+                  "style_drawer_title": "Publication R Plot Style"
+                },
+                "tabs": {
+                  "embedding": "UMAP",
+                  "clustered": "Clustered UMAP",
+                  "clusters": "Clusters",
+                  "features": "Features",
+                  "fold_change": "FoldChange",
+                  "dataset_analysis": "Dataset Analysis",
+                  "markers": "Cluster Markers",
+                  "marker_heatmap": "Top Cluster Marker Heatmap"
+                },
+                "cluster_summary": {
+                  "intro_prefix": "Clustered UMAP plot using",
+                  "intro_suffix": "clustering.",
+                  "space_label": "Space:",
+                  "clusters_label": "Clusters:",
+                  "avg_silhouette_label": "Avg. silhouette:",
+                  "modularity_label": "Modularity:"
+                },
+                "viewer": {
+                  "unsupervised_intro": "Unsupervised UMAP embedding — numeric features are projected into 2D so that similar samples appear closer together.",
+                  "supervised_intro": "Supervised UMAP embedding (metric learning) grouped by \"{name}\" — class labels and numeric features guide the projection so similar samples cluster together.",
+                  "training_title": "{name} — Training",
+                  "testing_title": "{name} — Testing",
+                  "unsupervised_caption": "Unsupervised UMAP embedding",
+                  "supervised_train_caption": "Supervised UMAP embedding (Training)",
+                  "supervised_test_caption": "Supervised UMAP embedding (Testing projection)",
+                  "computing_embedding": "Computing UMAP embedding...",
+                  "computing_clustering": "Computing UMAP clustering...",
+                  "running_umap": "Running UMAP & clustering...",
+                  "empty_main": {
+                    "title": "UMAP Embedding",
+                    "empty_title": "No UMAP embedding generated yet",
+                    "empty_description": "Computes a fast 2D Uniform Manifold Approximation and Projection (unsupervised by default, plus supervised metric learning tabs when grouping variables are selected).",
+                    "empty_hint": "Optional: pick a grouping variable and lower Partition split below 100% to project held-out test samples without data leakage."
+                  },
+                  "clustered_title": "Clustered UMAP ({method})",
+                  "feature_means_title": "Cluster Feature Means",
+                  "fold_change_title": "Cluster Feature Fold Change (Separated)",
+                  "empty_clustered": {
+                    "title": "Clustered UMAP Analysis",
+                    "empty_title": "No clustered UMAP plot yet"
+                  },
+                  "empty_markers": {
+                    "loading": "Computing cluster marker differential statistics...",
+                    "empty_title": "No cluster markers computed yet",
+                    "empty_description": "Run UMAP clustering to discover one-vs-rest BH-FDR marker features and top marker heatmaps."
+                  },
+                  "heatmap": {
+                    "title": "Heatmap of Clustered UMAP on Main Data",
+                    "loading": "Generating cluster heatmap...",
+                    "empty_title": "No cluster heatmap yet",
+                    "empty_description": "Shows feature expression across discovered UMAP clusters with options to export or launch supervised SIMON ML."
+                  }
+                },
+                "kpi": {
+                  "space_high_dim": "High-Dim",
+                  "space_2d": "2D",
+                  "active_clustering_run": "Active clustering run",
+                  "configured_clustering": "Configured clustering",
+                  "embedded_samples": "{count} embedded sample | {count} embedded samples",
+                  "run_to_discover": "Run UMAP to discover",
+                  "strong_cohesion": "Strong cohesion",
+                  "moderate_cohesion": "Moderate cohesion",
+                  "weak_separation": "Weak separation",
+                  "cohesion_range": "Cluster cohesion (-1 to 1)",
+                  "knn_method_sub": "kNN: {knn} · {method}",
+                  "louvain_neighbors": "Louvain graph neighbors",
+                  "configured_neighbors": "Configured neighbors",
+                  "method_space_label": "Method & Space",
+                  "clusters_found_label": "Clusters Found",
+                  "mean_silhouette_label": "Mean Silhouette",
+                  "modularity_knn_label": "Modularity / kNN"
+                },
+                "export_headers": {
+                  "feature": "Feature",
+                  "remapped": "Remapped",
+                  "unique_values": "Unique values",
+                  "numeric": "Numeric",
+                  "zero_variance": "Zero variance",
+                  "unique_10p": "10% Unique",
+                  "na_percentage": "NA percentage"
+                },
+                "messages": {
+                  "request_canceled": "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.",
+                  "preset_selected": "Selected {count} clean numeric UMAP column. | Selected {count} clean numeric UMAP columns.",
+                  "columns_excluded": "Excluded {count} ID / constant column from UMAP. | Excluded {count} ID / constant columns from UMAP.",
+                  "preprocess_applied": "Applied preprocessing: {methods}.",
+                  "starter_applied": "Applied Smart Guide starter: {summary}",
+                  "export_table_failed": "Unable to export column metadata.",
+                  "demo_export_disabled": "Workspace export is disabled in demo mode.",
+                  "prompt_file_name_message": "Please enter new file name",
+                  "prompt_file_name_title": "Dataset name",
+                  "invalid_artifact_response": "Invalid temporary artifact response",
+                  "missing_artifact_hash": "Missing artifact object hash",
+                  "dataset_saved_to_workspace": "Dataset saved to Workspace",
+                  "dataset_export_canceled": "Dataset export canceled",
+                  "upload_clustered_failed": "Could not upload clustered dataset to Workspace.",
+                  "invalid_file_metadata": "Invalid file metadata returned from Workspace.",
+                  "created_clustered_dataset": "Created \"{filename}\" with target column pandora_cluster.",
+                  "export_svg_failed": "Unable to export SVG file.",
+                  "grouping_na_error": "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                  "feature_na_error": "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                  "simon_columns_required": "Please select at least one column for SIMON cluster analysis.",
+                  "simon_weights_invalid": "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize)."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

@@ -8,27 +8,27 @@
                 </span>
                 <div class="admin-hero__titles">
                     <div class="admin-hero__heading">
-                        <h1>PANDORA Administration Center</h1>
-                        <span class="admin-hero__badge">Global Administrator</span>
+                        <h1>{{ $t("views.admin.shell.title") }}</h1>
+                        <span class="admin-hero__badge">{{ $t("views.admin.shell.badge") }}</span>
                     </div>
                     <p class="admin-hero__subtitle">
-                        Instance-wide user governance, SIMON ML compute monitoring, scientific inspection, storage &amp; audit controls
+                        {{ $t("views.admin.shell.subtitle") }}
                     </p>
                 </div>
             </div>
             <div class="admin-hero__right">
                 <span class="worker-pill" :class="workersHealthy ? 'is-ok' : 'is-warn'">
                     <span class="worker-pill__dot" aria-hidden="true"></span>
-                    R Pool: {{ workersOnlineCount }}/{{ workersTotalCount }}
+                    {{ $t("views.admin.shell.r_pool_status", { online: workersOnlineCount, total: workersTotalCount }) }}
                 </span>
                 <el-button size="small" class="hero-refresh-btn" icon="el-icon-refresh" :loading="overviewLoading" @click="refreshActiveView">
-                    Refresh
+                    {{ $t("globals.common.refresh") }}
                 </el-button>
             </div>
         </header>
 
         <!-- Responsive Pill Navigation Bar -->
-        <nav class="admin-tab-nav" aria-label="Administration sections">
+        <nav class="admin-tab-nav" :aria-label="$t('views.admin.shell.nav_aria')">
             <button
                 v-for="tab in tabs"
                 :key="tab.key"
@@ -115,18 +115,19 @@ export default {
             overviewLoading: false,
             overview: {},
             pendingInspectQueueId: 0,
-            tabs: [
-                { key: "overview", label: "Overview", icon: "el-icon-data-board" },
-                { key: "users", label: "Users & Invites", icon: "el-icon-user-solid" },
-                { key: "queues", label: "SIMON Tasks", icon: "el-icon-cpu" },
-                { key: "storage", label: "Storage & Datasets", icon: "el-icon-coin" },
-                { key: "catalog", label: "ML & Public Catalog", icon: "el-icon-collection" },
-                { key: "system", label: "System & Audit Log", icon: "el-icon-document-checked" },
-            ],
         };
     },
-    computed: {
-        ...mapGetters(["user_role"]),
+    computed: Object.assign({}, mapGetters(["user_role"]), {
+        tabs: function () {
+            return [
+                { key: "overview", label: this.$t("views.admin.shell.tabs.overview"), icon: "el-icon-data-board" },
+                { key: "users", label: this.$t("views.admin.shell.tabs.users"), icon: "el-icon-user-solid" },
+                { key: "queues", label: this.$t("views.admin.shell.tabs.queues"), icon: "el-icon-cpu" },
+                { key: "storage", label: this.$t("views.admin.shell.tabs.storage"), icon: "el-icon-coin" },
+                { key: "catalog", label: this.$t("views.admin.shell.tabs.catalog"), icon: "el-icon-collection" },
+                { key: "system", label: this.$t("views.admin.shell.tabs.system"), icon: "el-icon-document-checked" },
+            ];
+        },
         isGlobalAdmin: function () {
             return parseInt(this.user_role, 10) === 1;
         },
@@ -146,7 +147,7 @@ export default {
         workersHealthy: function () {
             return this.workersOnlineCount > 0 && this.workersOnlineCount === this.workersTotalCount;
         },
-    },
+    }),
     watch: {
         "$route.query.tab": function (nextTab) {
             if (nextTab && VALID_TABS.indexOf(nextTab) !== -1 && nextTab !== this.activeTab) {

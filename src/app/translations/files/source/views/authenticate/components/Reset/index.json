@@ -1,18 +1,69 @@
 {
-	"views": {
-		"authenticate": {
-			"components": {
-				"Reset": {
-					"title": "Reset password",
-					"description": "Please enter your Email and Registration Key.",
-					"email": "email@example.com",
-					"password": "Your new password",
-					"registration_key": "Your existing registration key",
-					"reset_button": "Reset password",
-					"success_message": "Password reset successful! Redirecting to login...",
-					"error_message": "Password reset failed."
-				}
-			}
-		}
-	}
+  "views": {
+    "authenticate": {
+      "components": {
+        "Reset": {
+          "title": "Reset password",
+          "description": "Please enter your Email and Registration Key.",
+          "email": "email@example.com",
+          "password": "Your new password",
+          "registration_key": "Your existing registration key",
+          "reset_button": "Reset password",
+          "success_message": "Password reset successful! Redirecting to login...",
+          "error_message": "Password reset failed.",
+          "lead": "Enter your account email, choose a new password, and confirm with your personal recovery key.",
+          "success_text": "Password updated. All active sessions for your account have been signed out.",
+          "redirecting_in": "Redirecting to Sign In in {seconds}s...",
+          "sign_in_now": "Sign in now",
+          "try_again_in": "Try again in {time}",
+          "fields": {
+            "email_label": "Account email",
+            "new_password_label": "New password",
+            "confirm_password_label": "Confirm new password",
+            "confirm_password_placeholder": "Re-enter your new password",
+            "confirm_password_show": "Show confirm password",
+            "confirm_password_hide": "Hide confirm password",
+            "recovery_key_label": "Personal recovery key",
+            "recovery_key_placeholder": "32-character personal recovery key",
+            "recovery_key_hint": "Use your personal recovery key (at least 16 characters; the 32-character hex key issued at signup or visible in account Settings). Resetting your password immediately signs out all active sessions."
+          },
+          "caps_lock_on": "Caps Lock is on",
+          "show_password": "Show password",
+          "hide_password": "Hide password",
+          "show_password_shortcut": "Show password (Alt+Shift+P)",
+          "hide_password_shortcut": "Hide password (Alt+Shift+P)",
+          "password_checks": {
+            "length": "8+ chars",
+            "lower": "Lowercase",
+            "upper": "Uppercase",
+            "number": "Number",
+            "symbol": "Symbol"
+          },
+          "updating_password": "Updating password...",
+          "recovery_portal": {
+            "prompt": "Using a registered API key and misplaced it?",
+            "retrieve_link": "Retrieve it here"
+          },
+          "attempts_remaining": "1 attempt remaining before a temporary cooldown. | {count} attempts remaining before a temporary cooldown.",
+          "validation": {
+            "recovery_key_required": "Please enter your personal recovery key.",
+            "recovery_key_min": "Personal recovery key must be at least 16 characters.",
+            "confirm_required": "Please confirm your new password.",
+            "passwords_mismatch": "Passwords do not match."
+          },
+          "messages": {
+            "cooldown_ended": "Cooldown ended. You can try resetting your password again.",
+            "captcha_rate_limited": "Too many verification code requests. Please wait before trying again.",
+            "captcha_loading": "Loading security verification code...",
+            "captcha_enter": "Please enter the security verification code.",
+            "rate_limited": "Too many password reset attempts. Please wait before trying again.",
+            "captcha_invalid": "Security verification code did not match. Please try the new code.",
+            "captcha_invalid_inline": "Code did not match or expired. Enter the new code above.",
+            "captcha_required": "Please complete the security verification below to continue.",
+            "captcha_required_inline": "Enter the security code shown above."
+          }
+        }
+      }
+    }
+  }
 }

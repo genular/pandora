@@ -6,36 +6,50 @@
                 <div class="panel-card__header">
                     <div class="panel-card__title">
                         <i class="el-icon-monitor" aria-hidden="true"></i>
-                        <span>Host &amp; Runtime Telemetry</span>
+                        <span>{{ $t("views.admin.system.telemetry_title") }}</span>
                     </div>
-                    <el-button size="mini" icon="el-icon-refresh" @click="fetchHealth">Probe</el-button>
+                    <el-button size="mini" icon="el-icon-refresh" @click="fetchHealth">{{ $t("views.admin.system.probe_btn") }}</el-button>
                 </div>
                 <div class="kv-list">
                     <div class="kv-row">
-                        <span>Load Average (1m / 5m / 15m)</span>
+                        <span class="kv-label-with-help">
+                            <span>{{ $t("views.admin.system.load_average_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.admin.system.load_average_tooltip')"
+                                :aria-label="$t('views.admin.system.load_average_label')"
+                                placement="top"
+                            />
+                        </span>
                         <strong>{{ loadSummary }}</strong>
                     </div>
                     <div class="kv-row">
-                        <span>System Memory (Available / Total)</span>
+                        <span>{{ $t("views.admin.system.memory_label") }}</span>
                         <strong>{{ memorySummary }}</strong>
                     </div>
                     <div class="kv-row">
-                        <span>Storage Volume (Free / Total)</span>
+                        <span>{{ $t("views.admin.system.storage_label") }}</span>
                         <strong>{{ diskSummary }}</strong>
                     </div>
                     <div class="kv-row">
-                        <span>MySQL Engine &amp; Ping</span>
-                        <strong>v{{ host.mysql_version || "—" }} &middot; {{ host.mysql_latency_ms || 0 }} ms</strong>
+                        <span>{{ $t("views.admin.system.mysql_label") }}</span>
+                        <strong>{{ $t("views.admin.system.mysql_value", { version: host.mysql_version || "—", latency: host.mysql_latency_ms || 0 }) }}</strong>
                     </div>
                     <div class="kv-row">
-                        <span>PHP Runtime &amp; Timezone</span>
-                        <strong>PHP {{ host.php_version || "—" }} &middot; {{ host.timezone || "UTC" }}</strong>
+                        <span>{{ $t("views.admin.system.php_label") }}</span>
+                        <strong>{{ $t("views.admin.system.php_value", { version: host.php_version || "—", timezone: host.timezone || "UTC" }) }}</strong>
                     </div>
                     <div class="kv-row">
-                        <span>SIMON Cron Log &amp; Stop Flags</span>
+                        <span class="kv-label-with-help">
+                            <span>{{ $t("views.admin.system.cron_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.admin.system.cron_tooltip')"
+                                :aria-label="$t('views.admin.system.cron_label')"
+                                placement="top"
+                            />
+                        </span>
                         <strong>
-                            {{ cron.log_exists ? formatBytes(cron.log_size_bytes) : "Idle" }}
-                            &middot; {{ (cron.active_stop_flags || []).length }} flag(s)
+                            {{ cron.log_exists ? formatBytes(cron.log_size_bytes) : $t("views.admin.system.cron_idle") }}
+                            &middot; {{ $tc("views.admin.system.cron_flags_count", (cron.active_stop_flags || []).length, { count: (cron.active_stop_flags || []).length }) }}
                         </strong>
                     </div>
                 </div>
@@ -45,48 +59,58 @@
                 <div class="panel-card__header">
                     <div class="panel-card__title">
                         <i class="el-icon-set-up" aria-hidden="true"></i>
-                        <span>Repositories &amp; Privileged System Operations</span>
+                        <span>{{ $t("views.admin.system.repos_ops_title") }}</span>
                     </div>
                 </div>
                 <div class="git-box">
-                    <div v-for="repoName in ['Frontend', 'Backend']" :key="repoName" class="git-repo-row">
+                    <div v-for="repoName in repoKeys" :key="repoName" class="git-repo-row">
                         <div>
-                            <strong>{{ repoName }}</strong>
+                            <strong>{{ repoDisplayName(repoName) }}</strong>
                             <span v-if="git[repoName] && git[repoName].available" class="git-sha">
                                 {{ git[repoName].branch }} @ {{ git[repoName].commit }}
                             </span>
                         </div>
                         <div>
-                            <el-tag
+                            <help-tooltip
                                 v-if="git[repoName] && git[repoName].is_dirty"
-                                size="mini"
-                                type="warning"
-                                title="Uncommitted local modifications detected"
+                                :content="$t('views.admin.system.uncommitted_tooltip')"
+                                :wrap-focusable="true"
+                                placement="top"
                             >
-                                {{ git[repoName].modified_files }} uncommitted file(s)
-                            </el-tag>
-                            <el-tag v-else size="mini" type="success">Clean tree</el-tag>
+                                <el-tag size="mini" type="warning">
+                                    {{ $tc("views.admin.system.uncommitted_count", git[repoName].modified_files || 0, { count: git[repoName].modified_files || 0 }) }}
+                                </el-tag>
+                            </help-tooltip>
+                            <el-tag v-else size="mini" type="success">{{ $t("views.admin.system.clean_tree") }}</el-tag>
                         </div>
                     </div>
                 </div>
 
                 <div class="ops-buttons">
                     <el-button size="small" plain icon="fa fa-terminal" @click="openLiveTerminal">
-                        Open Live System Terminal
+                        {{ $t("views.admin.system.open_terminal_btn") }}
                     </el-button>
                     <el-button size="small" plain icon="el-icon-download" :loading="exportingLogs" @click="exportSystemLogs">
-                        Export Server Log Archives
+                        {{ $t("views.admin.system.export_logs_btn") }}
                     </el-button>
-                    <el-button size="small" plain icon="el-icon-refresh" :loading="checkingRemote" @click="checkRemoteUpdates">
-                        Check Git Updates
-                    </el-button>
-                    <el-button size="small" type="primary" icon="el-icon-upload" :disabled="hasDirtyRepos" :title="hasDirtyRepos ? 'Uncommitted local changes exist — commit or stash before automated git pull' : 'Pull latest commits and rebuild'" @click="triggerGuardedUpdate">
-                        Run System Update
-                    </el-button>
+                    <help-tooltip :content="$t('views.admin.system.check_updates_tooltip')" placement="top">
+                        <el-button size="small" plain icon="el-icon-refresh" :loading="checkingRemote" @click="checkRemoteUpdates">
+                            {{ $t("views.admin.system.check_updates_btn") }}
+                        </el-button>
+                    </help-tooltip>
+                    <help-tooltip
+                        :content="hasDirtyRepos ? $t('views.admin.system.run_update_dirty_tooltip') : $t('views.admin.system.run_update_tooltip')"
+                        :wrap-focusable="true"
+                        placement="top"
+                    >
+                        <el-button size="small" type="primary" icon="el-icon-upload" :disabled="hasDirtyRepos" @click="triggerGuardedUpdate">
+                            {{ $t("views.admin.system.run_update_btn") }}
+                        </el-button>
+                    </help-tooltip>
                 </div>
                 <p v-if="hasDirtyRepos" class="dirty-guard-hint">
                     <i class="el-icon-lock" aria-hidden="true"></i>
-                    Automated <code>git checkout .</code> update is safely locked while uncommitted local changes are present on this server.
+                    {{ $t("views.admin.system.dirty_guard_prefix") }} <code>git checkout .</code> {{ $t("views.admin.system.dirty_guard_suffix") }}
                 </p>
             </div>
         </div>
@@ -96,46 +120,54 @@
             <div class="panel-card__header">
                 <div class="panel-card__title">
                     <i class="el-icon-document-checked" aria-hidden="true"></i>
-                    <span>Persistent Administrator Audit Trail ({{ auditTotal }})</span>
+                    <span>{{ $t("views.admin.system.audit_title", { count: auditTotal }) }}</span>
                 </div>
                 <div class="filter-toolbar">
                     <el-input
                         v-model="auditFilters.search"
                         size="small"
                         clearable
-                        placeholder="Search actor, action, target, or summary..."
+                        :placeholder="$t('views.admin.system.audit_search_placeholder')"
                         prefix-icon="el-icon-search"
                         class="toolbar-search"
                         @keyup.enter.native="handleAuditFilter"
                         @clear="handleAuditFilter"
                     ></el-input>
-                    <el-button size="small" icon="el-icon-refresh" @click="fetchAuditLogs">Refresh</el-button>
+                    <el-button size="small" icon="el-icon-refresh" @click="fetchAuditLogs">{{ $t("globals.common.refresh") }}</el-button>
                     <el-button size="small" plain icon="el-icon-download" :disabled="auditItems.length === 0" @click="exportAuditCsv">
-                        Export CSV
+                        {{ $t("globals.buttons.export_csv") }}
                     </el-button>
                 </div>
             </div>
 
             <div v-if="auditItems.length === 0" class="empty-state-mini">
-                No audit entries match the current filter.
+                {{ $t("views.admin.system.audit_empty") }}
             </div>
             <div v-else class="responsive-table-wrap">
                 <el-table :data="auditItems" size="small" stripe style="width: 100%">
-                    <el-table-column prop="ts" label="Timestamp" width="160"></el-table-column>
-                    <el-table-column label="Administrator" width="145">
+                    <el-table-column prop="ts" :label="$t('views.admin.system.col_timestamp')" width="160"></el-table-column>
+                    <el-table-column :label="$t('views.admin.system.col_administrator')" width="145">
                         <template slot-scope="scope">
                             <strong>@{{ scope.row.actor_username }}</strong>
-                            <div class="sub-muted">UID #{{ scope.row.actor_uid }}</div>
+                            <div class="sub-muted">{{ $t("views.admin.common.uid_tag", { uid: scope.row.actor_uid }) }}</div>
                         </template>
                     </el-table-column>
-                    <el-table-column label="Action" width="175">
+                    <el-table-column :label="$t('views.admin.system.col_action')" width="195">
                         <template slot-scope="scope">
-                            <code class="action-code">{{ scope.row.action }}</code>
+                            <span class="action-code-wrap">
+                                <span class="action-code">{{ auditActionInfo(scope.row.action).label }}</span>
+                                <help-tooltip
+                                    v-if="auditActionInfo(scope.row.action).description"
+                                    :content="auditActionInfo(scope.row.action).description"
+                                    :aria-label="auditActionInfo(scope.row.action).label"
+                                    placement="top"
+                                />
+                            </span>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="target" label="Target" width="165"></el-table-column>
-                    <el-table-column prop="summary" label="Summary" min-width="260"></el-table-column>
-                    <el-table-column prop="ip" label="Source IP" width="130"></el-table-column>
+                    <el-table-column prop="target" :label="$t('views.admin.system.col_target')" width="165"></el-table-column>
+                    <el-table-column prop="summary" :label="$t('globals.common.summary')" min-width="260"></el-table-column>
+                    <el-table-column prop="ip" :label="$t('views.admin.system.col_source_ip')" width="130"></el-table-column>
                 </el-table>
             </div>
 
@@ -161,6 +193,7 @@ import {
     systemUpdate,
     generateSystemLogFileDownloadLink,
 } from "@/api/backend";
+import { translateAdminAction } from "@/utils/i18n";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 import { downloadTextBlob } from "@/utils/plotMedia";
 import { formatBytes } from "../adminUtils";
@@ -169,6 +202,7 @@ export default {
     name: "AdminSystemTab",
     data: function () {
         return {
+            repoKeys: ["Frontend", "Backend"],
             healthLoading: false,
             exportingLogs: false,
             checkingRemote: false,
@@ -223,6 +257,18 @@ export default {
     },
     methods: {
         formatBytes: formatBytes,
+        auditActionInfo: function (action) {
+            return translateAdminAction(action);
+        },
+        repoDisplayName: function (repoName) {
+            if (repoName === "Frontend") {
+                return this.$t("views.admin.system.repo_frontend");
+            }
+            if (repoName === "Backend") {
+                return this.$t("views.admin.system.repo_backend");
+            }
+            return repoName;
+        },
         refreshAll: function () {
             this.fetchHealth();
             this.fetchAuditLogs();
@@ -261,71 +307,76 @@ export default {
             this.$store.commit("SET_TERMINAL_OPEN", true);
         },
         exportSystemLogs: function () {
-            this.exportingLogs = true;
+            var self = this;
+            self.exportingLogs = true;
             generateSystemLogFileDownloadLink({})
-                .then((res) => {
-                    this.exportingLogs = false;
+                .then(function (res) {
+                    self.exportingLogs = false;
                     if (res && res.data && res.data.success && Array.isArray(res.data.message) && res.data.message.length > 0) {
-                        this.$alert(downloadItemsTemplate(res.data.message), "Server Diagnostic Archives", {
+                        self.$alert(downloadItemsTemplate(res.data.message), self.$t("views.admin.system.toasts.log_archives_title"), {
                             dangerouslyUseHTMLString: true,
                         });
                     } else {
-                        this.$message.warning("No server log archives were generated.");
+                        self.$message.warning(self.$t("views.admin.system.toasts.log_archives_empty"));
                     }
                 })
-                .catch(() => {
-                    this.exportingLogs = false;
-                    this.$message.error("Could not generate server log archives.");
+                .catch(function () {
+                    self.exportingLogs = false;
+                    self.$message.error(self.$t("views.admin.system.toasts.log_archives_error"));
                 });
         },
         checkRemoteUpdates: function () {
-            this.checkingRemote = true;
+            var self = this;
+            self.checkingRemote = true;
             checkUpdates({ silentError: true })
-                .then((res) => {
-                    this.checkingRemote = false;
+                .then(function (res) {
+                    self.checkingRemote = false;
                     var u = res && res.data && res.data.updates ? res.data.updates : null;
                     if (u) {
-                        var fe = u.Frontend ? u.Frontend.message : "unknown";
-                        var be = u.Backend ? u.Backend.message : "unknown";
-                        this.$message.info("Frontend: " + fe + " | Backend: " + be);
+                        var fe = u.Frontend ? u.Frontend.message : self.$t("globals.common.unknown");
+                        var be = u.Backend ? u.Backend.message : self.$t("globals.common.unknown");
+                        self.$message.info(self.$t("views.admin.system.toasts.remote_updates_summary", { frontend: fe, backend: be }));
                     } else {
-                        this.$message.info("Remote update check unavailable.");
+                        self.$message.info(self.$t("views.admin.system.toasts.remote_updates_unavailable"));
                     }
                 })
-                .catch(() => {
-                    this.checkingRemote = false;
-                    this.$message.info("Could not reach remote Git origin.");
+                .catch(function () {
+                    self.checkingRemote = false;
+                    self.$message.info(self.$t("views.admin.system.toasts.remote_updates_unreachable"));
                 });
         },
         triggerGuardedUpdate: function () {
-            this.$confirm(
-                "Pull latest commits from origin, rebuild frontend production bundle, and restart PM2 services?",
-                "Run PANDORA System Update",
+            var self = this;
+            self.$confirm(
+                self.$t("views.admin.system.toasts.update_confirm"),
+                self.$t("views.admin.system.toasts.update_confirm_title"),
                 {
-                    confirmButtonText: "Update Now",
-                    cancelButtonText: "Cancel",
+                    confirmButtonText: self.$t("views.admin.system.toasts.update_now_btn"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
                     type: "warning",
                 }
             )
-                .then(() => {
-                    this.$store.dispatch("setSystemUpdate", true);
+                .then(function () {
+                    self.$store.dispatch("setSystemUpdate", true);
                     systemUpdate()
-                        .then((res) => {
-                            this.$store.dispatch("setSystemUpdate", false);
+                        .then(function (res) {
+                            self.$store.dispatch("setSystemUpdate", false);
                             var ok = Boolean(res && res.data && res.data.success);
-                            this.$message({
+                            self.$message({
                                 type: ok ? "success" : "error",
-                                message: (res && res.data && res.data.message) || (ok ? "Update complete." : "Update failed."),
+                                message:
+                                    (res && res.data && res.data.message) ||
+                                    self.$t(ok ? "views.admin.system.toasts.update_complete" : "views.admin.system.toasts.update_failed"),
                             });
-                            this.refreshAll();
+                            self.refreshAll();
                         })
-                        .catch((err) => {
-                            this.$store.dispatch("setSystemUpdate", false);
-                            var msg = (err && err.response && err.response.data && err.response.data.message) || "System update failed.";
-                            this.$message.error(msg);
+                        .catch(function (err) {
+                            self.$store.dispatch("setSystemUpdate", false);
+                            var msg = (err && err.response && err.response.data && err.response.data.message) || self.$t("views.admin.system.toasts.system_update_failed");
+                            self.$message.error(msg);
                         });
                 })
-                .catch(() => {});
+                .catch(function () {});
         },
         exportAuditCsv: function () {
             var lines = ["timestamp,actor_uid,actor_username,action,target,summary,ip"];
@@ -459,6 +510,13 @@ export default {
 .responsive-table-wrap {
     width: 100%;
     overflow-x: auto;
+}
+
+.kv-label-with-help,
+.action-code-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .action-code {

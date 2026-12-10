@@ -6,33 +6,43 @@
                 <!-- Row 1: Contrast Pill + Response + Statistic + Run / PDP / Export / Advanced -->
                 <div class="sam-toolbar-row1">
                     <div class="sam-toolbar-left">
-                        <div class="sam-contrast-pill" :title="contrastDirectionText">
-                            <span class="contrast-dot" aria-hidden="true"></span>
-                            <span class="contrast-text">{{ contrastDirectionText }}</span>
-                            <span v-if="contrastMetaBadge" class="contrast-meta-tag">{{ contrastMetaBadge }}</span>
-                        </div>
+                        <help-tooltip :content="contrastDirectionText" placement="top">
+                            <div class="sam-contrast-pill">
+                                <span class="contrast-dot" aria-hidden="true"></span>
+                                <span class="contrast-text">{{ contrastDirectionText }}</span>
+                                <span v-if="contrastMetaBadge" class="contrast-meta-tag">{{ contrastMetaBadge }}</span>
+                            </div>
+                        </help-tooltip>
 
                         <div class="sam-inline-control">
-                            <span class="bar-eyebrow">Response:</span>
+                            <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.response_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.response_type')"
+                                placement="top"
+                            ></help-tooltip>
                             <el-select
                                 v-model="settingsForm.responseType_array"
                                 size="mini"
                                 class="sam-response-select"
-                                placeholder="Response type"
+                                :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.response_placeholder')"
                                 @change="handleManualResponseChange"
                             >
                                 <el-option
                                     v-for="(item, index) in effectiveResponseOptions"
                                     :key="item.value || index"
-                                    :label="item.title"
+                                    :label="getResponseOptionTitle(item)"
                                     :value="item.value"
                                 ></el-option>
                             </el-select>
                         </div>
 
                         <div class="sam-inline-control">
-                            <span class="bar-eyebrow">Statistic:</span>
-                            <div class="sam-seg-pills" role="radiogroup" aria-label="SAM test statistic">
+                            <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.statistic_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.test_statistic')"
+                                placement="top"
+                            ></help-tooltip>
+                            <div class="sam-seg-pills" role="radiogroup" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.statistic_aria')">
                                 <button
                                     v-for="st in effectiveStatisticOptions"
                                     :key="st.value"
@@ -41,7 +51,7 @@
                                     :class="{ 'is-active': settingsForm.testStatistic === st.value }"
                                     @click="settingsForm.testStatistic = st.value"
                                 >
-                                    {{ st.title }}
+                                    {{ getStatisticOptionTitle(st) }}
                                 </button>
                             </div>
                         </div>
@@ -56,7 +66,7 @@
                             :loading="loadingResults"
                             @click="recalculateSAM"
                         >
-                            Run Permutations
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.run_permutations") }}
                         </el-button>
 
                         <el-button
@@ -68,67 +78,90 @@
                             icon="el-icon-close"
                             @click="cancelSAMJob(false)"
                         >
-                            Cancel ({{ formattedElapsed }})
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.cancel_elapsed", { elapsed: formattedElapsed }) }}
                         </el-button>
 
-                        <el-button
-                            size="mini"
-                            type="primary"
-                            plain
-                            round
-                            icon="el-icon-data-line"
-                            :disabled="topSamrFeatureNames.length === 0"
-                            title="Explain top significant SAM biomarkers in Model Interpretation 1D PDP / ICE"
-                            @click="explainTopSamrInPdp"
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.explain_top_hits')"
+                            :wrap-focusable="true"
+                            placement="top"
                         >
-                            Explain Top Hits in PDP &rarr;
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                type="primary"
+                                plain
+                                round
+                                icon="el-icon-data-line"
+                                :disabled="topSamrFeatureNames.length === 0"
+                                @click="explainTopSamrInPdp"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.explain_top_hits") }} &rarr;
+                            </el-button>
+                        </help-tooltip>
 
-                        <el-button
-                            size="mini"
-                            plain
-                            round
-                            icon="el-icon-document"
-                            :disabled="!hasExportableRows"
-                            title="Export SAM biomarker results to CSV"
-                            @click="exportResultsCsv"
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.export_csv')"
+                            :wrap-focusable="true"
+                            placement="top"
                         >
-                            CSV
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-document"
+                                :disabled="!hasExportableRows"
+                                @click="exportResultsCsv"
+                            >
+                                CSV
+                            </el-button>
+                        </help-tooltip>
 
-                        <el-button
-                            size="mini"
-                            type="success"
-                            plain
-                            round
-                            icon="el-icon-download"
-                            :loading="exportingExcel"
-                            :disabled="!hasExportableRows"
-                            title="Export SAM biomarker results to Excel"
-                            @click="exportResultsExcel"
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.export_excel')"
+                            :wrap-focusable="true"
+                            placement="top"
                         >
-                            Excel
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                type="success"
+                                plain
+                                round
+                                icon="el-icon-download"
+                                :loading="exportingExcel"
+                                :disabled="!hasExportableRows"
+                                @click="exportResultsExcel"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.excel") }}
+                            </el-button>
+                        </help-tooltip>
 
-                        <el-button
-                            size="mini"
-                            :type="showAdvanced ? 'primary' : ''"
-                            plain
-                            round
-                            icon="el-icon-setting"
-                            title="Toggle advanced permutation & imputation parameters"
-                            @click="showAdvanced = !showAdvanced"
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.toggle_advanced')"
+                            placement="top"
                         >
-                            Advanced
-                            <i :class="showAdvanced ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left: 3px;"></i>
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                :type="showAdvanced ? 'primary' : ''"
+                                plain
+                                round
+                                icon="el-icon-setting"
+                                @click="showAdvanced = !showAdvanced"
+                            >
+                                {{ $t("globals.help.advanced") }}
+                                <i :class="showAdvanced ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left: 3px;"></i>
+                            </el-button>
+                        </help-tooltip>
                     </div>
                 </div>
 
                 <!-- Collapsible Inline Parameter Drawer (Permutations, KNN Neighbors, Median Center, Random Seed) -->
                 <div v-if="showAdvanced" class="sam-advanced-drawer">
                     <div class="adv-param-item">
-                        <span class="bar-eyebrow">Permutations:</span>
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.permutations_label") }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.permutations')"
+                            placement="top"
+                        ></help-tooltip>
                         <el-input-number
                             v-model="settingsForm.nperms.value"
                             size="mini"
@@ -141,7 +174,11 @@
                     </div>
 
                     <div class="adv-param-item">
-                        <span class="bar-eyebrow">KNN Neighbors:</span>
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.knn_neighbors_label") }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.knn_neighbors')"
+                            placement="top"
+                        ></help-tooltip>
                         <el-input-number
                             v-model="settingsForm.numberOfNeighbors.value"
                             size="mini"
@@ -154,15 +191,19 @@
                     </div>
 
                     <div class="adv-param-item">
-                        <span class="bar-eyebrow">Median Center:</span>
-                        <div class="sam-seg-pills" role="radiogroup" aria-label="Median center arrays">
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.median_center_label") }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.median_center')"
+                            placement="top"
+                        ></help-tooltip>
+                        <div class="sam-seg-pills" role="radiogroup" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.median_center_aria')">
                             <button
                                 type="button"
                                 class="sam-seg-btn"
                                 :class="{ 'is-active': settingsForm.centerArrays === 'No' }"
                                 @click="settingsForm.centerArrays = 'No'"
                             >
-                                No
+                                {{ $t("globals.common.no") }}
                             </button>
                             <button
                                 type="button"
@@ -170,13 +211,17 @@
                                 :class="{ 'is-active': settingsForm.centerArrays === 'Yes' }"
                                 @click="settingsForm.centerArrays = 'Yes'"
                             >
-                                Yes
+                                {{ $t("globals.common.yes") }}
                             </button>
                         </div>
                     </div>
 
                     <div class="adv-param-item">
-                        <span class="bar-eyebrow">Random Seed:</span>
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.random_seed_label") }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.random_seed')"
+                            placement="top"
+                        ></help-tooltip>
                         <el-input-number
                             v-model="settingsForm.random_seed"
                             size="mini"
@@ -188,12 +233,16 @@
                     </div>
 
                     <div v-if="isTimecourseResponse" class="adv-param-item">
-                        <span class="bar-eyebrow">Time Summary:</span>
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.time_summary_label") }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.time_summary')"
+                            placement="top"
+                        ></help-tooltip>
                         <el-select v-model="settingsForm.timeSummaryType" size="mini" class="adv-select-input">
                             <el-option
                                 v-for="(item, index) in effectiveTimeSummaryOptions"
                                 :key="item.value || index"
-                                :label="item.title"
+                                :label="getTimeSummaryOptionTitle(item)"
                                 :value="item.value"
                             ></el-option>
                         </el-select>
@@ -203,7 +252,11 @@
                 <!-- Row 2: 0 ms Interactive Threshold Bar (Live Delta Slider + FDR Quick Presets + View Switcher) -->
                 <div v-if="hasSamResults" class="sam-threshold-bar">
                     <div class="delta-control-cluster">
-                        <span class="bar-eyebrow">Delta (Δ):</span>
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.delta_label") }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.delta_slider')"
+                            placement="top"
+                        ></help-tooltip>
                         <div class="delta-slider-box">
                             <el-slider
                                 v-model="activeDelta"
@@ -228,50 +281,58 @@
                     </div>
 
                     <div class="fdr-presets-cluster">
-                        <span class="bar-eyebrow">FDR Target:</span>
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.fdr_target_label") }}</span>
+                        <help-tooltip
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.fdr_target')"
+                            placement="top"
+                        ></help-tooltip>
                         <div class="sam-preset-pills">
-                            <button
-                                type="button"
-                                class="sam-preset-btn"
-                                :class="{ 'is-active': isPresetActive('fdr5') }"
-                                title="Select smallest Δ achieving Median FDR ≤ 5% (or lowest achievable FDR)"
-                                @click="applyFdrPreset(5)"
-                            >
-                                FDR &le; 5%
-                            </button>
-                            <button
-                                type="button"
-                                class="sam-preset-btn"
-                                :class="{ 'is-active': isPresetActive('fdr10') }"
-                                title="Select smallest Δ achieving Median FDR ≤ 10% (or lowest achievable FDR)"
-                                @click="applyFdrPreset(10)"
-                            >
-                                FDR &le; 10%
-                            </button>
-                            <button
-                                type="button"
-                                class="sam-preset-btn"
-                                :class="{ 'is-active': isPresetActive('fdr20') }"
-                                title="Select smallest Δ achieving Median FDR ≤ 20% (or lowest achievable FDR)"
-                                @click="applyFdrPreset(20)"
-                            >
-                                FDR &le; 20%
-                            </button>
-                            <button
-                                type="button"
-                                class="sam-preset-btn"
-                                :class="{ 'is-active': isPresetActive('maxSignal') }"
-                                title="Select optimal discovery threshold maximizing precision-weighted true signal"
-                                @click="applyMaxSignalPreset"
-                            >
-                                Max Signal
-                            </button>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.fdr_5')" placement="top">
+                                <button
+                                    type="button"
+                                    class="sam-preset-btn"
+                                    :class="{ 'is-active': isPresetActive('fdr5') }"
+                                    @click="applyFdrPreset(5)"
+                                >
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.fdr_5") }}
+                                </button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.fdr_10')" placement="top">
+                                <button
+                                    type="button"
+                                    class="sam-preset-btn"
+                                    :class="{ 'is-active': isPresetActive('fdr10') }"
+                                    @click="applyFdrPreset(10)"
+                                >
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.fdr_10") }}
+                                </button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.fdr_20')" placement="top">
+                                <button
+                                    type="button"
+                                    class="sam-preset-btn"
+                                    :class="{ 'is-active': isPresetActive('fdr20') }"
+                                    @click="applyFdrPreset(20)"
+                                >
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.fdr_20") }}
+                                </button>
+                            </help-tooltip>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.max_signal')" placement="top">
+                                <button
+                                    type="button"
+                                    class="sam-preset-btn"
+                                    :class="{ 'is-active': isPresetActive('maxSignal') }"
+                                    @click="applyMaxSignalPreset"
+                                >
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.max_signal") }}
+                                </button>
+                            </help-tooltip>
                         </div>
                     </div>
 
                     <div class="view-switcher-cluster">
-                        <span class="bar-eyebrow">View:</span>
-                        <div class="sam-seg-pills" role="tablist" aria-label="SAM visualization mode">
+                        <span class="bar-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.view_label") }}</span>
+                        <div class="sam-seg-pills" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.view_aria')">
                             <button
                                 v-for="vm in viewModes"
                                 :key="vm.key"
@@ -289,6 +350,18 @@
                 </div>
             </div>
 
+            <!-- Collapsible How-to-Read SAMR Box -->
+            <el-collapse v-model="helpOpen" class="pandora-help-collapse">
+                <el-collapse-item name="guide">
+                    <template slot="title">
+                        <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.help_box.title") }}</span>
+                    </template>
+                    <p>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.help_box.d_statistic") }}</p>
+                    <p>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.help_box.delta_corridor") }}</p>
+                </el-collapse-item>
+            </el-collapse>
+
             <!-- Error Banner -->
             <el-alert
                 v-if="errorMessage && !loadingResults"
@@ -304,39 +377,39 @@
             <div v-if="hasSamResults" class="sam-kpi-grid">
                 <!-- Card 1: Significant Biomarkers -->
                 <div class="sam-kpi-card" :class="activeSlab.nCalled > 0 ? 'is-pos' : ''">
-                    <div class="kpi-eyebrow">Significant Biomarkers</div>
+                    <div class="kpi-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.significant_eyebrow") }}</div>
                     <div class="kpi-main-row">
-                        <span class="kpi-value">{{ activeSlab.nCalled }} Called</span>
-                        <span class="kpi-badge">{{ activeSlab.nUp }} UP / {{ activeSlab.nDown }} DOWN</span>
+                        <span class="kpi-value">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.called_value", { count: activeSlab.nCalled }) }}</span>
+                        <span class="kpi-badge">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.up_down_badge", { up: activeSlab.nUp, down: activeSlab.nDown }) }}</span>
                     </div>
                     <div class="kpi-sub">
-                        Active corridor Δ = {{ formatFixed(activeDelta, 3) }} (of {{ rawAllFeatures.length }} profiled features)
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.corridor_sub", { delta: formatFixed(activeDelta, 3), total: rawAllFeatures.length }) }}
                     </div>
                 </div>
 
                 <!-- Card 2: Estimated Median FDR -->
                 <div class="sam-kpi-card" :class="fdrCardToneClass">
-                    <div class="kpi-eyebrow">Estimated Median FDR</div>
+                    <div class="kpi-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.fdr_eyebrow") }}</div>
                     <div class="kpi-main-row">
                         <span class="kpi-value">{{ formattedMedianFdr }}</span>
-                        <span v-if="activeSlab.nCalled > 0" class="kpi-badge">90th: {{ formattedP90Fdr }}</span>
+                        <span v-if="activeSlab.nCalled > 0" class="kpi-badge">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.fdr_p90_badge", { value: formattedP90Fdr }) }}</span>
                     </div>
                     <div class="kpi-sub">
-                        ~{{ formatFixed(activeFdrStats.medFalsePos, 2) }} expected false positives ({{ activePermCount }} permutations)
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.fdr_sub", { falsePos: formatFixed(activeFdrStats.medFalsePos, 2), perms: activePermCount }) }}
                     </div>
                 </div>
 
                 <!-- Card 3: Top Up-Regulated Biomarker -->
                 <div class="sam-kpi-card" :class="topUpHit ? 'is-emerald' : ''">
-                    <div class="kpi-eyebrow">Top Up-Regulated Biomarker</div>
+                    <div class="kpi-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.top_up_eyebrow") }}</div>
                     <div class="kpi-main-row">
-                        <span class="kpi-value" :title="topUpHit ? topUpHit.gene_name : 'None'">
-                            {{ topUpHit ? topUpHit.gene_name : "None at active Δ" }}
+                        <span class="kpi-value" :title="topUpHit ? topUpHit.gene_name : $t('globals.common.none')">
+                            {{ topUpHit ? topUpHit.gene_name : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.none_at_delta") }}
                         </span>
-                        <span v-if="topUpHit" class="kpi-badge">d = {{ formatSigned(topUpHit.d_obs, 3) }}</span>
+                        <span v-if="topUpHit" class="kpi-badge">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.d_score_badge", { value: formatSigned(topUpHit.d_obs, 3) }) }}</span>
                     </div>
                     <div class="kpi-sub">
-                        {{ topUpHit ? formatHitSubtitle(topUpHit) : "Lower Δ threshold to include positive-score candidates" }}
+                        {{ topUpHit ? formatHitSubtitle(topUpHit) : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.lower_delta_up_sub") }}
                     </div>
                     <button
                         v-if="topUpHit"
@@ -344,32 +417,32 @@
                         class="kpi-action-link"
                         @click="explainSingleFeature(topUpHit)"
                     >
-                        Inspect 1D PDP &rarr;
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.inspect_pdp") }} &rarr;
                     </button>
                 </div>
 
                 <!-- Card 4: Top Down-Regulated Biomarker -->
                 <div class="sam-kpi-card" :class="topDownHit ? 'is-neg' : ''">
-                    <div class="kpi-eyebrow">Top Down-Regulated Biomarker</div>
+                    <div class="kpi-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.top_down_eyebrow") }}</div>
                     <div class="kpi-main-row">
-                        <span class="kpi-value" :title="topDownHit ? topDownHit.gene_name : 'None'">
+                        <span class="kpi-value" :title="topDownHit ? topDownHit.gene_name : $t('globals.common.none')">
                             {{
                                 topDownHit
                                     ? topDownHit.gene_name
                                     : isMulticlassActive
-                                    ? "N/A (Multiclass d ≥ 0)"
-                                    : "None at active Δ"
+                                    ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.na_multiclass")
+                                    : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.none_at_delta")
                             }}
                         </span>
-                        <span v-if="topDownHit" class="kpi-badge">d = {{ formatSigned(topDownHit.d_obs, 3) }}</span>
+                        <span v-if="topDownHit" class="kpi-badge">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.d_score_badge", { value: formatSigned(topDownHit.d_obs, 3) }) }}</span>
                     </div>
                     <div class="kpi-sub">
                         {{
                             topDownHit
                                 ? formatHitSubtitle(topDownHit)
                                 : isMulticlassActive
-                                ? "Multiclass SAM scores multi-group dispersion (d ≥ 0)"
-                                : "Lower Δ threshold to include negative-score candidates"
+                                ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.multiclass_sub")
+                                : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.lower_delta_down_sub")
                         }}
                     </div>
                     <button
@@ -378,7 +451,7 @@
                         class="kpi-action-link"
                         @click="explainSingleFeature(topDownHit)"
                     >
-                        Inspect 1D PDP &rarr;
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.inspect_pdp") }} &rarr;
                     </button>
                 </div>
             </div>
@@ -388,10 +461,10 @@
                 <div v-if="loadingResults" class="samr-scoped-loading" role="status" aria-live="polite">
                     <div class="loading-card">
                         <i class="el-icon-loading loading-spinner"></i>
-                        <div class="loading-title">Running SAM permutation analysis…</div>
-                        <div class="loading-elapsed">Elapsed: {{ formattedElapsed }}</div>
+                        <div class="loading-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.loading_title") }}</div>
+                        <div class="loading-elapsed">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.loading_elapsed", { elapsed: formattedElapsed }) }}</div>
                         <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelSAMJob(false)">
-                            Cancel
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                     </div>
                 </div>
@@ -413,12 +486,12 @@
 
                 <div v-else-if="!loadingResults" class="sam-empty-card">
                     <i class="el-icon-s-marketing sam-empty-icon" aria-hidden="true"></i>
-                    <div class="sam-empty-title">Ready to run SAM Differential Omics Analysis</div>
+                    <div class="sam-empty-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.empty_title") }}</div>
                     <div class="sam-empty-desc">
-                        Compute non-parametric permutation order statistics, Q-Q corridors, differential volcano profiles, and empirical FDR q-values across all biomarkers.
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.empty_desc") }}
                     </div>
                     <el-button type="primary" size="small" round icon="el-icon-cpu" @click="recalculateSAM">
-                        Run Permutations
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.toolbar.run_permutations") }}
                     </el-button>
                 </div>
             </div>
@@ -428,27 +501,26 @@
                 <div class="sam-table-header">
                     <div class="table-title-cluster">
                         <span class="table-heading">
-                            Significant Biomarkers ({{ filteredSignificantRows.length
-                            }}{{
+                            {{
                                 filteredSignificantRows.length !== activeSignificantRows.length
-                                    ? " of " + activeSignificantRows.length
-                                    : ""
-                            }})
+                                    ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.heading_filtered", { shown: filteredSignificantRows.length, total: activeSignificantRows.length })
+                                    : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.heading", { shown: filteredSignificantRows.length })
+                            }}
                         </span>
                         <span class="table-sub-pill">
-                            Δ = {{ formatFixed(activeDelta, 3) }} · Median FDR {{ formattedMedianFdr }}
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.sub_pill", { delta: formatFixed(activeDelta, 3), fdr: formattedMedianFdr }) }}
                         </span>
                     </div>
 
                     <div class="table-filter-cluster">
-                        <div class="sam-seg-pills" role="radiogroup" aria-label="Filter significant biomarkers by direction">
+                        <div class="sam-seg-pills" role="radiogroup" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.direction_filter_aria')">
                             <button
                                 type="button"
                                 class="sam-seg-btn"
                                 :class="{ 'is-active': directionFilter === 'ALL' }"
                                 @click="setDirectionFilter('ALL')"
                             >
-                                All ({{ activeSignificantRows.length }})
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.filter_all", { count: activeSignificantRows.length }) }}
                             </button>
                             <button
                                 type="button"
@@ -456,7 +528,7 @@
                                 :class="{ 'is-active': directionFilter === 'UP' }"
                                 @click="setDirectionFilter('UP')"
                             >
-                                UP ({{ activeSlab.nUp }})
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.filter_up", { count: activeSlab.nUp }) }}
                             </button>
                             <button
                                 type="button"
@@ -464,7 +536,7 @@
                                 :class="{ 'is-active': directionFilter === 'DOWN' }"
                                 @click="setDirectionFilter('DOWN')"
                             >
-                                DOWN ({{ activeSlab.nDown }})
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.filter_down", { count: activeSlab.nDown }) }}
                             </button>
                         </div>
 
@@ -473,7 +545,7 @@
                             size="mini"
                             clearable
                             prefix-icon="el-icon-search"
-                            placeholder="Search biomarker…"
+                            :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.search_placeholder')"
                             class="sam-table-search"
                             @input="tablePage = 1"
                         ></el-input>
@@ -491,26 +563,27 @@
                 >
                     <el-table-column
                         prop="gene_name"
-                        label="Biomarker"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_biomarker')"
                         min-width="165"
                         sortable="custom"
                         show-overflow-tooltip
                     >
                         <template slot-scope="scope">
-                            <button
-                                type="button"
-                                class="biomarker-link-btn"
-                                :title="'Inspect ' + scope.row.gene_name + ' in 1D PDP / ICE'"
-                                @click="explainSingleFeature(scope.row)"
-                            >
-                                {{ scope.row.gene_name }}
-                            </button>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.inspect_feature_pdp', { name: scope.row.gene_name })" placement="top">
+                                <button
+                                    type="button"
+                                    class="biomarker-link-btn"
+                                    @click="explainSingleFeature(scope.row)"
+                                >
+                                    {{ scope.row.gene_name }}
+                                </button>
+                            </help-tooltip>
                         </template>
                     </el-table-column>
 
                     <el-table-column
                         prop="d_obs"
-                        label="SAM Score (d)"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_sam_score')"
                         min-width="122"
                         align="right"
                         sortable="custom"
@@ -527,7 +600,7 @@
 
                     <el-table-column
                         prop="d_exp"
-                        label="Expected (d_exp)"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_expected')"
                         min-width="128"
                         align="right"
                         sortable="custom"
@@ -540,7 +613,7 @@
                     <el-table-column
                         v-if="hasFoldChangeColumn"
                         prop="fold_change"
-                        label="Fold Change"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_fold_change')"
                         min-width="114"
                         align="right"
                         sortable="custom"
@@ -553,7 +626,7 @@
                     <el-table-column
                         v-if="hasFoldChangeColumn"
                         prop="log2_fc"
-                        label="Log2 FC"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_log2_fc')"
                         min-width="104"
                         align="right"
                         sortable="custom"
@@ -566,7 +639,7 @@
                     <el-table-column
                         v-if="hasPermPColumn"
                         prop="perm_p"
-                        label="Perm p-value"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_perm_p')"
                         min-width="116"
                         align="right"
                         sortable="custom"
@@ -578,7 +651,7 @@
 
                     <el-table-column
                         prop="q_value_pct"
-                        label="FDR q (%)"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_fdr_q')"
                         min-width="110"
                         align="center"
                         sortable="custom"
@@ -592,7 +665,7 @@
 
                     <el-table-column
                         prop="status"
-                        label="Direction"
+                        :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_direction')"
                         width="96"
                         align="center"
                         sortable="custom"
@@ -603,24 +676,25 @@
                                 :disable-transitions="true"
                                 :type="scope.row.status === 'UP' ? 'success' : 'danger'"
                             >
-                                {{ scope.row.status }}
+                                {{ scope.row.status === 'UP' ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.dir_up") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.dir_down") }}
                             </el-tag>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="1D PDP" width="98" align="center">
+                    <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.col_pdp')" width="98" align="center">
                         <template slot-scope="scope">
-                            <el-button
-                                size="mini"
-                                type="primary"
-                                plain
-                                round
-                                class="pdp-row-btn"
-                                title="Inspect biomarker in Model Interpretation 1D PDP / ICE"
-                                @click="explainSingleFeature(scope.row)"
-                            >
-                                PDP &rarr;
-                            </el-button>
+                            <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.tooltips.inspect_row_pdp')" placement="top">
+                                <el-button
+                                    size="mini"
+                                    type="primary"
+                                    plain
+                                    round
+                                    class="pdp-row-btn"
+                                    @click="explainSingleFeature(scope.row)"
+                                >
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.row_pdp_btn") }}
+                                </el-button>
+                            </help-tooltip>
                         </template>
                     </el-table-column>
                 </el-table>
@@ -643,8 +717,8 @@
         <!-- Disabled Tab State -->
         <div v-else>
             <el-alert
-                title="Notification"
-                description="Select a dataset split in Step 1 above to unlock the SAM Differential Omics Workbench."
+                :title="$t('globals.alerts.feature_unavailable_title')"
+                :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.alert.disabled_description')"
                 type="warning"
                 style="margin-top: 16px;"
                 show-icon
@@ -664,22 +738,22 @@ import { downloadTextBlob } from "@/utils/plotMedia";
 import SamInteractiveChart from "./components/SamInteractiveChart";
 
 var DEFAULT_RESPONSE_OPTIONS = [
-    { title: "Two class unpaired", value: "Two class unpaired" },
-    { title: "Multiclass", value: "Multiclass" },
-    { title: "Quantitative", value: "Quantitative" },
-    { title: "Survival", value: "Survival" },
-    { title: "One class", value: "One class" },
-    { title: "Pattern discovery", value: "Pattern discovery" }
+    { value: "Two class unpaired" },
+    { value: "Multiclass" },
+    { value: "Quantitative" },
+    { value: "Survival" },
+    { value: "One class" },
+    { value: "Pattern discovery" }
 ];
 
 var DEFAULT_STATISTIC_OPTIONS = [
-    { title: "T-statistic", value: "standard" },
-    { title: "Wilcoxon", value: "wilcoxon" }
+    { value: "standard" },
+    { value: "wilcoxon" }
 ];
 
 var DEFAULT_TIME_SUMMARY_OPTIONS = [
-    { title: "Slope", value: "slope" },
-    { title: "Signed Area", value: "signed.area" }
+    { value: "slope" },
+    { value: "signed.area" }
 ];
 
 var ALL_FEATURE_NUM_FIELDS = [
@@ -921,10 +995,10 @@ export default {
                 responseType_array: DEFAULT_RESPONSE_OPTIONS.slice(),
                 testStatistic: DEFAULT_STATISTIC_OPTIONS.slice(),
                 centerArrays: [
-                    { title: "Yes", value: "Yes" },
-                    { title: "No", value: "No" }
+                    { value: "Yes" },
+                    { value: "No" }
                 ],
-                analysisType: [{ title: "Standard (genes)", value: "Standard" }],
+                analysisType: [{ value: "Standard" }],
                 timeSummaryType: DEFAULT_TIME_SUMMARY_OPTIONS.slice(),
                 numberOfNeighbors: {
                     value: 10,
@@ -943,6 +1017,7 @@ export default {
             settingsForm: createDefaultSamSettings(),
             activeDelta: 0.2,
             activeView: "split",
+            helpOpen: [],
             showAdvanced: false,
             loadingOptions: false,
             loadingResults: false,
@@ -966,10 +1041,10 @@ export default {
     computed: {
         viewModes: function() {
             return [
-                { key: "qq", label: "SAM Q-Q Corridor" },
-                { key: "volcano", label: "Volcano Plot" },
-                { key: "tradeoff", label: "Δ vs. FDR Tradeoff" },
-                { key: "split", label: "Side-by-Side (Q-Q + Volcano)" }
+                { key: "qq", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.views.qq") },
+                { key: "volcano", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.views.volcano") },
+                { key: "tradeoff", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.views.tradeoff") },
+                { key: "split", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.views.split") }
             ];
         },
         effectiveQueueId: function() {
@@ -1017,7 +1092,7 @@ export default {
             }
             if (!hasSurv && this.effectiveOutcomeMode === "survival") {
                 var copy = raw.slice();
-                copy.splice(3, 0, { title: "Survival", value: "Survival" });
+                copy.splice(3, 0, { value: "Survival" });
                 return copy;
             }
             return raw;
@@ -1066,12 +1141,12 @@ export default {
             }
             var mode = this.settingsForm.responseType_array || "Two class unpaired";
             if (mode === "Survival") {
-                return "Survival Cox SAM · UP = higher hazard (shorter survival)";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.contrast.survival_default");
             }
             if (mode === "Quantitative") {
-                return "Quantitative SAM · UP = positive association with outcome";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.contrast.quantitative_default");
             }
-            return "SAM Differential Permutation Workbench (" + mode + ")";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.contrast.workbench_default", { mode: this.getResponseOptionTitle({ value: mode }) });
         },
         contrastMetaBadge: function() {
             var ci = this.resultsData ? this.resultsData.contrast_info : null;
@@ -1428,9 +1503,9 @@ export default {
         },
         significantTableEmptyText: function() {
             if (this.activeSignificantRows.length === 0) {
-                return "No biomarkers exceed the active corridor Δ = " + this.formatFixed(this.activeDelta, 3) + ". Drag the Delta slider left or click Max Signal.";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.empty_corridor", { delta: this.formatFixed(this.activeDelta, 3) });
             }
-            return "No significant biomarkers match your current filter.";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.table.empty_filter");
         },
         hasExportableRows: function() {
             return this.hasSamResults;
@@ -1528,6 +1603,45 @@ export default {
         }
     },
     methods: {
+        getResponseOptionTitle: function(item) {
+            var val = item && item.value ? String(item.value) : "";
+            var keyMap = {
+                "Two class unpaired": "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.two_class_unpaired",
+                "Two class paired": "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.two_class_paired",
+                Multiclass: "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.multiclass",
+                Quantitative: "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.quantitative",
+                Survival: "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.survival",
+                "One class": "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.one_class",
+                "Pattern discovery": "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.pattern_discovery",
+                "Two class unpaired timecourse": "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.two_class_unpaired_timecourse",
+                "Two class paired timecourse": "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.two_class_paired_timecourse",
+                "One class timecourse": "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.response.one_class_timecourse"
+            };
+            if (val && Object.prototype.hasOwnProperty.call(keyMap, val)) {
+                return this.$t(keyMap[val]);
+            }
+            return (item && item.title) || val;
+        },
+        getStatisticOptionTitle: function(item) {
+            var val = item && item.value ? String(item.value) : "";
+            if (val === "standard") {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.statistic.standard");
+            }
+            if (val === "wilcoxon") {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.statistic.wilcoxon");
+            }
+            return (item && item.title) || val;
+        },
+        getTimeSummaryOptionTitle: function(item) {
+            var val = item && item.value ? String(item.value) : "";
+            if (val === "slope") {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.time_summary.slope");
+            }
+            if (val === "signed.area") {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.options.time_summary.signed_area");
+            }
+            return (item && item.title) || val;
+        },
         getStorageScope: function() {
             var qid = this.effectiveQueueId;
             var sid = parsePositiveInt(this.selectedFeatureSetId);
@@ -1764,14 +1878,11 @@ export default {
             if (!pick.exact && pick.row && isFiniteNum(pick.row.fdr_median_pct)) {
                 this.$message({
                     type: "info",
-                    message:
-                        "Minimum achievable Median FDR on this split is " +
-                        pick.row.fdr_median_pct.toFixed(1) +
-                        "% (Δ = " +
-                        pick.row.delta.toFixed(3) +
-                        ", " +
-                        pick.row.n_called +
-                        " biomarkers called).",
+                    message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.messages.min_achievable_fdr", {
+                        fdr: pick.row.fdr_median_pct.toFixed(1),
+                        delta: pick.row.delta.toFixed(3),
+                        count: pick.row.n_called
+                    }),
                     duration: 3500
                 });
             }
@@ -1916,7 +2027,7 @@ export default {
             if (silent !== true) {
                 this.$message({
                     type: "info",
-                    message: "SAM permutation request cancelled.",
+                    message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.messages.request_cancelled"),
                     duration: 3500
                 });
             }
@@ -2071,7 +2182,7 @@ export default {
             if (!Array.isArray(feats) || feats.length === 0) {
                 this.$message({
                     type: "info",
-                    message: "No explainable biomarker names were found in the SAM results."
+                    message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.messages.no_explainable_names")
                 });
                 return;
             }
@@ -2151,7 +2262,7 @@ export default {
                 })
                 .catch(function(error) {
                     console.error("Failed to export SAM Excel:", error);
-                    self.$message.error("Unable to export Excel file.");
+                    self.$message.error(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.messages.excel_export_failed"));
                     self.exportingExcel = false;
                 });
         }

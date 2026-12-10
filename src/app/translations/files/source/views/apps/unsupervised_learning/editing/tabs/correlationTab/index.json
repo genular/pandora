@@ -1,167 +1,231 @@
 {
-	"views": {
-		"apps": {
-			"unsupervised_learning": {
-				"editing": {
-					"components": {
-						"tabs": {
-							"correlationTab": {
-								"title": "Correlation",
-								"form": {
-									"columns": {
-										"title": "Columns",
-										"placeholder": "Type to search",
-										"description": "Please select columns you wish to plot. If nothing is selected we will take all valid numerical columns."
-									},
-									"first_n_columns": {
-										"title": "First (n) columns",
-										"description": "If you have not selected any Columns we will take first n columns from your dataset, based on this value, that have number of unique values less than 10%."
-									},
-									"correlation_method": {
-										"label": "Correlation Method",
-										"placeholder": "Select",
-										"options": {
-											"pearson": "Pearson",
-											"kendall": "Kendall",
-											"spearman": "Spearman"
-										}
-									},
-									"na_action": {
-										"label": "NA Action",
-										"placeholder": "Select",
-										"options": {
-											"everything": "everything",
-											"all.obs": "all.obs",
-											"complete.obs": "complete.obs",
-											"na.or.complete": "na.or.complete",
-											"pairwise.complete.obs": "pairwise.complete.obs"
-										}
-									},
-									"plot_method": {
-										"label": "Plot method",
-										"placeholder": "Select",
-										"options": {
-											"mixed": "Mixed",
-											"circle": "Circle",
-											"square": "Square",
-											"ellipse": "Ellipse",
-											"number": "Number",
-											"shade": "Shade",
-											"color": "Color",
-											"pie": "Pie"
-										}
-									},
-									"plot_method_mixed": {
-										"lower_method": {
-											"label": "Lower Method",
-											"placeholder": "Select",
-											"options": {
-												"circle": "Circle",
-												"square": "Square",
-												"ellipse": "Ellipse",
-												"number": "Number",
-												"shade": "Shade",
-												"color": "Color",
-												"pie": "Pie"
-											}
-										},
-										"upper_method": {
-											"label": "Upper Method",
-											"placeholder": "Select",
-											"options": {
-												"circle": "Circle",
-												"square": "Square",
-												"ellipse": "Ellipse",
-												"number": "Number",
-												"shade": "Shade",
-												"color": "Color",
-												"pie": "Pie"
-											}
-										}
-									},
-									"plot_type": {
-										"label": "Plot type",
-										"placeholder": "Select",
-										"options": {
-											"full": "Full",
-											"lower": "Lower",
-											"upper": "Upper"
-										}
-									},
-									"reorder_correlation": {
-										"label": "Reorder Correlation",
-										"placeholder": "Select",
-										"options": {
-											"original": "Original",
-											"AOE": "Angular order of the eigenvectors",
-											"FPC": "First principal component",
-											"hclust": "Hierarchical clustering",
-											"alphabet": "Alphabetical"
-										}
-									},
-									"reorder_correlation_hclust": {
-										"method": {
-											"label": "Method",
-											"placeholder": "Select",
-											"options": {
-												"complete": "Complete",
-												"ward": "Ward",
-												"ward.D": "Euclidean distances are are squared? - ward.D",
-												"ward.D2": "Ward algorithm - ward.D2",
-												"single": "single",
-												"average": "average",
-												"mcquitty": "McQuitty",
-												"median": "Median",
-												"centroid": "Centroid"
-											}
-										},
-										"number_of_rectangles": "Number of Rectangles"
-									},
-									"text_size": "Text size:",
-									"significance": {
-										"enable": "Significance Test",
-										"level": "Significance Level",
-										"insignificant_action": {
-											"label": "Insignificant Action",
-											"placeholder": "Select",
-											"options": {
-												"pch": "pch",
-												"p-value": "p-value",
-												"blank": "blank",
-												"n": "n"
-											}
-										}
-									},
-									"confidence": {
-										"enable": "Confidence Interval",
-										"adjust_p_value": "p-value comparisons (BH)",
-										"ploting_method": {
-											"label": "Plotting Method",
-											"placeholder": "Select",
-											"options": {
-												"square": "Square",
-												"circle": "Circle",
-												"rect": "Rectangle"
-											}
-										},
-										"level": "Confidence Level"
-									}
-								},
-								"buttons": {
-									"plot_image": "Plot image",
-									"download": "Download plot"
-								},
-								"alert": {
-									"function_disabled": {
-										"title": "Notification",
-										"description": "This function is disabled for selected feature set since its still not supported to calculate correlation for sets that have more than 250 features"
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "tabs": {
+              "correlationTab": {
+                "title": "Correlation",
+                "sections": {
+                  "column_selection": "Column Selection",
+                  "preprocessing": "Preprocessing",
+                  "correlation_settings": "Correlation Settings",
+                  "significance": "Significance"
+                },
+                "form": {
+                  "columns": {
+                    "title": "Columns",
+                    "placeholder": "Type to search",
+                    "description": "Please select columns you wish to plot. If nothing is selected we will take all valid numerical columns."
+                  },
+                  "export_column_metadata": "Export column metadata (Excel)",
+                  "na_warning": {
+                    "count": "{count} column has missing (NA) values with no imputation method selected. | {count} columns have missing (NA) values with no imputation method selected.",
+                    "use_imputation_prefix": "Use an imputation method or switch NA action to",
+                    "handled_via": "Handled via"
+                  },
+                  "preprocess_tooltip": "Apply assay transforms and caret preprocessing (imputation, center/scale/pareto/range, zero-/near-zero-variance, high-correlation filter) before correlation. Incompatible pairs are guarded automatically.",
+                  "first_n_columns": {
+                    "title": "First (n) columns",
+                    "description": "If you have not selected any Columns we will take first n columns from your dataset, based on this value, that have number of unique values less than 10%."
+                  },
+                  "correlation_method": {
+                    "label": "Correlation Method",
+                    "placeholder": "Select",
+                    "options": {
+                      "pearson": "Pearson",
+                      "kendall": "Kendall",
+                      "spearman": "Spearman"
+                    }
+                  },
+                  "na_action": {
+                    "label": "NA Action",
+                    "placeholder": "Select",
+                    "options": {
+                      "everything": "everything",
+                      "all.obs": "all.obs",
+                      "complete.obs": "complete.obs",
+                      "na.or.complete": "na.or.complete",
+                      "pairwise.complete.obs": "pairwise.complete.obs"
+                    }
+                  },
+                  "plot_method": {
+                    "label": "Plot method",
+                    "placeholder": "Select",
+                    "options": {
+                      "mixed": "Mixed",
+                      "circle": "Circle",
+                      "square": "Square",
+                      "ellipse": "Ellipse",
+                      "number": "Number",
+                      "shade": "Shade",
+                      "color": "Color",
+                      "pie": "Pie"
+                    }
+                  },
+                  "plot_method_mixed": {
+                    "lower_method": {
+                      "label": "Lower Method",
+                      "placeholder": "Select",
+                      "options": {
+                        "circle": "Circle",
+                        "square": "Square",
+                        "ellipse": "Ellipse",
+                        "number": "Number",
+                        "shade": "Shade",
+                        "color": "Color",
+                        "pie": "Pie"
+                      }
+                    },
+                    "upper_method": {
+                      "label": "Upper Method",
+                      "placeholder": "Select",
+                      "options": {
+                        "circle": "Circle",
+                        "square": "Square",
+                        "ellipse": "Ellipse",
+                        "number": "Number",
+                        "shade": "Shade",
+                        "color": "Color",
+                        "pie": "Pie"
+                      }
+                    }
+                  },
+                  "plot_type": {
+                    "label": "Plot type",
+                    "placeholder": "Select",
+                    "options": {
+                      "full": "Full",
+                      "lower": "Lower",
+                      "upper": "Upper"
+                    }
+                  },
+                  "reorder_correlation": {
+                    "label": "Reorder Correlation",
+                    "placeholder": "Select",
+                    "options": {
+                      "original": "Original",
+                      "AOE": "Angular order of the eigenvectors",
+                      "FPC": "First principal component",
+                      "hclust": "Hierarchical clustering",
+                      "alphabet": "Alphabetical"
+                    }
+                  },
+                  "reorder_correlation_hclust": {
+                    "method": {
+                      "label": "Method",
+                      "placeholder": "Select",
+                      "options": {
+                        "complete": "Complete",
+                        "ward": "Ward",
+                        "ward.D": "Euclidean distances are are squared? - ward.D",
+                        "ward.D2": "Ward algorithm - ward.D2",
+                        "single": "single",
+                        "average": "average",
+                        "mcquitty": "McQuitty",
+                        "median": "Median",
+                        "centroid": "Centroid"
+                      }
+                    },
+                    "number_of_rectangles": "Number of Rectangles"
+                  },
+                  "text_size": "Text size:",
+                  "significance": {
+                    "enable": "Significance Test",
+                    "level": "Significance Level",
+                    "insignificant_action": {
+                      "label": "Insignificant Action",
+                      "placeholder": "Select",
+                      "options": {
+                        "pch": "pch",
+                        "p-value": "p-value",
+                        "blank": "blank",
+                        "n": "n"
+                      }
+                    }
+                  },
+                  "confidence": {
+                    "enable": "Confidence Interval",
+                    "adjust_p_value": "p-value comparisons (BH)",
+                    "ploting_method": {
+                      "label": "Plotting Method",
+                      "placeholder": "Select",
+                      "options": {
+                        "square": "Square",
+                        "circle": "Circle",
+                        "rect": "Rectangle"
+                      }
+                    },
+                    "level": "Confidence Level"
+                  }
+                },
+                "buttons": {
+                  "plot_image": "Plot image",
+                  "download": "Download plot",
+                  "refresh_interactive": "Refresh Interactive",
+                  "apply_and_rerender": "Apply & Re-render"
+                },
+                "alert": {
+                  "function_disabled": {
+                    "title": "Notification",
+                    "description": "This function is disabled for selected feature set since its still not supported to calculate correlation for sets that have more than 250 features"
+                  },
+                  "tab_disabled_description": "Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                },
+                "workbench": {
+                  "title": "Correlation Matrix Workbench",
+                  "style_button": "R Style",
+                  "style_drawer_title": "Corrplot Publication R Style"
+                },
+                "notices": {
+                  "interactive_limit_title": "Interactive correlation matrix limit reached",
+                  "interactive_limit_description": "Interactive correlation heatmap is capped at 120 features. Lower the column cutoff or switch to Publication view."
+                },
+                "charts": {
+                  "interactive_heatmap_title": "Interactive Correlation Heatmap"
+                },
+                "viewer": {
+                  "title": "Correlation Matrix",
+                  "caption": "Method: {method} · NA action: {naAction} · Order: {order}",
+                  "loading": "Computing correlation matrix...",
+                  "empty_title": "No correlation matrix generated yet",
+                  "empty_description": "Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing.",
+                  "empty_hint": "Leave Columns empty to automatically evaluate up to First (n) columns using pairwise complete observations."
+                },
+                "kpi": {
+                  "features_label": "Features Analyzed",
+                  "manually_selected": "Manually selected",
+                  "first_n_cutoff": "First {count} numeric cutoff",
+                  "order_sub": "Order: {order}",
+                  "top_pair_label": "Top |r| Pair",
+                  "render_to_inspect": "Render matrix to inspect pairs",
+                  "pair_vs": "{featureA} vs {featureB}",
+                  "missing_handling_label": "Missing Handling",
+                  "imputation_enabled": "Imputation enabled",
+                  "cols_contain_na": "{count} col contains NA | {count} cols contain NA",
+                  "no_na_in_selection": "No NAs in selection"
+                },
+                "export_headers": {
+                  "feature": "Feature",
+                  "remapped": "Remapped"
+                },
+                "messages": {
+                  "request_canceled": "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.",
+                  "preset_selected": "Selected {count} suggested numeric feature. | Selected {count} suggested numeric features.",
+                  "corr_settings_updated": "Updated correlation settings ({method}, {reorder}, {naAction}).",
+                  "preprocess_applied": "Applied preprocessing: {methods}.",
+                  "starter_applied": "Applied Smart Guide starter: {summary}",
+                  "export_table_failed": "Unable to export column metadata.",
+                  "export_svg_failed": "Unable to export SVG file.",
+                  "select_min_columns": "Please select at least two numeric columns for correlation analysis.",
+                  "all_obs_na_error": "Missing (NA) values detected in selected columns. Add an imputation method (medianImpute/knnImpute/bagImpute) or change NA action from 'all.obs'."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

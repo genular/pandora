@@ -3,15 +3,15 @@
         <panel-group></panel-group>
 
         <!-- Slim collapsible 3-step onboarding banner -->
-        <section v-if="!hideQuickstart" class="quickstart-banner" aria-label="Quick-start workflow">
+        <section v-if="!hideQuickstart" class="quickstart-banner" :aria-label="$t('views.dashboard.admin.quickstart.aria_label')">
             <div class="qs-header">
                 <div class="qs-header-left">
                     <span class="qs-header-icon" aria-hidden="true">
                         <i class="el-icon-guide"></i>
                     </span>
                     <div class="qs-header-titles">
-                        <span class="qs-title">Quick-start workflow</span>
-                        <span class="qs-hint">New to PANDORA? Follow 3 simple steps</span>
+                        <span class="qs-title">{{ $t("views.dashboard.admin.quickstart.title") }}</span>
+                        <span class="qs-hint">{{ $t("views.dashboard.admin.quickstart.hint") }}</span>
                     </div>
                 </div>
                 <el-button
@@ -20,7 +20,7 @@
                     class="qs-hide-btn"
                     icon="el-icon-close"
                     @click="setQuickstartHidden(true)"
-                >Hide</el-button>
+                >{{ $t("views.dashboard.admin.quickstart.hide") }}</el-button>
             </div>
 
             <div class="qs-steps">
@@ -41,7 +41,7 @@
                     <div class="qs-step-content">
                         <div class="qs-step-title-row">
                             <i class="el-icon-folder-opened qs-step-icon" aria-hidden="true"></i>
-                            <span class="qs-step-title">Select Dataset</span>
+                            <span class="qs-step-title">{{ $t("views.dashboard.admin.quickstart.step_1_title") }}</span>
                         </div>
                         <div class="qs-step-desc" :title="step1Subtitle">
                             {{ step1Subtitle }}
@@ -64,7 +64,7 @@
                     <div class="qs-step-content">
                         <div class="qs-step-title-row">
                             <i class="el-icon-cpu qs-step-icon" aria-hidden="true"></i>
-                            <span class="qs-step-title">Discover or Train</span>
+                            <span class="qs-step-title">{{ $t("views.dashboard.admin.quickstart.step_2_title") }}</span>
                         </div>
                         <div v-if="hasSelectedCsv" class="qs-pill-actions">
                             <button
@@ -73,7 +73,7 @@
                                 @click.stop="navigateTo('/apps/unsupervised-learning/start-exploration')"
                             >
                                 <i class="el-icon-data-line" aria-hidden="true"></i>
-                                <span>Discovery</span>
+                                <span>{{ $t("views.dashboard.admin.quickstart.step_2_discovery") }}</span>
                             </button>
                             <button
                                 type="button"
@@ -81,11 +81,11 @@
                                 @click.stop="navigateTo('/apps/supervised-learning/start-analysis')"
                             >
                                 <i class="el-icon-cpu" aria-hidden="true"></i>
-                                <span>Train ML</span>
+                                <span>{{ $t("views.dashboard.admin.quickstart.step_2_train_ml") }}</span>
                             </button>
                         </div>
                         <div v-else class="qs-step-desc">
-                            Select a CSV first to run PCA, UMAP, or ML
+                            {{ $t("views.dashboard.admin.quickstart.step_2_empty") }}
                         </div>
                     </div>
                     <i v-if="!hasSelectedCsv" class="el-icon-arrow-right qs-step-arrow" aria-hidden="true"></i>
@@ -108,7 +108,7 @@
                     <div class="qs-step-content">
                         <div class="qs-step-title-row">
                             <i class="el-icon-data-analysis qs-step-icon" aria-hidden="true"></i>
-                            <span class="qs-step-title">Explore Results</span>
+                            <span class="qs-step-title">{{ $t("views.dashboard.admin.quickstart.step_3_title") }}</span>
                         </div>
                         <div class="qs-step-desc" :title="step3Subtitle">
                             {{ step3Subtitle }}
@@ -122,7 +122,7 @@
         <div v-else class="quickstart-collapsed-bar">
             <button type="button" class="qs-show-link" @click="setQuickstartHidden(false)">
                 <i class="el-icon-guide" aria-hidden="true"></i>
-                <span>Show workflow guide</span>
+                <span>{{ $t("views.dashboard.admin.quickstart.show_guide") }}</span>
             </button>
         </div>
 
@@ -224,27 +224,27 @@ export default {
         },
         step1Subtitle() {
             if (this.activeFile && this.activeFile.basename) {
-                return this.activeFile.basename + " ready";
+                return this.$t("views.dashboard.admin.quickstart.step_1_ready", { filename: this.activeFile.basename });
             }
-            return "Upload CSV or import sample data";
+            return this.$t("views.dashboard.admin.quickstart.step_1_empty");
         },
         step3Subtitle() {
             if (this.hasSelectedQueue) {
-                return "Task #" + this.selectedQueueID + " ready — view results";
+                return this.$t("views.dashboard.admin.quickstart.step_3_ready", { id: this.selectedQueueID });
             }
-            return "Click Explore on any Completed task";
+            return this.$t("views.dashboard.admin.quickstart.step_3_empty");
         },
         tourNextLabel() {
-            return this.tOr("globals.buttons.guide.nextBtnText", "Next");
+            return this.$t("globals.buttons.guide.nextBtnText");
         },
         tourPrevLabel() {
-            return this.tOr("globals.buttons.guide.prevBtnText", "Back");
+            return this.$t("globals.buttons.guide.prevBtnText");
         },
         tourDoneLabel() {
-            return this.tOr("globals.buttons.guide.doneBtnText", "Done");
+            return this.$t("globals.buttons.guide.doneBtnText");
         },
         tourSkipLabel() {
-            return this.tOr("globals.buttons.guide.closeBtnText", "Skip");
+            return this.$t("globals.buttons.guide.closeBtnText");
         },
     },
     created() {
@@ -263,9 +263,6 @@ export default {
     },
     methods: {
         tutorial,
-        tOr(key, fallback) {
-            return this.$te && this.$te(key) ? this.$t(key) : fallback;
-        },
         setQuickstartHidden(hidden) {
             this.hideQuickstart = Boolean(hidden);
             try {
@@ -314,7 +311,7 @@ export default {
             }, 1800);
             this.$message({
                 type: "info",
-                message: "Click Explore on any Completed task below to inspect interactive results.",
+                message: this.$t("views.dashboard.admin.quickstart.step_3_toast"),
                 duration: 3500,
             });
         },

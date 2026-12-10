@@ -4,7 +4,7 @@
             to="/dashboard"
             class="sidebar-brand"
             :class="{ 'is-collapsed': isCollapse }"
-            title="PANDORA Dashboard"
+            :title="$t('views.layout.components.Sidebar.brand_title')"
             @click.native="handleBrandClick"
         >
             <span class="sidebar-brand__icon" aria-hidden="true">

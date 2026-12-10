@@ -16,16 +16,16 @@
                 <div class="atlas-dialog-title-row">
                     <i class="el-icon-collection atlas-dialog-icon" aria-hidden="true"></i>
                     <div>
-                        <h3 class="atlas-dialog-title">Public Benchmark Datasets Atlas</h3>
+                        <h3 class="atlas-dialog-title">{{ $t("views.workspace.components.importers.public_import.dialog.atlas_title") }}</h3>
                         <p class="atlas-dialog-subtitle">
-                            Curated cross-modality immunology, vaccinology &amp; biology datasets across 12 wet-lab techniques, paired external validation cohorts, multi-omics, and official PANDORA tutorials.
+                            {{ $t("views.workspace.components.importers.public_import.dialog.atlas_subtitle") }}
                         </p>
                     </div>
                 </div>
             </div>
 
             <!-- Modality / Workflow Category Filter Pills -->
-            <div class="atlas-category-bar" role="tablist" aria-label="Filter datasets by modality or task">
+            <div class="atlas-category-bar" role="tablist" :aria-label="$t('views.workspace.components.importers.public_import.dialog.categories_aria')">
                 <button
                     v-for="cat in categoryTabs"
                     :key="cat.key"
@@ -49,13 +49,13 @@
                         size="small"
                         clearable
                         prefix-icon="el-icon-search"
-                        placeholder="Search COVID-19, Olink, CyTOF, CLR, BTM, Survival, age, DOI..."
+                        :placeholder="$t('views.workspace.components.importers.public_import.dialog.toolbar.search_placeholder')"
                         v-model="filterQuery.custom"
                         @clear="filterUpdate(1, 'page')"
                         @keyup.enter.native="filterUpdate(1, 'page')"
                     ></el-input>
                     <el-button size="small" type="primary" plain icon="el-icon-search" @click.prevent.stop="filterUpdate(1, 'page')">
-                        Search
+                        {{ $t("views.workspace.components.importers.public_import.dialog.filters.buttons.search") }}
                     </el-button>
                     <el-button
                         v-if="filterQuery.custom || filterQuery.category !== 'all'"
@@ -63,7 +63,7 @@
                         type="text"
                         @click.prevent.stop="resetFilters"
                     >
-                        Reset
+                        {{ $t("globals.common.reset") }}
                     </el-button>
                 </div>
                 <div class="atlas-toolbar-right">
@@ -75,10 +75,10 @@
                         :loading="importing"
                         @click.prevent.stop="importSelected"
                     >
-                        Import Selected ({{ selectedRows.length }})
+                        {{ $t("views.workspace.components.importers.public_import.dialog.toolbar.import_selected", { count: selectedRows.length }) }}
                     </el-button>
                     <el-button size="small" icon="el-icon-document" plain @click.prevent.stop="exportData">
-                        Export List
+                        {{ $t("views.workspace.components.importers.public_import.dialog.toolbar.export_list") }}
                     </el-button>
                 </div>
             </div>
@@ -90,7 +90,7 @@
                     size="small"
                     row-key="datasetID"
                     v-loading="datasetsLoading || importing"
-                    :element-loading-text="importing ? 'Importing dataset(s) into your workspace...' : 'Loading public benchmark catalog...'"
+                    :element-loading-text="importing ? $t('views.workspace.components.importers.public_import.dialog.loading.importing') : $t('views.workspace.components.importers.public_import.dialog.loading.catalog')"
                     ref="datasetGenularImport"
                     :empty-text="$t('views.workspace.components.importers.public_import.dialog.table.no_data')"
                     :default-sort="{ prop: 'datasetID', order: 'ascending' }"
@@ -109,18 +109,18 @@
                                 <!-- Quick-Start Recipe Cards -->
                                 <div v-if="props.row.atlasMeta" class="atlas-recipe-grid">
                                     <div class="atlas-recipe-item">
-                                        <span class="atlas-recipe-label">Recommended Target(s)</span>
+                                        <span class="atlas-recipe-label">{{ $t("views.workspace.components.importers.public_import.dialog.recipe.recommended_targets") }}</span>
                                         <div class="atlas-chip-row">
                                             <code
                                                 v-for="(tgt, ti) in props.row.atlasMeta.recommended_targets || []"
                                                 :key="'t_' + ti"
                                                 class="atlas-code-chip"
                                             >{{ tgt }}</code>
-                                            <span v-if="!(props.row.atlasMeta.recommended_targets && props.row.atlasMeta.recommended_targets.length)" class="atlas-muted">Unsupervised / exploratory</span>
+                                            <span v-if="!(props.row.atlasMeta.recommended_targets && props.row.atlasMeta.recommended_targets.length)" class="atlas-muted">{{ $t("views.workspace.components.importers.public_import.dialog.recipe.unsupervised_exploratory") }}</span>
                                         </div>
                                     </div>
                                     <div class="atlas-recipe-item">
-                                        <span class="atlas-recipe-label">Native PANDORA Transform(s)</span>
+                                        <span class="atlas-recipe-label">{{ $t("views.workspace.components.importers.public_import.dialog.recipe.native_transforms") }}</span>
                                         <div class="atlas-chip-row">
                                             <span
                                                 v-for="(tr, tri) in props.row.atlasMeta.recommended_transforms || []"
@@ -130,13 +130,13 @@
                                         </div>
                                     </div>
                                     <div v-if="props.row.atlasMeta.group_column" class="atlas-recipe-item">
-                                        <span class="atlas-recipe-label">Group-Aware Split Column</span>
+                                        <span class="atlas-recipe-label">{{ $t("views.workspace.components.importers.public_import.dialog.recipe.group_split_column") }}</span>
                                         <div class="atlas-chip-row">
                                             <code class="atlas-code-chip is-group">{{ props.row.atlasMeta.group_column }}</code>
                                         </div>
                                     </div>
                                     <div v-if="props.row.atlasMeta.paired_cohort_id" class="atlas-recipe-item">
-                                        <span class="atlas-recipe-label">External Validation Pair</span>
+                                        <span class="atlas-recipe-label">{{ $t("views.workspace.components.importers.public_import.dialog.recipe.external_validation_pair") }}</span>
                                         <div>
                                             <el-button
                                                 size="mini"
@@ -145,7 +145,7 @@
                                                 icon="el-icon-connection"
                                                 @click.stop="importPair(props.row)"
                                             >
-                                                Import Discovery + External Test Pair
+                                                {{ $t("views.workspace.components.importers.public_import.dialog.recipe.import_pair") }}
                                             </el-button>
                                         </div>
                                     </div>
@@ -154,8 +154,8 @@
                                 <div class="atlas-meta-text">
                                     <p v-if="props.row.description" class="atlas-desc-full">{{ props.row.description }}</p>
                                     <div class="atlas-citation-bar">
-                                        <span v-if="props.row.source"><strong>Source:</strong> {{ props.row.source }}</span>
-                                        <span v-if="props.row.references"><strong>Reference:</strong> {{ props.row.references }}</span>
+                                        <span v-if="props.row.source"><strong>{{ $t("views.workspace.components.importers.public_import.dialog.recipe.source_label") }}</strong> {{ props.row.source }}</span>
+                                        <span v-if="props.row.references"><strong>{{ $t("views.workspace.components.importers.public_import.dialog.recipe.reference_label") }}</strong> {{ props.row.references }}</span>
                                         <a
                                             v-if="props.row.atlasMeta && props.row.atlasMeta.doi"
                                             :href="formatDoiUrl(props.row.atlasMeta.doi)"
@@ -164,7 +164,7 @@
                                             class="atlas-doi-link"
                                             @click.stop
                                         >
-                                            DOI: {{ props.row.atlasMeta.doi }}
+                                            {{ $t("views.workspace.components.importers.public_import.dialog.recipe.doi_prefix", { doi: props.row.atlasMeta.doi }) }}
                                         </a>
                                         <span v-if="props.row.atlasMeta && props.row.atlasMeta.license" class="atlas-license-tag">
                                             {{ props.row.atlasMeta.license }}
@@ -176,10 +176,7 @@
                                 <div class="atlas-preview-section">
                                     <div class="atlas-preview-header">
                                         <span class="atlas-recipe-label">
-                                            Data Preview (first {{ (props.row.example || []).length }} rows
-                                            <template v-if="previewColumns(props.row).length">
-                                                &middot; showing {{ previewColumns(props.row).length }} of {{ props.row.columns }} columns
-                                            </template>)
+                                            {{ previewColumns(props.row).length ? $t("views.workspace.components.importers.public_import.dialog.preview.heading_rows_cols", { rows: (props.row.example || []).length, shown: previewColumns(props.row).length, total: props.row.columns }) : $tc("views.workspace.components.importers.public_import.dialog.preview.heading_rows", (props.row.example || []).length, { rows: (props.row.example || []).length }) }}
                                         </span>
                                         <el-button
                                             size="mini"
@@ -188,7 +185,7 @@
                                             :loading="downloadingId === props.row.datasetID"
                                             @click.stop="downloadRawCsv(props.row)"
                                         >
-                                            Download Raw CSV
+                                            {{ $t("views.workspace.components.importers.public_import.dialog.preview.download_raw") }}
                                         </el-button>
                                     </div>
                                     <div v-if="previewColumns(props.row).length > 0" class="atlas-preview-scroll">
@@ -207,7 +204,7 @@
                                         </el-table>
                                     </div>
                                     <div v-else class="atlas-preview-empty">
-                                        Inline preview unavailable for this dataset. Use <strong>Download Raw CSV</strong> to inspect locally.
+                                        {{ $t("views.workspace.components.importers.public_import.dialog.preview.unavailable", { action: $t("views.workspace.components.importers.public_import.dialog.preview.download_raw") }) }}
                                     </div>
                                 </div>
                             </div>
@@ -218,7 +215,7 @@
                         prop="title"
                         sortable="custom"
                         :sort-orders="['ascending', 'descending']"
-                        label="Dataset &amp; Modality"
+                        :label="$t('views.workspace.components.importers.public_import.dialog.table.header.dataset_modality')"
                         min-width="320"
                     >
                         <template slot-scope="scope">
@@ -237,10 +234,14 @@
                                         :key="'trm_' + tidx"
                                         class="atlas-pill is-transform"
                                     >{{ tr }}</span>
-                                    <span
+                                    <el-tooltip
                                         v-if="scope.row.atlasMeta && scope.row.atlasMeta.group_column"
-                                        class="atlas-pill is-group"
-                                    >groupColumn</span>
+                                        :content="$t('views.workspace.components.importers.public_import.dialog.recipe.group_column_tooltip')"
+                                        placement="top"
+                                        :open-delay="120"
+                                    >
+                                        <span class="atlas-pill is-group">{{ $t("views.workspace.components.importers.public_import.dialog.recipe.group_column_badge") }}</span>
+                                    </el-tooltip>
                                 </div>
                                 <div class="atlas-row-snippet">{{ truncateText(scope.row.description, 138) }}</div>
                             </div>
@@ -251,13 +252,13 @@
                         prop="rows"
                         sortable="custom"
                         :sort-orders="['ascending', 'descending']"
-                        label="Dimensions"
+                        :label="$t('views.workspace.components.importers.public_import.dialog.table.header.dimensions')"
                         width="132"
                         align="center"
                     >
                         <template slot-scope="scope">
                             <div class="atlas-dims-primary">{{ formatInt(scope.row.rows) }} &times; {{ formatInt(scope.row.columns) }}</div>
-                            <div class="atlas-dims-sub">samples &times; cols</div>
+                            <div class="atlas-dims-sub">{{ $t("views.workspace.components.importers.public_import.dialog.table.dimensions_unit") }}</div>
                         </template>
                     </el-table-column>
 
@@ -265,7 +266,7 @@
                         prop="sparsity"
                         sortable="custom"
                         :sort-orders="['ascending', 'descending']"
-                        label="Missing"
+                        :label="$t('views.workspace.components.importers.public_import.dialog.table.header.missing')"
                         width="112"
                         align="center"
                     >
@@ -276,26 +277,38 @@
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Actions" width="196" align="right">
+                    <el-table-column :label="$t('views.workspace.components.importers.public_import.dialog.table.header.actions')" width="196" align="right">
                         <template slot-scope="scope">
                             <div class="atlas-action-btns" @click.stop>
-                                <el-button
-                                    size="mini"
-                                    plain
-                                    class="atlas-icon-btn"
-                                    icon="el-icon-view"
-                                    title="Inspect recipe, citation &amp; 5-row preview"
-                                    @click="toggleExpandRow(scope.row)"
-                                ></el-button>
-                                <el-button
-                                    size="mini"
-                                    plain
-                                    class="atlas-icon-btn"
-                                    icon="el-icon-download"
-                                    title="Download raw CSV to computer"
-                                    :loading="downloadingId === scope.row.datasetID"
-                                    @click="downloadRawCsv(scope.row)"
-                                ></el-button>
+                                <el-tooltip
+                                    :content="$t('views.workspace.components.importers.public_import.dialog.table.actions.inspect_tooltip')"
+                                    placement="top"
+                                    :open-delay="120"
+                                >
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        class="atlas-icon-btn"
+                                        icon="el-icon-view"
+                                        :aria-label="$t('views.workspace.components.importers.public_import.dialog.table.actions.inspect_tooltip')"
+                                        @click="toggleExpandRow(scope.row)"
+                                    ></el-button>
+                                </el-tooltip>
+                                <el-tooltip
+                                    :content="$t('views.workspace.components.importers.public_import.dialog.table.actions.download_tooltip')"
+                                    placement="top"
+                                    :open-delay="120"
+                                >
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        class="atlas-icon-btn"
+                                        icon="el-icon-download"
+                                        :aria-label="$t('views.workspace.components.importers.public_import.dialog.table.actions.download_tooltip')"
+                                        :loading="downloadingId === scope.row.datasetID"
+                                        @click="downloadRawCsv(scope.row)"
+                                    ></el-button>
+                                </el-tooltip>
                                 <el-button
                                     size="mini"
                                     type="success"
@@ -303,7 +316,7 @@
                                     icon="el-icon-plus"
                                     :loading="importingId === scope.row.datasetID"
                                     @click="importDatasets([scope.row.datasetID], [scope.row.title])"
-                                >Import</el-button>
+                                >{{ $t("views.workspace.components.importers.public_import.dialog.table.actions.import") }}</el-button>
                             </div>
                         </template>
                     </el-table-column>
@@ -313,11 +326,14 @@
             <div class="atlas-footer-bar">
                 <div class="atlas-footer-hint">
                     <template v-if="selectedRows.length > 0">
-                        <strong>{{ selectedRows.length }}</strong> dataset(s) selected &middot;
-                        <el-button type="text" size="mini" @click="clearSelection">Clear selection</el-button>
+                        <span>
+                            {{ $t(selectedRows.length === 1 ? "views.workspace.components.importers.public_import.dialog.footer.selected_one" : "views.workspace.components.importers.public_import.dialog.footer.selected_other", { count: selectedRows.length }) }}
+                        </span>
+                        &middot;
+                        <el-button type="text" size="mini" @click="clearSelection">{{ $t("views.workspace.components.importers.public_import.dialog.footer.clear_selection") }}</el-button>
                     </template>
                     <template v-else>
-                        Tip: Click any row to preview targets, recommended preprocessing, DOI &amp; first 5 rows.
+                        {{ $t("views.workspace.components.importers.public_import.dialog.footer.tip") }}
                     </template>
                 </div>
                 <el-pagination
@@ -362,18 +378,6 @@ export default {
             downloadingId: null,
             selectedRows: [],
             categoryCounts: {},
-            categoryTabs: [
-                { key: "all", label: "All Datasets" },
-                { key: "vaccinology", label: "Vaccinology" },
-                { key: "cytof_flow", label: "CyTOF & Flow" },
-                { key: "proteomics", label: "Proteomics & Cytokines" },
-                { key: "transcriptomics", label: "Transcriptomics & scRNA" },
-                { key: "metabolomics_microbiome", label: "Metabolomics & Microbiome" },
-                { key: "epigenetics_survival", label: "Epigenetics & Survival" },
-                { key: "multi_omics", label: "Multi-Omics" },
-                { key: "external_validation", label: "External Validation Pairs" },
-                { key: "tutorials", label: "Official Tutorials" },
-            ],
             filterQuery: {
                 page: 1,
                 limit: 12,
@@ -384,6 +388,22 @@ export default {
             },
             itemsTotal: 0,
         };
+    },
+    computed: {
+        categoryTabs: function () {
+            return [
+                { key: "all", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.all") },
+                { key: "vaccinology", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.vaccinology") },
+                { key: "cytof_flow", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.cytof_flow") },
+                { key: "proteomics", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.proteomics") },
+                { key: "transcriptomics", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.transcriptomics") },
+                { key: "metabolomics_microbiome", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.metabolomics_microbiome") },
+                { key: "epigenetics_survival", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.epigenetics_survival") },
+                { key: "multi_omics", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.multi_omics") },
+                { key: "external_validation", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.external_validation") },
+                { key: "tutorials", label: this.$t("views.workspace.components.importers.public_import.dialog.categories.tutorials") },
+            ];
+        },
     },
     methods: {
         openCatalog: function () {
@@ -437,7 +457,7 @@ export default {
                 return;
             }
             var pairId = row.atlasMeta.paired_cohort_id;
-            var pairLabel = row.atlasMeta.paired_cohort_label || ("Dataset #" + pairId);
+            var pairLabel = row.atlasMeta.paired_cohort_label || this.$t("views.workspace.components.importers.public_import.dialog.messages.dataset_fallback", { id: pairId });
             this.importDatasets([row.datasetID, pairId], [row.title, pairLabel]);
         },
         importDatasets: function (datasetIDs, titles) {
@@ -451,26 +471,28 @@ export default {
                 });
                 return;
             }
+            var singleTitle = (titles && titles[0]) || this.$t("views.workspace.components.importers.public_import.dialog.messages.dataset_fallback", { id: datasetIDs[0] });
             var labelText = datasetIDs.length === 1
-                ? ('Import "' + ((titles && titles[0]) || ("Dataset #" + datasetIDs[0])) + '" into your workspace?')
-                : ("Import " + datasetIDs.length + " selected datasets into your workspace?");
+                ? this.$t("views.workspace.components.importers.public_import.dialog.messages.confirm_single", { title: singleTitle })
+                : this.$t("views.workspace.components.importers.public_import.dialog.messages.confirm_multiple", { count: datasetIDs.length });
 
-            this.$confirm(labelText, "Import Public Dataset", {
-                confirmButtonText: "Import",
-                cancelButtonText: "Cancel",
+            var self = this;
+            this.$confirm(labelText, this.$t("views.workspace.components.importers.public_import.dialog.messages.confirm_title"), {
+                confirmButtonText: this.$t("views.workspace.components.importers.public_import.dialog.table.actions.import"),
+                cancelButtonText: this.$t("globals.buttons.cancel"),
                 type: "info",
             })
-                .then(() => {
-                    this.importing = true;
-                    this.importingId = datasetIDs.length === 1 ? datasetIDs[0] : null;
+                .then(function () {
+                    self.importing = true;
+                    self.importingId = datasetIDs.length === 1 ? datasetIDs[0] : null;
                     ApiImportPublicDatasets({ datasetIDs: datasetIDs })
-                        .then((response) => {
-                            this.importing = false;
-                            this.importingId = null;
+                        .then(function (response) {
+                            self.importing = false;
+                            self.importingId = null;
                             if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
                                 var okCount = 0;
                                 var failCount = 0;
-                                response.data.message.forEach((item) => {
+                                response.data.message.forEach(function (item) {
                                     if (item.status === true) {
                                         okCount++;
                                     } else {
@@ -479,38 +501,43 @@ export default {
                                 });
                                 if (okCount === 1 && failCount === 0) {
                                     var first = response.data.message[0];
-                                    var dims = first.rows && first.columns ? (" (" + first.rows + " x " + first.columns + ")") : "";
-                                    this.$message.success('Imported "' + (first.title || ("Dataset #" + first.datasetID)) + '"' + dims + " into Workspace.");
+                                    var firstTitle = first.title || self.$t("views.workspace.components.importers.public_import.dialog.messages.dataset_fallback", { id: first.datasetID });
+                                    if (first.rows && first.columns) {
+                                        self.$message.success(self.$t("views.workspace.components.importers.public_import.dialog.messages.imported_single_dims", { title: firstTitle, rows: first.rows, cols: first.columns }));
+                                    } else {
+                                        self.$message.success(self.$t("views.workspace.components.importers.public_import.dialog.messages.imported_single", { title: firstTitle }));
+                                    }
                                 } else if (okCount > 0 && failCount === 0) {
-                                    this.$message.success("Imported " + okCount + " benchmark datasets into Workspace.");
+                                    self.$message.success(self.$t("views.workspace.components.importers.public_import.dialog.messages.imported_multiple", { count: okCount }));
                                 } else {
-                                    this.$message.warning("Imported " + okCount + " dataset(s); " + failCount + " failed.");
+                                    self.$message.warning(self.$t("views.workspace.components.importers.public_import.dialog.messages.imported_partial", { ok: okCount, failed: failCount }));
                                 }
                                 if (datasetIDs.length > 1) {
-                                    this.clearSelection();
+                                    self.clearSelection();
                                 }
-                                this.$emit("refresh-items");
+                                self.$emit("refresh-items");
                             } else {
-                                this.$message.error("Could not import the requested dataset(s).");
+                                self.$message.error(self.$t("views.workspace.components.importers.public_import.dialog.messages.import_failed"));
                             }
                         })
-                        .catch((error) => {
-                            this.importing = false;
-                            this.importingId = null;
-                            this.$message.error(this.$t("globals.errors.request_general"));
+                        .catch(function (error) {
+                            self.importing = false;
+                            self.importingId = null;
+                            self.$message.error(self.$t("globals.errors.request_general"));
                             console.error("importPublicDatasets failed:", error);
                         });
                 })
-                .catch(() => {});
+                .catch(function () {});
         },
         downloadRawCsv: function (row) {
             if (!row || !row.datasetID) {
                 return;
             }
             this.downloadingId = row.datasetID;
+            var self = this;
             ApiDownloadPublicDataset(row.datasetID)
-                .then((response) => {
-                    this.downloadingId = null;
+                .then(function (response) {
+                    self.downloadingId = null;
                     var blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
                     var url = window.URL.createObjectURL(blob);
                     var link = document.createElement("a");
@@ -525,9 +552,9 @@ export default {
                     document.body.removeChild(link);
                     window.URL.revokeObjectURL(url);
                 })
-                .catch((error) => {
-                    this.downloadingId = null;
-                    this.$message.error("Could not download dataset CSV.");
+                .catch(function (error) {
+                    self.downloadingId = null;
+                    self.$message.error(self.$t("views.workspace.components.importers.public_import.dialog.messages.download_failed"));
                     console.error("downloadPublicDataset failed:", error);
                 });
         },
@@ -593,7 +620,7 @@ export default {
         },
         formatPreviewVal: function (val) {
             if (val === null || typeof val === "undefined" || val === "") {
-                return "NA";
+                return this.$t("views.workspace.components.importers.public_import.dialog.preview.empty_value");
             }
             var s = String(val);
             return s.length > 24 ? s.slice(0, 22) + "..." : s;

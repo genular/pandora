@@ -4,55 +4,88 @@
             <template slot="title">
                 <div class="drawer-header-title">
                     <i class="el-icon-setting drawer-icon" aria-hidden="true"></i>
-                    <span>Publication Figure Styling &amp; Advanced Parameters</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.header_title") }}</span>
                     <span class="drawer-meta-pill">
-                        {{ settings.theme }} · {{ settings.colorPalette }} · {{ settings.fontSize }}pt · Grid {{ settings.gridSize }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.meta_pill", { theme: settings.theme, palette: settings.colorPalette, fontSize: settings.fontSize, gridSize: settings.gridSize }) }}
                     </span>
                 </div>
             </template>
 
             <el-form :model="settings" label-position="top" size="mini" class="drawer-form-grid">
-                <el-form-item label="ggplot2 Theme">
+                <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_theme')">
                     <el-select v-model="settings.theme" style="width: 100%">
                         <el-option v-for="th in themeOptions" :key="th.id" :label="th.name" :value="th.id"></el-option>
                     </el-select>
                 </el-form-item>
 
-                <el-form-item label="Color Palette">
+                <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_palette')">
                     <el-select v-model="settings.colorPalette" style="width: 100%">
                         <el-option v-for="pal in paletteOptions" :key="pal.id" :label="pal.label" :value="pal.id"></el-option>
                     </el-select>
                 </el-form-item>
 
-                <el-form-item label="Font Size (pt)">
+                <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_font_size')">
                     <el-input-number v-model="settings.fontSize" :min="8" :max="28" :step="1" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
 
-                <el-form-item label="Line / Point Weight">
+                <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_point_size')">
                     <el-input-number v-model="settings.pointSize" :min="0.4" :max="5" :step="0.2" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
 
-                <el-form-item label="Annotation Size">
+                <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_label_size')">
                     <el-input-number v-model="settings.labelSize" :min="2" :max="10" :step="0.2" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
 
-                <el-form-item label="Aspect Ratio (W/H)">
+                <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_aspect_ratio')">
                     <el-input-number v-model="settings.aspect_ratio" :min="0.8" :max="2.5" :step="0.05" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
 
-                <el-form-item label="Canvas Height (in)">
+                <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_canvas_height')">
                     <el-input-number v-model="settings.plot_size" :min="6" :max="24" :step="1" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
 
-                <el-form-item label="1D Grid Resolution">
+                <el-form-item>
+                    <template slot="label">
+                        <span class="pandora-field-label-row drawer-label-help">
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_grid_resolution") }}</span>
+                            <help-tooltip
+                                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_grid_resolution')"
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.help_grid_resolution')"
+                                :max-width="300"
+                                placement="top"
+                            ></help-tooltip>
+                        </span>
+                    </template>
                     <el-input-number v-model="settings.gridSize" :min="10" :max="40" :step="5" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
 
-                <el-form-item label="Max ICE Trajectories">
+                <el-form-item>
+                    <template slot="label">
+                        <span class="pandora-field-label-row drawer-label-help">
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_max_ice") }}</span>
+                            <help-tooltip
+                                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_max_ice')"
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.help_max_ice')"
+                                :max-width="300"
+                                placement="top"
+                            ></help-tooltip>
+                        </span>
+                    </template>
                     <el-input-number v-model="settings.maxIceCurves" :min="20" :max="120" :step="10" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
 
-                <el-form-item label="Shapley MC Draws">
+                <el-form-item>
+                    <template slot="label">
+                        <span class="pandora-field-label-row drawer-label-help">
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_shapley_draws") }}</span>
+                            <help-tooltip
+                                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.label_shapley_draws')"
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.help_shapley_draws')"
+                                :max-width="300"
+                                placement="top"
+                            ></help-tooltip>
+                        </span>
+                    </template>
                     <el-input-number v-model="settings.shapleySampleSize" :min="25" :max="150" :step="15" controls-position="right" style="width: 100%"></el-input-number>
                 </el-form-item>
             </el-form>
@@ -60,7 +93,7 @@
             <div class="drawer-actions-bar">
                 <div class="drawer-actions-left">
                     <el-button size="mini" plain round icon="el-icon-refresh-left" @click="$emit('reset-defaults')">
-                        Reset Defaults
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.reset_defaults") }}
                     </el-button>
                     <el-button
                         v-if="saveObjectHash"
@@ -71,7 +104,7 @@
                         icon="el-icon-download"
                         @click="$emit('download-rdata')"
                     >
-                        Download .Rdata Bundle
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.download_rdata") }}
                     </el-button>
                 </div>
                 <el-button
@@ -82,7 +115,7 @@
                     :loading="loading"
                     @click="$emit('apply')"
                 >
-                    Apply &amp; Re-render Publication Figures
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.apply_rerender") }}
                 </el-button>
             </div>
         </el-collapse-item>
@@ -119,24 +152,53 @@ export default {
             return Array.isArray(plotThemes) && plotThemes.length > 0
                 ? plotThemes
                 : [
-                      { id: "theme_bw", name: "Clean Publication (theme_bw)" },
-                      { id: "theme_minimal", name: "Minimal (theme_minimal)" },
-                      { id: "theme_classic", name: "Classic Journal (theme_classic)" },
-                      { id: "theme_gray", name: "ggplot2 Gray (theme_gray)" },
+                      {
+                          id: "theme_bw",
+                          name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.theme_bw"),
+                      },
+                      {
+                          id: "theme_minimal",
+                          name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.theme_minimal"),
+                      },
+                      {
+                          id: "theme_classic",
+                          name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.theme_classic"),
+                      },
+                      {
+                          id: "theme_gray",
+                          name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.theme_gray"),
+                      },
                   ];
         },
         paletteOptions: function () {
+            var self = this;
             var extras = [
-                { id: "viridis", label: "Viridis (Colorblind-Safe)" },
-                { id: "cividis", label: "Cividis (Colorblind-Safe)" },
-                { id: "plasma", label: "Plasma (Perceptual)" },
-                { id: "pandora", label: "Okabe-Ito / PANDORA Scientific" },
+                {
+                    id: "viridis",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.palette_viridis"),
+                },
+                {
+                    id: "cividis",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.palette_cividis"),
+                },
+                {
+                    id: "plasma",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.palette_plasma"),
+                },
+                {
+                    id: "pandora",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.palette_pandora"),
+                },
             ];
             var base = Array.isArray(colorPalettes)
                 ? colorPalettes.map(function (p) {
                       return {
                           id: p.id,
-                          label: p.value + (p.colorblind ? " (Colorblind-Safe)" : ""),
+                          label: p.colorblind
+                              ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.style_drawer.palette_colorblind_fmt", {
+                                    name: p.value,
+                                })
+                              : p.value,
                       };
                   })
                 : [];
@@ -207,6 +269,13 @@ export default {
         font-weight: 600;
         color: #475569;
     }
+}
+
+.drawer-label-help {
+    display: inline-flex;
+    justify-content: flex-start;
+    gap: 2px;
+    margin-bottom: 0;
 }
 
 .drawer-actions-bar {

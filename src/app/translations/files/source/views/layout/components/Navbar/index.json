@@ -1,11 +1,17 @@
 {
-	"views": {
-		"layout": {
-			"components": {
-				"Navbar": {
-					"logout": "Log out"
-				}
-			}
-		}
-	}
+  "views": {
+    "layout": {
+      "components": {
+        "Navbar": {
+          "logout": "Log out",
+          "quick_search_tooltip": "Quick search ({shortcut})",
+          "open_command_palette": "Open command palette",
+          "search_ellipsis": "Search…",
+          "ai_assistant_tooltip": "AI Assistant ({shortcut})",
+          "ai_assistant": "AI Assistant",
+          "ai_short": "AI"
+        }
+      }
+    }
+  }
 }

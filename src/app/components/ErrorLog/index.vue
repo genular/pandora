@@ -11,8 +11,24 @@
                     <a href="https://github.com/genular/pandora#submitting-bugs-and-enhancements" target="_blank" rel="noopener noreferrer">{{ $t('components.ErrorLog.dialog.more-info') }}</a>
                 </el-col>
                 <el-col class="actions" :xs="24" :sm="8">
-                    <el-button size="mini" round type="primary" icon="el-icon-delete" title="Clear error log" aria-label="Clear error log" @click="clearErrorLog()"></el-button>
-                    <el-button size="mini" round type="primary" icon="el-icon-document-copy" title="Copy error log to clipboard" aria-label="Copy error log to clipboard" @click="copyToClipboard($event)"></el-button>
+                    <el-button
+                        size="mini"
+                        round
+                        type="primary"
+                        icon="el-icon-delete"
+                        :title="$t('components.ErrorLog.actions.clear')"
+                        :aria-label="$t('components.ErrorLog.actions.clear')"
+                        @click="clearErrorLog()"
+                    ></el-button>
+                    <el-button
+                        size="mini"
+                        round
+                        type="primary"
+                        icon="el-icon-document-copy"
+                        :title="$t('components.ErrorLog.actions.copy')"
+                        :aria-label="$t('components.ErrorLog.actions.copy')"
+                        @click="copyToClipboard($event)"
+                    ></el-button>
                 </el-col>
             </el-row>
 
@@ -24,16 +40,16 @@
                             <el-tag v-if="resolveMessage(scope.row)" type="danger">{{ resolveMessage(scope.row) }}</el-tag>
                         </div>
                         <div class="message-item">
-                            <span class="message-title" style="padding-right: 10px;">Info: </span>
-                            <el-tag v-if="resolveVmTag(scope.row) || scope.row.info" type="warning">{{ resolveVmTag(scope.row) }} error in {{ scope.row.info }}</el-tag>
+                            <span class="message-title" style="padding-right: 10px;">{{ $t('components.ErrorLog.table.info') }}: </span>
+                            <el-tag v-if="resolveVmTag(scope.row) || scope.row.info" type="warning">{{ $t('components.ErrorLog.table.error_in', { tag: resolveVmTag(scope.row), info: scope.row.info || '' }) }}</el-tag>
                         </div>
                         <div class="message-item">
-                            <span class="message-title" style="padding-right: 16px;">Url: </span>
+                            <span class="message-title" style="padding-right: 16px;">{{ $t('components.ErrorLog.table.url') }}: </span>
                             <el-tag type="success">{{ scope.row.url }}</el-tag>
                         </div>
                     </template>
                 </el-table-column>
-                <el-table-column label="Traceback" min-width="260">
+                <el-table-column :label="$t('components.ErrorLog.table.traceback')" min-width="260">
                     <template slot-scope="scope">
                         <div class="error-description">
                             <pre v-if="resolveStack(scope.row)" class="code-output"><div class="highlight_code">{{ resolveStack(scope.row) }}</div></pre>
@@ -55,10 +71,8 @@ export default {
         };
     },
     computed: {
-        dialogTitle() {
-            return this.$te && this.$te("components.ErrorLog.dialog.title")
-                ? this.$t("components.ErrorLog.dialog.title")
-                : "Error Log Overview";
+        dialogTitle: function () {
+            return this.$t("components.ErrorLog.dialog.title");
         },
         errorLogs: {
             get() {
@@ -75,10 +89,10 @@ export default {
             if (typeof log.message === "string" && log.message) return log.message;
             return log.err ? (log.err.message || String(log.err)) : "";
         },
-        resolveVmTag(log) {
-            if (!log) return "unknown";
+        resolveVmTag: function (log) {
+            if (!log) return this.$t("globals.common.unknown");
             if (log.vmTag) return log.vmTag;
-            return log.vm && log.vm.$vnode ? log.vm.$vnode.tag : "unknown";
+            return log.vm && log.vm.$vnode ? log.vm.$vnode.tag : this.$t("globals.common.unknown");
         },
         resolveStack(log) {
             if (!log) return "";
@@ -95,7 +109,7 @@ export default {
                 var vmTag = self.resolveVmTag(log);
                 logs.push({
                     message: self.resolveMessage(log),
-                    info: vmTag + " error in " + (log.info || ""),
+                    info: self.$t("components.ErrorLog.table.error_in", { tag: vmTag, info: log.info || "" }),
                     url: log.url || "",
                     timestamp: log.timestamp || "",
                     error: self.resolveStack(log)

@@ -1,0 +1,84 @@
+{
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "ManuscriptModal": {
+              "title": "Manuscript Methods, TRIPOD+AI & Reproducible Script",
+              "loading": "Generating manuscript artifacts...",
+              "empty_state": "Select a resample split and open this panel to generate STAR Methods, TRIPOD+AI checklist, BibTeX citations, and a reproducible R script.",
+              "toolbar": {
+                "mode_tag": "Mode: {mode}",
+                "resample_tag": "Resample #{id}",
+                "includes_external": "Includes External Cohort Validation",
+                "top_k_label": "Top-k Features:",
+                "top_k_tooltip": "Number of highest-ranked features reported in the generated STAR Methods summary and reproducible R script.",
+                "regenerate": "Regenerate",
+                "copy_tab": "Copy Tab",
+                "download_markdown_aria": "Download Markdown manuscript report",
+                "download_html_aria": "Download HTML manuscript report",
+                "download_bibtex_aria": "Download BibTeX citations file",
+                "download_r_aria": "Download reproducible R script"
+              },
+              "modes": {
+                "survival": "Survival Analysis",
+                "regression": "Continuous Regression"
+              },
+              "tabs": {
+                "star_methods": {
+                  "label": "STAR Methods",
+                  "caption": "Publication-ready Methods narrative derived from exact queue configuration and pipeline hashes.",
+                  "copy": "Copy STAR Methods",
+                  "empty": "No STAR Methods narrative returned."
+                },
+                "tripod": {
+                  "label": "TRIPOD+AI Checklist",
+                  "summary_tag": "{label}: {count}",
+                  "columns": {
+                    "index": "#",
+                    "domain": "Section / Domain",
+                    "requirement": "Requirement",
+                    "evidence": "Auto-Populated Evidence"
+                  },
+                  "summary": {
+                    "reported": "Reported",
+                    "partial": "Partial",
+                    "missing": "Missing / User Action",
+                    "not_applicable": "N/A",
+                    "total": "Total"
+                  },
+                  "status": {
+                    "reported": "Reported",
+                    "met": "Met",
+                    "pass": "Pass",
+                    "complete": "Complete",
+                    "partial": "Partial",
+                    "missing": "Missing"
+                  }
+                },
+                "bibtex": {
+                  "label": "BibTeX Citations",
+                  "caption": "Software, algorithm, and statistical validation references used in this run.",
+                  "copy": "Copy BibTeX",
+                  "empty": "% No BibTeX entries returned."
+                },
+                "reproducible_r": {
+                  "label": "Reproducible R Script",
+                  "caption": "Standalone script reproducing preprocessing, splits, model training, and evaluation.",
+                  "copy": "Copy R Script",
+                  "empty": "# No reproducible R script returned."
+                }
+              },
+              "errors": {
+                "missing_selection": "Please select a valid queue and resample partition first.",
+                "unable_to_generate": "Unable to generate manuscript report.",
+                "failed_to_generate": "Failed to generate manuscript report."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

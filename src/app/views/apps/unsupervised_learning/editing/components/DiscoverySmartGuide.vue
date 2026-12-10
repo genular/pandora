@@ -4,7 +4,7 @@
         class="discovery-smart-guide"
         :class="{ 'is-collapsed': collapsed }"
         :data-testid="'discovery-smart-guide-' + mode"
-        aria-label="Smart Discovery Guide"
+        :aria-label="$t('views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.aria_label')"
     >
         <!-- Header row -->
         <div class="dsg-header">
@@ -14,13 +14,13 @@
                 </span>
                 <div class="dsg-title-wrap">
                     <div class="dsg-title-line">
-                        <span class="dsg-title">Smart Guide</span>
+                        <span class="dsg-title">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.title") }}</span>
                         <span v-for="(hc, hi) in guide.headlineChips" :key="'hc_' + hi" class="dsg-stat-pill">
                             {{ hc }}
                         </span>
                     </div>
                     <p v-if="!collapsed && guide.starter.summary" class="dsg-subtitle">
-                        Starter recipe: <strong>{{ guide.starter.summary }}</strong>
+                        {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.starter_recipe_prefix") }} <strong>{{ guide.starter.summary }}</strong>
                     </p>
                 </div>
             </div>
@@ -36,7 +36,7 @@
                     class="dsg-btn"
                     @click="learnOpen = !learnOpen"
                 >
-                    {{ learnOpen ? "Hide tips" : "Learn" }}
+                    {{ learnOpen ? $t("globals.help.hide_tips") : $t("globals.help.learn") }}
                 </el-button>
                 <el-button
                     size="mini"
@@ -45,10 +45,10 @@
                     round
                     icon="el-icon-check"
                     class="dsg-btn"
-                    :title="'Fill controls with: ' + guide.starter.summary"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.apply_title', { summary: guide.starter.summary })"
                     @click="emitStarter(false)"
                 >
-                    Apply
+                    {{ $t("globals.common.apply") }}
                 </el-button>
                 <el-button
                     size="mini"
@@ -56,20 +56,20 @@
                     round
                     icon="el-icon-data-analysis"
                     class="dsg-btn"
-                    :title="'Fill starter settings and generate plot'"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.apply_and_plot_title')"
                     @click="emitStarter(true)"
                 >
-                    Apply &amp; Plot
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.apply_and_plot") }}
                 </el-button>
                 <button
                     type="button"
                     class="dsg-collapse-btn"
                     :aria-expanded="collapsed ? 'false' : 'true'"
-                    :title="collapsed ? 'Expand column suggestions & guide' : 'Collapse Smart Guide'"
+                    :title="collapsed ? $t('views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.expand_title') : $t('views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.collapse_title')"
                     @click="toggleCollapsed"
                 >
                     <i :class="collapsed ? 'el-icon-arrow-down' : 'el-icon-arrow-up'" aria-hidden="true"></i>
-                    <span>{{ collapsed ? "Show" : "Hide" }}</span>
+                    <span>{{ collapsed ? $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.show") : $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.hide") }}</span>
                 </button>
             </div>
         </div>
@@ -79,19 +79,19 @@
             <!-- Collapsible educational tips box -->
             <div v-if="learnOpen" class="dsg-learn-grid">
                 <div class="dsg-learn-card">
-                    <div class="dsg-learn-heading"><i class="el-icon-aim" aria-hidden="true"></i> What this reveals</div>
+                    <div class="dsg-learn-heading"><i class="el-icon-aim" aria-hidden="true"></i> {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.learn.goal_heading") }}</div>
                     <p>{{ guide.learn.goal }}</p>
                 </div>
                 <div class="dsg-learn-card">
-                    <div class="dsg-learn-heading"><i class="el-icon-view" aria-hidden="true"></i> How to read it</div>
+                    <div class="dsg-learn-heading"><i class="el-icon-view" aria-hidden="true"></i> {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.learn.how_to_read_heading") }}</div>
                     <p>{{ guide.learn.howToRead }}</p>
                 </div>
                 <div class="dsg-learn-card">
-                    <div class="dsg-learn-heading"><i class="el-icon-warning-outline" aria-hidden="true"></i> Watch out for</div>
+                    <div class="dsg-learn-heading"><i class="el-icon-warning-outline" aria-hidden="true"></i> {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.learn.pitfall_heading") }}</div>
                     <p>{{ guide.learn.pitfall }}</p>
                 </div>
                 <div class="dsg-learn-card is-tip">
-                    <div class="dsg-learn-heading"><i class="el-icon-sunny" aria-hidden="true"></i> Tip for this dataset</div>
+                    <div class="dsg-learn-heading"><i class="el-icon-sunny" aria-hidden="true"></i> {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.learn.tip_heading") }}</div>
                     <p>{{ guide.learn.tip }}</p>
                 </div>
             </div>
@@ -112,7 +112,7 @@
                             <div v-if="col.topLevels.length > 0" class="dsg-tt-levels">
                                 <div v-for="(lv, li) in col.topLevels.slice(0, 6)" :key="'lv_' + li" class="dsg-tt-level">
                                     <span>{{ lv.label }}</span>
-                                    <strong>{{ lv.count }} ({{ formatPct(lv.pct, true) }})</strong>
+                                    <strong>{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.chips.level_count_pct", { count: lv.count, pct: formatPct(lv.pct, true) }) }}</strong>
                                 </div>
                             </div>
                         </div>
@@ -124,7 +124,7 @@
                         >
                             <i v-if="isInSet(selectedGroupKeys, col.remapped)" class="el-icon-check dsg-chip-check" aria-hidden="true"></i>
                             <span class="dsg-chip-name">{{ col.original }}</span>
-                            <span class="dsg-chip-meta">{{ col.uniqueCount }} cls</span>
+                            <span class="dsg-chip-meta">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.chips.classes_short", { count: col.uniqueCount }) }}</span>
                             <span v-if="col.topLevels.length > 0" class="dsg-mini-bar" aria-hidden="true">
                                 <span
                                     v-for="(lv, si) in col.topLevels.slice(0, 4)"
@@ -171,7 +171,7 @@
                         <div slot="content" class="dsg-tooltip">
                             <div class="dsg-tt-title">{{ fc.original }}</div>
                             <div class="dsg-tt-meta">{{ fc.reason }}</div>
-                            <div class="dsg-tt-hint">Click chip to add or remove this column.</div>
+                            <div class="dsg-tt-hint">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.chips.feature_hint") }}</div>
                         </div>
                         <button
                             type="button"
@@ -181,8 +181,8 @@
                         >
                             <i v-if="isInSet(selectedFeatureKeys, fc.remapped)" class="el-icon-check dsg-chip-check" aria-hidden="true"></i>
                             <span class="dsg-chip-name">{{ fc.original }}</span>
-                            <span v-if="fc.naRatio > 0" class="dsg-chip-meta">{{ formatPct(fc.naRatio, false) }} NA</span>
-                            <span v-else-if="fc.isSkewed" class="dsg-chip-meta is-skew">skew</span>
+                            <span v-if="fc.naRatio > 0" class="dsg-chip-meta">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.chips.na_short", { pct: formatPct(fc.naRatio, false) }) }}</span>
+                            <span v-else-if="fc.isSkewed" class="dsg-chip-meta is-skew">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.chips.skew_badge") }}</span>
                         </button>
                     </el-tooltip>
                 </div>
@@ -190,7 +190,7 @@
 
             <!-- Continuous Color variable chips (t-SNE & UMAP) -->
             <div v-if="showColorRow" class="dsg-chip-row">
-                <span class="dsg-row-label">Color by Value:</span>
+                <span class="dsg-row-label">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.rows.color_by_value") }}</span>
                 <div class="dsg-chips">
                     <el-tooltip
                         v-for="cc in guide.colorCandidates"
@@ -201,7 +201,7 @@
                         <div slot="content" class="dsg-tooltip">
                             <div class="dsg-tt-title">{{ cc.original }}</div>
                             <div class="dsg-tt-meta">{{ cc.reason }}</div>
-                            <div class="dsg-tt-hint">Overlays a continuous color gradient on the 2D scatter plot.</div>
+                            <div class="dsg-tt-hint">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.chips.color_hint") }}</div>
                         </div>
                         <button
                             type="button"
@@ -224,26 +224,26 @@
                         v-if="unexcludedIds.length > 0"
                         type="button"
                         class="dsg-pill-action is-warn"
-                        :title="'ID / constant columns: ' + unexcludedIds.map(function (x) { return x.original; }).join(', ')"
+                        :title="excludeButtonTitle"
                         @click="$emit('exclude-columns', guide.excludeCandidates.map(function (x) { return x.raw; }))"
                     >
                         <i class="el-icon-remove-outline" aria-hidden="true"></i>
-                        <span>Exclude {{ unexcludedIds.length }} ID / constant {{ unexcludedIds.length === 1 ? "col" : "cols" }}</span>
+                        <span>{{ $tc("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.exclude_button", unexcludedIds.length, { count: unexcludedIds.length }) }}</span>
                     </button>
                     <span v-else-if="guide.excludeCandidates.length > 0" class="dsg-done-badge">
                         <i class="el-icon-circle-check" aria-hidden="true"></i>
-                        {{ guide.excludeCandidates.length }} ID / constant excluded
+                        {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.excluded_done", { count: guide.excludeCandidates.length }) }}
                     </span>
                 </template>
 
                 <!-- Correlation method cue -->
                 <div v-if="mode === 'correlation'" class="dsg-inline-group">
                     <el-tooltip :content="guide.recommendedCorrReason" placement="top">
-                        <span class="dsg-inline-label">Suggested method:</span>
+                        <span class="dsg-inline-label">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.suggested_method") }}</span>
                     </el-tooltip>
                     <code class="dsg-code">{{ guide.recommendedCorrMethod }}</code>
                     <code class="dsg-code">hclust</code>
-                    <code class="dsg-code">pairwise NA</code>
+                    <code class="dsg-code">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.pairwise_na_tag") }}</code>
                     <button
                         type="button"
                         class="dsg-mini-apply"
@@ -251,14 +251,14 @@
                         :disabled="isCorrMethodApplied"
                         @click="$emit('apply-corr-settings', { method: guide.recommendedCorrMethod, naAction: 'pairwise.complete.obs', reorder: 'hclust' })"
                     >
-                        {{ isCorrMethodApplied ? "Applied" : "Apply" }}
+                        {{ isCorrMethodApplied ? $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.applied") : $t("globals.common.apply") }}
                     </button>
                 </div>
 
                 <!-- Standard preprocessing recommendation -->
                 <div v-if="supportsPreProcess && guide.diagnostics.recommendedPreProcess.methods.length > 0" class="dsg-inline-group">
                     <el-tooltip :content="guide.diagnostics.recommendedPreProcess.rationale" placement="top">
-                        <span class="dsg-inline-label">Recommended prep:</span>
+                        <span class="dsg-inline-label">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.recommended_prep") }}</span>
                     </el-tooltip>
                     <code v-for="m in guide.diagnostics.recommendedPreProcess.methods" :key="'rp_' + m" class="dsg-code">{{ m }}</code>
                     <button
@@ -268,17 +268,17 @@
                         :disabled="sameMethodList(guide.diagnostics.recommendedPreProcess.methods)"
                         @click="$emit('apply-preprocess', guide.diagnostics.recommendedPreProcess.methods.slice())"
                     >
-                        {{ sameMethodList(guide.diagnostics.recommendedPreProcess.methods) ? "Applied" : "Apply" }}
+                        {{ sameMethodList(guide.diagnostics.recommendedPreProcess.methods) ? $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.applied") : $t("globals.common.apply") }}
                     </button>
                 </div>
 
                 <!-- Assay-specific transform cues -->
                 <div v-if="supportsPreProcess && guide.diagnostics.assayCues.length > 0" class="dsg-inline-group">
-                    <span class="dsg-inline-label">Assay cue:</span>
+                    <span class="dsg-inline-label">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.assay_cue") }}</span>
                     <el-tooltip
                         v-for="cue in guide.diagnostics.assayCues"
                         :key="'ac_' + cue.key"
-                        :content="cue.reason + ' (' + cue.methods.join(', ') + ')'"
+                        :content="$t('views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.assay_cue_tooltip', { reason: cue.reason, methods: cue.methods.join(', ') })"
                         placement="top"
                     >
                         <button
@@ -295,7 +295,7 @@
                 <!-- t-SNE perplexity hint -->
                 <span v-if="mode === 'tsne' && guide.diagnostics.totalRows > 6" class="dsg-info-note">
                     <i class="el-icon-info" aria-hidden="true"></i>
-                    Rule of thumb for n={{ guide.diagnostics.totalRows }}: perplexity &approx; {{ guide.recommendedPerplexity }} (or keep Auto-tune on)
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.tsne_perplexity_hint", { rows: guide.diagnostics.totalRows, perplexity: guide.recommendedPerplexity }) }}
                 </span>
             </div>
 
@@ -415,6 +415,7 @@ export default {
             return this.summary || null;
         },
         guide: function () {
+            void (this.$i18n && this.$i18n.locale);
             return buildDiscoveryGuide(this.mode, this.columns, this.normalizedSummary);
         },
         selectedFeatureKeys: function () {
@@ -443,18 +444,28 @@ export default {
         },
         groupingLabel: function () {
             if (this.mode === "clustering") {
-                return "Suggested Annotations";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.rows.grouping_clustering");
             }
             if (this.mode === "pca") {
-                return "Suggested Groups (Ellipses)";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.rows.grouping_pca");
             }
-            return "Suggested Group";
+            return this.$t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.rows.grouping_default");
         },
         featureLabel: function () {
             if (this.mode === "clustering") {
-                return "Suggested Feature Rows";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.rows.features_clustering");
             }
-            return "Suggested Features";
+            return this.$t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.rows.features_default");
+        },
+        excludeButtonTitle: function () {
+            var cols = this.unexcludedIds
+                .map(function (x) {
+                    return x.original;
+                })
+                .join(", ");
+            return this.$t("views.apps.unsupervised_learning.editing.components.DiscoverySmartGuide.actions.exclude_title", {
+                columns: cols,
+            });
         },
         unexcludedIds: function () {
             var ex = this.excludedKeys;

@@ -15,21 +15,21 @@
                     <i class="el-icon-cpu"></i>
                 </span>
                 <div class="predict-header-text">
-                    <h3 class="predict-dialog-title">Predict on New Cohort CSV</h3>
+                    <h3 class="predict-dialog-title">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.header.title") }}</h3>
                     <p class="predict-dialog-subtitle">
-                        Align a Workspace CSV with your trained feature set, run batch inference, and optionally validate against ground truth.
+                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.header.subtitle") }}
                     </p>
                 </div>
             </div>
             <div v-if="normalizedSelectedModels.length > 0" class="predict-model-pills">
                 <span class="model-count-badge tabular-num">
-                    {{ normalizedSelectedModels.length }} {{ normalizedSelectedModels.length === 1 ? "model" : "models" }}
+                    {{ $tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.header.model_count", normalizedSelectedModels.length, { count: normalizedSelectedModels.length }) }}
                 </span>
                 <span
                     v-for="m in visibleHeaderModels"
                     :key="'hm_' + m.modelID"
                     class="model-name-pill"
-                    :title="m.label + ' (ID #' + m.modelID + ')'"
+                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.header.model_pill_title', { label: m.label, id: m.modelID })"
                 >
                     {{ m.label }}
                 </span>
@@ -38,11 +38,19 @@
                     :content="overflowHeaderModels.map(function (x) { return x.label; }).join(', ')"
                     placement="bottom"
                 >
-                    <span class="model-more-pill tabular-num">+{{ overflowHeaderModels.length }} more</span>
+                    <span class="model-more-pill tabular-num">
+                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.header.model_more", { count: overflowHeaderModels.length }) }}
+                    </span>
                 </el-tooltip>
-                <span v-if="normalizedSelectedModels.length > 10" class="model-cap-pill" title="Backend processes at most 10 models per batch request">
-                    First 10 will run
-                </span>
+                <help-tooltip
+                    v-if="normalizedSelectedModels.length > 10"
+                    :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.header.model_cap_tooltip')"
+                    tone="warning"
+                >
+                    <span class="model-cap-pill">
+                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.header.model_cap_badge") }}
+                    </span>
+                </help-tooltip>
             </div>
         </div>
 
@@ -55,7 +63,7 @@
                             <i v-if="preflightData && !preflightLoading" class="el-icon-check"></i>
                             <span v-else>1</span>
                         </span>
-                        <span class="step-title">Select Target Cohort CSV &amp; Check Feature Alignment</span>
+                        <span class="step-title">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.title") }}</span>
                     </div>
                     <div class="step-head-actions">
                         <el-button
@@ -66,18 +74,19 @@
                             :loading="filesLoading"
                             @click="loadWorkspaceCsvFiles"
                         >
-                            Refresh
+                            {{ $t("globals.common.refresh") }}
                         </el-button>
-                        <el-button
-                            size="mini"
-                            type="text"
-                            icon="el-icon-folder-opened"
-                            class="upload-ws-link"
-                            title="Open Workspace uploads page"
-                            @click="goToWorkspaceUpload"
-                        >
-                            Open Workspace
-                        </el-button>
+                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.open_workspace_tooltip')">
+                            <el-button
+                                size="mini"
+                                type="text"
+                                icon="el-icon-folder-opened"
+                                class="upload-ws-link"
+                                @click="goToWorkspaceUpload"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.open_workspace") }}
+                            </el-button>
+                        </help-tooltip>
                     </div>
                 </div>
 
@@ -89,7 +98,9 @@
                         size="small"
                         class="target-csv-select"
                         :loading="filesLoading"
-                        :placeholder="filesLoading ? 'Loading Workspace CSV files...' : 'Choose a CSV file from Workspace (uploads)...'"
+                        :placeholder="filesLoading
+                            ? $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.select_loading')
+                            : $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.select_placeholder')"
                         @change="handleTargetFileChange"
                     >
                         <el-option
@@ -122,7 +133,7 @@
                     }"
                     role="button"
                     tabindex="0"
-                    aria-label="Drop a new external validation CSV here or click Browse"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.dropzone_aria')"
                     @dragenter.prevent="handleInlineDragEnter"
                     @dragover.prevent="handleInlineDragOver"
                     @dragleave.prevent="handleInlineDragLeave"
@@ -143,7 +154,7 @@
                             <div class="inline-upload-progress-top">
                                 <span class="inline-upload-name" :title="inlineUploadFilename">
                                     <i class="el-icon-loading" aria-hidden="true"></i>
-                                    Uploading <strong>{{ inlineUploadFilename }}</strong>
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.uploading_file", { filename: inlineUploadFilename }) }}
                                 </span>
                                 <div class="inline-upload-right">
                                     <span class="inline-upload-pct tabular-num">{{ inlineUploadPct }}%</span>
@@ -155,7 +166,7 @@
                                         class="inline-upload-cancel-btn"
                                         @click.stop="cancelInlineUpload"
                                     >
-                                        Cancel
+                                        {{ $t("globals.buttons.cancel") }}
                                     </el-button>
                                 </div>
                             </div>
@@ -171,15 +182,15 @@
                             </span>
                             <span class="inline-dz-text">
                                 <template v-if="inlineDragOver">
-                                    Release to upload CSV into Workspace &amp; align features
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.drop_release") }}
                                 </template>
                                 <template v-else>
-                                    Drop a new external validation <code>.csv</code> here or click Browse &mdash; stays in this dialog
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.drop_prompt") }}
                                 </template>
                             </span>
                         </div>
                         <span class="inline-dz-browse-pill" @click.stop="triggerInlineCsvPicker">
-                            Browse .csv
+                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.browse_csv") }}
                         </span>
                     </template>
                 </div>
@@ -197,7 +208,7 @@
                 <!-- Pre-flight Loading -->
                 <div v-if="preflightLoading" class="preflight-loading-card" role="status" aria-live="polite">
                     <i class="el-icon-loading" aria-hidden="true"></i>
-                    <span>Checking feature overlap against trained model signatures&hellip;</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.preflight_loading") }}</span>
                 </div>
 
                 <!-- Pre-flight Error -->
@@ -210,21 +221,21 @@
                 <div v-else-if="preflightData" class="preflight-card" :class="'status-' + preflightStatus">
                     <div class="preflight-top">
                         <div class="preflight-overlap-info">
-                            <span class="pf-section-label">Feature Overlap</span>
+                            <span class="pf-section-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.feature_overlap") }}</span>
                             <span class="pf-status-badge tabular-num" :class="'is-' + preflightStatus">
                                 {{ formatCount(preflightData.matchedFeaturesCount) }} / {{ formatCount(preflightData.requiredFeaturesCount) }}
                                 &middot; {{ formatPctOne(preflightData.matchPct) }}
                             </span>
                             <span v-if="preflightData.extraTargetColsCount > 0" class="pf-extra-note tabular-num">
-                                +{{ formatCount(preflightData.extraTargetColsCount) }} extra cols preserved in export
+                                {{ $tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.extra_cols_note", preflightData.extraTargetColsCount, { count: formatCount(preflightData.extraTargetColsCount) }) }}
                             </span>
                         </div>
                         <div class="preflight-meta-chips">
                             <span class="meta-chip tabular-num">
-                                {{ formatCount(preflightData.targetRowCount) }} rows &times; {{ formatCount(preflightData.targetColCount) }} cols
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.matrix_shape", { rows: formatCount(preflightData.targetRowCount), cols: formatCount(preflightData.targetColCount) }) }}
                             </span>
                             <span class="meta-chip is-indigo">
-                                {{ isSurvival ? "Survival" : (isRegression ? "Regression" : "Classification") }}
+                                {{ isSurvival ? $t("globals.common.survival") : (isRegression ? $t("globals.common.regression") : $t("globals.common.classification")) }}
                             </span>
                             <span
                                 v-for="(cls, cIdx) in preflightClasses"
@@ -240,7 +251,7 @@
                                 class="meta-chip"
                                 style="background: #fffbeb; color: #92400e; border-color: #fde68a;"
                             >
-                                Transform: {{ tm }}
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.transform_chip", { method: tm }) }}
                             </span>
                         </div>
                     </div>
@@ -259,8 +270,7 @@
                             <div class="pf-missing-title">
                                 <i class="el-icon-warning" aria-hidden="true"></i>
                                 <span>
-                                    <strong class="tabular-num">{{ preflightMissingFeatures.length }}</strong>
-                                    required {{ preflightMissingFeatures.length === 1 ? "feature is" : "features are" }} missing from this CSV
+                                    {{ $tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.missing_features_summary", preflightMissingFeatures.length, { count: preflightMissingFeatures.length }) }}
                                 </span>
                             </div>
                             <el-button
@@ -269,7 +279,10 @@
                                 class="pf-toggle-missing"
                                 @click="showMissingFeatures = !showMissingFeatures"
                             >
-                                {{ showMissingFeatures ? "Hide list" : "Inspect missing (" + preflightMissingFeatures.length + ")" }}
+                                {{ showMissingFeatures
+                                    ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.hide_missing_list")
+                                    : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.inspect_missing", { count: preflightMissingFeatures.length })
+                                }}
                             </el-button>
                         </div>
 
@@ -281,39 +294,60 @@
                             >{{ feat }}</code>
                             <span v-if="preflightMissingFeatures.length > 60 && !showAllMissingFeatures" class="missing-more-link">
                                 <el-button type="text" size="mini" @click="showAllMissingFeatures = true">
-                                    +{{ preflightMissingFeatures.length - 60 }} more
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.missing_more", { count: preflightMissingFeatures.length - 60 }) }}
                                 </el-button>
                             </span>
                         </div>
 
-                        <div class="pf-impute-row">
+                        <div class="pf-impute-row pcd-inline-help">
                             <el-checkbox v-model="imputeMissingColumns">
-                                Impute missing columns using training-set medians
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.impute_missing_label") }}
                             </el-checkbox>
+                            <help-tooltip
+                                :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.impute_missing_label')"
+                                :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.impute_missing')"
+                                tone="warning"
+                            ></help-tooltip>
                         </div>
                     </div>
 
                     <!-- Other warnings (e.g. NA inside matched columns) -->
                     <div v-if="preflightData.hasMissingValuesInMatched" class="pf-notice-row">
                         <i class="el-icon-info" aria-hidden="true"></i>
-                        <span>Matched feature columns contain some NA or non-numeric entries; models without built-in imputation may output NA for affected rows.</span>
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.matched_na_notice") }}</span>
                     </div>
 
                     <!-- Ground-Truth Evaluation Column Picker + Survival Time + Run CTA -->
                     <div class="pf-controls-footer">
                         <div class="gt-picker-wrap">
-                            <label class="gt-label">
-                                {{ isSurvival ? "Ground-Truth Event (0/1) Column" : "Ground-Truth Evaluation Column" }}
-                                <span v-if="isGroundTruthAutoDetected" class="gt-auto-pill">Auto-detected</span>
+                            <label class="gt-label pcd-inline-help">
+                                <span>
+                                    {{ isSurvival
+                                        ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_event_label")
+                                        : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_eval_label")
+                                    }}
+                                </span>
+                                <help-tooltip
+                                    :title="isSurvival
+                                        ? $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_event_label')
+                                        : $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_eval_label')"
+                                    :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ground_truth_column')"
+                                ></help-tooltip>
+                                <span v-if="isGroundTruthAutoDetected" class="gt-auto-pill">
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.auto_detected") }}
+                                </span>
                             </label>
                             <el-select
                                 v-model="selectedGroundTruthColumn"
                                 filterable
                                 size="small"
                                 class="gt-select"
-                                placeholder="None (Blind cohort prediction)"
+                                :placeholder="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_none_option')"
                             >
-                                <el-option label="None (Blind cohort prediction)" value="__none__"></el-option>
+                                <el-option
+                                    :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_none_option')"
+                                    value="__none__"
+                                ></el-option>
                                 <el-option
                                     v-for="colName in preflightTargetColumns"
                                     :key="'gt_' + colName"
@@ -325,25 +359,36 @@
                                         <span
                                             v-if="preflightData.detectedGroundTruthColumn && colName === preflightData.detectedGroundTruthColumn"
                                             class="gt-opt-tag"
-                                        >Match</span>
+                                        >
+                                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_match_tag") }}
+                                        </span>
                                     </span>
                                 </el-option>
                             </el-select>
                         </div>
 
                         <div v-if="isSurvival" class="gt-picker-wrap">
-                            <label class="gt-label">
-                                Survival Follow-Up Time Column
-                                <span v-if="isSurvivalTimeAutoDetected" class="gt-auto-pill">Auto-detected</span>
+                            <label class="gt-label pcd-inline-help">
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.survival_time_label") }}</span>
+                                <help-tooltip
+                                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.survival_time_label')"
+                                    :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.survival_time_column')"
+                                ></help-tooltip>
+                                <span v-if="isSurvivalTimeAutoDetected" class="gt-auto-pill">
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.auto_detected") }}
+                                </span>
                             </label>
                             <el-select
                                 v-model="selectedSurvivalTimeColumn"
                                 filterable
                                 size="small"
                                 class="gt-select"
-                                placeholder="None (Skip survival evaluation)"
+                                :placeholder="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.survival_time_none_option')"
                             >
-                                <el-option label="None (Skip survival evaluation)" value="__none__"></el-option>
+                                <el-option
+                                    :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.survival_time_none_option')"
+                                    value="__none__"
+                                ></el-option>
                                 <el-option
                                     v-for="colName in preflightTargetColumns"
                                     :key="'st_' + colName"
@@ -355,7 +400,9 @@
                                         <span
                                             v-if="preflightData.detectedSurvivalTimeColumn && colName === preflightData.detectedSurvivalTimeColumn"
                                             class="gt-opt-tag"
-                                        >Match</span>
+                                        >
+                                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.gt_match_tag") }}
+                                        </span>
                                     </span>
                                 </el-option>
                             </el-select>
@@ -371,7 +418,7 @@
                                 icon="el-icon-close"
                                 @click="cancelInference"
                             >
-                                Cancel
+                                {{ $t("globals.buttons.cancel") }}
                             </el-button>
                             <el-button
                                 size="small"
@@ -383,7 +430,10 @@
                                 :disabled="!canRunInference"
                                 @click="runBatchInference"
                             >
-                                {{ inferenceLoading ? "Running Batch Inference..." : "Run Batch Inference (" + activeModelCount + " " + (activeModelCount === 1 ? "model" : "models") + ")" }}
+                                {{ inferenceLoading
+                                    ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.running_inference")
+                                    : $tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_a.run_inference_cta", activeModelCount, { count: activeModelCount })
+                                }}
                             </el-button>
                         </div>
                     </div>
@@ -401,16 +451,16 @@
                 <div class="step-head">
                     <div class="step-head-left">
                         <span class="step-num is-done"><i class="el-icon-check"></i></span>
-                        <span class="step-title">Inference Results &amp; External Validation</span>
+                        <span class="step-title">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_b.title") }}</span>
                         <span v-if="activeGroundTruthLabel" class="gt-eval-badge">
-                            Validated vs. <strong>{{ activeGroundTruthLabel }}</strong>
+                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_b.validated_vs", { column: activeGroundTruthLabel }) }}
                         </span>
-                        <span v-else class="gt-blind-badge">Blind Prediction</span>
+                        <span v-else class="gt-blind-badge">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_b.blind_prediction") }}</span>
                     </div>
                     <div class="step-head-actions">
                         <span v-if="savedWorkspaceFileName" class="saved-ws-pill">
                             <i class="el-icon-circle-check" aria-hidden="true"></i>
-                            Saved: {{ savedWorkspaceFileName }}
+                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_b.saved_pill", { filename: savedWorkspaceFileName }) }}
                         </span>
                         <el-button
                             size="mini"
@@ -421,7 +471,7 @@
                             class="btn-explain-drivers"
                             @click="handleExplainTopDrivers"
                         >
-                            Explain Top Drivers (PDP) &rarr;
+                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_b.explain_top_drivers") }}
                         </el-button>
                     </div>
                 </div>
@@ -440,7 +490,7 @@
                     show-icon
                     :closable="false"
                     style="margin-bottom: 12px;"
-                    :title="failedModelErrors.length + ' model(s) encountered prediction errors (details shown below)'"
+                    :title="$tc('views.apps.supervised_learning.exploration.components.PredictCohortDialog.step_b.failed_models_alert', failedModelErrors.length, { count: failedModelErrors.length })"
                 >
                     <div class="failed-errors-list">
                         <div v-for="(errItem, eIdx) in failedModelErrors" :key="'ferr_' + eIdx">
@@ -452,26 +502,42 @@
                 <!-- KPI Summary Row -->
                 <div class="results-kpi-grid" :class="{ 'has-eval': hasGroundTruthMetrics }">
                     <div class="res-kpi-card">
-                        <span class="rk-label">Rows Predicted</span>
+                        <span class="rk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.rows_predicted") }}</span>
                         <span class="rk-value tabular-num">{{ formatCount(inferenceResult.totalPredictedRows) }}</span>
                         <span class="rk-sub tabular-num">{{ evaluatedRowsNote }}</span>
                     </div>
 
                     <div class="res-kpi-card">
-                        <span class="rk-label">Active Models</span>
+                        <span class="rk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.active_models") }}</span>
                         <span class="rk-value tabular-num" :class="failedModelsCount > 0 ? 'is-amber' : 'is-emerald'">
                             {{ okModels.length }} <small>/ {{ requestedModelsCount }}</small>
                         </span>
                         <span class="rk-sub">
-                            <template v-if="failedModelsCount > 0">{{ failedModelsCount }} failed &mdash; see alert</template>
+                            <template v-if="failedModelsCount > 0">
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.failed_see_alert", { count: failedModelsCount }) }}
+                            </template>
                             <template v-else-if="hasEnsemble">{{ ensembleMethodLabel }}</template>
-                            <template v-else>Single-model inference</template>
+                            <template v-else>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.single_model_inference") }}</template>
                         </span>
                     </div>
 
                     <div class="res-kpi-card">
-                        <span class="rk-label">
-                            {{ hasEnsemble && isClassification ? "Ensemble Agreement" : (isSurvival ? "Mean Risk Score" : (isRegression ? "Predicted Mean" : "Mean Confidence")) }}
+                        <span class="rk-label pcd-inline-help">
+                            <span>
+                                {{ hasEnsemble && isClassification
+                                    ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.ensemble_agreement")
+                                    : (isSurvival
+                                        ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.mean_risk_score")
+                                        : (isRegression
+                                            ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.predicted_mean")
+                                            : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.mean_confidence")))
+                                }}
+                            </span>
+                            <help-tooltip
+                                v-if="hasEnsemble && isClassification"
+                                :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.ensemble_agreement')"
+                                :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ensemble_agreement')"
+                            ></help-tooltip>
                         </span>
                         <span class="rk-value tabular-num">
                             <template v-if="hasEnsemble && isClassification && ensembleSummary.meanAgreementPct !== null">
@@ -487,13 +553,18 @@
                         </span>
                         <span class="rk-sub tabular-num">
                             <template v-if="hasEnsemble && isClassification && ensembleSummary.meanConfidence !== null">
-                                Mean confidence: {{ formatPctOne(ensembleSummary.meanConfidence * 100) }}
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.mean_confidence_inline", { pct: formatPctOne(ensembleSummary.meanConfidence * 100) }) }}
                             </template>
                             <template v-else-if="(isRegression || isSurvival) && headlineRegressionSummary">
                                 {{ headlineRegressionSummary }}
                             </template>
                             <template v-else>
-                                {{ isSurvival ? "Survival linear predictor" : (isRegression ? "Continuous target" : "Average top-class probability") }}
+                                {{ isSurvival
+                                    ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.survival_lp_sub")
+                                    : (isRegression
+                                        ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.continuous_target_sub")
+                                        : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.avg_top_prob_sub"))
+                                }}
                             </template>
                         </span>
                     </div>
@@ -501,28 +572,34 @@
                     <!-- Highlighted Evaluation KPIs when Ground Truth Evaluated -->
                     <template v-if="hasGroundTruthMetrics && isClassification">
                         <div class="res-kpi-card is-highlight-indigo">
-                            <span class="rk-label">{{ headlineEvalSource }} AUROC</span>
+                            <span class="rk-label">
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.source_auroc", { source: headlineEvalSource }) }}
+                            </span>
                             <span class="rk-value tabular-num is-indigo">
                                 {{ formatMetricDecimal(headlineEvalMetrics.auroc) }}
                             </span>
                             <span class="rk-sub tabular-num">
                                 <template v-if="headlineEvalMetrics.delongCI">
-                                    95% CI {{ formatCiRange(headlineEvalMetrics.delongCI) }}
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.ci_95_inline", { range: formatCiRange(headlineEvalMetrics.delongCI) }) }}
                                 </template>
                                 <template v-else>
-                                    Kappa: {{ formatMetricDecimal(headlineEvalMetrics.kappa) }} &middot; F1: {{ formatMetricDecimal(headlineEvalMetrics.f1) }}
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.kappa_f1_inline", { kappa: formatMetricDecimal(headlineEvalMetrics.kappa), f1: formatMetricDecimal(headlineEvalMetrics.f1) }) }}
                                 </template>
                             </span>
                         </div>
                         <div class="res-kpi-card is-highlight-emerald">
-                            <span class="rk-label">{{ headlineEvalSource }} Accuracy</span>
+                            <span class="rk-label">
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.source_accuracy", { source: headlineEvalSource }) }}
+                            </span>
                             <span class="rk-value tabular-num is-emerald">
                                 {{ formatMetricPct(headlineEvalMetrics.accuracy) }}
                             </span>
                             <span class="rk-sub tabular-num">
-                                Bal. Acc: {{ formatMetricPct(headlineEvalMetrics.balancedAccuracy) }}
                                 <template v-if="headlineEvalMetrics.chancePValue != null">
-                                    &middot; p={{ formatShortPValue(headlineEvalMetrics.chancePValue) }}
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.bal_acc_with_p", { pct: formatMetricPct(headlineEvalMetrics.balancedAccuracy), p: formatShortPValue(headlineEvalMetrics.chancePValue) }) }}
+                                </template>
+                                <template v-else>
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.bal_acc_inline", { pct: formatMetricPct(headlineEvalMetrics.balancedAccuracy) }) }}
                                 </template>
                             </span>
                         </div>
@@ -530,37 +607,45 @@
 
                     <template v-else-if="hasGroundTruthMetrics && isRegression">
                         <div class="res-kpi-card is-highlight-indigo">
-                            <span class="rk-label">{{ headlineEvalSource }} R&sup2;</span>
+                            <span class="rk-label">
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.source_r2", { source: headlineEvalSource }) }}
+                            </span>
                             <span class="rk-value tabular-num is-indigo">
                                 {{ formatMetricDecimal(headlineEvalMetrics.rsquared) }}
                             </span>
                             <span class="rk-sub tabular-num">
-                                r: {{ formatMetricDecimal(headlineEvalMetrics.pearsonR) }} &middot; rho: {{ formatMetricDecimal(headlineEvalMetrics.spearmanRho) }}
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.r_rho_inline", { r: formatMetricDecimal(headlineEvalMetrics.pearsonR), rho: formatMetricDecimal(headlineEvalMetrics.spearmanRho) }) }}
                             </span>
                         </div>
                         <div class="res-kpi-card is-highlight-emerald">
-                            <span class="rk-label">{{ headlineEvalSource }} RMSE</span>
+                            <span class="rk-label">
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.source_rmse", { source: headlineEvalSource }) }}
+                            </span>
                             <span class="rk-value tabular-num is-emerald">
                                 {{ formatMetricDecimal(headlineEvalMetrics.rmse) }}
                             </span>
                             <span class="rk-sub tabular-num">
-                                MAE: {{ formatMetricDecimal(headlineEvalMetrics.mae) }}
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.mae_inline", { mae: formatMetricDecimal(headlineEvalMetrics.mae) }) }}
                             </span>
                         </div>
                     </template>
 
                     <template v-else-if="hasGroundTruthMetrics && isSurvival">
                         <div class="res-kpi-card is-highlight-indigo">
-                            <span class="rk-label">{{ headlineEvalSource }} C-Index</span>
+                            <span class="rk-label">
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.source_cindex", { source: headlineEvalSource }) }}
+                            </span>
                             <span class="rk-value tabular-num is-indigo">
                                 {{ formatMetricDecimal(headlineEvalMetrics.cIndex) }}
                             </span>
                             <span class="rk-sub tabular-num">
-                                Log-rank p: {{ formatShortPValue(headlineEvalMetrics.logRankPValue) }}
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.log_rank_p_inline", { p: formatShortPValue(headlineEvalMetrics.logRankPValue) }) }}
                             </span>
                         </div>
                         <div class="res-kpi-card is-highlight-emerald">
-                            <span class="rk-label">{{ headlineEvalSource }} Hazard Ratio</span>
+                            <span class="rk-label">
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.source_hr", { source: headlineEvalSource }) }}
+                            </span>
                             <span class="rk-value tabular-num is-emerald">
                                 {{ formatMetricDecimal(headlineEvalMetrics.hazardRatio) }}
                             </span>
@@ -574,7 +659,10 @@
                 <!-- Sub-tabs: Summary & Validation | Sample Predictions -->
                 <el-tabs v-model="resultsActiveTab" class="results-subtabs" @tab-click="handleResultsTabClick">
                     <!-- TAB 1: Summary & Validation -->
-                    <el-tab-pane name="summary" label="Summary & Validation">
+                    <el-tab-pane
+                        name="summary"
+                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.summary')"
+                    >
                         <div
                             v-if="batchAdjustmentReport"
                             class="batch-adjust-banner"
@@ -586,24 +674,34 @@
                                     aria-hidden="true"
                                 ></i>
                                 <strong>
-                                    Train-Only Batch Adjustment Applied:
-                                    {{ batchAdjustmentReport.method || "ComBat/OLS" }}
-                                    on {{ batchAdjustmentReport.batchColumn || "batch" }}
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.batch_banner.heading", {
+                                        method: formatBatchMethod(batchAdjustmentReport.method),
+                                        column: batchAdjustmentReport.batchColumn || $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.batch_banner.default_column")
+                                    }) }}
                                 </strong>
+                                <help-tooltip
+                                    :title="formatBatchPolicy(batchAdjustmentReport.policy)"
+                                    :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.unseen_passthrough')"
+                                    :tone="batchAdjustmentUnseenList.length > 0 || batchAdjustmentReport.missingBatchRows > 0 ? 'warning' : 'info'"
+                                ></help-tooltip>
                             </div>
                             <div class="bab-meta">
                                 <span>
-                                    Matched batches: <strong>{{ batchAdjustmentMatchedCount }}</strong>
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.batch_banner.matched_batches", { count: batchAdjustmentMatchedCount }) }}
                                 </span>
-                                <span v-if="batchAdjustmentUnseenList.length > 0">
-                                    &middot; Unseen batch(es) passed through unshifted ({{ batchAdjustmentReport.policy || "unseen_passthrough" }}):
-                                    <strong>{{ batchAdjustmentUnseenList.join(", ") }}</strong>
-                                    <template v-if="batchAdjustmentReport.unseenRowCount > 0">
-                                        ({{ batchAdjustmentReport.unseenRowCount }} row{{ batchAdjustmentReport.unseenRowCount === 1 ? "" : "s" }})
-                                    </template>
+                                <span v-if="batchAdjustmentUnseenList.length > 0" class="pcd-inline-help">
+                                    <span>
+                                        &middot; {{ $tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.batch_banner.unseen_batches", batchAdjustmentUnseenList.length, {
+                                            policy: formatBatchPolicy(batchAdjustmentReport.policy),
+                                            batches: batchAdjustmentUnseenList.join(", ")
+                                        }) }}
+                                        <template v-if="batchAdjustmentReport.unseenRowCount > 0">
+                                            {{ " " + $tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.batch_banner.unseen_rows", batchAdjustmentReport.unseenRowCount, { count: batchAdjustmentReport.unseenRowCount }) }}
+                                        </template>
+                                    </span>
                                 </span>
                                 <span v-if="batchAdjustmentReport.missingBatchRows > 0">
-                                    &middot; Missing batch label rows passed through: <strong>{{ batchAdjustmentReport.missingBatchRows }}</strong>
+                                    &middot; {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.batch_banner.missing_batch_rows", { count: batchAdjustmentReport.missingBatchRows }) }}
                                 </span>
                             </div>
                             <div v-if="batchAdjustmentWarnings.length > 0" class="bab-warns">
@@ -617,12 +715,24 @@
                                 size="mini"
                                 class="predict-el-table"
                                 :row-class-name="getComparisonRowClass"
-                                empty-text="No model results"
+                                :empty-text="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.empty')"
                             >
-                                <el-table-column label="Model" min-width="195" fixed="left">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_model')"
+                                    min-width="205"
+                                    fixed="left"
+                                >
                                     <template slot-scope="scope">
                                         <div class="model-cell">
-                                            <span v-if="scope.row.isEnsemble" class="ensemble-tag">Ensemble</span>
+                                            <help-tooltip
+                                                v-if="scope.row.isEnsemble"
+                                                :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.tag')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ensemble_tag')"
+                                            >
+                                                <span class="ensemble-tag">
+                                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.tag") }}
+                                                </span>
+                                            </help-tooltip>
                                             <span class="model-cell-name" :title="scope.row.displayName">{{ scope.row.displayName }}</span>
                                             <span v-if="!scope.row.isEnsemble" class="model-cell-id tabular-num">#{{ scope.row.modelID }}</span>
                                             <el-tag
@@ -638,20 +748,24 @@
                                     </template>
                                 </el-table-column>
 
-                                <el-table-column label="Status" width="90">
+                                <el-table-column :label="$t('globals.common.status')" width="90">
                                     <template slot-scope="scope">
                                         <el-tooltip
                                             v-if="scope.row.status !== 'ok'"
-                                            :content="scope.row.error || 'Inference error'"
+                                            :content="scope.row.error || $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.inference_error_fallback')"
                                             placement="top"
                                         >
-                                            <span class="status-pill is-error">Error</span>
+                                            <span class="status-pill is-error">{{ $t("globals.common.error") }}</span>
                                         </el-tooltip>
-                                        <span v-else class="status-pill is-ok">OK</span>
+                                        <span v-else class="status-pill is-ok">{{ $t("globals.buttons.ok") }}</span>
                                     </template>
                                 </el-table-column>
 
-                                <el-table-column v-if="isClassification" label="Mean Conf." width="128">
+                                <el-table-column
+                                    v-if="isClassification"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_mean_conf')"
+                                    width="128"
+                                >
                                     <template slot-scope="scope">
                                         <div v-if="scope.row.meanConfidence !== null" class="conf-cell">
                                             <div class="conf-track">
@@ -663,10 +777,19 @@
                                     </template>
                                 </el-table-column>
 
-                                <el-table-column :label="isSurvival ? 'Risk Score (Mean +/- SD)' : (isRegression ? 'Mean \u00b1 SD' : 'Predicted Class Split')" min-width="200">
+                                <el-table-column
+                                    :label="isSurvival
+                                        ? $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_risk_score')
+                                        : (isRegression
+                                            ? $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_mean_sd')
+                                            : $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_class_split'))"
+                                    min-width="200"
+                                >
                                     <template slot-scope="scope">
                                         <template v-if="scope.row.status !== 'ok'">
-                                            <span class="err-snippet" :title="scope.row.error">{{ scope.row.error || "Failed" }}</span>
+                                            <span class="err-snippet" :title="scope.row.error">
+                                                {{ scope.row.error || $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.failed_fallback") }}
+                                            </span>
                                         </template>
                                         <template v-else-if="isRegression || isSurvival">
                                             <span v-if="scope.row.meanPrediction !== null" class="tabular-num">
@@ -683,7 +806,7 @@
                                                         :key="sIdx"
                                                         class="cs-seg"
                                                         :style="{ width: Math.max(3, se.pct) + '%', backgroundColor: getClassColor(se.label) }"
-                                                        :title="se.label + ': ' + se.count + ' (' + se.pct.toFixed(1) + '%)'"
+                                                        :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.class_split_title', { label: se.label, count: se.count, pct: se.pct.toFixed(1) })"
                                                     ></span>
                                                 </div>
                                                 <span class="cs-text tabular-num">
@@ -704,22 +827,56 @@
                                             <strong class="tabular-num metric-strong">{{ formatMetricDecimal(scope.row.metrics && scope.row.metrics.auroc) }}</strong>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="95% DeLong CI" width="128" align="center">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_delong_ci')"
+                                        width="148"
+                                        align="center"
+                                    >
+                                        <template slot="header">
+                                            <span class="pcd-th-help">
+                                                <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_delong_ci") }}</span>
+                                                <help-tooltip
+                                                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_delong_ci')"
+                                                    :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.delong_ci')"
+                                                ></help-tooltip>
+                                            </span>
+                                        </template>
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatCiRange(scope.row.delongCI || (scope.row.metrics && scope.row.metrics.delongCI)) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Accuracy" width="86" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_accuracy')"
+                                        width="86"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatMetricPct(scope.row.metrics && scope.row.metrics.accuracy) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Bal. Acc" width="86" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_bal_acc')"
+                                        width="86"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatMetricPct(scope.row.metrics && scope.row.metrics.balancedAccuracy) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Chance p" width="96" align="center">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_chance_p')"
+                                        width="116"
+                                        align="center"
+                                    >
+                                        <template slot="header">
+                                            <span class="pcd-th-help">
+                                                <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_chance_p") }}</span>
+                                                <help-tooltip
+                                                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_chance_p')"
+                                                    :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.chance_p')"
+                                                ></help-tooltip>
+                                            </span>
+                                        </template>
                                         <template slot-scope="scope">
                                             <el-tag
                                                 v-if="getRowChanceP(scope.row) !== null"
@@ -731,17 +888,38 @@
                                             <span v-else class="muted-dash">&mdash;</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Kappa" width="78" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_kappa')"
+                                        width="98"
+                                        align="right"
+                                    >
+                                        <template slot="header">
+                                            <span class="pcd-th-help is-right">
+                                                <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_kappa") }}</span>
+                                                <help-tooltip
+                                                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_kappa')"
+                                                    :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.kappa')"
+                                                ></help-tooltip>
+                                            </span>
+                                        </template>
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatMetricDecimal(scope.row.metrics && scope.row.metrics.kappa) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Sens." width="78" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_sens')"
+                                        width="78"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatMetricPct(scope.row.metrics && scope.row.metrics.sensitivity) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Spec." width="78" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_spec')"
+                                        width="78"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatMetricPct(scope.row.metrics && scope.row.metrics.specificity) }}</span>
                                         </template>
@@ -765,12 +943,20 @@
                                             <span class="tabular-num">{{ formatMetricDecimal(scope.row.metrics && scope.row.metrics.mae) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Pearson r" width="92" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_pearson_r')"
+                                        width="92"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatMetricDecimal(scope.row.metrics && scope.row.metrics.pearsonR) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Spearman rho" width="102" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_spearman_rho')"
+                                        width="102"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatMetricDecimal(scope.row.metrics && scope.row.metrics.spearmanRho) }}</span>
                                         </template>
@@ -779,22 +965,38 @@
 
                                 <!-- Ground truth survival metrics -->
                                 <template v-else-if="hasGroundTruthMetrics && isSurvival">
-                                    <el-table-column label="C-Index" width="90" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_cindex')"
+                                        width="90"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <strong class="tabular-num metric-strong">{{ formatMetricDecimal(scope.row.metrics && scope.row.metrics.cIndex) }}</strong>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Log-rank p" width="100" align="right">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_log_rank_p')"
+                                        width="100"
+                                        align="right"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatShortPValue(scope.row.metrics && scope.row.metrics.logRankPValue) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="HR (95% CI)" width="145" align="center">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_hr_ci')"
+                                        width="145"
+                                        align="center"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatHrCiTable(scope.row.metrics) }}</span>
                                         </template>
                                     </el-table-column>
-                                    <el-table-column label="Risk Groups" width="120" align="center">
+                                    <el-table-column
+                                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.col_risk_groups')"
+                                        width="120"
+                                        align="center"
+                                    >
                                         <template slot-scope="scope">
                                             <span class="tabular-num">{{ formatRiskGroupsSummary(scope.row) }}</span>
                                         </template>
@@ -807,18 +1009,26 @@
                         <div v-if="isBinaryThresholdAvailable" class="threshold-cutoff-bar">
                             <div class="threshold-bar-top">
                                 <div class="threshold-title-group">
-                                    <span class="threshold-title">Decision Cutoff</span>
-                                    <span class="threshold-pos-note">
-                                        Positive: <strong>{{ thresholdPositiveClassLabel }}</strong>
+                                    <span class="threshold-title pcd-inline-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.title") }}</span>
+                                        <help-tooltip
+                                            :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.title')"
+                                            :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.decision_cutoff')"
+                                        ></help-tooltip>
                                     </span>
-                                    <span v-if="isCustomThreshold" class="cutoff-custom-badge">Custom cutoff</span>
+                                    <span class="threshold-pos-note">
+                                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.positive_label", { label: thresholdPositiveClassLabel }) }}
+                                    </span>
+                                    <span v-if="isCustomThreshold" class="cutoff-custom-badge">
+                                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.custom_badge") }}
+                                    </span>
                                     <button
                                         v-if="isCustomThreshold"
                                         type="button"
                                         class="cutoff-reset-link"
                                         @click="resetDecisionThreshold"
                                     >
-                                        Reset
+                                        {{ $t("globals.common.reset") }}
                                     </button>
                                 </div>
                                 <div class="threshold-preset-chips">
@@ -828,28 +1038,37 @@
                                         :class="{ 'is-active': !isCustomThreshold }"
                                         @click="applyDecisionThreshold(0.5)"
                                     >
-                                        Default (0.50)
+                                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.default_preset") }}
                                     </button>
-                                    <button
+                                    <help-tooltip
                                         v-if="optimalYoudenCutoff !== null"
-                                        type="button"
-                                        class="thr-chip"
-                                        :class="{ 'is-active': Math.abs(decisionThreshold - optimalYoudenCutoff) < 0.005 }"
-                                        :title="'Maximize Sensitivity + Specificity - 1 at t = ' + optimalYoudenCutoff.toFixed(2)"
-                                        @click="applyDecisionThreshold(optimalYoudenCutoff)"
+                                        :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.youden_title')"
+                                        :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.youden_preset', { threshold: optimalYoudenCutoff.toFixed(2) })"
                                     >
-                                        Optimal Youden's J ({{ optimalYoudenCutoff.toFixed(2) }})
-                                    </button>
-                                    <button
+                                        <button
+                                            type="button"
+                                            class="thr-chip"
+                                            :class="{ 'is-active': Math.abs(decisionThreshold - optimalYoudenCutoff) < 0.005 }"
+                                            @click="applyDecisionThreshold(optimalYoudenCutoff)"
+                                        >
+                                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.youden_preset", { threshold: optimalYoudenCutoff.toFixed(2) }) }}
+                                        </button>
+                                    </help-tooltip>
+                                    <help-tooltip
                                         v-if="highSensCutoffInfo !== null"
-                                        type="button"
-                                        class="thr-chip"
-                                        :class="{ 'is-active': Math.abs(decisionThreshold - highSensCutoffInfo.threshold) < 0.005 }"
-                                        :title="highSensCutoffInfo.achieved >= 0.9 ? 'Highest cutoff in [0.05, 0.95] with Sensitivity >= 90%' : 'Max achievable Sensitivity in [0.05, 0.95] is ' + (highSensCutoffInfo.achieved * 100).toFixed(1) + '%'"
-                                        @click="applyDecisionThreshold(highSensCutoffInfo.threshold)"
+                                        :content="highSensCutoffInfo.achieved >= 0.9
+                                            ? $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.high_sens_achieved')
+                                            : $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.high_sens_fallback', { pct: (highSensCutoffInfo.achieved * 100).toFixed(1) })"
                                     >
-                                        Sens &ge; 90% ({{ highSensCutoffInfo.threshold.toFixed(2) }})
-                                    </button>
+                                        <button
+                                            type="button"
+                                            class="thr-chip"
+                                            :class="{ 'is-active': Math.abs(decisionThreshold - highSensCutoffInfo.threshold) < 0.005 }"
+                                            @click="applyDecisionThreshold(highSensCutoffInfo.threshold)"
+                                        >
+                                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.high_sens_preset", { threshold: highSensCutoffInfo.threshold.toFixed(2) }) }}
+                                        </button>
+                                    </help-tooltip>
                                 </div>
                             </div>
 
@@ -871,36 +1090,36 @@
 
                             <div v-if="liveThresholdStats" class="threshold-kpi-strip">
                                 <div class="thr-kpi is-cutoff">
-                                    <span class="tk-label">Cutoff</span>
+                                    <span class="tk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.kpi_cutoff") }}</span>
                                     <span class="tk-val tabular-num">{{ decisionThreshold.toFixed(2) }}</span>
                                 </div>
                                 <div class="thr-kpi">
-                                    <span class="tk-label">Accuracy</span>
+                                    <span class="tk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.kpi_accuracy") }}</span>
                                     <span class="tk-val tabular-num">{{ formatMetricPct(liveThresholdStats.accuracy) }}</span>
                                 </div>
                                 <div class="thr-kpi">
-                                    <span class="tk-label">Bal. Acc</span>
+                                    <span class="tk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.kpi_bal_acc") }}</span>
                                     <span class="tk-val tabular-num">{{ formatMetricPct(liveThresholdStats.balancedAccuracy) }}</span>
                                 </div>
                                 <div class="thr-kpi">
-                                    <span class="tk-label">Sensitivity</span>
+                                    <span class="tk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.kpi_sensitivity") }}</span>
                                     <span class="tk-val tabular-num">{{ formatMetricPct(liveThresholdStats.sensitivity) }}</span>
                                 </div>
                                 <div class="thr-kpi">
-                                    <span class="tk-label">Specificity</span>
+                                    <span class="tk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.kpi_specificity") }}</span>
                                     <span class="tk-val tabular-num">{{ formatMetricPct(liveThresholdStats.specificity) }}</span>
                                 </div>
                                 <div class="thr-kpi">
-                                    <span class="tk-label">PPV</span>
+                                    <span class="tk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.kpi_ppv") }}</span>
                                     <span class="tk-val tabular-num">{{ formatMetricPct(liveThresholdStats.ppv) }}</span>
                                 </div>
                                 <div class="thr-kpi">
-                                    <span class="tk-label">F1</span>
+                                    <span class="tk-label">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.kpi_f1") }}</span>
                                     <span class="tk-val tabular-num">{{ formatMetricDecimal(liveThresholdStats.f1) }}</span>
                                 </div>
                             </div>
                             <div v-else class="threshold-unavail-note">
-                                Selected model has no binary probability vector for live cutoff updates; showing its default confusion matrix.
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.unavailable_note") }}
                             </div>
                         </div>
 
@@ -914,9 +1133,9 @@
                             <div v-if="confusionMatrixOptions.length > 0" class="visual-panel">
                                 <div class="vp-head">
                                     <div class="vp-title-wrap">
-                                        <h4 class="vp-title">Confusion Matrix</h4>
+                                        <h4 class="vp-title">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.title") }}</h4>
                                         <span class="vp-sub">
-                                            Rows: Actual &middot; Columns: Predicted
+                                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.subtitle") }}
                                             <template v-if="isBinaryThresholdAvailable && liveThresholdStats">
                                                 &middot; <span class="tabular-num">t = {{ decisionThreshold.toFixed(2) }}</span>
                                             </template>
@@ -935,17 +1154,19 @@
                                                 :value="opt.key"
                                             ></el-option>
                                         </el-select>
-                                        <el-button
-                                            size="mini"
-                                            plain
-                                            round
-                                            icon="el-icon-download"
-                                            class="vp-action-btn"
-                                            title="Download Confusion Matrix as vector SVG"
-                                            @click="handleDownloadConfusionMatrixSvg"
-                                        >
-                                            SVG
-                                        </el-button>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_cm_svg')">
+                                            <el-button
+                                                size="mini"
+                                                plain
+                                                round
+                                                icon="el-icon-download"
+                                                class="vp-action-btn"
+                                                :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_cm_svg')"
+                                                @click="handleDownloadConfusionMatrixSvg"
+                                            >
+                                                SVG
+                                            </el-button>
+                                        </help-tooltip>
                                         <el-button
                                             size="mini"
                                             :type="isPanelPinned(cmFigureSignature) ? 'success' : 'default'"
@@ -956,37 +1177,43 @@
                                             :class="{ 'is-pinned': isPanelPinned(cmFigureSignature) }"
                                             @click="handlePinConfusionMatrix"
                                         >
-                                            {{ isPanelPinned(cmFigureSignature) ? "Pinned" : "+ Pin" }}
+                                            {{ isPanelPinned(cmFigureSignature) ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.pin_action") }}
                                         </el-button>
                                     </div>
                                 </div>
 
                                 <div v-if="activeConfusionMatrix" class="cm-scroll-wrap">
-                                    <table class="cm-table" aria-label="Confusion matrix heatmap">
+                                    <table
+                                        class="cm-table"
+                                        :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.aria_label')"
+                                    >
                                         <thead>
                                             <tr>
-                                                <th class="cm-corner">Actual \ Pred</th>
+                                                <th class="cm-corner">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.corner") }}</th>
                                                 <th
                                                     v-for="(lbl, cIdx) in activeConfusionMatrix.labels"
                                                     :key="'cmh_' + cIdx"
                                                     class="cm-col-head"
-                                                    :title="'Predicted: ' + lbl"
+                                                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.predicted_title', { label: lbl })"
                                                 >
                                                     {{ lbl }}
                                                 </th>
-                                                <th class="cm-total-head">Total</th>
+                                                <th class="cm-total-head">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.total") }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr v-for="(rowLbl, rIdx) in activeConfusionMatrix.labels" :key="'cmr_' + rIdx">
-                                                <th class="cm-row-head" :title="'Actual: ' + rowLbl">{{ rowLbl }}</th>
+                                                <th
+                                                    class="cm-row-head"
+                                                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.actual_title', { label: rowLbl })"
+                                                >{{ rowLbl }}</th>
                                                 <td
                                                     v-for="(colLbl, cIdx) in activeConfusionMatrix.labels"
                                                     :key="'cmc_' + rIdx + '_' + cIdx"
                                                     class="cm-cell tabular-num"
                                                     :class="{ 'is-diag': rIdx === cIdx }"
                                                     :style="getCmCellStyle(rIdx, cIdx)"
-                                                    :title="'Actual ' + rowLbl + ' / Predicted ' + colLbl + ': ' + activeConfusionMatrix.matrix[rIdx][cIdx]"
+                                                    :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.cell_title', { actual: rowLbl, predicted: colLbl, count: activeConfusionMatrix.matrix[rIdx][cIdx] })"
                                                 >
                                                     <div class="cm-count">{{ formatCount(activeConfusionMatrix.matrix[rIdx][cIdx]) }}</div>
                                                     <div class="cm-pct">{{ getCmRowPct(rIdx, cIdx) }}</div>
@@ -1006,17 +1233,19 @@
                                         <span class="vp-sub">{{ visualChartSubtitle }}</span>
                                     </div>
                                     <div class="vp-actions">
-                                        <el-button
-                                            size="mini"
-                                            plain
-                                            round
-                                            icon="el-icon-download"
-                                            class="vp-action-btn"
-                                            title="Download chart as vector SVG"
-                                            @click="handleDownloadHistSvg"
-                                        >
-                                            SVG
-                                        </el-button>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_chart_svg')">
+                                            <el-button
+                                                size="mini"
+                                                plain
+                                                round
+                                                icon="el-icon-download"
+                                                class="vp-action-btn"
+                                                :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_chart_svg')"
+                                                @click="handleDownloadHistSvg"
+                                            >
+                                                SVG
+                                            </el-button>
+                                        </help-tooltip>
                                         <el-button
                                             size="mini"
                                             :type="isPanelPinned(histFigureSignature) ? 'success' : 'default'"
@@ -1027,7 +1256,7 @@
                                             :class="{ 'is-pinned': isPanelPinned(histFigureSignature) }"
                                             @click="handlePinHistFigure"
                                         >
-                                            {{ isPanelPinned(histFigureSignature) ? "Pinned" : "+ Pin" }}
+                                            {{ isPanelPinned(histFigureSignature) ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.pin_action") }}
                                         </el-button>
                                     </div>
                                 </div>
@@ -1041,11 +1270,24 @@
                     <!-- TAB 2: External ROC & Calibration -->
                     <el-tab-pane v-if="hasRocOrCalibration" name="roc_calib">
                         <span slot="label">
-                            External ROC &amp; Calibration
+                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.roc_calib") }}
                             <span v-if="primaryRocCurve && primaryRocCurve.auc !== null" class="tab-count-badge is-indigo tabular-num">
                                 {{ primaryRocCurve.auc.toFixed(2) }}
                             </span>
                         </span>
+
+                        <el-collapse v-model="rocHelpOpen" class="pandora-help-collapse">
+                            <el-collapse-item name="guide">
+                                <template slot="title">
+                                    <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.help.roc_calib_title") }}</span>
+                                </template>
+                                <ul>
+                                    <li>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.help.roc_calib_roc") }}</li>
+                                    <li>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.help.roc_calib_calib") }}</li>
+                                </ul>
+                            </el-collapse-item>
+                        </el-collapse>
 
                         <div
                             class="visuals-grid is-analytics-pair"
@@ -1055,21 +1297,23 @@
                             <div v-if="normalizedRocCurves" class="visual-panel">
                                 <div class="vp-head">
                                     <div class="vp-title-wrap">
-                                        <h4 class="vp-title">External ROC Curve</h4>
+                                        <h4 class="vp-title">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_title") }}</h4>
                                         <span class="vp-sub">{{ rocPanelSubtitle }}</span>
                                     </div>
                                     <div class="vp-actions">
-                                        <el-button
-                                            size="mini"
-                                            plain
-                                            round
-                                            icon="el-icon-download"
-                                            class="vp-action-btn"
-                                            title="Download ROC curve as vector SVG"
-                                            @click="handleDownloadRocSvg"
-                                        >
-                                            SVG
-                                        </el-button>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_roc_svg')">
+                                            <el-button
+                                                size="mini"
+                                                plain
+                                                round
+                                                icon="el-icon-download"
+                                                class="vp-action-btn"
+                                                :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_roc_svg')"
+                                                @click="handleDownloadRocSvg"
+                                            >
+                                                SVG
+                                            </el-button>
+                                        </help-tooltip>
                                         <el-button
                                             size="mini"
                                             :type="isPanelPinned(rocFigureSignature) ? 'success' : 'default'"
@@ -1080,15 +1324,18 @@
                                             :class="{ 'is-pinned': isPanelPinned(rocFigureSignature) }"
                                             @click="handlePinRocFigure"
                                         >
-                                            {{ isPanelPinned(rocFigureSignature) ? "Pinned" : "+ Pin" }}
+                                            {{ isPanelPinned(rocFigureSignature) ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.pin_action") }}
                                         </el-button>
                                     </div>
                                 </div>
 
                                 <div v-if="isBinaryThresholdAvailable && liveThresholdStats" class="roc-cutoff-mini-bar">
                                     <span class="rcm-label tabular-num">
-                                        Operating cutoff: <strong>{{ decisionThreshold.toFixed(2) }}</strong>
-                                        (Sens {{ formatMetricPct(liveThresholdStats.sensitivity) }}, Spec {{ formatMetricPct(liveThresholdStats.specificity) }})
+                                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.operating_cutoff", {
+                                            threshold: decisionThreshold.toFixed(2),
+                                            sens: formatMetricPct(liveThresholdStats.sensitivity),
+                                            spec: formatMetricPct(liveThresholdStats.specificity)
+                                        }) }}
                                     </span>
                                     <div class="rcm-controls">
                                         <el-slider
@@ -1108,7 +1355,7 @@
                                             :class="{ 'is-active': Math.abs(decisionThreshold - optimalYoudenCutoff) < 0.005 }"
                                             @click="applyDecisionThreshold(optimalYoudenCutoff)"
                                         >
-                                            Youden
+                                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.youden_short") }}
                                         </button>
                                     </div>
                                 </div>
@@ -1122,35 +1369,41 @@
                             <div v-if="normalizedCalibrationCurve" class="visual-panel">
                                 <div class="vp-head">
                                     <div class="vp-title-wrap">
-                                        <h4 class="vp-title">Calibration Reliability Curve</h4>
+                                        <h4 class="vp-title">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_title") }}</h4>
                                         <span class="vp-sub">{{ calibPanelSubtitle }}</span>
                                     </div>
                                     <div class="vp-actions">
-                                        <span
+                                        <help-tooltip
                                             v-if="normalizedCalibrationCurve.brierScore !== null"
-                                            class="metric-mini-chip tabular-num"
-                                            title="Brier score (mean squared probability error; lower is better)"
+                                            :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.brier_title')"
+                                            :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.brier_score')"
                                         >
-                                            Brier <strong>{{ normalizedCalibrationCurve.brierScore.toFixed(3) }}</strong>
-                                        </span>
-                                        <span
+                                            <span class="metric-mini-chip tabular-num">
+                                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_brier_chip", { value: normalizedCalibrationCurve.brierScore.toFixed(3) }) }}
+                                            </span>
+                                        </help-tooltip>
+                                        <help-tooltip
                                             v-if="normalizedCalibrationCurve.ece !== null"
-                                            class="metric-mini-chip tabular-num"
-                                            title="Expected Calibration Error (weighted mean |pred - observed|; lower is better)"
+                                            :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ece_title')"
+                                            :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ece')"
                                         >
-                                            ECE <strong>{{ normalizedCalibrationCurve.ece.toFixed(3) }}</strong>
-                                        </span>
-                                        <el-button
-                                            size="mini"
-                                            plain
-                                            round
-                                            icon="el-icon-download"
-                                            class="vp-action-btn"
-                                            title="Download Calibration curve as vector SVG"
-                                            @click="handleDownloadCalibSvg"
-                                        >
-                                            SVG
-                                        </el-button>
+                                            <span class="metric-mini-chip tabular-num">
+                                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_ece_chip", { value: normalizedCalibrationCurve.ece.toFixed(3) }) }}
+                                            </span>
+                                        </help-tooltip>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_calib_svg')">
+                                            <el-button
+                                                size="mini"
+                                                plain
+                                                round
+                                                icon="el-icon-download"
+                                                class="vp-action-btn"
+                                                :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_calib_svg')"
+                                                @click="handleDownloadCalibSvg"
+                                            >
+                                                SVG
+                                            </el-button>
+                                        </help-tooltip>
                                         <el-button
                                             size="mini"
                                             :type="isPanelPinned(calibFigureSignature) ? 'success' : 'default'"
@@ -1161,7 +1414,7 @@
                                             :class="{ 'is-pinned': isPanelPinned(calibFigureSignature) }"
                                             @click="handlePinCalibFigure"
                                         >
-                                            {{ isPanelPinned(calibFigureSignature) ? "Pinned" : "+ Pin" }}
+                                            {{ isPanelPinned(calibFigureSignature) ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.pin_action") }}
                                         </el-button>
                                     </div>
                                 </div>
@@ -1175,16 +1428,34 @@
 
                     <!-- TAB 3: Domain Shift (PCA) -->
                     <el-tab-pane v-if="hasDomainProjection" name="domain_shift">
-                        <span slot="label">
-                            Domain Shift (PCA)
-                            <span
+                        <span slot="label" class="pcd-inline-help">
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.domain_shift") }}</span>
+                            <help-tooltip
                                 v-if="normalizedDomainProjection && normalizedDomainProjection.oodPct !== null"
-                                class="tab-count-badge tabular-num"
-                                :class="'is-drift-' + normalizedDomainProjection.driftLevel"
+                                :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ood_title')"
+                                :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ood_badge')"
                             >
-                                {{ normalizedDomainProjection.oodPct.toFixed(1) }}% OOD
-                            </span>
+                                <span
+                                    class="tab-count-badge tabular-num"
+                                    :class="'is-drift-' + normalizedDomainProjection.driftLevel"
+                                >
+                                    {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.ood_badge", { pct: normalizedDomainProjection.oodPct.toFixed(1) }) }}
+                                </span>
+                            </help-tooltip>
                         </span>
+
+                        <el-collapse v-model="domainHelpOpen" class="pandora-help-collapse">
+                            <el-collapse-item name="guide">
+                                <template slot="title">
+                                    <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.help.domain_title") }}</span>
+                                </template>
+                                <ul>
+                                    <li>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.help.domain_projection") }}</li>
+                                    <li>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.help.domain_envelope") }}</li>
+                                </ul>
+                            </el-collapse-item>
+                        </el-collapse>
 
                         <div
                             v-if="normalizedDomainProjection"
@@ -1198,19 +1469,31 @@
                             ></i>
                             <div class="domain-drift-text">{{ domainDriftBannerText }}</div>
                             <span class="domain-drift-meta tabular-num">
-                                {{ formatCount(normalizedDomainProjection.trainCount) }} train &middot;
-                                {{ formatCount(normalizedDomainProjection.externalCount) }} external
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_counts_meta", {
+                                    train: formatCount(normalizedDomainProjection.trainCount),
+                                    external: formatCount(normalizedDomainProjection.externalCount)
+                                }) }}
                             </span>
                         </div>
 
                         <div v-if="normalizedDomainProjection" class="visual-panel">
                             <div class="vp-head">
                                 <div class="vp-title-wrap">
-                                    <h4 class="vp-title">Training Reference vs. External Cohort (PCA)</h4>
+                                    <h4 class="vp-title pcd-inline-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_title") }}</span>
+                                        <help-tooltip
+                                            :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.domain_shift')"
+                                            :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.domain_shift_pca')"
+                                        ></help-tooltip>
+                                    </h4>
                                     <span class="vp-sub">{{ domainPanelSubtitle }}</span>
                                 </div>
                                 <div class="vp-actions">
-                                    <div class="domain-color-pills" role="group" aria-label="Color external samples by">
+                                    <div
+                                        class="domain-color-pills"
+                                        role="group"
+                                        :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_color_group_aria')"
+                                    >
                                         <button
                                             v-for="mode in domainColorOptions"
                                             :key="mode.key"
@@ -1222,17 +1505,19 @@
                                             {{ mode.label }}
                                         </button>
                                     </div>
-                                    <el-button
-                                        size="mini"
-                                        plain
-                                        round
-                                        icon="el-icon-download"
-                                        class="vp-action-btn"
-                                        title="Download Domain Shift PCA scatter as vector SVG"
-                                        @click="handleDownloadDomainSvg"
-                                    >
-                                        SVG
-                                    </el-button>
+                                    <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_domain_svg')">
+                                        <el-button
+                                            size="mini"
+                                            plain
+                                            round
+                                            icon="el-icon-download"
+                                            class="vp-action-btn"
+                                            :aria-label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.download_domain_svg')"
+                                            @click="handleDownloadDomainSvg"
+                                        >
+                                            SVG
+                                        </el-button>
+                                    </help-tooltip>
                                     <el-button
                                         size="mini"
                                         :type="isPanelPinned(domainFigureSignature) ? 'success' : 'default'"
@@ -1243,7 +1528,7 @@
                                         :class="{ 'is-pinned': isPanelPinned(domainFigureSignature) }"
                                         @click="handlePinDomainFigure"
                                     >
-                                        {{ isPanelPinned(domainFigureSignature) ? "Pinned" : "+ Pin" }}
+                                        {{ isPanelPinned(domainFigureSignature) ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.pin_action") }}
                                     </el-button>
                                 </div>
                             </div>
@@ -1254,19 +1539,20 @@
                         </div>
                     </el-tab-pane>
 
-                    <!-- TAB 2: Sample Predictions -->
+                    <!-- TAB 4: Sample Predictions -->
                     <el-tab-pane name="samples">
                         <span slot="label">
-                            Sample Predictions
+                            {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.samples") }}
                             <span class="tab-count-badge tabular-num">{{ formatCount(previewRows.length) }}</span>
                         </span>
 
                         <div v-if="inferenceResult.totalPredictedRows > previewRows.length" class="preview-cap-banner">
                             <i class="el-icon-info" aria-hidden="true"></i>
                             <span>
-                                Showing first <strong class="tabular-num">{{ formatCount(previewRows.length) }}</strong> of
-                                <strong class="tabular-num">{{ formatCount(inferenceResult.totalPredictedRows) }}</strong> predicted rows.
-                                Download or save the full annotated CSV below to inspect all rows.
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.preview_cap", {
+                                    shown: formatCount(previewRows.length),
+                                    total: formatCount(inferenceResult.totalPredictedRows)
+                                }) }}
                             </span>
                         </div>
 
@@ -1276,7 +1562,7 @@
                                 size="mini"
                                 clearable
                                 prefix-icon="el-icon-search"
-                                placeholder="Filter by sample label or row #..."
+                                :placeholder="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.search_placeholder')"
                                 class="sample-search-input"
                                 @input="samplePage = 1"
                             ></el-input>
@@ -1286,7 +1572,7 @@
                                 v-model="sampleClassFilter"
                                 size="mini"
                                 clearable
-                                placeholder="All predicted classes"
+                                :placeholder="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.class_filter_placeholder')"
                                 class="sample-class-select"
                                 @change="samplePage = 1"
                             >
@@ -1312,7 +1598,7 @@
                             </div>
 
                             <span class="samples-shown-note tabular-num">
-                                {{ formatCount(filteredSampleRows.length) }} shown
+                                {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.shown_count", { count: formatCount(filteredSampleRows.length) }) }}
                             </span>
                         </div>
 
@@ -1321,33 +1607,46 @@
                                 :data="pagedSampleRows"
                                 size="mini"
                                 class="predict-el-table"
-                                empty-text="No sample predictions match the current filter"
+                                :empty-text="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.empty_filtered')"
                             >
-                                <el-table-column label="Row #" width="72" align="right" fixed="left">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.col_row_num')"
+                                    width="72"
+                                    align="right"
+                                    fixed="left"
+                                >
                                     <template slot-scope="scope">
                                         <span class="row-num-cell tabular-num">{{ scope.row.rowIndex }}</span>
                                     </template>
                                 </el-table-column>
 
-                                <el-table-column label="Sample" min-width="150" fixed="left">
+                                <el-table-column
+                                    :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.col_sample')"
+                                    min-width="150"
+                                    fixed="left"
+                                >
                                     <template slot-scope="scope">
                                         <span class="sample-label-cell" :title="scope.row.sampleLabel">{{ scope.row.sampleLabel }}</span>
                                     </template>
                                 </el-table-column>
 
-                                <el-table-column v-if="hasSampleGroundTruth" label="Ground Truth" min-width="140">
+                                <el-table-column
+                                    v-if="hasSampleGroundTruth"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.col_ground_truth')"
+                                    min-width="140"
+                                >
                                     <template slot-scope="scope">
                                         <div v-if="scope.row.groundTruth !== null" class="gt-cell">
                                             <span class="gt-val">{{ scope.row.groundTruth }}</span>
                                             <span
                                                 v-if="isClassification && scope.row.isMatch === true"
                                                 class="match-pill is-correct"
-                                                title="Matches primary/ensemble prediction"
+                                                :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.match_correct')"
                                             >&check;</span>
                                             <span
                                                 v-else-if="isClassification && scope.row.isMatch === false"
                                                 class="match-pill is-wrong"
-                                                title="Differs from primary/ensemble prediction"
+                                                :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.match_wrong')"
                                             >&times;</span>
                                         </div>
                                         <span v-else class="muted-dash">&mdash;</span>
@@ -1355,7 +1654,27 @@
                                 </el-table-column>
 
                                 <!-- Ensemble Prediction column when >= 2 ok models -->
-                                <el-table-column v-if="hasEnsemble" :label="isSurvival ? 'Ensemble Risk Score' : 'Ensemble Prediction'" min-width="205">
+                                <el-table-column
+                                    v-if="hasEnsemble"
+                                    :label="isSurvival
+                                        ? $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.col_ensemble_risk')
+                                        : $t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.col_ensemble_pred')"
+                                    min-width="205"
+                                >
+                                    <template slot="header">
+                                        <span class="pcd-th-help">
+                                            <span>
+                                                {{ isSurvival
+                                                    ? $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.col_ensemble_risk")
+                                                    : $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.col_ensemble_pred")
+                                                }}
+                                            </span>
+                                            <help-tooltip
+                                                :title="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.tag')"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.ensemble_tag')"
+                                            ></help-tooltip>
+                                        </span>
+                                    </template>
                                     <template slot-scope="scope">
                                         <div v-if="scope.row.ensemblePred !== null" class="ens-pred-cell">
                                             <span
@@ -1382,16 +1701,19 @@
                                                 <span class="mini-conf-txt tabular-num">{{ Math.round(scope.row.ensembleConf * 100) }}%</span>
                                             </div>
 
-                                            <span
+                                            <help-tooltip
                                                 v-if="isClassification && scope.row.ensembleAgree !== null"
-                                                class="agree-pill tabular-num"
-                                                :class="scope.row.ensembleAgree >= 100 ? 'is-full' : (scope.row.ensembleAgree >= 66 ? 'is-high' : 'is-split')"
-                                                :title="scope.row.ensembleAgree + '% of active models agree'"
+                                                :content="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tooltips.sample_agreement', { pct: scope.row.ensembleAgree })"
                                             >
-                                                {{ Math.round(scope.row.ensembleAgree) }}%
-                                            </span>
+                                                <span
+                                                    class="agree-pill tabular-num"
+                                                    :class="scope.row.ensembleAgree >= 100 ? 'is-full' : (scope.row.ensembleAgree >= 66 ? 'is-high' : 'is-split')"
+                                                >
+                                                    {{ Math.round(scope.row.ensembleAgree) }}%
+                                                </span>
+                                            </help-tooltip>
                                         </div>
-                                        <span v-else class="muted-dash">NA</span>
+                                        <span v-else class="muted-dash">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.na_value") }}</span>
                                     </template>
                                 </el-table-column>
 
@@ -1426,7 +1748,7 @@
                                                 {{ formatPctOne(scope.row.modelPreds[mCol.key].prob * 100) }}
                                             </span>
                                         </div>
-                                        <span v-else class="muted-dash">NA</span>
+                                        <span v-else class="muted-dash">{{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.na_value") }}</span>
                                     </template>
                                 </el-table-column>
                             </el-table>
@@ -1450,7 +1772,7 @@
                     <el-tab-pane
                         v-if="canRunConfounderAudit"
                         name="confounder_audit"
-                        label="Confounder Audit"
+                        :label="$t('views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.confounder_audit')"
                     >
                         <confounder-audit-panel
                             v-if="resultsActiveTab === 'confounder_audit'"
@@ -1479,7 +1801,7 @@
                         icon="el-icon-download"
                         @click="handleDownloadAnnotatedCsv"
                     >
-                        Download Full Annotated CSV
+                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.footer.download_annotated_csv") }}
                     </el-button>
                     <el-button
                         size="small"
@@ -1490,11 +1812,11 @@
                         :loading="savingToWorkspace"
                         @click="handleSaveAnnotatedToWorkspace"
                     >
-                        Save Annotated CSV to Workspace
+                        {{ $t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.footer.save_to_workspace") }}
                     </el-button>
                 </template>
             </div>
-            <el-button size="small" round @click="handleVisibleChange(false)">Close</el-button>
+            <el-button size="small" round @click="handleVisibleChange(false)">{{ $t("globals.buttons.close") }}</el-button>
         </div>
     </el-dialog>
 </template>
@@ -1514,6 +1836,7 @@ import {
     renderEchartsOptionToSvg,
 } from "@/utils/figurePack";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { translateBatchMethod, translateBatchPolicy, tKey } from "@/utils/i18n";
 import ConfounderAuditPanel from "@/views/apps/supervised_learning/exploration/components/ConfounderAuditPanel.vue";
 
 var FALLBACK_PALETTE = [
@@ -1835,13 +2158,15 @@ function formatUploadServerError(msg) {
     if (Array.isArray(msg)) {
         var cleaned = msg.filter(Boolean).map(String);
         if (cleaned.length > 0) {
-            return "Upload rejected (" + cleaned.join(", ") + "). Ensure this is a comma-delimited CSV with valid headers.";
+            return tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.upload_rejected_detail", {
+                details: cleaned.join(", ")
+            });
         }
     }
     if (typeof msg === "string" && msg.trim() !== "") {
         return msg.trim();
     }
-    return "Upload rejected — ensure this is a valid comma-delimited .csv file with column headers.";
+    return tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.upload_rejected_generic");
 }
 
 function parseUploadResponseData(raw) {
@@ -1947,11 +2272,11 @@ function buildStandaloneConfusionMatrixSvg(opts) {
             '" y="32" font-family="' +
             fontStack +
             '" font-size="16" font-weight="700" fill="#0f172a">' +
-            escapeHtml(opts.title || "Confusion Matrix — External Validation") +
+            escapeHtml(opts.title || tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_default_title")) +
             "</text>"
     );
     var subtitle =
-        (opts.modelLabel ? opts.modelLabel : "Model") +
+        (opts.modelLabel ? opts.modelLabel : tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.generic_label")) +
         (opts.cohortName ? " \u00b7 " + opts.cohortName : "") +
         " \u00b7 n = " +
         Math.round(cm.grandTotal || 0).toLocaleString();
@@ -2005,7 +2330,9 @@ function buildStandaloneConfusionMatrixSvg(opts) {
             (headerH + 14) +
             '" text-anchor="middle" font-family="' +
             fontStack +
-            '" font-size="11" font-weight="700" letter-spacing="0.06em" fill="#475569">PREDICTED CLASS</text>'
+            '" font-size="11" font-weight="700" letter-spacing="0.06em" fill="#475569">' +
+            escapeHtml(tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_predicted_axis")) +
+            "</text>"
     );
 
     // Actual axis title (rotated)
@@ -2022,7 +2349,9 @@ function buildStandaloneConfusionMatrixSvg(opts) {
             actualCenterY +
             ')" font-family="' +
             fontStack +
-            '" font-size="11" font-weight="700" letter-spacing="0.06em" fill="#475569">ACTUAL CLASS</text>'
+            '" font-size="11" font-weight="700" letter-spacing="0.06em" fill="#475569">' +
+            escapeHtml(tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_actual_axis")) +
+            "</text>"
     );
 
     // Corner cell
@@ -2046,7 +2375,9 @@ function buildStandaloneConfusionMatrixSvg(opts) {
             (colHeadY + colHeadH / 2 + 4) +
             '" text-anchor="middle" font-family="' +
             fontStack +
-            '" font-size="10" font-weight="700" fill="#64748b">ACTUAL \\ PRED</text>'
+            '" font-size="10" font-weight="700" fill="#64748b">' +
+            escapeHtml(tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_corner")) +
+            "</text>"
     );
 
     // Column headers + column totals calculation
@@ -2100,7 +2431,9 @@ function buildStandaloneConfusionMatrixSvg(opts) {
             (colHeadY + colHeadH / 2 + 4) +
             '" text-anchor="middle" font-family="' +
             fontStack +
-            '" font-size="10.5" font-weight="700" fill="#334155">ROW TOTAL</text>'
+            '" font-size="10.5" font-weight="700" fill="#334155">' +
+            escapeHtml(tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_row_total")) +
+            "</text>"
     );
 
     // Matrix rows
@@ -2252,7 +2585,9 @@ function buildStandaloneConfusionMatrixSvg(opts) {
             (totRowY + footerTotalH / 2 + 4) +
             '" text-anchor="end" font-family="' +
             fontStack +
-            '" font-size="10.5" font-weight="700" fill="#334155">PRED TOTAL</text>'
+            '" font-size="10.5" font-weight="700" fill="#334155">' +
+            escapeHtml(tKey("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_pred_total")) +
+            "</text>"
     );
     for (var c3 = 0; c3 < k; c3++) {
         var ctx = matrixOriginX + c3 * (cellW + gap);
@@ -2373,6 +2708,8 @@ export default {
             inferenceError: "",
             inferenceResult: null,
             resultsActiveTab: "summary",
+            rocHelpOpen: [],
+            domainHelpOpen: [],
             selectedCmKey: "",
             decisionThreshold: 0.5,
             domainColorBy: "predClass",
@@ -2445,7 +2782,7 @@ export default {
                     continue;
                 }
                 seen[id] = true;
-                var label = m.modelName || m.model_name || m.modelInternalID || ("Model #" + id);
+                var label = m.modelName || m.model_name || m.modelInternalID || this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.fallback_label", { id: id });
                 out.push({
                     modelID: id,
                     modelInternalID: m.modelInternalID ? String(m.modelInternalID) : String(label),
@@ -2593,11 +2930,11 @@ export default {
             for (var i = 0; i < this.modelsSummary.length; i++) {
                 var m = this.modelsSummary[i];
                 if (m && m.status !== "ok") {
-                    var disp = labelMap[String(m.modelID)] || m.modelInternalID || ("Model #" + m.modelID);
+                    var disp = labelMap[String(m.modelID)] || m.modelInternalID || this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.fallback_label", { id: m.modelID });
                     out.push({
                         modelID: m.modelID,
                         displayName: disp,
-                        error: m.error ? String(m.error) : "Prediction failed without server details."
+                        error: m.error ? String(m.error) : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.no_server_details")
                     });
                 }
             }
@@ -2642,21 +2979,21 @@ export default {
         hasEnsemble() {
             return Boolean(this.ensembleSummary && this.okModels.length >= 2);
         },
-        ensembleMethodLabel() {
+        ensembleMethodLabel: function () {
             if (!this.ensembleSummary) {
                 return "";
             }
             var m = this.ensembleSummary.method;
             if (m === "soft_voting") {
-                return "Soft-voting probability average";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.soft_voting");
             }
             if (m === "majority_voting") {
-                return "Majority-vote consensus";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.majority_voting");
             }
             if (m === "mean") {
-                return "Mean prediction ensemble";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.mean");
             }
-            return "Ensemble consensus";
+            return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.consensus_fallback");
         },
         activeGroundTruthLabel() {
             var pf = this.inferenceResult && this.inferenceResult.preflight;
@@ -2703,7 +3040,7 @@ export default {
                     key: "__ensemble__",
                     isEnsemble: true,
                     modelID: null,
-                    displayName: "Ensemble Consensus (" + this.okModels.length + " models)",
+                    displayName: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.consensus_row_label", { count: this.okModels.length }),
                     status: "ok",
                     error: null,
                     assayTransformApplied: "",
@@ -2721,7 +3058,7 @@ export default {
             for (var i = 0; i < this.modelsSummary.length; i++) {
                 var m = this.modelsSummary[i];
                 var mId = m.modelID;
-                var disp = labelMap[String(mId)] || m.modelInternalID || ("Model #" + mId);
+                var disp = labelMap[String(mId)] || m.modelInternalID || this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.fallback_label", { id: mId });
                 rows.push({
                     key: "m_" + mId,
                     isEnsemble: false,
@@ -2758,20 +3095,28 @@ export default {
             }
             return cnt > 0 ? sum / cnt : null;
         },
-        headlineRegressionSummary() {
+        headlineRegressionSummary: function () {
             var src = this.hasEnsemble ? this.ensembleSummary : this.okModels[0];
             if (!src || toFinite(src.meanPrediction) === null) {
                 return "";
             }
-            var txt = "Mean: " + this.formatMetricDecimal(src.meanPrediction);
             if (toFinite(src.sdPrediction) !== null) {
-                txt += " \u00b1 " + this.formatMetricDecimal(src.sdPrediction);
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.mean_prediction_sd", {
+                    mean: this.formatMetricDecimal(src.meanPrediction),
+                    sd: this.formatMetricDecimal(src.sdPrediction)
+                });
             }
-            return txt;
+            return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.mean_prediction_only", {
+                mean: this.formatMetricDecimal(src.meanPrediction)
+            });
         },
-        headlineEvalTarget() {
+        headlineEvalTarget: function () {
             if (this.hasEnsemble && this.ensembleSummary.metrics && typeof this.ensembleSummary.metrics === "object") {
-                return { source: "Ensemble", metrics: this.ensembleSummary.metrics, evaluatedRows: this.ensembleSummary.evaluatedRows || 0 };
+                return {
+                    source: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.eval_source_ensemble"),
+                    metrics: this.ensembleSummary.metrics,
+                    evaluatedRows: this.ensembleSummary.evaluatedRows || 0
+                };
             }
             var best = null;
             var bestScore = -Infinity;
@@ -2791,7 +3136,9 @@ export default {
                 if (!best || score > bestScore) {
                     bestScore = score;
                     best = {
-                        source: this.okModels.length > 1 ? "Best Model" : "Model",
+                        source: this.okModels.length > 1
+                            ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.eval_source_best_model")
+                            : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.eval_source_model"),
                         metrics: m.metrics,
                         evaluatedRows: m.evaluatedRows || 0
                     };
@@ -2808,20 +3155,24 @@ export default {
         headlineEvalMetrics() {
             return this.headlineEvalTarget ? this.headlineEvalTarget.metrics : {};
         },
-        evaluatedRowsNote() {
+        evaluatedRowsNote: function () {
             if (!this.inferenceResult) {
                 return "";
             }
             if (this.hasGroundTruthMetrics && this.headlineEvalTarget.evaluatedRows > 0) {
-                return this.formatCount(this.headlineEvalTarget.evaluatedRows) + " matched ground truth";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.matched_ground_truth", {
+                    count: this.formatCount(this.headlineEvalTarget.evaluatedRows)
+                });
             }
             var previewLen = this.previewRows.length;
             if (this.inferenceResult.totalPredictedRows > previewLen) {
-                return "Previewing first " + this.formatCount(previewLen);
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.previewing_first", {
+                    count: this.formatCount(previewLen)
+                });
             }
-            return "Full cohort in preview";
+            return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.full_cohort_preview");
         },
-        confusionMatrixOptions() {
+        confusionMatrixOptions: function () {
             if (!this.isClassification) {
                 return [];
             }
@@ -2830,14 +3181,18 @@ export default {
             if (this.hasEnsemble) {
                 var ensCm = normalizeConfusionMatrix(this.ensembleSummary.confusionMatrix);
                 if (ensCm) {
-                    opts.push({ key: "__ensemble__", label: "Ensemble Consensus", cm: ensCm });
+                    opts.push({
+                        key: "__ensemble__",
+                        label: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.consensus_short"),
+                        cm: ensCm
+                    });
                 }
             }
             for (var i = 0; i < this.okModels.length; i++) {
                 var m = this.okModels[i];
                 var mCm = normalizeConfusionMatrix(m.confusionMatrix);
                 if (mCm) {
-                    var disp = labelMap[String(m.modelID)] || m.modelInternalID || ("Model #" + m.modelID);
+                    var disp = labelMap[String(m.modelID)] || m.modelInternalID || this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.fallback_label", { id: m.modelID });
                     opts.push({ key: "m_" + m.modelID, label: disp + " (#" + m.modelID + ")", cm: mCm });
                 }
             }
@@ -2913,8 +3268,8 @@ export default {
                 return null;
             }
             return {
-                positiveClass: raw.positiveClass ? String(raw.positiveClass) : (this.preflightClasses[0] || "Positive"),
-                negativeClass: raw.negativeClass ? String(raw.negativeClass) : (this.preflightClasses[1] || "Negative"),
+                positiveClass: raw.positiveClass ? String(raw.positiveClass) : (this.preflightClasses[0] || this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.positive_fallback")),
+                negativeClass: raw.negativeClass ? String(raw.negativeClass) : (this.preflightClasses[1] || this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.negative_fallback")),
                 evaluatedCount: toFinite(raw.evaluatedCount) || truth.length,
                 series: series,
                 seriesKeys: Object.keys(series),
@@ -3049,7 +3404,7 @@ export default {
                 var label = c.label ? String(c.label) : "";
                 if (!label) {
                     if (isEns) {
-                        label = "Soft-Voting Ensemble";
+                        label = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.soft_voting_title");
                     } else if (key.indexOf("m_") === 0 && labelMap[key.slice(2)]) {
                         label = labelMap[key.slice(2)] + " (#" + key.slice(2) + ")";
                     } else {
@@ -3202,7 +3557,11 @@ export default {
                 return a.meanPredicted - b.meanPredicted;
             });
             return {
-                source: raw.source ? String(raw.source) : (this.hasEnsemble ? "Soft-Voting Ensemble" : "Primary Model"),
+                source: raw.source
+                    ? String(raw.source)
+                    : (this.hasEnsemble
+                        ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.soft_voting_title")
+                        : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.ensemble.primary_model_title")),
                 positiveClass: raw.positiveClass ? String(raw.positiveClass) : "",
                 evaluatedCount: toFinite(raw.evaluatedCount),
                 brierScore: toFinite(raw.brierScore),
@@ -3214,16 +3573,20 @@ export default {
         hasRocOrCalibration() {
             return Boolean(this.isClassification && (this.normalizedRocCurves || this.normalizedCalibrationCurve));
         },
-        rocPanelSubtitle() {
+        rocPanelSubtitle: function () {
             var rc = this.normalizedRocCurves;
             if (!rc) {
                 return "";
             }
-            var parts = [rc.mode === "multiclass_ovr" ? "One-vs-Rest" : "Binary"];
+            var parts = [
+                rc.mode === "multiclass_ovr"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_mode_ovr")
+                    : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_mode_binary")
+            ];
             if (rc.positiveClass) {
-                parts.push("Positive: " + rc.positiveClass);
+                parts.push(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_positive", { label: rc.positiveClass }));
             }
-            parts.push(rc.curves.length + (rc.curves.length === 1 ? " curve" : " curves"));
+            parts.push(this.$tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_curve_count", rc.curves.length, { count: rc.curves.length }));
             return parts.join(" \u00b7 ");
         },
         calibPanelSubtitle() {
@@ -3324,7 +3687,7 @@ export default {
                         sampleLabel:
                             pi < pLbl.length && pLbl[pi] !== null && typeof pLbl[pi] !== "undefined"
                                 ? String(pLbl[pi])
-                                : "Sample " + (pi + 1),
+                                : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.sample_fallback", { index: pi + 1 }),
                         predClass: clsStr,
                         confidence: confVal,
                         agreementPct: pi < pAgr.length ? toFinite(pAgr[pi]) : null,
@@ -3374,15 +3737,15 @@ export default {
         hasDomainProjection() {
             return Boolean(this.normalizedDomainProjection);
         },
-        domainColorOptions() {
+        domainColorOptions: function () {
             var dp = this.normalizedDomainProjection;
             var opts = [];
             if (dp && dp.hasPredClass) {
-                opts.push({ key: "predClass", label: "Predicted Class" });
+                opts.push({ key: "predClass", label: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_color_pred_class") });
             }
-            opts.push({ key: "ood", label: "In-Domain vs. OOD Drift" });
+            opts.push({ key: "ood", label: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_color_ood") });
             if (dp && dp.hasConfidence) {
-                opts.push({ key: "confidence", label: "Confidence" });
+                opts.push({ key: "confidence", label: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_color_confidence") });
             }
             return opts;
         },
@@ -3395,37 +3758,37 @@ export default {
             }
             return opts.length > 0 ? opts[0].key : "ood";
         },
-        domainDriftBannerText() {
+        domainDriftBannerText: function () {
             var dp = this.normalizedDomainProjection;
             if (!dp) {
                 return "";
             }
-            var summary =
-                this.formatCount(dp.oodCount) +
-                " / " +
-                this.formatCount(dp.externalCount) +
-                ", " +
-                dp.oodPct.toFixed(1) +
-                "% outside 95% envelope";
+            var summary = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_drift_summary", {
+                ood: this.formatCount(dp.oodCount),
+                total: this.formatCount(dp.externalCount),
+                pct: dp.oodPct.toFixed(1)
+            });
             if (dp.driftLevel === "low") {
-                return "External cohort aligns well with training reference domain (" + summary + ").";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_drift_low", { summary: summary });
             }
             if (dp.driftLevel === "moderate") {
-                return "Moderate domain shift detected (" + summary + ") \u2014 inspect highlighted external samples alongside predictions.";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_drift_moderate", { summary: summary });
             }
-            return "High domain / batch shift detected (" + summary + ") \u2014 interpret blind predictions cautiously.";
+            return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_drift_high", { summary: summary });
         },
-        domainPanelSubtitle() {
+        domainPanelSubtitle: function () {
             var dp = this.normalizedDomainProjection;
             if (!dp) {
                 return "";
             }
-            var parts = ["Training-only reference " + dp.method];
+            var parts = [
+                this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_sub_method", { method: dp.method })
+            ];
             if (dp.featuresUsed !== null) {
-                parts.push(this.formatCount(dp.featuresUsed) + " shared numeric features");
+                parts.push(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_sub_features", { count: this.formatCount(dp.featuresUsed) }));
             }
             if (dp.chiSqCutoff95 !== null) {
-                parts.push("95% Mahalanobis cutoff \u03c7\u00b2 = " + dp.chiSqCutoff95.toFixed(2));
+                parts.push(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_sub_cutoff", { value: dp.chiSqCutoff95.toFixed(2) }));
             }
             return parts.join(" \u00b7 ");
         },
@@ -3475,7 +3838,7 @@ export default {
                     return isFinite(n) && n >= 0 ? n : 0;
                 });
                 series.push({
-                    name: String(s.name || ("Class " + (i + 1))),
+                    name: String(s.name || this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.class_fallback", { index: i + 1 })),
                     counts: counts
                 });
             }
@@ -3485,7 +3848,7 @@ export default {
             return {
                 mode: h.mode || "binary",
                 source: h.source ? String(h.source) : "",
-                scoreLabel: h.scoreLabel ? String(h.scoreLabel) : "Predicted Probability",
+                scoreLabel: h.scoreLabel ? String(h.scoreLabel) : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.default_score_label"),
                 bins: bins,
                 series: series
             };
@@ -3645,35 +4008,35 @@ export default {
         hasVisualChartData() {
             return Boolean(this.normalizedHistogram || this.regressionScatterData || this.survivalKmData);
         },
-        visualChartTitle() {
+        visualChartTitle: function () {
             if (this.regressionScatterData) {
-                return "Observed vs. Predicted Scatter";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.obs_pred_title");
             }
             if (this.survivalKmData) {
-                return "Kaplan-Meier Risk Stratification";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.km_title");
             }
-            return "Confidence Distribution";
+            return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.conf_dist_title");
         },
-        visualChartSubtitle() {
+        visualChartSubtitle: function () {
             if (this.regressionScatterData) {
-                return this.regressionScatterData.modelLabel + " · y = x reference (preview sample)";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.obs_pred_subtitle", {
+                    model: this.regressionScatterData.modelLabel
+                });
             }
             if (this.survivalKmData) {
-                return (
-                    this.survivalKmData.modelLabel +
-                    " · Low (n=" +
-                    this.survivalKmData.lowN +
-                    ") vs High (n=" +
-                    this.survivalKmData.highN +
-                    ")"
-                );
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.km_subtitle", {
+                    model: this.survivalKmData.modelLabel,
+                    low: this.survivalKmData.lowN,
+                    high: this.survivalKmData.highN
+                });
             }
             if (this.normalizedHistogram) {
                 return (this.normalizedHistogram.source ? this.normalizedHistogram.source + " · " : "") + this.normalizedHistogram.scoreLabel;
             }
             return "";
         },
-        perModelSampleColumns() {
+        perModelSampleColumns: function () {
+            var self = this;
             var labelMap = this.selectedModelLabelMap;
             var predCols = this.inferenceResult ? toArr(this.inferenceResult.predictionColumns).map(String) : [];
             var isSurv = this.isSurvival;
@@ -3688,7 +4051,7 @@ export default {
                 });
                 return {
                     key: String(m.modelID),
-                    label: labelMap[String(m.modelID)] || m.modelInternalID || ("Model #" + m.modelID),
+                    label: labelMap[String(m.modelID)] || m.modelInternalID || self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.fallback_label", { id: m.modelID }),
                     predKey: predKey,
                     riskGroupKey: riskGroupKey,
                     probPrefix: probPrefix,
@@ -3718,7 +4081,7 @@ export default {
                     continue;
                 }
                 var rowIdx = typeof r._rowIndex !== "undefined" && r._rowIndex !== null ? r._rowIndex : i + 1;
-                var sampleLabel = r._sampleLabel !== null && typeof r._sampleLabel !== "undefined" ? String(r._sampleLabel) : "Row " + rowIdx;
+                var sampleLabel = r._sampleLabel !== null && typeof r._sampleLabel !== "undefined" ? String(r._sampleLabel) : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.row_fallback", { index: rowIdx });
                 var rawGt = typeof r._groundTruth !== "undefined" ? r._groundTruth : (gtCol && typeof r[gtCol] !== "undefined" ? r[gtCol] : null);
                 var gtVal = rawGt !== null && typeof rawGt !== "undefined" && String(rawGt).trim() !== "" ? String(rawGt).trim() : null;
 
@@ -3812,11 +4175,11 @@ export default {
             }
             return list;
         },
-        matchFilterTabs() {
+        matchFilterTabs: function () {
             return [
-                { key: "all", label: "All" },
-                { key: "correct", label: "Correct" },
-                { key: "mismatch", label: "Mismatch" },
+                { key: "all", label: this.$t("globals.common.all") },
+                { key: "correct", label: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.filter_correct") },
+                { key: "mismatch", label: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.samples.filter_mismatch") },
             ];
         },
         filteredSampleRows() {
@@ -3897,6 +4260,27 @@ export default {
         },
     },
     methods: {
+        formatBatchMethod: function (method) {
+            if (!method) {
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.batch_banner.default_method");
+            }
+            return translateBatchMethod(method);
+        },
+        formatBatchPolicy: function (policy) {
+            return translateBatchPolicy(policy || "unseen_passthrough");
+        },
+        formatDriftLevel: function (level) {
+            if (level === "low") {
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_drift_level_low");
+            }
+            if (level === "moderate") {
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_drift_level_moderate");
+            }
+            if (level === "high") {
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_drift_level_high");
+            }
+            return level ? String(level) : "";
+        },
         handleVisibleChange(val) {
             this.$emit("update:visible", Boolean(val));
         },
@@ -4013,10 +4397,10 @@ export default {
                         }
                         self.workspaceCsvFiles = csvs;
                         if (csvs.length === 0) {
-                            self.filesError = "No CSV files found in Workspace (uploads). Drop a .csv file below to get started.";
+                            self.filesError = self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.no_csv_files");
                         }
                     } else if (!fallbackEntry) {
-                        self.filesError = "Could not load Workspace files.";
+                        self.filesError = self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.load_files_failed");
                     }
                 })
                 .catch(function (error) {
@@ -4026,7 +4410,7 @@ export default {
                     self._filesCancelSource = null;
                     self.filesLoading = false;
                     if (!fallbackEntry) {
-                        self.filesError = "Failed to fetch Workspace CSV list.";
+                        self.filesError = self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.fetch_files_failed");
                     }
                 });
         },
@@ -4098,23 +4482,23 @@ export default {
             this.inlineUploading = false;
             this.inlineUploadPct = 0;
             this.inlineUploadFilename = "";
-            this.$message.info("CSV upload canceled.");
+            this.$message.info(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.upload_canceled"));
         },
-        uploadInlineCsvFile(file) {
+        uploadInlineCsvFile: function (file) {
             this.inlineUploadError = "";
             if (this.checkDemoServer()) {
                 return;
             }
             if (!file || !file.name) {
-                this.inlineUploadError = "Please select a valid .csv file.";
+                this.inlineUploadError = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.select_valid_csv");
                 return;
             }
             if (!/\.csv$/i.test(String(file.name))) {
-                this.inlineUploadError = 'Only .csv files are supported (selected "' + file.name + '").';
+                this.inlineUploadError = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.only_csv_supported", { filename: file.name });
                 return;
             }
             if (typeof file.size === "number" && file.size <= 0) {
-                this.inlineUploadError = 'The selected file "' + file.name + '" is empty.';
+                this.inlineUploadError = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.file_empty", { filename: file.name });
                 return;
             }
             if (this._uploadCancelSource) {
@@ -4167,7 +4551,7 @@ export default {
                         var info = parsed.message;
                         var newFileId = parseInt(info.id, 10);
                         if (!isFinite(newFileId) || newFileId <= 0) {
-                            self.inlineUploadError = "Upload succeeded but server did not return a valid file ID.";
+                            self.inlineUploadError = self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.upload_missing_id");
                             return;
                         }
                         var rawDisp = String(info.display_filename || info.filename || file.name);
@@ -4183,7 +4567,7 @@ export default {
                         self.inlineUploadError = "";
                         self.upsertWorkspaceCsvEntry(optimisticEntry);
                         self.targetFileID = newFileId;
-                        self.$message.success('Uploaded "' + fullName + '" and checking feature alignment...');
+                        self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.upload_success_checking", { filename: fullName }));
                         self.loadWorkspaceCsvFiles(optimisticEntry);
                         self.handleTargetFileChange(newFileId);
                     } else {
@@ -4204,7 +4588,7 @@ export default {
                     var respParsed = parseUploadResponseData(error && error.response ? error.response.data : null);
                     self.inlineUploadError = respParsed && respParsed.message
                         ? formatUploadServerError(respParsed.message)
-                        : "Failed to upload CSV file. Check your connection and try again.";
+                        : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.upload_failed");
                 });
         },
         goToWorkspaceUpload() {
@@ -4235,9 +4619,9 @@ export default {
             }
             this.runPreflight(newFileId);
         },
-        runPreflight(fileId) {
+        runPreflight: function (fileId) {
             if (!fileId || this.selectedModelIds.length === 0) {
-                this.preflightError = "Select at least one completed model before running pre-flight alignment.";
+                this.preflightError = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.select_model_before_preflight");
                 return;
             }
             if (this._preflightCancelSource) {
@@ -4275,7 +4659,7 @@ export default {
                         var detectedSurv = msg.preflight.detectedSurvivalTimeColumn;
                         self.selectedSurvivalTimeColumn = detectedSurv ? String(detectedSurv) : "__none__";
                     } else {
-                        self.preflightError = typeof msg === "string" ? msg : "Pre-flight feature check failed.";
+                        self.preflightError = typeof msg === "string" ? msg : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.preflight_failed");
                     }
                 })
                 .catch(function (error) {
@@ -4290,17 +4674,17 @@ export default {
                     var errMsg =
                         error && error.response && error.response.data && typeof error.response.data.message === "string"
                             ? error.response.data.message
-                            : "Could not complete pre-flight feature alignment check.";
+                            : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.preflight_incomplete");
                     self.preflightError = errMsg;
                 });
         },
-        cancelInference() {
+        cancelInference: function () {
             if (this._inferenceCancelSource) {
                 this._inferenceCancelSource.cancel("Canceled by user");
                 this._inferenceCancelSource = null;
             }
             this.inferenceLoading = false;
-            this.$message.info("Batch inference canceled.");
+            this.$message.info(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.inference_canceled"));
         },
         runBatchInference() {
             if (!this.canRunInference) {
@@ -4348,7 +4732,7 @@ export default {
                             self.preflightData = data.message.preflight;
                         }
                         if (data.message.blockedByMissingFeatures) {
-                            self.inferenceError = "Missing required features blocked inference. Enable median imputation to proceed.";
+                            self.inferenceError = self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.blocked_missing_features");
                             return;
                         }
                         self.disposeAllCharts();
@@ -4373,19 +4757,16 @@ export default {
                         var okCnt = self.okModels.length;
                         if (okCnt > 0) {
                             self.$message.success(
-                                "Predicted " +
-                                    self.formatCount(data.message.totalPredictedRows) +
-                                    " rows across " +
-                                    okCnt +
-                                    " " +
-                                    (okCnt === 1 ? "model" : "models") +
-                                    "."
+                                self.$tc("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.predicted_success", okCnt, {
+                                    rows: self.formatCount(data.message.totalPredictedRows),
+                                    count: okCnt
+                                })
                             );
                         } else {
-                            self.$message.warning("All selected models returned errors. Inspect the alert and table for details.");
+                            self.$message.warning(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.all_models_failed"));
                         }
                     } else {
-                        self.inferenceError = data && typeof data.message === "string" ? data.message : "Batch inference failed.";
+                        self.inferenceError = data && typeof data.message === "string" ? data.message : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.inference_failed");
                     }
                 })
                 .catch(function (error) {
@@ -4400,13 +4781,13 @@ export default {
                     var errMsg =
                         error && error.response && error.response.data && typeof error.response.data.message === "string"
                             ? error.response.data.message
-                            : "Batch inference failed or timed out. Please try again.";
+                            : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.inference_timeout");
                     self.inferenceError = errMsg;
                 });
         },
-        formatCutoffTooltip(val) {
+        formatCutoffTooltip: function (val) {
             var n = toFinite(val);
-            return n !== null ? "Cutoff: " + n.toFixed(2) : "";
+            return n !== null ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.threshold.slider_tooltip", { value: n.toFixed(2) }) : "";
         },
         handleDecisionThresholdInput() {
             if (this.resultsActiveTab === "roc_calib" && this._chartSlots && this._chartSlots.roc && this._chartSlots.roc.chart) {
@@ -4642,9 +5023,9 @@ export default {
                 return false;
             }
         },
-        toggleFigurePinWithFeedback(payload) {
+        toggleFigurePinWithFeedback: function (payload) {
             if (!payload || !payload.svgText) {
-                this.$message.warning("Could not render vector SVG for this panel.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.render_svg_failed"));
                 return;
             }
             var self = this;
@@ -4652,46 +5033,42 @@ export default {
                 .then(function (res) {
                     self.figurePackTick += 1;
                     if (res && res.pinned) {
-                        self.$message.success('Pinned "' + payload.title + '" to Figure Pack.');
+                        self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.pinned_success", { title: payload.title }));
                     } else {
-                        self.$message.info('Removed "' + payload.title + '" from Figure Pack.');
+                        self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.removed_info", { title: payload.title }));
                     }
                 })
                 .catch(function () {
-                    self.$message.error("Could not update Figure Pack.");
+                    self.$message.error(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.update_failed"));
                 });
         },
-        buildConfusionMatrixSvg() {
+        buildConfusionMatrixSvg: function () {
             var cm = this.activeConfusionMatrix;
             if (!cm) {
                 return "";
             }
             var opt = this.activeCmOption;
-            var modelLabel = opt ? opt.label : "Model";
+            var modelLabel = opt ? opt.label : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.generic_label");
             var cutoffBadge = "";
             var metricsSummary = "";
             if (this.isBinaryThresholdAvailable && this.liveThresholdStats) {
                 var st = this.liveThresholdStats;
-                cutoffBadge = "Cutoff \u2265 " + this.decisionThreshold.toFixed(2);
-                metricsSummary =
-                    "Positive: " +
-                    this.thresholdPositiveClassLabel +
-                    "  \u00b7  Acc " +
-                    this.formatMetricPct(st.accuracy) +
-                    "  \u00b7  Bal. Acc " +
-                    this.formatMetricPct(st.balancedAccuracy) +
-                    "  \u00b7  Sens " +
-                    this.formatMetricPct(st.sensitivity) +
-                    "  \u00b7  Spec " +
-                    this.formatMetricPct(st.specificity) +
-                    "  \u00b7  PPV " +
-                    this.formatMetricPct(st.ppv) +
-                    "  \u00b7  F1 " +
-                    this.formatMetricDecimal(st.f1);
+                cutoffBadge = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_cutoff_badge", {
+                    threshold: this.decisionThreshold.toFixed(2)
+                });
+                metricsSummary = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_metrics_summary", {
+                    positive: this.thresholdPositiveClassLabel,
+                    acc: this.formatMetricPct(st.accuracy),
+                    balAcc: this.formatMetricPct(st.balancedAccuracy),
+                    sens: this.formatMetricPct(st.sensitivity),
+                    spec: this.formatMetricPct(st.specificity),
+                    ppv: this.formatMetricPct(st.ppv),
+                    f1: this.formatMetricDecimal(st.f1)
+                });
             }
             return buildStandaloneConfusionMatrixSvg({
                 cm: cm,
-                title: "External Validation \u2014 Confusion Matrix",
+                title: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.confusion_matrix.svg_export_title"),
                 modelLabel: modelLabel,
                 cohortName: this.activeTargetDisplayName,
                 cutoffBadge: cutoffBadge,
@@ -4699,10 +5076,10 @@ export default {
                 metricsSummary: metricsSummary,
             });
         },
-        handleDownloadConfusionMatrixSvg() {
+        handleDownloadConfusionMatrixSvg: function () {
             var svgText = this.buildConfusionMatrixSvg();
             if (!svgText) {
-                this.$message.warning("Confusion matrix is unavailable for SVG export.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.cm_svg_unavailable"));
                 return;
             }
             var opt = this.activeCmOption;
@@ -4711,27 +5088,33 @@ export default {
             var filename = sanitizeFilenameBase(this.activeTargetDisplayName, "cohort") + "_confusion_matrix_" + modelSlug + thrSlug + ".svg";
             downloadTextBlob(svgText, filename, "image/svg+xml;charset=utf-8");
         },
-        handlePinConfusionMatrix() {
+        handlePinConfusionMatrix: function () {
             var svgText = this.buildConfusionMatrixSvg();
             var opt = this.activeCmOption;
-            var modelLabel = opt ? opt.label : "Model";
-            var cutoffNote = this.isBinaryThresholdAvailable && this.liveThresholdStats ? "cutoff " + this.decisionThreshold.toFixed(2) : "";
+            var modelLabel = opt ? opt.label : this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.models.generic_label");
+            var cutoffNote = this.isBinaryThresholdAvailable && this.liveThresholdStats
+                ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.cm_cutoff_note", { threshold: this.decisionThreshold.toFixed(2) })
+                : "";
+            var truthPart = this.activeGroundTruthLabel
+                ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.cm_caption_truth", { column: this.activeGroundTruthLabel })
+                : "";
+            var cutoffPart = cutoffNote
+                ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.cm_caption_cutoff", { cutoff: cutoffNote })
+                : "";
             this.toggleFigurePinWithFeedback({
                 signature: this.cmFigureSignature,
                 stage: "validation",
-                title: "External Confusion Matrix",
+                title: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.cm_title"),
                 subtitle: modelLabel + (cutoffNote ? " \u00b7 " + cutoffNote : ""),
                 slug: "external_confusion_matrix_" + sanitizeFilenameBase(modelLabel, "model"),
                 svgText: svgText,
                 pngBase64: null,
-                caption:
-                    "External cohort confusion matrix on " +
-                    this.activeTargetDisplayName +
-                    " for " +
-                    modelLabel +
-                    (this.activeGroundTruthLabel ? " against ground truth column " + this.activeGroundTruthLabel : "") +
-                    (cutoffNote ? " at probability " + cutoffNote : "") +
-                    ".",
+                caption: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.cm_caption", {
+                    cohort: this.activeTargetDisplayName,
+                    model: modelLabel,
+                    truthPart: truthPart,
+                    cutoffPart: cutoffPart
+                }),
                 meta: {
                     targetFileName: this.activeTargetDisplayName,
                     modelKey: opt ? opt.key : null,
@@ -4751,11 +5134,11 @@ export default {
                 return "";
             }
         },
-        handleDownloadHistSvg() {
+        handleDownloadHistSvg: function () {
             var opt = this.buildHistChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 860, 480);
             if (!svgText) {
-                this.$message.warning("Could not render chart SVG.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.chart_svg_failed"));
                 return;
             }
             var suffix = this.regressionScatterData
@@ -4764,7 +5147,7 @@ export default {
             var filename = sanitizeFilenameBase(this.activeTargetDisplayName, "cohort") + "_" + suffix + ".svg";
             downloadTextBlob(svgText, filename, "image/svg+xml;charset=utf-8");
         },
-        handlePinHistFigure() {
+        handlePinHistFigure: function () {
             var opt = this.buildHistChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 860, 480);
             var slug = this.regressionScatterData
@@ -4778,45 +5161,55 @@ export default {
                 slug: slug,
                 svgText: svgText,
                 pngBase64: null,
-                caption: this.visualChartTitle + " for external cohort " + this.activeTargetDisplayName + " (" + this.visualChartSubtitle + ").",
+                caption: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.hist_caption", {
+                    title: this.visualChartTitle,
+                    cohort: this.activeTargetDisplayName,
+                    subtitle: this.visualChartSubtitle
+                }),
                 meta: {
                     targetFileName: this.activeTargetDisplayName,
                     groundTruthColumn: this.activeGroundTruthLabel || null,
                 },
             });
         },
-        handleDownloadRocSvg() {
+        handleDownloadRocSvg: function () {
             var opt = this.buildRocChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 820, 560);
             if (!svgText) {
-                this.$message.warning("Could not render ROC curve SVG.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.roc_svg_failed"));
                 return;
             }
             var filename = sanitizeFilenameBase(this.activeTargetDisplayName, "cohort") + "_external_roc.svg";
             downloadTextBlob(svgText, filename, "image/svg+xml;charset=utf-8");
         },
-        handlePinRocFigure() {
+        handlePinRocFigure: function () {
             var opt = this.buildRocChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 820, 560);
             var primary = this.primaryRocCurve;
             var aucNote = primary && primary.auc !== null ? "AUROC " + primary.auc.toFixed(3) : this.rocPanelSubtitle;
+            var ciPart = primary && primary.delongCI
+                ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.roc_caption_ci", { range: this.formatCiRange(primary.delongCI) })
+                : "";
+            var primaryPart = primary && primary.auc !== null
+                ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.roc_caption_primary", {
+                    label: primary.label,
+                    auc: primary.auc.toFixed(3),
+                    ciPart: ciPart
+                })
+                : "";
             this.toggleFigurePinWithFeedback({
                 signature: this.rocFigureSignature,
                 stage: "validation",
-                title: "External ROC Curve",
-                subtitle: aucNote + (primary && primary.delongCI ? " \u00b7 95% CI " + this.formatCiRange(primary.delongCI) : ""),
+                title: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_title"),
+                subtitle: aucNote + (primary && primary.delongCI ? " \u00b7 " + this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.ci_95_inline", { range: this.formatCiRange(primary.delongCI) }) : ""),
                 slug: "external_roc_curve",
                 svgText: svgText,
                 pngBase64: null,
-                caption:
-                    "External validation ROC curves on " +
-                    this.activeTargetDisplayName +
-                    " (" +
-                    this.rocPanelSubtitle +
-                    "). " +
-                    (primary && primary.auc !== null
-                        ? primary.label + " achieved AUROC = " + primary.auc.toFixed(3) + (primary.delongCI ? " (95% DeLong CI " + this.formatCiRange(primary.delongCI) + ")." : ".")
-                        : ""),
+                caption: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.roc_caption", {
+                    cohort: this.activeTargetDisplayName,
+                    subtitle: this.rocPanelSubtitle,
+                    primaryPart: primaryPart
+                }),
                 meta: {
                     targetFileName: this.activeTargetDisplayName,
                     decisionThreshold: this.isBinaryThresholdAvailable ? Number(this.decisionThreshold.toFixed(2)) : 0.5,
@@ -4824,42 +5217,40 @@ export default {
                 },
             });
         },
-        handleDownloadCalibSvg() {
+        handleDownloadCalibSvg: function () {
             var opt = this.buildCalibChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 820, 540);
             if (!svgText) {
-                this.$message.warning("Could not render calibration curve SVG.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.calib_svg_failed"));
                 return;
             }
             var filename = sanitizeFilenameBase(this.activeTargetDisplayName, "cohort") + "_calibration_curve.svg";
             downloadTextBlob(svgText, filename, "image/svg+xml;charset=utf-8");
         },
-        handlePinCalibFigure() {
+        handlePinCalibFigure: function () {
             var opt = this.buildCalibChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 820, 540);
             var cc = this.normalizedCalibrationCurve;
             var metricBits = [];
             if (cc && cc.brierScore !== null) {
-                metricBits.push("Brier " + cc.brierScore.toFixed(3));
+                metricBits.push(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_brier_chip", { value: cc.brierScore.toFixed(3) }));
             }
             if (cc && cc.ece !== null) {
-                metricBits.push("ECE " + cc.ece.toFixed(3));
+                metricBits.push(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_ece_chip", { value: cc.ece.toFixed(3) }));
             }
             this.toggleFigurePinWithFeedback({
                 signature: this.calibFigureSignature,
                 stage: "validation",
-                title: "Calibration Reliability Curve",
+                title: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_title"),
                 subtitle: metricBits.length > 0 ? metricBits.join(" \u00b7 ") : this.calibPanelSubtitle,
                 slug: "external_calibration_curve",
                 svgText: svgText,
                 pngBase64: null,
-                caption:
-                    "Calibration reliability diagram on " +
-                    this.activeTargetDisplayName +
-                    " (" +
-                    this.calibPanelSubtitle +
-                    (metricBits.length > 0 ? "; " + metricBits.join(", ") : "") +
-                    ").",
+                caption: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.calib_caption", {
+                    cohort: this.activeTargetDisplayName,
+                    subtitle: this.calibPanelSubtitle,
+                    metricsPart: metricBits.length > 0 ? "; " + metricBits.join(", ") : ""
+                }),
                 meta: {
                     targetFileName: this.activeTargetDisplayName,
                     brierScore: cc ? cc.brierScore : null,
@@ -4867,25 +5258,30 @@ export default {
                 },
             });
         },
-        handleDownloadDomainSvg() {
+        handleDownloadDomainSvg: function () {
             var opt = this.buildDomainChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 900, 560);
             if (!svgText) {
-                this.$message.warning("Could not render Domain Shift PCA SVG.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.domain_svg_failed"));
                 return;
             }
             var filename = sanitizeFilenameBase(this.activeTargetDisplayName, "cohort") + "_domain_shift_pca.svg";
             downloadTextBlob(svgText, filename, "image/svg+xml;charset=utf-8");
         },
-        handlePinDomainFigure() {
+        handlePinDomainFigure: function () {
             var opt = this.buildDomainChartOption(true);
             var svgText = this.exportOptionAsSvg(opt, 900, 560);
             var dp = this.normalizedDomainProjection;
             this.toggleFigurePinWithFeedback({
                 signature: this.domainFigureSignature,
                 stage: "validation",
-                title: "Domain Shift Reference PCA",
-                subtitle: dp ? dp.oodPct.toFixed(1) + "% OOD (" + dp.driftLevel + " drift)" : "",
+                title: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.domain_title"),
+                subtitle: dp
+                    ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.pin.domain_subtitle", {
+                        pct: dp.oodPct.toFixed(1),
+                        drift: this.formatDriftLevel(dp.driftLevel)
+                    })
+                    : "",
                 slug: "external_domain_shift_pca",
                 svgText: svgText,
                 pngBase64: null,
@@ -5022,7 +5418,8 @@ export default {
             this.disposeChartSlot("domain");
             this._currentHistOption = null;
         },
-        buildHistChartOption(forExport) {
+        buildHistChartOption: function (forExport) {
+            var self = this;
             var regScatter = this.regressionScatterData;
             var kmData = this.survivalKmData;
             var hist = this.normalizedHistogram;
@@ -5051,12 +5448,16 @@ export default {
                             if (!param || !Array.isArray(param.value)) {
                                 return "";
                             }
-                            return "Observed: " + Number(param.value[0]).toFixed(3) + "<br/>Predicted: " + Number(param.value[1]).toFixed(3);
+                            return (
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.obs_pred_tt_observed", { value: Number(param.value[0]).toFixed(3) })) +
+                                "<br/>" +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.obs_pred_tt_predicted", { value: Number(param.value[1]).toFixed(3) }))
+                            );
                         },
                     },
                     xAxis: {
                         type: "value",
-                        name: "Observed (" + regScatter.gtLabel + ")",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.obs_pred_xaxis", { label: regScatter.gtLabel }),
                         nameLocation: "middle",
                         nameGap: 26,
                         scale: true,
@@ -5064,7 +5465,7 @@ export default {
                     },
                     yAxis: {
                         type: "value",
-                        name: "Predicted",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.obs_pred_yaxis"),
                         scale: true,
                         splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } },
                     },
@@ -5094,7 +5495,7 @@ export default {
                 var kmSeries = [];
                 if (kmData.lowCurve.length > 0) {
                     kmSeries.push({
-                        name: "Low Risk (n=" + kmData.lowN + ")",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.km_low_risk", { count: kmData.lowN }),
                         type: "line",
                         step: "end",
                         showSymbol: false,
@@ -5105,7 +5506,7 @@ export default {
                 }
                 if (kmData.highCurve.length > 0) {
                     kmSeries.push({
-                        name: "High Risk (n=" + kmData.highN + ")",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.km_high_risk", { count: kmData.highN }),
                         type: "line",
                         step: "end",
                         showSymbol: false,
@@ -5124,7 +5525,7 @@ export default {
                     tooltip: { trigger: "axis", confine: true },
                     xAxis: {
                         type: "value",
-                        name: "Time (" + kmData.timeLabel + ")",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.km_xaxis", { label: kmData.timeLabel }),
                         nameLocation: "middle",
                         nameGap: 26,
                         min: 0,
@@ -5132,7 +5533,7 @@ export default {
                     },
                     yAxis: {
                         type: "value",
-                        name: "Survival Prob.",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.km_yaxis"),
                         min: 0,
                         max: 1,
                         splitLine: { lineStyle: { color: "#f1f5f9", type: "dashed" } },
@@ -5223,7 +5624,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Samples",
+                    name: this.$t("globals.common.samples"),
                     minInterval: 1,
                     nameTextStyle: { color: "#475569", fontSize: 11 },
                     axisLabel: { color: "#64748b", fontSize: 10.5 },
@@ -5247,7 +5648,8 @@ export default {
             chart.setOption(opt, true);
             chart.resize();
         },
-        buildRocChartOption(forExport, disableAnim) {
+        buildRocChartOption: function (forExport, disableAnim) {
+            var self = this;
             var rc = this.normalizedRocCurves;
             if (!rc || rc.curves.length === 0) {
                 return null;
@@ -5266,7 +5668,7 @@ export default {
             var legendNames = [];
             var series = [
                 {
-                    name: "Chance (AUC = 0.50)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_chance_series"),
                     type: "line",
                     showSymbol: false,
                     silent: true,
@@ -5289,7 +5691,11 @@ export default {
                 var legendLabel = c.label;
                 if (c.auc !== null) {
                     if ((isHighlight || isActiveSelected) && c.delongCI) {
-                        legendLabel += " (AUC " + c.auc.toFixed(3) + ", 95% CI " + this.formatCiRange(c.delongCI) + ")";
+                        legendLabel = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_legend_with_ci", {
+                            label: c.label,
+                            auc: c.auc.toFixed(3),
+                            ci: this.formatCiRange(c.delongCI)
+                        });
                     } else {
                         legendLabel += " (" + c.auc.toFixed(3) + ")";
                     }
@@ -5325,9 +5731,9 @@ export default {
                 var yFpr = Math.max(0, Math.min(1, 1 - primary.youdenSpec));
                 var yTpr = Math.max(0, Math.min(1, primary.youdenSens));
                 var yJVal = primary.youdenJ !== null ? primary.youdenJ : (yTpr - yFpr);
-                var yName =
-                    "Youden's J" +
-                    (primary.youdenThreshold !== null ? " (t=" + primary.youdenThreshold.toFixed(2) + ")" : "");
+                var yName = primary.youdenThreshold !== null
+                    ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_youden_with_thr", { threshold: primary.youdenThreshold.toFixed(2) })
+                    : "Youden's J";
                 legendNames.push(yName);
                 series.push({
                     name: yName,
@@ -5362,7 +5768,7 @@ export default {
                 this.liveThresholdStats.tpr !== null
             ) {
                 var st = this.liveThresholdStats;
-                var cutName = "Active cutoff (t=" + this.decisionThreshold.toFixed(2) + ")";
+                var cutName = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_active_cutoff_series", { threshold: this.decisionThreshold.toFixed(2) });
                 legendNames.push(cutName);
                 series.push({
                     name: cutName,
@@ -5408,7 +5814,7 @@ export default {
                 backgroundColor: "#ffffff",
                 title: forExport
                     ? {
-                          text: "External Validation \u2014 ROC Curve",
+                          text: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_export_title"),
                           subtext: this.activeTargetDisplayName + " \u00b7 " + this.rocPanelSubtitle,
                           left: 16,
                           top: 10,
@@ -5447,36 +5853,29 @@ export default {
                         var d = param.data;
                         if (d.metaKind === "youden") {
                             return (
-                                '<div style="font-weight:700;color:#065f46;margin-bottom:3px;">Optimal Youden\'s J \u2014 ' +
-                                escapeHtml(d.curveLabel) +
+                                '<div style="font-weight:700;color:#065f46;margin-bottom:3px;">' +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_youden_title", { label: d.curveLabel })) +
                                 "</div>" +
-                                (d.threshold !== null ? "Cutoff: <strong>" + d.threshold.toFixed(3) + "</strong><br/>" : "") +
-                                "Sensitivity (TPR): <strong>" +
-                                (d.sens * 100).toFixed(1) +
-                                "%</strong><br/>" +
-                                "Specificity: <strong>" +
-                                (d.spec * 100).toFixed(1) +
-                                "%</strong><br/>" +
-                                "Youden's J: <strong>" +
-                                d.youdenJ.toFixed(3) +
-                                "</strong>"
+                                (d.threshold !== null ? escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_cutoff", { value: d.threshold.toFixed(3) })) + "<br/>" : "") +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_sens", { pct: (d.sens * 100).toFixed(1) })) +
+                                "<br/>" +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_spec", { pct: (d.spec * 100).toFixed(1) })) +
+                                "<br/>" +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_youden_j", { value: d.youdenJ.toFixed(3) }))
                             );
                         }
                         if (d.metaKind === "cutoff") {
                             return (
-                                '<div style="font-weight:700;color:#92400e;margin-bottom:3px;">Active Operating Cutoff</div>' +
-                                "Threshold: <strong>" +
-                                d.threshold.toFixed(2) +
-                                "</strong><br/>" +
-                                "Sensitivity (TPR): <strong>" +
-                                (d.sens * 100).toFixed(1) +
-                                "%</strong><br/>" +
-                                "Specificity: <strong>" +
-                                (d.spec * 100).toFixed(1) +
-                                "%</strong><br/>" +
-                                "Accuracy: <strong>" +
-                                (d.acc * 100).toFixed(1) +
-                                "%</strong>"
+                                '<div style="font-weight:700;color:#92400e;margin-bottom:3px;">' +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_active_title")) +
+                                "</div>" +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_threshold", { value: d.threshold.toFixed(2) })) +
+                                "<br/>" +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_sens", { pct: (d.sens * 100).toFixed(1) })) +
+                                "<br/>" +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_spec", { pct: (d.spec * 100).toFixed(1) })) +
+                                "<br/>" +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_accuracy", { pct: (d.acc * 100).toFixed(1) }))
                             );
                         }
                         var val = Array.isArray(param.value) ? param.value : d;
@@ -5490,15 +5889,10 @@ export default {
                             '<div style="font-weight:700;margin-bottom:3px;">' +
                             escapeHtml(param.seriesName) +
                             "</div>" +
-                            "Sensitivity (TPR): <strong>" +
-                            (tprV * 100).toFixed(1) +
-                            "%</strong><br/>" +
-                            "Specificity: <strong>" +
-                            ((1 - fprV) * 100).toFixed(1) +
-                            "%</strong> (FPR " +
-                            (fprV * 100).toFixed(1) +
-                            "%)" +
-                            (thrV !== null ? "<br/>Threshold: <strong>" + thrV.toFixed(3) + "</strong>" : "")
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_sens", { pct: (tprV * 100).toFixed(1) })) +
+                            "<br/>" +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_spec_fpr", { spec: ((1 - fprV) * 100).toFixed(1), fpr: (fprV * 100).toFixed(1) })) +
+                            (thrV !== null ? "<br/>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_tt_threshold", { value: thrV.toFixed(3) })) : "")
                         );
                     },
                 },
@@ -5506,7 +5900,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 1,
-                    name: "False Positive Rate (1 \u2212 Specificity)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_xaxis"),
                     nameLocation: "middle",
                     nameGap: 25,
                     nameTextStyle: { color: "#475569", fontSize: 11, fontWeight: 600 },
@@ -5518,7 +5912,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 1,
-                    name: "True Positive Rate",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.roc_yaxis"),
                     nameTextStyle: { color: "#475569", fontSize: 11, fontWeight: 600 },
                     axisLine: { lineStyle: { color: "#cbd5e1" } },
                     axisLabel: { color: "#64748b", fontSize: 10.5 },
@@ -5543,7 +5937,8 @@ export default {
                 chart.resize();
             }
         },
-        buildCalibChartOption(forExport) {
+        buildCalibChartOption: function (forExport) {
+            var self = this;
             var cc = this.normalizedCalibrationCurve;
             if (!cc || cc.populatedBins.length === 0) {
                 return null;
@@ -5574,10 +5969,10 @@ export default {
 
             var metricSubtitle = this.activeTargetDisplayName + " \u00b7 " + this.calibPanelSubtitle;
             if (cc.brierScore !== null) {
-                metricSubtitle += " \u00b7 Brier " + cc.brierScore.toFixed(3);
+                metricSubtitle += " \u00b7 " + this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_brier_chip", { value: cc.brierScore.toFixed(3) });
             }
             if (cc.ece !== null) {
-                metricSubtitle += " \u00b7 ECE " + cc.ece.toFixed(3);
+                metricSubtitle += " \u00b7 " + this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_ece_chip", { value: cc.ece.toFixed(3) });
             }
 
             return {
@@ -5586,7 +5981,7 @@ export default {
                 backgroundColor: "#ffffff",
                 title: forExport
                     ? {
-                          text: "External Validation \u2014 Calibration Reliability Curve",
+                          text: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_export_title"),
                           subtext: metricSubtitle,
                           left: 16,
                           top: 10,
@@ -5623,15 +6018,13 @@ export default {
                         var rangeTxt = "[" + (b.lower * 100).toFixed(0) + "%, " + (b.upper * 100).toFixed(0) + "%]";
                         var gap = b.meanPredicted !== null && b.fractionPositive !== null ? Math.abs(b.meanPredicted - b.fractionPositive) : null;
                         return (
-                            '<div style="font-weight:700;margin-bottom:3px;">Probability Bin ' +
-                            escapeHtml(rangeTxt) +
+                            '<div style="font-weight:700;margin-bottom:3px;">' +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_tt_bin", { range: rangeTxt })) +
                             "</div>" +
-                            "Samples (n): <strong>" +
-                            Math.round(b.count).toLocaleString() +
-                            "</strong>" +
-                            (b.meanPredicted !== null ? "<br/>Mean Predicted: <strong>" + (b.meanPredicted * 100).toFixed(1) + "%</strong>" : "") +
-                            (b.fractionPositive !== null ? "<br/>Observed Positive: <strong>" + (b.fractionPositive * 100).toFixed(1) + "%</strong>" : "") +
-                            (gap !== null ? "<br/>|Calibration Gap|: <strong>" + (gap * 100).toFixed(1) + "%</strong>" : "")
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_tt_samples", { count: Math.round(b.count).toLocaleString() })) +
+                            (b.meanPredicted !== null ? "<br/>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_tt_mean_pred", { pct: (b.meanPredicted * 100).toFixed(1) })) : "") +
+                            (b.fractionPositive !== null ? "<br/>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_tt_obs_pos", { pct: (b.fractionPositive * 100).toFixed(1) })) : "") +
+                            (gap !== null ? "<br/>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_tt_gap", { pct: (gap * 100).toFixed(1) })) : "")
                         );
                     },
                 },
@@ -5639,7 +6032,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 1,
-                    name: "Mean Predicted Probability",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_xaxis"),
                     nameLocation: "middle",
                     nameGap: 25,
                     nameTextStyle: { color: "#475569", fontSize: 11, fontWeight: 600 },
@@ -5652,7 +6045,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "Observed Positive Fraction",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_yaxis"),
                         nameTextStyle: { color: "#475569", fontSize: 11, fontWeight: 600 },
                         axisLine: { lineStyle: { color: "#cbd5e1" } },
                         axisLabel: { color: "#64748b", fontSize: 10.5 },
@@ -5668,7 +6061,7 @@ export default {
                 ],
                 series: [
                     {
-                        name: "Bin sample count",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_series_count"),
                         type: "bar",
                         yAxisIndex: 1,
                         barMaxWidth: 20,
@@ -5682,7 +6075,7 @@ export default {
                         data: barData,
                     },
                     {
-                        name: "Perfect calibration",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_series_perfect"),
                         type: "line",
                         showSymbol: false,
                         silent: true,
@@ -5695,7 +6088,7 @@ export default {
                         ],
                     },
                     {
-                        name: "Observed reliability (size \u221d n)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.calib_series_observed"),
                         type: "line",
                         smooth: false,
                         symbol: "circle",
@@ -5726,7 +6119,8 @@ export default {
             chart.setOption(opt, true);
             chart.resize();
         },
-        buildDomainChartOption(forExport, disableAnim) {
+        buildDomainChartOption: function (forExport, disableAnim) {
+            var self = this;
             var dp = this.normalizedDomainProjection;
             if (!dp) {
                 return null;
@@ -5740,7 +6134,7 @@ export default {
             var cutoffChi = dp.chiSqCutoff95;
 
             if (dp.trainPoints.length > 0) {
-                var trainName = "Training Reference (n=" + dp.trainCount + ")";
+                var trainName = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_train_series", { count: dp.trainCount });
                 legendNames.push(trainName);
                 series.push({
                     name: trainName,
@@ -5759,7 +6153,7 @@ export default {
             }
 
             if (dp.ellipse.length >= 3) {
-                var ellName = "95% Mahalanobis Envelope";
+                var ellName = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_ellipse_series");
                 legendNames.push(ellName);
                 series.push({
                     name: ellName,
@@ -5791,7 +6185,7 @@ export default {
                     }
                 }
                 if (inDom.length > 0) {
-                    var inName = "External: In-Domain (n=" + inDom.length + ")";
+                    var inName = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_in_series", { count: inDom.length });
                     legendNames.push(inName);
                     series.push({
                         name: inName,
@@ -5809,7 +6203,7 @@ export default {
                     });
                 }
                 if (outDom.length > 0) {
-                    var outName = "External: OOD Drift (n=" + outDom.length + ")";
+                    var outName = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_ood_series", { count: outDom.length });
                     legendNames.push(outName);
                     series.push({
                         name: outName,
@@ -5828,7 +6222,7 @@ export default {
                 }
             } else if (colorBy === "confidence") {
                 var extSeriesIdx = series.length;
-                var confName = "External Cohort (n=" + dp.externalPoints.length + ")";
+                var confName = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_ext_series", { count: dp.externalPoints.length });
                 legendNames.push(confName);
                 series.push({
                     name: confName,
@@ -5876,11 +6270,12 @@ export default {
                     },
                 };
             } else {
+                var unclassifiedKey = "__unclassified__";
                 var grouped = Object.create(null);
                 var groupOrder = [];
                 for (var ci = 0; ci < dp.externalPoints.length; ci++) {
                     var ep3 = dp.externalPoints[ci];
-                    var gKey = ep3.predClass !== null ? ep3.predClass : "Unclassified";
+                    var gKey = ep3.predClass !== null ? ep3.predClass : unclassifiedKey;
                     if (!grouped[gKey]) {
                         grouped[gKey] = [];
                         groupOrder.push(gKey);
@@ -5892,8 +6287,14 @@ export default {
                     });
                 }
                 for (var gi = 0; gi < groupOrder.length; gi++) {
-                    var clsLabel = groupOrder[gi];
-                    var gName = "External: " + clsLabel + " (n=" + grouped[clsLabel].length + ")";
+                    var clsKey = groupOrder[gi];
+                    var clsLabel = clsKey === unclassifiedKey
+                        ? this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_unclassified")
+                        : clsKey;
+                    var gName = this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_ext_class_series", {
+                        label: clsLabel,
+                        count: grouped[clsKey].length
+                    });
                     legendNames.push(gName);
                     series.push({
                         name: gName,
@@ -5902,12 +6303,12 @@ export default {
                         symbolSize: 9,
                         z: 7,
                         itemStyle: {
-                            color: clsLabel === "Unclassified" ? "#64748b" : this.getClassColor(clsLabel),
+                            color: clsKey === unclassifiedKey ? "#64748b" : this.getClassColor(clsKey),
                             borderColor: "#ffffff",
                             borderWidth: 1.4,
                             opacity: 0.94,
                         },
-                        data: grouped[clsLabel],
+                        data: grouped[clsKey],
                     });
                 }
             }
@@ -5918,8 +6319,8 @@ export default {
                 backgroundColor: "#ffffff",
                 title: forExport
                     ? {
-                          text: "Domain Shift Check \u2014 Training Reference PCA",
-                          subtext: this.activeTargetDisplayName + " \u00b7 " + this.domainPanelSubtitle + " \u00b7 " + dp.oodPct.toFixed(1) + "% OOD",
+                          text: this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_export_title"),
+                          subtext: this.activeTargetDisplayName + " \u00b7 " + this.domainPanelSubtitle + " \u00b7 " + this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.tabs.ood_badge", { pct: dp.oodPct.toFixed(1) }),
                           left: 16,
                           top: 10,
                           textStyle: { color: "#0f172a", fontSize: 14, fontWeight: 700 },
@@ -5958,8 +6359,10 @@ export default {
                         }
                         if (d.kind === "train") {
                             return (
-                                '<div style="font-weight:700;color:#475569;margin-bottom:2px;">Training Reference</div>' +
-                                (d.outcome ? "Outcome: <strong>" + escapeHtml(d.outcome) + "</strong><br/>" : "") +
+                                '<div style="font-weight:700;color:#475569;margin-bottom:2px;">' +
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_train_title")) +
+                                "</div>" +
+                                (d.outcome ? escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_outcome", { outcome: d.outcome })) + "<br/>" : "") +
                                 escapeHtml(pc1Label) +
                                 ": " +
                                 Number(d.value[0]).toFixed(2) +
@@ -5973,30 +6376,41 @@ export default {
                         if (!s) {
                             return "";
                         }
-                        var statusBadge = s.isOod
-                            ? '<span style="color:#b91c1c;font-weight:700;">Outside 95% envelope (OOD)</span>'
-                            : '<span style="color:#047857;font-weight:700;">In-domain</span>';
+                        var statusText = s.isOod
+                            ? self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_status_ood")
+                            : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_status_in");
+                        var statusColor = s.isOod ? "#b91c1c" : "#047857";
                         var html =
                             '<div style="font-weight:700;margin-bottom:3px;">' +
                             escapeHtml(s.sampleLabel) +
                             "</div>" +
-                            "Domain: " +
-                            statusBadge;
+                            '<span style="color:' +
+                            statusColor +
+                            ';font-weight:700;">' +
+                            escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_domain_label", { status: statusText })) +
+                            "</span>";
                         if (s.predClass !== null) {
-                            html += "<br/>Predicted: <strong>" + escapeHtml(s.predClass) + "</strong>";
+                            html += "<br/>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_predicted", { value: s.predClass }));
                         }
                         if (s.confidence !== null) {
-                            html += "<br/>Confidence: <strong>" + (s.confidence * 100).toFixed(1) + "%</strong>";
+                            html += "<br/>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_confidence", { pct: (s.confidence * 100).toFixed(1) }));
                         }
                         if (s.agreementPct !== null) {
-                            html += "<br/>Agreement: <strong>" + s.agreementPct.toFixed(1) + "%</strong>";
+                            html += "<br/>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_agreement", { pct: s.agreementPct.toFixed(1) }));
                         }
                         if (s.mahalanobisSq !== null) {
                             html +=
-                                "<br/>Mahalanobis D&sup2;: <strong>" +
-                                s.mahalanobisSq.toFixed(2) +
-                                "</strong>" +
-                                (cutoffChi !== null ? " (cutoff " + cutoffChi.toFixed(2) + ")" : "");
+                                "<br/>" +
+                                escapeHtml(
+                                    cutoffChi !== null
+                                        ? self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_mahalanobis_cutoff", {
+                                              value: s.mahalanobisSq.toFixed(2),
+                                              cutoff: cutoffChi.toFixed(2)
+                                          })
+                                        : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.charts.domain_tt_mahalanobis", {
+                                              value: s.mahalanobisSq.toFixed(2)
+                                          })
+                                );
                         }
                         html +=
                             "<br/>" +
@@ -6086,14 +6500,17 @@ export default {
             }
             return null;
         },
-        formatHrCiSub(metrics) {
+        formatHrCiSub: function (metrics) {
             if (!metrics || typeof metrics !== "object") {
-                return "High vs Low Risk";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.hr_high_vs_low");
             }
             if (typeof metrics.hrLower95 === "number" && typeof metrics.hrUpper95 === "number") {
-                return "95% CI: [" + metrics.hrLower95.toFixed(2) + ", " + metrics.hrUpper95.toFixed(2) + "]";
+                return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.hr_ci_inline", {
+                    lower: metrics.hrLower95.toFixed(2),
+                    upper: metrics.hrUpper95.toFixed(2)
+                });
             }
-            return "High vs Low Risk";
+            return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.kpi.hr_high_vs_low");
         },
         formatHrCiTable(metrics) {
             if (!metrics || typeof metrics.hazardRatio !== "number" || isNaN(metrics.hazardRatio)) {
@@ -6105,7 +6522,7 @@ export default {
             }
             return base;
         },
-        formatRiskGroupsSummary(row) {
+        formatRiskGroupsSummary: function (row) {
             if (!row || !row.riskGroups || typeof row.riskGroups !== "object") {
                 return "-";
             }
@@ -6115,7 +6532,10 @@ export default {
             if (low == null && high == null) {
                 return "-";
             }
-            return String(low || 0) + " Low / " + String(high || 0) + " High";
+            return this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.summary_table.risk_groups_value", {
+                low: String(low || 0),
+                high: String(high || 0)
+            });
         },
         getCmCellStyle(rIdx, cIdx) {
             var cm = this.activeConfusionMatrix;
@@ -6168,12 +6588,9 @@ export default {
         getClassPillStyle(label) {
             return hexToSoftTint(this.getClassColor(label));
         },
-        checkDemoServer() {
+        checkDemoServer: function () {
             if (this.$config && this.$config.isDemoServer) {
-                var msg = this.$te && this.$te("globals.demo_server.function_disabled")
-                    ? this.$t("globals.demo_server.function_disabled")
-                    : "This action is disabled on the demo server.";
-                this.$message.warning(msg);
+                this.$message.warning(this.$t("globals.demo_server.function_disabled"));
                 return true;
             }
             return false;
@@ -6183,24 +6600,24 @@ export default {
             var rawName = pf && pf.targetFilename ? pf.targetFilename : "cohort";
             return sanitizeFilenameBase(rawName, "cohort") + "_predictions";
         },
-        handleDownloadAnnotatedCsv() {
+        handleDownloadAnnotatedCsv: function () {
             if (this.checkDemoServer()) {
                 return;
             }
             var hash = this.inferenceResult && this.inferenceResult.saveDatasetHash;
             if (!hash) {
-                this.$message.warning("Annotated CSV hash is unavailable.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.csv_hash_unavailable"));
                 return;
             }
             var self = this;
             var cleanName = this.buildExportBaseName();
             downloadSavedObject(hash, cleanName)
                 .then(function () {
-                    self.$message.success("Downloading full annotated predictions CSV.");
+                    self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.downloading_csv"));
                 })
                 .catch(function () {});
         },
-        handleSaveAnnotatedToWorkspace() {
+        handleSaveAnnotatedToWorkspace: function () {
             if (this.checkDemoServer() || !this.inferenceResult) {
                 return;
             }
@@ -6223,9 +6640,9 @@ export default {
                               return artifactHash;
                           }
                       }
-                      throw new Error("Could not resolve temporary CSV artifact token.");
+                      throw new Error(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.resolve_temp_failed"));
                   })
-                : Promise.reject(new Error("Missing exported dataset object hash."));
+                : Promise.reject(new Error(this.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.missing_export_hash")));
 
             resolveArtifact
                 .then(function (artifactHash) {
@@ -6238,9 +6655,9 @@ export default {
                         var newFile = resp.data.message;
                         self.savedWorkspaceFileName = newFile.display_filename || filename;
                         self.$emit("saved-to-workspace", newFile);
-                        self.$message.success("Saved annotated predictions to Workspace: " + self.savedWorkspaceFileName);
+                        self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.saved_to_workspace", { filename: self.savedWorkspaceFileName }));
                     } else {
-                        self.$message.error("Could not save annotated CSV to Workspace.");
+                        self.$message.error(self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.save_to_workspace_failed"));
                     }
                 })
                 .catch(function (error) {
@@ -6249,7 +6666,7 @@ export default {
                     }
                     self._saveCancelSource = null;
                     self.savingToWorkspace = false;
-                    self.$message.error(error && error.message ? error.message : "Failed to save annotated CSV to Workspace.");
+                    self.$message.error(error && error.message ? error.message : self.$t("views.apps.supervised_learning.exploration.components.PredictCohortDialog.messages.save_to_workspace_error"));
                 });
         },
         clampPct(val) {
@@ -6293,6 +6710,26 @@ export default {
 </script>
 
 <style rel="stylesheet/scss" lang="scss">
+.pandora-predict-dialog {
+    .pcd-inline-help {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        flex-wrap: wrap;
+    }
+
+    .pcd-th-help {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        line-height: 1.25;
+
+        &.is-right {
+            justify-content: flex-end;
+        }
+    }
+}
 /* Unscoped rules targeting append-to-body custom-class dialog */
 .pandora-predict-dialog {
     border-radius: 14px;

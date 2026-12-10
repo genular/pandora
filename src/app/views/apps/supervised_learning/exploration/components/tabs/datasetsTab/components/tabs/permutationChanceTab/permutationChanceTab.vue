@@ -3,8 +3,8 @@
         <el-alert
             v-if="isTabDisabled"
             type="warning"
-            title="Notification"
-            description="Select at least one trained model in Step 2 above to inspect Analytical Chance & Empirical Permutation Validation."
+            :title="$t('globals.alerts.feature_unavailable_title')"
+            :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.alerts.disabled_description')"
             show-icon
             :closable="false"
             style="margin-top: 12px"
@@ -13,8 +13,8 @@
         <el-alert
             v-else-if="isNullTwinResample"
             type="warning"
-            title="Permuted Null Twin Selected"
-            description="You currently have a Permuted Null Twin resample selected. Select the paired real dataset split in Step 1 to run repeated permutation & chance validation."
+            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.alerts.null_twin_title')"
+            :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.alerts.null_twin_description')"
             show-icon
             :closable="false"
         ></el-alert>
@@ -24,20 +24,32 @@
             <div class="perm-toolbar-card">
                 <div class="perm-top-row">
                     <div class="perm-target-group">
-                        <div class="target-outcome-badge" :title="outcomeTooltipText">
-                            <span class="badge-eyebrow">Target:</span>
-                            <strong class="badge-outcome-name">{{ humanOutcomeLabel }}</strong>
-                            <span v-if="humanClassesBadge" class="badge-classes-pill">{{ humanClassesBadge }}</span>
-                        </div>
+                        <help-tooltip :content="outcomeTooltipText" placement="top">
+                            <div class="target-outcome-badge">
+                                <span class="badge-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.target_label") }}</span>
+                                <strong class="badge-outcome-name">{{ humanOutcomeLabel }}</strong>
+                                <span v-if="humanClassesBadge" class="badge-classes-pill">{{ humanClassesBadge }}</span>
+                            </div>
+                        </help-tooltip>
 
                         <div class="toolbar-ctrl-inline">
-                            <el-radio-group v-model="form.iter" size="mini">
-                                <el-radio-button :label="5">5-fold</el-radio-button>
-                                <el-radio-button :label="10">10-fold</el-radio-button>
-                            </el-radio-group>
+                            <span class="perm-ctrl-with-help">
+                                <el-radio-group v-model="form.iter" size="mini">
+                                    <el-radio-button :label="5">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.folds_5") }}</el-radio-button>
+                                    <el-radio-button :label="10">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.folds_10") }}</el-radio-button>
+                                </el-radio-group>
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.cv_folds')"
+                                    placement="top"
+                                ></help-tooltip>
+                            </span>
 
-                            <div class="inline-field-chip" title="Outer permutation iterations (20 - 200)">
-                                <span class="chip-lbl">Perms:</span>
+                            <div class="inline-field-chip">
+                                <span class="chip-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.perms_label") }}</span>
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.perms_count')"
+                                    placement="top"
+                                ></help-tooltip>
                                 <el-input-number
                                     v-model="form.iter2"
                                     size="mini"
@@ -49,37 +61,57 @@
                                 ></el-input-number>
                             </div>
 
-                            <el-select
-                                v-model="form.permMode"
-                                size="mini"
-                                class="null-mode-select"
-                                title="Null distribution generator"
-                            >
-                                <el-option label="Permute Labels (Exact)" value="permute"></el-option>
-                                <el-option label="Random Baseline" value="uniform_rand"></el-option>
-                            </el-select>
+                            <span class="perm-ctrl-with-help">
+                                <el-select
+                                    v-model="form.permMode"
+                                    size="mini"
+                                    class="null-mode-select"
+                                >
+                                    <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.perm_mode_exact')" value="permute"></el-option>
+                                    <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.perm_mode_random')" value="uniform_rand"></el-option>
+                                </el-select>
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.perm_mode')"
+                                    placement="top"
+                                ></help-tooltip>
+                            </span>
 
                             <div
                                 v-if="resolvedMode !== 'survival'"
                                 class="inline-field-chip"
-                                :title="resolvedMode === 'regression' ? 'Compute PLS-R VIP biomarker stability across folds' : 'Compute PLS-DA VIP biomarker stability across folds'"
                             >
-                                <span class="chip-lbl">{{ resolvedMode === "regression" ? "PLS-R VIP" : "PLS-DA VIP" }}</span>
+                                <span class="chip-lbl">{{ resolvedMode === "regression" ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.plsr_vip") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.plsda_vip") }}</span>
+                                <help-tooltip
+                                    :content="resolvedMode === 'regression' ? $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.plsr_vip') : $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.plsda_vip')"
+                                    placement="top"
+                                ></help-tooltip>
                                 <el-switch v-model="form.includePlsda"></el-switch>
                             </div>
 
-                            <el-popover placement="bottom" width="260" trigger="click">
+                            <el-popover placement="bottom" width="276" trigger="click">
                                 <div class="perm-adv-popover">
-                                    <div class="adv-pop-title">Advanced Permutation Settings</div>
+                                    <div class="adv-pop-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.advanced_title") }}</div>
                                     <div class="adv-pop-field">
-                                        <label class="adv-lbl">Feature Scaling</label>
+                                        <div class="pandora-field-label-row">
+                                            <label class="adv-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.feature_scaling") }}</label>
+                                            <help-tooltip
+                                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.scale_mode')"
+                                                placement="top"
+                                            ></help-tooltip>
+                                        </div>
                                         <el-select v-model="form.scaleMode" size="mini" style="width: 100%">
-                                            <el-option label="Standard (Z-score)" value="standard"></el-option>
-                                            <el-option label="Pareto" value="pareto"></el-option>
+                                            <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.scale_standard')" value="standard"></el-option>
+                                            <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.scale_pareto')" value="pareto"></el-option>
                                         </el-select>
                                     </div>
                                     <div class="adv-pop-field">
-                                        <label class="adv-lbl">Random Seed</label>
+                                        <div class="pandora-field-label-row">
+                                            <label class="adv-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.random_seed") }}</label>
+                                            <help-tooltip
+                                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.random_seed')"
+                                                placement="top"
+                                            ></help-tooltip>
+                                        </div>
                                         <el-input-number
                                             v-model="form.seed"
                                             size="mini"
@@ -90,7 +122,13 @@
                                         ></el-input-number>
                                     </div>
                                     <div v-if="form.includePlsda && resolvedMode !== 'survival'" class="adv-pop-field">
-                                        <label class="adv-lbl">PLS Components (ncomp)</label>
+                                        <div class="pandora-field-label-row">
+                                            <label class="adv-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.pls_ncomp") }}</label>
+                                            <help-tooltip
+                                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.ncomp')"
+                                                placement="top"
+                                            ></help-tooltip>
+                                        </div>
                                         <el-input-number
                                             v-model="form.ncomp"
                                             size="mini"
@@ -101,16 +139,21 @@
                                         ></el-input-number>
                                     </div>
                                 </div>
-                                <el-button
-                                    slot="reference"
-                                    size="mini"
-                                    plain
-                                    round
-                                    icon="el-icon-setting"
-                                    title="Feature scaling, random seed & PLS components"
-                                >
-                                    Advanced
-                                </el-button>
+                                <span slot="reference">
+                                    <help-tooltip
+                                        :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.advanced_button')"
+                                        placement="top"
+                                    >
+                                        <el-button
+                                            size="mini"
+                                            plain
+                                            round
+                                            icon="el-icon-setting"
+                                        >
+                                            {{ $t("globals.help.advanced") }}
+                                        </el-button>
+                                    </help-tooltip>
+                                </span>
                             </el-popover>
                         </div>
                     </div>
@@ -125,75 +168,94 @@
                             :disabled="!canRun"
                             @click="runValidation(false)"
                         >
-                            Run Empirical Permutations
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.run_permutations") }}
                         </el-button>
 
-                        <el-button
+                        <help-tooltip
                             v-if="result"
-                            size="mini"
-                            plain
-                            round
-                            icon="el-icon-refresh"
-                            :loading="loading"
-                            :disabled="!canRun"
-                            title="Force recompute empirical permutations bypassing cache"
-                            @click="runValidation(true)"
-                        ></el-button>
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.force_recompute_perm')"
+                            :wrap-focusable="true"
+                            placement="top"
+                        >
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-refresh"
+                                :loading="loading"
+                                :disabled="!canRun"
+                                :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.force_recompute_perm')"
+                                @click="runValidation(true)"
+                            ></el-button>
+                        </help-tooltip>
 
-                        <el-button
+                        <help-tooltip
                             v-if="result && result.rawFoldsCsvHash"
-                            size="mini"
-                            plain
-                            round
-                            icon="el-icon-download"
-                            title="Download raw fold-level real vs. permuted metrics CSV"
-                            @click="downloadCsv('folds')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.download_folds_csv')"
+                            placement="top"
                         >
-                            Folds CSV
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-download"
+                                @click="downloadCsv('folds')"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.folds_csv") }}
+                            </el-button>
+                        </help-tooltip>
 
-                        <el-button
+                        <help-tooltip
                             v-if="result && result.vipCumCsvHash && vipRows.length > 0"
-                            size="mini"
-                            plain
-                            round
-                            icon="el-icon-download"
-                            title="Download cumulative VIP biomarker stability CSV"
-                            @click="downloadCsv('vip')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.download_vip_csv')"
+                            placement="top"
                         >
-                            VIP CSV
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-download"
+                                @click="downloadCsv('vip')"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.vip_csv") }}
+                            </el-button>
+                        </help-tooltip>
                     </div>
                 </div>
 
                 <!-- Sub-row: Interactive View Pills + Stage Switcher -->
                 <div class="perm-sub-row">
-                    <div class="perm-view-pills" role="tablist" aria-label="Chance & permutation interactive views">
-                        <button
+                    <div class="perm-view-pills" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.views_aria')">
+                        <help-tooltip
                             v-for="vItem in interactiveViews"
                             :key="vItem.key"
-                            type="button"
-                            class="perm-view-pill"
-                            :class="{
-                                'is-active': activeInteractiveView === vItem.key,
-                                'is-disabled': vItem.disabled
-                            }"
-                            :disabled="vItem.disabled"
-                            :title="vItem.hint"
-                            @click="handleSelectInteractiveView(vItem)"
+                            :content="vItem.hint"
+                            :wrap-focusable="true"
+                            placement="top"
                         >
-                            <i :class="vItem.icon" class="view-pill-icon" aria-hidden="true"></i>
-                            <span>{{ vItem.title }}</span>
-                            <span v-if="vItem.badge" class="view-pill-badge">{{ vItem.badge }}</span>
-                        </button>
+                            <button
+                                type="button"
+                                class="perm-view-pill"
+                                :class="{
+                                    'is-active': activeInteractiveView === vItem.key,
+                                    'is-disabled': vItem.disabled
+                                }"
+                                :disabled="vItem.disabled"
+                                @click="handleSelectInteractiveView(vItem)"
+                            >
+                                <i :class="vItem.icon" class="view-pill-icon" aria-hidden="true"></i>
+                                <span>{{ vItem.title }}</span>
+                                <span v-if="vItem.badge" class="view-pill-badge">{{ vItem.badge }}</span>
+                            </button>
+                        </help-tooltip>
                     </div>
 
                     <div v-if="showStageControls" class="perm-stage-controls">
-                        <span v-if="activeStageIsCached" class="cached-pill">Cached</span>
+                        <span v-if="activeStageIsCached" class="cached-pill">{{ $t("globals.common.cached") }}</span>
                         <el-radio-group v-model="stageView" size="mini">
-                            <el-radio-button label="interactive">Interactive</el-radio-button>
-                            <el-radio-button label="publication">Publication</el-radio-button>
-                            <el-radio-button label="split">Split</el-radio-button>
+                            <el-radio-button :label="'interactive'">{{ $t("globals.common.interactive") }}</el-radio-button>
+                            <el-radio-button :label="'publication'">{{ $t("globals.common.publication") }}</el-radio-button>
+                            <el-radio-button :label="'split'">{{ $t("globals.common.split") }}</el-radio-button>
                         </el-radio-group>
                     </div>
                 </div>
@@ -202,7 +264,11 @@
                 <div v-if="activeInteractiveView === 'learningCurve'" class="lc-toolbar-row">
                     <div class="lc-toolbar-fields">
                         <div class="inline-field-chip">
-                            <span class="chip-lbl">Metric:</span>
+                            <span class="chip-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.metric_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.lc_metric')"
+                                placement="top"
+                            ></help-tooltip>
                             <el-select v-model="lcForm.metric" size="mini" class="lc-select-sm">
                                 <el-option
                                     v-for="mOpt in lcMetricOptions"
@@ -213,8 +279,12 @@
                             </el-select>
                         </div>
 
-                        <div class="inline-field-chip" title="Subsampling repeats per learning-curve fraction (5 - 30)">
-                            <span class="chip-lbl">Repeats:</span>
+                        <div class="inline-field-chip">
+                            <span class="chip-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.repeats_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.lc_repeats')"
+                                placement="top"
+                            ></help-tooltip>
                             <el-input-number
                                 v-model="lcForm.repeats"
                                 size="mini"
@@ -227,16 +297,24 @@
                         </div>
 
                         <div class="inline-field-chip">
-                            <span class="chip-lbl">Target Grid:</span>
+                            <span class="chip-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.target_grid_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.lc_target_grid')"
+                                placement="top"
+                            ></help-tooltip>
                             <el-select v-model="lcForm.targetSizesPreset" size="mini" class="lc-select-md">
-                                <el-option label="Standard (50–500)" value="standard"></el-option>
-                                <el-option label="Clinical (100–1000)" value="clinical"></el-option>
-                                <el-option label="Pilot (30–250)" value="pilot"></el-option>
+                                <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.grid_standard')" value="standard"></el-option>
+                                <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.grid_clinical')" value="clinical"></el-option>
+                                <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.grid_pilot')" value="pilot"></el-option>
                             </el-select>
                         </div>
 
                         <div class="inline-field-chip">
-                            <span class="chip-lbl">&alpha;:</span>
+                            <span class="chip-lbl">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.alpha_label") }}</span>
+                            <help-tooltip
+                                :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.lc_alpha')"
+                                placement="top"
+                            ></help-tooltip>
                             <el-select v-model="lcForm.alpha" size="mini" class="lc-select-xs">
                                 <el-option label="0.05" :value="0.05"></el-option>
                                 <el-option label="0.01" :value="0.01"></el-option>
@@ -255,40 +333,63 @@
                             :disabled="!canRun"
                             @click="runLearningCurve(false)"
                         >
-                            Run Forecast
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.run_forecast") }}
                         </el-button>
 
-                        <el-button
+                        <help-tooltip
                             v-if="lcResult"
-                            size="mini"
-                            plain
-                            round
-                            icon="el-icon-refresh"
-                            :loading="lcLoading"
-                            :disabled="!canRun"
-                            title="Force recompute sample-size forecast bypassing cache"
-                            @click="runLearningCurve(true)"
-                        ></el-button>
-
-                        <el-button
-                            v-if="lcResult && lcResult.saveCsvHash"
-                            size="mini"
-                            plain
-                            round
-                            icon="el-icon-download"
-                            title="Download learning-curve projections CSV"
-                            @click="downloadCsv('learningCurve')"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.force_recompute_lc')"
+                            :wrap-focusable="true"
+                            placement="top"
                         >
-                            Download Forecast CSV
-                        </el-button>
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-refresh"
+                                :loading="lcLoading"
+                                :disabled="!canRun"
+                                :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.force_recompute_lc')"
+                                @click="runLearningCurve(true)"
+                            ></el-button>
+                        </help-tooltip>
+
+                        <help-tooltip
+                            v-if="lcResult && lcResult.saveCsvHash"
+                            :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.download_lc_csv')"
+                            placement="top"
+                        >
+                            <el-button
+                                size="mini"
+                                plain
+                                round
+                                icon="el-icon-download"
+                                @click="downloadCsv('learningCurve')"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.download_forecast_csv") }}
+                            </el-button>
+                        </help-tooltip>
                     </div>
                 </div>
 
                 <div v-if="selectedModelsIDs.length > 3" class="perm-cap-note">
                     <i class="el-icon-info" aria-hidden="true"></i>
-                    <span>Empirical permutation runs evaluate up to 3 models per request (the top 3 selected models).</span>
+                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.model_cap_note") }}</span>
                 </div>
             </div>
+
+            <!-- Collapsible How-to-Read Statistical Guide -->
+            <el-collapse v-model="helpOpen" class="pandora-help-collapse">
+                <el-collapse-item name="guide">
+                    <template slot="title">
+                        <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.help_box.title") }}</span>
+                    </template>
+                    <p>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.help_box.analytical") }}</p>
+                    <p>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.help_box.empirical") }}</p>
+                    <p>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.help_box.learning_curve") }}</p>
+                </el-collapse-item>
+            </el-collapse>
 
             <!-- Instant (0 ms) 4 Exact Chance & Empirical Permutation KPI Cards -->
             <div class="perm-kpi-grid">
@@ -329,7 +430,7 @@
 
             <el-alert
                 v-if="activeInteractiveView === 'learningCurve' && lcResult && lcResult.truncatedByBudget"
-                title="Forecast reached the worker time budget and returned completed subsampling repeats."
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.alerts.lc_truncated')"
                 type="warning"
                 show-icon
                 :closable="false"
@@ -338,8 +439,8 @@
 
             <el-alert
                 v-if="activeInteractiveView === 'learningCurve' && lcAllModelsUnconverged"
-                title="Inverse power-law curve did not converge to a rising signal"
-                description="All selected models exhibited either a flat signal across subsampling fractions or too few distinct pilot fractions for reliable extrapolation. Empirical pilot summary points are still plotted below."
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.alerts.lc_unconverged_title')"
+                :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.alerts.lc_unconverged_description')"
                 type="warning"
                 show-icon
                 :closable="false"
@@ -377,13 +478,13 @@
                 class="perm-stage-grid"
                 :class="{ 'is-split': Boolean(lcResult && lcPublicationSrc) && stageView === 'split' }"
                 v-loading="lcLoading"
-                element-loading-text="Fitting repeated subsampling learning curves & bootstrap power intervals..."
+                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_loading')"
             >
                 <div v-if="!lcResult" key="lc-empty-stage" class="lc-empty-card">
                     <i class="el-icon-s-marketing lc-empty-icon" aria-hidden="true"></i>
-                    <div class="lc-empty-title">Learning-Curve Sample-Size Forecaster</div>
+                    <div class="lc-empty-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_empty_title") }}</div>
                     <p class="lc-empty-desc">
-                        Subsample the pilot dataset across nested fractions, fit inverse power-law learning curves with bootstrap 95% confidence bands, and estimate prospective cohort sizes required for 80% and 90% power above exact chance.
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_empty_desc") }}
                     </p>
                     <el-button
                         type="primary"
@@ -394,7 +495,7 @@
                         :disabled="!canRun"
                         @click="runLearningCurve(false)"
                     >
-                        Run Forecast
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.run_forecast") }}
                     </el-button>
                 </div>
 
@@ -422,7 +523,7 @@
                     >
                         <div class="lc-pub-card">
                             <div class="lc-pub-header">
-                                <span class="lc-pub-title">Publication Learning-Curve Figure ({{ lcResult.metric }})</span>
+                                <span class="lc-pub-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_pub_title", { metric: lcResult.metric }) }}</span>
                                 <el-button
                                     v-if="lcResult.plotSvgHash || (lcResult.plots && lcResult.plots.learningCurve)"
                                     size="mini"
@@ -436,7 +537,7 @@
                             <div class="lc-pub-img-wrap">
                                 <img
                                     :src="lcPublicationSrc"
-                                    alt="Publication learning curve sample-size forecast"
+                                    :alt="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_pub_alt')"
                                     class="lc-pub-img"
                                 />
                             </div>
@@ -451,7 +552,7 @@
                 class="perm-stage-grid"
                 :class="{ 'is-split': Boolean(result) && stageView === 'split' }"
                 v-loading="loading"
-                element-loading-text="Running parallel repeated-CV empirical permutations..."
+                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.perm_loading')"
             >
                 <div v-if="!result || stageView === 'interactive' || stageView === 'split'" key="perm-stage-interactive" class="stage-col">
                     <permutation-interactive-chart
@@ -500,22 +601,22 @@
             <div v-if="activeInteractiveView === 'learningCurve' && lcResult" class="perm-results-wrap">
                 <div class="perm-summary-pills">
                     <el-tag size="small" type="info" effect="plain">
-                        Pilot: {{ lcResult.pilotUnits }} {{ lcResult.unitLabel || "samples" }} ({{ lcResult.pilotRows }} rows)
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.pilot_pill", { units: lcResult.pilotUnits, unitLabel: formatUnitLabel(lcResult.unitLabel), rows: lcResult.pilotRows }) }}
                     </el-tag>
                     <el-tag size="small" type="info" effect="plain">
-                        Pool / Eval: {{ lcResult.poolUnits }} / {{ lcResult.evalUnits }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.pool_eval_pill", { pool: lcResult.poolUnits, eval: lcResult.evalUnits }) }}
                     </el-tag>
                     <el-tag v-if="lcResult.groupBlocked" size="small" type="success" effect="plain">
-                        Group-Blocked Subsampling
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.group_blocked") }}
                     </el-tag>
                     <el-tag v-if="lcResult.batchRefitApplied" size="small" type="success" effect="plain">
-                        Fold-Internal Batch Refit
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.batch_refit") }}
                     </el-tag>
                     <el-tag v-if="resolvedMode === 'survival' && lcResult.eventRate != null" size="small" type="info" effect="plain">
-                        Event Rate: {{ formatPercent(Number(lcResult.eventRate) * 100) }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.event_rate", { rate: formatPercent(Number(lcResult.eventRate) * 100) }) }}
                     </el-tag>
                     <el-tag v-if="lcResult.elapsedSec != null" size="small" type="info" effect="plain">
-                        Runtime: {{ formatNumber(lcResult.elapsedSec, 1) }}s
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.runtime", { sec: formatNumber(lcResult.elapsedSec, 1) }) }}
                     </el-tag>
                 </div>
 
@@ -527,13 +628,13 @@
                     <el-card shadow="never" class="perm-section-card">
                         <div slot="header" class="card-hdr">
                             <div class="lc-model-hdr-left">
-                                <span>{{ lcModel.label || lcModel.method }} &mdash; Sample-Size Projections ({{ lcResult.metric }})</span>
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.model_header", { model: lcModel.label || lcModel.method, metric: lcResult.metric }) }}</span>
                                 <el-tag size="mini" :type="lcFitTagType(lcModel.fit)" effect="plain">
                                     {{ lcFitStatusLabel(lcModel.fit) }}
                                 </el-tag>
                             </div>
                             <span v-if="lcModel.fit && lcModel.fit.status === 'converged'" class="cache-badge">
-                                a = {{ formatNumber(lcModel.fit.a, 3) }} &middot; b = {{ formatNumber(lcModel.fit.b, 3) }} &middot; c = {{ formatNumber(lcModel.fit.c, 2) }} &middot; R&sup2; = {{ formatNumber(lcModel.fit.rSquared, 3) }}
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.fit_params", { a: formatNumber(lcModel.fit.a, 3), b: formatNumber(lcModel.fit.b, 3), c: formatNumber(lcModel.fit.c, 2), r2: formatNumber(lcModel.fit.rSquared, 3) }) }}
                             </span>
                         </div>
 
@@ -544,13 +645,13 @@
                                 class="lc-target-chip"
                                 :class="pt.alreadyAchieved ? 'is-achieved' : ''"
                             >
-                                <strong>{{ Math.round(Number(pt.power || 0) * 100) }}% Power:</strong>
+                                <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.power_target_label", { power: Math.round(Number(pt.power || 0) * 100) }) }}</strong>
                                 {{ pt.nStarUniformDisplay || formatTargetN(pt.nStarUniform, lcResult.unitLabel) }}
                                 <template v-if="pt.nStarUniformConservative != null">
-                                    (cons. {{ pt.nStarUniformConservative }})
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.conservative_parens", { n: pt.nStarUniformConservative }) }}
                                 </template>
                                 <template v-if="resolvedMode === 'survival' && pt.requiredEvents != null">
-                                    &middot; E* = {{ pt.requiredEvents }} events
+                                    &middot; {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.required_events_inline", { events: pt.requiredEvents }) }}
                                 </template>
                             </span>
                         </div>
@@ -561,31 +662,31 @@
                                 size="mini"
                                 border
                                 stripe
-                                empty-text="No sample-size projection grid returned for this model"
+                                :empty-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.empty_table')"
                                 style="width: 100%"
                             >
-                                <el-table-column label="Target N" width="118" align="center">
+                                <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.col_target_n')" width="118" align="center">
                                     <template slot-scope="scope">
                                         <strong>{{ scope.row.targetSize != null ? scope.row.targetSize : scope.row.nTotal }}</strong>
-                                        <span class="lc-unit-muted"> (tr {{ scope.row.nTrain != null ? scope.row.nTrain : "-" }})</span>
+                                        <span class="lc-unit-muted"> {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.train_n_parens", { n: scope.row.nTrain != null ? scope.row.nTrain : "-" }) }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Projected Score" min-width="125" align="center">
+                                <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.col_projected_score')" min-width="125" align="center">
                                     <template slot-scope="scope">
                                         <strong>{{ formatNumber(scope.row.projected, 3) }}</strong>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="95% Bootstrap CI" min-width="150" align="center">
+                                <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.col_ci_95')" min-width="150" align="center">
                                     <template slot-scope="scope">
                                         {{ formatCiPair(scope.row.lower95, scope.row.upper95) }}
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Chance Threshold" min-width="135" align="center">
+                                <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.col_chance_threshold')" min-width="135" align="center">
                                     <template slot-scope="scope">
                                         {{ formatNumber(scope.row.chanceUniform, 3) }}
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Power" width="102" align="center">
+                                <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.col_power')" width="102" align="center">
                                     <template slot-scope="scope">
                                         <el-tag
                                             v-if="scope.row.powerUniform != null && !isNaN(Number(scope.row.powerUniform))"
@@ -600,7 +701,7 @@
                                 </el-table-column>
                                 <el-table-column
                                     v-if="resolvedMode === 'survival'"
-                                    label="Required Events E*"
+                                    :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.col_required_events')"
                                     width="142"
                                     align="center"
                                 >
@@ -608,14 +709,14 @@
                                         {{ formatExpectedEvents(scope.row) }}
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Extrapolation" width="128" align="center">
+                                <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.col_extrapolation')" width="128" align="center">
                                     <template slot-scope="scope">
                                         <el-tag
                                             size="mini"
                                             :type="scope.row.highExtrapolation ? 'warning' : 'success'"
                                             effect="plain"
                                         >
-                                            {{ scope.row.highExtrapolation ? "> 3x pilot" : "Within 3x" }}
+                                            {{ scope.row.highExtrapolation ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.extrap_high") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.extrap_within") }}
                                         </el-tag>
                                     </template>
                                 </el-table-column>
@@ -626,7 +727,7 @@
                             <div class="lc-grant-head">
                                 <span class="lc-grant-label">
                                     <i class="el-icon-document" aria-hidden="true"></i>
-                                    Grant Power Statement
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.grant_heading") }}
                                 </span>
                                 <el-button
                                     size="mini"
@@ -635,7 +736,7 @@
                                     icon="el-icon-document-copy"
                                     @click="copyGrantStatement(lcModel.grantStatement)"
                                 >
-                                    Copy Statement
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.copy_statement") }}
                                 </el-button>
                             </div>
                             <p class="lc-grant-text">{{ lcModel.grantStatement }}</p>
@@ -648,16 +749,16 @@
             <div v-if="activeInteractiveView !== 'learningCurve' && result" class="perm-results-wrap">
                 <div class="perm-summary-pills">
                     <el-tag size="small" type="info" effect="plain">
-                        Total N: {{ result.nTotal != null ? result.nTotal : "-" }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.total_n", { n: result.nTotal != null ? result.nTotal : "-" }) }}
                     </el-tag>
                     <el-tag v-if="resolvedMode === 'classification'" size="small" type="info" effect="plain">
-                        Size-Matched Balanced N: {{ result.nBalanced != null ? result.nBalanced : "-" }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.balanced_n", { n: result.nBalanced != null ? result.nBalanced : "-" }) }}
                     </el-tag>
                     <el-tag v-if="result.nEvents != null" size="small" type="info" effect="plain">
-                        Observed Events: {{ result.nEvents }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.observed_events", { n: result.nEvents }) }}
                     </el-tag>
                     <el-tag size="small" type="info" effect="plain">
-                        Holdout Test N: {{ result.nTest != null ? result.nTest : analyticalSpec.nTest }}
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.holdout_test_n", { n: result.nTest != null ? result.nTest : analyticalSpec.nTest }) }}
                     </el-tag>
                     <el-tag
                         v-if="result.params && result.params.groupBlocked"
@@ -665,14 +766,14 @@
                         type="success"
                         effect="plain"
                     >
-                        Group-Blocked Permutations
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.group_blocked") }}
                     </el-tag>
                 </div>
 
                 <el-card shadow="never" class="perm-section-card">
                     <div slot="header" class="card-hdr">
-                        <span>Empirical Permutation Test Summary Statistics</span>
-                        <span v-if="isCached" class="cache-badge">Cached</span>
+                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.summary_header") }}</span>
+                        <span v-if="isCached" class="cache-badge">{{ $t("globals.common.cached") }}</span>
                     </div>
                     <el-table
                         :data="summaryStatsRows"
@@ -681,29 +782,29 @@
                         stripe
                         style="width: 100%"
                     >
-                        <el-table-column prop="model" label="Model" min-width="115"></el-table-column>
-                        <el-table-column prop="metric" label="Metric" min-width="105"></el-table-column>
-                        <el-table-column label="Real Mean +/- SD" min-width="140" align="center">
+                        <el-table-column prop="model" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_model')" min-width="115"></el-table-column>
+                        <el-table-column prop="metric" :label="$t('globals.common.metric')" min-width="105"></el-table-column>
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_real_mean_sd')" min-width="140" align="center">
                             <template slot-scope="scope">
                                 {{ formatMeanSd(scope.row.realMean, scope.row.realSD) }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="Real Median (IQR)" min-width="142" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_real_median_iqr')" min-width="142" align="center">
                             <template slot-scope="scope">
                                 {{ formatMedianIqr(scope.row.realMedian, scope.row.realIQR) }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="Null Mean +/- SD" min-width="140" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_null_mean_sd')" min-width="140" align="center">
                             <template slot-scope="scope">
                                 {{ formatMeanSd(scope.row.randMean, scope.row.randSD) }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="Null Median (IQR)" min-width="142" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_null_median_iqr')" min-width="142" align="center">
                             <template slot-scope="scope">
                                 {{ formatMedianIqr(scope.row.randMedian, scope.row.randIQR) }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="p (Paired)" width="110" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_p_paired')" width="110" align="center">
                             <template slot-scope="scope">
                                 <el-tag
                                     size="mini"
@@ -713,22 +814,22 @@
                                 </el-tag>
                             </template>
                         </el-table-column>
-                        <el-table-column label="p (Unpaired)" width="110" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_p_unpaired')" width="110" align="center">
                             <template slot-scope="scope">
                                 {{ formatPValue(scope.row.pPermUnpaired) }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="Wilcoxon p" width="105" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_wilcoxon_p')" width="105" align="center">
                             <template slot-scope="scope">
                                 {{ formatPValue(scope.row.wilcoxP) }}
                             </template>
                         </el-table-column>
-                        <el-table-column label="Cohen's d" width="95" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_cohens_d')" width="95" align="center">
                             <template slot-scope="scope">
                                 {{ formatNumber(scope.row.cohensD, 3) }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="nValidIter" label="Valid Iter" width="85" align="center"></el-table-column>
+                        <el-table-column prop="nValidIter" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_valid_iter')" width="85" align="center"></el-table-column>
                     </el-table>
                 </el-card>
 
@@ -736,7 +837,7 @@
                 <el-card v-if="vipRows.length > 0" shadow="never" class="perm-section-card">
                     <div slot="header" class="card-hdr">
                         <div class="vip-hdr-left">
-                            <span>{{ resolvedMode === "regression" ? "PLS-R" : "PLS-DA" }} VIP Biomarker Stability ({{ vipRows.length }} features)</span>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.vip_header", { method: resolvedMode === "regression" ? "PLS-R" : "PLS-DA", count: vipRows.length }) }}</span>
                         </div>
                         <div class="vip-hdr-actions">
                             <el-button
@@ -747,7 +848,7 @@
                                 icon="el-icon-right"
                                 @click="explainTopVipInPdp"
                             >
-                                Explain Top VIP Biomarkers in PDP -&gt;
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.explain_top_vip") }}
                             </el-button>
                         </div>
                     </div>
@@ -760,30 +861,31 @@
                         max-height="380"
                         style="width: 100%"
                     >
-                        <el-table-column prop="rank" label="Rank" width="72" align="center" sortable></el-table-column>
-                        <el-table-column label="Biomarker" min-width="190">
+                        <el-table-column prop="rank" :label="$t('globals.common.rank')" width="72" align="center" sortable></el-table-column>
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_biomarker')" min-width="190">
                             <template slot-scope="scope">
-                                <button
-                                    type="button"
-                                    class="vip-feat-link"
-                                    title="Inspect 1D Partial Dependence & ICE profile"
-                                    @click="explainSingleVipFeature(scope.row)"
-                                >
-                                    {{ scope.row.original || scope.row.feature }}
-                                </button>
+                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.inspect_vip_pdp')" placement="top">
+                                    <button
+                                        type="button"
+                                        class="vip-feat-link"
+                                        @click="explainSingleVipFeature(scope.row)"
+                                    >
+                                        {{ scope.row.original || scope.row.feature }}
+                                    </button>
+                                </help-tooltip>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="vipMean" label="VIP Mean +/- SD" min-width="145" align="center" sortable>
+                        <el-table-column prop="vipMean" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_vip_mean_sd')" min-width="145" align="center" sortable>
                             <template slot-scope="scope">
                                 {{ formatMeanSd(scope.row.vipMean, scope.row.vipSD) }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="vipMedian" label="VIP Median (IQR)" min-width="148" align="center" sortable>
+                        <el-table-column prop="vipMedian" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_vip_median_iqr')" min-width="148" align="center" sortable>
                             <template slot-scope="scope">
                                 {{ formatMedianIqr(scope.row.vipMedian, scope.row.vipIQR) }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="pctAbove1" label="% Splits VIP > 1.0" width="145" align="center" sortable>
+                        <el-table-column prop="pctAbove1" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_pct_above_1')" width="145" align="center" sortable>
                             <template slot-scope="scope">
                                 <el-tag size="mini" :type="Number(scope.row.pctAbove1) >= 80 ? 'success' : 'info'">
                                     {{ formatPercent(scope.row.pctAbove1) }}
@@ -921,6 +1023,7 @@ export default {
             },
             activeInteractiveView: "analytical",
             stageView: "interactive",
+            helpOpen: [],
             loading: false,
             errorMessage: "",
             result: null,
@@ -1015,7 +1118,7 @@ export default {
             if (this.result && this.result.outcomeDisplay) {
                 original = String(this.result.outcomeDisplay);
             }
-            var cleanOriginal = original && original !== "column1" ? original : original || "Outcome";
+            var cleanOriginal = original && original !== "column1" ? original : original || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.outcome_fallback");
             return {
                 remapped: remapped,
                 original: cleanOriginal,
@@ -1023,28 +1126,28 @@ export default {
             };
         },
         humanOutcomeLabel: function() {
-            return this.resolvedOutcomeMeta.original || "Outcome";
+            return this.resolvedOutcomeMeta.original || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.outcome_fallback");
         },
         humanClassesBadge: function() {
             if (this.resolvedMode === "regression") {
-                return "Continuous";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.badge_continuous");
             }
             if (this.resolvedMode === "survival") {
-                return "Time-to-Event";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.badge_time_to_event");
             }
             var cls = this.resolvedOutcomeMeta.classes;
             if (cls.length >= 2 && cls.length <= 4) {
                 return cls.join(" · ");
             }
             if (cls.length > 4) {
-                return cls.length + " classes";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.badge_classes_count", { count: cls.length });
             }
-            return this.analyticalSpec.numClasses + " classes";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.badge_classes_count", { count: this.analyticalSpec.numClasses });
         },
         outcomeTooltipText: function() {
-            var parts = ["Target Outcome: " + this.humanOutcomeLabel];
+            var parts = [this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.outcome_tooltip_target", { name: this.humanOutcomeLabel })];
             if (this.resolvedOutcomeMeta.classes.length > 0) {
-                parts.push("Classes: " + this.resolvedOutcomeMeta.classes.join(", "));
+                parts.push(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.outcome_tooltip_classes", { classes: this.resolvedOutcomeMeta.classes.join(", ") }));
             }
             return parts.join(" | ");
         },
@@ -1102,7 +1205,7 @@ export default {
                 var m = list[i];
                 if (!m || typeof m !== "object") continue;
                 var perf = m.performance && typeof m.performance === "object" ? m.performance : {};
-                var mName = m.modelName || ("Model #" + m.modelID);
+                var mName = m.modelName || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.model_fallback", { id: m.modelID });
                 if (this.resolvedMode === "regression") {
                     var r2 = perf.Rsquared !== undefined && perf.Rsquared !== null ? Number(perf.Rsquared) : NaN;
                     var rmse = perf.RMSE !== undefined && perf.RMSE !== null ? Number(perf.RMSE) : NaN;
@@ -1150,60 +1253,64 @@ export default {
                 {
                     key: "analytical",
                     icon: "el-icon-data-analysis",
-                    title: "Analytical Null Curve",
-                    badge: "0 ms",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.analytical_title"),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.analytical_badge"),
                     disabled: false,
-                    hint: "Exact closed-form null distribution & critical p < 0.05 cutoff"
+                    hint: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.analytical_hint")
                 },
                 {
                     key: "density",
                     icon: "el-icon-data-line",
-                    title: "Empirical Real vs. Null Density",
-                    badge: hasEmp ? this.empiricalDistributions[0].nIter + " perms" : "Run first",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.density_title"),
+                    badge: hasEmp
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.density_badge_perms", { count: this.empiricalDistributions[0].nIter })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.density_badge_pending"),
                     disabled: !hasEmp,
                     hint: hasEmp
-                        ? "Kernel density of outer-CV Real vs. Permuted scores"
-                        : "Click Run Empirical Permutations to compute empirical null distributions"
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.density_hint_ready")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.density_hint_pending")
                 },
                 {
                     key: "convergence",
                     icon: "el-icon-trend-charts",
-                    title: "p-Value Convergence Trace",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.convergence_title"),
                     badge: "",
                     disabled: !hasEmp,
                     hint: hasEmp
-                        ? "Running paired permutation p-value stabilization across 1..M permutations"
-                        : "Click Run Empirical Permutations to inspect p-value convergence"
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.convergence_hint_ready")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.convergence_hint_pending")
                 },
                 {
                     key: "learningCurve",
                     icon: "el-icon-s-marketing",
-                    title: "Sample-Size Forecast",
-                    badge: this.lcResult && this.lcResult.metric ? String(this.lcResult.metric) : "Power",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.learning_curve_title"),
+                    badge: this.lcResult && this.lcResult.metric
+                        ? String(this.lcResult.metric)
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.learning_curve_badge_default"),
                     disabled: false,
-                    hint: "Learning-curve inverse power-law fit and prospective cohort sample-size forecast"
+                    hint: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.views.learning_curve_hint")
                 }
             ];
         },
         lcMetricOptions: function() {
             if (this.resolvedMode === "regression") {
                 return [
-                    { value: "auto", label: "Auto (default)" },
-                    { value: "R2", label: "R-Squared (R2)" },
+                    { value: "auto", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_metrics.auto_default") },
+                    { value: "R2", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_metrics.r2") },
                     { value: "RMSE", label: "RMSE" }
                 ];
             }
             if (this.resolvedMode === "survival") {
                 return [
-                    { value: "auto", label: "Auto (C-Index)" },
-                    { value: "CIndex", label: "Harrell's C-Index" }
+                    { value: "auto", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_metrics.auto_cindex") },
+                    { value: "CIndex", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_metrics.cindex") }
                 ];
             }
             return [
-                { value: "auto", label: "Auto (default)" },
+                { value: "auto", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_metrics.auto_default") },
                 { value: "AUROC", label: "AUROC" },
-                { value: "Accuracy", label: "Accuracy" },
-                { value: "BalancedAccuracy", label: "Balanced Accuracy" }
+                { value: "Accuracy", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_metrics.accuracy") },
+                { value: "BalancedAccuracy", label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_metrics.balanced_accuracy") }
             ];
         },
         lcModels: function() {
@@ -1254,42 +1361,47 @@ export default {
             return this.activeInteractiveView === "learningCurve" ? this.lcIsCached : this.isCached;
         },
         lcKpiCards: function() {
+            var self = this;
             var lc = this.lcResult;
             var spec = this.analyticalSpec;
             if (!lc) {
                 return [
                     {
-                        eyebrow: "Pilot Cohort",
-                        value: spec.nTotal > 0 ? spec.nTotal + " samples" : "Test N = " + spec.nTest,
-                        badge: "Eval split 25%",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pilot_eyebrow"),
+                        value: spec.nTotal > 0
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pilot_samples", { n: spec.nTotal })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pilot_test_n", { n: spec.nTest }),
+                        badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_eval_split_badge"),
                         tone: "neutral",
-                        subtitle: "Subsamples pilot pool across repeated fractions to anchor the power law"
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pilot_empty_sub")
                     },
                     {
-                        eyebrow: "Best Asymptote (a)",
-                        value: "Ready",
-                        badge: this.lcForm.metric === "auto" ? "Auto metric" : this.lcForm.metric,
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_asym_eyebrow"),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_ready"),
+                        badge: this.lcForm.metric === "auto"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_auto_metric")
+                            : this.lcForm.metric,
                         tone: "neutral",
-                        subtitle: "Estimated ceiling performance from inverse power-law curve fit"
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_asym_empty_sub")
                     },
                     {
-                        eyebrow: "Min N* (80% Power)",
-                        value: "Pending",
-                        badge: "alpha = " + this.lcForm.alpha,
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_min_n_80"),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pending"),
+                        badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_alpha_badge", { alpha: this.lcForm.alpha }),
                         tone: "neutral",
-                        subtitle: "Click Run Forecast to estimate minimum cohort size for 80% power"
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_min_n_80_empty_sub")
                     },
                     {
-                        eyebrow: "Min N* (90% Power)",
-                        value: "Pending",
-                        badge: this.lcForm.repeats + " repeats",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_min_n_90"),
+                        value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pending"),
+                        badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_repeats_badge", { count: this.lcForm.repeats }),
                         tone: "neutral",
-                        subtitle: "Includes conservative upper bootstrap confidence bound"
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_min_n_90_empty_sub")
                     }
                 ];
             }
 
-            var unitLbl = lc.unitLabel || "samples";
+            var unitLbl = this.formatUnitLabel(lc.unitLabel);
             var models = this.lcModels;
             var isMinimize = lc.direction === "minimize" || lc.metric === "RMSE";
             var bestModel = null;
@@ -1339,60 +1451,73 @@ export default {
                 if (!t) {
                     return {
                         eyebrow: label,
-                        value: "Not reached",
-                        badge: "alpha = " + lcAlpha,
+                        value: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.not_reached"),
+                        badge: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_alpha_badge", { alpha: lcAlpha }),
                         tone: "warn",
-                        subtitle: "No converged curve reached target power above chance"
+                        subtitle: self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_no_converged_sub")
                     };
                 }
                 var disp = t.nStarUniformDisplay
                     ? String(t.nStarUniformDisplay)
-                    : (t.nStarUniform != null ? String(t.nStarUniform) + " " + unitLbl : "Not reached");
+                    : (t.nStarUniform != null
+                        ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.target_n_units", { n: String(t.nStarUniform), unit: unitLbl })
+                        : self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.not_reached"));
                 var subParts = [];
                 if (picked.model) subParts.push(picked.model);
                 if (t.nStarUniformConservative != null) {
-                    subParts.push("Conservative: " + t.nStarUniformConservative + " " + unitLbl);
+                    subParts.push(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_conservative_sub", { n: t.nStarUniformConservative, unit: unitLbl }));
                 }
                 if (t.requiredEvents != null) {
-                    subParts.push("E* = " + t.requiredEvents + " events");
+                    subParts.push(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_events_sub", { events: t.requiredEvents }));
                 }
                 return {
                     eyebrow: label,
                     value: disp,
-                    badge: t.alreadyAchieved ? "Achieved" : "alpha = " + lcAlpha,
+                    badge: t.alreadyAchieved
+                        ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_achieved")
+                        : self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_alpha_badge", { alpha: lcAlpha }),
                     tone: t.alreadyAchieved ? "pos" : (t.nStarUniform != null ? "neutral" : "warn"),
-                    subtitle: subParts.length > 0 ? subParts.join(" · ") : "Above exact chance threshold"
+                    subtitle: subParts.length > 0 ? subParts.join(" · ") : self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_above_chance_sub")
                 };
             };
 
             var firstFitStatus = models.length > 0 && models[0] && models[0].fit ? models[0].fit.status : "";
             var cardAsym = bestModel
                 ? {
-                    eyebrow: "Best Asymptote (a)",
-                    value: lc.metric + " " + this.formatNumber(bestModel.fit.a, 3),
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_asym_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_asym_val", { metric: lc.metric, value: this.formatNumber(bestModel.fit.a, 3) }),
                     badge: bestModel.label || bestModel.method,
                     tone: "pos",
-                    subtitle: "Fit R2 = " + this.formatNumber(bestModel.fit.rSquared, 3) + " · " + (bestModel.fit.nBootOk || 0) + " bootstrap fits"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_asym_sub", { r2: this.formatNumber(bestModel.fit.rSquared, 3), count: bestModel.fit.nBootOk || 0 })
                 }
                 : {
-                    eyebrow: "Best Asymptote (a)",
-                    value: firstFitStatus === "insufficient_points" ? "Insufficient pts" : "Flat signal",
-                    badge: "Unconverged",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_asym_eyebrow"),
+                    value: firstFitStatus === "insufficient_points"
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_insufficient_pts")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_flat_signal"),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_unconverged"),
                     tone: "warn",
-                    subtitle: "Learning curve did not converge across selected models"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_unconverged_sub")
                 };
 
+            var rowsPrefix = lc.pilotRows != null
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_rows_prefix", { rows: lc.pilotRows })
+                : "";
             return [
                 {
-                    eyebrow: "Pilot Cohort",
-                    value: String(lc.pilotUnits != null ? lc.pilotUnits : "-") + " " + unitLbl,
-                    badge: lc.groupBlocked ? "Group-blocked" : (lc.batchRefitApplied ? "Batch-refit" : "Pool " + (lc.poolUnits != null ? lc.poolUnits : "-")),
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pilot_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pilot_val", { n: String(lc.pilotUnits != null ? lc.pilotUnits : "-"), unit: unitLbl }),
+                    badge: lc.groupBlocked
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_badge_group_blocked")
+                        : (lc.batchRefitApplied
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_badge_batch_refit")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_badge_pool", { n: lc.poolUnits != null ? lc.poolUnits : "-" })),
                     tone: "neutral",
-                    subtitle: (lc.pilotRows != null ? lc.pilotRows + " rows · " : "") + "Pool " + (lc.poolUnits != null ? lc.poolUnits : "-") + " / Eval " + (lc.evalUnits != null ? lc.evalUnits : "-") + " " + unitLbl
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_pilot_sub", { rowsPrefix: rowsPrefix, pool: lc.poolUnits != null ? lc.poolUnits : "-", eval: lc.evalUnits != null ? lc.evalUnits : "-", unit: unitLbl })
                 },
                 cardAsym,
-                buildPowerCard("Min N* (80% Power)", p80),
-                buildPowerCard("Min N* (90% Power)", p90)
+                buildPowerCard(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_min_n_80"), p80),
+                buildPowerCard(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_min_n_90"), p90)
             ];
         },
         kpiCards: function() {
@@ -1407,28 +1532,34 @@ export default {
             // Card 1: Holdout Sample Size & Prior
             var card1;
             if (this.resolvedMode === "regression") {
+                var totalPrefix = spec.nTotal > 0
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.total_cohort_prefix", { n: spec.nTotal })
+                    : "";
                 card1 = {
-                    eyebrow: "Holdout Sample Size & Null",
-                    value: "Test N = " + spec.nTest,
-                    badge: "Continuous",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.holdout_null_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.test_n_val", { n: spec.nTest }),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.toolbar.badge_continuous"),
                     tone: "neutral",
-                    subtitle: (spec.nTotal > 0 ? "Total cohort N = " + spec.nTotal + " · " : "") + "Null hypothesis H0: True R-Squared = 0.000"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.reg_h0_sub", { totalPrefix: totalPrefix })
                 };
             } else if (this.resolvedMode === "survival") {
+                var eventsPrefix = this.result && this.result.nEvents
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.events_prefix", { count: this.result.nEvents })
+                    : "";
                 card1 = {
-                    eyebrow: "Holdout Sample Size & Prior",
-                    value: "Test N = " + spec.nTest,
-                    badge: "Chance C = 0.50",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.holdout_prior_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.test_n_val", { n: spec.nTest }),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.surv_chance_badge"),
                     tone: "neutral",
-                    subtitle: (this.result && this.result.nEvents ? this.result.nEvents + " events · " : "") + "Non-informative hazard ranking baseline = 0.500"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.surv_h0_sub", { eventsPrefix: eventsPrefix })
                 };
             } else {
                 card1 = {
-                    eyebrow: "Holdout Sample Size & Prior",
-                    value: "Test N = " + spec.nTest + " · " + spec.numClasses + " Classes",
-                    badge: "1/K " + (spec.theoreticalChance * 100).toFixed(1) + "%",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.holdout_prior_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.test_n_classes_val", { n: spec.nTest, classes: spec.numClasses }),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.cls_prior_badge", { pct: (spec.theoreticalChance * 100).toFixed(1) }),
                     tone: spec.nTest < 20 ? "warn" : "neutral",
-                    subtitle: "Theoretical chance " + (spec.theoreticalChance * 100).toFixed(1) + "% · Majority NIR " + (spec.majorityClassNIR * 100).toFixed(1) + "%"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.cls_h0_sub", { theo: (spec.theoreticalChance * 100).toFixed(1), nir: (spec.majorityClassNIR * 100).toFixed(1) })
                 };
             }
 
@@ -1441,30 +1572,30 @@ export default {
                 var r2Cut05 = (z975 * z975) / (z975 * z975 + df);
                 var r2Cut01 = (z995 * z995) / (z995 * z995 + df);
                 card2 = {
-                    eyebrow: "Analytical p < 0.05 R-Squared Cutoff",
-                    value: "R2 >= " + r2Cut05.toFixed(3),
-                    badge: "p<0.01: " + r2Cut01.toFixed(3),
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.reg_cut_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.reg_cut_val", { value: r2Cut05.toFixed(3) }),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p01_badge", { value: r2Cut01.toFixed(3) }),
                     tone: "neutral",
-                    subtitle: "Minimum holdout R-Squared exceeding zero-correlation chance at N = " + spec.nTest
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.reg_cut_sub", { n: spec.nTest })
                 };
             } else if (this.resolvedMode === "survival") {
                 var sig0 = Math.max(0.035, 1 / Math.sqrt(2.4 * spec.nTest));
                 var cCut05 = Math.min(0.95, 0.5 + 1.64485 * sig0);
                 var cCut01 = Math.min(0.98, 0.5 + 2.32635 * sig0);
                 card2 = {
-                    eyebrow: "Analytical p < 0.05 C-Index Cutoff",
-                    value: "C >= " + cCut05.toFixed(3),
-                    badge: "p<0.01: " + cCut01.toFixed(3),
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.surv_cut_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.surv_cut_val", { value: cCut05.toFixed(3) }),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p01_badge", { value: cCut01.toFixed(3) }),
                     tone: "neutral",
-                    subtitle: "Concordance required above 0.50 random hazard ranking at N = " + spec.nTest
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.surv_cut_sub", { n: spec.nTest })
                 };
             } else {
                 card2 = {
-                    eyebrow: "Exact p < 0.05 Cutoff (Combrisson-Jerbi)",
-                    value: (spec.theoAlpha05 * 100).toFixed(1) + "% Acc",
-                    badge: "p<0.01: " + (spec.theoAlpha01 * 100).toFixed(1) + "%",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.cls_cut_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.cls_cut_val", { pct: (spec.theoAlpha05 * 100).toFixed(1) }),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p01_pct_badge", { pct: (spec.theoAlpha01 * 100).toFixed(1) }),
                     tone: "neutral",
-                    subtitle: "Exact inverse-binomial critical accuracy at N = " + spec.nTest + " (NIR p<0.05: " + (spec.nirAlpha05 * 100).toFixed(1) + "%)"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.cls_cut_sub", { n: spec.nTest, nir: (spec.nirAlpha05 * 100).toFixed(1) })
                 };
             }
 
@@ -1480,13 +1611,19 @@ export default {
                         }
                     }
                     card3 = {
-                        eyebrow: "Best Model vs. Chance",
-                        value: bestObs.name + (bestObs.r2 !== null ? " (R2 " + bestObs.r2.toFixed(3) + ")" : ""),
-                        badge: topEmp ? "p_perm = " + this.formatPValue(topEmp.pPermPaired) : (bestObs.score !== null ? "RMSE " + bestObs.score.toFixed(3) : "Selected"),
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_model_eyebrow"),
+                        value: bestObs.r2 !== null
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_reg_val", { name: bestObs.name, r2: bestObs.r2.toFixed(3) })
+                            : bestObs.name,
+                        badge: topEmp
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p_perm_badge", { p: this.formatPValue(topEmp.pPermPaired) })
+                            : (bestObs.score !== null
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.rmse_badge", { value: bestObs.score.toFixed(3) })
+                                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.selected_badge")),
                         tone: topEmp ? (topEmp.pPermPaired < 0.05 ? "pos" : "warn") : "pos",
                         subtitle: topEmp
-                            ? "Empirical CV R2 " + this.formatNumber(topEmp.realMean, 3) + " vs. Null " + this.formatNumber(topEmp.nullMean, 3)
-                            : "Holdout RMSE = " + this.formatNumber(bestObs.score, 3)
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_reg_emp_sub", { real: this.formatNumber(topEmp.realMean, 3), nullVal: this.formatNumber(topEmp.nullMean, 3) })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_reg_obs_sub", { value: this.formatNumber(bestObs.score, 3) })
                     };
                 } else if (this.resolvedMode === "survival") {
                     for (bIdx = 1; bIdx < obsList.length; bIdx++) {
@@ -1495,13 +1632,17 @@ export default {
                         }
                     }
                     card3 = {
-                        eyebrow: "Best Model vs. Chance",
-                        value: bestObs.name + (bestObs.score !== null ? " (C " + bestObs.score.toFixed(3) + ")" : ""),
-                        badge: topEmp ? "p_perm = " + this.formatPValue(topEmp.pPermPaired) : "vs. 0.50",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_model_eyebrow"),
+                        value: bestObs.score !== null
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_surv_val", { name: bestObs.name, cIndex: bestObs.score.toFixed(3) })
+                            : bestObs.name,
+                        badge: topEmp
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p_perm_badge", { p: this.formatPValue(topEmp.pPermPaired) })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.vs_050_badge"),
                         tone: (topEmp ? topEmp.pPermPaired < 0.05 : (bestObs.score || 0) > 0.55) ? "pos" : "warn",
                         subtitle: topEmp
-                            ? "Empirical CV C-Index " + this.formatNumber(topEmp.realMean, 3) + " vs. Null " + this.formatNumber(topEmp.nullMean, 3)
-                            : "Holdout Harrell's C-Index = " + this.formatNumber(bestObs.score, 3)
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_surv_emp_sub", { real: this.formatNumber(topEmp.realMean, 3), nullVal: this.formatNumber(topEmp.nullMean, 3) })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_surv_obs_sub", { value: this.formatNumber(bestObs.score, 3) })
                     };
                 } else {
                     for (bIdx = 1; bIdx < obsList.length; bIdx++) {
@@ -1511,30 +1652,32 @@ export default {
                     }
                     var accPctStr = bestObs.score !== null ? (bestObs.score * 100).toFixed(1) + "%" : "-";
                     var pBadge = topEmp
-                        ? "p_perm = " + this.formatPValue(topEmp.pPermPaired)
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p_perm_badge", { p: this.formatPValue(topEmp.pPermPaired) })
                         : bestObs.binomP !== null
-                            ? "p_binom = " + this.formatPValue(bestObs.binomP)
-                            : "Selected";
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p_binom_badge", { p: this.formatPValue(bestObs.binomP) })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.selected_badge");
                     var passes = topEmp ? topEmp.pPermPaired < 0.05 : (bestObs.binomP !== null ? bestObs.binomP < 0.05 : false);
                     card3 = {
-                        eyebrow: "Best Model vs. Chance",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_model_eyebrow"),
                         value: bestObs.name + " (" + accPctStr + ")",
                         badge: pBadge,
                         tone: passes ? "pos" : "warn",
                         subtitle: bestObs.auroc !== null
-                            ? "Holdout AUROC = " + bestObs.auroc.toFixed(3) + (passes ? " · Exceeds exact p < 0.05 cutoff" : " · Within small-sample chance zone")
+                            ? (passes
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_cls_auroc_pass", { auroc: bestObs.auroc.toFixed(3) })
+                                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_cls_auroc_chance", { auroc: bestObs.auroc.toFixed(3) }))
                             : passes
-                                ? "Exceeds exact p < 0.05 Combrisson-Jerbi cutoff"
-                                : "Below exact small-sample p < 0.05 threshold"
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_cls_pass")
+                                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_cls_chance")
                     };
                 }
             } else {
                 card3 = {
-                    eyebrow: "Best Model vs. Chance",
-                    value: topEmp ? topEmp.model : "Select Model",
-                    badge: topEmp ? "p = " + this.formatPValue(topEmp.pPermPaired) : "-",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.best_model_eyebrow"),
+                    value: topEmp ? topEmp.model : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.select_model_placeholder"),
+                    badge: topEmp ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.p_short_badge", { p: this.formatPValue(topEmp.pPermPaired) }) : "-",
                     tone: topEmp && topEmp.pPermPaired < 0.05 ? "pos" : "neutral",
-                    subtitle: "Select trained models in Step 2 to overlay observed holdout performance"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.select_model_sub")
                 };
             }
 
@@ -1542,19 +1685,19 @@ export default {
             var card4;
             if (topEmp) {
                 card4 = {
-                    eyebrow: "Empirical Null Separation (" + topEmp.primaryMetric + ")",
-                    value: "d = " + this.formatNumber(topEmp.cohensD, 2),
-                    badge: "Paired p = " + this.formatPValue(topEmp.pPermPaired),
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.emp_sep_eyebrow_metric", { metric: topEmp.primaryMetric }),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.cohens_d_val", { value: this.formatNumber(topEmp.cohensD, 2) }),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.paired_p_badge", { p: this.formatPValue(topEmp.pPermPaired) }),
                     tone: topEmp.pPermPaired < 0.05 ? "pos" : "warn",
-                    subtitle: topEmp.model + ": Real " + this.formatNumber(topEmp.realMean, 3) + " vs. Permuted " + this.formatNumber(topEmp.nullMean, 3) + " (" + topEmp.nIter + " perms)"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.emp_sep_sub", { model: topEmp.model, real: this.formatNumber(topEmp.realMean, 3), nullVal: this.formatNumber(topEmp.nullMean, 3), count: topEmp.nIter })
                 };
             } else {
                 card4 = {
-                    eyebrow: "Empirical Null Separation",
-                    value: "Ready — Run Permutations",
-                    badge: this.form.iter2 + " x " + this.form.iter + "-fold",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.emp_sep_eyebrow"),
+                    value: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.emp_sep_ready_val"),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.emp_sep_plan_badge", { perms: this.form.iter2, folds: this.form.iter }),
                     tone: "neutral",
-                    subtitle: "Click Run Empirical Permutations above to compute Cohen's d & paired permutation p-values"
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.emp_sep_ready_sub")
                 };
             }
 
@@ -1589,24 +1732,26 @@ export default {
             var defs = [
                 {
                     key: "distributions",
-                    title: "Real vs. Permuted Null Distributions",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.pub_plots.distributions"),
                     filename: "perm_distributions"
                 },
                 {
                     key: "chanceCurve",
-                    title: isCls ? "Combrisson-Jerbi Exact Binomial Chance Curve" : "Empirical p-Value Convergence Curve",
+                    title: isCls
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.pub_plots.chance_curve_cls")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.pub_plots.chance_curve_emp"),
                     filename: "perm_chance_curve"
                 },
                 {
                     key: "stabilityTrace",
-                    title: "Cross-Iteration Stability Trace",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.pub_plots.stability_trace"),
                     filename: "perm_stability_trace"
                 }
             ];
             if (this.vipRows.length > 0) {
                 defs.push({
                     key: "vipStability",
-                    title: (this.resolvedMode === "regression" ? "PLS-R" : "PLS-DA") + " VIP Biomarker Stability",
+                    title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.pub_plots.vip_stability", { method: this.resolvedMode === "regression" ? "PLS-R" : "PLS-DA" }),
                     filename: "perm_vip_stability"
                 });
             }
@@ -1761,7 +1906,8 @@ export default {
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
                     if (!msg || typeof msg !== "object" || (data && data.success === false)) {
-                        self.errorMessage = (data && (data.error || data.message)) || "Permutation validation failed.";
+                        self.errorMessage = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.perm_failed");
+                        self.loading = false;
                         return;
                     }
                     self.result = msg;
@@ -1771,12 +1917,11 @@ export default {
                     if (Array.isArray(msg.empiricalDistributions) && msg.empiricalDistributions.length > 0) {
                         self.activeInteractiveView = "density";
                     }
+                    self.loading = false;
                 })
                 .catch(function(err) {
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.errorMessage = errMsg || (err && err.message) || "Failed to run permutation chance validation.";
-                })
-                .finally(function() {
+                    self.errorMessage = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.perm_request_failed");
                     self.loading = false;
                 });
         },
@@ -1882,24 +2027,22 @@ export default {
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
                     if (!msg || typeof msg !== "object" || (data && data.success === false)) {
-                        self.lcError = (data && (data.error || data.message)) || "Sample-size forecast failed.";
+                        self.lcError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.lc_failed");
+                        self.lcLoading = false;
                         return;
                     }
                     self.lcResult = msg;
                     self.lcIsCached = Boolean(cacheRes && cacheRes.cached);
                     self.lcCachedAt = cacheRes && cacheRes.cachedAt ? cacheRes.cachedAt : Date.now();
+                    self.lcLoading = false;
                 })
                 .catch(function(err) {
                     if (axios.isCancel(err) || self._lcCancelSource !== cancelSrc) {
                         return;
                     }
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.lcError = errMsg || (err && err.message) || "Failed to compute learning-curve sample-size forecast.";
-                })
-                .finally(function() {
-                    if (self._lcCancelSource === cancelSrc) {
-                        self.lcLoading = false;
-                    }
+                    self.lcError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.lc_request_failed");
+                    self.lcLoading = false;
                 });
         },
         downloadLearningCurveSvg: function() {
@@ -1920,21 +2063,30 @@ export default {
             }
             return "warning";
         },
+        formatUnitLabel: function(rawUnit) {
+            if (!rawUnit || String(rawUnit).toLowerCase() === "samples") {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.units.samples");
+            }
+            return String(rawUnit);
+        },
         lcFitStatusLabel: function(fit) {
             var st = fit && fit.status ? String(fit.status) : "";
             if (st === "converged") {
-                return "Converged";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.fit_converged");
             }
             if (st === "insufficient_points") {
-                return "Insufficient points";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.fit_insufficient");
             }
-            return "Flat signal";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.fit_flat");
         },
         formatTargetN: function(nVal, unitLabel) {
             if (nVal === null || typeof nVal === "undefined" || !isFinite(Number(nVal))) {
-                return "Not reached";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.not_reached");
             }
-            return String(Math.round(Number(nVal))) + " " + (unitLabel || "samples");
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.lc_results.target_n_units", {
+                n: String(Math.round(Number(nVal))),
+                unit: this.formatUnitLabel(unitLabel)
+            });
         },
         formatCiPair: function(lo, hi) {
             if (lo === null || typeof lo === "undefined" || hi === null || typeof hi === "undefined" || isNaN(Number(lo)) || isNaN(Number(hi))) {
@@ -1965,7 +2117,7 @@ export default {
             if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
                 navigator.clipboard.writeText(str)
                     .then(function() {
-                        self.$message.success("Grant power statement copied to clipboard.");
+                        self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.grant_copied"));
                     })
                     .catch(function() {
                         self.fallbackCopyText(str);
@@ -1985,9 +2137,9 @@ export default {
                 ta.select();
                 document.execCommand("copy");
                 document.body.removeChild(ta);
-                this.$message.success("Grant power statement copied to clipboard.");
+                this.$message.success(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.grant_copied"));
             } catch (e) {
-                this.$message.warning("Could not copy automatically. Please select and copy the statement.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.grant_copy_fallback"));
             }
         },
         downloadCsv: function(kind) {
@@ -2131,6 +2283,12 @@ export default {
     flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
+}
+
+.perm-ctrl-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .inline-field-chip {

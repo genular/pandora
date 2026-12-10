@@ -76,7 +76,7 @@ export default {
                     {
                         path: "/dashboard",
                         meta: {
-                            title: "dashboard",
+                            title: "dashboard", // i18n-ignore: router meta key resolved via generateRouteTitle()
                         },
                     },
                 ].concat(matched);

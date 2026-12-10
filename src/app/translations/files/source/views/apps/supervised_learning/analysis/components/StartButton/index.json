@@ -5,19 +5,28 @@
         "analysis": {
           "components": {
             "StartButton": {
-              "title": "",
+              "title": "Start analysis",
+              "regime_advisory": {
+                "small_n_collapse": "small-N collapse risk",
+                "overparameterized": "overparameterized (P >= N)",
+                "more_suffix": "; +{count} more",
+                "summary": "1 selected algorithm flagged for this cohort regime (e.g. {preview}) — review recommended, launch remains allowed. | {count} selected algorithms flagged for this cohort regime (e.g. {preview}) — review recommended, launch remains allowed."
+              },
               "dialogs": {
                 "confirm": {
                   "title": "Looks good! Please confirm task submission",
                   "header": "Dataset summary based on your current selection",
                   "sparsity": {
                     "title": "Data sparsity",
-                    "description": "Percentage of missing data"
+                    "description": "Percentage of missing data",
+                    "not_calculated": "Not calculated"
                   },
                   "table": {
                     "features": "Features",
                     "samples": "Samples",
-                    "datapoints": "Datapoints"
+                    "datapoints": "Datapoints",
+                    "download_resample": "Download resample dataset",
+                    "view_resample_errors": "View resample validation errors"
                   },
                   "footer_1": "Now this data will be submitted for processing. You can track the progress of this task in your Dashboard panel.",
                   "footer_2": "Do you wish to proceed?",
@@ -26,8 +35,81 @@
                     "process": "Process"
                   }
                 },
+                "download_links": {
+                  "title": "Download links"
+                },
                 "cancel": {
                   "message": "Are you sure you want to close and cancel this submission?"
+                },
+                "validation_issues": {
+                  "unknown_title": "Validation error: {code}",
+                  "no_details": "Pre-analysis validation failed without additional server details.",
+                  "codes": {
+                    "invalid_columns": {
+                      "title": "Invalid or missing column values detected",
+                      "description": "One or more selected columns contain missing (NA) or non-numeric entries."
+                    },
+                    "no_resamples": {
+                      "title": "No valid resamples could be generated",
+                      "description": "Adjust your selected predictors, enable imputation (e.g., medianImpute), or change the partition split."
+                    },
+                    "queue_exists": {
+                      "title": "An identical analysis queue already exists",
+                      "description": "Check your Dashboard for an existing job with the same dataset, features, models, and preprocessing settings."
+                    },
+                    "source_not_found": {
+                      "title": "Source dataset file not found",
+                      "description": "The selected workspace file could not be accessed on the server. Return to Workspace and re-select or re-upload the file."
+                    },
+                    "conflicting_preprocess": {
+                      "title": "Conflicting preprocessing methods",
+                      "description": "One or more selected preprocessing transformations cannot be combined (for example, CLR with standardization/BoxCox/YeoJohnson, or multiple imputation/transformation methods)."
+                    },
+                    "missing_survival_time": {
+                      "title": "Survival Time Column required",
+                      "description": "Select a numeric follow-up time column in Step 1 before starting a Survival Analysis job."
+                    },
+                    "invalid_survival_time_column": {
+                      "title": "Invalid Survival Time Column selection",
+                      "description": "The selected survival time column is missing from the dataset or conflicts with the outcome/group column."
+                    },
+                    "invalid_survival_time": {
+                      "title": "Invalid survival follow-up times",
+                      "description": "Survival follow-up time must contain strictly numeric, non-negative (> 0) values without excessive missing entries."
+                    },
+                    "invalid_survival_event_levels": {
+                      "title": "Invalid survival event indicator",
+                      "description": "Survival event outcome must be binary (0 = censored, 1 = event)."
+                    },
+                    "insufficient_survival_events": {
+                      "title": "Too few survival events",
+                      "description": "At least several observed events (status = 1) are required in both training and test splits for survival modeling."
+                    },
+                    "invalid_group_column": {
+                      "title": "Invalid Subject / Group ID Column",
+                      "description": "The selected Subject / Group ID column was not found or overlaps with the outcome or survival time column."
+                    },
+                    "insufficient_group_levels": {
+                      "title": "Too few unique Subject / Group IDs",
+                      "description": "Group-blocked splitting requires at least 2 distinct subject/group IDs to form train and test partitions without leakage."
+                    },
+                    "invalid_survival_packages": {
+                      "title": "Selected models do not support Survival Analysis",
+                      "description": "Clear incompatible models in Step 2 and select models marked as Survival-compatible."
+                    },
+                    "invalid_regression_packages": {
+                      "title": "Selected models do not support Continuous Regression",
+                      "description": "Clear classification-only models in Step 2 and select Regression-compatible models."
+                    },
+                    "non_numeric_regression_outcome": {
+                      "title": "Outcome variable is not numeric",
+                      "description": "Continuous Regression mode requires a numeric response column."
+                    },
+                    "insufficient_regression_unique_values": {
+                      "title": "Too few distinct outcome values for Regression",
+                      "description": "Continuous Regression requires at least 5 distinct numeric values (use Classification mode for categorical or binary targets)."
+                    }
+                  }
                 },
                 "errors": {
                   "title": "Following errors needs to be corrected",
@@ -44,14 +126,42 @@
                     "insufficient_survival_events": "Too few survival events in this resample partition.",
                     "insufficient_samples": "Too few valid samples in this resample partition.",
                     "split_too_small": "Resample test holdout is too small for reliable evaluation.",
+                    "non_numeric_outcome": "Selected outcome must be numeric in this mode.",
+                    "insufficient_unique_values": "Too few distinct outcome values in this resample.",
                     "non_numeric_regression_outcome": "Selected outcome must be numeric for regression.",
                     "insufficient_regression_unique_values": "Regression requires at least 5 distinct numeric outcome values.",
                     "invalid_regression_unique_values": "Regression requires at least 5 distinct numeric outcome values.",
-                    "insufficient_group_levels": "Group-blocked splitting requires at least 2 distinct subject/group IDs."
+                    "insufficient_group_levels": "Group-blocked splitting requires at least 2 distinct subject/group IDs.",
+                    "generic_failed": "Resample partition failed validation."
                   }
                 }
               },
+              "messages": {
+                "validation_canceled": "Validation request cancelled.",
+                "added_median_impute_revalidating": "Added medianImpute preprocessing. Re-validating dataset...",
+                "exclude_resolve_manual": "Could not resolve column positions automatically. Please exclude them manually in the Exclude dropdown.",
+                "all_predictors_excluded": "All explicitly selected predictors were excluded. Please select at least one valid predictor column.",
+                "excluded_columns_revalidating": "Excluded 1 column. Re-validating dataset... | Excluded {count} columns. Re-validating dataset...",
+                "exclude_resolve_failed": "Failed to resolve invalid columns for exclusion."
+              },
+              "warnings": {
+                "incompatible_models": "Selected model(s) are incompatible with {mode} mode or outcome classes ({models}). Remove or replace disabled models in Step 2.",
+                "survival_time_required": "Survival Analysis mode requires selecting a Survival Time Column in Step 1.",
+                "survival_time_same_as_outcome": "Survival Time Column must be different from the Survival Event (Outcome) column.",
+                "group_same_as_outcome": "Subject / Group ID Column must be different from the Response / Outcome column.",
+                "group_same_as_survival_time": "Subject / Group ID Column must be different from the Survival Time Column.",
+                "batch_same_as_outcome": "Batch / Plate / Site Column must be different from the Response / Outcome column.",
+                "batch_same_as_survival_time": "Batch / Plate / Site Column must be different from the Survival Time Column.",
+                "covariate_same_as_outcome": "Nuisance covariate '{column}' must be different from the Response / Outcome column.",
+                "covariate_same_as_survival_time": "Nuisance covariate '{column}' must be different from the Survival Time Column.",
+                "timepoint_same_as_outcome": "Timepoint / Visit Column must be different from the Response / Outcome column.",
+                "timepoint_same_as_survival_time": "Timepoint / Visit Column must be different from the Survival Time Column.",
+                "regression_min_unique": "Regression mode requires a numeric outcome with at least 5 distinct values.",
+                "regression_numeric_required": "Regression mode requires a numeric outcome variable.",
+                "regression_small_holdout": "Test holdout appears smaller than 5 rows; consider decreasing the train split percentage for stable regression metrics."
+              },
               "other": {
+                "validate_data": "Validate data",
                 "loading_data": "Uploading data, please wait...",
                 "misssing_features": "Please select at least 2 Features to analyze",
                 "misssing_packages": "Invalid number of Packages selected",

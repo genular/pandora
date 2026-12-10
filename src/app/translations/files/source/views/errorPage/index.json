@@ -1,5 +1,17 @@
 {
-	"views": {
-		"errorPage": {}
-	}
+  "views": {
+    "errorPage": {
+      "page401": {
+        "oops": "Oops!",
+        "subtitle": "You do not have permission to access this page.",
+        "image_alt": "Illustration of dropped ice cream",
+        "dialog_title": "Access denied"
+      },
+      "page404": {
+        "oops": "Oops!",
+        "headline": "Unexpected Error",
+        "reinitialize": "Reinitialize application"
+      }
+    }
+  }
 }

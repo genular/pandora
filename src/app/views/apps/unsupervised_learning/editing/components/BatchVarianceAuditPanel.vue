@@ -3,19 +3,42 @@
         <div class="bva-card bva-control-card">
             <div class="bva-header">
                 <div class="bva-title-block">
-                    <h3 class="bva-title">Batch &amp; Metadata Variance Audit</h3>
+                    <h3 class="bva-title">{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.title") }}</h3>
                     <p class="bva-subtitle">
-                        Quantify technical vs. biological variance via PVCA-lite and marginal PERMANOVA, detect pairwise confounding, and preview batch correction before modeling.
+                        {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.subtitle") }}
                     </p>
                 </div>
                 <el-tag v-if="activePreProcess.length > 0" size="mini" type="info" class="bva-pp-tag">
-                    Pre-process: {{ activePreProcess.join(", ") }}
+                    {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.preprocess_tag", { methods: activePreProcess.join(", ") }) }}
                 </el-tag>
             </div>
 
+            <el-collapse v-model="helpOpen" class="pandora-help-collapse">
+                <el-collapse-item name="guide">
+                    <template slot="title">
+                        <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.help.title") }}</span>
+                    </template>
+                    <p>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.help.intro") }}</p>
+                    <ul>
+                        <li>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.help.pvca") }}</li>
+                        <li>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.help.permanova") }}</li>
+                        <li>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.help.exploratory_caveat") }}</li>
+                        <li>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.help.confounding") }}</li>
+                    </ul>
+                </el-collapse-item>
+            </el-collapse>
+
             <div class="bva-controls-grid">
                 <div class="bva-field bva-field-wide">
-                    <label class="bva-label">Metadata Factors (1&ndash;8) <span class="bva-req">*</span></label>
+                    <label class="bva-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.factors_label") }} <span class="bva-req">*</span></span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.factors_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.factors_tooltip')"
+                            placement="top"
+                        />
+                    </label>
                     <el-select
                         v-model="selectedFactors"
                         size="small"
@@ -24,7 +47,7 @@
                         collapse-tags
                         filterable
                         clearable
-                        placeholder="Select 1 to 8 metadata columns"
+                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.factors_placeholder')"
                         class="bva-full-control"
                     >
                         <el-option
@@ -40,13 +63,20 @@
                 </div>
 
                 <div class="bva-field">
-                    <label class="bva-label">Primary Batch Column (optional)</label>
+                    <label class="bva-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.batch_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.batch_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.batch_tooltip')"
+                            placement="top"
+                        />
+                    </label>
                     <el-select
                         v-model="batchColumn"
                         size="small"
                         filterable
                         clearable
-                        placeholder="Enables adjustment preview"
+                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.batch_placeholder')"
                         class="bva-full-control"
                         @change="handleBatchChange"
                     >
@@ -64,13 +94,20 @@
                 </div>
 
                 <div class="bva-field">
-                    <label class="bva-label">Primary Outcome Column (optional)</label>
+                    <label class="bva-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.outcome_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.outcome_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.outcome_tooltip')"
+                            placement="top"
+                        />
+                    </label>
                     <el-select
                         v-model="outcomeColumn"
                         size="small"
                         filterable
                         clearable
-                        placeholder="Highlights batch × outcome"
+                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.outcome_placeholder')"
                         class="bva-full-control"
                         @change="handleOutcomeChange"
                     >
@@ -88,7 +125,15 @@
                 </div>
 
                 <div class="bva-field">
-                    <label class="bva-label">Preview Method</label>
+                    <label class="bva-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.preview_method_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.preview_method_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.preview_method_tooltip')"
+                            :max-width="340"
+                            placement="top"
+                        />
+                    </label>
                     <el-select v-model="previewMethod" size="small" class="bva-full-control">
                         <el-option
                             v-for="opt in methodOptions"
@@ -100,7 +145,14 @@
                 </div>
 
                 <div class="bva-field">
-                    <label class="bva-label">PERMANOVA Perms</label>
+                    <label class="bva-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.permanova_perms_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.permanova_perms_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.permanova_perms_tooltip')"
+                            placement="top"
+                        />
+                    </label>
                     <el-radio-group v-model="permutations" size="mini" class="bva-perm-group">
                         <el-radio-button :label="99">99</el-radio-button>
                         <el-radio-button :label="199">199</el-radio-button>
@@ -118,7 +170,7 @@
                     :disabled="!canRunAudit"
                     @click="runAudit"
                 >
-                    Run Variance Audit
+                    {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.run_audit") }}
                 </el-button>
                 <el-button
                     v-if="batchColumn"
@@ -128,7 +180,7 @@
                     :disabled="!fileId"
                     @click="openInSimon"
                 >
-                    Configure Train-Only Adjustment in SIMON &rarr;
+                    {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.open_in_simon") }}
                 </el-button>
             </div>
 
@@ -146,10 +198,9 @@
 
         <div v-if="!result && !loading" key="bva-empty-state" class="bva-empty-card">
             <i class="el-icon-s-operation bva-empty-icon"></i>
-            <div class="bva-empty-title">No variance audit run yet</div>
+            <div class="bva-empty-title">{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.empty.title") }}</div>
             <div class="bva-empty-text">
-                Choose 1&ndash;8 candidate metadata factors (plus an optional primary batch and outcome column), then click
-                <strong>Run Variance Audit</strong>.
+                {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.empty.description", { action: $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.run_audit") }) }}
             </div>
         </div>
 
@@ -175,22 +226,50 @@
 
             <div class="bva-kpi-grid">
                 <div class="bva-kpi-card">
-                    <div class="bva-kpi-label">Batch Variance (Before &rarr; After)</div>
+                    <div class="bva-kpi-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.batch_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.batch_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.batch_tooltip')"
+                            placement="top"
+                        />
+                    </div>
                     <div class="bva-kpi-value">{{ batchKpiValue }}</div>
                     <div class="bva-kpi-sub">{{ batchKpiSub }}</div>
                 </div>
                 <div class="bva-kpi-card">
-                    <div class="bva-kpi-label">Outcome Variance (Before &rarr; After)</div>
+                    <div class="bva-kpi-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.outcome_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.outcome_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.outcome_tooltip')"
+                            placement="top"
+                        />
+                    </div>
                     <div class="bva-kpi-value">{{ outcomeKpiValue }}</div>
                     <div class="bva-kpi-sub">{{ outcomeKpiSub }}</div>
                 </div>
                 <div class="bva-kpi-card">
-                    <div class="bva-kpi-label">Residual Unexplained</div>
+                    <div class="bva-kpi-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.residual_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.residual_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.residual_tooltip')"
+                            placement="top"
+                        />
+                    </div>
                     <div class="bva-kpi-value">{{ residualKpiValue }}</div>
                     <div class="bva-kpi-sub">{{ residualKpiSub }}</div>
                 </div>
                 <div class="bva-kpi-card" :class="confoundingKpiClass">
-                    <div class="bva-kpi-label">Confounding Risk</div>
+                    <div class="bva-kpi-label bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.confounding_label") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.confounding_label')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.confounding_tooltip')"
+                            placement="top"
+                        />
+                    </div>
                     <div class="bva-kpi-value">{{ confoundingRiskLabel }}</div>
                     <div class="bva-kpi-sub">{{ confoundingKpiSub }}</div>
                 </div>
@@ -199,13 +278,22 @@
             <div class="bva-card">
                 <div class="bva-section-toolbar">
                     <div class="bva-section-head">
-                        <h4 class="bva-section-title">PVCA-lite Variance Partitioning</h4>
+                        <h4 class="bva-section-title bva-label-with-help">
+                            <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.title") }}</span>
+                            <help-tooltip
+                                :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.title')"
+                                :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.tooltip')"
+                                placement="top"
+                            />
+                        </h4>
                         <span class="bva-section-sub">
-                            Weighted across {{ pvcaBefore.pcsRetained || 0 }} PCs ({{ formatNum(pvcaBefore.cumulativeVariancePct, 1) }}% cumulative variance, n={{ pvcaBefore.nCompleteRows || 0 }} complete rows, {{ varianceTypeLabel }}).
+                            {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.subtitle", { pcs: pvcaBefore.pcsRetained || 0, cumVar: formatNum(pvcaBefore.cumulativeVariancePct, 1), rows: pvcaBefore.nCompleteRows || 0, varianceType: varianceTypeLabel }) }}
                         </span>
                     </div>
                     <div class="bva-toolbar-actions">
-                        <el-button size="mini" plain icon="el-icon-download" @click="downloadPvcaSvg">SVG</el-button>
+                        <el-button size="mini" plain icon="el-icon-download" @click="downloadPvcaSvg">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.svg") }}
+                        </el-button>
                         <el-button
                             size="mini"
                             :type="isPvcaPinned ? 'primary' : 'default'"
@@ -213,7 +301,7 @@
                             :icon="isPvcaPinned ? 'el-icon-check' : 'el-icon-paperclip'"
                             @click="togglePinPvca"
                         >
-                            {{ isPvcaPinned ? "Pinned" : "+ Pin" }}
+                            {{ isPvcaPinned ? $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.pinned") : $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.pin") }}
                         </el-button>
                     </div>
                 </div>
@@ -230,11 +318,13 @@
             <div v-if="hasPcaComparison" key="bva-pca-compare-card" class="bva-card">
                 <div class="bva-section-toolbar">
                     <div class="bva-section-head">
-                        <h4 class="bva-section-title">PCA PC1 &ndash; PC2 Preview: Before vs. After {{ activeMethodLabel }}</h4>
+                        <h4 class="bva-section-title">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.title", { method: activeMethodLabel }) }}
+                        </h4>
                         <span class="bva-section-sub">
                             {{ pcaPointsCaption }}
                             <span v-if="result.batchReport && result.batchReport.applied === false">
-                                &middot; No adjustment applied by preview fit.
+                                &middot; {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.no_adjustment_applied") }}
                             </span>
                         </span>
                     </div>
@@ -245,10 +335,12 @@
                             size="mini"
                             @change="renderPcaCharts"
                         >
-                            <el-radio-button label="batch">Batch</el-radio-button>
-                            <el-radio-button label="outcome">Outcome</el-radio-button>
+                            <el-radio-button :label="'batch'">{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.color_batch") }}</el-radio-button>
+                            <el-radio-button :label="'outcome'">{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.color_outcome") }}</el-radio-button>
                         </el-radio-group>
-                        <el-button size="mini" plain icon="el-icon-download" @click="downloadPcaSvg">SVG</el-button>
+                        <el-button size="mini" plain icon="el-icon-download" @click="downloadPcaSvg">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.svg") }}
+                        </el-button>
                         <el-button
                             size="mini"
                             :type="isPcaPinned ? 'primary' : 'default'"
@@ -256,18 +348,18 @@
                             :icon="isPcaPinned ? 'el-icon-check' : 'el-icon-paperclip'"
                             @click="togglePinPca"
                         >
-                            {{ isPcaPinned ? "Pinned" : "+ Pin" }}
+                            {{ isPcaPinned ? $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.pinned") : $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.actions.pin") }}
                         </el-button>
                     </div>
                 </div>
 
                 <div class="bva-pca-grid">
                     <div key="bva-pca-before-pane" class="bva-pca-pane">
-                        <div class="bva-pca-pane-title">Before Adjustment</div>
+                        <div class="bva-pca-pane-title">{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.before_pane") }}</div>
                         <div ref="pcaBeforeChart" class="bva-pca-box"></div>
                     </div>
                     <div key="bva-pca-after-pane" class="bva-pca-pane">
-                        <div class="bva-pca-pane-title">After {{ activeMethodLabel }} Preview</div>
+                        <div class="bva-pca-pane-title">{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.after_pane", { method: activeMethodLabel }) }}</div>
                         <div ref="pcaAfterChart" class="bva-pca-box"></div>
                     </div>
                 </div>
@@ -275,43 +367,80 @@
 
             <div v-else-if="result.pcaBefore" key="bva-pca-hint-card" class="bva-hint-card">
                 <i class="el-icon-info"></i>
-                <span>Select a <strong>Primary Batch Column</strong> above and re-run the audit to display the side-by-side Before vs. After PC1&ndash;PC2 scatter preview.</span>
+                <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.hint_select_batch", { field: $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.batch_label") }) }}</span>
             </div>
 
             <div class="bva-card">
                 <div class="bva-section-head bva-mb-10">
-                    <h4 class="bva-section-title">Marginal PERMANOVA (vegan::adonis2)</h4>
+                    <h4 class="bva-section-title bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.title") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.title')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.tooltip')"
+                            placement="top"
+                        />
+                    </h4>
                     <span v-if="result.permanova" class="bva-section-sub">
-                        Euclidean distance &middot; by margin &middot; {{ result.permanova.permutations }} permutations &middot; n={{ result.permanova.nRows }}
+                        {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.subtitle", { perms: result.permanova.permutations, rows: result.permanova.nRows }) }}
                         <span v-if="isPermanovaSubsampled">
-                            (stratified subsample from {{ result.summary ? result.summary.completeRows : result.permanova.nRows }} complete rows)
+                            {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.subsampled_note", { total: result.summary ? result.summary.completeRows : result.permanova.nRows }) }}
                         </span>
                     </span>
                 </div>
 
                 <div v-if="permanovaRows.length > 0" class="bva-table-scroll">
                     <el-table :data="permanovaRows" size="mini" border stripe style="width: 100%">
-                        <el-table-column prop="factor" label="Factor" min-width="170" show-overflow-tooltip>
+                        <el-table-column prop="factor" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_factor')" min-width="170" show-overflow-tooltip>
                             <template slot-scope="scope">
                                 <span :class="{ 'bva-muted-strong': scope.row.isResidual }">{{ scope.row.factor }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="df" label="Df" width="80" align="right">
+                        <el-table-column prop="df" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_df')" width="96" align="right">
+                            <template slot="header" slot-scope="headerScope">
+                                <span class="bva-th-help" :data-col-idx="headerScope.$index">
+                                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_df") }}</span>
+                                    <help-tooltip
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_df')"
+                                        :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_df_tooltip')"
+                                        placement="top"
+                                    />
+                                </span>
+                            </template>
                             <template slot-scope="scope">
                                 <span class="bva-num">{{ scope.row.df !== null && typeof scope.row.df !== "undefined" ? scope.row.df : "—" }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="r2Pct" label="R² (%)" width="110" align="right">
+                        <el-table-column prop="r2Pct" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_r2')" width="122" align="right">
+                            <template slot="header" slot-scope="headerScope">
+                                <span class="bva-th-help" :data-col-idx="headerScope.$index">
+                                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_r2") }}</span>
+                                    <help-tooltip
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_r2')"
+                                        :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_r2_tooltip')"
+                                        placement="top"
+                                    />
+                                </span>
+                            </template>
                             <template slot-scope="scope">
                                 <span class="bva-num">{{ formatNum(scope.row.r2Pct, 2) }}%</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="fStat" label="Pseudo-F" width="110" align="right">
+                        <el-table-column prop="fStat" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_pseudo_f')" width="128" align="right">
+                            <template slot="header" slot-scope="headerScope">
+                                <span class="bva-th-help" :data-col-idx="headerScope.$index">
+                                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_pseudo_f") }}</span>
+                                    <help-tooltip
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_pseudo_f')"
+                                        :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_pseudo_f_tooltip')"
+                                        placement="top"
+                                    />
+                                </span>
+                            </template>
                             <template slot-scope="scope">
                                 <span class="bva-num">{{ formatNum(scope.row.fStat, 3) }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="pValue" label="p-value" width="110" align="right">
+                        <el-table-column prop="pValue" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.col_p_value')" width="110" align="right">
                             <template slot-scope="scope">
                                 <span class="bva-num" :class="{ 'bva-sig': isSignificant(scope.row.pValue) }">
                                     {{ formatP(scope.row.pValue) }}
@@ -321,56 +450,85 @@
                     </el-table>
                 </div>
                 <div v-else class="bva-gentle-note">
-                    {{ result.permanovaError || "Marginal PERMANOVA results are unavailable for this factor configuration." }}
+                    {{ result.permanovaError || $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.permanova.unavailable") }}
                 </div>
             </div>
 
             <div class="bva-card">
                 <div class="bva-section-head bva-mb-10">
-                    <h4 class="bva-section-title">Pairwise Confounding Matrix</h4>
+                    <h4 class="bva-section-title bva-label-with-help">
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.title") }}</span>
+                        <help-tooltip
+                            :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.title')"
+                            :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.tooltip')"
+                            placement="top"
+                        />
+                    </h4>
                     <span class="bva-section-sub">
-                        Association strength across metadata factors, batch, and outcome (severe when strength &ge; 0.70 or a batch contains a single class).
+                        {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.subtitle") }}
                     </span>
                 </div>
 
                 <div v-if="confoundingPairsList.length > 0" class="bva-table-scroll">
                     <el-table :data="confoundingPairsList" size="mini" border stripe style="width: 100%">
-                        <el-table-column prop="factorA" label="Factor A" min-width="145" show-overflow-tooltip>
+                        <el-table-column prop="factorA" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_factor_a')" min-width="145" show-overflow-tooltip>
                             <template slot-scope="scope">
                                 <span>{{ scope.row.factorA }}</span>
-                                <span v-if="scope.row.isBatchOutcome" class="bva-bo-badge">Batch &times; Outcome</span>
+                                <span v-if="scope.row.isBatchOutcome" class="bva-bo-badge">{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.batch_outcome_badge") }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="factorB" label="Factor B" min-width="135" show-overflow-tooltip />
-                        <el-table-column prop="metric" label="Metric" min-width="120">
+                        <el-table-column prop="factorB" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_factor_b')" min-width="135" show-overflow-tooltip />
+                        <el-table-column prop="metric" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_metric')" min-width="136">
+                            <template slot="header" slot-scope="headerScope">
+                                <span class="bva-th-help" :data-col-idx="headerScope.$index">
+                                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_metric") }}</span>
+                                    <help-tooltip
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_metric')"
+                                        :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_metric_tooltip')"
+                                        :max-width="330"
+                                        placement="top"
+                                    />
+                                </span>
+                            </template>
                             <template slot-scope="scope">
                                 <span>{{ formatMetricLabel(scope.row.metric) }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="association" label="Strength" min-width="120" align="right">
+                        <el-table-column prop="association" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_strength')" min-width="120" align="right">
                             <template slot-scope="scope">
                                 <span class="bva-num">{{ formatAssociation(scope.row) }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="pValue" label="p-value" width="106" align="right">
+                        <el-table-column prop="pValue" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_p_value')" width="106" align="right">
                             <template slot-scope="scope">
                                 <span class="bva-num" :class="{ 'bva-sig': isSignificant(scope.row.pValue) }">
                                     {{ formatP(scope.row.pValue) }}
                                 </span>
                             </template>
                         </el-table-column>
-                        <el-table-column label="Pure Batch / Zero Cells" min-width="160">
+                        <el-table-column :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_flags')" min-width="192">
+                            <template slot="header" slot-scope="headerScope">
+                                <span class="bva-th-help" :data-col-idx="headerScope.$index">
+                                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_flags") }}</span>
+                                    <help-tooltip
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_flags')"
+                                        :content="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_flags_tooltip')"
+                                        :max-width="340"
+                                        placement="top"
+                                    />
+                                </span>
+                            </template>
                             <template slot-scope="scope">
                                 <span v-if="scope.row.hasPureBatch" class="bva-cell-flag is-severe">
-                                    Pure batch<span v-if="scope.row.hasZeroCells"> &middot; Zero cells</span>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.flag_pure_batch") }}<span v-if="scope.row.hasZeroCells"> &middot; {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.flag_zero_cells") }}</span>
                                 </span>
                                 <span v-else-if="scope.row.hasZeroCells" class="bva-cell-flag is-warn">
-                                    Zero cells
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.flag_zero_cells") }}
                                 </span>
-                                <span v-else class="bva-muted">None</span>
+                                <span v-else class="bva-muted">{{ $t("globals.common.none") }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="severity" label="Severity" width="104" align="center">
+                        <el-table-column prop="severity" :label="$t('views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.col_severity')" width="104" align="center">
                             <template slot-scope="scope">
                                 <span class="bva-sev-pill" :class="'is-' + (scope.row.severity || 'low')">
                                     {{ formatSeverityLabel(scope.row.severity) }}
@@ -380,14 +538,14 @@
                     </el-table>
                 </div>
                 <div v-else class="bva-gentle-note">
-                    Select at least 2 valid metadata factors (or add batch and outcome columns) to evaluate pairwise confounding.
+                    {{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding.empty_hint") }}
                 </div>
             </div>
 
             <div v-if="allWarnings.length > 0" class="bva-warnings-box">
                 <div class="bva-warnings-title">
                     <i class="el-icon-warning-outline"></i>
-                    <span>Audit Notes &amp; Warnings ({{ allWarnings.length }})</span>
+                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.heading", { count: allWarnings.length }) }}</span>
                 </div>
                 <ul class="bva-warnings-list">
                     <li v-for="(msg, idx) in allWarnings" :key="'bva-w-' + idx">{{ msg }}</li>
@@ -407,31 +565,11 @@ import {
 } from "@/utils/figurePack";
 import { downloadTextBlob } from "@/utils/plotMedia";
 import { fetchBatchVarianceAudit } from "@/api/plots";
+import { translateBatchMethod } from "@/utils/i18n";
 
 var PENDING_OUTCOME_KEY = "pandora:pendingAnalysisOutcome";
 var RESIDUAL_COLOR = "#cbd5e1";
-
-var METHOD_OPTIONS = [
-    { value: "eb_combat", label: "Empirical-Bayes ComBat" },
-    { value: "location_only", label: "Batch Mean-Centering" },
-    { value: "ols_residualize", label: "OLS Residualization" },
-    { value: "combat_plus_ols", label: "ComBat + OLS" }
-];
-
-var METHOD_LABEL_MAP = {
-    eb_combat: "Empirical-Bayes ComBat",
-    location_only: "Batch Mean-Centering",
-    ols_residualize: "OLS Residualization",
-    combat_plus_ols: "ComBat + OLS",
-    none: "None"
-};
-
-var METRIC_LABEL_MAP = {
-    cramers_v: "Cram\u00e9r's V",
-    kruskal_epsilon2: "Kruskal \u03b5\u00b2",
-    anova_eta2: "ANOVA \u03b7\u00b2",
-    spearman_rho: "Spearman \u03c1"
-};
+var METHOD_CODES = ["eb_combat", "location_only", "ols_residualize", "combat_plus_ols"];
 
 function asArray(val) {
     if (Array.isArray(val)) {
@@ -526,7 +664,7 @@ function findPvcaPct(pvcaObj, factorName) {
     return null;
 }
 
-function normalizeLabelArray(rawArr, expectedLen) {
+function normalizeLabelArray(rawArr, expectedLen, missingLabel) {
     if (!Array.isArray(rawArr)) {
         return null;
     }
@@ -534,7 +672,7 @@ function normalizeLabelArray(rawArr, expectedLen) {
     for (var i = 0; i < expectedLen; i++) {
         var v = rawArr[i];
         if (v === null || typeof v === "undefined" || v === "" || v === "NA") {
-            out.push("Missing");
+            out.push(missingLabel);
         } else {
             out.push(String(v));
         }
@@ -568,7 +706,7 @@ export default {
     },
     data: function() {
         return {
-            methodOptions: METHOD_OPTIONS,
+            helpOpen: [],
             selectedFactors: [],
             batchColumn: "",
             outcomeColumn: "",
@@ -583,6 +721,15 @@ export default {
         };
     },
     computed: {
+        methodOptions: function() {
+            void (this.$i18n && this.$i18n.locale);
+            return METHOD_CODES.map(function(code) {
+                return {
+                    value: code,
+                    label: translateBatchMethod(code)
+                };
+            });
+        },
         activePreProcess: function() {
             if (!Array.isArray(this.selectedPreProcess)) {
                 return [];
@@ -626,9 +773,11 @@ export default {
                 seen[value] = true;
                 var badge = "";
                 if (isNumeric) {
-                    badge = unique !== null && unique <= 10 ? "num · " + unique + " lvls" : "numeric";
+                    badge = unique !== null && unique <= 10
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.meta_num_levels", { count: unique })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.meta_numeric");
                 } else if (unique !== null) {
-                    badge = unique + " lvls";
+                    badge = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.fields.meta_levels", { count: unique });
                 }
                 out.push({
                     value: value,
@@ -655,12 +804,15 @@ export default {
             return this.result && this.result.pvcaBefore ? this.result.pvcaBefore : {};
         },
         activeMethodLabel: function() {
+            void (this.$i18n && this.$i18n.locale);
             var code = this.summaryObj.previewMethod || this.previewMethod;
-            return METHOD_LABEL_MAP[code] || code;
+            return translateBatchMethod(code);
         },
         varianceTypeLabel: function() {
             var vt = this.pvcaBefore.varianceType;
-            return vt === "type1_sequential" ? "Type I sequential fallback" : "Type II SS";
+            return vt === "type1_sequential"
+                ? this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.variance_type_1")
+                : this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.variance_type_2");
         },
         batchColResolved: function() {
             return this.summaryObj.batchColumn || this.batchColumn || "";
@@ -684,19 +836,22 @@ export default {
         },
         batchKpiSub: function() {
             if (!this.batchColResolved) {
-                return "No primary batch selected";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.no_batch_selected");
             }
             var bef = findPvcaPct(this.result.pvcaBefore, this.batchColResolved);
             if (bef === null) {
-                return this.batchColResolved + " not in PVCA model";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.not_in_pvca", { column: this.batchColResolved });
             }
             var aft = this.result.pvcaAfter ? findPvcaPct(this.result.pvcaAfter, this.batchColResolved) : null;
             if (aft !== null) {
                 var diff = aft - bef;
                 var sign = diff > 0 ? "+" : "";
-                return this.batchColResolved + " (" + sign + formatNumText(diff, 1) + " pp)";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.delta_pp", {
+                    column: this.batchColResolved,
+                    diff: sign + formatNumText(diff, 1)
+                });
             }
-            return this.batchColResolved + " (before only)";
+            return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.before_only", { column: this.batchColResolved });
         },
         outcomeKpiValue: function() {
             if (!this.outcomeColResolved) {
@@ -714,19 +869,22 @@ export default {
         },
         outcomeKpiSub: function() {
             if (!this.outcomeColResolved) {
-                return "No primary outcome selected";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.no_outcome_selected");
             }
             var bef = findPvcaPct(this.result.pvcaBefore, this.outcomeColResolved);
             if (bef === null) {
-                return this.outcomeColResolved + " not in PVCA model";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.not_in_pvca", { column: this.outcomeColResolved });
             }
             var aft = this.result.pvcaAfter ? findPvcaPct(this.result.pvcaAfter, this.outcomeColResolved) : null;
             if (aft !== null) {
                 var diff = aft - bef;
                 var sign = diff > 0 ? "+" : "";
-                return this.outcomeColResolved + " (" + sign + formatNumText(diff, 1) + " pp)";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.delta_pp", {
+                    column: this.outcomeColResolved,
+                    diff: sign + formatNumText(diff, 1)
+                });
             }
-            return this.outcomeColResolved + " (before only)";
+            return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.before_only", { column: this.outcomeColResolved });
         },
         residualKpiValue: function() {
             var bef = toFiniteNumber(this.pvcaBefore.residualPct);
@@ -742,7 +900,15 @@ export default {
         residualKpiSub: function() {
             var featsUsed = this.summaryObj.featuresUsed || 0;
             var featsTotal = this.summaryObj.featuresTotal || featsUsed;
-            return featsUsed + (featsTotal > featsUsed ? " / " + featsTotal : "") + " variable features";
+            if (featsTotal > featsUsed) {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.variable_features_of_total", {
+                    used: featsUsed,
+                    total: featsTotal
+                });
+            }
+            return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.variable_features", {
+                used: featsUsed
+            });
         },
         confoundingPairsList: function() {
             if (!this.result || !Array.isArray(this.result.confoundingPairs)) {
@@ -768,19 +934,16 @@ export default {
                 return Boolean(p && p.severe);
             });
         },
-        confoundingRiskLabel: function() {
+        confoundingRiskLevel: function() {
             if (!this.result) {
-                return "—";
+                return "none";
             }
-            if (this.result.batchOutcomeConfounded) {
-                return "Severe";
-            }
-            if (this.result.severeConfounding) {
-                return "Severe";
+            if (this.result.batchOutcomeConfounded || this.result.severeConfounding) {
+                return "severe";
             }
             var pairs = this.confoundingPairsList;
             if (pairs.length === 0) {
-                return "Single Factor";
+                return "single_factor";
             }
             var hasMod = false;
             var hasMild = false;
@@ -792,12 +955,31 @@ export default {
                 }
             }
             if (hasMod) {
-                return "Moderate";
+                return "moderate";
             }
             if (hasMild) {
-                return "Mild";
+                return "mild";
             }
-            return "Low";
+            return "low";
+        },
+        confoundingRiskLabel: function() {
+            var level = this.confoundingRiskLevel;
+            if (level === "none") {
+                return "—";
+            }
+            if (level === "severe") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.severe");
+            }
+            if (level === "single_factor") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.single_factor");
+            }
+            if (level === "moderate") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.moderate");
+            }
+            if (level === "mild") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.mild");
+            }
+            return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.low");
         },
         confoundingKpiClass: function() {
             if (!this.result) {
@@ -806,10 +988,10 @@ export default {
             if (this.result.batchOutcomeConfounded) {
                 return "is-danger";
             }
-            if (this.result.severeConfounding || this.confoundingRiskLabel === "Moderate") {
+            if (this.result.severeConfounding || this.confoundingRiskLevel === "moderate") {
                 return "is-warn";
             }
-            if (this.confoundingRiskLabel === "Low") {
+            if (this.confoundingRiskLevel === "low") {
                 return "is-ok";
             }
             return "";
@@ -819,41 +1001,60 @@ export default {
                 return "";
             }
             if (this.result.batchOutcomeConfounded) {
-                return "Batch × outcome confounded";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.batch_outcome_confounded");
             }
             var sevN = this.severePairsList.length;
             if (sevN > 0) {
-                return sevN + " severe pair(s) flagged";
+                return this.$tc("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.severe_pairs_flagged", sevN, { count: sevN });
             }
             if (this.confoundingPairsList.length === 0) {
-                return "Add ≥ 2 factors to test";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.add_two_factors");
             }
-            return this.confoundingPairsList.length + " pair(s) checked";
+            var totalPairs = this.confoundingPairsList.length;
+            return this.$tc("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.kpi.pairs_checked", totalPairs, { count: totalPairs });
         },
         confoundingAlertTitle: function() {
             if (this.result && this.result.batchOutcomeConfounded) {
-                return "Severe Batch × Outcome Confounding Detected — Batch Adjustment May Remove True Biological Signal";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding_alert.batch_outcome_title");
             }
-            return "Severe Pairwise Confounding Detected Among Selected Metadata Factors";
+            return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding_alert.general_title");
         },
         confoundingAlertDescription: function() {
             var parts = [];
             var list = this.severePairsList;
             for (var i = 0; i < list.length; i++) {
                 var p = list[i];
-                var metricLbl = METRIC_LABEL_MAP[p.metric] || (p.metric || "assoc");
+                var metricLbl = p.metric
+                    ? this.formatMetricLabel(p.metric)
+                    : this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding_alert.metric_fallback");
                 var valTxt = formatNumText(p.association, 3);
                 var flags = [];
                 if (p.hasPureBatch) {
-                    flags.push("pure batch");
+                    flags.push(this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding_alert.flag_pure_batch"));
                 }
                 if (p.hasZeroCells) {
-                    flags.push("zero cells");
+                    flags.push(this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding_alert.flag_zero_cells"));
                 }
-                parts.push(
-                    p.factorA + " × " + p.factorB + " (" + metricLbl + " = " + valTxt +
-                    (flags.length > 0 ? ", " + flags.join(", ") : "") + ")"
-                );
+                if (flags.length > 0) {
+                    parts.push(
+                        this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding_alert.pair_item_flagged", {
+                            factorA: p.factorA,
+                            factorB: p.factorB,
+                            metric: metricLbl,
+                            value: valTxt,
+                            flags: flags.join(", ")
+                        })
+                    );
+                } else {
+                    parts.push(
+                        this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.confounding_alert.pair_item", {
+                            factorA: p.factorA,
+                            factorB: p.factorB,
+                            metric: metricLbl,
+                            value: valTxt
+                        })
+                    );
+                }
             }
             return parts.join("; ");
         },
@@ -873,10 +1074,18 @@ export default {
             if (!pb) {
                 return "";
             }
-            var base = pb.subsampled
-                ? "Displaying stratified subsample of " + pb.displayedPoints + " / " + pb.totalPoints + " samples."
-                : "Displaying all " + pb.displayedPoints + " samples.";
-            return base + " Colored by " + (this.pcaColorBy === "outcome" && this.hasOutcomeColors ? this.outcomeColResolved : this.batchColResolved) + ".";
+            var colorBy = this.pcaColorBy === "outcome" && this.hasOutcomeColors ? this.outcomeColResolved : this.batchColResolved;
+            if (pb.subsampled) {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.caption_subsampled", {
+                    displayed: pb.displayedPoints,
+                    total: pb.totalPoints,
+                    colorBy: colorBy
+                });
+            }
+            return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.caption_all", {
+                displayed: pb.displayedPoints,
+                colorBy: colorBy
+            });
         },
         isPermanovaSubsampled: function() {
             return Boolean(
@@ -903,7 +1112,7 @@ export default {
             var resR2 = toFiniteNumber(perm.residualR2);
             if (resR2 !== null || perm.residualDf !== null) {
                 rows.push({
-                    factor: "Residual",
+                    factor: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.labels.residual"),
                     df: perm.residualDf,
                     r2Pct: resR2 !== null ? resR2 * 100 : null,
                     fStat: null,
@@ -934,27 +1143,38 @@ export default {
                 for (var d = 0; d < this.result.droppedFactors.length; d++) {
                     var df = this.result.droppedFactors[d];
                     if (df && df.column) {
-                        pushUnique("Dropped factor \"" + df.column + "\": " + (df.reason || "invalid"));
+                        pushUnique(
+                            this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.dropped_factor", {
+                                column: df.column,
+                                reason: df.reason || this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.reason_invalid")
+                            })
+                        );
                     }
                 }
             }
             if (this.result.pvcaBefore && this.result.pvcaBefore.varianceType === "type1_sequential") {
                 var pairsB = asArray(this.result.pvcaBefore.aliasedPairs);
                 pushUnique(
-                    "PVCA-lite (Before) used sequential Type I SS fallback" +
-                    (pairsB.length > 0 ? " due to aliased pair(s): " + pairsB.join(", ") + "." : ".")
+                    pairsB.length > 0
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.pvca_before_type1_aliased", { pairs: pairsB.join(", ") })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.pvca_before_type1")
                 );
             }
             if (this.result.pvcaAfter && this.result.pvcaAfter.varianceType === "type1_sequential") {
                 var pairsA = asArray(this.result.pvcaAfter.aliasedPairs);
                 pushUnique(
-                    "PVCA-lite (After) used sequential Type I SS fallback" +
-                    (pairsA.length > 0 ? " due to aliased pair(s): " + pairsA.join(", ") + "." : ".")
+                    pairsA.length > 0
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.pvca_after_type1_aliased", { pairs: pairsA.join(", ") })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.pvca_after_type1")
                 );
             }
             if (this.result.batchReport) {
                 if (this.result.batchReport.fallbackReason) {
-                    pushUnique("Batch adjustment preview fallback: " + this.result.batchReport.fallbackReason);
+                    pushUnique(
+                        this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.warnings.preview_fallback", {
+                            reason: this.result.batchReport.fallbackReason
+                        })
+                    );
                 }
                 var repW = asArray(this.result.batchReport.warnings);
                 for (var r = 0; r < repW.length; r++) {
@@ -1003,6 +1223,15 @@ export default {
         }
     },
     watch: {
+        "$i18n.locale": function() {
+            if (this.result) {
+                var self = this;
+                this.$nextTick(function() {
+                    self.renderPvcaChart();
+                    self.renderPcaCharts();
+                });
+            }
+        },
         fileId: function(newVal, oldVal) {
             if (newVal !== oldVal) {
                 this.selectedFactors = [];
@@ -1089,7 +1318,7 @@ export default {
                     if (!body || body.success !== true || !body.message) {
                         self.errorMessage = body && typeof body.message === "string"
                             ? body.message
-                            : "Could not compute batch variance audit.";
+                            : self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.compute_failed");
                         return;
                     }
                     self.result = body.message;
@@ -1107,7 +1336,7 @@ export default {
                         return;
                     }
                     self.loading = false;
-                    self.errorMessage = extractApiError(err, "Failed to compute batch variance audit.");
+                    self.errorMessage = extractApiError(err, self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.compute_error"));
                 });
         },
         openInSimon: function() {
@@ -1174,14 +1403,19 @@ export default {
             }
 
             var hasAfter = Boolean(after);
-            var afterBarLabel = "After " + this.activeMethodLabel + " Preview";
-            var categories = hasAfter ? [afterBarLabel, "Before Adjustment"] : ["Before Adjustment"];
+            var residualLabel = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.labels.residual");
+            var beforeBarLabel = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.before_bar");
+            var afterBarLabel = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.after_bar", { method: this.activeMethodLabel });
+            var categories = hasAfter ? [afterBarLabel, beforeBarLabel] : [beforeBarLabel];
             var isCompact = !isForExport && typeof window !== "undefined" && window.innerWidth < 640;
 
+            var legendNames = [];
             var series = [];
             for (var f = 0; f < factorNames.length; f++) {
                 var fname = factorNames[f];
                 var isRes = fname === "Residual";
+                var displayName = isRes ? residualLabel : fname;
+                legendNames.push(displayName);
                 var color = isRes ? RESIDUAL_COLOR : PANDORA_PALETTE[f % PANDORA_PALETTE.length];
                 var pctBefore = findPvcaPct(before, fname);
                 var valBefore = pctBefore !== null ? pctBefore : 0;
@@ -1193,7 +1427,7 @@ export default {
                     dataVals = [valBefore];
                 }
                 series.push({
-                    name: fname,
+                    name: displayName,
                     type: "bar",
                     stack: "pvca",
                     barMaxWidth: 38,
@@ -1253,7 +1487,7 @@ export default {
                 legend: {
                     bottom: 6,
                     type: "scroll",
-                    data: factorNames,
+                    data: legendNames,
                     textStyle: { color: "#334155", fontSize: 12 }
                 },
                 xAxis: {
@@ -1283,9 +1517,13 @@ export default {
             };
 
             if (isForExport) {
+                var exportSub = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.export_subtext", {
+                    pcs: this.pvcaBefore.pcsRetained || 0,
+                    cumVar: formatNumText(this.pvcaBefore.cumulativeVariancePct, 1)
+                });
                 option.title = {
-                    text: "PVCA-lite Variance Partitioning",
-                    subtext: (this.fileName ? this.fileName + " · " : "") + (this.pvcaBefore.pcsRetained || 0) + " PCs (" + formatNumText(this.pvcaBefore.cumulativeVariancePct, 1) + "% cumulative var)",
+                    text: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.title"),
+                    subtext: (this.fileName ? this.fileName + " · " : "") + exportSub,
                     left: "center",
                     top: 4,
                     textStyle: { fontSize: 14, fontWeight: 600, color: "#0f172a" },
@@ -1300,8 +1538,10 @@ export default {
             var key = this.pcaColorBy === "outcome" && this.hasOutcomeColors ? "outcome" : "batch";
             var lenB = Array.isArray(pb.x) ? pb.x.length : 0;
             var lenA = Array.isArray(pa.x) ? pa.x.length : 0;
-            var labelsB = normalizeLabelArray(pb[key], lenB) || normalizeLabelArray(pb.batch, lenB);
-            var labelsA = normalizeLabelArray(pa[key], lenA) || normalizeLabelArray(pa.batch, lenA);
+            var missingLabel = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.labels.missing");
+            var allLabel = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.labels.all");
+            var labelsB = normalizeLabelArray(pb[key], lenB, missingLabel) || normalizeLabelArray(pb.batch, lenB, missingLabel);
+            var labelsA = normalizeLabelArray(pa[key], lenA, missingLabel) || normalizeLabelArray(pa.batch, lenA, missingLabel);
             var seen = Object.create(null);
             var groups = [];
             function scan(arr) {
@@ -1319,11 +1559,11 @@ export default {
             scan(labelsA);
             groups.sort();
             if (groups.length === 0) {
-                groups.push("All");
+                groups.push(allLabel);
             }
             var colorMap = Object.create(null);
             for (var g = 0; g < groups.length; g++) {
-                colorMap[groups[g]] = groups[g] === "Missing" ? "#94a3b8" : PANDORA_PALETTE[g % PANDORA_PALETTE.length];
+                colorMap[groups[g]] = groups[g] === missingLabel ? "#94a3b8" : PANDORA_PALETTE[g % PANDORA_PALETTE.length];
             }
             return {
                 key: key,
@@ -1337,6 +1577,7 @@ export default {
             var xs = Array.isArray(pcaObj.x) ? pcaObj.x : [];
             var ys = Array.isArray(pcaObj.y) ? pcaObj.y : [];
             var sampleLabels = Array.isArray(pcaObj.sampleLabels) ? pcaObj.sampleLabels : [];
+            var allLabel = this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.labels.all");
             var buckets = Object.create(null);
             for (var g = 0; g < groups.length; g++) {
                 buckets[groups[g]] = [];
@@ -1347,11 +1588,12 @@ export default {
                 if (xv === null || yv === null) {
                     continue;
                 }
-                var grp = labels ? labels[i] : "All";
+                var grp = labels ? labels[i] : allLabel;
                 if (!buckets[grp]) {
                     buckets[grp] = [];
                 }
-                buckets[grp].push([xv, yv, sampleLabels[i] || ("Row_" + (i + 1)), grp]);
+                var rowLbl = sampleLabels[i] || this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.labels.row_fallback", { index: i + 1 });
+                buckets[grp].push([xv, yv, rowLbl, grp]);
             }
             var ptSize = xs.length > 800 ? 4.5 : (xs.length > 250 ? 5.5 : 7);
             var series = [];
@@ -1376,6 +1618,7 @@ export default {
             return series;
         },
         buildSinglePcaOption: function(pcaObj, labels, groups, colorMap) {
+            var self = this;
             var series = this.buildSinglePcaSeries(pcaObj, labels, groups, colorMap);
             return {
                 backgroundColor: "#ffffff",
@@ -1404,16 +1647,19 @@ export default {
                         var v = p && Array.isArray(p.value) ? p.value : [];
                         var dot = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:' +
                             escapeHtml(p.color) + ';"></span>';
+                        var coords = self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.tooltip_coords", {
+                            pc1: formatNumText(v[0], 3),
+                            pc2: formatNumText(v[1], 3)
+                        });
                         return '<div style="font-weight:600;margin-bottom:2px;">' + dot + escapeHtml(v[2]) + "</div>" +
                             '<div style="color:#cbd5e1;font-size:11px;margin-bottom:3px;">' + escapeHtml(v[3]) + "</div>" +
-                            '<div style="font-variant-numeric:tabular-nums;">PC1: ' + escapeHtml(formatNumText(v[0], 3)) +
-                            " &middot; PC2: " + escapeHtml(formatNumText(v[1], 3)) + "</div>";
+                            '<div style="font-variant-numeric:tabular-nums;">' + escapeHtml(coords) + "</div>";
                     }
                 },
                 xAxis: {
                     type: "value",
                     scale: true,
-                    name: "PC1 (" + formatNumText(pcaObj.pc1Pct, 1) + "%)",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.axis_pc1", { pct: formatNumText(pcaObj.pc1Pct, 1) }),
                     nameLocation: "middle",
                     nameGap: 24,
                     nameTextStyle: { color: "#334155", fontSize: 11.5, fontWeight: 600 },
@@ -1424,7 +1670,7 @@ export default {
                 yAxis: {
                     type: "value",
                     scale: true,
-                    name: "PC2 (" + formatNumText(pcaObj.pc2Pct, 1) + "%)",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.axis_pc2", { pct: formatNumText(pcaObj.pc2Pct, 1) }),
                     nameLocation: "middle",
                     nameGap: 40,
                     nameTextStyle: { color: "#334155", fontSize: 11.5, fontWeight: 600 },
@@ -1446,14 +1692,14 @@ export default {
                 animation: false,
                 title: [
                     {
-                        text: "Before Adjustment",
+                        text: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.before_pane"),
                         left: "26%",
                         top: 10,
                         textAlign: "center",
                         textStyle: { fontSize: 13, fontWeight: 600, color: "#0f172a" }
                     },
                     {
-                        text: "After " + this.activeMethodLabel + " Preview",
+                        text: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.after_pane", { method: this.activeMethodLabel }),
                         left: "76%",
                         top: 10,
                         textAlign: "center",
@@ -1475,7 +1721,7 @@ export default {
                         type: "value",
                         gridIndex: 0,
                         scale: true,
-                        name: "PC1 (" + formatNumText(pb.pc1Pct, 1) + "%)",
+                        name: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.axis_pc1", { pct: formatNumText(pb.pc1Pct, 1) }),
                         nameLocation: "middle",
                         nameGap: 26,
                         nameTextStyle: { color: "#334155", fontSize: 11.5, fontWeight: 600 },
@@ -1486,7 +1732,7 @@ export default {
                         type: "value",
                         gridIndex: 1,
                         scale: true,
-                        name: "PC1 (" + formatNumText(pa.pc1Pct, 1) + "%)",
+                        name: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.axis_pc1", { pct: formatNumText(pa.pc1Pct, 1) }),
                         nameLocation: "middle",
                         nameGap: 26,
                         nameTextStyle: { color: "#334155", fontSize: 11.5, fontWeight: 600 },
@@ -1499,7 +1745,7 @@ export default {
                         type: "value",
                         gridIndex: 0,
                         scale: true,
-                        name: "PC2 (" + formatNumText(pb.pc2Pct, 1) + "%)",
+                        name: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.axis_pc2", { pct: formatNumText(pb.pc2Pct, 1) }),
                         nameLocation: "middle",
                         nameGap: 40,
                         nameTextStyle: { color: "#334155", fontSize: 11.5, fontWeight: 600 },
@@ -1510,7 +1756,7 @@ export default {
                         type: "value",
                         gridIndex: 1,
                         scale: true,
-                        name: "PC2 (" + formatNumText(pa.pc2Pct, 1) + "%)",
+                        name: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.axis_pc2", { pct: formatNumText(pa.pc2Pct, 1) }),
                         nameLocation: "middle",
                         nameGap: 40,
                         nameTextStyle: { color: "#334155", fontSize: 11.5, fontWeight: 600 },
@@ -1600,7 +1846,7 @@ export default {
             var h = this.result.pvcaAfter ? 300 : 230;
             var svg = renderEchartsOptionToSvg(echarts, this.buildPvcaOption(true), 960, h);
             if (!svg) {
-                this.$message.warning("Could not render PVCA-lite SVG.");
+                this.$message.warning(this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.pvca_svg_failed"));
                 return;
             }
             downloadTextBlob(svg, "pvca_variance_partitioning_" + sanitizeSlug(this.fileName || this.fileId) + ".svg", "image/svg+xml;charset=utf-8");
@@ -1614,10 +1860,13 @@ export default {
             var item = {
                 signature: this.pvcaSignature,
                 stage: "discovery",
-                title: "PVCA-lite Variance Partitioning",
+                title: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.title"),
                 subtitle: (this.fileName ? this.fileName + " · " : "") + this.selectedFactors.join(", "),
                 slug: "pvca_variance_audit",
-                caption: "Exploratory PVCA-lite variance decomposition across " + (this.pvcaBefore.pcsRetained || 0) + " PCs (" + formatNumText(this.pvcaBefore.cumulativeVariancePct, 1) + "% cumulative variance)."
+                caption: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pvca.pin_caption", {
+                    pcs: this.pvcaBefore.pcsRetained || 0,
+                    cumVar: formatNumText(this.pvcaBefore.cumulativeVariancePct, 1)
+                })
             };
             if (!this.isPvcaPinned) {
                 item.svgText = renderEchartsOptionToSvg(echarts, this.buildPvcaOption(true), 960, h);
@@ -1626,13 +1875,13 @@ export default {
                 .then(function(res) {
                     self.figurePackTick += 1;
                     if (res && res.pinned) {
-                        self.$message.success("Pinned PVCA-lite chart to Publication Figure Pack.");
+                        self.$message.success(self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.pvca_pinned"));
                     } else {
-                        self.$message.info("Removed PVCA-lite chart from Publication Figure Pack.");
+                        self.$message.info(self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.pvca_unpinned"));
                     }
                 })
                 .catch(function(err) {
-                    self.$message.error(extractApiError(err, "Could not update Publication Figure Pack."));
+                    self.$message.error(extractApiError(err, self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.figure_pack_error")));
                 });
         },
         downloadPcaSvg: function() {
@@ -1641,7 +1890,7 @@ export default {
             }
             var svg = renderEchartsOptionToSvg(echarts, this.buildCombinedPcaExportOption(), 1100, 480);
             if (!svg) {
-                this.$message.warning("Could not render Before/After PCA SVG.");
+                this.$message.warning(this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.pca_svg_failed"));
                 return;
             }
             downloadTextBlob(svg, "pca_batch_before_after_" + sanitizeSlug(this.batchColResolved) + ".svg", "image/svg+xml;charset=utf-8");
@@ -1655,10 +1904,13 @@ export default {
             var item = {
                 signature: this.pcaSignature,
                 stage: "discovery",
-                title: "PCA Before vs. After " + this.activeMethodLabel,
-                subtitle: (this.fileName ? this.fileName + " · " : "") + "colored by " + colorCol,
+                title: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.pin_title", { method: this.activeMethodLabel }),
+                subtitle: (this.fileName ? this.fileName + " · " : "") + this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.pin_subtitle_color", { colorBy: colorCol }),
                 slug: "pca_batch_before_after_" + sanitizeSlug(this.batchColResolved),
-                caption: "Exploratory PC1–PC2 comparison before and after " + this.activeMethodLabel + " preview (colored by " + colorCol + ")."
+                caption: this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.pca.pin_caption", {
+                    method: this.activeMethodLabel,
+                    colorBy: colorCol
+                })
             };
             if (!this.isPcaPinned) {
                 item.svgText = renderEchartsOptionToSvg(echarts, this.buildCombinedPcaExportOption(), 1100, 480);
@@ -1667,13 +1919,13 @@ export default {
                 .then(function(res) {
                     self.figurePackTick += 1;
                     if (res && res.pinned) {
-                        self.$message.success("Pinned Before/After PCA comparison to Publication Figure Pack.");
+                        self.$message.success(self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.pca_pinned"));
                     } else {
-                        self.$message.info("Removed Before/After PCA comparison from Publication Figure Pack.");
+                        self.$message.info(self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.pca_unpinned"));
                     }
                 })
                 .catch(function(err) {
-                    self.$message.error(extractApiError(err, "Could not update Publication Figure Pack."));
+                    self.$message.error(extractApiError(err, self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.figure_pack_error")));
                 });
         },
         formatNum: function(val, digits) {
@@ -1690,7 +1942,19 @@ export default {
             if (!metric) {
                 return "—";
             }
-            return METRIC_LABEL_MAP[metric] || metric;
+            if (metric === "cramers_v") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.metrics.cramers_v");
+            }
+            if (metric === "kruskal_epsilon2") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.metrics.kruskal_epsilon2");
+            }
+            if (metric === "anova_eta2") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.metrics.anova_eta2");
+            }
+            if (metric === "spearman_rho") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.metrics.spearman_rho");
+            }
+            return metric;
         },
         formatAssociation: function(row) {
             var assoc = toFiniteNumber(row ? row.association : null);
@@ -1705,15 +1969,15 @@ export default {
         },
         formatSeverityLabel: function(sev) {
             if (sev === "severe") {
-                return "Severe";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.severe");
             }
             if (sev === "moderate") {
-                return "Moderate";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.moderate");
             }
             if (sev === "mild") {
-                return "Mild";
+                return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.mild");
             }
-            return "Low";
+            return this.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.severity.low");
         }
     }
 };
@@ -1801,6 +2065,20 @@ export default {
     font-weight: 600;
     color: #334155;
     line-height: 1.3;
+}
+
+.bva-label-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+}
+
+.bva-th-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
 }
 
 .bva-req {

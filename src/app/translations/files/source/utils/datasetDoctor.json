@@ -1,0 +1,318 @@
+{
+  "utils": {
+    "datasetDoctor": {
+      "delimiters": {
+        "comma": "Comma (,)",
+        "semicolon": "Semicolon (;)",
+        "tab": "Tab (\\t)",
+        "pipe": "Pipe (|)"
+      },
+      "errors": {
+        "read_bytes": "Could not read file bytes from disk.",
+        "no_filereader": "FileReader API is unavailable in this environment.",
+        "xlsx_load_failed": "Excel spreadsheet reader could not be loaded.",
+        "sheet_not_found": "Worksheet \"{sheet}\" was not found in this workbook.",
+        "no_file": "No file supplied for inspection.",
+        "excel_too_large": "Excel workbooks larger than 25 MB cannot be converted in the browser. Please export the sheet you need as CSV or TSV and upload it again.",
+        "excel_no_sheets": "This Excel workbook contains no readable worksheets.",
+        "no_workbook": "No loaded Excel workbook is available for sheet switching."
+      },
+      "examples": {
+        "col_rename": "Col {col}: {before} -> {after}",
+        "header_col": "Header col {col}: {value}",
+        "row_col_val": "Row {row} · {column}: {value}",
+        "row_col_change": "Row {row} · {column}: {before} -> {after}",
+        "row_col_na": "Row {row} · {column}: {before} -> NA",
+        "row_blank": "Row {row} (line {line}) is completely blank",
+        "row_short": "Row {row} (line {line}): {actual} cells (expected {expected})",
+        "row_overflow": "Row {row} (line {line}): {actual} cells, extra: {extra}",
+        "row_trailing_blank": "Row {row} (line {line}): {count} blank trailing cell | Row {row} (line {line}): {count} blank trailing cells",
+        "row_duplicate": "Row {row} duplicates row {original}",
+        "label_variant": "{column}: {variant} -> {canonical} ({count})",
+        "empty_col": "{column} (0 populated cells)",
+        "col_unit": "{column} (unit: {unit})",
+        "unclosed_quote_line": "Unclosed quote starts on line {line}",
+        "geom_detected": "Detected {rows} data rows and {cols} columns with {delimiter}",
+        "geom_output": "Output geometry with current toggles: {rows} rows × {cols} columns",
+        "bom_stripped": "Leading BOM marker stripped ({encoding} -> UTF-8)",
+        "legacy_decoded": "Decoded fallback encoding: {encoding} -> UTF-8",
+        "replacement_found": "Found {count} U+FFFD character | Found {count} U+FFFD characters",
+        "header_line": "Header starts on file line {line}",
+        "delimiter_map": "Input: {delimiter} -> Output: Comma (,)",
+        "transpose_shape": "{rowsIn} × {colsIn} -> {rowsOut} rows × {colsOut} cols"
+      },
+      "ml": {
+        "asinh5_reason": "Detected {count} cytometry-style marker headers with intensities above 200 and small negative values; arcsinh(x/5) stabilizes variance.",
+        "clr_reason": "At least 80% of rows across {count} non-negative numeric columns sum to ~1 or ~100%; Centered Log-Ratio (CLR) removes simplex closure artifacts.",
+        "log2_lod_censored": "Censored assay values (<x / >x / <LOD) were detected; log2_lod applies a train-learned LOD/2 log2 transform without leakage.",
+        "log2_lod_range": "{count} non-negative numeric column spans > 1,000x dynamic range (e.g. {examples}). | {count} non-negative numeric columns span > 1,000x dynamic range (e.g. {examples}).",
+        "yeo_johnson_reason": "Median |skewness| across numeric features is {skew} (> 2); Yeo-Johnson reduces heavy tails and handles zeros/negatives.",
+        "zv_reason": "{count} constant (zero-variance) column remains ({examples}). | {count} constant (zero-variance) columns remain ({examples}).",
+        "nzv_reason": "{count} near-zero-variance column (>= 95% identical values, <= 10% unique ratio). | {count} near-zero-variance columns (>= 95% identical values, <= 10% unique ratio).",
+        "knn_impute_reason": "Remaining numeric missingness is {pct}% (<= 15%) across {cols} numeric columns; KNN imputation preserves feature correlation inside CV folds.",
+        "median_impute_reason": "Remaining numeric missingness is {pct}%; median imputation robustly fills gaps inside CV folds.",
+        "scale_large": "Large feature scale disparity",
+        "scale_moderate": "Moderate feature scale difference",
+        "center_reason": "{prefix} (max/min SD ratio = {ratio}x); centering prevents large-unit features from dominating PCA/distances.",
+        "scale_reason": "{prefix} (max/min SD ratio = {ratio}x); unit-variance scaling equalizes feature weights.",
+        "note_rare_class": "Column \"{column}\" has minority class \"{label}\" with only {count} sample (< 5); stratified CV folds may drop it. | Column \"{column}\" has minority class \"{label}\" with only {count} samples (< 5); stratified CV folds may drop it.",
+        "note_severe_imbalance": "Severe class imbalance in \"{column}\" ({majority}:{minority} = {ratio}:1). Prefer PR-AUC, balanced accuracy, or class resampling.",
+        "note_class_imbalance": "Moderate class imbalance in \"{column}\" ({majority}:{minority} = {ratio}:1). Consider balanced metrics or stratified splits.",
+        "note_small_sample_size": "Small sample size (n = {n} < 20). Avoid 10-fold CV; prefer 3-5 folds, repeated CV, or leave-one-out validation to reduce split variance.",
+        "note_high_dimensional": "High-dimensional table (p = {p} > 5 * n = {threshold}). Enable feature selection (RFE) or regularized models such as glmnet, sparseLDA, or rf."
+      },
+      "issues": {
+        "unclosed_quote": {
+          "title": "Unclosed quotation mark at line {line}",
+          "why": "An opening double quote (\") has no matching closing quote before the end of the file, merging subsequent rows into a single corrupted field.",
+          "recommendation": "Check line {line} in your source file (or try switching the delimiter above) and escape literal quotes as \"\"."
+        },
+        "min_geometry": {
+          "title": "Table too small ({rows} × {cols})",
+          "why": "PANDORA requires at least 3 columns and 2 non-empty data rows. A single-column result usually means the wrong delimiter or top preamble rows were parsed.",
+          "recommendation": "Adjust the Delimiter or Skip top rows controls above until your real header and columns align.",
+          "row_count": "{count} row | {count} rows",
+          "col_count": "{count} column | {count} columns",
+          "after_title": "Selected column/row drops leave only {rows} × {cols}",
+          "after_why": "The active filters reduce the dataset below PANDORA's minimum of 3 columns and 2 data rows.",
+          "after_recommendation": "Relax optional column/row removal filters (such as high-missingness threshold or constant-column drop)."
+        },
+        "excel_workbook": {
+          "title_single": "Convert Excel workbook to UTF-8 CSV (exporting \"{sheet}\")",
+          "title_multi": "Convert Excel workbook to UTF-8 CSV ({count} sheets detected; exporting \"{sheet}\")",
+          "why": "PANDORA's backend and R analysis pipelines expect a single flat comma-delimited UTF-8 CSV table rather than a binary .xlsx/.xls workbook.",
+          "recommendation": "Choose the desired worksheet in the bar above; saving will automatically convert it into a standard .csv file."
+        },
+        "bom_detected": {
+          "title": "Remove {encoding} byte-order mark (BOM)",
+          "why": "Excel often prepends hidden BOM bytes at the start of a file, which can silently corrupt the very first column name (e.g. \"\\uFEFFSample_ID\").",
+          "recommendation": "Automatically stripped when saving the cleaned UTF-8 CSV."
+        },
+        "legacy_encoding": {
+          "title_convert": "Convert {encoding} text encoding to UTF-8",
+          "title_replacement": "Detected {count} corrupted Unicode replacement character (U+FFFD) | Detected {count} corrupted Unicode replacement characters (U+FFFD)",
+          "why": "Non-UTF-8 byte sequences (common in European Excel exports) can break R string matching, plot labels, and header lookups.",
+          "recommendation_replacement": "Re-export as UTF-8 from the source tool if garbled \"\uFFFD\" characters appear in sample or gene names.",
+          "recommendation_convert": "Automatically re-encoded cleanly as UTF-8 when saved."
+        },
+        "line_endings_or_nul": {
+          "part_nul": "{count} embedded NUL byte | {count} embedded NUL bytes",
+          "part_endings": "{kind} line endings",
+          "title": "Normalize {details} to Unix LF",
+          "title_both": "Normalize {nul} and {endings} to Unix LF",
+          "why": "Embedded NUL bytes truncate C/R parsers immediately, legacy Mac CR-only endings collapse the whole file into 1 line, and mixed/CRLF endings leave stray \"\\r\" characters on the last column.",
+          "recommendation": "Automatically normalized to clean Unix LF (\\n) with NUL bytes removed on export."
+        },
+        "preamble_rows": {
+          "title_sep_only": "Skip Excel sep={sep} hint",
+          "title_sep_and_lines": "Skip Excel sep={sep} hint and {count} preamble line | Skip Excel sep={sep} hint and {count} preamble lines",
+          "title_lines": "Skip {count} metadata/banner line above the header | Skip {count} metadata/banner lines above the header",
+          "why": "PANDORA reads line 1 as column names. Comment headers (#), title banners, or Excel sep= directives shift the real header out of place.",
+          "recommendation": "Verify the Skip top rows value ({skipRows}) aligns your real column names in the preview tab."
+        },
+        "non_comma_delimiter": {
+          "title": "Convert {delimiter} delimiter to Comma (,)",
+          "why": "Workspace CSV validation requires RFC 4180 comma-separated fields. Semicolon, tab, or pipe exports trigger delimiter validation rejections or merge all features into one column.",
+          "recommendation": "Automatically converted to properly quoted comma-separated CSV on export."
+        },
+        "disguised_na": {
+          "title": "Standardize {count} disguised missing/error token to NA | Standardize {count} disguised missing/error tokens to NA",
+          "title_with_excel": "Standardize {count} disguised missing/error token to NA (incl. {excelCount} Excel formula errors) | Standardize {count} disguised missing/error tokens to NA (incl. {excelCount} Excel formula errors)",
+          "why": "Tokens such as NaaN, N/A, None, missing, #DIV/0! (and nd/- inside numeric columns) cause R to demote entire numeric biomarker columns into categorical text. Ambiguous tokens like \"ND\" in text columns are left untouched.",
+          "recommendation": "Keep enabled so every missing cell uses standard NA consistently across Discovery and Predictive pipelines."
+        },
+        "infinity_values": {
+          "title": "Convert {count} infinite value (Inf / -Inf) to NA | Convert {count} infinite values (Inf / -Inf) to NA",
+          "why": "Infinite numbers produced by division by zero break PCA/SVD, centering/scaling, correlation matrices, and machine-learning model training.",
+          "recommendation": "Convert Inf/-Inf to NA so downstream imputation handles them safely inside CV folds."
+        },
+        "decimal_comma": {
+          "title": "Convert {count} European decimal comma to decimal point | Convert {count} European decimal commas to decimal point",
+          "why": "R expects dots (3.14) rather than commas (3,14) for decimals; localized exports turn continuous numeric measurements into text strings.",
+          "recommendation": "Keep enabled to convert unambiguous decimal commas (e.g. 3,14 -> 3.14, 1.234,56 -> 1234.56)."
+        },
+        "thousands_separator": {
+          "title": "Strip thousands separators from {count} number | Strip thousands separators from {count} numbers",
+          "why": "Formatted numbers such as \"1,234.56\" or \"12 345\" are parsed as character text instead of numeric values by R's fread().",
+          "recommendation": "Keep enabled to remove grouping commas and spaces safely."
+        },
+        "whitespace_padding": {
+          "title": "Trim padding whitespace & invisible Unicode in {count} cell | Trim padding whitespace & invisible Unicode in {count} cells",
+          "why": "Leading/trailing spaces, non-breaking spaces (NBSP), and zero-width Unicode split identical group labels into duplicates (e.g. \"Responder\" vs \"Responder \").",
+          "recommendation": "Keep enabled to trim padding and strip invisible control characters."
+        },
+        "blank_headers": {
+          "title": "Name {count} blank or unnamed header | Name {count} blank or unnamed headers",
+          "why": "Empty headers or pandas \"Unnamed: 0\" placeholders hinder column selection and mapping inside PANDORA.",
+          "recommendation": "Assign deterministic Column_N placeholder names."
+        },
+        "duplicate_headers": {
+          "title": "Disambiguate {count} duplicate header name | Disambiguate {count} duplicate header names",
+          "why": "Duplicate column names collide during feature selection, formula generation, and plotting in R.",
+          "recommendation": "Append unique numeric suffixes (_2, _3, ...)."
+        },
+        "header_whitespace": {
+          "title": "Clean line breaks & padding whitespace in {count} header | Clean line breaks & padding whitespace in {count} headers",
+          "why": "Multi-line wrapped Excel headers embed newline characters inside column names, breaking CSV header scanners and labels.",
+          "recommendation": "Collapse internal line breaks/tabs to single spaces and trim edges."
+        },
+        "empty_rows": {
+          "title": "Drop {count} completely empty row | Drop {count} completely empty rows",
+          "why": "Blank spacer or trailing spreadsheet rows inflate sample counts and add all-NA dummy records.",
+          "recommendation": "Keep enabled to remove fully empty rows."
+        },
+        "empty_cols": {
+          "title": "Drop {count} completely empty column | Drop {count} completely empty columns",
+          "why": "Blank trailing Excel columns contain zero measurements and add noise to dataset schemas.",
+          "recommendation": "Keep enabled to remove columns with zero populated cells."
+        },
+        "ragged_rows": {
+          "title": "Repair {count} ragged row (pad short / trim blank tail) | Repair {count} ragged rows (pad short / trim blank tail)",
+          "why": "Rows with fewer columns than the header or extra trailing blank commas misalign records in strict CSV parsers.",
+          "recommendation": "Pad missing trailing slots with NA and remove empty trailing slots."
+        },
+        "ragged_overflow_nonempty": {
+          "title": "{count} row has extra non-empty overflow cells | {count} rows have extra non-empty overflow cells",
+          "why": "These rows contain populated values beyond the last column header (often caused by an unquoted comma inside a text note). They are never silently deleted.",
+          "recommendation": "Inspect the listed rows in your spreadsheet software and quote any embedded delimiters or add a missing column header."
+        },
+        "strip_units": {
+          "title": "Strip recurring measurement units from {count} cell | Strip recurring measurement units from {count} cells",
+          "why": "Inline units like \"%\", \"mg/L\", or \"pg/mL\" prevent numeric parsing even when every row shares the same unit.",
+          "recommendation": "Review that units are consistent per column before stripping; extracted units are documented in the audit report."
+        },
+        "censored_values": {
+          "title": "Handle {count} censored assay reading (<x, >x, <LOD, BDL) | Handle {count} censored assay readings (<x, >x, <LOD, BDL)",
+          "why": "Limit-of-detection qualifiers keep assay columns stored as text strings. How they should be represented depends on your statistical plan.",
+          "recommendation": "Choose Keep as-is, Convert to NA, or Half-LOD (<x -> x/2, >x -> x; symbolic <LOD/BDL -> NA)."
+        },
+        "mixed_numeric": {
+          "title": "Coerce {cells} in numeric {columns} to NA",
+          "cell_count": "{count} non-numeric text cell | {count} non-numeric text cells",
+          "column_word": "column | columns",
+          "why": "Even a single stray typo (e.g. \"5.2o\" or \"pending\") inside an otherwise numeric column blocks numeric plotting, scaling, and regression.",
+          "recommendation": "Inspect the flagged examples to confirm they are typos rather than real measurements before coercing to NA."
+        },
+        "sentinel_values": {
+          "title": "Replace suspected sentinel code ({labels}) with NA | Replace suspected sentinel codes ({labels}) with NA",
+          "why": "Extreme placeholder codes like -999 or 9999 fall far outside each column's IQR or invert its sign; left numeric, they severely skew means, correlations, and models.",
+          "recommendation": "Select only codes you confirm represent missing measurements in your study protocol."
+        },
+        "label_variants": {
+          "title": "Merge {variants} ({cells})",
+          "variant_count": "{count} categorical spelling/case variant | {count} categorical spelling/case variants",
+          "cell_count": "{count} cell | {count} cells",
+          "why": "Capitalization drift (e.g. \"responder\" vs \"Responder\" vs \"RESPONDER\") creates spurious outcome classes and fragments group comparisons.",
+          "recommendation": "Enable to map minor spelling/case variants onto the most frequent spelling in each column."
+        },
+        "mixed_booleans": {
+          "title": "Standardize mixed boolean encoding in {count} column | Standardize mixed boolean encoding in {count} columns",
+          "why": "Mixing Yes/No with TRUE/FALSE, T/F, or 1/0 turns a binary indicator into 3-6 distinct factor levels.",
+          "recommendation": "Enable to normalize all mixed logical values to canonical TRUE / FALSE."
+        },
+        "duplicate_rows": {
+          "title": "Remove {count} exact duplicate row (keep first) | Remove {count} exact duplicate rows (keep first)",
+          "why": "Duplicate rows cause data leakage across train/test cross-validation folds and artificially inflate model performance metrics.",
+          "recommendation": "Enable if identical rows are accidental repeated exports rather than legitimate biological replicates."
+        },
+        "constant_cols": {
+          "title": "Drop {count} constant (zero-variance) column | Drop {count} constant (zero-variance) columns",
+          "why": "Columns with only a single distinct non-missing value carry zero predictive information and cause divide-by-zero errors during Z-score scaling.",
+          "recommendation": "Drop here or keep the \"zv\" step enabled during PANDORA preprocessing."
+        },
+        "high_na_cols": {
+          "title": "{count} column exceeds 50% missing values | {count} columns exceed 50% missing values",
+          "why": "Heavily missing features weaken imputation reliability and can cause complete-case routines to drop most samples.",
+          "recommendation": "Optionally choose a drop threshold (> 50%, > 70%, or > 90%) after verifying the missingness is not scientifically informative."
+        },
+        "header_special_chars": {
+          "title": "Sanitize special characters in {count} column header | Sanitize special characters in {count} column headers",
+          "why": "Characters outside A-Z, 0-9, ., _, and - (such as spaces, /, %, or parentheses) are automatically rewritten in some R formulas.",
+          "recommendation": "Optional: replace runs of special characters with underscores (_) for clean formula identifiers."
+        },
+        "transposed_matrix": {
+          "title": "Suspected transposed matrix ({rows} rows × {cols} cols — features in rows)",
+          "why": "Column 1 looks like gene/feature identifiers while almost every remaining column is numeric, and the table is much wider than it is tall. PANDORA expects samples in rows and features in columns.",
+          "recommendation": "Enable Transpose to flip rows and columns (samples as rows, features as columns) and verify the Preview tab."
+        },
+        "excel_date_genes": {
+          "title": "Possible Excel date-mangled gene symbol ({count} detected) | Possible Excel date-mangled gene symbols ({count} detected)",
+          "why": "Microsoft Excel silently converts gene symbols such as MARCH1, SEPT2, DEC1, and OCT4 into calendar dates (1-Mar, 2-Sep, 1-Dec, 4-Oct). Because conversion is ambiguous, these cells are never auto-edited.",
+          "recommendation": "Re-export from the original pipeline without opening in Excel (or import columns explicitly as Text)."
+        },
+        "duplicate_sample_ids": {
+          "title": "Repeated sample identifier in \"{column}\" | Repeated sample identifiers in \"{column}\"",
+          "why": "Nearly all entries in \"{column}\" are unique, suggesting an ID column, yet some IDs appear more than once (technical replicates or repeated subjects should be grouped during CV).",
+          "recommendation": "Verify whether repeated IDs represent accidental duplicates or longitudinal subjects before splitting train/test folds."
+        }
+      },
+      "report": {
+        "title": "PANDORA Data Intake Doctor - Reproducible Cleaning & Audit Report",
+        "generated_utc": "Generated (UTC):     {timestamp}",
+        "input_filename": "Input filename:      {name}",
+        "output_filename": "Output filename:     {name}",
+        "input_filesize": "Input file size:     {size}",
+        "mode_excel": "Inspection mode:     Excel workbook (sheet: {sheet})",
+        "mode_server": "Inspection mode:     Server workspace dataset sample (full clean executed server-side)",
+        "mode_sampled": "Inspection mode:     Head byte sample ({size} previewed)",
+        "mode_full": "Inspection mode:     Full client-side scan",
+        "encoding_line": "Detected encoding:   {encoding}",
+        "encoding_line_bom": "Detected encoding:   {encoding} (BOM stripped)",
+        "line_endings": "Line endings:        {endings} -> LF (\\n)",
+        "nul_bytes": "Embedded NUL bytes:  {count} removed",
+        "replacement_chars": "Replacement U+FFFD:  {count} present in source",
+        "delimiter_line": "Delimiter:           {detected} -> Comma (,) [parsed as: {parsed}]",
+        "sep_directive": "Excel sep= hint:     sep={sep}",
+        "skipped_rows": "Skipped top rows:    {skip} (auto-detected: {detected})",
+        "readiness_score": "Readiness score:     {before}/100 -> {after}/100",
+        "dimensions_line": "Dimensions:          {rowsIn} rows x {colsIn} cols -> {rowsOut} rows x {colsOut} cols",
+        "rescued_numeric_cols": "Rescued numeric col: {count}",
+        "section_summary": "1. Summary of Applied Transformations",
+        "metric_total_changed": "Total modified cells",
+        "metric_disguised_na": "Disguised missing tokens -> NA",
+        "metric_custom_na": "Custom missing tokens -> NA",
+        "metric_inf": "Infinity values (Inf/-Inf) -> NA",
+        "metric_decimal_comma": "European decimal commas fixed",
+        "metric_thousands": "Thousands separators stripped",
+        "metric_units": "Recurring units stripped",
+        "metric_censored": "Censored readings transformed ({policy})",
+        "metric_mixed": "Residual mixed-type text -> NA",
+        "metric_sentinels": "Sentinel values -> NA",
+        "metric_labels_merged": "Categorical label variants merged",
+        "metric_booleans": "Mixed booleans -> TRUE/FALSE",
+        "metric_whitespace": "Whitespace / invisible chars trimmed",
+        "metric_headers_renamed": "Headers renamed / sanitized",
+        "metric_empty_rows": "Empty rows dropped",
+        "metric_empty_cols": "Empty columns dropped",
+        "metric_ragged_rows": "Ragged rows padded/trimmed",
+        "metric_duplicates": "Exact duplicate rows removed",
+        "metric_constant_cols": "Constant columns dropped",
+        "metric_high_na_cols": "High-missingness columns dropped (>{threshold}%)",
+        "metric_transposed": "Matrix transposed (rows <-> cols)",
+        "custom_na_configured": "  Custom NA tokens configured: {tokens}",
+        "sentinels_replaced": "  Sentinel values replaced:    {values}",
+        "section_missing_tokens": "2. Detected Disguised Missing & Error Tokens",
+        "token_row": "  - {token} | count: {count} | category: {category} | action: {action}",
+        "token_row_cols": "  - {token} | count: {count} | category: {category} | action: {action} | columns: {columns}",
+        "action_converted": "Converted to NA",
+        "action_kept": "Kept as-is",
+        "section_units": "3. Extracted Measurement Units (Stripped from Cell Values)",
+        "section_label_merges": "4. Merged Categorical Label Spellings",
+        "issue_action": "    Action: {recommendation}",
+        "issue_examples": "    Examples: {examples}",
+        "group_blocking": "Blocking Errors",
+        "group_advisories": "Advisories (Manual Review / Never Auto-Edited)",
+        "section_ml": "Downstream PANDORA Preprocessing Recommendations",
+        "suggested_preset": "  Suggested assay preset: {label} ({tooltip})",
+        "ordered_methods": "  Ordered methods:        {methods}",
+        "none_required": "None required",
+        "statistical_notes": "  Statistical notes:",
+        "section_methods": "Suggested Methods-Section Summary",
+        "methods_preamble_clause": ", {count} leading preamble line skipped | , {count} leading preamble lines skipped",
+        "methods_summary": "Prior to analysis in PANDORA, tabular input \"{inputName}\" ({encoding}, {delimiter}{preamble}) was standardized to RFC 4180 UTF-8 comma-delimited CSV (\"{outputName}\", {rowsOut} rows x {colsOut} columns; readiness score {scoreBefore}/100 to {scoreAfter}/100; {cellsChanged} cell value(s) normalized, including {naReplaced} standardized NA token(s); censored value policy: {policy}).",
+        "unknown_filename": "unknown",
+        "default_dataset_name": "dataset"
+      }
+    }
+  }
+}

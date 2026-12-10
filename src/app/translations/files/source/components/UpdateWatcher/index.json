@@ -1,0 +1,39 @@
+{
+  "components": {
+    "UpdateWatcher": {
+      "server_load": "Server load",
+      "cores": "{count} core | {count} cores",
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "commits_behind": "{count} commit behind | {count} commits behind",
+      "up_to_date_short": "Up to date",
+      "update_available": "Update available",
+      "online": "Online",
+      "git_unavailable": "Remote git check unavailable on this host",
+      "git_checking": "Checking remote repository status...",
+      "check_for_updates": "Check for updates",
+      "quick_actions_aria": "System quick actions",
+      "status_quick_actions": "System info & quick actions",
+      "menu": {
+        "start_guide": "Start Interactive Guide",
+        "about": "About PANDORA",
+        "admin_center": "Administration Center",
+        "update_badge": "Update",
+        "api_docs": "API Keys & OpenAPI Docs",
+        "account_profile_settings": "Account & Profile Settings",
+        "account_settings": "Account Settings",
+        "live_terminal": "Live Server Terminal",
+        "open_badge": "Open",
+        "github_docs": "Documentation on GitHub"
+      },
+      "messages": {
+        "updates_summary": "Updates available (Frontend: {frontend} behind, Backend: {backend} behind).",
+        "is_up_to_date": "PANDORA is up to date.",
+        "git_unavailable_toast": "Remote git check is unavailable on this host.",
+        "check_unreachable": "Could not reach the remote update check service.",
+        "registration_invalid": "Your registration key is invalid. Please update it in Settings within {minutes} minutes to avoid being signed out.",
+        "registration_errors": "Repeated errors connecting to the registration server."
+      }
+    }
+  }
+}

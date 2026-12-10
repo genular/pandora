@@ -27,7 +27,7 @@
         <div v-if="systemUpdate === true">
             <div class="system_update-overlay"></div>
             <div class="system_update">
-                <span>System update in progress. Please wait!</span>
+                <span>{{ $t("views.layout.index.system_update_in_progress") }}</span>
             </div>
         </div>
         <command-palette

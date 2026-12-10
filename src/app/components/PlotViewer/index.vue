@@ -3,69 +3,110 @@
         <!-- Top action bar (kept outside the image so plot axes are never obstructed) -->
         <div v-if="hasImage || title || $slots.actions" class="plot-viewer-toolbar">
             <div class="plot-viewer-title">
-                <span v-if="title" class="plot-title-text" :title="title">{{ title }}</span>
+                <el-tooltip v-if="title" :content="title" placement="top" :open-delay="350">
+                    <span class="plot-title-text">{{ title }}</span>
+                </el-tooltip>
                 <slot name="title-extra"></slot>
             </div>
             <div v-if="hasImage" class="plot-viewer-actions">
-                <span v-if="cached && hasImage && !loading" class="pv-cache-pill" :title="cachedTitle">
-                    <i class="el-icon-time" aria-hidden="true"></i>
-                    <span>Cached</span>
-                </span>
-                <el-button
+                <help-tooltip
                     v-if="cached && hasImage && !loading"
-                    size="mini"
-                    plain
-                    class="pv-rerender-btn"
-                    icon="el-icon-refresh"
-                    title="Re-render fresh plot from server"
-                    @click="$emit('rerender')"
+                    :title="$t('components.PlotViewer.tooltips.cached_title')"
+                    :content="cachedTitle"
+                    placement="bottom"
+                    :max-width="290"
+                    wrap-focusable
                 >
-                    <span class="action-btn-label">Re-render</span>
-                </el-button>
+                    <span class="pv-cache-pill">
+                        <i class="el-icon-time" aria-hidden="true"></i>
+                        <span>{{ $t("globals.common.cached") }}</span>
+                    </span>
+                </help-tooltip>
+                <el-tooltip
+                    v-if="cached && hasImage && !loading"
+                    :content="$t('components.PlotViewer.tooltips.rerender')"
+                    placement="top"
+                    :open-delay="150"
+                >
+                    <el-button
+                        size="mini"
+                        plain
+                        class="pv-rerender-btn"
+                        icon="el-icon-refresh"
+                        :aria-label="$t('components.PlotViewer.tooltips.rerender')"
+                        @click="$emit('rerender')"
+                    >
+                        <span class="action-btn-label">{{ $t("globals.common.re_render") }}</span>
+                    </el-button>
+                </el-tooltip>
                 <slot name="actions"></slot>
-                <el-button
-                    size="mini"
-                    plain
-                    icon="el-icon-zoom-in"
-                    title="Inspect fullscreen (pan & zoom)"
-                    @click="openLightbox"
+                <el-tooltip
+                    :content="$t('components.PlotViewer.tooltips.zoom_fullscreen')"
+                    placement="top"
+                    :open-delay="150"
                 >
-                    <span class="action-btn-label">Zoom</span>
-                </el-button>
-                <el-button
+                    <el-button
+                        size="mini"
+                        plain
+                        icon="el-icon-zoom-in"
+                        :aria-label="$t('components.PlotViewer.tooltips.zoom_fullscreen')"
+                        @click="openLightbox"
+                    >
+                        <span class="action-btn-label">{{ $t("components.PlotViewer.actions.zoom") }}</span>
+                    </el-button>
+                </el-tooltip>
+                <el-tooltip
                     v-if="canDownloadPng"
-                    size="mini"
-                    plain
-                    icon="el-icon-picture-outline"
-                    title="Download PNG image"
-                    @click="handleDownloadPng"
+                    :content="$t('components.PlotViewer.tooltips.download_png')"
+                    placement="top"
+                    :open-delay="150"
                 >
-                    <span class="action-btn-label">PNG</span>
-                </el-button>
-                <el-button
+                    <el-button
+                        size="mini"
+                        plain
+                        icon="el-icon-picture-outline"
+                        :aria-label="$t('components.PlotViewer.tooltips.download_png')"
+                        @click="handleDownloadPng"
+                    >
+                        <span class="action-btn-label">PNG</span>
+                    </el-button>
+                </el-tooltip>
+                <el-tooltip
                     v-if="canDownloadSvg"
-                    size="mini"
-                    type="success"
-                    plain
-                    icon="el-icon-download"
-                    title="Download vector SVG"
-                    @click="handleDownloadSvg"
+                    :content="$t('components.PlotViewer.tooltips.download_svg')"
+                    placement="top"
+                    :open-delay="150"
                 >
-                    <span class="action-btn-label">SVG</span>
-                </el-button>
-                <el-button
+                    <el-button
+                        size="mini"
+                        type="success"
+                        plain
+                        icon="el-icon-download"
+                        :aria-label="$t('components.PlotViewer.tooltips.download_svg')"
+                        @click="handleDownloadSvg"
+                    >
+                        <span class="action-btn-label">SVG</span>
+                    </el-button>
+                </el-tooltip>
+                <el-tooltip
                     v-if="showPinAction && hasImage"
-                    size="mini"
-                    plain
-                    class="pv-pin-btn"
-                    :class="{ 'is-pinned': isPinnedInPack }"
-                    :loading="pinBusy"
-                    :icon="isPinnedInPack ? 'el-icon-check' : 'el-icon-collection-tag'"
-                    :title="isPinnedInPack ? 'Remove figure from Publication Pack' : 'Pin figure to Publication Pack (.zip)'"
-                    @click="handleTogglePin"
+                    :content="isPinnedInPack ? $t('components.PlotViewer.tooltips.unpin') : $t('components.PlotViewer.tooltips.pin')"
+                    placement="top"
+                    :open-delay="150"
                 >
-                    <span class="action-btn-label">{{ isPinnedInPack ? "Pinned" : "+ Pin" }}</span>
-                </el-button>
+                    <el-button
+                        size="mini"
+                        plain
+                        class="pv-pin-btn"
+                        :class="{ 'is-pinned': isPinnedInPack }"
+                        :loading="pinBusy"
+                        :icon="isPinnedInPack ? 'el-icon-check' : 'el-icon-collection-tag'"
+                        :aria-label="isPinnedInPack ? $t('components.PlotViewer.tooltips.unpin') : $t('components.PlotViewer.tooltips.pin')"
+                        @click="handleTogglePin"
+                    >
+                        <span class="action-btn-label">{{ isPinnedInPack ? $t("globals.common.pinned") : $t("components.PlotViewer.actions.pin_add") }}</span>
+                    </el-button>
+                </el-tooltip>
             </div>
         </div>
 
@@ -75,8 +116,8 @@
             <div v-if="loading" class="plot-viewer-loading" role="status" aria-live="polite">
                 <div class="loading-card">
                     <i class="el-icon-loading loading-spinner"></i>
-                    <div class="loading-title">{{ loadingText }}</div>
-                    <div class="loading-elapsed">Elapsed: {{ formattedElapsed }}</div>
+                    <div class="loading-title">{{ resolvedLoadingText }}</div>
+                    <div class="loading-elapsed">{{ $t("components.PlotViewer.status.elapsed", { time: formattedElapsed }) }}</div>
                     <el-button
                         v-if="cancelable"
                         size="mini"
@@ -86,7 +127,7 @@
                         icon="el-icon-close"
                         @click="$emit('cancel')"
                     >
-                        Cancel
+                        {{ $t("globals.buttons.cancel") }}
                     </el-button>
                 </div>
             </div>
@@ -96,7 +137,7 @@
                 <div class="empty-icon-tile">
                     <i class="el-icon-warning-outline empty-icon"></i>
                 </div>
-                <div class="empty-title">Could not render plot</div>
+                <div class="empty-title">{{ $t("components.PlotViewer.status.error_title") }}</div>
                 <div class="empty-desc">{{ errorMessage }}</div>
                 <el-button
                     v-if="showEmptyAction"
@@ -107,7 +148,7 @@
                     class="empty-action-btn"
                     @click="$emit('generate')"
                 >
-                    Retry
+                    {{ $t("globals.common.retry") }}
                 </el-button>
             </div>
 
@@ -117,14 +158,14 @@
                 class="plot-image-frame"
                 role="button"
                 tabindex="0"
-                :aria-label="'Open ' + (title || alt) + ' in fullscreen viewer'"
+                :aria-label="$t('components.PlotViewer.aria.open_fullscreen', { name: title || resolvedAlt })"
                 @click="openLightbox"
                 @keyup.enter="openLightbox"
             >
                 <img
                     ref="plotImage"
                     :src="resolvedSrc"
-                    :alt="alt || title || 'Rendered plot'"
+                    :alt="alt || title || resolvedAlt"
                     :style="inlineImageStyle"
                     class="plot-inline-img"
                     decoding="async"
@@ -137,8 +178,8 @@
                 <div class="empty-icon-tile">
                     <i :class="emptyIcon" class="empty-icon"></i>
                 </div>
-                <div class="empty-title">{{ emptyTitle }}</div>
-                <div v-if="emptyDescription" class="empty-desc">{{ emptyDescription }}</div>
+                <div class="empty-title">{{ resolvedEmptyTitle }}</div>
+                <div v-if="resolvedEmptyDescription" class="empty-desc">{{ resolvedEmptyDescription }}</div>
                 <div v-if="emptyHint" class="empty-hint">{{ emptyHint }}</div>
                 <el-button
                     v-if="showEmptyAction"
@@ -149,7 +190,7 @@
                     class="empty-action-btn"
                     @click="$emit('generate')"
                 >
-                    {{ emptyActionText }}
+                    {{ resolvedEmptyActionText }}
                 </el-button>
             </div>
         </div>
@@ -170,20 +211,58 @@
         >
             <div slot="title" class="lightbox-header">
                 <div class="lightbox-title-group">
-                    <span class="lightbox-title">{{ title || alt || "Plot Inspector" }}</span>
+                    <span class="lightbox-title">{{ title || alt || $t("components.PlotViewer.defaults.lightbox_title") }}</span>
                     <span v-if="naturalDims" class="lightbox-dims">{{ naturalDims }}</span>
                 </div>
                 <div class="lightbox-controls">
                     <el-button-group class="zoom-btn-group">
-                        <el-button size="mini" icon="el-icon-zoom-out" title="Zoom out (-)" @click="stepZoom(-0.25)"></el-button>
-                        <el-button size="mini" title="Reset to fit (0)" @click="resetTransform">{{ Math.round(zoom * 100) }}%</el-button>
-                        <el-button size="mini" icon="el-icon-zoom-in" title="Zoom in (+)" @click="stepZoom(0.25)"></el-button>
+                        <el-tooltip :content="$t('components.PlotViewer.tooltips.zoom_out')" placement="bottom" :open-delay="150">
+                            <el-button
+                                size="mini"
+                                icon="el-icon-zoom-out"
+                                :aria-label="$t('components.PlotViewer.tooltips.zoom_out')"
+                                @click="stepZoom(-0.25)"
+                            ></el-button>
+                        </el-tooltip>
+                        <el-tooltip :content="$t('components.PlotViewer.tooltips.reset_fit')" placement="bottom" :open-delay="150">
+                            <el-button
+                                size="mini"
+                                :aria-label="$t('components.PlotViewer.tooltips.reset_fit')"
+                                @click="resetTransform"
+                            >{{ Math.round(zoom * 100) }}%</el-button>
+                        </el-tooltip>
+                        <el-tooltip :content="$t('components.PlotViewer.tooltips.zoom_in')" placement="bottom" :open-delay="150">
+                            <el-button
+                                size="mini"
+                                icon="el-icon-zoom-in"
+                                :aria-label="$t('components.PlotViewer.tooltips.zoom_in')"
+                                @click="stepZoom(0.25)"
+                            ></el-button>
+                        </el-tooltip>
                     </el-button-group>
-                    <el-button size="mini" plain title="Fit to viewport (0)" @click="resetTransform">Fit</el-button>
-                    <el-button size="mini" plain title="2x zoom" @click="setZoom(2)">200%</el-button>
-                    <el-button v-if="canDownloadPng" size="mini" plain icon="el-icon-picture-outline" @click="handleDownloadPng">PNG</el-button>
-                    <el-button v-if="canDownloadSvg" size="mini" type="success" icon="el-icon-download" @click="handleDownloadSvg">SVG</el-button>
-                    <el-button size="mini" type="info" icon="el-icon-close" title="Close (Esc)" @click="lightboxVisible = false">Close</el-button>
+                    <el-tooltip :content="$t('components.PlotViewer.tooltips.fit_viewport')" placement="bottom" :open-delay="150">
+                        <el-button size="mini" plain @click="resetTransform">{{ $t("components.PlotViewer.actions.fit") }}</el-button>
+                    </el-tooltip>
+                    <el-tooltip :content="$t('components.PlotViewer.tooltips.zoom_2x')" placement="bottom" :open-delay="150">
+                        <el-button size="mini" plain @click="setZoom(2)">200%</el-button>
+                    </el-tooltip>
+                    <el-tooltip v-if="canDownloadPng" :content="$t('components.PlotViewer.tooltips.download_png')" placement="bottom" :open-delay="150">
+                        <el-button size="mini" plain icon="el-icon-picture-outline" @click="handleDownloadPng">PNG</el-button>
+                    </el-tooltip>
+                    <el-tooltip v-if="canDownloadSvg" :content="$t('components.PlotViewer.tooltips.download_svg')" placement="bottom" :open-delay="150">
+                        <el-button size="mini" type="success" icon="el-icon-download" @click="handleDownloadSvg">SVG</el-button>
+                    </el-tooltip>
+                    <help-tooltip
+                        :title="$t('components.PlotViewer.tooltips.shortcuts_title')"
+                        :content="$t('components.PlotViewer.tooltips.shortcuts_body')"
+                        :aria-label="$t('components.PlotViewer.aria.shortcuts_help')"
+                        placement="bottom-end"
+                        tone="inverse"
+                        :max-width="300"
+                    />
+                    <el-tooltip :content="$t('components.PlotViewer.tooltips.close_lightbox')" placement="bottom-end" :open-delay="150">
+                        <el-button size="mini" type="info" icon="el-icon-close" @click="lightboxVisible = false">{{ $t("globals.buttons.close") }}</el-button>
+                    </el-tooltip>
                 </div>
             </div>
 
@@ -203,7 +282,7 @@
                     v-if="lightboxVisible && resolvedSrc"
                     ref="lightboxImage"
                     :src="resolvedSrc"
-                    :alt="alt || title || 'Plot fullscreen view'"
+                    :alt="alt || title || $t('components.PlotViewer.defaults.lightbox_alt')"
                     class="lightbox-img"
                     :style="lightboxImageStyle"
                     draggable="false"
@@ -211,7 +290,7 @@
             </div>
 
             <div class="lightbox-footer">
-                <span class="lightbox-caption">{{ caption || "Scroll or pinch to zoom · Drag to pan · Double-click to toggle 2.5x · Esc to close" }}</span>
+                <span class="lightbox-caption">{{ caption || $t("components.PlotViewer.lightbox.default_caption") }}</span>
             </div>
         </el-dialog>
     </div>
@@ -341,7 +420,7 @@ export default {
         },
         alt: {
             type: String,
-            default: "Rendered plot",
+            default: "",
         },
         loading: {
             type: Boolean,
@@ -349,7 +428,7 @@ export default {
         },
         loadingText: {
             type: String,
-            default: "Rendering visualization...",
+            default: "",
         },
         cancelable: {
             type: Boolean,
@@ -357,11 +436,11 @@ export default {
         },
         emptyTitle: {
             type: String,
-            default: "No plot generated yet",
+            default: "",
         },
         emptyDescription: {
             type: String,
-            default: "Configure your options in the settings panel and click Plot image to render.",
+            default: "",
         },
         emptyHint: {
             type: String,
@@ -377,7 +456,7 @@ export default {
         },
         emptyActionText: {
             type: String,
-            default: "Plot image",
+            default: "",
         },
         errorMessage: {
             type: String,
@@ -515,26 +594,46 @@ export default {
                 transform: "translate3d(" + this.tx + "px, " + this.ty + "px, 0) scale(" + this.zoom + ")",
             };
         },
-        naturalDims() {
+        resolvedAlt: function () {
+            return this.alt || this.$t("components.PlotViewer.defaults.alt");
+        },
+        resolvedLoadingText: function () {
+            return this.loadingText || this.$t("components.PlotViewer.defaults.loading_text");
+        },
+        resolvedEmptyTitle: function () {
+            return this.emptyTitle || this.$t("components.PlotViewer.defaults.empty_title");
+        },
+        resolvedEmptyDescription: function () {
+            return this.emptyDescription || this.$t("components.PlotViewer.defaults.empty_description");
+        },
+        resolvedEmptyActionText: function () {
+            return this.emptyActionText || this.$t("components.PlotViewer.defaults.empty_action_text");
+        },
+        naturalDims: function () {
             if (this.naturalWidth > 0 && this.naturalHeight > 0) {
-                return this.naturalWidth + " × " + this.naturalHeight + " px";
+                return this.$t("components.PlotViewer.status.dims", {
+                    width: this.naturalWidth,
+                    height: this.naturalHeight,
+                });
             }
             return "";
         },
-        formattedElapsed() {
+        formattedElapsed: function () {
             var mins = Math.floor(this.elapsedSec / 60);
             var secs = this.elapsedSec % 60;
             return mins + ":" + (secs < 10 ? "0" + secs : String(secs));
         },
-        cachedTitle() {
+        cachedTitle: function () {
             if (this.cachedAt && isFinite(this.cachedAt) && this.cachedAt > 0) {
                 try {
-                    return "Served from local cache (saved " + new Date(this.cachedAt).toLocaleString() + ")";
+                    return String(this.$t("components.PlotViewer.tooltips.cached_with_time", {
+                        timestamp: new Date(this.cachedAt).toLocaleString(),
+                    }));
                 } catch (e) {
-                    return "Served from local cache";
+                    return String(this.$t("components.PlotViewer.tooltips.cached_generic"));
                 }
             }
-            return "Served from local cache";
+            return String(this.$t("components.PlotViewer.tooltips.cached_generic"));
         },
     },
     watch: {
@@ -746,7 +845,7 @@ export default {
             var self = this;
             var notifyError = function () {
                 if (self.$message) {
-                    self.$message.error("Unable to export SVG file.");
+                    self.$message.error(self.$t("components.PlotViewer.messages.export_svg_error"));
                 }
             };
             if (this.svgBase64) {
@@ -812,7 +911,7 @@ export default {
                 }
             }
             if (!ok && this.$message) {
-                this.$message.error("Unable to export PNG file.");
+                this.$message.error(this.$t("components.PlotViewer.messages.export_png_error"));
             }
         },
         handleTogglePin() {
@@ -825,7 +924,7 @@ export default {
                 unpinFigure(sig).then(function () {
                     self.packVersion += 1;
                     if (self.$message) {
-                        self.$message.info("Removed figure from Pack.");
+                        self.$message.info(self.$t("components.PlotViewer.messages.unpinned_info"));
                     }
                 });
                 return;
@@ -915,7 +1014,7 @@ export default {
                     return pinFigure({
                         signature: sig,
                         stage: self.inferredStage,
-                        title: self.title || self.filename || "PANDORA Plot",
+                        title: self.title || self.filename || self.$t("components.PlotViewer.defaults.pin_title"),
                         subtitle: "",
                         slug: self.filename || self.title || "pandora_plot",
                         svgText: svgRes.svgText,
@@ -933,13 +1032,13 @@ export default {
                     self.packVersion += 1;
                     self.$emit("pinned", pinnedItem);
                     if (self.$message) {
-                        self.$message.success("Pinned to Figure Pack (" + getFigureCount() + ")");
+                        self.$message.success(self.$t("components.PlotViewer.messages.pinned_success", { count: getFigureCount() }));
                     }
                 })
                 .catch(function (err) {
                     self.pinBusy = false;
                     if (self.$message) {
-                        self.$message.error((err && err.message) || "Unable to pin figure to Pack.");
+                        self.$message.error((err && err.message) || self.$t("components.PlotViewer.messages.pin_error"));
                     }
                 });
         },
@@ -1015,6 +1114,7 @@ export default {
         font-weight: 500;
         line-height: 1;
         white-space: nowrap;
+        cursor: help;
 
         i {
             font-size: 12px;

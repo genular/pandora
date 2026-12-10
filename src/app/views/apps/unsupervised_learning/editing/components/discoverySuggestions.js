@@ -9,6 +9,7 @@
  */
 
 import { resolvePreProcessSelection } from "@/utils/preprocessing";
+import { tKey, tcKey } from "@/utils/i18n";
 
 var UNIQUE_ID_RE = /^(id|row[_ .-]?id|sample[_ .-]?id|index|id[_ .-]?index|accession|barcode|uuid|case[_ .-]?id|cell[_ .-]?id|replicate[_ .-]?id|gsm[_ .-]?id)$/i;
 var ENTITY_ID_RE = /^(patient|subject|donor|mouse|animal|participant|subid|individual|volunteer)[_ .-]?id\d*$|^subid\d*$|^donor[_ .-]?name$/i;
@@ -258,17 +259,25 @@ function isGroupingEligibleForMode(entry, mode) {
 
 function buildGroupReason(entry) {
     var parts = [];
-    parts.push(entry.uniqueCount === 2 ? "Binary (2 classes)" : entry.uniqueCount + " classes");
+    parts.push(
+        entry.uniqueCount === 2
+            ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.group_reason.binary_classes")
+            : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.group_reason.n_classes", { count: entry.uniqueCount })
+    );
     if (entry.imbalanceRatio !== null) {
-        parts.push(entry.imbalanceRatio <= 2.5 ? "well balanced (" + entry.imbalanceRatio.toFixed(1) + ":1)" : entry.imbalanceRatio.toFixed(1) + ":1 ratio");
+        parts.push(
+            entry.imbalanceRatio <= 2.5
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.group_reason.well_balanced", { ratio: entry.imbalanceRatio.toFixed(1) })
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.group_reason.imbalance_ratio", { ratio: entry.imbalanceRatio.toFixed(1) })
+        );
     }
     if (entry.naRatio === 0) {
-        parts.push("complete (0% NA)");
+        parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.group_reason.complete_no_na"));
     } else {
-        parts.push(formatPctLabel(entry.naRatio) + " missing");
+        parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.group_reason.pct_missing", { pct: formatPctLabel(entry.naRatio) }));
     }
     if (entry.isGroupHint) {
-        parts.push("recognized cohort label");
+        parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.group_reason.recognized_cohort"));
     }
     return parts.join(" · ");
 }
@@ -276,21 +285,26 @@ function buildGroupReason(entry) {
 function buildNumericReason(entry) {
     var parts = [];
     if (entry.naRatio === 0) {
-        parts.push("0% NA");
+        parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.numeric_reason.zero_na"));
     } else {
-        parts.push(formatPctLabel(entry.naRatio) + " NA");
+        parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.numeric_reason.pct_na", { pct: formatPctLabel(entry.naRatio) }));
     }
     if (entry.hasRange) {
-        parts.push("range " + formatShortNum(entry.minVal) + " to " + formatShortNum(entry.maxVal));
+        parts.push(
+            tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.numeric_reason.range", {
+                min: formatShortNum(entry.minVal),
+                max: formatShortNum(entry.maxVal),
+            })
+        );
         if (entry.medianVal !== null) {
-            parts.push("med " + formatShortNum(entry.medianVal));
+            parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.numeric_reason.median", { median: formatShortNum(entry.medianVal) }));
         }
     }
     if (entry.isSkewed) {
-        parts.push("right-skewed");
+        parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.numeric_reason.right_skewed"));
     }
     if (entry.isOutcomeNumHint) {
-        parts.push("endpoint / clinical metric");
+        parts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.numeric_reason.endpoint_metric"));
     }
     return parts.join(" · ");
 }
@@ -493,31 +507,31 @@ function detectAssayAndDiagnostics(entries, numericList, totalRows, summary) {
         if (!isUnitBeta) {
             assayCues.push({
                 key: "compositional",
-                label: "Compositional (CLR)",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.compositional_label"),
                 methods: resolvePreProcessSelection((hasNa ? ["medianImpute"] : []).concat(["clr", "center", "scale", "zv"]), { sort: true }),
-                reason: "Most numeric features lie in [0, 1] or [0, 100]; centered log-ratio (clr) removes constant-sum distortion in relative frequencies and microbiome data.",
+                reason: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.compositional_reason"),
             });
         }
     }
     if (nCont >= 3 && nonNeg / nCont >= 0.85 && highDyn >= 2) {
         assayCues.push({
             key: "cytokine",
-            label: "Cytokine / Count (log2_lod)",
+            label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.cytokine_label"),
             methods: resolvePreProcessSelection((hasNa ? ["medianImpute"] : []).concat(["log2_lod", "center", "scale", "zv"]), { sort: true }),
-            reason: "Non-negative values span >4 decades (max > 10,000); log2_lod stabilizes extreme right-skewed intensities and counts.",
+            reason: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.cytokine_reason"),
         });
         assayCues.push({
             key: "flow",
-            label: "Flow MFI (asinh150)",
+            label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.flow_label"),
             methods: resolvePreProcessSelection((hasNa ? ["medianImpute"] : []).concat(["asinh150", "pareto", "zv", "nzv"]), { sort: true }),
-            reason: "High dynamic-range positive fluorescence values; arcsinh(x/150) + Pareto scaling compresses bright tails while staying linear near zero.",
+            reason: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.flow_reason"),
         });
     } else if (nCont >= 3 && nonNeg / nCont >= 0.85 && modDyn >= 2) {
         assayCues.push({
             key: "cytof",
-            label: "CyTOF (asinh5)",
+            label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.cytof_label"),
             methods: resolvePreProcessSelection((hasNa ? ["medianImpute"] : []).concat(["asinh5", "pareto", "zv", "nzv"]), { sort: true }),
-            reason: "Non-negative moderate-range intensities detected; arcsinh(x/5) + Pareto scaling suits mass cytometry and linear marker scales.",
+            reason: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.assay_cues.cytof_reason"),
         });
     }
 
@@ -537,20 +551,24 @@ function detectAssayAndDiagnostics(entries, numericList, totalRows, summary) {
     var recommendedMethods = resolvePreProcessSelection(baseMethods, { sort: true });
     var prepReasons = [];
     if (hasNa) {
-        prepReasons.push("missing entries detected (medianImpute)");
+        prepReasons.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.prep_reasons.missing_entries"));
     }
     if (hasConstant) {
-        prepReasons.push("constant column(s) removed (zv)");
+        prepReasons.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.prep_reasons.constant_removed"));
     }
     if (isHighDim) {
-        prepReasons.push("more features than samples (p > n, nzv)");
+        prepReasons.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.prep_reasons.high_dim"));
     }
     if (hasMixedScales) {
-        prepReasons.push("feature ranges differ by >" + (scaleRatio >= 1000 ? "1,000x" : Math.round(scaleRatio) + "x") + " (center + scale)");
+        prepReasons.push(
+            tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.prep_reasons.mixed_scales", {
+                ratio: scaleRatio >= 1000 ? "1,000" : String(Math.round(scaleRatio)),
+            })
+        );
     } else if (hasNegative) {
-        prepReasons.push("already signed/log-scale — center + scale equalizes variance");
+        prepReasons.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.prep_reasons.already_signed"));
     } else {
-        prepReasons.push("equalizes feature contribution (center + scale)");
+        prepReasons.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.prep_reasons.equalize_contribution"));
     }
 
     return {
@@ -571,7 +589,9 @@ function detectAssayAndDiagnostics(entries, numericList, totalRows, summary) {
         assayCues: assayCues,
         recommendedPreProcess: {
             methods: recommendedMethods,
-            rationale: prepReasons.join("; ") + ".",
+            rationale: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.prep_reasons.rationale_sentence", {
+                reasons: prepReasons.join("; "),
+            }),
         },
     };
 }
@@ -597,68 +617,77 @@ function pickDiverseTop(numericList, limit) {
 }
 
 function getLearnContent(mode, diag, repeatedIds, groupTop) {
-    var nTxt = diag.totalRows > 0 ? diag.totalRows.toLocaleString() : "your";
+    var hasRowCount = diag.totalRows > 0;
+    var nTxt = hasRowCount ? diag.totalRows.toLocaleString() : "";
     var pTxt = diag.numericCount.toLocaleString();
-    var grpName = groupTop ? groupTop.original : "a categorical cohort column";
+    var grpName = groupTop
+        ? groupTop.original
+        : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.default_group");
 
     if (mode === "overview") {
         return {
-            goal: "Inspect distributions, skewness, extreme outliers, and pairwise trends across " + nTxt + " samples before running multivariate models.",
-            howToRead: "Diagonal curves show each feature's shape (bell-shaped vs right-skewed). The first column you pick also sorts every row in the Table Plot tab so you can spot linked missingness patterns.",
-            pitfall: "Selecting more than 5–6 features crowds the pairwise matrix and slows rendering. If a column has >10% NA, check Table Plot to verify missing values are not concentrated in one clinical group.",
+            goal: hasRowCount
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.overview.goal", { rows: nTxt })
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.overview.goal_generic"),
+            howToRead: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.overview.how_to_read"),
+            pitfall: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.overview.pitfall"),
             tip: diag.hasMixedScales || diag.isMostlySkewed
-                ? "Your numeric spans are skewed or on mixed units — turning Preprocess ON (or checking right-skewed analytes before modeling) reveals hidden bimodality."
-                : "Your leading features share fairly balanced scales — color by " + grpName + " to spot class separation early.",
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.overview.tip_skewed")
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.overview.tip_balanced", { group: grpName }),
         };
     }
     if (mode === "correlation") {
         return {
-            goal: "Quantify co-expressed or redundant feature modules across " + pTxt + " numeric columns and relate baseline markers to continuous outcomes.",
-            howToRead: "Hierarchical clustering order (hclust) groups positively correlated analytes into crisp diagonal blocks. Redundancy (>|0.85|) signals collinear predictors during ML training.",
-            pitfall: "Pearson correlation measures strictly linear relationships and can be distorted by a single extreme outlier. Leaving NA handling on listwise deletion drops every patient missing even one feature.",
+            goal: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.correlation.goal", { features: pTxt }),
+            howToRead: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.correlation.how_to_read"),
+            pitfall: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.correlation.pitfall"),
             tip: diag.isMostlySkewed
-                ? "Because " + diag.skewedCount + " numeric features are right-skewed or span wide ranges, Spearman rank correlation + pairwise.complete.obs is safer here."
-                : "Enable significance testing (with FDR p-value adjustment) under Correlation Settings before reporting pairwise associations in a manuscript.",
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.correlation.tip_skewed", { count: diag.skewedCount })
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.correlation.tip_symmetric"),
         };
     }
     if (mode === "clustering") {
         return {
-            goal: "Discover coherent sample subgroups and co-regulated biomarker signatures simultaneously using a two-way clustered heatmap.",
-            howToRead: "In PANDORA heatmaps, Columns = top categorical annotation bars (e.g. " + grpName + "), while Rows = the measured numeric features. Dendrogram branch heights reflect Euclidean/correlation dissimilarity.",
-            pitfall: "Mixing annotations into numeric rows fails validation, and omitting center + scale lets one high-magnitude column (e.g. 10,000 MFI) flatten the color scale of smaller features (e.g. 0–1).",
-            tip: "Start with 15–25 variable rows and 1–2 biological annotation bars so row labels remain legible, then inspect whether samples cluster by biology or by batch/donor.",
+            goal: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.clustering.goal"),
+            howToRead: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.clustering.how_to_read", { group: grpName }),
+            pitfall: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.clustering.pitfall"),
+            tip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.clustering.tip"),
         };
     }
     if (mode === "pca") {
         return {
-            goal: "Compress " + pTxt + " correlated measurements into orthogonal Principal Components (PC1, PC2, …) that explain the largest linear variance.",
-            howToRead: "Check Scree plot first (how much variance PC1+PC2 capture), Individuals plot (colored by " + grpName + ") for group drift or outliers, and Variable Contribution / Cos2 to see which features drive each axis.",
-            pitfall: "Never leave unique IDs or grouping labels inside the numeric input matrix — always put labels in Grouping variable so confidence ellipses are painted post-hoc without data leakage.",
+            goal: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.pca.goal", { features: pTxt }),
+            howToRead: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.pca.how_to_read", { group: grpName }),
+            pitfall: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.pca.pitfall"),
             tip: diag.isHighDim
-                ? "This is a wide table (p = " + pTxt + " > n = " + nTxt + "); focusing on the cleanest variable subset and enabling nzv + center + scale keeps the biplot readable."
-                : "If PC1 separates samples by batch or acquisition plate instead of biology, adjust design or filter technical confounders before ML.",
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.pca.tip_high_dim", { features: pTxt, rows: nTxt })
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.pca.tip_standard"),
         };
     }
     if (mode === "tsne") {
         var safePerp = diag.totalRows > 6 ? Math.max(5, Math.min(30, Math.floor((diag.totalRows - 1) / 4))) : 5;
         return {
-            goal: "Reveal fine-grained nonlinear local neighborhoods and immune/cellular subclusters across " + nTxt + " observations.",
-            howToRead: "Points sitting tightly together in a cluster share similar multivariate profiles. Color by " + grpName + " or overlay a continuous marker via Color variable, then inspect Cluster Markers.",
-            pitfall: "Do not over-interpret the size of clusters or the empty gap between distant islands in t-SNE — t-SNE preserves local neighbors, not global Euclidean distances.",
+            goal: hasRowCount
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.tsne.goal", { rows: nTxt })
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.tsne.goal_generic"),
+            howToRead: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.tsne.how_to_read", { group: grpName }),
+            pitfall: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.tsne.pitfall"),
             tip: diag.isSmallN
-                ? "Only n = " + nTxt + " samples detected: t-SNE needs perplexity < (n - 1) / 3 and can look unstable below n = 30. Compare against PCA and Hierarchical clustering."
-                : "Keep Auto-tune ON, or start near perplexity = " + safePerp + " for n = " + nTxt + " samples.",
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.tsne.tip_small_n", { rows: nTxt })
+                : (hasRowCount
+                    ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.tsne.tip_standard", { perplexity: safePerp, rows: nTxt })
+                    : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.tsne.tip_standard_generic", { perplexity: safePerp })),
         };
     }
     return {
-        goal: "Build a fast nonlinear 2D manifold preserving both local subclusters and more macro-scale trajectory geometry than t-SNE.",
-        howToRead: "Compare cluster colors (Louvain/KNN) against " + grpName + " (categorical) and continuous markers (Color variable). Adding a Grouping variable also unlocks supervised metric-learning UMAP tabs.",
-        pitfall: "As with t-SNE, raw unscaled units or unexcluded ID columns warp nearest-neighbor graphs immediately. Always standardize features and verify clusters with PCA or differential markers.",
+        goal: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.umap.goal"),
+        howToRead: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.umap.how_to_read", { group: grpName }),
+        pitfall: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.umap.pitfall"),
         tip: repeatedIds.length > 0
-            ? "Repeated subject ID (" + repeatedIds[0].original + ") detected — try checking whether points cluster by donor rather than disease state."
+            ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.umap.tip_repeated_id", { column: repeatedIds[0].original })
             : (diag.isSmallN
-                ? "With n = " + nTxt + " samples, UMAP embeddings are sensitive to random seed and neighbor count — cross-check with PCA."
-                : "Start with clean scaled features and inspect Louvain Cluster Markers right beneath the interactive scatter plot."),
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.umap.tip_small_n", { rows: nTxt })
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.learn.umap.tip_standard")),
     };
 }
 
@@ -709,47 +738,46 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
 
     var headlineChips = [];
     if (diag.totalRows > 0) {
-        headlineChips.push(diag.totalRows.toLocaleString() + " rows");
+        headlineChips.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.headline.rows", { count: diag.totalRows.toLocaleString() }));
     }
-    headlineChips.push(diag.numericCount + " numeric");
+    headlineChips.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.headline.numeric", { count: diag.numericCount }));
     if (groupingCandidates.length > 0) {
-        headlineChips.push(groupingCandidates.length + (groupingCandidates.length === 1 ? " group col" : " group cols"));
+        headlineChips.push(tcKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.headline.group_cols", groupingCandidates.length, { count: groupingCandidates.length }));
     }
     if (diag.hasNa) {
-        headlineChips.push(formatPctLabel(diag.overallNaPct, true) + " NA");
+        headlineChips.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.headline.pct_na", { pct: formatPctLabel(diag.overallNaPct, true) }));
     }
     if (diag.assayCues.length > 0) {
         headlineChips.push(diag.assayCues[0].label);
     } else if (diag.isMostlySkewed) {
-        headlineChips.push("Right-skewed");
+        headlineChips.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.headline.right_skewed"));
     } else if (diag.hasMixedScales) {
-        headlineChips.push("Mixed scales");
+        headlineChips.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.headline.mixed_scales"));
     }
 
     var cautions = [];
     if (repeatedIdColumns.length > 0) {
         cautions.push(
-            "Repeated subject ID detected (" +
-                repeatedIdColumns.map(function (r) { return r.original; }).slice(0, 2).join(", ") +
-                ") — kept out of suggested numeric inputs to avoid donor-ID distortion."
+            tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.cautions.repeated_id", {
+                columns: repeatedIdColumns.map(function (r) { return r.original; }).slice(0, 2).join(", "),
+            })
         );
     }
     if (diag.isSmallN && (mode === "tsne" || mode === "umap")) {
         cautions.push(
-            "Small sample size (n = " + totalRows + "): nonlinear embeddings can vary sharply by seed. Cross-check groupings in PCA and Hierarchical clustering."
+            tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.cautions.small_n", { rows: totalRows })
         );
     }
     if (diag.highNaNumeric > 0 && (mode === "overview" || mode === "correlation")) {
         cautions.push(
-            diag.highNaNumeric + " numeric column" + (diag.highNaNumeric === 1 ? " has" : "s have") +
-                " >10% missing values — suggestions prioritize the cleanest columns first."
+            tcKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.cautions.high_na", diag.highNaNumeric, { count: diag.highNaNumeric })
         );
     }
 
     // Tab-specific presets, clickable chip groups & 1-click starter recipe
     var presets = [];
     var starter = {
-        label: "Apply starter recipe",
+        label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.label"),
         summary: "",
         columns: null,
         rows: null,
@@ -774,9 +802,9 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
             presets.push({
                 key: "ov_top4",
                 target: "columns",
-                label: "Top " + ovTop4.length + " cleanest variable",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.ov_top4_label", { count: ovTop4.length }),
                 items: ovTop4.map(function (x) { return x.raw; }),
-                tooltip: "Ideal compact grid (" + ovTop4.length + "x" + ovTop4.length + ") ranked by completeness, continuous range, and dispersion.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.ov_top4_tooltip", { count: ovTop4.length }),
             });
         }
         if (outcomeNumeric.length >= 2) {
@@ -784,27 +812,35 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
             presets.push({
                 key: "ov_outcomes",
                 target: "columns",
-                label: "Endpoint / clinical (" + ovOut.length + ")",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.ov_outcomes_label", { count: ovOut.length }),
                 items: ovOut.map(function (x) { return x.raw; }),
-                tooltip: "Recognized outcome, titer, fold-change, or clinical covariate columns.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.ov_outcomes_tooltip"),
             });
         }
         if (ovTop6.length > 4) {
             presets.push({
                 key: "ov_top6",
                 target: "columns",
-                label: "Top " + ovTop6.length + " features",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.ov_top6_label", { count: ovTop6.length }),
                 items: ovTop6.map(function (x) { return x.raw; }),
-                tooltip: "Slightly broader 6-column comparison for Distribution and Table Plot.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.ov_top6_tooltip"),
             });
         }
         starter.columns = ovTop4.map(function (x) { return x.raw; });
         starter.grouping = topGroup ? topGroup.raw : null;
         starter.preProcessedData = diag.hasMixedScales || diag.isMostlySkewed;
-        starter.summary =
-            ovTop4.length + " readable features" +
-            (topGroup ? " + group by " + topGroup.original : "") +
-            (starter.preProcessedData ? " + scaled" : "");
+        var ovParts = [
+            tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.overview_base", { count: ovTop4.length }),
+        ];
+        if (topGroup) {
+            ovParts.push(
+                tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.overview_group_part", { group: topGroup.original })
+            );
+        }
+        if (starter.preProcessedData) {
+            ovParts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.overview_scaled_part"));
+        }
+        starter.summary = ovParts.join(" + ");
     } else if (mode === "correlation") {
         var corrTop12 = pickDiverseTop(numericFeatures, 12);
         var corrTop20 = pickDiverseTop(numericFeatures, 20);
@@ -812,9 +848,9 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
             presets.push({
                 key: "corr_top12",
                 target: "columns",
-                label: "Top " + corrTop12.length + " cleanest variable",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.corr_top12_label", { count: corrTop12.length }),
                 items: corrTop12.map(function (x) { return x.raw; }),
-                tooltip: "Keeps axis labels legible while capturing the cleanest, most informative numeric markers.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.corr_top12_tooltip"),
             });
         }
         if (outcomeNumeric.length >= 2) {
@@ -822,18 +858,18 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
             presets.push({
                 key: "corr_outcomes",
                 target: "columns",
-                label: "Endpoints / fold-change (" + corrOut.length + ")",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.corr_outcomes_label", { count: corrOut.length }),
                 items: corrOut.map(function (x) { return x.raw; }),
-                tooltip: "Compare correlations strictly across outcome, antibody, viral load, or clinical endpoints.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.corr_outcomes_tooltip"),
             });
         }
         if (corrTop20.length > 12) {
             presets.push({
                 key: "corr_top20",
                 target: "columns",
-                label: "Top " + corrTop20.length + " features",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.corr_top20_label", { count: corrTop20.length }),
                 items: corrTop20.map(function (x) { return x.raw; }),
-                tooltip: "Broader correlation map for detecting co-regulated biomarker blocks.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.corr_top20_tooltip"),
             });
         }
         starter.columns = corrTop12.map(function (x) { return x.raw; });
@@ -841,10 +877,14 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
         starter.naAction = "pairwise.complete.obs";
         starter.reorderCorrelation = "hclust";
         starter.preProcess = diag.assayCues.length > 0 ? diag.assayCues[0].methods : [];
-        starter.summary =
-            corrTop12.length + " features · " +
-            (recommendedCorrMethod === "spearman" ? "Spearman" : "Pearson") +
-            " · hclust · pairwise NA";
+        var methodDisplay =
+            recommendedCorrMethod === "spearman"
+                ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.method_spearman")
+                : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.method_pearson");
+        starter.summary = tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.correlation_summary", {
+            count: corrTop12.length,
+            method: methodDisplay,
+        });
     } else if (mode === "clustering") {
         var clTop20 = pickDiverseTop(numericFeatures, 20);
         var clTop35 = pickDiverseTop(numericFeatures, 35);
@@ -852,35 +892,41 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
             presets.push({
                 key: "cl_top20",
                 target: "rows",
-                label: "Top " + clTop20.length + " feature rows",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.cl_top20_label", { count: clTop20.length }),
                 items: clTop20.map(function (x) { return x.raw; }),
-                tooltip: "Readable two-way heatmap prioritizing low-missingness numeric features with wide spread.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.cl_top20_tooltip"),
             });
         }
         if (clTop35.length > 20) {
             presets.push({
                 key: "cl_top35",
                 target: "rows",
-                label: "Top " + clTop35.length + " feature rows",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.cl_top35_label", { count: clTop35.length }),
                 items: clTop35.map(function (x) { return x.raw; }),
-                tooltip: "Richer signature heatmap showing broader pathway/panel clustering.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.cl_top35_tooltip"),
             });
         }
         if (outcomeNumeric.length >= 2) {
             presets.push({
                 key: "cl_outcomes",
                 target: "rows",
-                label: "Endpoints / clinical (" + outcomeNumeric.length + ")",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.cl_outcomes_label", { count: outcomeNumeric.length }),
                 items: outcomeNumeric.map(function (x) { return x.raw; }),
-                tooltip: "Cluster samples across continuous outcome or clinical biomarker rows.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.cl_outcomes_tooltip"),
             });
         }
         starter.grouping = topTwoGroups.map(function (g) { return g.raw; });
         starter.rows = clTop20.map(function (x) { return x.raw; });
         starter.preProcess = preferredPreProcess;
-        starter.summary =
-            (topTwoGroups.length > 0 ? topTwoGroups.length + " annotation bar" + (topTwoGroups.length > 1 ? "s" : "") + " + " : "") +
-            clTop20.length + " numeric rows + " + preferredPreProcess.join(", ");
+        var clParts = [];
+        if (topTwoGroups.length > 0) {
+            clParts.push(
+                tcKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.clustering_annotations", topTwoGroups.length, { count: topTwoGroups.length })
+            );
+        }
+        clParts.push(tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.clustering_rows", { count: clTop20.length }));
+        clParts.push(preferredPreProcess.join(", "));
+        starter.summary = clParts.join(" + ");
     } else {
         // PCA, t-SNE, UMAP share feature selection + grouping + exclusion + preprocessing
         var cap = numericFeatures.length > 50 ? 50 : numericFeatures.length;
@@ -890,18 +936,21 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
             presets.push({
                 key: mode + "_top",
                 target: "columns",
-                label: cap === numericFeatures.length ? "All " + cap + " clean numeric" : "Top " + cap + " cleanest numeric",
+                label:
+                    cap === numericFeatures.length
+                        ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.emb_all_clean_label", { count: cap })
+                        : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.emb_top_clean_label", { count: cap }),
                 items: embTop.map(function (x) { return x.raw; }),
-                tooltip: "Excludes IDs, constants, and categorical labels while keeping the most complete variable numeric features.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.emb_top_tooltip"),
             });
         }
         if (embTop25.length >= 8 && numericFeatures.length > 30) {
             presets.push({
                 key: mode + "_top25",
                 target: "columns",
-                label: "Compact top 25",
+                label: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.emb_top25_label"),
                 items: embTop25.map(function (x) { return x.raw; }),
-                tooltip: "Faster embedding with reduced noise from sparse or low-spread variables.",
+                tooltip: tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.presets.emb_top25_tooltip"),
             });
         }
         starter.columns = embTop.map(function (x) { return x.raw; });
@@ -911,11 +960,21 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
         if (mode === "tsne") {
             starter.perplexity = safePerp;
         }
-        starter.summary =
-            embTop.length + " numeric cols" +
-            (topGroup ? " · color by " + topGroup.original : "") +
-            (starter.excluded.length > 0 ? " · exclude " + starter.excluded.length + " ID/const" : "") +
-            " · " + preferredPreProcess.join(", ");
+        var embParts = [
+            tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.embedding_cols", { count: embTop.length }),
+        ];
+        if (topGroup) {
+            embParts.push(
+                tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.embedding_color_by", { group: topGroup.original })
+            );
+        }
+        if (starter.excluded.length > 0) {
+            embParts.push(
+                tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.starter.embedding_exclude", { count: starter.excluded.length })
+            );
+        }
+        embParts.push(preferredPreProcess.join(", "));
+        starter.summary = embParts.join(" · ");
     }
 
     var featureChipLimit = mode === "overview" ? 7 : 8;
@@ -935,8 +994,11 @@ export function buildDiscoveryGuide(mode, rawColumns, summary) {
         repeatedIdColumns: repeatedIdColumns,
         recommendedCorrMethod: recommendedCorrMethod,
         recommendedCorrReason: diag.isMostlySkewed
-            ? diag.skewedCount + " of " + diag.numericCount + " numeric features are right-skewed or span wide scales — Spearman rank correlation resists outliers."
-            : "Feature distributions look reasonably symmetric — Pearson captures linear relationships (switch to Spearman if outliers appear).",
+            ? tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.corr_reason.skewed", {
+                  skewed: diag.skewedCount,
+                  total: diag.numericCount,
+              })
+            : tKey("views.apps.unsupervised_learning.editing.components.discoverySuggestions.corr_reason.symmetric"),
         recommendedPerplexity: safePerp,
         presets: presets,
         starter: starter,

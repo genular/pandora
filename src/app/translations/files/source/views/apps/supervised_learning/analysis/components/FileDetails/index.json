@@ -11,10 +11,35 @@
 								"clear": "Reset features & selection"
 							},
 							"body": {
+								"outcome_mode": {
+									"title": "Outcome Mode",
+									"description": "Choose the supervised modeling task: Classification expects a categorical or binary outcome with 2 or more classes; Continuous Regression expects a numeric outcome with at least 5 unique finite values; Survival (Cox) expects a binary event column (0 = censored, 1 = event) paired with a positive numeric follow-up time column.",
+									"classification": "Classification",
+									"regression": "Continuous Regression",
+									"survival": "Survival (Cox)"
+								},
+								"assay_presets": {
+									"title": "Assay Presets",
+									"aria_label": "Assay preprocessing presets",
+									"description": "Populate recommended in-fold preprocessing transforms in canonical execution order with one click. medianImpute is appended automatically when missing values are detected in the dataset profile.",
+									"items": {
+										"cytokine": {
+											"label": "Cytokine / Titer",
+											"tooltip": "Train-learned LOD/2 log2 transform, zero-variance filtering, and Z-score centering/scaling."
+										},
+										"compositional": {
+											"label": "Compositional",
+											"tooltip": "Centered Log-Ratio (CLR) for cell-frequency simplex features, zero-variance filtering, and Z-score centering/scaling."
+										}
+									}
+								},
 								"predictor": {
 									"title": "Predictor variables",
 									"description": "A predictor variable is a variable used in ML to predict another variable",
-									"placeholder": "Please select predictor variables, type to search..."
+									"placeholder": "Please select predictor variables, type to search...",
+									"select_all_label": "ALL",
+									"select_all_aria": "Toggle using all predictor variables",
+									"select_all_tooltip": "Turn on to include all dataset predictors except columns listed in Exclude predictors (and assigned outcome, ID, timepoint, batch, or covariate roles). Turn off to manually select an explicit subset of predictors."
 								},
 								"predictor_exclude": {
 									"title": "Exclude predictors",
@@ -32,22 +57,22 @@
 								},
 								"regression": {
 									"title": "Regression",
-									"description": "Response variable ∼ Predictor. As you select fields you will see formula example being constructed in upper left corner. This field is unavailable if you are not processing any Regression algorithm.",
+									"description": "Reserved legacy formula field (Coming soon). Continuous Regression is now configured via Outcome Mode above using the primary Response variable selector.",
 									"placeholder": "Regression dependents"
 								},
 								"time_series": {
-									"title": "Time Series",
-									"description": "Please select date column that will be used in time series analysis.",
-									"placeholder": "Date Column"
+									"title": "Timepoint / Visit Column (Longitudinal)",
+									"description": "Optional timepoint / visit column for longitudinal cohorts. Excluded from predictors; pair with Subject / Donor ID to build paired delta-features or inspect trajectories.",
+									"placeholder": "Select timepoint / visit column..."
 								},
 								"classes": {
 									"title": "Additional Exploration Classes",
-									"description": "Please select all fields that are not being used as Response nor Predictor variables. This fields will be available to you in later on Exploratory analysis, where you will be able to plot them against your results.",
+									"description": "Select fields that are not used as Response or Predictor variables. These columns will remain available during Exploratory analysis so you can plot and stratify them against your results.",
 									"placeholder": "Select other exploration class properties"
 								},
 								"preprocessing": {
 									"title": "Preprocessing",
-									"description": "Selected preprocessing functions will be applied to your data before process building a models. For example if you have a lot of predictor variables maybe you could do PCA on them as-well.",
+									"description": "Selected preprocessing functions will be applied to your data inside each fold before building models. For example, you can filter low-variance features, impute missing values, or center and scale predictors.",
 									"placeholder": "data preprocessing?",
 									"dropdown": {
 										"BoxCox": "Box–Cox transformation (values must be non-zero and positive)",
@@ -72,7 +97,128 @@
 										"clr": "Centered Log-Ratio (CLR) — Compositional",
 										"pareto": "Pareto scaling (divide by sqrt SD)"
 									}
+								},
+								"survival_time": {
+									"title": "Follow-up Time Column",
+									"description": "Positive numeric follow-up duration column paired with the binary (0/1) event status outcome.",
+									"placeholder": "Select follow-up time column..."
+								},
+								"group_column": {
+									"title": "Donor / Batch Group ID",
+									"description": "Optional Subject / Donor / Batch ID column. Keeps all replicates and timepoints of any donor strictly in one side of train/test splits and groupKFold CV, and excludes the ID column from predictors.",
+									"placeholder": "Select donor / batch ID column..."
+								},
+								"imbalance_sampling": {
+									"title": "CV Imbalance Sampling",
+									"description": "Leak-free resampling executed strictly inside each CV training fold (Classification only). Held-out assessment folds and test partitions are never modified.",
+									"placeholder": "Select sampling",
+									"options": {
+										"none": "None (Default)",
+										"down": "Down-sample majority",
+										"up": "Up-sample minority",
+										"smote": "SMOTE (Pure-R KNN)"
+									}
+								},
+								"permute_labels": {
+									"title": "Parallel Permuted-Label Null Control",
+									"description": "Generates a paired permuted-label twin resample (data_source = 3) inheriting the exact train/test split and donor blocks so SIMON trains parallel Real vs. Null controls.",
+									"hint_classification_only": "Available only in Classification mode.",
+									"hint_rfe_disabled": "Disabled while Recursive Feature Elimination (RFE) is enabled.",
+									"hint_active": "Trains paired random-label twin splits alongside real models."
+								},
+								"batch_column": {
+									"title": "Batch / Plate / Site Column",
+									"description": "Optional technical batch, plate, or site column used for train-only ComBat or mean-centering adjustment. Always excluded from predictors.",
+									"placeholder": "Select batch / plate / site column..."
+								},
+								"batch_method": {
+									"title": "Adjustment Method",
+									"description": "EB ComBat adjusts both batch mean (location) and variance (scale) using empirical-Bayes shrinkage; Batch Centering shifts batch means only (location-only); OLS Residualize regresses out selected nuisance covariates linearly; ComBat + OLS runs ComBat followed by OLS residualization. All parameters are fitted strictly inside each training fold, and unseen batches in holdout or external validation pass through unadjusted.",
+									"placeholder": "Select adjustment method",
+									"options": {
+										"eb_combat": "Empirical-Bayes ComBat (train-only)",
+										"location_only": "Batch Mean-Centering (location-only)",
+										"ols_residualize": "OLS Covariate Residualization",
+										"combat_plus_ols": "ComBat + OLS Residualization"
+									},
+									"short": {
+										"eb_combat": "ComBat",
+										"location_only": "Mean-Center"
+									}
+								},
+								"nuisance_covariates": {
+									"title": "Nuisance Covariates to Residualize",
+									"description": "Up to 8 technical or demographic nuisance covariates regressed out via OLS inside each CV training fold. Excluded from predictors.",
+									"placeholder": "Select nuisance covariates...",
+									"max_badge": "Max 8"
+								},
+								"cv": {
+									"title": "Cross-Validation Strategy",
+									"will_clamp": "Will clamp < k",
+									"method_label": "Method",
+									"method_tooltip": "Repeated k-Fold averages performance across multiple random fold partitionings to reduce resampling variance at proportionally higher runtime; k-Fold runs a single faster pass with slightly higher variance. When Donor / Batch Group ID is assigned, folds are donor-blocked (groupKFold) so replicates never split across train and assessment folds.",
+									"method_repeatedcv": "Repeated k-Fold",
+									"method_cv": "k-Fold",
+									"folds_label": "Folds (k)",
+									"folds_tooltip": "Number of cross-validation folds per pass (3–10). More folds leave more samples for training (lower bias) but increase runtime and fold-to-fold variance. Folds are clamped automatically if fewer unique donors or minority-class samples are available.",
+									"repeats_label": "Repeats",
+									"repeats_tooltip": "Number of independent k-fold repetitions to average (1–5) when using Repeated k-Fold. Extra repeats stabilize tuning on smaller cohorts while multiplying runtime linearly (fixed at 1 for single k-Fold).",
+									"summary_cv": "{folds}-fold CV",
+									"summary_repeatedcv": "{folds}-fold × {repeats} repeated",
+									"clamp_donors": "Only {count} unique subject/donor IDs detected (< {folds} folds) — CV folds will be clamped automatically to fit donor blocks.",
+									"clamp_class": "Smallest class in profile has n = {count} (< {folds} folds) — CV folds will be clamped automatically inside training."
 								}
+							},
+							"batch": {
+								"title": "Train-Only Batch & Covariate Adjustment",
+								"matches_donor_chip": "Matches Donor ID",
+								"caption": "Fitted strictly inside each CV training fold (zero holdout leakage; outcome labels are never used). Unseen batches in holdout or external cohorts pass through unshifted.",
+								"matches_donor_warning": "Batch column matches Subject/Donor ID — donor-disjoint holdout batches will all be unseen at test time and pass through unshifted.",
+								"summary_cov_count": "{count} cov | {count} cov",
+								"fallback_name": "batch"
+							},
+							"banners": {
+								"donor_leakage": {
+									"message": "Repeated IDs detected in '{column}' ({unique} unique across {total} rows). Random splits can leak donor identity across train and test.",
+									"action": "Assign as Subject / Donor ID"
+								},
+								"longitudinal": {
+									"badge": "Longitudinal",
+									"paired_text": "Paired trajectory fields active: {group} × {time} (excluded from predictors).",
+									"time_only_text": "Timepoint column {time} set (excluded from predictors). Open workbench to pair with Subject / Donor ID.",
+									"action": "Build Paired Δ-Features / Inspect Trajectories",
+									"dialog_title": "Longitudinal Δ-Trajectory Builder"
+								}
+							},
+							"validation": {
+								"regression_non_numeric": "Selected outcome '{column}' is non-numeric. Continuous Regression requires a numeric outcome column.",
+								"regression_min_unique": "Selected outcome '{column}' has only {count} unique values (at least 5 unique values required for regression).",
+								"regression_small_test": "Estimated testing split has only {count} samples (at least 5 test samples required for regression evaluation).",
+								"survival_event_unique": "Survival event column '{column}' has {count} unique values; binary 0/1 event encoding is required.",
+								"survival_event_levels": "Survival event column '{column}' should use numeric 0 (censored) and 1 (event) levels.",
+								"survival_time_non_numeric": "Follow-up time column '{column}' must be numeric.",
+								"survival_time_non_positive": "Follow-up time column '{column}' contains non-positive values (min <= 0); Cox survival expects positive durations.",
+								"survival_time_same_as_event": "Follow-up time column must be distinct from the event status column."
+							},
+							"handoff": {
+								"donor_id": "Donor ID ({column})",
+								"batch_with_method": "Batch ({column}, {method})",
+								"batch_only": "Batch ({column})",
+								"batch_adjust_only": "Batch adjust ({method})",
+								"outcome": "Outcome ({column})"
+							},
+							"messages": {
+								"donor_assigned": "Assigned \"{column}\" as Subject / Donor ID.",
+								"profile_unavailable": "Dataset profile unavailable.",
+								"profile_load_failed": "Could not load dataset profile.",
+								"leakage_shield_excluded": "Leakage Shield excluded 1 metadata/ID column. | Leakage Shield excluded {count} metadata/ID columns.",
+								"handoff_applied": "Applied handoff settings: {notes}.",
+								"preset_applied": "Applied {label} preset ({methods}).",
+								"response_set": "Response variable set to \"{column}\".",
+								"excluded_flagged": "Excluded 1 flagged column. | Excluded {count} flagged columns.",
+								"flagged_already_excluded": "Flagged columns are already excluded.",
+								"preprocessing_applied": "Applied preprocessing: {methods}.",
+								"cleared": "Cleared"
 							},
 							"dialog": {
 								"title": "Warning",
@@ -86,7 +232,8 @@
 								"all_columns": "All columns",
 								"training": "Training",
 								"testing": "Testing",
-								"message_1": "Can't select desired variable, ALL switch is on!"
+								"message_1": "Can't select desired variable, ALL switch is on!",
+								"incompatible_hint": "Incompatible with: {methods}"
 							}
 						}
 					}

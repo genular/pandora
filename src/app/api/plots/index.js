@@ -15,6 +15,7 @@ import {
     sanitizeServerUrl,
     triggerBlobDownload,
 } from "@/utils/sanitize";
+import { tKey } from "@/utils/i18n";
 const baseUrlPath = "/plots";
 
 /**
@@ -664,7 +665,7 @@ export function buildSavedObjectDownloadUrl() {
  */
 export function downloadSavedObject(objectHash, downloadFilename, extraConfig) {
     if (!objectHash) {
-        return Promise.reject(new Error("Missing object hash."));
+        return Promise.reject(new Error(tKey("utils.core.download.missing_object_hash")));
     }
     var plotsBase = "";
     if (store && store.getters && store.getters.user_settings_server_address_plots) {
@@ -697,7 +698,7 @@ export function downloadSavedObject(objectHash, downloadFilename, extraConfig) {
                     : new Blob([response.data], { type: contentType || "application/octet-stream" });
             var finalName = resolveDownloadFilename(downloadFilename, headers, String(objectHash));
             if (!triggerBlobDownload(blob, finalName)) {
-                throw new Error("Browser failed to initiate file download.");
+                throw new Error(tKey("utils.core.download.browser_init_failed"));
             }
             return { filename: finalName, size: blob.size };
         })
@@ -706,10 +707,10 @@ export function downloadSavedObject(objectHash, downloadFilename, extraConfig) {
                 return Promise.reject(error);
             }
             var status = error && error.response ? error.response.status : 0;
-            return extractBlobErrorMessage(error, "Could not download the requested file. Please try again.").then(function (msg) {
+            return extractBlobErrorMessage(error, tKey("utils.core.download.generic_requested_failed")).then(function (msg) {
                 if (!silent && status !== 401) {
                     Notification.error({
-                        title: "Download failed",
+                        title: tKey("utils.core.download.failed_title"),
                         message: msg,
                         duration: 5000,
                     });

@@ -19,6 +19,8 @@ import router from "./router";
 import store from "./store";
 
 import i18n from "./translations"; // Internationalization
+import HelpTooltip from "@/components/HelpTooltip";
+Vue.component("HelpTooltip", HelpTooltip);
 
 import "./errorLog"; // error log
 import "./routeguard"; // permission control

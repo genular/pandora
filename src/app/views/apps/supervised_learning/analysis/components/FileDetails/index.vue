@@ -13,11 +13,11 @@
                         <small>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.head.description") }}</small>
                         <div class="formula-placeholder" v-if="regressionFormula !== '' || classificationFormula.length > 0">
                             <div v-if="regressionFormula !== ''">
-                                <div class="formula-title">Regression</div>
+                                <div class="formula-title">{{ $t("globals.common.regression") }}</div>
                                 <el-tag class="formula-tag" type="info" size="mini">{{ regressionFormula }}</el-tag>
                             </div>
                             <div v-if="classificationFormula.length > 0">
-                                <div class="formula-title">Classification</div>
+                                <div class="formula-title">{{ $t("globals.common.classification") }}</div>
                                 <el-tag class="formula-tag" :key="index" v-for="(formulaItem, index) in classificationFormula" type="info" size="mini">
                                     {{ formulaItem }}
                                 </el-tag>
@@ -51,17 +51,25 @@
             <div class="setup-mode-strip">
                 <div class="mode-selector-group">
                     <span class="strip-label">
-                        {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.title") : "Outcome Mode" }}:
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.title") }}:<help-tooltip
+                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.title')"
+                            :max-width="340"
+                        ></help-tooltip>
                     </span>
                     <el-radio-group v-model="outcomeMode" size="mini">
-                        <el-radio-button label="classification">Classification</el-radio-button>
-                        <el-radio-button label="regression">Continuous Regression</el-radio-button>
-                        <el-radio-button label="survival">Survival (Cox)</el-radio-button>
+                        <el-radio-button :label="'classification'">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.classification") }}</el-radio-button>
+                        <el-radio-button :label="'regression'">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.regression") }}</el-radio-button>
+                        <el-radio-button :label="'survival'">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.outcome_mode.survival") }}</el-radio-button>
                     </el-radio-group>
                 </div>
-                <div class="assay-preset-group" role="group" aria-label="Assay preprocessing presets">
+                <div class="assay-preset-group" role="group" :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.aria_label')">
                     <span class="strip-label">
-                        {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.title") : "Assay Presets" }}:
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.title") }}:<help-tooltip
+                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.title')"
+                            :max-width="340"
+                        ></help-tooltip>
                     </span>
                     <el-tooltip
                         v-for="preset in assayPresets"
@@ -84,14 +92,27 @@
             <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
                 <el-col :xs="24" :sm="12" :md="12" :lg="15" class="analysis-option predictor-option">
                     <div class="predictor-switch-wrap">
-                        <el-switch class="predictor-switch" v-model="filterFeatures"></el-switch>
+                        <div class="predictor-switch-col">
+                            <span class="field-title predictor-switch-label">
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.select_all_label") }}<help-tooltip
+                                    :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.select_all_tooltip')"
+                                    :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.select_all_aria')"
+                                    :max-width="320"
+                                ></help-tooltip>
+                            </span>
+                            <el-switch
+                                class="predictor-switch"
+                                v-model="filterFeatures"
+                                :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.select_all_aria')"
+                            ></el-switch>
+                        </div>
                         <div class="predictor-select-wrap">
-                            <el-tooltip placement="top">
-                                <div slot="content">
-                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.description") }}
-                                </div>
-                                <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.title") }}</span>
-                            </el-tooltip>
+                            <span class="field-title">
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.title") }}<help-tooltip
+                                    :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.description')"
+                                    :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.title')"
+                                ></help-tooltip>
+                            </span>
                             <el-select
                                 class="flud-selects"
                                 popper-class="multipleDropdownSelect"
@@ -126,13 +147,13 @@
                     </div>
                 </el-col>
                 <el-col :xs="24" :sm="12" :md="6" :lg="5" class="analysis-option">
-                    <span class="field-title"></span>
-                    <el-tooltip placement="bottom">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor_exclude.description") }}
-                        </div>
-                        <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor_exclude.title") }}</span>
-                    </el-tooltip>
+                    <span class="field-title">
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.predictor_exclude.title") }}<help-tooltip
+                            placement="bottom"
+                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor_exclude.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor_exclude.title')"
+                        ></help-tooltip>
+                    </span>
                     <el-select
                         class="flud-selects"
                         popper-class="multipleDropdownSelect"
@@ -168,12 +189,11 @@
 
                 <el-col :xs="24" :sm="24" :md="6" :lg="4" class="analysis-option partition-option">
                     <span class="field-title" style="width: 100%; float: none">
-                        <el-tooltip placement="bottom">
-                            <div slot="content">
-                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.partitions.description") }}
-                            </div>
-                            <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.partitions.title") }}</span>
-                        </el-tooltip>
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.partitions.title") }}<help-tooltip
+                            placement="bottom"
+                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.partitions.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.partitions.title')"
+                        ></help-tooltip>
                     </span>
                     <el-slider
                         v-model="selectedPartitionSplit"
@@ -190,12 +210,13 @@
             <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
                 <el-col v-if="!isNarrowDesktop" :lg="1" class="spacer-col"></el-col>
                 <el-col :xs="24" :sm="12" :md="8" :lg="6" class="analysis-option">
-                    <el-tooltip placement="bottom">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.response.description") }}
-                        </div>
-                        <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.response.title") }}</span>
-                    </el-tooltip>
+                    <span class="field-title">
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.response.title") }}<help-tooltip
+                            placement="bottom"
+                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.response.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.response.title')"
+                        ></help-tooltip>
+                    </span>
                     <el-select
                         class="flud-selects"
                         v-model="selectedOutcome"
@@ -229,14 +250,15 @@
 
                 <el-col :xs="24" :sm="12" :md="8" :lg="4" class="analysis-option">
                     <div class="field-title-row">
-                        <el-tooltip placement="bottom">
-                            <div slot="content">
-                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.description") }}
-                            </div>
-                            <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.title") }}</span>
-                        </el-tooltip>
+                        <span class="field-title">
+                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.regression.title") }}<help-tooltip
+                                placement="bottom"
+                                :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.regression.description')"
+                                :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.regression.title')"
+                            ></help-tooltip>
+                        </span>
                         <el-tag size="mini" type="info" effect="plain" :disable-transitions="true" class="coming-soon-tag">
-                            {{ $te("globals.labels.coming_soon") ? $t("globals.labels.coming_soon") : "Coming soon" }}
+                            {{ $t("globals.labels.coming_soon") }}
                         </el-tag>
                     </div>
                     <el-select
@@ -273,13 +295,14 @@
 
                 <el-col :xs="24" :sm="12" :md="8" :lg="4" class="analysis-option">
                     <div class="field-title-row">
-                        <el-tooltip placement="bottom">
-                            <div slot="content">
-                                Optional timepoint / visit column for longitudinal cohorts. Excluded from predictors; pair with Subject / Donor ID to build paired delta-features or inspect trajectories.
-                            </div>
-                            <span class="field-title">Timepoint / Visit Column (Longitudinal)</span>
-                        </el-tooltip>
-                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Optional</el-tag>
+                        <span class="field-title">
+                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.title") }}<help-tooltip
+                                placement="bottom"
+                                :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.description')"
+                                :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.title')"
+                            ></help-tooltip>
+                        </span>
+                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">{{ $t("globals.common.optional") }}</el-tag>
                     </div>
                     <el-select
                         class="flud-selects"
@@ -289,7 +312,7 @@
                         filterable
                         remote
                         clearable
-                        placeholder="Select timepoint / visit column..."
+                        :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.placeholder')"
                         value-key="position"
                         :remote-method="handleTimeSeriesRemote"
                         :loading="loading['timeSeriesDate']"
@@ -306,13 +329,13 @@
                 </el-col>
 
                 <el-col :xs="24" :sm="12" :md="12" :lg="5" class="analysis-option">
-                    <span class="field-title"></span>
-                    <el-tooltip placement="bottom">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.classes.description") }}
-                        </div>
-                        <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.classes.title") }}</span>
-                    </el-tooltip>
+                    <span class="field-title">
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.classes.title") }}<help-tooltip
+                            placement="bottom"
+                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.classes.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.classes.title')"
+                        ></help-tooltip>
+                    </span>
                     <el-select
                         class="flud-selects"
                         v-model="selectedClasses"
@@ -345,12 +368,13 @@
                 </el-col>
 
                 <el-col :xs="24" :sm="12" :md="12" :lg="4" class="analysis-option">
-                    <el-tooltip placement="bottom">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.description") }}
-                        </div>
-                        <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.title") }}</span>
-                    </el-tooltip>
+                    <span class="field-title">
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.title") }}<help-tooltip
+                            placement="bottom"
+                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.title')"
+                        ></help-tooltip>
+                    </span>
                     <el-select
                         class="flud-selects"
                         v-model="selectedPreProcess"
@@ -370,9 +394,9 @@
                             <span class="preprocess-opt-row" :title="item.conflictHint">
                                 <span class="preprocess-opt-key">{{ item.value }}</span>
                                 <span class="preprocess-opt-desc">
-                                    {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) : item.value }}
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.preprocessing.dropdown." + item.value) }}
                                     <small v-if="item.conflictsWith.length > 0" class="preprocess-conflict-note">
-                                        ({{ $te("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with") : "conflicts with" }} {{ item.conflictsWith.join(", ") }})
+                                        ({{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with") }} {{ item.conflictsWith.join(", ") }})
                                     </small>
                                 </span>
                             </span>
@@ -384,15 +408,14 @@
             <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row immunology-advanced-row">
                 <el-col v-if="outcomeMode === 'survival'" :xs="24" :sm="12" :md="6" :lg="6" class="analysis-option">
                     <div class="field-title-row">
-                        <el-tooltip placement="bottom">
-                            <div slot="content">
-                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.description") : "Positive numeric follow-up duration column paired with the binary (0/1) event status outcome." }}
-                            </div>
-                            <span class="field-title">
-                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.title") : "Follow-up Time Column" }}
-                            </span>
-                        </el-tooltip>
-                        <el-tag size="mini" type="danger" effect="plain" :disable-transitions="true">Required</el-tag>
+                        <span class="field-title">
+                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.title") }}<help-tooltip
+                                placement="bottom"
+                                :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.description')"
+                                :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.title')"
+                            ></help-tooltip>
+                        </span>
+                        <el-tag size="mini" type="danger" effect="plain" :disable-transitions="true">{{ $t("globals.common.required") }}</el-tag>
                     </div>
                     <el-select
                         class="flud-selects"
@@ -402,7 +425,7 @@
                         filterable
                         remote
                         clearable
-                        :placeholder="$te('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.placeholder') ? $t('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.placeholder') : 'Select follow-up time column...'"
+                        :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.placeholder')"
                         value-key="position"
                         :remote-method="
                             (userInput) => {
@@ -428,15 +451,14 @@
 
                 <el-col :xs="24" :sm="12" :md="6" :lg="6" class="analysis-option">
                     <div class="field-title-row">
-                        <el-tooltip placement="bottom">
-                            <div slot="content">
-                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.description") : "Optional Subject / Donor / Batch ID column. Keeps all replicates and timepoints of any donor strictly in one side of train/test splits and groupKFold CV, and excludes the ID column from predictors." }}
-                            </div>
-                            <span class="field-title">
-                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.title") : "Donor / Batch Group ID" }}
-                            </span>
-                        </el-tooltip>
-                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Optional</el-tag>
+                        <span class="field-title">
+                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.title") }}<help-tooltip
+                                placement="bottom"
+                                :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.description')"
+                                :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.title')"
+                            ></help-tooltip>
+                        </span>
+                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">{{ $t("globals.common.optional") }}</el-tag>
                     </div>
                     <el-select
                         class="flud-selects"
@@ -446,7 +468,7 @@
                         filterable
                         remote
                         clearable
-                        :placeholder="$te('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.placeholder') ? $t('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.placeholder') : 'Select donor / batch ID column...'"
+                        :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.placeholder')"
                         value-key="position"
                         :remote-method="
                             (userInput) => {
@@ -472,25 +494,24 @@
 
                 <el-col :xs="24" :sm="12" :md="6" :lg="5" class="analysis-option">
                     <div class="field-title-row">
-                        <el-tooltip placement="bottom">
-                            <div slot="content">
-                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.description") : "Leak-free resampling executed strictly inside each CV training fold (Classification only). Held-out assessment folds and test partitions are never modified." }}
-                            </div>
-                            <span class="field-title">
-                                {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.title") : "CV Imbalance Sampling" }}
-                            </span>
-                        </el-tooltip>
+                        <span class="field-title">
+                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.title") }}<help-tooltip
+                                placement="bottom"
+                                :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.description')"
+                                :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.title')"
+                            ></help-tooltip>
+                        </span>
                     </div>
                     <el-select
                         class="flud-selects"
                         v-model="imbalanceSampling"
                         :disabled="outcomeMode !== 'classification'"
-                        placeholder="Select sampling"
+                        :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.placeholder')"
                     >
-                        <el-option label="None (Default)" value="none"></el-option>
-                        <el-option label="Down-sample majority" value="down"></el-option>
-                        <el-option label="Up-sample minority" value="up"></el-option>
-                        <el-option label="SMOTE (Pure-R KNN)" value="smote"></el-option>
+                        <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.options.none')" value="none"></el-option>
+                        <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.options.down')" value="down"></el-option>
+                        <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.options.up')" value="up"></el-option>
+                        <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.imbalance_sampling.options.smote')" value="smote"></el-option>
                     </el-select>
                 </el-col>
 
@@ -499,29 +520,28 @@
                         <el-switch
                             v-model="permuteLabels"
                             :disabled="permuteLabelsDisabled"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.title')"
                             active-color="#e6a23c"
                         ></el-switch>
                         <div class="permute-copy">
                             <div class="permute-title-row">
                                 <span class="permute-title">
-                                    {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.title") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.title") : "Parallel Permuted-Label Null Control" }}
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.title") }}<help-tooltip
+                                        icon="el-icon-info"
+                                        :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.description')"
+                                        :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.title')"
+                                    ></help-tooltip>
                                 </span>
-                                <el-tooltip placement="top">
-                                    <div slot="content">
-                                        {{ $te("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.description") ? $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.description") : "Generates a paired permuted-label twin resample (data_source = 3) inheriting the exact train/test split and donor blocks so SIMON trains parallel Real vs. Null controls." }}
-                                    </div>
-                                    <i class="el-icon-info permute-info-icon"></i>
-                                </el-tooltip>
                             </div>
                             <div class="permute-hint">
                                 <template v-if="outcomeMode !== 'classification'">
-                                    Available only in Classification mode.
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.hint_classification_only") }}
                                 </template>
                                 <template v-else-if="backwardSelection">
-                                    Disabled while Recursive Feature Elimination (RFE) is enabled.
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.hint_rfe_disabled") }}
                                 </template>
                                 <template v-else>
-                                    Trains paired random-label twin splits alongside real models (fcab084).
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.permute_labels.hint_active") }}
                                 </template>
                             </div>
                         </div>
@@ -533,9 +553,7 @@
                 <div class="donor-leakage-copy">
                     <i class="el-icon-warning-outline donor-leakage-icon" aria-hidden="true"></i>
                     <span>
-                        Repeated IDs detected in <strong>'{{ detectedDonorCandidate.original }}'</strong>
-                        ({{ detectedDonorCandidate.uniqueCount }} unique across {{ detectedDonorCandidate.totalRows }} rows).
-                        Random splits can leak donor identity across train and test.
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.banners.donor_leakage.message", { column: detectedDonorCandidate.original, unique: detectedDonorCandidate.uniqueCount, total: detectedDonorCandidate.totalRows }) }}
                     </span>
                 </div>
                 <el-button
@@ -546,7 +564,7 @@
                     icon="el-icon-connection"
                     @click="assignDetectedDonorCandidate"
                 >
-                    Assign as Subject / Donor ID
+                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.banners.donor_leakage.action") }}
                 </el-button>
             </div>
 
@@ -554,13 +572,13 @@
                 <div class="longitudinal-pill-copy">
                     <span class="longitudinal-pill-badge">
                         <i class="el-icon-data-line" aria-hidden="true"></i>
-                        Longitudinal
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.banners.longitudinal.badge") }}
                     </span>
                     <span v-if="groupColumn.length === 1" key="long-pair-text" class="longitudinal-pill-text">
-                        Paired trajectory fields active: <strong>{{ groupColumn[0].original }}</strong> &times; <strong>{{ timeSeriesDate[0].original }}</strong> (excluded from predictors).
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.banners.longitudinal.paired_text", { group: groupColumn[0].original, time: timeSeriesDate[0].original }) }}
                     </span>
                     <span v-else key="long-time-only-text" class="longitudinal-pill-text">
-                        Timepoint column <strong>{{ timeSeriesDate[0].original }}</strong> set (excluded from predictors). Open workbench to pair with Subject / Donor ID.
+                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.banners.longitudinal.time_only_text", { time: timeSeriesDate[0].original }) }}
                     </span>
                 </div>
                 <el-button
@@ -570,7 +588,7 @@
                     class="longitudinal-launch-btn"
                     @click="openLongitudinalDialog"
                 >
-                    Build Paired &Delta;-Features / Inspect Trajectories
+                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.banners.longitudinal.action") }}
                 </el-button>
             </div>
 
@@ -580,14 +598,14 @@
                         <div class="collapse-header-inner">
                             <span class="collapse-header-title">
                                 <i class="el-icon-set-up" aria-hidden="true"></i>
-                                Train-Only Batch &amp; Covariate Adjustment
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.batch.title") }}
                             </span>
                             <span class="collapse-summary-chips">
                                 <span class="collapse-chip" :class="{ 'is-active': batchIsActive }">
                                     {{ batchSummaryChipText }}
                                 </span>
                                 <span v-if="batchMatchesGroup" key="hdr-batch-group-warn" class="collapse-chip is-warn">
-                                    Matches Donor ID
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.batch.matches_donor_chip") }}
                                 </span>
                             </span>
                         </div>
@@ -596,13 +614,14 @@
                         <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
                             <el-col :xs="24" :sm="12" :md="showResidualizeCovariates ? 7 : 12" class="analysis-option">
                                 <div class="field-title-row">
-                                    <el-tooltip placement="bottom">
-                                        <div slot="content">
-                                            Optional technical batch, plate, or site column used for train-only ComBat or mean-centering adjustment. Always excluded from predictors.
-                                        </div>
-                                        <span class="field-title">Batch / Plate / Site Column</span>
-                                    </el-tooltip>
-                                    <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Optional</el-tag>
+                                    <span class="field-title">
+                                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.batch_column.title") }}<help-tooltip
+                                            placement="bottom"
+                                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_column.description')"
+                                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_column.title')"
+                                        ></help-tooltip>
+                                    </span>
+                                    <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">{{ $t("globals.common.optional") }}</el-tag>
                                 </div>
                                 <el-select
                                     class="flud-selects"
@@ -612,7 +631,7 @@
                                     filterable
                                     remote
                                     clearable
-                                    placeholder="Select batch / plate / site column..."
+                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_column.placeholder')"
                                     value-key="position"
                                     :remote-method="handleBatchRemote"
                                     :loading="loading['batchColumn']"
@@ -629,18 +648,25 @@
                             </el-col>
                             <el-col :xs="24" :sm="12" :md="showResidualizeCovariates ? 7 : 12" class="analysis-option">
                                 <div class="field-title-row">
-                                    <span class="field-title">Adjustment Method</span>
+                                    <span class="field-title">
+                                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.title") }}<help-tooltip
+                                            placement="bottom"
+                                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.description')"
+                                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.title')"
+                                            :max-width="360"
+                                        ></help-tooltip>
+                                    </span>
                                 </div>
                                 <el-select
                                     class="flud-selects"
                                     v-model="batchAdjustMethod"
-                                    placeholder="Select adjustment method"
+                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.placeholder')"
                                 >
-                                    <el-option label="None" value="none"></el-option>
-                                    <el-option label="Empirical-Bayes ComBat (train-only)" value="eb_combat"></el-option>
-                                    <el-option label="Batch Mean-Centering (location-only)" value="location_only"></el-option>
-                                    <el-option label="OLS Covariate Residualization" value="ols_residualize"></el-option>
-                                    <el-option label="ComBat + OLS Residualization" value="combat_plus_ols"></el-option>
+                                    <el-option :label="$t('globals.common.none')" value="none"></el-option>
+                                    <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.options.eb_combat')" value="eb_combat"></el-option>
+                                    <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.options.location_only')" value="location_only"></el-option>
+                                    <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.options.ols_residualize')" value="ols_residualize"></el-option>
+                                    <el-option :label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.options.combat_plus_ols')" value="combat_plus_ols"></el-option>
                                 </el-select>
                             </el-col>
                             <el-col
@@ -652,13 +678,14 @@
                                 class="analysis-option"
                             >
                                 <div class="field-title-row">
-                                    <el-tooltip placement="bottom">
-                                        <div slot="content">
-                                            Up to 8 technical or demographic nuisance covariates regressed out via OLS inside each CV training fold. Excluded from predictors.
-                                        </div>
-                                        <span class="field-title">Nuisance Covariates to Residualize</span>
-                                    </el-tooltip>
-                                    <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Max 8</el-tag>
+                                    <span class="field-title">
+                                        {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.nuisance_covariates.title") }}<help-tooltip
+                                            placement="bottom"
+                                            :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.nuisance_covariates.description')"
+                                            :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.nuisance_covariates.title')"
+                                        ></help-tooltip>
+                                    </span>
+                                    <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.nuisance_covariates.max_badge") }}</el-tag>
                                 </div>
                                 <el-select
                                     class="flud-selects"
@@ -668,7 +695,7 @@
                                     filterable
                                     remote
                                     clearable
-                                    placeholder="Select nuisance covariates..."
+                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.nuisance_covariates.placeholder')"
                                     value-key="position"
                                     :remote-method="handleCovariatesRemote"
                                     :loading="loading['residualizeCovariates']"
@@ -686,11 +713,11 @@
                         </el-row>
                         <div class="batch-info-caption">
                             <i class="el-icon-lock" aria-hidden="true"></i>
-                            Fitted strictly inside each CV training fold (zero holdout leakage; outcome labels are never used). Unseen batches in holdout or external cohorts pass through unshifted.
+                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.batch.caption") }}
                         </div>
                         <div v-if="batchMatchesGroup" key="batch-matches-group-warn" class="inline-amber-note" role="alert">
                             <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                            <span>Batch column matches Subject/Donor ID &mdash; donor-disjoint holdout batches will all be unseen at test time and pass through unshifted.</span>
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.batch.matches_donor_warning") }}</span>
                         </div>
                     </div>
                 </el-collapse-item>
@@ -700,14 +727,14 @@
                         <div class="collapse-header-inner">
                             <span class="collapse-header-title">
                                 <i class="el-icon-refresh" aria-hidden="true"></i>
-                                Cross-Validation Strategy
+                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.title") }}
                             </span>
                             <span class="collapse-summary-chips">
                                 <span class="collapse-chip is-neutral">
                                     {{ cvSummaryChipText }}
                                 </span>
                                 <span v-if="cvClampHint !== ''" key="hdr-cv-clamp-warn" class="collapse-chip is-warn">
-                                    Will clamp &lt; k
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.will_clamp") }}
                                 </span>
                             </span>
                         </div>
@@ -715,14 +742,26 @@
                     <div class="collapse-panel-body">
                         <div class="cv-controls-row">
                             <div class="cv-control-item">
-                                <span class="cv-control-label">Method</span>
+                                <span class="cv-control-label">
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.method_label") }}<help-tooltip
+                                        :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.cv.method_tooltip')"
+                                        :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.cv.method_label')"
+                                        :max-width="340"
+                                    ></help-tooltip>
+                                </span>
                                 <el-radio-group :value="cvMethod" size="mini" @input="setCvMethod">
-                                    <el-radio-button label="repeatedcv">Repeated k-Fold</el-radio-button>
-                                    <el-radio-button label="cv">k-Fold</el-radio-button>
+                                    <el-radio-button :label="'repeatedcv'">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.method_repeatedcv") }}</el-radio-button>
+                                    <el-radio-button :label="'cv'">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.method_cv") }}</el-radio-button>
                                 </el-radio-group>
                             </div>
                             <div class="cv-control-item">
-                                <span class="cv-control-label">Folds (k)</span>
+                                <span class="cv-control-label">
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.folds_label") }}<help-tooltip
+                                        :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.cv.folds_tooltip')"
+                                        :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.cv.folds_label')"
+                                        :max-width="340"
+                                    ></help-tooltip>
+                                </span>
                                 <el-input-number
                                     :value="cvFolds"
                                     size="mini"
@@ -734,7 +773,13 @@
                                 ></el-input-number>
                             </div>
                             <div class="cv-control-item">
-                                <span class="cv-control-label">Repeats</span>
+                                <span class="cv-control-label">
+                                    {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.repeats_label") }}<help-tooltip
+                                        :content="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.cv.repeats_tooltip')"
+                                        :aria-label="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.cv.repeats_label')"
+                                        :max-width="340"
+                                    ></help-tooltip>
+                                </span>
                                 <el-input-number
                                     :value="cvRepeats"
                                     size="mini"
@@ -769,7 +814,7 @@
         </el-card>
 
         <el-dialog
-            title="Longitudinal Δ-Trajectory Builder"
+            :title="$t('views.apps.supervised_learning.analysis.components.FileDetails.banners.longitudinal.dialog_title')"
             :visible.sync="showLongitudinalDialog"
             width="min(1120px, 95vw)"
             append-to-body
@@ -801,6 +846,11 @@ import { createHashFromArrayID, findObjectIndexByKey, removeDuplicateObjectsByKe
 import { getSimonHeaderSuggest as ApiGetSimonHeaderSuggest } from "@/api/backend";
 import { getOverViewAavailableColumns } from "@/api/plots";
 import { withPlotCache } from "@/utils/plotCache";
+import {
+    ASSAY_PRESETS,
+    buildAssayPresetMethods as buildCanonicalAssayPresetMethods,
+    isAssayPresetActive as checkAssayPresetActive
+} from "@/utils/preprocessing";
 
 var PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
 var PENDING_OUTCOME_TTL_MS = 60000;
@@ -819,14 +869,6 @@ var FEATURE_FIELDS = [
 ];
 
 var DONOR_ID_CANDIDATE_RE = /^(donor|subject|patient|participant|individual|pt|subj|animal|mouse)[_ .-]?(id|code|num)?$/i;
-
-var BATCH_METHOD_LABELS = {
-    none: "Off",
-    eb_combat: "ComBat",
-    location_only: "Mean-Center",
-    ols_residualize: "OLS Residualize",
-    combat_plus_ols: "ComBat + OLS"
-};
 
 var VALID_BATCH_METHODS = {
     none: true,
@@ -873,39 +915,6 @@ function areSameColumn(a, b) {
         Number(a.position) === Number(b.position);
 }
 
-var ASSAY_PRESETS = [
-    {
-        key: "cytof",
-        label: "CyTOF",
-        methods: ["asinh5", "pareto", "zv", "nzv"],
-        tooltip: "arcsinh(x/5) + Pareto scaling + zero/near-zero variance filter"
-    },
-    {
-        key: "flow",
-        label: "Flow",
-        methods: ["asinh150", "pareto", "zv", "nzv"],
-        tooltip: "arcsinh(x/150) + Pareto scaling + zero/near-zero variance filter"
-    },
-    {
-        key: "cytokine",
-        label: "Cytokine / Titer",
-        methods: ["log2_lod", "center", "scale", "zv"],
-        tooltip: "Train-learned LOD/2 log2 transform + Z-score centering/scaling"
-    },
-    {
-        key: "compositional",
-        label: "Compositional",
-        methods: ["clr", "center", "scale", "zv"],
-        tooltip: "Centered Log-Ratio (CLR) for cell-frequency simplex features + Z-score"
-    },
-    {
-        key: "standard",
-        label: "Standard",
-        methods: ["center", "scale"],
-        tooltip: "Standard Z-score centering and unit-variance scaling"
-    }
-];
-
 function createEmptyOptionsByField() {
     return {
         selectedFeatures: [],
@@ -939,7 +948,6 @@ export default {
             showLongitudinalDialog: false,
             advancedCollapseNames: [],
             lastRepeatedCvRepeats: 2,
-            assayPresets: ASSAY_PRESETS,
             loading: {
                 selectedFeatures: false,
                 excludeFeatures: false,
@@ -1067,6 +1075,34 @@ export default {
         };
     },
     computed: {
+        /** Canonical assay presets from @/utils/preprocessing with localized labels and tooltips */
+        assayPresets: function () {
+            var self = this;
+            return ASSAY_PRESETS.map(function (preset) {
+                var presetKey = preset.key || preset.id || "";
+                var globalLabelKey = "globals.preprocessing.presets." + presetKey + "_label";
+                var globalTooltipKey = "globals.preprocessing.presets." + presetKey + "_tooltip";
+                var localLabelKey = "views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.items." + presetKey + ".label";
+                var localTooltipKey = "views.apps.supervised_learning.analysis.components.FileDetails.body.assay_presets.items." + presetKey + ".tooltip";
+                var label = preset.label;
+                var tooltip = preset.tooltip;
+                if (presetKey && self.$te(globalLabelKey)) {
+                    label = self.$t(globalLabelKey);
+                } else if (presetKey && self.$te(localLabelKey)) {
+                    label = self.$t(localLabelKey);
+                }
+                if (presetKey && self.$te(globalTooltipKey)) {
+                    tooltip = self.$t(globalTooltipKey);
+                } else if (presetKey && self.$te(localTooltipKey)) {
+                    tooltip = self.$t(localTooltipKey);
+                }
+                return Object.assign({}, preset, {
+                    key: presetKey,
+                    label: label,
+                    tooltip: tooltip
+                });
+            });
+        },
         /** Symmetric map of incompatible preprocessing values */
         preProcessConflictMap() {
             var map = Object.create(null);
@@ -1093,6 +1129,7 @@ export default {
         },
         /** Dynamically enforce incompatible preprocessing rules */
         computedPreProcessOptions() {
+            var self = this;
             var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
             var conflictMap = this.preProcessConflictMap;
             return this.selectedPreProcessOptions.map(function (opt) {
@@ -1106,7 +1143,9 @@ export default {
                         }
                     }
                 }
-                var conflictHint = conflicts.length > 0 ? "Incompatible with: " + conflicts.join(", ") : "";
+                var conflictHint = conflicts.length > 0
+                    ? self.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_hint", { methods: conflicts.join(", ") })
+                    : "";
                 return {
                     value: opt.value,
                     incompatible: opt.incompatible,
@@ -1211,23 +1250,23 @@ export default {
         },
         batchSummaryChipText: function() {
             if (!this.batchIsActive) {
-                return "Off";
+                return this.$t("globals.common.off");
             }
-            var label = BATCH_METHOD_LABELS[this.batchAdjustMethod] || this.batchAdjustMethod;
+            var label = this.getBatchMethodShortLabel(this.batchAdjustMethod);
             var parts = [];
             if (Array.isArray(this.batchColumn) && this.batchColumn.length > 0 && this.batchColumn[0]) {
-                parts.push(this.batchColumn[0].original || this.batchColumn[0].remapped || "batch");
+                parts.push(this.batchColumn[0].original || this.batchColumn[0].remapped || this.$t("views.apps.supervised_learning.analysis.components.FileDetails.batch.fallback_name"));
             }
             if (this.showResidualizeCovariates && Array.isArray(this.residualizeCovariates) && this.residualizeCovariates.length > 0) {
-                parts.push(this.residualizeCovariates.length + " cov");
+                parts.push(this.$tc("views.apps.supervised_learning.analysis.components.FileDetails.batch.summary_cov_count", this.residualizeCovariates.length, { count: this.residualizeCovariates.length }));
             }
             return parts.length > 0 ? label + " · " + parts.join(" + ") : label;
         },
         cvSummaryChipText: function() {
             if (this.cvMethod === "cv") {
-                return this.cvFolds + "-fold CV";
+                return this.$t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.summary_cv", { folds: this.cvFolds });
             }
-            return this.cvFolds + "-fold × " + this.cvRepeats + " repeated";
+            return this.$t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.summary_repeatedcv", { folds: this.cvFolds, repeats: this.cvRepeats });
         },
         cvClampHint: function() {
             var map = this.profileColumnsMap;
@@ -1249,7 +1288,10 @@ export default {
                 var nDonors = grpProf ? getColumnUniqueCount(grpProf) : getColumnUniqueCount(this.groupColumn[0]);
                 if (nDonors !== null && nDonors >= 2 && nDonors < folds) {
                     hints.push(
-                        "Only " + Math.round(nDonors) + " unique subject/donor IDs detected (< " + folds + " folds) — CV folds will be clamped automatically to fit donor blocks."
+                        this.$t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.clamp_donors", {
+                            count: Math.round(nDonors),
+                            folds: folds
+                        })
                     );
                 }
             }
@@ -1266,7 +1308,10 @@ export default {
                     }
                     if (minCount !== null && minCount < folds) {
                         hints.push(
-                            "Smallest class in profile has n = " + Math.round(minCount) + " (< " + folds + " folds) — CV folds will be clamped automatically inside training."
+                            this.$t("views.apps.supervised_learning.analysis.components.FileDetails.body.cv.clamp_class", {
+                                count: Math.round(minCount),
+                                folds: folds
+                            })
                         );
                     }
                 }
@@ -1420,11 +1465,11 @@ export default {
                 if (outCol) {
                     var outProf = findProfile(outCol);
                     if (outProf && !isNumericProfile(outProf)) {
-                        warnings.push("Selected outcome '" + outCol.original + "' is non-numeric. Continuous Regression requires a numeric outcome column.");
+                        warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.regression_non_numeric", { column: outCol.original }));
                     }
                     var uniq = outProf && typeof outProf.unique_count !== "undefined" ? Number(outProf.unique_count) : Number(outCol.unique_count);
                     if (isFinite(uniq) && uniq > 0 && uniq < 5) {
-                        warnings.push("Selected outcome '" + outCol.original + "' has only " + uniq + " unique values (at least 5 unique values required for regression).");
+                        warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.regression_min_unique", { column: outCol.original, count: uniq }));
                     }
                 }
                 if (this.profileSummary && typeof this.profileSummary.total_rows !== "undefined") {
@@ -1432,7 +1477,7 @@ export default {
                     if (isFinite(totalRows) && totalRows > 0) {
                         var estTest = Math.round((totalRows * (100 - Number(this.selectedPartitionSplit || 75))) / 100);
                         if (estTest < 5) {
-                            warnings.push("Estimated testing split has only " + estTest + " samples (at least 5 test samples required for regression evaluation).");
+                            warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.regression_small_test", { count: estTest }));
                         }
                     }
                 }
@@ -1442,14 +1487,14 @@ export default {
                     var evProf = findProfile(evCol);
                     var evUniq = evProf && typeof evProf.unique_count !== "undefined" ? Number(evProf.unique_count) : Number(evCol.unique_count);
                     if (isFinite(evUniq) && evUniq > 0 && evUniq !== 2) {
-                        warnings.push("Survival event column '" + evCol.original + "' has " + evUniq + " unique values; binary 0/1 event encoding is required.");
+                        warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.survival_event_unique", { column: evCol.original, count: evUniq }));
                     } else if (evProf && Array.isArray(evProf.top_levels) && evProf.top_levels.length > 0) {
                         var badLevels = evProf.top_levels.some(function(lvl) {
                             var lbl = lvl && typeof lvl.label !== "undefined" ? String(lvl.label).trim() : "";
                             return lbl !== "0" && lbl !== "1";
                         });
                         if (badLevels) {
-                            warnings.push("Survival event column '" + evCol.original + "' should use numeric 0 (censored) and 1 (event) levels.");
+                            warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.survival_event_levels", { column: evCol.original }));
                         }
                     }
                 }
@@ -1458,13 +1503,13 @@ export default {
                     var tProf = findProfile(tCol);
                     if (tProf) {
                         if (!isNumericProfile(tProf)) {
-                            warnings.push("Follow-up time column '" + tCol.original + "' must be numeric.");
+                            warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.survival_time_non_numeric", { column: tCol.original }));
                         } else if (typeof tProf.min !== "undefined" && tProf.min !== null && Number(tProf.min) <= 0) {
-                            warnings.push("Follow-up time column '" + tCol.original + "' contains non-positive values (min <= 0); Cox survival expects positive durations.");
+                            warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.survival_time_non_positive", { column: tCol.original }));
                         }
                     }
                     if (evCol && evCol.position === tCol.position) {
-                        warnings.push("Follow-up time column must be distinct from the event status column.");
+                        warnings.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.validation.survival_time_same_as_event"));
                     }
                 }
             }
@@ -1653,6 +1698,24 @@ export default {
         }
     },
     methods: {
+        getBatchMethodShortLabel: function(method) {
+            if (method === "none") {
+                return this.$t("globals.common.off");
+            }
+            if (method === "eb_combat") {
+                return this.$t("views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.short.eb_combat");
+            }
+            if (method === "location_only") {
+                return this.$t("views.apps.supervised_learning.analysis.components.FileDetails.body.batch_method.short.location_only");
+            }
+            if (method === "ols_residualize") {
+                return this.$t("globals.batch.methods.ols_residualize");
+            }
+            if (method === "combat_plus_ols") {
+                return this.$t("globals.batch.methods.combat_plus_ols");
+            }
+            return method;
+        },
         publishDatasetProfile: function(fileId, columns, summary) {
             if (!fileId || !Array.isArray(columns) || columns.length === 0) {
                 this.$store.dispatch("setSimonDatasetProfile", null);
@@ -1827,7 +1890,9 @@ export default {
             this.groupColumn = [resolved];
             this.seedFieldOptions("groupColumn");
             this.resampleSelectionChange([resolved], "groupColumn");
-            this.$message.success('Assigned "' + resolved.original + '" as Subject / Donor ID.');
+            this.$message.success(
+                this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.donor_assigned", { column: resolved.original })
+            );
         },
         openLongitudinalDialog: function() {
             if (this.primarySelectedFileId === null) {
@@ -1940,7 +2005,7 @@ export default {
                             saveObjectHash: response.data.message.saveObjectHash,
                         });
                     } else {
-                        self.profileError = "Dataset profile unavailable.";
+                        self.profileError = self.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.profile_unavailable");
                     }
                     self.profileLoading = false;
                 })
@@ -1953,7 +2018,7 @@ export default {
                     }
                     self._profileCancelSource = null;
                     self.profileLoading = false;
-                    self.profileError = "Could not load dataset profile.";
+                    self.profileError = self.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.profile_load_failed");
                 });
         },
         clearPendingOutcomeHint() {
@@ -2107,10 +2172,9 @@ export default {
                     if (this._lastShieldToastKey !== shieldToastKey) {
                         this._lastShieldToastKey = shieldToastKey;
                         this.$message.info(
-                            "Leakage Shield excluded " +
-                                matchedExclude.length +
-                                " metadata/ID " +
-                                (matchedExclude.length === 1 ? "column." : "columns.")
+                            this.$tc("views.apps.supervised_learning.analysis.components.FileDetails.messages.leakage_shield_excluded", matchedExclude.length, {
+                                count: matchedExclude.length
+                            })
                         );
                     }
                 }
@@ -2129,7 +2193,7 @@ export default {
                     this.groupColumn = [resolvedGroup];
                     this.seedFieldOptions("groupColumn");
                     this.resampleSelectionChange(this.groupColumn, "groupColumn");
-                    hydratedNotes.push("Donor ID (" + resolvedGroup.original + ")");
+                    hydratedNotes.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.handoff.donor_id", { column: resolvedGroup.original }));
                 }
             }
             var hydratedBatch = null;
@@ -2155,12 +2219,20 @@ export default {
                 appliedBatchMethod = "eb_combat";
             }
             if (hydratedBatch) {
-                var methodTag = appliedBatchMethod && appliedBatchMethod !== "none"
-                    ? ", " + (BATCH_METHOD_LABELS[appliedBatchMethod] || appliedBatchMethod)
-                    : "";
-                hydratedNotes.push("Batch (" + hydratedBatch.original + methodTag + ")");
+                if (appliedBatchMethod && appliedBatchMethod !== "none") {
+                    hydratedNotes.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.handoff.batch_with_method", {
+                        column: hydratedBatch.original,
+                        method: this.getBatchMethodShortLabel(appliedBatchMethod)
+                    }));
+                } else {
+                    hydratedNotes.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.handoff.batch_only", {
+                        column: hydratedBatch.original
+                    }));
+                }
             } else if (appliedBatchMethod && appliedBatchMethod !== "none") {
-                hydratedNotes.push("Batch adjust (" + (BATCH_METHOD_LABELS[appliedBatchMethod] || appliedBatchMethod) + ")");
+                hydratedNotes.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.handoff.batch_adjust_only", {
+                    method: this.getBatchMethodShortLabel(appliedBatchMethod)
+                }));
             }
             var hasExtendedHandoff = hydratedNotes.length > 0;
             if (Array.isArray(parsed.survivalTimeColumn) && parsed.survivalTimeColumn.length > 0) {
@@ -2174,14 +2246,14 @@ export default {
                     this.selectedOutcome = [resolvedOutcome];
                     this.seedFieldOptions("selectedOutcome");
                     this.resampleSelectionChange([resolvedOutcome], "selectedOutcome");
-                    hydratedNotes.push("Outcome (" + resolvedOutcome.original + ")");
+                    hydratedNotes.push(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.handoff.outcome", { column: resolvedOutcome.original }));
                 }
             }
             if (hasExtendedHandoff && hydratedNotes.length > 0) {
                 var handoffToastKey = String(parsed.fileId) + ":" + String(parsed.ts || "") + ":" + hydratedNotes.join("|");
                 if (this._lastHandoffFieldsToastKey !== handoffToastKey) {
                     this._lastHandoffFieldsToastKey = handoffToastKey;
-                    this.$message.info("Applied handoff settings: " + hydratedNotes.join(", ") + ".");
+                    this.$message.info(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.handoff_applied", { notes: hydratedNotes.join(", ") }));
                 }
             }
             if (parsed.presetKey && typeof parsed.presetKey === "string") {
@@ -2196,28 +2268,12 @@ export default {
             }
         },
         buildAssayPresetMethods(preset) {
-            if (!preset || !Array.isArray(preset.methods)) {
-                return [];
-            }
-            var methods = preset.methods.slice();
-            var hasNa = this.profileSummary && Number(this.profileSummary.overall_na_pct) > 0;
-            if (hasNa && methods.indexOf("medianImpute") === -1) {
-                methods.push("medianImpute");
-            }
-            return methods;
+            var hasNa = Boolean(this.profileSummary && Number(this.profileSummary.overall_na_pct) > 0);
+            return buildCanonicalAssayPresetMethods(preset, hasNa);
         },
         isAssayPresetActive(preset) {
-            var target = this.buildAssayPresetMethods(preset);
-            var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
-            if (target.length === 0 || current.length !== target.length) {
-                return false;
-            }
-            for (var i = 0; i < target.length; i++) {
-                if (current.indexOf(target[i]) === -1) {
-                    return false;
-                }
-            }
-            return true;
+            var hasNa = Boolean(this.profileSummary && Number(this.profileSummary.overall_na_pct) > 0);
+            return checkAssayPresetActive(preset, this.selectedPreProcess, hasNa);
         },
         applyAssayPreset(preset) {
             var methods = this.buildAssayPresetMethods(preset);
@@ -2226,7 +2282,12 @@ export default {
             }
             this.selectedPreProcess = methods;
             this.handlePreProcessChange(methods);
-            this.$message.success("Applied " + preset.label + " preset (" + this.selectedPreProcess.join(", ") + ").");
+            this.$message.success(
+                this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.preset_applied", {
+                    label: preset.label,
+                    methods: this.selectedPreProcess.join(", ")
+                })
+            );
         },
         handleProfileSelectOutcome(col) {
             if (!col || typeof col !== "object") {
@@ -2244,7 +2305,9 @@ export default {
             this.selectedOutcome = [obj];
             this.seedFieldOptions("selectedOutcome");
             this.resampleSelectionChange([obj], "selectedOutcome");
-            this.$message.success('Response variable set to "' + obj.original + '".');
+            this.$message.success(
+                this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.response_set", { column: obj.original })
+            );
         },
         handleProfileExcludeColumns(cols) {
             if (!Array.isArray(cols) || cols.length === 0) {
@@ -2281,9 +2344,11 @@ export default {
             this.seedFieldOptions("excludeFeatures");
             this.resampleSelectionChange(merged, "excludeFeatures");
             if (addedCount > 0) {
-                this.$message.success("Excluded " + addedCount + " flagged " + (addedCount === 1 ? "column" : "columns") + ".");
+                this.$message.success(
+                    this.$tc("views.apps.supervised_learning.analysis.components.FileDetails.messages.excluded_flagged", addedCount, { count: addedCount })
+                );
             } else {
-                this.$message.info("Flagged columns are already excluded.");
+                this.$message.info(this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.flagged_already_excluded"));
             }
         },
         handleProfileApplyPreprocess(methods) {
@@ -2309,7 +2374,11 @@ export default {
             }
             this.selectedPreProcess = valid;
             this.handlePreProcessChange(valid);
-            this.$message.success("Applied preprocessing: " + this.selectedPreProcess.join(", ") + ".");
+            this.$message.success(
+                this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.preprocessing_applied", {
+                    methods: this.selectedPreProcess.join(", ")
+                })
+            );
         },
         seedFieldOptions(field) {
             var currentSelected = Array.isArray(this[field]) ? this[field] : [];
@@ -2536,7 +2605,7 @@ export default {
             this.filterFeatures = false;
 
             this.$message({
-                message: "Cleared",
+                message: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.cleared"),
                 type: "success"
             });
         },
@@ -3106,9 +3175,23 @@ export default {
     width: 100%;
     min-width: 0;
 
+    .predictor-switch-col {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        flex-shrink: 0;
+    }
+
+    .predictor-switch-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+        white-space: nowrap;
+    }
+
     .predictor-switch {
         flex-shrink: 0;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
     }
 
     .predictor-select-wrap {

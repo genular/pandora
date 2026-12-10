@@ -1,0 +1,46 @@
+{
+  "components": {
+    "ClosedLoopBar": {
+      "nav_aria": "Closed-loop analysis workflow",
+      "expand_tooltip": "Expand workflow pipeline bar",
+      "minimize_tooltip": "Minimize workflow bar",
+      "workflow_label": "Workflow",
+      "models_ready": "Models ready",
+      "figure_pack_label": "Figure Pack ({count})",
+      "figure_pack_tooltip": "Open Publication Figure Pack",
+      "figure_pack_expanded_tooltip": "Open Publication Figure Pack & Methods export",
+      "stages": {
+        "discover": "Discover",
+        "automl": "AutoML",
+        "explore_models": "Explore Models →",
+        "automl_error": "AutoML Error",
+        "roc_varimp": "ROC & VarImp",
+        "iml_pdp": "IML / PDP",
+        "validate_csv": "Validate CSV"
+      },
+      "badges": {
+        "dual_cohort": "{countA}v{countB}",
+        "single_cohort": "n={count}",
+        "auc": "AUC {value}",
+        "blind": "Blind {count}"
+      },
+      "tooltips": {
+        "discover_file": "Data Discovery on {fileName}",
+        "discover_ready": "Open unsupervised Data Discovery & lasso selection",
+        "discover_select_csv": "Select a CSV dataset in Workspace to begin Discovery",
+        "automl_running": "AutoML job running ({elapsed}) — click to inspect Dashboard queue",
+        "automl_completed": "Queue #{queueId} completed — click to explore trained models & ROC curves",
+        "automl_error": "Last AutoML run finished with errors — click to view details on Dashboard",
+        "automl_ready": "Configure and launch supervised AutoML training",
+        "automl_select_csv": "Select a CSV dataset in Workspace to train predictive models",
+        "roc_ready": "Inspect ROC curves & Variable Importance for Queue #{queueId}",
+        "iml_ready": "Inspect Model Interpretation (PDP / ICE) for Queue #{queueId}",
+        "validate_ready": "Validate trained ensemble on a blind or labeled external CSV (Queue #{queueId})",
+        "select_queue_first": "Complete or select a trained queue first"
+      },
+      "messages": {
+        "select_csv_automl": "Select a CSV dataset in Workspace first to start AutoML training."
+      }
+    }
+  }
+}

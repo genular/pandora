@@ -7,11 +7,27 @@
             "tabs": {
               "overviewTab": {
                 "title": "Data overview",
+                "alert": {
+                  "function_disabled": {
+                    "description": "Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                  }
+                },
+                "sections": {
+                  "column_selection": "Column Selection"
+                },
                 "form": {
                   "columns": {
                     "title": "Columns",
                     "placeholder": "Type to search",
                     "description": "Please select columns you wish to plot. If nothing is selected we will take all valid numerical columns."
+                  },
+                  "export_column_metadata": "Export column metadata (Excel)",
+                  "hide_selected_columns": "Hide selected column details",
+                  "inspect_selected_columns": "Inspect selected column details",
+                  "grouping_variable": {
+                    "title": "Grouping variable",
+                    "description": "Optional categorical column (2–15 unique levels) used to color the pairwise distribution matrix. Excluded automatically from preprocessing.",
+                    "placeholder": "Optional grouping column..."
                   },
                   "first_n_columns": {
                     "title": "First (n) columns",
@@ -32,7 +48,20 @@
                   },
                   "ratio": {
                     "title": "Plot ratio"
-                  }
+                  },
+                  "select_placeholder": "Select",
+                  "colorblind": "Colorblind-safe: {value}"
+                },
+                "buttons": {
+                  "plot_image": "Plot image",
+                  "refresh_interactive": "Refresh Interactive",
+                  "longitudinal_delta": "Longitudinal Δ",
+                  "apply_and_rerender": "Apply & Re-render"
+                },
+                "workbench": {
+                  "title": "Dataset Overview Workbench",
+                  "style_button": "R Style",
+                  "style_drawer_title": "Overview Publication R Style"
                 },
                 "tabs": {
                   "TablePlotTab": {
@@ -42,7 +71,72 @@
                   "DistributionPlotTab": {
                     "title": "Distribution Plot",
                     "description": "Scatterplots of each pair of numeric variables are drawn on the left part of the figure. Pearson correlation is displayed on the right, and variable distributions appear on the diagonal. Up to 5 columns are included in the matrix plot."
+                  },
+                  "longitudinal": {
+                    "title": "Longitudinal Trajectories",
+                    "empty_note": "Select a dataset from the Workspace to inspect paired longitudinal trajectories and generate delta features."
                   }
+                },
+                "charts": {
+                  "missingness_profile": "Missingness Profile",
+                  "distribution_explorer": "Distribution Explorer"
+                },
+                "viewer": {
+                  "table_plot": {
+                    "loading": "Rendering overview tableplot...",
+                    "empty_title": "No tableplot generated yet",
+                    "empty_description": "Summarizes sorted variable distributions and missingness across rows simultaneously.",
+                    "empty_hint": "Select 2 or more columns (or rely on First N columns) and click Plot image."
+                  },
+                  "distribution_plot": {
+                    "loading": "Rendering distribution matrix...",
+                    "empty_title": "No distribution matrix generated yet",
+                    "empty_description": "Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable).",
+                    "empty_hint": "When more than 5 columns are selected, the last 5 are plotted in the matrix."
+                  }
+                },
+                "drawer": {
+                  "title": "Selected Column Details ({count})",
+                  "unique_values_label": "Unique values:",
+                  "unique_values_tooltip": "Total unique/distinct values in this column.",
+                  "valid_numeric_label": "Valid numeric:",
+                  "valid_numeric_tooltip": "Indicates whether the column contains only numeric values. Non-numeric columns will be excluded from PCA and other analyses.",
+                  "zero_variance_label": "Zero variance:",
+                  "zero_variance_tooltip": "Indicates if the column has zero variance. Columns with zero variance will be excluded from analyses.",
+                  "unique_10p_label": "Unique < 10%:",
+                  "unique_10p_tooltip": "Indicates if the column has fewer unique values than 10% of the total observations. Such columns are suitable as grouping variables in PCA and other analyses.",
+                  "na_values_label": "NA values:",
+                  "na_values_tooltip": "Percentage of missing (NA) values in this column."
+                },
+                "kpi": {
+                  "complete_high_dim_label": "Complete / High-Dim",
+                  "high_dim_value": "High-Dim",
+                  "complete_pct": "{pct}% complete",
+                  "high_dim_sub": "p > 2n · n/p = {ratio}",
+                  "high_dim_sub_with_complete": "p > 2n · n/p = {ratio} · {complete}",
+                  "complete_rows_label": "Complete Rows",
+                  "ratio_sub": "n/p = {ratio}",
+                  "summary_unavailable": "Summary unavailable",
+                  "total_rows_label": "Total Rows",
+                  "preprocess_enabled": "Preprocess enabled",
+                  "raw_values": "Raw values",
+                  "total_columns_label": "Total Columns",
+                  "profiled_interactively": "{count} profiled interactively",
+                  "first_n_cutoff": "First {count} cutoff",
+                  "overall_missing_label": "Overall Missing %",
+                  "cols_with_missing": "{count} col with missing values | {count} cols with missing values"
+                },
+                "export_headers": {
+                  "feature": "Feature",
+                  "remapped": "Remapped"
+                },
+                "messages": {
+                  "request_canceled": "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.",
+                  "preset_selected": "Selected {count} suggested column. | Selected {count} suggested columns.",
+                  "starter_applied": "Applied Smart Guide starter: {summary}",
+                  "export_table_failed": "Unable to export column metadata.",
+                  "export_svg_failed": "Unable to export SVG file.",
+                  "select_min_columns": "Please select at least two columns for analysis."
                 }
               }
             }

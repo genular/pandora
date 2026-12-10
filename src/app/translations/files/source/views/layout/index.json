@@ -1,7 +1,9 @@
 {
-	"views": {
-		"layout": {
-			"index": {}
-		}
-	}
+  "views": {
+    "layout": {
+      "index": {
+        "system_update_in_progress": "System update in progress. Please wait!"
+      }
+    }
+  }
 }

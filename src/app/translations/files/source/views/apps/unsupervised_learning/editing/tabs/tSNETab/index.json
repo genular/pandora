@@ -7,26 +7,57 @@
             "tabs": {
               "tSNETab": {
                 "title": "t-SNE analysis",
+                "alert": {
+                  "function_disabled": {
+                    "description": "Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                  }
+                },
+                "sections": {
+                  "column_selection": "Column Selection",
+                  "clustering_settings": "Clustering Settings",
+                  "tsne_settings": "t-SNE Settings",
+                  "preprocessing_heatmap": "Preprocessing & Heatmap"
+                },
                 "form": {
                   "columns": {
                     "title": "Columns",
                     "placeholder": "Type to search",
                     "description": "Select columns to include in the t-SNE embedding. Leaving this empty automatically selects up to the configured column cutoff."
                   },
+                  "export_column_metadata": "Export column metadata (Excel)",
+                  "hide_selected_columns": "Hide selected column details",
+                  "inspect_selected_columns": "Inspect selected column details",
                   "first_n_columns": {
                     "title": "First (n) columns",
                     "description": "If you have not selected any Columns we will take first n columns from your dataset, based on this value, that have number of unique values less than 10%."
+                  },
+                  "exclude_columns": {
+                    "title": "Exclude Columns",
+                    "description": "Select any columns you wish to exclude from analysis."
+                  },
+                  "grouping_variable": {
+                    "title": "Grouping variable",
+                    "description": "Categorical column(s) (< 10% unique values, ≥ 2 levels) used only to color the t-SNE plot. Excluded from t-SNE computation."
+                  },
+                  "color_variable": {
+                    "title": "Color variable",
+                    "description": "Continuous numeric column(s) used to color the t-SNE plot alongside each grouping view. Included in selected features automatically."
                   },
                   "preprocess": {
                     "title": "Preprocess",
                     "description": "Should we apply preprocessing ('medianImpute', 'center', 'scale') and remove 'near-zero-variance' features before any calculation?"
                   },
+                  "preprocess_tooltip": "Apply assay transforms and caret preprocessing before t-SNE. Mutually exclusive transforms are guarded automatically.",
                   "remove_na": {
                     "title": "Remove NA?",
                     "description": "Should we drop rows with NA values in dataset before any calculation?"
                   },
                   "explain_auto_compute_tsne": {
                     "description": "Set all of the following 2 options (Maximum Iterations, Learning Rate (Eta)) to 0 to use auto calculated values for (Maximum Iterations, Learning Rate (Eta) and Theta)."
+                  },
+                  "auto_tune": {
+                    "title": "Auto-tune parameters",
+                    "hint": "Perplexity, learning rate (η), and exaggeration are tuned automatically by dataset size. Disable Auto-tune to customize them manually."
                   },
                   "perplexity": {
                     "title": "Perplexity",
@@ -42,14 +73,33 @@
                   },
                   "theta": {
                     "title": "Theta",
-                    "description": "Controls the trade-off between speed and accuracy in the Barnes-Hut approximation for t-SNE. A value of 0 uses exact t-SNE, while higher values speed up computation at the cost of some accuracy."
+                    "description": "Controls the trade-off between speed and accuracy in the Barnes-Hut approximation for t-SNE. A value of 0 uses exact t-SNE, while higher values speed up computation at the cost of some accuracy.",
+                    "short_description": "Speed/accuracy tradeoff for Barnes-Hut t-SNE (0.0 = exact O(N²), 0.5 = fast default, max 1.0)."
                   },
                   "eta": {
                     "title": "Learning Rate (Eta)",
                     "description": "The learning rate for the t-SNE algorithm. Adjusting this parameter can influence the convergence and quality of the embedding."
                   },
                   "clust_algorithm": {
-                    "title": "Clustering algorithm"
+                    "title": "Clustering algorithm",
+                    "options": {
+                      "Louvain": {
+                        "name": "KNN graph and Louvain",
+                        "description": "KNN graph and Louvain community detection"
+                      },
+                      "Hierarchical": {
+                        "name": "Hierarchical clustering",
+                        "description": "Higher memory usage and computation time when > 30K samples."
+                      },
+                      "Mclust": {
+                        "name": "Mclust",
+                        "description": "Model-based clustering that estimates K automatically (slower on large datasets)."
+                      },
+                      "Density": {
+                        "name": "Density-based clustering",
+                        "description": "DBSCAN density reachability and connectivity clustering (Ester et al., 1996)."
+                      }
+                    }
                   },
                   "clust_method": {
                     "label": "Clustering method",
@@ -65,6 +115,101 @@
                       "ward.D": "Ward.D"
                     }
                   },
+                  "knn_clusters": {
+                    "title": "K neighbors",
+                    "description": "Maximum nearest neighbors to search. A common starting point is sqrt(N), where N is sample count."
+                  },
+                  "best_cluster": {
+                    "label": "Best cluster",
+                    "placeholder": "Select method",
+                    "options": {
+                      "SIMON": {
+                        "name": "SIMON",
+                        "description": "Runs SIMON analysis across 6 algorithms (rf, ranger, rpart, glmnet, naive_bayes, lda) and selects the best clustering by weighted AUROC, modularity, and silhouette scores."
+                      },
+                      "Modularity": {
+                        "name": "Modularity",
+                        "description": "Optimizes clustering based on the modularity score measuring strength of cluster separation."
+                      },
+                      "Silhouette": {
+                        "name": "Silhouette",
+                        "description": "Evaluates clustering by average silhouette score indicating intra-cluster cohesion."
+                      },
+                      "Overall": {
+                        "name": "Overall",
+                        "description": "Combines modularity, silhouette, Davies-Bouldin, and Calinski-Harabasz metrics for balanced scoring."
+                      }
+                    }
+                  },
+                  "resolution_increments": {
+                    "title": "Resolution increments",
+                    "description": "Step sizes tested during Louvain clustering. Smaller values create finer clusters. Typical values: 0.05–0.4.",
+                    "placeholder": "Select increments"
+                  },
+                  "min_modularities": {
+                    "title": "Minimum modularity",
+                    "description": "Minimum modularity thresholds tested for accepting community divisions. Higher values require stronger separation.",
+                    "placeholder": "Select modularities"
+                  },
+                  "target_clusters_range": {
+                    "title": "Target clusters range",
+                    "description": "Preferred minimum and maximum number of clusters (e.g., 3 to 6).",
+                    "to": "to"
+                  },
+                  "simon_columns_label": "Selected Columns (SIMON)",
+                  "weights": {
+                    "title": "Weights",
+                    "description": "Weights for AUROC, modularity, and silhouette scores when choosing the best cluster (must sum to 1.00).",
+                    "sum": "Sum: {total}",
+                    "balance": "Balance",
+                    "auroc": "AUROC ({value})",
+                    "modularity": "Modularity ({value})",
+                    "silhouette": "Silhouette ({value})"
+                  },
+                  "eps_quantile": {
+                    "title": "epsQuantile",
+                    "description": "Quantile of k-nearest-neighbor distances used to determine the DBSCAN neighborhood density radius (eps). Lower values classify more sparse points as outliers."
+                  },
+                  "exclude_outliers": {
+                    "title": "Exclude outliers",
+                    "description": "Exclude DBSCAN-detected sparse outliers before clustering."
+                  },
+                  "cluster_groups_label": "Cluster groups",
+                  "dataset_analysis_type": {
+                    "label": "Dataset analysis type",
+                    "options": {
+                      "heatmap": "Heatmap",
+                      "cluster": "Clustered Hierarchical Analysis"
+                    }
+                  },
+                  "grouped_display": {
+                    "title": "Grouped display",
+                    "description": "Display mean values per cluster on the heatmap (scaled by row when enabled)."
+                  },
+                  "remove_outliers_downstream": {
+                    "title": "Remove outliers downstream",
+                    "description": "Exclude outlier cluster rows from the heatmap display and exported ML dataset."
+                  },
+                  "sort_column_label": "Sort column",
+                  "sort_column_cluster_label": "pandora_cluster (Cluster)",
+                  "cluster_linkage_label": "Cluster linkage",
+                  "cluster_ordering_label": "Cluster ordering",
+                  "select_placeholder": "Select",
+                  "theme": "Theme",
+                  "color": "Color",
+                  "colorblind": "Colorblind-safe: {value}",
+                  "legend_position": {
+                    "label": "Legend position",
+                    "options": {
+                      "left": "Left",
+                      "right": "Right",
+                      "none": "None"
+                    }
+                  },
+                  "font_size": "Font size",
+                  "point_size": "Point size",
+                  "ratio": "Ratio",
+                  "plot_size": "Plot size",
                   "tree_ordering": {
                     "label": "Tree ordering",
                     "placeholder": "Select",
@@ -80,11 +225,154 @@
                 },
                 "buttons": {
                   "plot_image": "Plot image",
-                  "download": "Download plot"
+                  "download": "Download plot",
+                  "apply_and_rerender": "Apply & Re-render",
+                  "dataset_actions": "Dataset Actions",
+                  "start_ml_quick": "Start ML analysis (Quick)",
+                  "download_csv": "Download CSV",
+                  "save_to_workspace": "Save to workspace"
+                },
+                "workbench": {
+                  "title": "t-SNE Embedding Workbench",
+                  "style_button": "R Style",
+                  "style_drawer_title": "Publication R Plot Style"
                 },
                 "tabs": {
+                  "tsne_plots": "t-SNE plot(s)",
+                  "clustered": "Clustered t-SNE analysis",
+                  "clusters": "Clusters",
+                  "features": "Features",
+                  "fold_change": "FoldChange",
                   "markers": "Cluster Markers",
-                  "marker_heatmap": "Top Cluster Marker Heatmap"
+                  "marker_heatmap": "Top Cluster Marker Heatmap",
+                  "dataset_analysis": "Dataset Analysis"
+                },
+                "cluster_summary": {
+                  "intro_prefix": "Clustered t-SNE plot using",
+                  "intro_suffix": "clustering.",
+                  "space_label": "Space:",
+                  "clusters_label": "Clusters:",
+                  "avg_silhouette_label": "Avg. silhouette:",
+                  "modularity_label": "Modularity:"
+                },
+                "stats": {
+                  "perplexity": "Perplexity: {value}",
+                  "exaggeration": "Exaggeration: {value}",
+                  "max_iter": "Max iterations: {value}",
+                  "theta": "Theta: {value}",
+                  "eta": "Eta: {value}"
+                },
+                "viewer": {
+                  "colored_by_title": "Colored by: {name}",
+                  "colored_by_caption": "t-SNE individuals colored by continuous feature \"{name}\"",
+                  "main_title": "Main t-SNE Embedding",
+                  "main_caption": "Barnes-Hut t-Distributed Stochastic Neighbor Embedding (2D)",
+                  "grouped_by_title": "Grouped by: {name}",
+                  "grouped_by_caption": "Individuals grouped by \"{name}\"",
+                  "computing_embedding": "Computing t-SNE embedding...",
+                  "running_tsne": "Running Barnes-Hut t-SNE & clustering...",
+                  "computing_clustering": "Computing t-SNE clustering...",
+                  "empty_main": {
+                    "title": "t-SNE Embedding",
+                    "empty_title": "No t-SNE plot generated yet",
+                    "empty_description": "Projects high-dimensional numeric features into 2D using Barnes-Hut t-SNE and discovers communities via Louvain, Hierarchical, Mclust, or DBSCAN clustering.",
+                    "empty_hint": "Auto-tune is enabled with fast Barnes-Hut defaults (theta = 0.5, max_iter = 1500)."
+                  },
+                  "clustered_title": "Clustered t-SNE ({method})",
+                  "feature_means_title": "Cluster Feature Means",
+                  "fold_change_title": "Cluster Feature Fold Change (Separated)",
+                  "empty_clustered": {
+                    "title": "Clustered t-SNE Analysis",
+                    "empty_title": "No clustered t-SNE plot yet"
+                  },
+                  "empty_markers": {
+                    "loading": "Computing cluster marker differential statistics...",
+                    "empty_title": "No cluster markers computed yet",
+                    "empty_description": "Run t-SNE clustering to discover one-vs-rest BH-FDR marker features and top marker heatmaps."
+                  },
+                  "heatmap": {
+                    "title": "Heatmap of Clustered t-SNE on Main Data",
+                    "loading": "Generating cluster heatmap...",
+                    "empty_title": "No cluster heatmap yet",
+                    "empty_description": "Shows feature expression across discovered t-SNE clusters with options to export or launch supervised SIMON ML."
+                  }
+                },
+                "ml_dialog": {
+                  "title": "Select columns for machine learning",
+                  "include_columns_label": "Include Columns (selecting none includes all except excluded ones)",
+                  "exclude_columns_label": "Exclude Columns",
+                  "outcome_note_prefix": "ML prediction outcome is the",
+                  "outcome_note_suffix": "column (handled automatically; do not exclude it here)."
+                },
+                "drawer": {
+                  "title": "Selected Column Details ({count})",
+                  "unique_values_label": "Unique values:",
+                  "unique_values_tooltip": "Total unique/distinct values in this column.",
+                  "valid_numeric_label": "Valid numeric:",
+                  "valid_numeric_tooltip": "Indicates whether the column contains only numeric values. Non-numeric columns are excluded from t-SNE calculation.",
+                  "zero_variance_label": "Zero variance:",
+                  "zero_variance_tooltip": "Indicates if the column has zero variance. Columns with zero variance are excluded from analyses.",
+                  "unique_10p_label": "Unique < 10%:",
+                  "unique_10p_tooltip": "Indicates if the column has fewer unique values than 10% of the total observations. Such columns are suitable as grouping variables.",
+                  "na_values_label": "NA values:",
+                  "na_values_tooltip": "Percentage of missing (NA) values in this column."
+                },
+                "kpi": {
+                  "space_high_dim": "High-Dim",
+                  "space_2d": "2D",
+                  "active_clustering_run": "Active clustering run",
+                  "configured_clustering": "Configured clustering",
+                  "embedded_samples": "{count} embedded sample | {count} embedded samples",
+                  "run_to_discover": "Run t-SNE to discover",
+                  "strong_cohesion": "Strong cohesion",
+                  "moderate_cohesion": "Moderate cohesion",
+                  "weak_separation": "Weak separation",
+                  "cohesion_range": "Cluster cohesion (-1 to 1)",
+                  "modularity_perplexity_label": "Modularity / Perplexity",
+                  "modularity_perplexity_sub": "Modularity / perplexity",
+                  "perplexity_sub": "Perplexity: {value}",
+                  "community_modularity": "Community modularity",
+                  "active_perplexity": "Active perplexity",
+                  "configured_perplexity": "Configured perplexity",
+                  "method_space_label": "Method & Space",
+                  "clusters_found_label": "Clusters Found",
+                  "mean_silhouette_label": "Mean Silhouette"
+                },
+                "export_headers": {
+                  "feature": "Feature",
+                  "remapped": "Remapped",
+                  "unique_values": "Unique values",
+                  "numeric": "Numeric",
+                  "zero_variance": "Zero variance",
+                  "unique_10p": "10% Unique",
+                  "na_percentage": "NA percentage"
+                },
+                "messages": {
+                  "request_canceled": "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.",
+                  "preset_selected": "Selected {count} clean numeric t-SNE column. | Selected {count} clean numeric t-SNE columns.",
+                  "columns_excluded": "Excluded {count} ID / constant column from t-SNE. | Excluded {count} ID / constant columns from t-SNE.",
+                  "preprocess_applied": "Applied preprocessing: {methods}.",
+                  "starter_applied": "Applied Smart Guide starter: {summary}",
+                  "export_table_failed": "Unable to export column metadata.",
+                  "demo_export_disabled": "Workspace export is disabled in demo mode.",
+                  "invalid_artifact_response": "Invalid temporary artifact response",
+                  "missing_artifact_hash": "Missing artifact object hash",
+                  "upload_clustered_failed": "Could not upload clustered dataset to Workspace.",
+                  "invalid_file_metadata": "Invalid file metadata returned from Workspace.",
+                  "created_clustered_dataset": "Created \"{filename}\" with target column pandora_cluster.",
+                  "export_svg_failed": "Unable to export SVG file.",
+                  "exported_metadata_missing": "Exported dataset metadata is missing.",
+                  "analysis_started": "Analysis started",
+                  "data_saved_to_workspace": "Data saved to workspace: {filename}",
+                  "prompt_file_name_message": "Please enter new file name",
+                  "prompt_file_name_title": "Dataset name",
+                  "dataset_saved_to_workspace": "Dataset saved to Workspace",
+                  "dataset_export_canceled": "Dataset export canceled",
+                  "color_var_added": "Color variable \"{name}\" added to selected columns",
+                  "grouping_na_error": "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                  "feature_na_error": "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                  "simon_columns_required": "Please select columns for SIMON cluster analysis.",
+                  "simon_weights_invalid": "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize)."
                 }
               }
             }

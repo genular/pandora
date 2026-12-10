@@ -1,7 +1,10 @@
 {
-    "components": {
-        "SelectedFiles": {
-            "select_file": "Please select one file from Workspace to start Analysis"
-        }
+  "components": {
+    "SelectedFiles": {
+      "select_file": "Please select one file from Workspace to start Analysis",
+      "remove_file": "Remove file {name}",
+      "queue_label": "Queue #{id}",
+      "clear_queue": "Clear queue selection"
     }
+  }
 }

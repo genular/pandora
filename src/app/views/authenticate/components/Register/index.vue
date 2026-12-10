@@ -1,6 +1,6 @@
 <template>
     <div class="register-tab-container">
-        <div class="title">New user registration</div>
+        <div class="title">{{ $t("views.authenticate.components.Register.title") }}</div>
         <div class="steps-container">
             <private :step="step" v-if="registrationType === 'private'"></private>
         </div>
@@ -42,8 +42,8 @@ export default {
         },
     },
     methods: {
-        navigateTo(usertype) {
-            const targetType = usertype === "private" ? "private" : "private";
+        navigateTo: function (usertype) {
+            var targetType = usertype === "private" ? "private" : "private";
             this.$router.push({
                 path: "/authenticate/?action=" + this.action + "&usertype=" + targetType + "&step=0",
             });

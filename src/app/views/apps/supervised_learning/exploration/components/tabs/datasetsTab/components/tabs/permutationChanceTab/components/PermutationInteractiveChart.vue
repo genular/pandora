@@ -10,13 +10,13 @@
             <div class="stage-layer-controls">
                 <template v-if="activeView === 'analytical' && outcomeMode === 'classification' && hasDistinctNir">
                     <el-radio-group v-model="priorMode" size="mini">
-                        <el-radio-button label="theoretical">1/K Chance</el-radio-button>
-                        <el-radio-button label="nir">Majority NIR</el-radio-button>
+                        <el-radio-button :label="'theoretical'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.prior_theoretical") }}</el-radio-button>
+                        <el-radio-button :label="'nir'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.prior_nir") }}</el-radio-button>
                     </el-radio-group>
                 </template>
 
                 <template v-if="(activeView === 'density' || activeView === 'convergence') && availableEmpMetrics.length > 1">
-                    <el-select v-model="selectedMetric" size="mini" class="perm-mini-select" placeholder="Metric">
+                    <el-select v-model="selectedMetric" size="mini" class="perm-mini-select" :placeholder="$t('globals.common.metric')">
                         <el-option
                             v-for="mk in availableEmpMetrics"
                             :key="mk"
@@ -27,7 +27,7 @@
                 </template>
 
                 <template v-if="activeView === 'density' && empiricalDistributions.length > 1">
-                    <el-select v-model="selectedEmpModel" size="mini" class="perm-mini-select" placeholder="Model">
+                    <el-select v-model="selectedEmpModel" size="mini" class="perm-mini-select" :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.model_placeholder')">
                         <el-option
                             v-for="em in empiricalDistributions"
                             :key="em.model"
@@ -39,33 +39,35 @@
 
                 <template v-if="activeView === 'learningCurve' && learningCurve">
                     <el-radio-group :value="lcUnitMode" size="mini" @input="handleLcUnitModeInput">
-                        <el-radio-button label="total">Total {{ lcUnitLabelCap }}</el-radio-button>
-                        <el-radio-button label="train">Train {{ lcUnitLabelCap }}</el-radio-button>
+                        <el-radio-button :label="'total'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.unit_total", { unit: lcUnitLabelCap }) }}</el-radio-button>
+                        <el-radio-button :label="'train'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.unit_train", { unit: lcUnitLabelCap }) }}</el-radio-button>
                     </el-radio-group>
                 </template>
 
-                <el-button
-                    size="mini"
-                    plain
-                    icon="el-icon-download"
-                    title="Download vector SVG of interactive validation chart"
-                    :disabled="!hasChartData"
-                    @click="handleExportInteractiveSvg"
-                >
-                    SVG
-                </el-button>
+                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.export_svg_tooltip')" :wrap-focusable="true" placement="top">
+                    <el-button
+                        size="mini"
+                        plain
+                        icon="el-icon-download"
+                        :disabled="!hasChartData"
+                        @click="handleExportInteractiveSvg"
+                    >
+                        SVG
+                    </el-button>
+                </help-tooltip>
 
-                <el-button
-                    size="mini"
-                    plain
-                    :type="isPinned ? 'success' : ''"
-                    :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
-                    :title="isPinned ? 'Remove interactive figure from Publication Pack' : 'Pin interactive figure to Publication Pack'"
-                    :disabled="!hasChartData"
-                    @click="handleTogglePin"
-                >
-                    {{ isPinned ? "Pinned" : "+ Pin" }}
-                </el-button>
+                <help-tooltip :content="isPinned ? $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.unpin_tooltip') : $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.pin_tooltip')" :wrap-focusable="true" placement="top">
+                    <el-button
+                        size="mini"
+                        plain
+                        :type="isPinned ? 'success' : ''"
+                        :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
+                        :disabled="!hasChartData"
+                        @click="handleTogglePin"
+                    >
+                        {{ isPinned ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.pin_button") }}
+                    </el-button>
+                </help-tooltip>
             </div>
         </div>
 
@@ -324,9 +326,10 @@ export default {
             return avail.length > 0 ? avail[0] : "Accuracy";
         },
         lcUnitLabel: function() {
-            return this.learningCurve && this.learningCurve.unitLabel
-                ? String(this.learningCurve.unitLabel)
-                : "samples";
+            if (!this.learningCurve || !this.learningCurve.unitLabel || String(this.learningCurve.unitLabel).toLowerCase() === "samples") {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.units.samples");
+            }
+            return String(this.learningCurve.unitLabel);
         },
         lcUnitLabelCap: function() {
             var u = this.lcUnitLabel;
@@ -336,27 +339,28 @@ export default {
             if (this.activeView === "learningCurve") {
                 var lcMetric = this.learningCurve && this.learningCurve.metric ? String(this.learningCurve.metric) : "";
                 return lcMetric
-                    ? "Learning-Curve Sample-Size Forecast (" + lcMetric + ")"
-                    : "Learning-Curve Sample-Size Forecast";
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_lc_metric", { metric: lcMetric })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_lc");
             }
             if (this.activeView === "analytical") {
                 if (this.outcomeMode === "regression") {
-                    return "Analytical Null Correlation Density (H0: True R-Squared = 0)";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_analytical_reg");
                 }
                 if (this.outcomeMode === "survival") {
-                    return "Analytical Random-Ranking Concordance Null (H0: C-Index = 0.50)";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_analytical_surv");
                 }
                 var nVal = (this.analyticalSpec && this.analyticalSpec.nTest) || 20;
-                return "Exact Binomial Null PMF & Combrisson-Jerbi Cutoff (Holdout N = " + nVal + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_analytical_cls", { n: nVal });
             }
             if (this.activeView === "density") {
                 var em = this.activeEmpModelEntry;
-                return (em ? em.model : "Model") + " · Empirical Real vs. Permuted Null Density (" + this.resolvedEmpMetric + ")";
+                var modelName = em ? em.model : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.model_placeholder");
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_density", { model: modelName, metric: this.resolvedEmpMetric });
             }
             if (this.activeView === "convergence") {
-                return "Empirical Paired Permutation p-Value Convergence Trace (" + this.resolvedEmpMetric + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_convergence", { metric: this.resolvedEmpMetric });
             }
-            return "Permutation & Exact Chance Validation";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.title_default");
         },
         chartSubtitle: function() {
             if (this.activeView === "analytical") {
@@ -364,33 +368,37 @@ export default {
                     var p0 = this.priorMode === "nir" && this.hasDistinctNir
                         ? this.analyticalSpec.majorityClassNIR
                         : this.analyticalSpec.theoreticalChance;
-                    return "Exact discrete Binomial(N, p0=" + ((Number(p0) || 0.5) * 100).toFixed(1) + "%) probability mass with shaded p < 0.05 rejection region";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.sub_analytical_cls", { pct: ((Number(p0) || 0.5) * 100).toFixed(1) });
                 }
-                return "Shaded tail marks alpha = 0.05 analytical critical threshold vs. observed holdout models";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.sub_analytical_other");
             }
             if (this.activeView === "density") {
                 var em = this.activeEmpModelEntry;
                 var bm = em && em.byMetric && em.byMetric[this.resolvedEmpMetric] ? em.byMetric[this.resolvedEmpMetric] : em;
                 if (bm) {
-                    return "Paired p = " + fmtPVal(bm.pPermPaired) + " · Cohen's d = " + fmtNum(bm.cohensD, 2) + " across " + (bm.nIter || 0) + " outer iterations";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.sub_density", { p: fmtPVal(bm.pPermPaired), d: fmtNum(bm.cohensD, 2), count: bm.nIter || 0 });
                 }
                 return "";
             }
             if (this.activeView === "convergence") {
-                return "Running paired permutation p-value across 1..M outer permutations (dashed alpha = 0.05)";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.sub_convergence");
             }
             if (this.activeView === "learningCurve" && this.learningCurve) {
                 var lc = this.learningCurve;
                 var parts = [
-                    "Pilot " + (lc.pilotUnits != null ? lc.pilotUnits : "-") + " " + this.lcUnitLabel +
-                    " (pool " + (lc.poolUnits != null ? lc.poolUnits : "-") + " / eval " + (lc.evalUnits != null ? lc.evalUnits : "-") + ")",
-                    "95% bootstrap CI with pilot Q25-Q75 IQR"
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.sub_lc_pilot", {
+                        pilot: lc.pilotUnits != null ? lc.pilotUnits : "-",
+                        unit: this.lcUnitLabel,
+                        pool: lc.poolUnits != null ? lc.poolUnits : "-",
+                        eval: lc.evalUnits != null ? lc.evalUnits : "-"
+                    }),
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.sub_lc_ci")
                 ];
                 if (lc.groupBlocked) {
-                    parts.push("Group-blocked");
+                    parts.push(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_badge_group_blocked"));
                 }
                 if (lc.batchRefitApplied) {
-                    parts.push("Batch-refit");
+                    parts.push(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.lc_badge_batch_refit"));
                 }
                 return parts.join(" · ");
             }
@@ -460,6 +468,9 @@ export default {
             }
         },
         lcUnitMode: function() {
+            this.scheduleRender();
+        },
+        "$i18n.locale": function() {
             this.scheduleRender();
         }
     },
@@ -599,6 +610,7 @@ export default {
         },
 
         renderAnalyticalBinomialNull: function(chart) {
+            var self = this;
             var spec = this.analyticalSpec || {};
             var nTest = Math.max(4, Number(spec.nTest) || 24);
             var useNir = this.priorMode === "nir" && this.hasDistinctNir;
@@ -631,7 +643,9 @@ export default {
                     xAxis: priorPct,
                     lineStyle: { color: "#64748b", type: "dashed", width: 1.6 },
                     label: {
-                        formatter: (useNir ? "NIR " : "Chance ") + priorPct.toFixed(1) + "%",
+                        formatter: useNir
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_nir", { pct: priorPct.toFixed(1) })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_chance_pct", { pct: priorPct.toFixed(1) }),
                         position: "insideEndTop",
                         color: "#475569",
                         fontSize: 10.5
@@ -641,7 +655,7 @@ export default {
                     xAxis: cut05Pct,
                     lineStyle: { color: "#dc2626", type: "dashed", width: 1.8 },
                     label: {
-                        formatter: "p<0.05 (" + cut05Pct.toFixed(1) + "%)",
+                        formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_p05_pct", { pct: cut05Pct.toFixed(1) }),
                         position: "end",
                         color: "#b91c1c",
                         fontWeight: "bold",
@@ -669,12 +683,14 @@ export default {
                 });
             }
 
+            var binomSeriesName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_binom_pmf");
+            var rejectSeriesName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_reject_region");
             var opt = {
                 animationDuration: 260,
                 grid: { left: 66, right: 32, top: 42, bottom: 48, containLabel: false },
                 legend: {
                     top: 4,
-                    data: ["Exact Binomial Null PMF", "alpha = 0.05 Critical Rejection Region"],
+                    data: [binomSeriesName, rejectSeriesName],
                     textStyle: { color: "#334155", fontSize: 11.5 }
                 },
                 tooltip: {
@@ -686,13 +702,17 @@ export default {
                         if (!Array.isArray(params) || params.length === 0) return "";
                         var d = params[0].data || {};
                         var pTail = Number(d.tailP);
+                        var correctHdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_holdout_correct", { k: String(d.k), n: String(d.n), pct: fmtNum(d.accPct, 1) });
+                        var pmfLbl = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_pmf");
+                        var tailLbl = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_binom_tail");
+                        var statusTxt = pTail < 0.05
+                            ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_exceeds_cj")
+                            : self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_inside_chance");
                         return [
-                            "<strong>Holdout Correct: " + escapeHtml(String(d.k)) + " / " + escapeHtml(String(d.n)) + " (" + escapeHtml(fmtNum(d.accPct, 1)) + "%)</strong>",
-                            "Exact Point Mass P(X = k): <strong>" + escapeHtml(fmtNum(d.pmf, 5)) + "</strong>",
-                            "One-Sided Exact Binomial p-value P(X >= k): <strong>" + escapeHtml(fmtPVal(pTail)) + "</strong>",
-                            pTail < 0.05
-                                ? "<span style=\"color:#86efac\">Exceeds Combrisson-Jerbi p &lt; 0.05 threshold</span>"
-                                : "<span style=\"color:#cbd5e1\">Inside small-sample chance envelope</span>"
+                            "<strong>" + escapeHtml(correctHdr) + "</strong>",
+                            escapeHtml(pmfLbl) + " <strong>" + escapeHtml(fmtNum(d.pmf, 5)) + "</strong>",
+                            escapeHtml(tailLbl) + " <strong>" + escapeHtml(fmtPVal(pTail)) + "</strong>",
+                            "<span style=\"color:" + (pTail < 0.05 ? "#86efac" : "#cbd5e1") + "\">" + escapeHtml(statusTxt) + "</span>"
                         ].join("<br/>");
                     }
                 },
@@ -700,7 +720,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 100,
-                    name: "Holdout Classification Accuracy (%)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_holdout_acc"),
                     nameLocation: "middle",
                     nameGap: 28,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -708,7 +728,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Null Probability Mass P(X = k)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_null_pmf"),
                     nameLocation: "middle",
                     nameGap: 46,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -716,7 +736,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Exact Binomial Null PMF",
+                        name: binomSeriesName,
                         type: "line",
                         smooth: tbl.n > 35,
                         showSymbol: tbl.n <= 45,
@@ -732,7 +752,7 @@ export default {
                         }
                     },
                     {
-                        name: "alpha = 0.05 Critical Rejection Region",
+                        name: rejectSeriesName,
                         type: "line",
                         smooth: tbl.n > 35,
                         showSymbol: false,
@@ -749,6 +769,7 @@ export default {
         },
 
         renderAnalyticalRegressionNull: function(chart) {
+            var self = this;
             var nTest = Math.max(6, Number(this.analyticalSpec && this.analyticalSpec.nTest) || 24);
             var df = Math.max(2, nTest - 2);
             // Approximate two-sided t_0.975 critical value -> exact R^2 critical threshold under H0: rho = 0
@@ -773,7 +794,7 @@ export default {
                     xAxis: Number(r2Crit05.toFixed(4)),
                     lineStyle: { color: "#dc2626", type: "dashed", width: 1.8 },
                     label: {
-                        formatter: "p<0.05 R2=" + r2Crit05.toFixed(3),
+                        formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_p05_r2", { value: r2Crit05.toFixed(3) }),
                         position: "end",
                         color: "#b91c1c",
                         fontWeight: "bold",
@@ -792,7 +813,7 @@ export default {
                     xAxis: Number(obsR2.toFixed(4)),
                     lineStyle: { color: mColor, type: "solid", width: 2.2 },
                     label: {
-                        formatter: om.name + " (R2=" + obsR2.toFixed(3) + ")",
+                        formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_model_r2", { name: om.name, value: obsR2.toFixed(3) }),
                         position: mIdx % 2 === 0 ? "insideStartTop" : "insideMiddleTop",
                         color: mColor,
                         fontWeight: "bold",
@@ -801,12 +822,14 @@ export default {
                 });
             }
 
+            var regNullName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_reg_null");
+            var critTailName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_crit_tail");
             var opt = {
                 animationDuration: 260,
                 grid: { left: 64, right: 32, top: 42, bottom: 48, containLabel: false },
                 legend: {
                     top: 4,
-                    data: ["Zero-Signal R-Squared Null Density", "alpha = 0.05 Critical Tail"],
+                    data: [regNullName, critTailName],
                     textStyle: { color: "#334155", fontSize: 11.5 }
                 },
                 tooltip: {
@@ -817,9 +840,12 @@ export default {
                     formatter: function(params) {
                         if (!Array.isArray(params) || params.length === 0) return "";
                         var xVal = params[0].value[0];
+                        var candTxt = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_candidate_r2", { r2: fmtNum(xVal, 3) });
+                        var holdoutTxt = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_holdout_n", { n: String(nTest) });
+                        var critLbl = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_crit_r2");
                         return [
-                            "<strong>Candidate R-Squared: " + escapeHtml(fmtNum(xVal, 3)) + "</strong> (Holdout N = " + escapeHtml(String(nTest)) + ")",
-                            "Critical p &lt; 0.05 R-Squared: <strong>" + escapeHtml(fmtNum(r2Crit05, 3)) + "</strong>"
+                            "<strong>" + escapeHtml(candTxt) + "</strong> " + escapeHtml(holdoutTxt),
+                            escapeHtml(critLbl) + " <strong>" + escapeHtml(fmtNum(r2Crit05, 3)) + "</strong>"
                         ].join("<br/>");
                     }
                 },
@@ -827,7 +853,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 1,
-                    name: "Holdout R-Squared",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_holdout_r2"),
                     nameLocation: "middle",
                     nameGap: 28,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -835,7 +861,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Relative Null Density",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_rel_null_density"),
                     nameLocation: "middle",
                     nameGap: 46,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -843,7 +869,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Zero-Signal R-Squared Null Density",
+                        name: regNullName,
                         type: "line",
                         smooth: true,
                         showSymbol: false,
@@ -853,7 +879,7 @@ export default {
                         markLine: { silent: true, symbol: "none", data: markLines }
                     },
                     {
-                        name: "alpha = 0.05 Critical Tail",
+                        name: critTailName,
                         type: "line",
                         smooth: true,
                         showSymbol: false,
@@ -870,6 +896,7 @@ export default {
         },
 
         renderAnalyticalSurvivalNull: function(chart) {
+            var self = this;
             var nTest = Math.max(8, Number(this.analyticalSpec && this.analyticalSpec.nTest) || 28);
             var sigma0 = Math.max(0.035, 1 / Math.sqrt(2.4 * nTest));
             var cCrit05 = Math.min(0.95, 0.5 + 1.64485 * sigma0);
@@ -891,13 +918,13 @@ export default {
                 {
                     xAxis: 0.5,
                     lineStyle: { color: "#64748b", type: "dashed", width: 1.6 },
-                    label: { formatter: "Chance 0.50", position: "insideEndTop", color: "#475569", fontSize: 10.5 }
+                    label: { formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_chance_050"), position: "insideEndTop", color: "#475569", fontSize: 10.5 }
                 },
                 {
                     xAxis: Number(cCrit05.toFixed(4)),
                     lineStyle: { color: "#dc2626", type: "dashed", width: 1.8 },
                     label: {
-                        formatter: "p<0.05 (" + cCrit05.toFixed(3) + ")",
+                        formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_p05_val", { value: cCrit05.toFixed(3) }),
                         position: "end",
                         color: "#b91c1c",
                         fontWeight: "bold",
@@ -916,7 +943,7 @@ export default {
                     xAxis: Number(obsC.toFixed(4)),
                     lineStyle: { color: mColor, type: "solid", width: 2.2 },
                     label: {
-                        formatter: om.name + " (C=" + obsC.toFixed(3) + ")",
+                        formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_model_c", { name: om.name, value: obsC.toFixed(3) }),
                         position: mIdx % 2 === 0 ? "insideStartTop" : "insideMiddleTop",
                         color: mColor,
                         fontWeight: "bold",
@@ -925,12 +952,14 @@ export default {
                 });
             }
 
+            var survNullName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_surv_null");
+            var critTailName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_crit_tail");
             var opt = {
                 animationDuration: 260,
                 grid: { left: 64, right: 32, top: 42, bottom: 48, containLabel: false },
                 legend: {
                     top: 4,
-                    data: ["Random-Risk Concordance Null", "alpha = 0.05 Critical Tail"],
+                    data: [survNullName, critTailName],
                     textStyle: { color: "#334155", fontSize: 11.5 }
                 },
                 tooltip: {
@@ -940,9 +969,11 @@ export default {
                     textStyle: { color: "#f8fafc", fontSize: 12 },
                     formatter: function(params) {
                         if (!Array.isArray(params) || params.length === 0) return "";
+                        var cHdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_cindex", { value: fmtNum(params[0].value[0], 3) });
+                        var cutLbl = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_approx_c_cut", { n: String(nTest) });
                         return [
-                            "<strong>Harrell's C-Index: " + escapeHtml(fmtNum(params[0].value[0], 3)) + "</strong>",
-                            "Approximate p &lt; 0.05 Cutoff (N=" + escapeHtml(String(nTest)) + "): <strong>" + escapeHtml(fmtNum(cCrit05, 3)) + "</strong>"
+                            "<strong>" + escapeHtml(cHdr) + "</strong>",
+                            escapeHtml(cutLbl) + " <strong>" + escapeHtml(fmtNum(cCrit05, 3)) + "</strong>"
                         ].join("<br/>");
                     }
                 },
@@ -950,7 +981,7 @@ export default {
                     type: "value",
                     min: 0.15,
                     max: 1,
-                    name: "Harrell's C-Index",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_cindex"),
                     nameLocation: "middle",
                     nameGap: 28,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -958,7 +989,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Null Density",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_null_density"),
                     nameLocation: "middle",
                     nameGap: 46,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -966,7 +997,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Random-Risk Concordance Null",
+                        name: survNullName,
                         type: "line",
                         smooth: true,
                         showSymbol: false,
@@ -976,7 +1007,7 @@ export default {
                         markLine: { silent: true, symbol: "none", data: markLines }
                     },
                     {
-                        name: "alpha = 0.05 Critical Tail",
+                        name: critTailName,
                         type: "line",
                         smooth: true,
                         showSymbol: false,
@@ -993,6 +1024,7 @@ export default {
         },
 
         renderEmpiricalDensity: function(chart) {
+            var self = this;
             var em = this.activeEmpModelEntry;
             var bm = em && em.byMetric && em.byMetric[this.resolvedEmpMetric] ? em.byMetric[this.resolvedEmpMetric] : em;
             if (!bm || !Array.isArray(bm.realScores) || !Array.isArray(bm.nullScores) || bm.realScores.length === 0) {
@@ -1037,13 +1069,15 @@ export default {
 
             var modelName = em.model;
             var metricLabel = this.resolvedEmpMetric;
+            var realSeriesName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_real_labels", { model: modelName });
+            var nullSeriesName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_permuted_null", { model: modelName });
 
             var opt = {
                 animationDuration: 260,
                 grid: { left: 64, right: 32, top: 42, bottom: 48, containLabel: false },
                 legend: {
                     top: 4,
-                    data: ["Real Labels (" + modelName + ")", "Permuted Null (" + modelName + ")"],
+                    data: [realSeriesName, nullSeriesName],
                     textStyle: { color: "#334155", fontSize: 12 }
                 },
                 tooltip: {
@@ -1058,11 +1092,13 @@ export default {
                             "<strong>" + escapeHtml(metricLabel) + ": " + escapeHtml(fmtNum(xv, 4)) + "</strong>"
                         ];
                         for (var p = 0; p < params.length; p++) {
-                            lines.push(escapeHtml(params[p].seriesName) + " Density: <strong>" + escapeHtml(fmtNum(params[p].value[1], 3)) + "</strong>");
+                            var rowLbl = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_density_row", { series: params[p].seriesName });
+                            lines.push(escapeHtml(rowLbl) + " <strong>" + escapeHtml(fmtNum(params[p].value[1], 3)) + "</strong>");
                         }
-                        lines.push("Real Mean +/- SD: " + escapeHtml(fmtNum(bm.realMean, 4)) + " +/- " + escapeHtml(fmtNum(bm.realSD, 4)));
-                        lines.push("Null Mean +/- SD: " + escapeHtml(fmtNum(bm.nullMean, 4)) + " +/- " + escapeHtml(fmtNum(bm.nullSD, 4)));
-                        lines.push("Paired Permutation p: <strong>" + escapeHtml(fmtPVal(bm.pPermPaired)) + "</strong> (d = " + escapeHtml(fmtNum(bm.cohensD, 2)) + ")");
+                        lines.push(escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_real_mean_sd", { mean: fmtNum(bm.realMean, 4), sd: fmtNum(bm.realSD, 4) })));
+                        lines.push(escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_null_mean_sd", { mean: fmtNum(bm.nullMean, 4), sd: fmtNum(bm.nullSD, 4) })));
+                        var pairedLbl = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_paired_perm_p");
+                        lines.push(escapeHtml(pairedLbl) + " <strong>" + escapeHtml(fmtPVal(bm.pPermPaired)) + "</strong> (d = " + escapeHtml(fmtNum(bm.cohensD, 2)) + ")");
                         return lines.join("<br/>");
                     }
                 },
@@ -1070,7 +1106,7 @@ export default {
                     type: "value",
                     min: Number(lo.toFixed(4)),
                     max: Number(hi.toFixed(4)),
-                    name: "Outer-Iteration CV " + metricLabel,
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_outer_cv_metric", { metric: metricLabel }),
                     nameLocation: "middle",
                     nameGap: 28,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -1078,7 +1114,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Empirical Kernel Density",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_kde"),
                     nameLocation: "middle",
                     nameGap: 46,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -1086,7 +1122,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Permuted Null (" + modelName + ")",
+                        name: nullSeriesName,
                         type: "line",
                         smooth: true,
                         showSymbol: false,
@@ -1100,13 +1136,13 @@ export default {
                                 {
                                     xAxis: Number(bm.nullMean),
                                     lineStyle: { color: "#dc2626", type: "dashed", width: 1.6 },
-                                    label: { formatter: "Null " + fmtNum(bm.nullMean, 3), position: "end", color: "#b91c1c", fontSize: 10.5 }
+                                    label: { formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_null_mean", { value: fmtNum(bm.nullMean, 3) }), position: "end", color: "#b91c1c", fontSize: 10.5 }
                                 }
                             ]
                         }
                     },
                     {
-                        name: "Real Labels (" + modelName + ")",
+                        name: realSeriesName,
                         type: "line",
                         smooth: true,
                         showSymbol: false,
@@ -1121,7 +1157,7 @@ export default {
                                     xAxis: Number(bm.realMean),
                                     lineStyle: { color: "#1d4ed8", type: "solid", width: 2 },
                                     label: {
-                                        formatter: "Real " + fmtNum(bm.realMean, 3),
+                                        formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_real_mean", { value: fmtNum(bm.realMean, 3) }),
                                         position: "end",
                                         color: "#1e40af",
                                         fontWeight: "bold",
@@ -1140,6 +1176,7 @@ export default {
         },
 
         renderConvergenceTrace: function(chart) {
+            var self = this;
             var list = Array.isArray(this.empiricalDistributions) ? this.empiricalDistributions : [];
             if (list.length === 0) {
                 chart.clear();
@@ -1198,7 +1235,7 @@ export default {
                     floorPts.push([m, Number((1 / (m + 1)).toFixed(6))]);
                 }
                 series.push({
-                    name: "Min Resolution Floor 1/(m+1)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_min_floor"),
                     type: "line",
                     smooth: true,
                     showSymbol: false,
@@ -1223,7 +1260,8 @@ export default {
                     formatter: function(params) {
                         if (!Array.isArray(params) || params.length === 0) return "";
                         var stepNum = params[0].value[0];
-                        var lines = ["<strong>After " + escapeHtml(String(stepNum)) + " Permutations</strong>"];
+                        var hdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_after_perms", { count: String(stepNum) });
+                        var lines = ["<strong>" + escapeHtml(hdr) + "</strong>"];
                         for (var p = 0; p < params.length; p++) {
                             lines.push(escapeHtml(params[p].seriesName) + ": <strong>" + escapeHtml(fmtPVal(params[p].value[1])) + "</strong>");
                         }
@@ -1235,7 +1273,7 @@ export default {
                     min: 1,
                     max: maxIter,
                     minInterval: 1,
-                    name: "Cumulative Outer Permutations (m)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_cum_perms"),
                     nameLocation: "middle",
                     nameGap: 28,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -1245,7 +1283,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 1,
-                    name: "Running Paired Permutation p-Value",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_running_p"),
                     nameLocation: "middle",
                     nameGap: 46,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -1260,6 +1298,7 @@ export default {
         },
 
         renderLearningCurveView: function(chart) {
+            var self = this;
             var lc = this.learningCurve;
             var models = lc && Array.isArray(lc.models) ? lc.models : [];
             if (!lc || models.length === 0) {
@@ -1272,7 +1311,7 @@ export default {
             var useTrain = this.lcUnitMode === "train";
             var xField = useTrain ? "nTrain" : "nTotal";
             var unitLbl = this.lcUnitLabel;
-            var metric = lc.metric ? String(lc.metric) : "Score";
+            var metric = lc.metric ? String(lc.metric) : this.$t("globals.common.score");
             var pilotTotal = isFiniteVal(lc.pilotUnits) ? Number(lc.pilotUnits) : 0;
             var poolUnits = isFiniteVal(lc.poolUnits) ? Number(lc.poolUnits) : 0;
             var trainRatio = pilotTotal > 0 && poolUnits > 0 ? poolUnits / pilotTotal : 0.75;
@@ -1364,7 +1403,7 @@ export default {
                     xAxis: pilotX,
                     lineStyle: { color: "#64748b", type: "dotted", width: 1.5 },
                     label: {
-                        formatter: "Pilot " + Math.round(pilotX),
+                        formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.mark_pilot", { n: Math.round(pilotX) }),
                         position: "insideStartTop",
                         color: "#475569",
                         fontSize: 10
@@ -1412,7 +1451,7 @@ export default {
                         position: "insideTopRight"
                     },
                     data: [[
-                        { name: "Extrapolation (> 3x pilot)", xAxis: Math.round(3 * pilotX) },
+                        { name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.area_extrapolation"), xAxis: Math.round(3 * pilotX) },
                         { xAxis: xAxisMax }
                     ]]
                 }
@@ -1426,7 +1465,7 @@ export default {
                 var mo = models[i];
                 if (!mo) continue;
                 var col = PANDORA_PALETTE[i % PANDORA_PALETTE.length];
-                var mLabel = mo.label || mo.method || ("Model #" + (mo.modelID || i + 1));
+                var mLabel = mo.label || mo.method || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.kpi.model_fallback", { id: mo.modelID || i + 1 });
                 var isConverged = Boolean(mo.fit && mo.fit.status === "converged");
                 var cg = Array.isArray(mo.curveGrid) ? mo.curveGrid : [];
                 var ep = Array.isArray(mo.empiricalPoints) ? mo.empiricalPoints : [];
@@ -1457,7 +1496,7 @@ export default {
                         var polyData = upperPts.concat(lowerPts.slice().reverse());
                         var fillCol = hexToRgba(col, 0.14);
                         series.push({
-                            name: mLabel + " 95% CI",
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_ci_95", { model: mLabel }),
                             type: "custom",
                             silent: true,
                             tooltip: { show: false },
@@ -1537,7 +1576,7 @@ export default {
 
                 if (iqrData.length > 0) {
                     series.push({
-                        name: mLabel + " IQR",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_iqr", { model: mLabel }),
                         type: "custom",
                         silent: true,
                         tooltip: { show: false },
@@ -1577,7 +1616,9 @@ export default {
                     });
                 }
 
-                var scatterName = isConverged ? mLabel + " (pilot)" : mLabel;
+                var scatterName = isConverged
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_pilot", { model: mLabel })
+                    : mLabel;
                 var scatterSeries = {
                     name: scatterName,
                     type: "scatter",
@@ -1607,7 +1648,7 @@ export default {
                 }
             }
             if (chanceUnifPts.length > 0) {
-                var chLbl = "Chance cutoff (alpha=" + (lc.alpha != null ? lc.alpha : 0.05) + ")";
+                var chLbl = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_chance_cutoff", { alpha: lc.alpha != null ? lc.alpha : 0.05 });
                 series.push({
                     name: chLbl,
                     type: "line",
@@ -1621,7 +1662,7 @@ export default {
                 legendNames.push(chLbl);
             }
             if (nirDistinct && chanceNirPts.length > 0) {
-                var nirLbl = "Majority NIR cutoff";
+                var nirLbl = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.series_nir_cutoff");
                 series.push({
                     name: nirLbl,
                     type: "line",
@@ -1656,7 +1697,11 @@ export default {
                             return "";
                         }
                         var xHead = params[0].axisValue;
-                        var lines = ["<strong>" + escapeHtml(useTrain ? "Train N = " : "Total N = ") + escapeHtml(String(Math.round(Number(xHead)))) + " " + escapeHtml(unitLbl) + "</strong>"];
+                        var nRounded = String(Math.round(Number(xHead)));
+                        var headTxt = useTrain
+                            ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_train_n", { n: nRounded, unit: unitLbl })
+                            : self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_total_n", { n: nRounded, unit: unitLbl });
+                        var lines = ["<strong>" + escapeHtml(headTxt) + "</strong>"];
                         for (var p = 0; p < params.length; p++) {
                             var item = params[p];
                             if (!item || item.seriesType === "custom") {
@@ -1669,9 +1714,9 @@ export default {
                             }
                             var line = escapeHtml(item.seriesName) + ": <strong>" + escapeHtml(fmtNum(yVal, 3)) + "</strong>";
                             if (d.kind === "curve" && isFiniteVal(d.lower95) && isFiniteVal(d.upper95)) {
-                                line += " [95% CI " + escapeHtml(fmtNum(d.lower95, 3)) + ", " + escapeHtml(fmtNum(d.upper95, 3)) + "]";
+                                line += escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_ci_bracket", { low: fmtNum(d.lower95, 3), high: fmtNum(d.upper95, 3) }));
                             } else if (d.kind === "pilot" && isFiniteVal(d.q25) && isFiniteVal(d.q75)) {
-                                line += " (IQR " + escapeHtml(fmtNum(d.q25, 3)) + "&ndash;" + escapeHtml(fmtNum(d.q75, 3)) + ")";
+                                line += escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.tooltip_iqr_parens", { q25: fmtNum(d.q25, 3), q75: fmtNum(d.q75, 3) }));
                             }
                             lines.push(line);
                         }
@@ -1682,7 +1727,9 @@ export default {
                     type: "value",
                     min: xAxisMin,
                     max: xAxisMax,
-                    name: (useTrain ? "Training Set Size (" : "Total Cohort Size (") + unitLbl + ")",
+                    name: useTrain
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_train_size", { unit: unitLbl })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.axis_total_size", { unit: unitLbl }),
                     nameLocation: "middle",
                     nameGap: 30,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -1715,7 +1762,7 @@ export default {
         handleExportInteractiveSvg: function() {
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("Unable to export interactive SVG right now.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.export_svg_failed"));
                 return;
             }
             var slug = (this.chartTitle || "permutation_validation")
@@ -1728,13 +1775,13 @@ export default {
             var self = this;
             if (this.isPinned) {
                 unpinFigure(this.pinSignature).then(function() {
-                    self.$message.info("Removed figure from Publication Pack.");
+                    self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.unpin_success"));
                 });
                 return;
             }
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("No rendered chart available to pin.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.pin_no_chart"));
                 return;
             }
             pinFigure({
@@ -1746,10 +1793,10 @@ export default {
                 caption: this.chartTitle + (this.chartSubtitle ? " - " + this.chartSubtitle : "")
             })
                 .then(function() {
-                    self.$message.success("Pinned interactive validation figure to Publication Pack.");
+                    self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.pin_success"));
                 })
                 .catch(function(err) {
-                    self.$message.warning((err && err.message) || "Could not pin figure.");
+                    self.$message.warning((err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.chart.pin_failed"));
                 });
         }
     }

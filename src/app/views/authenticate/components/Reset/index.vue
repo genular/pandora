@@ -1,8 +1,8 @@
 <template>
     <div class="reset-tab-container">
         <div class="auth-panel-head">
-            <h1 class="title">{{ tOr("views.authenticate.components.Reset.title", "Reset password") }}</h1>
-            <p class="lead">Enter your account email, choose a new password, and confirm with your personal recovery key.</p>
+            <h1 class="title">{{ $t("views.authenticate.components.Reset.title") }}</h1>
+            <p class="lead">{{ $t("views.authenticate.components.Reset.lead") }}</p>
         </div>
 
         <div v-if="resetSuccess" role="status" aria-live="polite" class="reset-success-panel">
@@ -10,15 +10,15 @@
                 <i class="el-icon-success auth-alert-icon" aria-hidden="true"></i>
                 <div class="auth-alert-body">
                     <div class="auth-alert-text">
-                        <strong>Password updated.</strong> All active sessions for your account have been signed out.
+                        {{ $t("views.authenticate.components.Reset.success_text") }}
                     </div>
                     <div class="auth-alert-meta">
-                        Redirecting to Sign In in {{ redirectCountdown }}s...
+                        {{ $t("views.authenticate.components.Reset.redirecting_in", { seconds: redirectCountdown }) }}
                     </div>
                 </div>
             </div>
             <el-button type="primary" class="auth-submit-btn button-reset" @click="goToLoginNow">
-                Sign in now
+                {{ $t("views.authenticate.components.Reset.sign_in_now") }}
                 <i class="el-icon-arrow-right el-icon-right" aria-hidden="true"></i>
             </el-button>
         </div>
@@ -44,7 +44,7 @@
                 <div class="auth-alert-body">
                     <div class="auth-alert-text">{{ alertMessage }}</div>
                     <div v-if="lockoutSeconds > 0" class="auth-alert-countdown">
-                        Try again in <strong>{{ formattedLockout }}</strong>
+                        {{ $t("views.authenticate.components.Reset.try_again_in", { time: formattedLockout }) }}
                     </div>
                     <div v-else-if="attemptsRemainingText" class="auth-alert-meta">
                         {{ attemptsRemainingText }}
@@ -55,7 +55,7 @@
             <el-form-item prop="email" class="auth-form-item">
                 <div class="auth-label-row">
                     <label for="reset-email" class="auth-field-label">
-                        Account email<span class="req-mark" aria-hidden="true">*</span>
+                        {{ $t("views.authenticate.components.Reset.fields.email_label") }}<span class="req-mark" aria-hidden="true">*</span>
                     </label>
                 </div>
                 <el-input
@@ -69,7 +69,7 @@
                     autocorrect="off"
                     spellcheck="false"
                     :aria-invalid="fieldErrors.email ? 'true' : 'false'"
-                    :placeholder="tOr('views.authenticate.components.Reset.email', 'name@institution.org')"
+                    :placeholder="$t('views.authenticate.components.Reset.email')"
                     @input="onFieldInput('email')"
                 />
             </el-form-item>
@@ -77,11 +77,11 @@
             <el-form-item prop="password" class="auth-form-item">
                 <div class="auth-label-row">
                     <label for="reset-password" class="auth-field-label">
-                        New password<span class="req-mark" aria-hidden="true">*</span>
+                        {{ $t("views.authenticate.components.Reset.fields.new_password_label") }}<span class="req-mark" aria-hidden="true">*</span>
                     </label>
                     <span v-if="capsLockOn" class="caps-lock-pill" role="status">
                         <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                        Caps Lock is on
+                        {{ $t("views.authenticate.components.Reset.caps_lock_on") }}
                     </span>
                 </div>
                 <div class="password-input-wrap">
@@ -97,7 +97,7 @@
                         spellcheck="false"
                         :aria-invalid="fieldErrors.password ? 'true' : 'false'"
                         aria-describedby="reset-password-strength"
-                        :placeholder="tOr('views.authenticate.components.Reset.password', 'At least 8 characters')"
+                        :placeholder="$t('views.authenticate.components.Reset.password')"
                         @input="onPasswordInput"
                         @keydown.native="handlePasswordKeydown($event, 'password')"
                         @keyup.native="updateCapsLock"
@@ -107,9 +107,9 @@
                         type="button"
                         class="password-toggle-btn"
                         tabindex="-1"
-                        :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
+                        :aria-label="passwordType === 'password' ? $t('views.authenticate.components.Reset.show_password') : $t('views.authenticate.components.Reset.hide_password')"
                         :aria-pressed="passwordType !== 'password' ? 'true' : 'false'"
-                        :title="passwordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                        :title="passwordType === 'password' ? $t('views.authenticate.components.Reset.show_password_shortcut') : $t('views.authenticate.components.Reset.hide_password_shortcut')"
                         @click="togglePasswordVisibility('password')"
                     >
                         <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
@@ -136,23 +136,23 @@
                     <ul class="pwd-strength-checks">
                         <li :class="{ 'is-met': passwordStrength.checks.length }">
                             <i :class="passwordStrength.checks.length ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                            8+ chars
+                            {{ $t("views.authenticate.components.Reset.password_checks.length") }}
                         </li>
                         <li :class="{ 'is-met': passwordStrength.checks.lower }">
                             <i :class="passwordStrength.checks.lower ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                            Lowercase
+                            {{ $t("views.authenticate.components.Reset.password_checks.lower") }}
                         </li>
                         <li :class="{ 'is-met': passwordStrength.checks.upper }">
                             <i :class="passwordStrength.checks.upper ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                            Uppercase
+                            {{ $t("views.authenticate.components.Reset.password_checks.upper") }}
                         </li>
                         <li :class="{ 'is-met': passwordStrength.checks.number }">
                             <i :class="passwordStrength.checks.number ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                            Number
+                            {{ $t("views.authenticate.components.Reset.password_checks.number") }}
                         </li>
                         <li :class="{ 'is-met': passwordStrength.checks.symbol }">
                             <i :class="passwordStrength.checks.symbol ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                            Symbol
+                            {{ $t("views.authenticate.components.Reset.password_checks.symbol") }}
                         </li>
                     </ul>
                 </div>
@@ -161,7 +161,7 @@
             <el-form-item prop="confirmPassword" class="auth-form-item">
                 <div class="auth-label-row">
                     <label for="reset-confirm-password" class="auth-field-label">
-                        Confirm new password<span class="req-mark" aria-hidden="true">*</span>
+                        {{ $t("views.authenticate.components.Reset.fields.confirm_password_label") }}<span class="req-mark" aria-hidden="true">*</span>
                     </label>
                 </div>
                 <div class="password-input-wrap">
@@ -176,7 +176,7 @@
                         autocorrect="off"
                         spellcheck="false"
                         :aria-invalid="fieldErrors.confirmPassword ? 'true' : 'false'"
-                        placeholder="Re-enter your new password"
+                        :placeholder="$t('views.authenticate.components.Reset.fields.confirm_password_placeholder')"
                         @input="onFieldInput('confirmPassword')"
                         @keydown.native="handlePasswordKeydown($event, 'confirm')"
                         @keyup.native="updateCapsLock"
@@ -186,9 +186,9 @@
                         type="button"
                         class="password-toggle-btn"
                         tabindex="-1"
-                        :aria-label="confirmPasswordType === 'password' ? 'Show confirm password' : 'Hide confirm password'"
+                        :aria-label="confirmPasswordType === 'password' ? $t('views.authenticate.components.Reset.fields.confirm_password_show') : $t('views.authenticate.components.Reset.fields.confirm_password_hide')"
                         :aria-pressed="confirmPasswordType !== 'password' ? 'true' : 'false'"
-                        :title="confirmPasswordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                        :title="confirmPasswordType === 'password' ? $t('views.authenticate.components.Reset.show_password_shortcut') : $t('views.authenticate.components.Reset.hide_password_shortcut')"
                         @click="togglePasswordVisibility('confirm')"
                     >
                         <i class="fa fa-icon" :class="confirmPasswordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
@@ -199,7 +199,7 @@
             <el-form-item prop="registration_key" class="auth-form-item">
                 <div class="auth-label-row">
                     <label for="reset-recovery-key" class="auth-field-label">
-                        Personal recovery key<span class="req-mark" aria-hidden="true">*</span>
+                        {{ $t("views.authenticate.components.Reset.fields.recovery_key_label") }}<span class="req-mark" aria-hidden="true">*</span>
                     </label>
                 </div>
                 <el-input
@@ -214,12 +214,12 @@
                     spellcheck="false"
                     :aria-invalid="fieldErrors.registration_key ? 'true' : 'false'"
                     aria-describedby="reset-recovery-key-hint"
-                    placeholder="32-character personal recovery key"
+                    :placeholder="$t('views.authenticate.components.Reset.fields.recovery_key_placeholder')"
                     class="recovery-key-input"
                     @input="onFieldInput('registration_key')"
                 />
                 <p id="reset-recovery-key-hint" class="reg-code-help">
-                    Use your personal recovery key (at least 16 characters; the 32-character hex key issued at signup or visible in account Settings). Resetting your password immediately signs out all active sessions.
+                    {{ $t("views.authenticate.components.Reset.fields.recovery_key_hint") }}
                 </p>
             </el-form-item>
 
@@ -245,20 +245,20 @@
                 :loading="loadingWizard"
                 :disabled="loadingWizard || lockoutSeconds > 0"
             >
-                <span v-if="lockoutSeconds > 0">Try again in {{ formattedLockout }}</span>
-                <span v-else-if="loadingWizard">Updating password...</span>
-                <span v-else>{{ tOr("views.authenticate.components.Reset.reset_button", "Reset password") }}</span>
+                <span v-if="lockoutSeconds > 0">{{ $t("views.authenticate.components.Reset.try_again_in", { time: formattedLockout }) }}</span>
+                <span v-else-if="loadingWizard">{{ $t("views.authenticate.components.Reset.updating_password") }}</span>
+                <span v-else>{{ $t("views.authenticate.components.Reset.reset_button") }}</span>
             </el-button>
 
             <div class="recovery-portal-note">
-                <span>Using a registered API key and misplaced it? </span>
+                <span>{{ $t("views.authenticate.components.Reset.recovery_portal.prompt") }} </span>
                 <el-link
                     href="https://pandora.atomic-lab.org/request-api-key/"
                     target="_blank"
                     rel="noopener noreferrer"
                     type="primary"
                 >
-                    Retrieve it here
+                    {{ $t("views.authenticate.components.Reset.recovery_portal.retrieve_link") }}
                 </el-link>
             </div>
         </el-form>
@@ -279,17 +279,6 @@ function getInnerInput(refComp) {
     return refComp.$el.querySelector("input");
 }
 
-function isValidRecoveryKey(rule, value, cb) {
-    var trimmed = typeof value === "string" ? value.trim() : "";
-    if (trimmed.length === 0) {
-        cb(new Error("Please enter your personal recovery key."));
-    } else if (trimmed.length < 16) {
-        cb(new Error("Personal recovery key must be at least 16 characters."));
-    } else {
-        cb();
-    }
-}
-
 export default {
     name: "Reset",
     components: {
@@ -301,13 +290,23 @@ export default {
             type: String,
         },
     },
-    data() {
+    data: function () {
         var self = this;
+        var validateRecoveryKey = function (rule, value, cb) {
+            var trimmed = typeof value === "string" ? value.trim() : "";
+            if (trimmed.length === 0) {
+                cb(new Error(self.$t("views.authenticate.components.Reset.validation.recovery_key_required")));
+            } else if (trimmed.length < 16) {
+                cb(new Error(self.$t("views.authenticate.components.Reset.validation.recovery_key_min")));
+            } else {
+                cb();
+            }
+        };
         var validateConfirmPassword = function (rule, value, cb) {
             if (typeof value !== "string" || value.length === 0) {
-                cb(new Error("Please confirm your new password."));
+                cb(new Error(self.$t("views.authenticate.components.Reset.validation.confirm_required")));
             } else if (value !== self.resetForm.password) {
-                cb(new Error("Passwords do not match."));
+                cb(new Error(self.$t("views.authenticate.components.Reset.validation.passwords_mismatch")));
             } else {
                 cb();
             }
@@ -323,7 +322,7 @@ export default {
                 email: [{ required: true, trigger: "blur", validator: isValidEmail }],
                 password: [{ required: true, trigger: "blur", validator: isValidPassword }],
                 confirmPassword: [{ required: true, trigger: "blur", validator: validateConfirmPassword }],
-                registration_key: [{ required: true, trigger: "blur", validator: isValidRecoveryKey }],
+                registration_key: [{ required: true, trigger: "blur", validator: validateRecoveryKey }],
             },
             fieldErrors: {
                 email: false,
@@ -367,17 +366,18 @@ export default {
             }
             return "el-icon-error";
         },
-        attemptsRemainingText() {
+        attemptsRemainingText: function () {
             if (typeof this.attemptsUntilLockout !== "number" || !isFinite(this.attemptsUntilLockout)) {
                 return "";
             }
             if (this.attemptsUntilLockout <= 0 || this.attemptsUntilLockout > 3) {
                 return "";
             }
-            if (this.attemptsUntilLockout === 1) {
-                return "1 attempt remaining before a temporary cooldown.";
-            }
-            return this.attemptsUntilLockout + " attempts remaining before a temporary cooldown.";
+            return this.$tc(
+                "views.authenticate.components.Reset.attempts_remaining",
+                this.attemptsUntilLockout,
+                { count: this.attemptsUntilLockout }
+            );
         },
     },
     mounted() {
@@ -401,10 +401,7 @@ export default {
         this.captchaAnswer = "";
     },
     methods: {
-        tOr(key, fallback) {
-            return this.$te && this.$te(key) ? this.$t(key) : fallback;
-        },
-        focusRef(refName) {
+        focusRef: function (refName) {
             var comp = this.$refs[refName];
             if (!comp) {
                 return;
@@ -524,7 +521,7 @@ export default {
                     self.lockoutSeconds = 0;
                     self.clearLockoutTimer();
                     self.alertType = "info";
-                    self.alertMessage = "Cooldown ended. You can try resetting your password again.";
+                    self.alertMessage = self.$t("views.authenticate.components.Reset.messages.cooldown_ended");
                     if (self.requiresCaptcha && !self.captchaChallenge) {
                         self.loadFreshCaptcha(false);
                     }
@@ -533,9 +530,9 @@ export default {
                 }
             }, 1000);
         },
-        handleCaptchaRateLimit(retryAfter) {
+        handleCaptchaRateLimit: function (retryAfter) {
             this.alertType = "warning";
-            this.alertMessage = "Too many verification code requests. Please wait before trying again.";
+            this.alertMessage = this.$t("views.authenticate.components.Reset.messages.captcha_rate_limited");
             this.attemptsUntilLockout = null;
             this.startLockout(retryAfter || 60);
         },
@@ -593,12 +590,12 @@ export default {
                 if (self.requiresCaptcha) {
                     if (!self.captchaChallenge || !self.captchaChallenge.id) {
                         self.alertType = "warning";
-                        self.alertMessage = "Loading security verification code...";
+                        self.alertMessage = self.$t("views.authenticate.components.Reset.messages.captcha_loading");
                         self.loadFreshCaptcha(true);
                         return;
                     }
                     if (!self.captchaAnswer || !self.captchaAnswer.trim()) {
-                        self.captchaError = "Please enter the security verification code.";
+                        self.captchaError = self.$t("views.authenticate.components.Reset.messages.captcha_enter");
                         self.focusCaptcha();
                         return;
                     }
@@ -637,7 +634,7 @@ export default {
                             self.alertType = "error";
                             self.alertMessage =
                                 (response && typeof response.message === "string" && response.message) ||
-                                self.tOr("views.authenticate.components.Reset.error_message", "Password reset failed.");
+                                self.$t("views.authenticate.components.Reset.error_message");
                         }
                     })
                     .catch(function (err) {
@@ -661,14 +658,14 @@ export default {
                         if (status === 429 || code === "rate_limited") {
                             self.alertType = "warning";
                             self.alertMessage =
-                                serverMsg || "Too many password reset attempts. Please wait before trying again.";
+                                serverMsg || self.$t("views.authenticate.components.Reset.messages.rate_limited");
                             self.attemptsUntilLockout = 0;
                             self.startLockout((err && err.retry_after) || 60);
                         } else if (code === "captcha_invalid") {
                             self.alertType = "error";
                             self.alertMessage =
-                                serverMsg || "Security verification code did not match. Please try the new code.";
-                            self.captchaError = "Code did not match or expired. Enter the new code above.";
+                                serverMsg || self.$t("views.authenticate.components.Reset.messages.captcha_invalid");
+                            self.captchaError = self.$t("views.authenticate.components.Reset.messages.captcha_invalid_inline");
                             if (rotatedCaptcha) {
                                 self.$nextTick(function () {
                                     self.focusCaptcha();
@@ -677,8 +674,8 @@ export default {
                         } else if (code === "captcha_required") {
                             self.alertType = "warning";
                             self.alertMessage =
-                                serverMsg || "Please complete the security verification below to continue.";
-                            self.captchaError = "Enter the security code shown above.";
+                                serverMsg || self.$t("views.authenticate.components.Reset.messages.captcha_required");
+                            self.captchaError = self.$t("views.authenticate.components.Reset.messages.captcha_required_inline");
                             if (rotatedCaptcha) {
                                 self.$nextTick(function () {
                                     self.focusCaptcha();
@@ -687,11 +684,7 @@ export default {
                         } else {
                             self.alertType = "error";
                             self.alertMessage =
-                                serverMsg ||
-                                self.tOr(
-                                    "views.authenticate.components.Reset.error_message",
-                                    "Could not reset password. Please check your email and personal recovery key."
-                                );
+                                serverMsg || self.$t("views.authenticate.components.Reset.error_message");
                             self.attemptsUntilLockout =
                                 err && typeof err.attempts_until_lockout === "number" ? err.attempts_until_lockout : null;
                             if (rotatedCaptcha && self.requiresCaptcha) {

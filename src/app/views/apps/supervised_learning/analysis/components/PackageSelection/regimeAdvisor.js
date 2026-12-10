@@ -1,5 +1,6 @@
 // Pure ES5 mirror of PANDORA\Models\RegimeAdvisorService for zero-latency
 // regime-aware algorithm presets and per-algorithm suitability risk badges.
+import { tKey } from "@/utils/i18n";
 
 var SMALL_N_COLLAPSE_IDS = {
     rpart: true,
@@ -57,9 +58,6 @@ var DATA_HUNGRY_IDS = {
 var PRESET_DEFS = [
     {
         id: "high_dim_omics",
-        label: "High-Dimensional Omics (P >> N)",
-        shortLabel: "Omics (P >> N)",
-        subtitle: "Penalized linear, shrinkage DA & latent-component models resistant to overfitting.",
         icon: "el-icon-cpu",
         classification: ["glmnet", "sda", "sparseLDA", "spls", "svmLinear", "widekernelpls", "ranger"],
         regression: ["glmnet", "spls", "pls", "ridge", "svmLinear", "ranger"],
@@ -67,9 +65,6 @@ var PRESET_DEFS = [
     },
     {
         id: "small_n",
-        label: "Small-N Regularized Screening",
-        shortLabel: "Small-N Regularized",
-        subtitle: "Low-variance regularized learners suited for pilot cohorts (N_train < 80).",
         icon: "el-icon-aim",
         classification: ["glmnet", "bayesglm", "lda", "naive_bayes", "svmLinear", "pls"],
         regression: ["glmnet", "ridge", "rlm", "pls", "bayesglm"],
@@ -77,9 +72,6 @@ var PRESET_DEFS = [
     },
     {
         id: "clinical_tabular",
-        label: "Clinical Tabular",
-        shortLabel: "Clinical Tabular",
-        subtitle: "Balanced mix of interpretable linear models, ensembles & kernels for clinical panels.",
         icon: "el-icon-s-data",
         classification: ["glmnet", "glm", "bayesglm", "lda", "ranger", "xgbTree", "svmRadial"],
         regression: ["lm", "rlm", "glmnet", "ranger", "xgbTree", "cubist"],
@@ -87,9 +79,6 @@ var PRESET_DEFS = [
     },
     {
         id: "nonlinear_interaction",
-        label: "Non-Linear Interaction Suite",
-        shortLabel: "Non-Linear Suite",
-        subtitle: "Tree ensembles, boosting & smooth kernels to capture higher-order biomarker interactions.",
         icon: "el-icon-share",
         classification: ["ranger", "rf", "xgbTree", "gbm", "svmRadial", "avNNet"],
         regression: ["ranger", "rf", "xgbTree", "gbm", "svmRadial", "cubist"],
@@ -97,9 +86,6 @@ var PRESET_DEFS = [
     },
     {
         id: "imbalanced",
-        label: "Imbalanced Cohort Suite",
-        shortLabel: "Imbalanced Cohort",
-        subtitle: "Class-weighted SVMs, regularized GLMs & ensembles robust to skewed prevalence (>= 3:1).",
         icon: "el-icon-scale-to-original",
         classification: ["glmnet", "ranger", "xgbTree", "svmLinearWeights2", "svmRadialWeights", "bayesglm"],
         regression: [],
@@ -107,15 +93,65 @@ var PRESET_DEFS = [
     },
     {
         id: "fast_sanity",
-        label: "Fast Sanity Run",
-        shortLabel: "Fast Sanity",
-        subtitle: "Three lightweight baseline models to verify split integrity & signal quickly.",
         icon: "el-icon-timer",
         classification: ["glmnet", "bayesglm", "lda"],
         regression: ["lm", "glmnet", "ridge"],
         survival: ["coxph", "coxnet_lasso"]
     }
 ];
+
+function getPresetCopy(id) {
+    if (id === "high_dim_omics") {
+        return {
+            label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.high_dim_omics.label"),
+            shortLabel: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.high_dim_omics.short_label"),
+            subtitle: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.high_dim_omics.subtitle")
+        };
+    }
+    if (id === "small_n") {
+        return {
+            label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.small_n.label"),
+            shortLabel: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.small_n.short_label"),
+            subtitle: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.small_n.subtitle")
+        };
+    }
+    if (id === "clinical_tabular") {
+        return {
+            label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.clinical_tabular.label"),
+            shortLabel: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.clinical_tabular.short_label"),
+            subtitle: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.clinical_tabular.subtitle")
+        };
+    }
+    if (id === "nonlinear_interaction") {
+        return {
+            label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.nonlinear_interaction.label"),
+            shortLabel: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.nonlinear_interaction.short_label"),
+            subtitle: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.nonlinear_interaction.subtitle")
+        };
+    }
+    if (id === "imbalanced") {
+        return {
+            label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.imbalanced.label"),
+            shortLabel: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.imbalanced.short_label"),
+            subtitle: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.imbalanced.subtitle")
+        };
+    }
+    return {
+        label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.fast_sanity.label"),
+        shortLabel: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.fast_sanity.short_label"),
+        subtitle: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.fast_sanity.subtitle")
+    };
+}
+
+function getSamplingLabel(token) {
+    if (token === "smote") {
+        return tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.sampling.smote");
+    }
+    if (token === "up") {
+        return tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.sampling.up");
+    }
+    return tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.sampling.down");
+}
 
 function parsePositiveNumber(v, fallback) {
     var n = Number(v);
@@ -162,41 +198,85 @@ export function computeRegimeAdvice(input, packages) {
     var hasProfile = nRows > 0 && nFeatures > 0;
 
     var effectiveUnits = (nUniqueGroups !== null && nUniqueGroups >= 2) ? Math.round(nUniqueGroups) : nRows;
-    var unitLabel = (nUniqueGroups !== null && nUniqueGroups >= 2) ? "donors" : "samples";
+    var unitLabel = (nUniqueGroups !== null && nUniqueGroups >= 2)
+        ? tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.units.donors")
+        : tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.units.samples");
     var nTrainEst = effectiveUnits > 0 ? Math.max(1, Math.round(effectiveUnits * partitionSplit / 100)) : 0;
     var nTestEst = effectiveUnits > 0 ? Math.max(0, effectiveUnits - nTrainEst) : 0;
     var pOverN = nTrainEst > 0 ? Math.round((nFeatures / nTrainEst) * 100) / 100 : 0;
 
     var detectedRegime = "clinical_tabular";
-    var rationale = "Select an uploaded dataset with profiled dimensions for tailored regime scoring.";
+    var rationale = tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.no_profile");
 
     if (hasProfile) {
         if (mode === "survival") {
             if (nFeatures >= Math.max(15, 1.5 * nTrainEst)) {
                 detectedRegime = "high_dim_omics";
-                rationale = "Detected P = " + nFeatures + " features vs ~" + nTrainEst + " training " + unitLabel + " (P/N = " + pOverN + "). Penalized Coxnet models prevent overfitting.";
+                rationale = tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.survival_high_dim", {
+                    nFeatures: nFeatures,
+                    nTrainEst: nTrainEst,
+                    unit: unitLabel,
+                    pOverN: pOverN
+                });
             } else if (nTrainEst < 80 || (nEvents !== null && nEvents < 25)) {
                 detectedRegime = "small_n";
-                rationale = "Pilot survival cohort (~" + nTrainEst + " training " + unitLabel + (nEvents !== null ? ", " + nEvents + " events" : "") + "). Regularized Cox regression improves concordance stability.";
+                rationale = nEvents !== null
+                    ? tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.survival_small_n_events", {
+                        nTrainEst: nTrainEst,
+                        unit: unitLabel,
+                        nEvents: nEvents
+                    })
+                    : tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.survival_small_n", {
+                        nTrainEst: nTrainEst,
+                        unit: unitLabel
+                    });
             } else {
                 detectedRegime = "clinical_tabular";
-                rationale = "Clinical survival cohort (~" + nTrainEst + " training " + unitLabel + ", P = " + nFeatures + "). Combine multivariable Cox PH with penalized Coxnet benchmarks.";
+                rationale = tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.survival_clinical", {
+                    nTrainEst: nTrainEst,
+                    unit: unitLabel,
+                    nFeatures: nFeatures
+                });
             }
         } else if (nFeatures >= 1.5 * nTrainEst && nFeatures >= 10) {
             detectedRegime = "high_dim_omics";
-            rationale = "High-dimensional regime: P = " + nFeatures + " predictors vs ~" + nTrainEst + " training " + unitLabel + " (P/N = " + pOverN + "). Strongly favor regularized and latent-projection models.";
+            rationale = tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.high_dim_omics", {
+                nFeatures: nFeatures,
+                nTrainEst: nTrainEst,
+                unit: unitLabel,
+                pOverN: pOverN
+            });
         } else if (nTrainEst < 80 || (minClassCount !== null && minClassCount < 15)) {
             detectedRegime = "small_n";
-            rationale = "Small-N cohort (~" + nTrainEst + " training " + unitLabel + (minClassCount !== null ? ", smallest class n = " + minClassCount : "") + "). Low-variance regularized models resist stump collapse and high fold variance.";
+            rationale = minClassCount !== null
+                ? tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.small_n_min_class", {
+                    nTrainEst: nTrainEst,
+                    unit: unitLabel,
+                    minClassCount: minClassCount
+                })
+                : tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.small_n", {
+                    nTrainEst: nTrainEst,
+                    unit: unitLabel
+                });
         } else if (mode === "classification" && imbalanceRatio !== null && imbalanceRatio >= 3.0) {
             detectedRegime = "imbalanced";
-            rationale = "Class imbalance detected (" + imbalanceRatio.toFixed(1) + ":1). Pair class-weighted/regularized learners with CV-internal down-sampling or SMOTE.";
+            rationale = tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.imbalanced", {
+                ratio: imbalanceRatio.toFixed(1)
+            });
         } else if (nTrainEst >= 80 && nFeatures <= 50) {
             detectedRegime = "clinical_tabular";
-            rationale = "Well-powered tabular regime (~" + nTrainEst + " training " + unitLabel + ", P = " + nFeatures + "). Benchmark interpretable linear models alongside tree ensembles and RBF SVM.";
+            rationale = tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.clinical_tabular", {
+                nTrainEst: nTrainEst,
+                unit: unitLabel,
+                nFeatures: nFeatures
+            });
         } else {
             detectedRegime = "nonlinear_interaction";
-            rationale = "Moderate-to-large multi-feature cohort (~" + nTrainEst + " training " + unitLabel + ", P = " + nFeatures + "). Ensembles and kernel methods can capture non-linear feature interactions.";
+            rationale = tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.rationale.nonlinear_interaction", {
+                nTrainEst: nTrainEst,
+                unit: unitLabel,
+                nFeatures: nFeatures
+            });
         }
     }
 
@@ -236,11 +316,12 @@ export function computeRegimeAdvice(input, packages) {
         if (wanted.length === 0) {
             continue;
         }
+        var copy = getPresetCopy(def.id);
         presets.push({
             id: def.id,
-            label: def.label,
-            shortLabel: def.shortLabel,
-            subtitle: def.subtitle,
+            label: copy.label,
+            shortLabel: copy.shortLabel,
+            subtitle: copy.subtitle,
             icon: def.icon,
             recommended: hasProfile && def.id === detectedRegime && matchedIds.length > 0,
             available: matchedIds.length > 0,
@@ -265,24 +346,27 @@ export function computeRegimeAdvice(input, packages) {
                 warns.push({
                     code: "SMALL_N_COLLAPSE",
                     severity: "warning",
-                    label: "Small-N collapse risk",
-                    detail: "Single decision trees often prune to a flat constant root node when training N < 80 or minority class n < 15."
+                    label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.small_n_collapse_label"),
+                    detail: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.small_n_collapse_detail")
                 });
             }
             if (P_GE_N_UNREG_IDS[iid] && (nFeatures >= Math.max(3, 0.6 * nTrainEst) || ((iid === "qda" || iid === "QdaCov") && minClassCount !== null && nFeatures >= minClassCount))) {
                 warns.push({
                     code: "P_GE_N_UNREGULARIZED",
                     severity: "danger",
-                    label: "Overparameterized (P >= N)",
-                    detail: "Unregularized covariance/design matrix (P = " + nFeatures + ", N_train ~ " + nTrainEst + ") can become singular or severely overfit. Prefer glmnet, bayesglm, or sda."
+                    label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.p_ge_n_label"),
+                    detail: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.p_ge_n_detail", {
+                        nFeatures: nFeatures,
+                        nTrainEst: nTrainEst
+                    })
                 });
             }
             if (DATA_HUNGRY_IDS[iid] && nTrainEst < 120) {
                 warns.push({
                     code: "DATA_HUNGRY",
                     severity: "warning",
-                    label: "Data-hungry",
-                    detail: "Typically requires N_train >= 120 to tune reliably without high CV variance."
+                    label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.data_hungry_label"),
+                    detail: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.data_hungry_detail")
                 });
             }
             var tpm = Number(item.time_per_million);
@@ -292,8 +376,11 @@ export function computeRegimeAdvice(input, packages) {
                     warns.push({
                         code: "EST_SLOW",
                         severity: "warning",
-                        label: "May hit timeout",
-                        detail: "Estimated runtime (~" + Math.ceil(estMs / 60000) + " min) exceeds your " + timeLimitMinutes + " min per-model limit."
+                        label: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.est_slow_label"),
+                        detail: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.package_warnings.est_slow_detail", {
+                            estMin: Math.ceil(estMs / 60000),
+                            limitMin: timeLimitMinutes
+                        })
                     });
                 }
             }
@@ -309,21 +396,30 @@ export function computeRegimeAdvice(input, packages) {
             cohortWarnings.push({
                 code: "MISSING_VALUES",
                 severity: "warning",
-                message: missingPct.toFixed(1) + "% missing values detected without an imputation step selected (consider adding medianImpute)."
+                message: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.cohort_warnings.missing_values", {
+                    pct: missingPct.toFixed(1)
+                })
             });
         }
         if (nTestEst > 0 && nTestEst < 10) {
             cohortWarnings.push({
                 code: "SMALL_HOLDOUT",
                 severity: "info",
-                message: "Estimated holdout split is small (~" + nTestEst + " " + unitLabel + "); interpret single-split metrics with permutation testing."
+                message: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.cohort_warnings.small_holdout", {
+                    count: nTestEst,
+                    unit: unitLabel
+                })
             });
         }
         if (mode === "classification" && imbalanceRatio !== null && imbalanceRatio >= 3.0) {
             cohortWarnings.push({
                 code: "CLASS_IMBALANCE",
                 severity: "warning",
-                message: "Class ratio is " + imbalanceRatio.toFixed(1) + ":1 (smallest class n = " + minClassCount + "). Consider CV-internal " + suggestedSampling + " sampling."
+                message: tKey("views.apps.supervised_learning.analysis.components.PackageSelection.regime.cohort_warnings.class_imbalance", {
+                    ratio: imbalanceRatio.toFixed(1),
+                    minCount: minClassCount,
+                    method: getSamplingLabel(suggestedSampling)
+                })
             });
         }
     }

@@ -18,6 +18,21 @@
 											"title": "Training & Testing distribution"
 										}
 									}
+								},
+								"subtabs": {
+									"processing": "Processing...",
+									"plots": {
+										"histogram": "Histogram",
+										"density": "Density",
+										"boxplot": "Boxplot"
+									},
+									"alert": {
+										"disabled_title": "Notification",
+										"disabled_description": "Unfortunately this function is currently disabled."
+									},
+									"messages": {
+										"export_svg_error": "Unable to export SVG file."
+									}
 								}
 							}
 						}

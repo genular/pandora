@@ -9,16 +9,24 @@
                 "index": {
                   "resamples_table": {
                     "title": "1. Please select one dataset for exploration",
+                    "heading": "Dataset splits",
+                    "helper": "Pick a training/testing split to inspect its trained models.",
+                    "split_count": "1 split | {count} splits",
                     "filters": {
                       "exploration_classes": {
                         "placeholder": "Please select exploration classes"
-                      }
+                      },
+                      "count_button": "Filters ({count})"
                     },
                     "header": {
+                      "ids": "IDs",
+                      "details": "Details",
                       "data_source": {
                         "title": "Source",
                         "initial": "Initial",
-                        "predicted": "Predicted"
+                        "predicted": "Predicted",
+                        "permuted_null": "Permuted Null",
+                        "original_rfe": "Original RFE"
                       },
                       "resample_id": "ID",
                       "total_features": "Features",
@@ -30,7 +38,8 @@
                     },
                     "operations": {
                       "download": {
-                        "title": "Download"
+                        "title": "Download",
+                        "dialog_title": "Download links (train/test partitions)"
                       },
                       "delete": {
                         "title": "Delete",
@@ -43,14 +52,47 @@
                   },
                   "models_table": {
                     "title": "2. Select models to compare",
+                    "heading": "Compare trained models",
+                    "helper": "Check models to compare metrics, ROC curves, and top features.",
+                    "selected_of_total": "{selected} of {total} selected",
                     "no_data": "Nothing to display",
+                    "empty_select_split": "Check a dataset split in Step 1 above to view its trained models.",
+                    "model_fallback": "Model #{id}",
+                    "actions": {
+                      "select_all": "Select all",
+                      "predict_csv": "Predict on CSV ({count})",
+                      "predict_csv_tooltip": "Run selected trained model(s) on a new Workspace CSV cohort"
+                    },
+                    "chance_banner": {
+                      "title": "Small-Sample Exact Chance Threshold (Combrisson-Jerbi)",
+                      "sample_info": "Test N = {nTest}, Classes = {numClasses}",
+                      "theoretical_label": "Theoretical Chance:",
+                      "alpha05_cutoff": "p < 0.05 cutoff:",
+                      "alpha01_cutoff": "p < 0.01:",
+                      "nir_label": "Majority-Class NIR:"
+                    },
+                    "tags": {
+                      "small_sample_chance": "Small-sample chance",
+                      "p_value": "p={value}"
+                    },
+                    "tooltips": {
+                      "chance_stats": "Test accuracy: {accuracy} vs. p=0.05 threshold ({threshold}), exact binomial p={pValue} (n={nTest})"
+                    },
+                    "null_delta": {
+                      "acc": "Acc {value}",
+                      "bal_acc": "BalAcc {value}",
+                      "auc": "AUC {value}"
+                    },
                     "header": {
                       "model_name": "Method name",
+                      "delta_vs_null": "Delta vs. Null",
                       "processing_time": "Processing time"
                     },
                     "operations": {
                       "download": {
-                        "title": "Download selected model(s)"
+                        "title": "Download selected model(s)",
+                        "dialog_title": "Download links",
+                        "export_table": "Export table"
                       },
                       "deploy": {
                         "title": "Deploy selected model(s)"
@@ -67,6 +109,11 @@
                       "failed_model": "Model did not finished successfully"
                     }
                   },
+                  "analysis_section": {
+                    "heading": "Visual & Statistical Analysis",
+                    "select_models_prompt": "Select one or more models in Step 2 above to unlock Variable Importance, Training Summary, ROC Curves, and Model Interpretation.",
+                    "select_top_models": "Select top {count} model | Select top {count} models"
+                  },
                   "tabs": {
                     "variableImportanceTab": {
                       "title": "Variable Importance"
@@ -75,7 +122,9 @@
                       "title": "Training Summary"
                     },
                     "rocAnalysisTab": {
-                      "title": "ROC Curve Analysis"
+                      "title": "ROC Curve Analysis",
+                      "title_survival": "Survival Analysis",
+                      "title_regression": "Regression Diagnostics"
                     },
                     "modelInterpretationTab": {
                       "title": "Model Interpretation"
@@ -83,12 +132,45 @@
                     "samrAnalysisTab": {
                       "title": "SAM"
                     },
+                    "permutationChanceTab": {
+                      "title": "Permutation & Chance"
+                    },
                     "catBoostTab": {
                       "title": "CatBoost"
+                    },
+                    "dynamic": {
+                      "other": "Other: {name}",
+                      "boolean": "Boolean: {name}"
+                    },
+                    "descriptions": {
+                      "varImp": "Rank top predictive features, multi-model consensus rankings, Pareto panels, and BTM enrichment.",
+                      "summaryTab": "Compare cross-validation metric distributions and training summaries across selected models.",
+                      "rocAnalysisTab_classification": "Evaluate ROC curves, sensitivity/specificity trade-offs, and AUC scores.",
+                      "rocAnalysisTab_survival": "Inspect Kaplan-Meier survival curves, Hazard Ratio forest plots, and Cox concordance.",
+                      "rocAnalysisTab_regression": "Inspect observed vs. predicted scatter plots, residual diagnostics, and continuous error metrics.",
+                      "modelInterpretationTab": "Explore 1D PDP/ICE/c-ICE/ALE effects, H-statistic 2D interactions, global permutation & surrogate rules, and patient-level Shapley/LIME explanations.",
+                      "samrAnalysisTab": "Run Significance Analysis of Microarrays (SAM) to detect differentially expressed features.",
+                      "permutationChanceTab": "Run repeated outer-CV permutation / uniform random baselines and exact Combrisson-Jerbi binomial thresholds.",
+                      "default": "Explore class distribution patterns across the selected dataset split."
+                    },
+                    "disabled_hints": {
+                      "select_models": "Select at least 1 model in Step 2 to unlock {label} | Select at least {count} models in Step 2 to unlock {label}",
+                      "select_split": "Select a dataset split in Step 1 to unlock {label}"
                     }
                   },
+                  "column_filter": {
+                    "popover_title": "{label} filters",
+                    "sort_placeholder": "Sort by",
+                    "descending": "Descending",
+                    "ascending": "Ascending"
+                  },
                   "messages": {
-                    "max_classes": "Selection of maximum 5 classes is currently supported"
+                    "max_classes": "Selection of maximum 5 classes is currently supported",
+                    "select_model_predict": "Please select at least one successfully trained model to run predictions.",
+                    "select_split_explain": "Please select a dataset split in Step 1 to plot PDP / ICE explanations.",
+                    "select_model_explain": "Please select at least one successfully trained model to plot PDP / ICE explanations.",
+                    "rfe_no_models": "No models processed in this resample since it was used for Recursive Feature Elimination",
+                    "export_failed": "Unable to export table."
                   }
                 }
               }

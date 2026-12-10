@@ -2,7 +2,7 @@
     <div class="distributionResample-container">
         <div v-if="!isTabDisabled">
             <el-row :gutter="16">
-                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
+                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.processing')">
                     <div v-if="plot_data.histogram_png !== false" class="plot-image-wrapper">
                         <plot-viewer
                             :compact="true"
@@ -13,7 +13,7 @@
                             :show-svg-download="Boolean(plot_data.histogram && !isFallbackImage(plot_data.histogram))"
                             :show-png-download="Boolean(plot_data.histogram_png && !isFallbackImage(plot_data.histogram_png))"
                             :show-pin-action="Boolean((plot_data.histogram_png && !isFallbackImage(plot_data.histogram_png)) || (plot_data.histogram && !isFallbackImage(plot_data.histogram)))"
-                            title="Histogram"
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.plots.histogram')"
                             :filename="getPlotFilename('histogram')"
                             @download-svg="downloadPlotImage('histogram')"
                         />
@@ -22,7 +22,7 @@
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
                     </div>
                 </el-col>
-                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
+                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.processing')">
                     <div v-if="plot_data.density_png !== false" class="plot-image-wrapper">
                         <plot-viewer
                             :compact="true"
@@ -33,7 +33,7 @@
                             :show-svg-download="Boolean(plot_data.density && !isFallbackImage(plot_data.density))"
                             :show-png-download="Boolean(plot_data.density_png && !isFallbackImage(plot_data.density_png))"
                             :show-pin-action="Boolean((plot_data.density_png && !isFallbackImage(plot_data.density_png)) || (plot_data.density && !isFallbackImage(plot_data.density)))"
-                            title="Density"
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.plots.density')"
                             :filename="getPlotFilename('density')"
                             @download-svg="downloadPlotImage('density')"
                         />
@@ -42,7 +42,7 @@
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
                     </div>
                 </el-col>
-                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
+                <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.processing')">
                     <div v-if="plot_data.boxplot_png !== false" class="plot-image-wrapper">
                         <plot-viewer
                             :compact="true"
@@ -53,7 +53,7 @@
                             :show-svg-download="Boolean(plot_data.boxplot && !isFallbackImage(plot_data.boxplot))"
                             :show-png-download="Boolean(plot_data.boxplot_png && !isFallbackImage(plot_data.boxplot_png))"
                             :show-pin-action="Boolean((plot_data.boxplot_png && !isFallbackImage(plot_data.boxplot_png)) || (plot_data.boxplot && !isFallbackImage(plot_data.boxplot)))"
-                            title="Boxplot"
+                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.plots.boxplot')"
                             :filename="getPlotFilename('boxplot')"
                             @download-svg="downloadPlotImage('boxplot')"
                         />
@@ -65,7 +65,7 @@
             </el-row>
         </div>
         <div v-else>
-            <el-alert title="Notification" description="Unfortunately this function is currently disabled." type="warning" style="margin-top: 20px;" show-icon :closable="false">
+            <el-alert :title="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.alert.disabled_title')" :description="$t('views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.alert.disabled_description')" type="warning" style="margin-top: 20px;" show-icon :closable="false">
             </el-alert>
         </div>
     </div>
@@ -165,7 +165,7 @@ export default {
             }
             var ok = downloadBase64Svg(this.plot_data[imageType], this.getPlotFilename(imageType));
             if (!ok && this.$message) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.distributionTab.subtabs.messages.export_svg_error"));
             }
         },
         handleFetchDistributionPlot() {

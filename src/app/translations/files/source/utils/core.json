@@ -1,0 +1,91 @@
+{
+  "utils": {
+    "core": {
+      "auth": {
+        "failed": "Authentication failed. Please try again.",
+        "invalid_credentials": "Invalid username or password.",
+        "reset_failed": "Could not reset password. Please check your details and try again.",
+        "invalid_backend_url": "Invalid backend server URL."
+      },
+      "request": {
+        "timeout": "Request timed out while waiting for the server. Please try again.",
+        "unreachable": "Unable to reach the server. Please check your connection and try again.",
+        "setup_failed": "Request failed and could not be prepared. Please try again later.",
+        "remote_failed_title": "Remote request failed",
+        "session_expired_title": "Session expired",
+        "session_expired_message": "Your session has expired. Please sign in again.",
+        "failed_with_status": "Request failed with status {status}."
+      },
+      "connection": {
+        "restored": "Connection restored.",
+        "offline": "You appear to be offline. Waiting for network connection...",
+        "reconnecting": "Reconnecting to PANDORA server...",
+        "network_back_online": "Network back online. Checking PANDORA server..."
+      },
+      "clipboard": {
+        "success": "Copy successfully",
+        "failed": "Copy failed"
+      },
+      "download": {
+        "filereader_unavailable": "FileReader unavailable",
+        "read_payload_failed": "Failed to read response payload",
+        "invalid_url": "Invalid download URL.",
+        "failed_title": "Download failed",
+        "saved_to_workspace": "Saved to Workspace: {filename}",
+        "saved_to_workspace_title": "Saved to Workspace",
+        "action_completed": "File action completed successfully.",
+        "request_failed": "Download request failed.",
+        "browser_init_failed": "Browser failed to initiate file download.",
+        "generic_failed": "Could not download file. Please try again.",
+        "generic_requested_failed": "Could not download the requested file. Please try again.",
+        "save_failed_title": "Save failed",
+        "save_failed": "Could not save file to Workspace.",
+        "export_expired": "Temporary export expired. Please generate the download link again.",
+        "send_to_workspace": "Send to Workspace",
+        "missing_object_hash": "Missing object hash.",
+        "default_file_label": "file"
+      },
+      "assistant": {
+        "request_failed": "Assistant request failed.",
+        "cancelled_by_user": "Cancelled by user",
+        "disallowed_origin": "Disallowed backend API origin.",
+        "invalid_payload": "Failed to serialize assistant request payload.",
+        "malformed_json": "Received malformed JSON from assistant endpoint.",
+        "unexpected_response": "Unexpected response format from assistant endpoint.",
+        "processing_failed": "Assistant failed while processing the request.",
+        "stream_interrupted": "Connection interrupted before the assistant finished responding."
+      },
+      "preprocessing": {
+        "incompatible_with": "Incompatible with: {methods}",
+        "presets": {
+          "cytof": {
+            "label": "CyTOF",
+            "tooltip": "arcsinh(x/5) + zero/near-zero variance filter + Pareto scaling"
+          },
+          "flow": {
+            "label": "Flow",
+            "tooltip": "arcsinh(x/150) + zero/near-zero variance filter + Pareto scaling"
+          },
+          "cytokine": {
+            "label": "Cytokine / Titer",
+            "tooltip": "Train-learned LOD/2 log2 transform + Z-score centering/scaling"
+          },
+          "compositional": {
+            "label": "Compositional",
+            "tooltip": "Centered Log-Ratio (CLR) for cell-frequency simplex features + Z-score"
+          },
+          "standard": {
+            "label": "Standard",
+            "tooltip": "Standard Z-score centering and unit-variance scaling"
+          }
+        }
+      },
+      "password_strength": {
+        "weak": "Weak",
+        "fair": "Fair",
+        "good": "Good",
+        "strong": "Strong"
+      }
+    }
+  }
+}

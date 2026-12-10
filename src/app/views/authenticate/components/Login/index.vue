@@ -1,8 +1,8 @@
 <template>
     <div class="login-tab-container">
         <div class="auth-panel-head">
-            <h1 class="auth-panel-title">Sign in</h1>
-            <p class="auth-panel-lead">Enter your username or email address to continue.</p>
+            <h1 class="auth-panel-title">{{ $t("views.authenticate.components.Login.sign_in") }}</h1>
+            <p class="auth-panel-lead">{{ $t("views.authenticate.components.Login.lead") }}</p>
         </div>
 
         <el-form
@@ -25,7 +25,7 @@
                 <div class="auth-alert-body">
                     <div class="auth-alert-text">{{ alertMessage }}</div>
                     <div v-if="lockoutSeconds > 0" class="auth-alert-countdown">
-                        Try again in <strong>{{ formattedLockout }}</strong>
+                        {{ $t("views.authenticate.components.Login.try_again_in", { time: formattedLockout }) }}
                     </div>
                     <div v-else-if="attemptsRemainingText" class="auth-alert-meta">
                         {{ attemptsRemainingText }}
@@ -35,7 +35,7 @@
 
             <el-form-item prop="username" class="auth-form-item">
                 <div class="auth-label-row">
-                    <label for="login-username" class="auth-field-label">Username or email</label>
+                    <label for="login-username" class="auth-field-label">{{ $t("views.authenticate.components.Login.identifier_label") }}</label>
                 </div>
                 <el-input
                     ref="usernameInput"
@@ -48,17 +48,17 @@
                     autocorrect="off"
                     spellcheck="false"
                     :aria-invalid="fieldErrors.username ? 'true' : 'false'"
-                    placeholder="username or email@institution.org"
+                    :placeholder="$t('views.authenticate.components.Login.identifier_placeholder')"
                     @input="onFieldInput('username')"
                 />
             </el-form-item>
 
             <el-form-item prop="password" class="auth-form-item">
                 <div class="auth-label-row">
-                    <label for="login-password" class="auth-field-label">Password</label>
+                    <label for="login-password" class="auth-field-label">{{ $t("views.authenticate.components.Login.password") }}</label>
                     <span v-if="capsLockOn" class="caps-lock-pill" role="status">
                         <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                        Caps Lock is on
+                        {{ $t("views.authenticate.components.Login.caps_lock_on") }}
                     </span>
                 </div>
                 <div class="password-input-wrap">
@@ -73,7 +73,7 @@
                         autocorrect="off"
                         spellcheck="false"
                         :aria-invalid="fieldErrors.password ? 'true' : 'false'"
-                        :placeholder="tOr('views.authenticate.components.Login.password', 'Enter your password')"
+                        :placeholder="$t('views.authenticate.components.Login.password')"
                         @input="onFieldInput('password')"
                         @keydown.native="handlePasswordKeydown"
                         @keyup.native="updateCapsLock"
@@ -83,9 +83,9 @@
                         type="button"
                         class="password-toggle-btn"
                         tabindex="-1"
-                        :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
+                        :aria-label="passwordType === 'password' ? $t('views.authenticate.components.Login.show_password') : $t('views.authenticate.components.Login.hide_password')"
                         :aria-pressed="passwordType !== 'password' ? 'true' : 'false'"
-                        :title="passwordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                        :title="passwordType === 'password' ? $t('views.authenticate.components.Login.show_password_shortcut') : $t('views.authenticate.components.Login.hide_password_shortcut')"
                         @click="togglePasswordVisibility"
                     >
                         <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
@@ -115,9 +115,9 @@
                 :loading="loadingWizard"
                 :disabled="loadingWizard || lockoutSeconds > 0"
             >
-                <span v-if="lockoutSeconds > 0">Try again in {{ formattedLockout }}</span>
-                <span v-else-if="loadingWizard">Signing in...</span>
-                <span v-else>{{ tOr("views.authenticate.components.Login.sign_in", "Sign In") }}</span>
+                <span v-if="lockoutSeconds > 0">{{ $t("views.authenticate.components.Login.try_again_in", { time: formattedLockout }) }}</span>
+                <span v-else-if="loadingWizard">{{ $t("views.authenticate.components.Login.signing_in") }}</span>
+                <span v-else>{{ $t("views.authenticate.components.Login.sign_in") }}</span>
             </el-button>
         </el-form>
 
@@ -129,7 +129,7 @@
                 :aria-disabled="isDemoServer ? 'true' : 'false'"
                 @click="navigateTo('reset')"
             >
-                Forgot password?
+                {{ $t("views.authenticate.components.Login.forgot_password_link") }}
             </button>
             <button
                 type="button"
@@ -138,7 +138,7 @@
                 :aria-disabled="isDemoServer ? 'true' : 'false'"
                 @click="navigateTo('register&usertype=private&step=0')"
             >
-                Create account
+                {{ $t("views.authenticate.components.Login.create_account_link") }}
             </button>
         </div>
     </div>
@@ -226,17 +226,18 @@ export default {
             }
             return "el-icon-error";
         },
-        attemptsRemainingText() {
+        attemptsRemainingText: function () {
             if (typeof this.attemptsUntilLockout !== "number" || !isFinite(this.attemptsUntilLockout)) {
                 return "";
             }
             if (this.attemptsUntilLockout <= 0 || this.attemptsUntilLockout > 3) {
                 return "";
             }
-            if (this.attemptsUntilLockout === 1) {
-                return "1 attempt remaining before a temporary cooldown.";
-            }
-            return this.attemptsUntilLockout + " attempts remaining before a temporary cooldown.";
+            return this.$tc(
+                "views.authenticate.components.Login.attempts_remaining",
+                this.attemptsUntilLockout,
+                { count: this.attemptsUntilLockout }
+            );
         },
     },
     mounted() {
@@ -260,10 +261,7 @@ export default {
         this.captchaAnswer = "";
     },
     methods: {
-        tOr(key, fallback) {
-            return this.$te && this.$te(key) ? this.$t(key) : fallback;
-        },
-        focusRef(refName) {
+        focusRef: function (refName) {
             var comp = this.$refs[refName];
             if (!comp) {
                 return;
@@ -334,7 +332,7 @@ export default {
                     self.lockoutSeconds = 0;
                     self.clearLockoutTimer();
                     self.alertType = "info";
-                    self.alertMessage = "Cooldown ended. You can try signing in again.";
+                    self.alertMessage = self.$t("views.authenticate.components.Login.cooldown_ended");
                     if (self.requiresCaptcha && !self.captchaChallenge) {
                         self.loadFreshCaptcha(false);
                     }
@@ -343,9 +341,9 @@ export default {
                 }
             }, 1000);
         },
-        handleCaptchaRateLimit(retryAfter) {
+        handleCaptchaRateLimit: function (retryAfter) {
             this.alertType = "warning";
-            this.alertMessage = "Too many verification code requests. Please wait before trying again.";
+            this.alertMessage = this.$t("views.authenticate.components.Login.captcha_rate_limited");
             this.attemptsUntilLockout = null;
             this.startLockout(retryAfter || 60);
         },
@@ -379,13 +377,10 @@ export default {
                     return false;
                 });
         },
-        navigateTo(action) {
+        navigateTo: function (action) {
             if (this.isDemoServer) {
                 this.alertType = "info";
-                this.alertMessage = this.tOr(
-                    "globals.demo_server.function_disabled",
-                    "Account registration and password reset are disabled on this demo server."
-                );
+                this.alertMessage = this.$t("globals.demo_server.function_disabled");
                 return;
             }
             var query = {};
@@ -430,12 +425,12 @@ export default {
                 if (self.requiresCaptcha) {
                     if (!self.captchaChallenge || !self.captchaChallenge.id) {
                         self.alertType = "warning";
-                        self.alertMessage = "Loading security verification code...";
+                        self.alertMessage = self.$t("views.authenticate.components.Login.captcha_loading");
                         self.loadFreshCaptcha(true);
                         return;
                     }
                     if (!self.captchaAnswer || !self.captchaAnswer.trim()) {
-                        self.captchaError = "Please enter the security verification code.";
+                        self.captchaError = self.$t("views.authenticate.components.Login.captcha_enter");
                         self.focusCaptcha();
                         return;
                     }
@@ -472,10 +467,7 @@ export default {
                             }
                         } else {
                             self.alertType = "error";
-                            self.alertMessage = self.tOr(
-                                "views.authenticate.components.Login.login_error",
-                                "Invalid username or password."
-                            );
+                            self.alertMessage = self.$t("views.authenticate.components.Login.login_error");
                         }
                     })
                     .catch(function (err) {
@@ -499,14 +491,14 @@ export default {
                         if (status === 429 || code === "rate_limited") {
                             self.alertType = "warning";
                             self.alertMessage =
-                                serverMsg || "Too many failed sign-in attempts. Please wait before trying again.";
+                                serverMsg || self.$t("views.authenticate.components.Login.rate_limited");
                             self.attemptsUntilLockout = 0;
                             self.startLockout((err && err.retry_after) || 60);
                         } else if (code === "captcha_invalid") {
                             self.alertType = "error";
                             self.alertMessage =
-                                serverMsg || "Security verification code did not match. Please try the new code.";
-                            self.captchaError = "Code did not match or expired. Enter the new code above.";
+                                serverMsg || self.$t("views.authenticate.components.Login.captcha_invalid");
+                            self.captchaError = self.$t("views.authenticate.components.Login.captcha_invalid_inline");
                             if (rotatedCaptcha) {
                                 self.$nextTick(function () {
                                     self.focusCaptcha();
@@ -515,8 +507,8 @@ export default {
                         } else if (code === "captcha_required") {
                             self.alertType = "warning";
                             self.alertMessage =
-                                serverMsg || "Please complete the security verification below to sign in.";
-                            self.captchaError = "Enter the security code shown above.";
+                                serverMsg || self.$t("views.authenticate.components.Login.captcha_required");
+                            self.captchaError = self.$t("views.authenticate.components.Login.captcha_required_inline");
                             if (rotatedCaptcha) {
                                 self.$nextTick(function () {
                                     self.focusCaptcha();
@@ -525,12 +517,11 @@ export default {
                         } else if (code === "account_suspended") {
                             self.alertType = "error";
                             self.alertMessage =
-                                serverMsg || "This account has been suspended. Please contact an administrator.";
+                                serverMsg || self.$t("views.authenticate.components.Login.account_suspended");
                         } else {
                             self.alertType = "error";
                             self.alertMessage =
-                                serverMsg ||
-                                self.tOr("views.authenticate.components.Login.login_error", "Invalid username or password.");
+                                serverMsg || self.$t("views.authenticate.components.Login.login_error");
                             self.attemptsUntilLockout =
                                 err && typeof err.attempts_until_lockout === "number" ? err.attempts_until_lockout : null;
                             if (rotatedCaptcha && self.requiresCaptcha) {

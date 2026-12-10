@@ -143,6 +143,9 @@ export default {
                     this.chart.resize();
                 }
             });
+        },
+        "$i18n.locale": function () {
+            this.updateChart();
         }
     },
     methods: {
@@ -237,6 +240,15 @@ export default {
                 )
             });
 
+            var self = this;
+            var aggLabel = isStacked
+                ? (groupBy === "model"
+                    ? this.$t("components.Charts.categoryStack.tooltip.sum_models")
+                    : this.$t("components.Charts.categoryStack.tooltip.sum_classes"))
+                : (groupBy === "model"
+                    ? this.$t("components.Charts.categoryStack.tooltip.mean_models")
+                    : this.$t("components.Charts.categoryStack.tooltip.mean_classes"));
+            var breakdownTitle = this.$t("components.Charts.categoryStack.tooltip.breakdown_title");
             var option = {
                 color: COLORBLIND_SAFE_PALETTE,
                 animationDuration: 260,
@@ -272,14 +284,14 @@ export default {
                             var aggVal = isStacked ? sum : sum / params.length;
                             lines.push(
                                 '<div style="border-top:1px solid #e5e7eb;margin-top:4px;padding-top:3px;display:flex;justify-content:space-between;gap:14px;color:#475569;">' +
-                                    "<span>" + (isStacked ? "Sum" : "Mean") + (groupBy === "model" ? " (across models)" : " (across classes)") + "</span>" +
+                                    "<span>" + escapeHtml(aggLabel) + "</span>" +
                                     '<strong style="font-variant-numeric:tabular-nums;">' + formatScore(aggVal) + "%</strong>" +
                                 "</div>"
                             );
                         }
                         if (breakdownByFeature && Array.isArray(breakdownByFeature[featureName]) && breakdownByFeature[featureName].length > 1) {
                             var details = breakdownByFeature[featureName];
-                            lines.push('<div style="border-top:1px solid #e5e7eb;margin-top:5px;padding-top:4px;font-size:11px;color:#64748b;">Per-model / class breakdown:</div>');
+                            lines.push('<div style="border-top:1px solid #e5e7eb;margin-top:5px;padding-top:4px;font-size:11px;color:#64748b;">' + escapeHtml(breakdownTitle) + "</div>");
                             var limit = Math.min(details.length, 10);
                             for (var d = 0; d < limit; d++) {
                                 var entry = details[d];
@@ -291,7 +303,8 @@ export default {
                                 );
                             }
                             if (details.length > limit) {
-                                lines.push('<div style="font-size:10.5px;color:#94a3b8;">+' + (details.length - limit) + " more entries</div>");
+                                var extraCount = details.length - limit;
+                                lines.push('<div style="font-size:10.5px;color:#94a3b8;">' + escapeHtml(self.$tc("components.Charts.categoryStack.tooltip.more_entries", extraCount, { count: extraCount })) + "</div>");
                             }
                         }
                         return lines.join("");
@@ -303,7 +316,7 @@ export default {
                     top: 0,
                     feature: {
                         saveAsImage: {
-                            title: "Save PNG (2x)",
+                            title: this.$t("components.Charts.categoryStack.save_png_title"),
                             name: this.exportFilename || "variable_importance",
                             pixelRatio: 2,
                             backgroundColor: "#ffffff"
@@ -326,7 +339,7 @@ export default {
                 },
                 xAxis: {
                     type: "value",
-                    name: "Importance Score (0–100%)",
+                    name: this.$t("components.Charts.categoryStack.x_axis_name"),
                     nameLocation: "middle",
                     nameGap: 28,
                     min: 0,

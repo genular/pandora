@@ -330,15 +330,15 @@ export default {
             var label =
                 transition.name && String(transition.name).trim()
                     ? String(transition.name).trim()
-                    : "Task #" + id;
+                    : this.$t("components.QueueCompletionWatcher.task_fallback", { id: id });
             var self = this;
             var notifInstance = null;
 
             if (status === TERMINAL_SUCCESS) {
                 notifInstance = this.$notify({
                     type: "success",
-                    title: "Analysis #" + id + " completed",
-                    message: label + " is ready — click to explore trained models & ROC curves.",
+                    title: this.$t("components.QueueCompletionWatcher.completed_title", { id: id }),
+                    message: this.$t("components.QueueCompletionWatcher.completed_message", { label: label }),
                     duration: TOAST_DURATION_MS,
                     customClass: "pandora-queue-toast",
                     onClick: function () {
@@ -358,8 +358,8 @@ export default {
             } else if (status === TERMINAL_ERROR) {
                 notifInstance = this.$notify({
                     type: "error",
-                    title: "Analysis #" + id + " finished with errors",
-                    message: label + " — click to inspect details on Dashboard.",
+                    title: this.$t("components.QueueCompletionWatcher.error_title", { id: id }),
+                    message: this.$t("components.QueueCompletionWatcher.error_message", { label: label }),
                     duration: TOAST_DURATION_MS,
                     customClass: "pandora-queue-toast",
                     onClick: function () {

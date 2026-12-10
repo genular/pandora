@@ -3,8 +3,8 @@
         <el-row type="flex" align="top" v-if="tabEnabled === false">
             <el-col :span="24">
                 <el-alert
-                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                    :title="$t('globals.alerts.feature_unavailable_title')"
+                    :description="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.alert.function_disabled.description')"
                     type="warning"
                     style="margin-top: 12px"
                     show-icon
@@ -30,27 +30,24 @@
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
-                        <el-collapse-item title="Column Selection" name="columnSelection">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.sections.column_selection')" name="columnSelection">
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.title") }}</span>
                                     <span class="field-label-actions">
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.description") }}
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
-                                        <el-button
-                                            size="mini"
-                                            type="success"
-                                            plain
-                                            circle
-                                            icon="el-icon-download"
-                                            title="Export column metadata (Excel)"
-                                            v-waves
-                                            @click="downloadTable"
-                                        ></el-button>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.description')" />
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.export_column_metadata')">
+                                            <el-button
+                                                size="mini"
+                                                type="success"
+                                                plain
+                                                circle
+                                                icon="el-icon-download"
+                                                :aria-label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.export_column_metadata')"
+                                                v-waves
+                                                @click="downloadTable"
+                                            ></el-button>
+                                        </help-tooltip>
                                     </span>
                                 </div>
                                 <column-select
@@ -114,21 +111,18 @@
                         </el-collapse-item>
 
                         <!-- Preprocessing -->
-                        <el-collapse-item title="Preprocessing" name="preprocessingOptions">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.sections.preprocessing')" name="preprocessingOptions">
                             <preprocess-controls
                                 v-model="selectedPreProcess"
                                 :has-na="datasetHasNa"
-                                tooltip-text="Apply assay transforms and caret preprocessing (imputation, center/scale/pareto/range, zero-/near-zero-variance, high-correlation filter) to numeric rows before clustering. Incompatible pairs are guarded automatically."
+                                :tooltip-text="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.preprocess_tooltip')"
                             />
 
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
                                         {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.remove_na.title") }}
-                                        <el-tooltip placement="top">
-                                            <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.remove_na.description") }}</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.remove_na.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.removeNA"></el-switch>
                                 </div>
@@ -136,11 +130,11 @@
                         </el-collapse-item>
 
                         <!-- Clustering Settings -->
-                        <el-collapse-item title="Clustering Settings" name="clusteringSettings">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.sections.clustering_settings')" name="clusteringSettings">
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
                                     <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.scale.label')">
-                                        <el-select size="small" v-model="settingsForm.scale" placeholder="Select">
+                                        <el-select size="small" v-model="settingsForm.scale" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.select_placeholder')">
                                             <el-option
                                                 v-for="item in settingOptions.scale"
                                                 :key="item.id"
@@ -210,23 +204,18 @@
                         </el-collapse-item>
 
                         <!-- Grouping -->
-                        <el-collapse-item title="Grouping" name="displayOptions">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.sections.grouping')" name="displayOptions">
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Grouped display
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                Aggregate numeric values by group mean on the heatmap (scales by row when enabled).
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.grouped_display.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.grouped_display.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.datasetAnalysisGrouped"></el-switch>
                                 </div>
                             </el-form-item>
 
-                            <el-form-item label="Grouped column" v-if="settingsForm.datasetAnalysisGrouped">
+                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.grouped_column_label')" v-if="settingsForm.datasetAnalysisGrouped">
                                 <column-select
                                     v-model="settingsForm.datasetAnalysisGroupedColumn"
                                     :columns="availableColumns"
@@ -235,7 +224,7 @@
                                     :collapse-tags="false"
                                     value-key="remapped"
                                     size="small"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
                         </el-collapse-item>
@@ -243,7 +232,7 @@
 
                     <div class="pandora-action-buttons">
                         <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
+                            {{ $t("globals.buttons.reset_defaults") }}
                         </el-button>
                         <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
                             <div slot="content">
@@ -255,10 +244,10 @@
                             </el-button>
                         </el-tooltip>
                         <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                         <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.buttons.plot_image") }}
                         </el-button>
                     </div>
                 </el-form>
@@ -267,14 +256,14 @@
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
                 <discovery-workbench-shell
                     ref="workbenchShell"
-                    title="Clustered Heatmap Workbench"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.workbench.title')"
                     :kpi-cards="clusteringKpiCards"
                     :stage-view.sync="stageView"
                     :show-stage-toggle="true"
                     :interactive-disabled="!hasClusteringInteractive"
                     :allow-split="true"
-                    style-button-label="R Style"
-                    style-drawer-title="pheatmap Publication R Style"
+                    :style-button-label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.workbench.style_button')"
+                    :style-drawer-title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.workbench.style_drawer_title')"
                 >
                     <div v-if="hasRenderedPlots() && !hasClusteringInteractive && !isClusteringTruncated" slot="bar-actions" class="dwb-bar-actions-inline">
                         <el-button
@@ -285,7 +274,7 @@
                             :loading="loadingPlot"
                             @click="handleForceRerender"
                         >
-                            Refresh Interactive
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.buttons.refresh_interactive") }}
                         </el-button>
                     </div>
 
@@ -295,8 +284,8 @@
                         type="info"
                         show-icon
                         :closable="false"
-                        title="Interactive clustered heatmap limit reached"
-                        :description="interactiveData.interactiveLimitReason || 'Interactive clustered heatmap is capped at 120 features x 400 samples. Narrow row count, enable grouped aggregation, or switch to Publication view.'"
+                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.notices.interactive_limit_title')"
+                        :description="interactiveData.interactiveLimitReason || $t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.notices.interactive_limit_description')"
                     ></el-alert>
 
                     <el-form slot="style-drawer" :model="settingsForm" size="small" label-position="top" class="dwb-drawer-form">
@@ -389,7 +378,7 @@
 
                         <div class="dwb-drawer-footer">
                             <el-button type="primary" size="small" icon="el-icon-refresh" :loading="loadingPlot" @click="applyStyleAndRerender">
-                                Apply &amp; Re-render
+                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.buttons.apply_and_rerender") }}
                             </el-button>
                         </div>
                     </el-form>
@@ -401,7 +390,7 @@
                                     key="clust-chart-split"
                                     mode="clustering"
                                     :interactive-data="interactiveData"
-                                    title="Interactive Clustered Heatmap"
+                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.charts.interactive_heatmap_title')"
                                     :file-name="getBaseFilename()"
                                     :height="isMobile ? 380 : 520"
                                     :loading="loadingPlot"
@@ -413,22 +402,22 @@
                                 <plot-viewer
                                     key="clust-pub-split"
                                     :src="plot_data.clustering_plot_url"
-                                    title="Hierarchical Clustering Heatmap"
-                                    :caption="plot_data.clustering_plot_url ? ('Distance: ' + settingsForm.clustDistance + ' · Linkage: ' + settingsForm.clustLinkage + ' · Scale: ' + settingsForm.scale) : ''"
+                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.title')"
+                                    :caption="plot_data.clustering_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.caption', { distance: settingsForm.clustDistance, linkage: settingsForm.clustLinkage, scale: settingsForm.scale }) : ''"
                                     :filename="getBaseFilename() + '_clustering_heatmap'"
                                     :loading="loadingPlot"
-                                    loading-text="Computing hierarchical clustering heatmap..."
+                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.loading')"
                                     :error-message="plotError"
                                     :show-svg-download="Boolean(plot_data.clustering_plot_has_svg)"
                                     :cached="isPlotCached"
                                     :cached-at="plotCachedAt"
                                     :resolve-svg="makeSvgResolver('clustering_plot')"
                                     empty-icon="el-icon-share"
-                                    empty-title="No clustering heatmap generated yet"
-                                    empty-description="Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations."
-                                    empty-hint="Click Plot image to auto-select low-NA categorical annotations and numeric rows, or pick exact columns on the left."
+                                    :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.empty_title')"
+                                    :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.empty_description')"
+                                    :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.empty_hint')"
                                     :show-empty-action="true"
-                                    :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                    :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.buttons.plot_image')"
                                     @generate="redrawImage"
                                     @rerender="handleForceRerender"
                                     @cancel="cancelActiveRequest(false)"
@@ -441,7 +430,7 @@
                                 key="clust-chart-int"
                                 mode="clustering"
                                 :interactive-data="interactiveData"
-                                title="Interactive Clustered Heatmap"
+                                :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.charts.interactive_heatmap_title')"
                                 :file-name="getBaseFilename()"
                                 :height="isMobile ? 400 : 560"
                                 :loading="loadingPlot"
@@ -453,22 +442,22 @@
                             <plot-viewer
                                 key="clust-pub-only"
                                 :src="plot_data.clustering_plot_url"
-                                title="Hierarchical Clustering Heatmap"
-                                :caption="plot_data.clustering_plot_url ? ('Distance: ' + settingsForm.clustDistance + ' · Linkage: ' + settingsForm.clustLinkage + ' · Scale: ' + settingsForm.scale) : ''"
+                                :title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.title')"
+                                :caption="plot_data.clustering_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.caption', { distance: settingsForm.clustDistance, linkage: settingsForm.clustLinkage, scale: settingsForm.scale }) : ''"
                                 :filename="getBaseFilename() + '_clustering_heatmap'"
                                 :loading="loadingPlot"
-                                loading-text="Computing hierarchical clustering heatmap..."
+                                :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.loading')"
                                 :error-message="plotError"
                                 :show-svg-download="Boolean(plot_data.clustering_plot_has_svg)"
                                 :cached="isPlotCached"
                                 :cached-at="plotCachedAt"
                                 :resolve-svg="makeSvgResolver('clustering_plot')"
                                 empty-icon="el-icon-share"
-                                empty-title="No clustering heatmap generated yet"
-                                empty-description="Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations."
-                                empty-hint="Click Plot image to auto-select low-NA categorical annotations and numeric rows, or pick exact columns on the left."
+                                :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.empty_title')"
+                                :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.empty_description')"
+                                :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.viewer.empty_hint')"
                                 :show-empty-action="true"
-                                :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.buttons.plot_image')"
                                 @generate="redrawImage"
                                 @rerender="handleForceRerender"
                                 @cancel="cancelActiveRequest(false)"
@@ -506,8 +495,6 @@ import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preproc
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
-const CANCEL_NOTICE =
-    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/heatmap/render-plot";
 const TAB_STATE_KEY = "clustering";
 
@@ -820,40 +807,48 @@ export default {
             var annCount = idata && Array.isArray(idata.annotations)
                 ? idata.annotations.length
                 : this.settingsForm.selectedColumns.length;
+            var sampleCountNum = hasSamp ? Number(idata.nSamples) : 0;
             var sampVal = hasSamp
-                ? Number(idata.nSamples).toLocaleString() + (isGrouped ? " groups" : "")
+                ? (isGrouped
+                    ? this.$tc("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.groups_value", sampleCountNum, { count: sampleCountNum.toLocaleString() })
+                    : sampleCountNum.toLocaleString())
                 : (summary && isFinite(Number(summary.total_rows)) ? Number(summary.total_rows).toLocaleString() : "—");
             var sampSub = isGrouped
-                ? "Aggregated by group mean"
-                : (annCount + " annotation track" + (annCount === 1 ? "" : "s"));
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.aggregated_group_mean")
+                : this.$tc("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.annotation_tracks", annCount, { count: annCount });
 
             var rawScale = idata && idata.scale ? String(idata.scale) : String(this.settingsForm.scale || "none");
-            var scaleLabel = rawScale.charAt(0).toUpperCase() + rawScale.slice(1);
+            var scaleKey = "views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.scale.options." + rawScale;
+            var scaleLabel = this.$te(scaleKey) ? this.$t(scaleKey) : rawScale;
             var preCount = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.length : 0;
 
             return [
                 {
-                    label: "Features (Rows)",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.features_label"),
                     value: featVal,
-                    sub: this.settingsForm.selectedRows.length > 0 ? "Manually selected numeric rows" : "Auto-selected lowest-NA rows",
+                    sub: this.settingsForm.selectedRows.length > 0
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.manually_selected_rows")
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.auto_selected_rows"),
                     tone: "blue"
                 },
                 {
-                    label: "Samples / Groups",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.samples_groups_label"),
                     value: sampVal,
                     sub: sampSub,
                     tone: "emerald"
                 },
                 {
-                    label: "Scaling",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.scaling_label"),
                     value: scaleLabel,
-                    sub: preCount > 0 ? "Preprocess: " + this.selectedPreProcess.join(", ") : "No extra preprocessing",
+                    sub: preCount > 0
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.preprocess_sub", { methods: this.selectedPreProcess.join(", ") })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.no_extra_preprocessing"),
                     tone: ""
                 },
                 {
-                    label: "Distance \u00b7 Linkage",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.distance_linkage_label"),
                     value: this.settingsForm.clustDistance + " \u00b7 " + this.settingsForm.clustLinkage,
-                    sub: "Tree order #" + this.settingsForm.clustOrdering,
+                    sub: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.kpi.tree_order_sub", { order: this.settingsForm.clustOrdering }),
                     tone: "slate"
                 }
             ];
@@ -932,12 +927,13 @@ export default {
         onGuideApplyPreset(preset) {
             if (preset && Array.isArray(preset.items)) {
                 this.settingsForm.selectedRows = removeColumnsByKeys(preset.items.slice(), this.settingsForm.selectedColumns);
-                this.$message.success("Selected " + this.settingsForm.selectedRows.length + " suggested heatmap feature rows.");
+                var rowCount = this.settingsForm.selectedRows.length;
+                this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.preset_selected", rowCount, { count: rowCount }));
             }
         },
         onGuideApplyPreProcess(methods) {
             this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
-            this.$message.success("Applied preprocessing: " + this.selectedPreProcess.join(", ") + ".");
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.preprocess_applied", { methods: this.selectedPreProcess.join(", ") }));
         },
         onGuideApplyStarter(payload) {
             var s = payload && payload.starter ? payload.starter : null;
@@ -953,7 +949,7 @@ export default {
             if (Array.isArray(s.preProcess)) {
                 this.selectedPreProcess = s.preProcess.slice();
             }
-            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.starter_applied", { summary: s.summary }));
             if (payload.andPlot) {
                 this.$nextTick(() => {
                     this.redrawImage();
@@ -1122,21 +1118,21 @@ export default {
             }
             import("@/vendor/Export2Excel")
                 .then((excel) => {
-                    const tHeader = [
-                        "Feature",
-                        "Remapped",
+                    var tHeader = [
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.export_headers.feature"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.export_headers.remapped"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.unique_count.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_numeric.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_zv.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_10p.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.na_percentage.title"),
                     ];
-                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    var filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
                     excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
                 })
                 .catch((err) => {
                     console.error("Failed to export column table:", err);
-                    this.$message.error("Unable to export column metadata.");
+                    this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.export_table_failed"));
                 });
         },
         formatJson(filterVal, jsonData) {
@@ -1156,7 +1152,7 @@ export default {
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
-                        message: CANCEL_NOTICE,
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.request_canceled"),
                         type: "info",
                         duration: 5000,
                         showClose: true,
@@ -1203,15 +1199,12 @@ export default {
                 return;
             }
             if (this.$config && this.$config.isDemoServer) {
-                var demoMsg = this.$te && this.$te("globals.demo_server.function_disabled")
-                    ? this.$t("globals.demo_server.function_disabled")
-                    : "This action is disabled on the demo server.";
-                this.$message.warning(demoMsg);
+                this.$message.warning(this.$t("globals.demo_server.function_disabled"));
                 return;
             }
             var fileId = this.primaryFileId !== null ? this.primaryFileId : this.selectedFileId;
             if (fileId === null || typeof fileId === "undefined" || fileId === "") {
-                this.$message.warning("Dataset ID is missing; cannot export brushed samples.");
+                this.$message.warning(this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.dataset_id_missing"));
                 return;
             }
             var rawIndices = payload && Array.isArray(payload.rowIndices) ? payload.rowIndices : [];
@@ -1225,7 +1218,7 @@ export default {
                 }
             }
             if (cleanIndices.length === 0) {
-                this.$message.warning("Brush at least 1 sample column before exporting.");
+                this.$message.warning(this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.brush_min_samples"));
                 return;
             }
             var exportMode = payload && payload.exportMode === "annotated" ? "annotated" : "subset";
@@ -1255,7 +1248,9 @@ export default {
                     var hash = msg && (msg.objectHash || msg.artifactToken || msg.saveObjectHash || msg.saveDatasetHash);
                     if (!hash) {
                         var errText = (msg && typeof msg === "string" ? msg : (msg && msg.error)) ||
-                            (response && response.data && typeof response.data.message === "string" ? response.data.message : "Failed to export brushed cohort CSV.");
+                            (response && response.data && typeof response.data.message === "string"
+                                ? response.data.message
+                                : self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.export_brushed_failed"));
                         throw new Error(String(errText));
                     }
                     return getDatasetTempPath({ objectHash: hash }).then(function(tmpResp) {
@@ -1265,7 +1260,7 @@ export default {
                                 return token;
                             }
                         }
-                        throw new Error("Could not resolve temporary CSV artifact token.");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.temp_token_failed"));
                     });
                 })
                 .then(function(artifactToken) {
@@ -1277,15 +1272,17 @@ export default {
                     }
                     self.exportingBrushed = false;
                     if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true) {
-                        throw new Error("Failed to save cohort CSV to Workspace.");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.save_cohort_failed"));
                     }
                     var fileRecord = buildWorkspaceFileRecord(uploadResp.data.message);
                     var savedLabel = fileRecord ? fileRecord.basename : targetFilename;
-                    var modeLabel = exportMode === "annotated" ? "Annotated cluster cohort" : "Brushed sample subset";
+                    var modeLabel = exportMode === "annotated"
+                        ? self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.mode_annotated")
+                        : self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.mode_subset");
                     if (self.$notify && self.$createElement) {
                         var h = self.$createElement;
                         var nodes = [
-                            h("div", { style: "margin-bottom:4px;" }, savedLabel + " (" + cleanIndices.length + " brushed samples)")
+                            h("div", { style: "margin-bottom:4px;" }, self.$tc("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.cohort_saved_body", cleanIndices.length, { filename: savedLabel, count: cleanIndices.length }))
                         ];
                         if (fileRecord) {
                             nodes.push(
@@ -1299,18 +1296,18 @@ export default {
                                             }
                                         }
                                     },
-                                    "Open in SIMON \u2192"
+                                    self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.buttons.open_in_simon")
                                 )
                             );
                         }
                         self.$notify({
-                            title: modeLabel + " saved to Workspace",
+                            title: self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.cohort_saved_title", { mode: modeLabel }),
                             type: "success",
                             duration: 7000,
                             message: h("div", null, nodes)
                         });
                     } else {
-                        self.$message.success("Saved " + savedLabel + " to Workspace.");
+                        self.$message.success(self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.cohort_saved_simple", { filename: savedLabel }));
                     }
                 })
                 .catch(function(err) {
@@ -1318,7 +1315,7 @@ export default {
                         return;
                     }
                     self.exportingBrushed = false;
-                    var message = err && err.message ? err.message : "Could not save brushed cohort CSV to Workspace.";
+                    var message = err && err.message ? err.message : self.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.save_cohort_error");
                     self.$message.error(message);
                 });
         },
@@ -1355,7 +1352,7 @@ export default {
             }
             var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.export_svg_failed"));
             }
         },
         isTabEnabled() {
@@ -1442,7 +1439,7 @@ export default {
             if (settingsForm.selectedColumns.length < 1) {
                 if (!silent) {
                     this.$message({
-                        message: "Cannot generate plot with current selection of columns. Not enough columns were found that have valid categorical values or no columns are selected.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.no_valid_columns"),
                         type: "error",
                     });
                 }
@@ -1451,7 +1448,7 @@ export default {
             if (settingsForm.selectedRows.length < 1) {
                 if (!silent) {
                     this.$message({
-                        message: "Cannot generate plot with current selection of rows. Not enough rows were found that have valid numerical values or no row/columns were selected.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.no_valid_rows"),
                         type: "error",
                     });
                 }
@@ -1465,7 +1462,7 @@ export default {
             if (hasAnnNA && settingsForm.removeNA === false) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in annotation columns. Please enable 'Remove NA'.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.annotation_na_error"),
                         type: "error",
                     });
                 }
@@ -1478,7 +1475,7 @@ export default {
             if (hasRowNA && settingsForm.removeNA === false && !hasImputationMethod(preProcessList)) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in selected rows. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.messages.row_na_error"),
                         type: "error",
                     });
                 }

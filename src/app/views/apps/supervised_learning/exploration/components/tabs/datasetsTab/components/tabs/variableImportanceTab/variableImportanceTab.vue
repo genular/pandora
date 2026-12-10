@@ -1,5 +1,5 @@
 <template>
-    <div class="variableImportanceTab-container" v-loading="listLoading" element-loading-text="Processing...">
+    <div class="variableImportanceTab-container" v-loading="listLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading')">
         <div v-if="!isTabDisabled">
             <!-- 4-Card Quantitative Biomarker & Multi-Model Consensus KPI Strip -->
             <div v-if="varImpKpiCards.length > 0" class="varimp-kpi-strip">
@@ -23,39 +23,42 @@
                     <div class="filter-and-tags-container">
                         <!-- Inline Form for filters -->
                         <el-form :inline="true" size="small" class="filter-form">
-                            <el-form-item label="Class" class="filter-select-item">
-                                <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="small" multiple placeholder="Outcome class" @change="handleOutcomeFilterChange">
-                                    <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
+                            <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.class_label')" class="filter-select-item">
+                                <el-select v-model="paginateVariableImpData.selectedOutcomeOptionsIDs" collapse-tags size="small" multiple :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.class_placeholder')" @change="handleOutcomeFilterChange">
+                                    <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.outcome_option', { name: item.class_original })" :value="item.id">
                                     </el-option>
                                 </el-select>
                             </el-form-item>
-                            <el-form-item label="Order" class="filter-select-item">
+                            <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.order_label')" class="filter-select-item">
                                 <el-select @change="handleTableFilter" class="filter-item" v-model="paginateVariableImpData.sort_by" size="small">
                                     <el-option v-for="item in tableSortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
                                 </el-select>
                             </el-form-item>
                             <el-form-item class="filter-inline-action">
-                                <el-switch v-model="paginateVariableImpData.sort" @change="handleTableFilter" active-color="#13ce66" inactive-color="#ff4949" active-text="ASC" inactive-text="DESC"></el-switch>
+                                <el-switch v-model="paginateVariableImpData.sort" @change="handleTableFilter" active-color="#13ce66" inactive-color="#ff4949" :active-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.sort_asc')" :inactive-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.sort_desc')"></el-switch>
                             </el-form-item>
                             <el-form-item
                                 v-if="displayVariableImportance.length > 0 && selectedVariableImp.length === 0 && topFeatureSelectCount > 0"
                                 class="filter-inline-action"
                             >
-                                <el-button
-                                    size="mini"
-                                    type="primary"
-                                    plain
-                                    round
-                                    icon="el-icon-data-line"
-                                    class="filter-item explain-top-pdp-btn"
-                                    title="Explain top ranked features in PDP / ICE"
-                                    @click="explainTopFeaturesInPdp(3)"
-                                >
-                                    Top {{ topFeatureSelectCount }} in PDP &rarr;
-                                </el-button>
+                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.top_in_pdp_tooltip')" placement="top">
+                                    <el-button
+                                        size="mini"
+                                        type="primary"
+                                        plain
+                                        round
+                                        icon="el-icon-data-line"
+                                        class="filter-item explain-top-pdp-btn"
+                                        @click="explainTopFeaturesInPdp(3)"
+                                    >
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.top_in_pdp", { count: topFeatureSelectCount }) }}
+                                    </el-button>
+                                </help-tooltip>
                             </el-form-item>
                             <el-form-item class="filter-inline-action filter-export-item">
-                                <el-button size="mini" round class="filter-item" type="success" :loading="downloadLoading" v-waves icon="el-icon-download" title="Export table" @click="downloadTable"></el-button>
+                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.export_table_tooltip')" placement="top">
+                                    <el-button size="mini" round class="filter-item" type="success" :loading="downloadLoading" v-waves icon="el-icon-download" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.export_table_tooltip')" @click="downloadTable"></el-button>
+                                </help-tooltip>
                             </el-form-item>
                         </el-form>
                     </div>
@@ -67,28 +70,29 @@
                                 class="selected-count-pill"
                                 :class="{ 'is-over-limit': selectedVariableImp.length > 25 }"
                             >
-                                {{ selectedVariableImp.length }} selected for dotplot
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.count_for_dotplot", { count: selectedVariableImp.length }) }}
                             </span>
                             <div class="selected-features-actions">
-                                <el-button
-                                    size="mini"
-                                    type="primary"
-                                    plain
-                                    round
-                                    icon="el-icon-data-line"
-                                    class="explain-pdp-btn"
-                                    title="Plot Partial Dependence &amp; ICE curves for up to 5 selected features"
-                                    @click="explainSelectedInPdp"
-                                >
-                                    Plot PDP / ICE &rarr;
-                                </el-button>
+                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.plot_pdp_tooltip')" placement="top">
+                                    <el-button
+                                        size="mini"
+                                        type="primary"
+                                        plain
+                                        round
+                                        icon="el-icon-data-line"
+                                        class="explain-pdp-btn"
+                                        @click="explainSelectedInPdp"
+                                    >
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.plot_pdp") }}
+                                    </el-button>
+                                </help-tooltip>
                                 <el-button
                                     type="text"
                                     size="mini"
                                     class="clear-features-btn"
                                     @click="clearSelectedFeatures"
                                 >
-                                    Clear
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.clear") }}
                                 </el-button>
                             </div>
                         </div>
@@ -122,47 +126,70 @@
                             border
                         >
                             <el-table-column type="selection" width="44" align="center" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="74" label="Model" prop="model_internal_id" show-overflow-tooltip>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="74" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.model')" prop="model_internal_id" show-overflow-tooltip>
                                 <template slot-scope="scope">
                                     <span class="cell-model-code">{{ scope.row.model_internal_id }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="88" label="Outcome" show-overflow-tooltip>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="88" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.outcome')" show-overflow-tooltip>
                                 <template slot-scope="scope">
-                                    <span>{{ scope.row.class_original ? scope.row.class_original : "Overall" }}</span>
+                                    <span>{{ scope.row.class_original ? scope.row.class_original : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.overall") }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column :fixed="isMobile ? false : true" min-width="106" label="Feature" prop="original" show-overflow-tooltip>
+                            <el-table-column :fixed="isMobile ? false : true" min-width="106" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.feature')" prop="original">
                                 <template slot-scope="scope">
-                                    <span
-                                        class="feature-name-ellipsis"
-                                        :title="scope.row.original + ' (' + scope.row.score_perc + '% variance for selected class)'"
-                                    >{{ scope.row.original }}</span>
+                                    <help-tooltip
+                                        :content="getFeatureScoreTooltip(scope.row)"
+                                        placement="top"
+                                        :inline="false"
+                                        :max-width="320"
+                                    >
+                                        <span class="feature-name-ellipsis">{{ scope.row.original }}</span>
+                                    </help-tooltip>
                                 </template>
                             </el-table-column>
-                            <el-table-column min-width="56" align="center" label="Rank" prop="rank">
+                            <el-table-column min-width="74" align="center" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.rank')" prop="rank">
+                                <template slot="header">
+                                    <span class="vi-th-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.rank") }}</span>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.rank_tooltip')" placement="top" :max-width="260"></help-tooltip>
+                                    </span>
+                                </template>
                                 <template slot-scope="scope">
                                     <span v-if="scope.row.rank !== undefined && scope.row.rank !== null && scope.row.rank !== ''">{{ scope.row.rank }}</span>
-                                    <span v-else>N/A</span>
+                                    <span v-else>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.not_available") }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column min-width="64" align="center" label="Score" prop="score_perc">
+                            <el-table-column min-width="80" align="center" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.score')" prop="score_perc">
+                                <template slot="header">
+                                    <span class="vi-th-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.score") }}</span>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.score_tooltip')" placement="top" :max-width="280"></help-tooltip>
+                                    </span>
+                                </template>
                                 <template slot-scope="scope">
                                     <span v-if="scope.row.score_perc !== undefined && scope.row.score_perc !== null && scope.row.score_perc !== ''">{{ scope.row.score_perc }}</span>
-                                    <span v-else>N/A</span>
+                                    <span v-else>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.not_available") }}</span>
                                 </template>
                             </el-table-column>
-                            <el-table-column width="46" align="center" label="PDP">
+                            <el-table-column width="68" align="center" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.pdp')">
+                                <template slot="header">
+                                    <span class="vi-th-help">
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.pdp") }}</span>
+                                        <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.pdp_tooltip')" placement="top" :max-width="280"></help-tooltip>
+                                    </span>
+                                </template>
                                 <template slot-scope="scope">
-                                    <el-button
-                                        type="text"
-                                        size="mini"
-                                        icon="el-icon-data-line"
-                                        class="row-explain-btn"
-                                        title="Explain feature in PDP / ICE"
-                                        :aria-label="'Explain ' + (scope.row.original || scope.row.feature_name || 'feature') + ' in PDP / ICE'"
-                                        @click.stop="explainSingleFeatureInPdp(scope.row)"
-                                    ></el-button>
+                                    <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.explain_row_tooltip')" placement="left">
+                                        <el-button
+                                            type="text"
+                                            size="mini"
+                                            icon="el-icon-data-line"
+                                            class="row-explain-btn"
+                                            :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.explain_row_aria', { feature: scope.row.original || scope.row.feature_name || $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.feature_fallback') })"
+                                            @click.stop="explainSingleFeatureInPdp(scope.row)"
+                                        ></el-button>
+                                    </help-tooltip>
                                 </template>
                             </el-table-column>
                         </el-table>
@@ -188,45 +215,63 @@
                     <div v-if="displayVariableImportance.length > 0 || consensusResult || consensusLoading">
                         <!-- Full-Visibility Responsive 6-Mode Pill Bar + Inline Consensus Settings Popover -->
                         <div class="varimp-mode-bar">
-                            <div class="varimp-mode-pills" role="tablist" aria-label="Variable importance visualization modes">
-                                <button
+                            <div class="varimp-mode-pills" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.tablist_aria')">
+                                <help-tooltip
                                     v-for="mTab in chartModeOptions"
                                     :key="mTab.key"
-                                    type="button"
-                                    role="tab"
-                                    :aria-selected="activeChartTab === mTab.key ? 'true' : 'false'"
-                                    class="varimp-mode-pill"
-                                    :class="{ 'is-active': activeChartTab === mTab.key }"
-                                    @click="activeChartTab = mTab.key"
+                                    :content="mTab.tooltip"
+                                    placement="top"
+                                    :max-width="290"
                                 >
-                                    <i :class="mTab.icon" aria-hidden="true"></i>
-                                    <span>{{ mTab.label }}</span>
-                                </button>
+                                    <button
+                                        type="button"
+                                        role="tab"
+                                        :aria-selected="activeChartTab === mTab.key ? 'true' : 'false'"
+                                        class="varimp-mode-pill"
+                                        :class="{ 'is-active': activeChartTab === mTab.key }"
+                                        @click="activeChartTab = mTab.key"
+                                    >
+                                        <i :class="mTab.icon" aria-hidden="true"></i>
+                                        <span>{{ mTab.label }}</span>
+                                    </button>
+                                </help-tooltip>
                             </div>
 
                             <div v-if="isConsensusTabActive" class="varimp-consensus-popover-wrap">
-                                <el-popover placement="bottom-end" width="320" trigger="click">
+                                <el-popover placement="bottom-end" width="330" trigger="click">
                                     <div class="consensus-popover-body">
-                                        <div class="cpop-title">Consensus &amp; Pareto Parameters</div>
+                                        <div class="cpop-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.title") }}</div>
                                         <div class="cpop-row">
-                                            <span>Top-K Panel Limit</span>
+                                            <span class="cpop-label">
+                                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.top_k_limit") }}</span>
+                                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.top_k_limit_tooltip')" placement="left" :max-width="260"></help-tooltip>
+                                            </span>
                                             <el-input-number v-model="consensusForm.topKMax" :min="5" :max="50" size="mini" controls-position="right"></el-input-number>
                                         </div>
                                         <div class="cpop-row">
-                                            <span>Pareto CV Folds</span>
+                                            <span class="cpop-label">
+                                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.cv_folds") }}</span>
+                                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.cv_folds_tooltip')" placement="left" :max-width="260"></help-tooltip>
+                                            </span>
                                             <el-input-number v-model="consensusForm.cvFolds" :min="3" :max="10" size="mini" controls-position="right"></el-input-number>
                                         </div>
                                         <div class="cpop-row">
-                                            <span>Pareto Engine</span>
+                                            <span class="cpop-label">
+                                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.pareto_engine") }}</span>
+                                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.pareto_engine_tooltip')" placement="left" :max-width="260"></help-tooltip>
+                                            </span>
                                             <el-select v-model="consensusForm.paretoEngine" size="mini" style="width: 120px">
-                                                <el-option label="Auto" value="auto"></el-option>
+                                                <el-option :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.engine_auto')" value="auto"></el-option>
                                                 <el-option label="ranger" value="ranger"></el-option>
                                                 <el-option label="rf" value="rf"></el-option>
                                                 <el-option label="glmnet" value="glmnet"></el-option>
                                             </el-select>
                                         </div>
                                         <div class="cpop-row">
-                                            <span>Min BTM Overlap</span>
+                                            <span class="cpop-label">
+                                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.min_btm_overlap") }}</span>
+                                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.min_btm_overlap_tooltip')" placement="left" :max-width="260"></help-tooltip>
+                                            </span>
                                             <el-input-number v-model="consensusForm.minModuleSize" :min="2" :max="15" size="mini" controls-position="right"></el-input-number>
                                         </div>
                                         <div class="cpop-actions">
@@ -237,24 +282,26 @@
                                                 :loading="consensusLoading"
                                                 @click="loadConsensus(true)"
                                             >
-                                                Recompute Consensus
+                                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.recompute") }}
                                             </el-button>
                                         </div>
                                     </div>
                                     <el-button slot="reference" size="mini" plain round icon="el-icon-setting">
-                                        Parameters
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.button") }}
                                     </el-button>
                                 </el-popover>
-                                <el-button
-                                    size="mini"
-                                    type="primary"
-                                    plain
-                                    round
-                                    icon="el-icon-refresh"
-                                    :loading="consensusLoading"
-                                    title="Refresh multi-model consensus analysis"
-                                    @click="loadConsensus(true)"
-                                ></el-button>
+                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.refresh_tooltip')" placement="top">
+                                    <el-button
+                                        size="mini"
+                                        type="primary"
+                                        plain
+                                        round
+                                        icon="el-icon-refresh"
+                                        :loading="consensusLoading"
+                                        :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.parameters.refresh_tooltip')"
+                                        @click="loadConsensus(true)"
+                                    ></el-button>
+                                </help-tooltip>
                             </div>
                         </div>
 
@@ -267,16 +314,16 @@
                                 <div class="prompt-body">
                                     <i class="el-icon-warning-outline prompt-icon" aria-hidden="true"></i>
                                     <div class="prompt-copy">
-                                        <div class="prompt-title">Too many features selected ({{ selectedVariableImp.length }}/25).</div>
-                                        <div class="prompt-desc">Select up to 25 features in the left table to render cohort distributions.</div>
+                                        <div class="prompt-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.dotplot.too_many_title", { count: selectedVariableImp.length }) }}</div>
+                                        <div class="prompt-desc">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.dotplot.too_many_desc") }}</div>
                                     </div>
                                 </div>
                                 <div class="prompt-actions">
                                     <el-button size="mini" type="primary" round @click="selectTopFeatures(5)">
-                                        Select top {{ topFeatureSelectCount }}
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.dotplot.select_top", { count: topFeatureSelectCount }) }}
                                     </el-button>
                                     <el-button size="mini" plain round @click="clearSelectedFeatures">
-                                        Clear
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.clear") }}
                                     </el-button>
                                 </div>
                             </div>
@@ -284,8 +331,8 @@
                                 <div class="prompt-body">
                                     <i class="el-icon-s-data prompt-icon" aria-hidden="true"></i>
                                     <div class="prompt-copy">
-                                        <div class="prompt-title">Select at least one feature to display cohort distributions (up to 25).</div>
-                                        <div class="prompt-desc">Check rows in the importance table or preview the top ranked biomarkers in one click.</div>
+                                        <div class="prompt-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.dotplot.empty_title") }}</div>
+                                        <div class="prompt-desc">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.dotplot.empty_desc") }}</div>
                                     </div>
                                 </div>
                                 <div class="prompt-actions">
@@ -297,36 +344,36 @@
                                         icon="el-icon-magic-stick"
                                         @click="selectTopFeatures(5)"
                                     >
-                                        Select top {{ topFeatureSelectCount }}
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.dotplot.select_top", { count: topFeatureSelectCount }) }}
                                     </el-button>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Mode 2: Normalized 0-100% Variable Importance Bars -->
+                        <!-- Mode 2: Normalized 0-100 Variable Importance Bars -->
                         <div v-else-if="activeChartTab === 'variable_importance_chart'" key="vi-pane-bars">
                             <div class="varimp-chart-toolbar">
                                 <div class="toolbar-control">
-                                    <span class="toolbar-label">{{ $te("views.apps.supervised_learning.exploration.varimp.top_n") ? $t("views.apps.supervised_learning.exploration.varimp.top_n") : "Top features" }}:</span>
+                                    <span class="toolbar-label">{{ $t("views.apps.supervised_learning.exploration.varimp.top_n") }}:</span>
                                     <el-radio-group v-model="chartTopN" size="mini" @change="rebuildChartFromCache">
                                         <el-radio-button :label="10">10</el-radio-button>
                                         <el-radio-button :label="20">20</el-radio-button>
                                         <el-radio-button :label="25">25</el-radio-button>
-                                        <el-radio-button :label="0">All</el-radio-button>
+                                        <el-radio-button :label="0">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.bars.all") }}</el-radio-button>
                                     </el-radio-group>
                                 </div>
                                 <div v-if="selectedModelsIDs.length > 1 || distinctChartModelCount > 1" class="toolbar-control">
-                                    <span class="toolbar-label">{{ $te("views.apps.supervised_learning.exploration.varimp.group_by") ? $t("views.apps.supervised_learning.exploration.varimp.group_by") : "Group by" }}:</span>
+                                    <span class="toolbar-label">{{ $t("views.apps.supervised_learning.exploration.varimp.group_by") }}:</span>
                                     <el-radio-group v-model="chartGroupBy" size="mini" @change="rebuildChartFromCache">
-                                        <el-radio-button label="model">Model</el-radio-button>
-                                        <el-radio-button label="class">Class</el-radio-button>
+                                        <el-radio-button :label="'model'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.bars.group_model") }}</el-radio-button>
+                                        <el-radio-button :label="'class'">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.bars.group_class") }}</el-radio-button>
                                     </el-radio-group>
                                 </div>
                                 <span v-if="totalChartFeatureCount > 0" class="toolbar-note">
-                                    {{ visibleChartFeatureCount }} / {{ totalChartFeatureCount }} features (0–100% scale)
+                                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.bars.feature_count_note", { visible: visibleChartFeatureCount, total: totalChartFeatureCount }) }}
                                 </span>
                             </div>
-                            <div v-loading="chartLoading" element-loading-text="Loading chart data..." class="varimp-chart-surface">
+                            <div v-loading="chartLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_chart')" class="varimp-chart-surface">
                                 <category-stack
                                     v-if="visibleChartFeatureCount > 0"
                                     className="variable-importance-features-chart"
@@ -337,7 +384,7 @@
                                 ></category-stack>
                                 <el-alert
                                     v-else-if="!chartLoading"
-                                    title="No variable importance scores available for this selection."
+                                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.bars.no_scores')"
                                     type="info"
                                     show-icon
                                     :closable="false"
@@ -354,7 +401,7 @@
                                 :resample-id="selectedFeatureSetId"
                                 @explain-feature="explainRemappedFeatureInPdp"
                             ></cross-model-heatmap>
-                            <el-empty v-else-if="!consensusLoading" description="Computing cross-model importance concordance matrix..."></el-empty>
+                            <el-empty v-else-if="!consensusLoading" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.heatmap_empty')"></el-empty>
                         </div>
 
                         <!-- Mode 4: Signed Multi-Model Consensus Leaderboard -->
@@ -362,7 +409,7 @@
                             <div v-if="consensusError" class="consensus-error-box">
                                 <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
                             </div>
-                            <div v-loading="consensusLoading" element-loading-text="Computing consensus ranking, Pareto panel & BTM enrichment...">
+                            <div v-loading="consensusLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_consensus')">
                                 <div v-if="consensusResult">
                                     <div class="consensus-table-actions">
                                         <el-input
@@ -370,21 +417,21 @@
                                             size="mini"
                                             clearable
                                             prefix-icon="el-icon-search"
-                                            placeholder="Filter consensus features..."
+                                            :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.search_placeholder')"
                                             style="max-width: 240px;"
                                         ></el-input>
                                         <div class="consensus-action-btns">
                                             <el-tag v-if="excludedFlatModelsCount > 0" size="mini" type="warning" effect="plain">
-                                                {{ excludedFlatModelsCount }} flat stump excluded
+                                                {{ $tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.flat_stump_excluded", excludedFlatModelsCount, { count: excludedFlatModelsCount }) }}
                                             </el-tag>
-                                            <el-tag v-if="consensusCached" size="mini" type="info" effect="plain">Cached</el-tag>
+                                            <el-tag v-if="consensusCached" size="mini" type="info" effect="plain">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.cached") }}</el-tag>
                                             <el-button
                                                 v-if="consensusResult.leaderboardCsvHash"
                                                 size="mini"
                                                 icon="el-icon-download"
                                                 @click="downloadConsensusCsv"
                                             >
-                                                Leaderboard CSV
+                                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.leaderboard_csv") }}
                                             </el-button>
                                         </div>
                                     </div>
@@ -396,49 +443,49 @@
                                         max-height="420"
                                         style="width: 100%;"
                                     >
-                                        <el-table-column prop="consensusRank" label="Rank" width="66" align="center" sortable>
+                                        <el-table-column prop="consensusRank" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.rank')" width="66" align="center" sortable>
                                             <template slot-scope="scope">
                                                 {{ scope.row.consensusRank != null ? scope.row.consensusRank : (scope.row.rank != null ? scope.row.rank : "-") }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="original" label="Feature" min-width="155" show-overflow-tooltip sortable>
+                                        <el-table-column prop="original" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.feature')" min-width="155" show-overflow-tooltip sortable>
                                             <template slot-scope="scope">
                                                 <span :title="scope.row.original && scope.row.feature && scope.row.original !== scope.row.feature ? (scope.row.original + ' (' + scope.row.feature + ')') : (scope.row.original || scope.row.feature)">
                                                     {{ scope.row.original || scope.row.feature || "-" }}
                                                 </span>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="consensusScore" label="Consensus" width="98" align="center" sortable>
+                                        <el-table-column prop="consensusScore" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.consensus')" width="98" align="center" sortable>
                                             <template slot-scope="scope">
                                                 <strong>{{ formatConsensusNumber(scope.row.consensusScore, 2) }}</strong>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="medianRank" label="Med. Rank" width="92" align="center" sortable>
+                                        <el-table-column prop="medianRank" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.median_rank')" width="92" align="center" sortable>
                                             <template slot-scope="scope">
                                                 {{ formatConsensusNumber(scope.row.medianRank, 1) }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="nModelsPresent" label="Models" width="84" align="center" sortable>
+                                        <el-table-column prop="nModelsPresent" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.models')" width="84" align="center" sortable>
                                             <template slot-scope="scope">
                                                 {{ formatConsensusModelsCount(scope.row) }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="top20AgreementPct" label="Stability %" width="98" align="center" sortable>
+                                        <el-table-column prop="top20AgreementPct" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.stability_pct')" width="98" align="center" sortable>
                                             <template slot-scope="scope">
                                                 {{ formatConsensusStability(scope.row) }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="direction" label="Direction" min-width="115" show-overflow-tooltip>
+                                        <el-table-column prop="direction" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.direction')" min-width="115" show-overflow-tooltip>
                                             <template slot-scope="scope">
                                                 {{ scope.row.direction || scope.row.elevatedClass || "-" }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column label="Effect / Stat" min-width="152" align="center" show-overflow-tooltip>
+                                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.effect_stat')" min-width="152" align="center" show-overflow-tooltip>
                                             <template slot-scope="scope">
                                                 {{ formatConsensusEffect(scope.row) }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column label="BH FDR q" width="92" align="center">
+                                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.bh_fdr_q')" width="92" align="center">
                                             <template slot-scope="scope">
                                                 <el-tag
                                                     v-if="getConsensusRowQ(scope.row) !== null"
@@ -450,21 +497,29 @@
                                                 <span v-else>-</span>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column width="50" align="center" label="PDP">
+                                        <el-table-column width="68" align="center" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.pdp')">
+                                            <template slot="header">
+                                                <span class="vi-th-help">
+                                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.pdp") }}</span>
+                                                    <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.pdp_tooltip')" placement="top" :max-width="280"></help-tooltip>
+                                                </span>
+                                            </template>
                                             <template slot-scope="scope">
-                                                <el-button
-                                                    type="text"
-                                                    size="mini"
-                                                    icon="el-icon-data-line"
-                                                    class="row-explain-btn"
-                                                    title="Explain feature in 1D PDP / ICE"
-                                                    @click.stop="explainRemappedFeatureInPdp(scope.row.feature || scope.row.original)"
-                                                ></el-button>
+                                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.explain_row_tooltip')" placement="left">
+                                                    <el-button
+                                                        type="text"
+                                                        size="mini"
+                                                        icon="el-icon-data-line"
+                                                        class="row-explain-btn"
+                                                        :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.explain_row_aria', { feature: scope.row.original || scope.row.feature || $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.feature_fallback') })"
+                                                        @click.stop="explainRemappedFeatureInPdp(scope.row.feature || scope.row.original)"
+                                                    ></el-button>
+                                                </help-tooltip>
                                             </template>
                                         </el-table-column>
                                     </el-table>
                                 </div>
-                                <el-empty v-else-if="!consensusLoading" description="Click Refresh to compute multi-model rankings."></el-empty>
+                                <el-empty v-else-if="!consensusLoading" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.empty')"></el-empty>
                             </div>
                         </div>
 
@@ -473,28 +528,28 @@
                             <div v-if="consensusError" class="consensus-error-box">
                                 <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
                             </div>
-                            <div v-loading="consensusLoading" element-loading-text="Evaluating Pareto sparse signature curve...">
+                            <div v-loading="consensusLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_pareto')">
                                 <div v-if="consensusResult && consensusResult.pareto">
                                     <div class="pareto-summary-strip">
                                         <el-tag size="small" type="success" effect="plain">
-                                            Optimal 1-SE k*: {{ consensusResult.pareto.optimalK1SE || "-" }}
+                                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.optimal_k", { value: consensusResult.pareto.optimalK1SE || "-" }) }}
                                         </el-tag>
                                         <el-tag size="small" type="info" effect="plain">
-                                            Peak k: {{ consensusResult.pareto.bestK || "-" }}
+                                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.peak_k", { value: consensusResult.pareto.bestK || "-" }) }}
                                         </el-tag>
                                         <span v-if="paretoCurveChoices.length > 0" class="pareto-k-picker">
-                                            <span>Inspect k:</span>
+                                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.inspect_k") }}</span>
                                             <el-select v-model="selectedParetoK" size="mini" style="width: 110px;">
                                                 <el-option
                                                     v-for="pt in paretoCurveChoices"
                                                     :key="'k-' + pt.k"
-                                                    :label="'k = ' + pt.k"
+                                                    :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.k_option', { k: pt.k })"
                                                     :value="pt.k"
                                                 ></el-option>
                                             </el-select>
                                         </span>
                                         <span v-if="activeParetoPoint" class="pareto-ci-readout">
-                                            {{ activeParetoPoint.metricName || "Metric" }}:
+                                            {{ activeParetoPoint.metricName || $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.metric_fallback") }}:
                                             <strong>{{ formatConsensusNumber(activeParetoPoint.metricMean, 3) }}</strong>
                                             <span v-if="activeParetoPoint.ciLabel"> ({{ activeParetoPoint.ciLabel }})</span>
                                             <span v-if="activeParetoPoint.secondaryName && activeParetoPoint.secondaryMean !== null">
@@ -508,7 +563,7 @@
                                             :disabled="activeParetoPanelFeatures.length === 0"
                                             @click="handoffPanelToSimon"
                                         >
-                                            Train SIMON on Top-{{ activeParetoPanelFeatures.length }} Panel
+                                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.train_simon", { count: activeParetoPanelFeatures.length }) }}
                                         </el-button>
                                     </div>
                                     <div v-if="activeParetoPanelDisplayItems.length > 0" class="pareto-feature-chips">
@@ -525,7 +580,7 @@
                                     <plot-viewer
                                         v-if="paretoPlotUrl || paretoSvgRaw"
                                         :src="paretoPlotUrl"
-                                        title="Pareto Performance vs. Panel Size Curve"
+                                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.plot_title')"
                                         :filename="'pareto_panel_r' + selectedFeatureSetId"
                                         :loading="consensusLoading"
                                         :show-svg-download="Boolean(paretoSvgRaw)"
@@ -537,7 +592,7 @@
                                         @download-svg="downloadSvgRaw(paretoSvgRaw, 'pareto_panel_r' + selectedFeatureSetId)"
                                     ></plot-viewer>
                                 </div>
-                                <el-empty v-else-if="!consensusLoading" description="Pareto sparse panel curve will load when consensus runs."></el-empty>
+                                <el-empty v-else-if="!consensusLoading" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.empty')"></el-empty>
                             </div>
                         </div>
 
@@ -546,23 +601,23 @@
                             <div v-if="consensusError" class="consensus-error-box">
                                 <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
                             </div>
-                            <div v-loading="consensusLoading" element-loading-text="Running Blood Transcription Module (BTM) enrichment...">
+                            <div v-loading="consensusLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_btm')">
                                 <div v-if="consensusResult && consensusResult.btmEnrichment">
                                     <el-alert
                                         v-if="consensusResult.btmEnrichment.status !== 'ok'"
                                         type="info"
                                         :title="btmUnavailableTitle"
-                                        :description="consensusResult.btmEnrichment.statusNote || 'BTM enrichment requires human HGNC gene symbols; non-gene analytes (metabolites, cytokines, flow markers) safely bypass module enrichment.'"
+                                        :description="consensusResult.btmEnrichment.statusNote || $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.fallback_note')"
                                         show-icon
                                         :closable="false"
                                     ></el-alert>
                                     <template v-else>
                                         <div class="btm-summary-pills">
                                             <el-tag size="small" type="success" effect="plain">
-                                                Matched Gene Symbols: {{ consensusResult.btmEnrichment.matchedFeaturesCount }} / {{ consensusResult.btmEnrichment.totalFeatures }}
+                                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.matched_genes", { matched: consensusResult.btmEnrichment.matchedFeaturesCount, total: consensusResult.btmEnrichment.totalFeatures }) }}
                                             </el-tag>
                                             <el-tag size="small" type="info" effect="plain">
-                                                Target Set Size: {{ consensusResult.btmEnrichment.targetSetSize }}
+                                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.target_set_size", { size: consensusResult.btmEnrichment.targetSetSize }) }}
                                             </el-tag>
                                         </div>
                                         <el-table
@@ -573,15 +628,15 @@
                                             max-height="320"
                                             style="width: 100%; margin-bottom: 12px;"
                                         >
-                                            <el-table-column prop="moduleId" label="ID" width="90"></el-table-column>
-                                            <el-table-column prop="moduleName" label="BTM Module" min-width="180"></el-table-column>
-                                            <el-table-column prop="overlapCount" label="Overlap" width="80" align="center"></el-table-column>
-                                            <el-table-column label="ORA q" width="95" align="center">
+                                            <el-table-column prop="moduleId" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.columns.id')" width="90"></el-table-column>
+                                            <el-table-column prop="moduleName" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.columns.module')" min-width="180"></el-table-column>
+                                            <el-table-column prop="overlapCount" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.columns.overlap')" width="80" align="center"></el-table-column>
+                                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.columns.ora_q')" width="95" align="center">
                                                 <template slot-scope="scope">
                                                     {{ formatConsensusPVal(scope.row.oraFDR != null ? scope.row.oraFDR : (scope.row.oraQValue != null ? scope.row.oraQValue : scope.row.oraPValue)) }}
                                                 </template>
                                             </el-table-column>
-                                            <el-table-column label="Wilcox q" width="95" align="center">
+                                            <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.columns.wilcox_q')" width="95" align="center">
                                                 <template slot-scope="scope">
                                                     {{ formatConsensusPVal(scope.row.wilcoxFDR != null ? scope.row.wilcoxFDR : (scope.row.wilcoxonQValue != null ? scope.row.wilcoxonQValue : (scope.row.wilcoxPValue != null ? scope.row.wilcoxPValue : scope.row.wilcoxonPValue))) }}
                                                 </template>
@@ -590,7 +645,7 @@
                                         <plot-viewer
                                             v-if="btmPlotUrl || btmSvgRaw"
                                             :src="btmPlotUrl"
-                                            title="BTM Module Enrichment"
+                                            :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.plot_title')"
                                             :filename="'btm_enrichment_r' + selectedFeatureSetId"
                                             :loading="consensusLoading"
                                             :show-svg-download="Boolean(btmSvgRaw)"
@@ -603,7 +658,7 @@
                                         ></plot-viewer>
                                     </template>
                                 </div>
-                                <el-empty v-else-if="!consensusLoading" description="BTM enrichment results will appear after consensus runs."></el-empty>
+                                <el-empty v-else-if="!consensusLoading" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.empty')"></el-empty>
                             </div>
                         </div>
                     </div>
@@ -612,7 +667,7 @@
         </div>
         <!-- ELSE if Tab is DISABLED -->
         <div v-else>
-            <el-alert title="Notification" description="Unfortunately this function is currently disabled." type="warning" style="margin-top: 12px" show-icon :closable="false"></el-alert>
+            <el-alert :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.alert.disabled_title')" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.alert.disabled_description')" type="warning" style="margin-top: 12px" show-icon :closable="false"></el-alert>
         </div>
     </div>
 </template>
@@ -767,32 +822,34 @@ export default {
                 total_items: 0,
                 selectedOutcomeOptionsIDs: []
             },
-            tableSortOptions: [
-                {
-                    label: "Feature name",
-                    key: "feature_name"
-                },
-                {
-                    label: "Rank",
-                    key: "rank"
-                },
-                {
-                    label: "Score",
-                    key: "score_perc"
-                },
-                {
-                    label: "Model",
-                    key: "model_internal_id"
-                },
-                {
-                    label: "Outcome",
-                    key: "class_original"
-                }
-            ],
             downloadLoading: false
         };
     },
     computed: {
+        tableSortOptions: function() {
+            return [
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.sort_options.feature_name"),
+                    key: "feature_name"
+                },
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.sort_options.rank"),
+                    key: "rank"
+                },
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.sort_options.score_perc"),
+                    key: "score_perc"
+                },
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.sort_options.model_internal_id"),
+                    key: "model_internal_id"
+                },
+                {
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.filters.sort_options.class_original"),
+                    key: "class_original"
+                }
+            ];
+        },
         topFeatureSelectCount() {
             var rows = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
             var seen = Object.create(null);
@@ -879,14 +936,44 @@ export default {
                 this.activeChartTab === "btmEnrichment"
             );
         },
-        chartModeOptions() {
+        chartModeOptions: function() {
             return [
-                { key: "variable_importance_chart", label: "Importance Bars", icon: "el-icon-s-data" },
-                { key: "crossModelHeatmap", label: "Model Heatmap", icon: "el-icon-menu" },
-                { key: "features_across_dataset", label: "Cohort Dotplot", icon: "el-icon-aim" },
-                { key: "consensusLeaderboard", label: "Consensus Table", icon: "el-icon-trophy" },
-                { key: "paretoPanel", label: "Pareto Panel", icon: "el-icon-data-line" },
-                { key: "btmEnrichment", label: "BTM Modules", icon: "el-icon-connection" }
+                {
+                    key: "variable_importance_chart",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.importance_bars"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.importance_bars_tooltip"),
+                    icon: "el-icon-s-data"
+                },
+                {
+                    key: "crossModelHeatmap",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.model_heatmap"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.model_heatmap_tooltip"),
+                    icon: "el-icon-menu"
+                },
+                {
+                    key: "features_across_dataset",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.cohort_dotplot"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.cohort_dotplot_tooltip"),
+                    icon: "el-icon-aim"
+                },
+                {
+                    key: "consensusLeaderboard",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.consensus_table"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.consensus_table_tooltip"),
+                    icon: "el-icon-trophy"
+                },
+                {
+                    key: "paretoPanel",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.pareto_panel"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.pareto_panel_tooltip"),
+                    icon: "el-icon-data-line"
+                },
+                {
+                    key: "btmEnrichment",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.btm_modules"),
+                    tooltip: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.btm_modules_tooltip"),
+                    icon: "el-icon-connection"
+                }
             ];
         },
         excludedFlatModelsCount() {
@@ -907,19 +994,22 @@ export default {
             if (topRow) {
                 var effStr = this.formatConsensusEffect(topRow);
                 cards.push({
-                    eyebrow: "#1 Consensus Biomarker",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.top_consensus_eyebrow"),
                     value: String(topRow.original || topRow.feature || "-"),
-                    badge: "Score " + this.formatConsensusNumber(topRow.consensusScore, 1),
-                    subtitle: (topRow.direction || topRow.elevatedClass || "Top ranked") + (effStr && effStr !== "-" ? " | " + effStr : ""),
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.score_badge", { score: this.formatConsensusNumber(topRow.consensusScore, 1) }),
+                    subtitle: (topRow.direction || topRow.elevatedClass || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.top_ranked_fallback")) + (effStr && effStr !== "-" ? " | " + effStr : ""),
                     tone: "primary"
                 });
             } else {
                 var r0 = rows[0];
+                var r0Model = String((r0 && r0.model_internal_id) || "-");
                 cards.push({
-                    eyebrow: "#1 Ranked Biomarker",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.top_ranked_eyebrow"),
                     value: String((r0 && (r0.original || r0.feature_name)) || "-"),
-                    badge: r0 && r0.score_perc != null ? Number(r0.score_perc).toFixed(1) + "%" : "",
-                    subtitle: "Model " + String((r0 && r0.model_internal_id) || "-") + (this.consensusLoading ? " (computing consensus...)" : ""),
+                    badge: r0 && r0.score_perc != null ? Number(r0.score_perc).toFixed(1) : "",
+                    subtitle: this.consensusLoading
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.model_subtitle_computing", { model: r0Model })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.model_subtitle", { model: r0Model }),
                     tone: "primary"
                 });
             }
@@ -934,16 +1024,16 @@ export default {
                 : (cRes && Number(cRes.modelsEvaluated) > 0 ? Number(cRes.modelsEvaluated) : Math.max(0, matrixModels - nFlat));
             var nSelected = normalizeArray(this.selectedModelsIDs).length;
             cards.push({
-                eyebrow: "Cross-Model Concordance",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.concordance_eyebrow"),
                 value: nActiveModels > 0
-                    ? nActiveModels + (nActiveModels === 1 ? " Active Model" : " Active Models")
-                    : nSelected + (nSelected === 1 ? " Model" : " Models"),
+                    ? this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.active_models", nActiveModels, { count: nActiveModels })
+                    : this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.models_count", nSelected, { count: nSelected }),
                 badge: nFlat > 0
-                    ? nFlat + " flat excluded"
-                    : (topRow ? this.formatConsensusStability(topRow) + " top-20" : ""),
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.flat_excluded_badge", { count: nFlat })
+                    : (topRow ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.top20_badge", { pct: this.formatConsensusStability(topRow) }) : ""),
                 subtitle: topRow
-                    ? "Present in " + this.formatConsensusModelsCount(topRow) + " models | Med. rank " + this.formatConsensusNumber(topRow.medianRank, 1)
-                    : "Evaluating cross-model rank stability",
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.concordance_subtitle", { models: this.formatConsensusModelsCount(topRow), rank: this.formatConsensusNumber(topRow.medianRank, 1) })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.concordance_evaluating"),
                 tone: nActiveModels >= 2 ? "emerald" : "neutral"
             });
 
@@ -959,14 +1049,20 @@ export default {
                 }
             }
             cards.push({
-                eyebrow: "Optimal 1-SE Sparse Panel",
-                value: optK ? "k* = " + String(optK) + " features" : (this.consensusLoading ? "Evaluating..." : "Pending"),
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.pareto_eyebrow"),
+                value: optK
+                    ? this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.pareto_features", Number(optK), { count: String(optK) })
+                    : (this.consensusLoading
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.evaluating")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.pending")),
                 badge: optPt && optPt.metricMean != null && !isNaN(Number(optPt.metricMean))
                     ? (optPt.metricName || "CV") + " " + Number(optPt.metricMean).toFixed(3)
                     : "",
                 subtitle: optPt && optPt.ciLabel
                     ? optPt.ciLabel
-                    : (pareto && pareto.bestK ? "Peak CV performance at k = " + String(pareto.bestK) : "1-SE parsimony rule across CV folds"),
+                    : (pareto && pareto.bestK
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.peak_cv_subtitle", { k: String(pareto.bestK) })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.parsimony_subtitle")),
                 tone: "indigo"
             });
 
@@ -993,14 +1089,16 @@ export default {
                 : (lb.length || Number(this.totalChartFeatureCount) || Number(this.paginateVariableImpData.total_items) || rows.length);
             var btmOk = cRes && cRes.btmEnrichment && cRes.btmEnrichment.status === "ok" && this.btmModulesRows.length > 0;
             cards.push({
-                eyebrow: "Univariate BH-FDR Screen",
-                value: lb.length > 0 ? sig05 + " / " + totalFeat + " (q < 0.05)" : totalFeat + " features",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.fdr_eyebrow"),
+                value: lb.length > 0
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.fdr_sig_value", { sig: sig05, total: totalFeat })
+                    : this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.features_count", totalFeat, { count: totalFeat }),
                 badge: sig10 > sig05
-                    ? sig10 + " at q < 0.10"
-                    : (minQ !== null ? "min q " + this.formatConsensusPVal(minQ) : ""),
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.fdr_q10_badge", { count: sig10 })
+                    : (minQ !== null ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.fdr_min_q_badge", { value: this.formatConsensusPVal(minQ) }) : ""),
                 subtitle: btmOk
-                    ? this.btmModulesRows.length + " enriched BTM immune modules"
-                    : "Benjamini-Hochberg FDR adjusted univariate effect test",
+                    ? this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.btm_enriched_subtitle", this.btmModulesRows.length, { count: this.btmModulesRows.length })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.kpi.fdr_subtitle"),
                 tone: sig05 > 0 ? "amber" : "neutral"
             });
 
@@ -1030,6 +1128,7 @@ export default {
             if (!this.consensusResult || !this.consensusResult.pareto) {
                 return [];
             }
+            var self = this;
             return normalizeArray(this.consensusResult.pareto.curve).map(function(pt) {
                 var mean = pt && pt.meanScore !== undefined
                     ? pt.meanScore
@@ -1039,7 +1138,7 @@ export default {
                 var secMean = pt && pt.secondaryMean !== undefined ? pt.secondaryMean : null;
                 var secName = pt && (pt.secondaryMetricName || pt.secondaryMetric) ? String(pt.secondaryMetricName || pt.secondaryMetric) : "";
                 var ciLabel = lo !== null && hi !== null && !isNaN(Number(lo)) && !isNaN(Number(hi))
-                    ? "95% CI: " + Number(lo).toFixed(3) + " - " + Number(hi).toFixed(3)
+                    ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.ci_label", { low: Number(lo).toFixed(3), high: Number(hi).toFixed(3) })
                     : "";
                 return {
                     k: Number(pt.k || pt.panelSize || 0),
@@ -1125,15 +1224,17 @@ export default {
         btmUnavailableTitle() {
             var status = this.consensusResult && this.consensusResult.btmEnrichment ? String(this.consensusResult.btmEnrichment.status || "") : "";
             if (status === "no_gene_matches" || status === "no_gene_symbols") {
-                return "Non-Gene Feature Set Detected";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.unavailable.no_genes");
             }
             if (status === "no_eligible_modules") {
-                return "No Eligible Immune Modules Met Overlap Threshold";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.unavailable.no_eligible");
             }
             if (status === "error") {
-                return "BTM Enrichment Error";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.unavailable.error");
             }
-            return "BTM Enrichment Not Available (" + (status || "skipped") + ")";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.unavailable.generic", {
+                status: status || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.unavailable.skipped")
+            });
         }
     },
     created() {
@@ -1218,6 +1319,18 @@ export default {
         this._rawChartRows = null;
     },
     methods: {
+        getFeatureScoreTooltip: function(row) {
+            var feature = (row && (row.original || row.feature_name)) || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.feature_fallback");
+            if (row && row.score_perc !== undefined && row.score_perc !== null && row.score_perc !== "") {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.feature_score_tooltip", {
+                    feature: feature,
+                    score: row.score_perc
+                });
+            }
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.table.feature_score_unavailable_tooltip", {
+                feature: feature
+            });
+        },
         getStorageScope() {
             var qid = this.effectiveQueueId;
             var sid = parsePositiveInt(this.selectedFeatureSetId);
@@ -1610,7 +1723,7 @@ export default {
             this.$emit("explain-features", {
                 features: features,
                 plotKeys: ["iml_featureeffect_pdp_ice"],
-                source: "Variable Importance"
+                source: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.source_name")
             });
         },
         explainTopFeaturesInPdp(maxCount) {
@@ -1622,7 +1735,7 @@ export default {
             this.$emit("explain-features", {
                 features: features,
                 plotKeys: ["iml_featureeffect_pdp_ice"],
-                source: "Variable Importance"
+                source: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.source_name")
             });
         },
         explainSingleFeatureInPdp(row) {
@@ -1633,7 +1746,7 @@ export default {
             this.$emit("explain-features", {
                 features: features,
                 plotKeys: ["iml_featureeffect_pdp_ice"],
-                source: "Variable Importance"
+                source: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.source_name")
             });
         },
         explainRemappedFeatureInPdp(featKey) {
@@ -1644,7 +1757,7 @@ export default {
             this.$emit("explain-features", {
                 features: [key],
                 plotKeys: ["iml_featureeffect_pdp_ice"],
-                source: "Variable Importance"
+                source: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.source_name")
             });
         },
         syncTopFeaturesToSession(rows, fromConsensus) {
@@ -1891,7 +2004,7 @@ export default {
                     this._chartInFlightKey = "";
                     console.error("Error fetching variable importance:", error);
                     this.$message({
-                        message: "Error fetching variable importance data.",
+                        message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.messages.fetch_error"),
                         type: "error"
                     });
                     this.chartLoading = false;
@@ -1911,12 +2024,15 @@ export default {
                 return;
             }
 
+            var overallLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.overall");
+            var unknownLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.unknown");
+
             // O(1) lookup map from drm_id -> class_original
             var outcomeLabelMap = Object.create(null);
             var opts = Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : [];
             for (var o = 0; o < opts.length; o++) {
                 if (opts[o] && typeof opts[o].id !== "undefined") {
-                    outcomeLabelMap[String(opts[o].id)] = opts[o].class_original || "Overall";
+                    outcomeLabelMap[String(opts[o].id)] = opts[o].class_original || overallLabel;
                 }
             }
 
@@ -1948,17 +2064,17 @@ export default {
                 if (!item) {
                     continue;
                 }
-                var feature = item.original || item.feature_name || "Unknown";
+                var feature = item.original || item.feature_name || unknownLabel;
                 var score = parseFloat(item.score_perc);
                 if (!isFinite(score)) {
                     score = 0;
                 }
 
                 var drmKey = String(item.drm_id);
-                var className = item.class_original || outcomeLabelMap[drmKey] || (item.drm_id === 0 || drmKey === "0" ? "Overall" : "Class " + drmKey);
+                var className = item.class_original || outcomeLabelMap[drmKey] || (item.drm_id === 0 || drmKey === "0" ? overallLabel : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.class_numbered", { id: drmKey }));
                 var modelLabel = item.model_internal_id
                     ? (item.model_id ? item.model_internal_id + " (#" + item.model_id + ")" : String(item.model_internal_id))
-                    : "Model #" + String(item.model_id || "");
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.labels.model_numbered", { id: String(item.model_id || "") });
 
                 var seriesName = groupBy === "model" ? modelLabel : className;
 
@@ -1986,7 +2102,7 @@ export default {
             }
 
             // Drop all-zero "Overall" series when per-class > 0 series exist (prevents flat rpart from adding a dead zero bar)
-            if (groupBy === "class" && seriesOrder.length > 1 && seriesSeen["Overall"]) {
+            if (groupBy === "class" && seriesOrder.length > 1 && seriesSeen[overallLabel]) {
                 var overallMax = 0;
                 var otherMax = 0;
                 var allFNames = Object.keys(aggMap);
@@ -1997,7 +2113,7 @@ export default {
                         var skName = fKeys[fk];
                         var bkt = fObj[skName];
                         var mScore = bkt && bkt.count > 0 ? bkt.sum / bkt.count : 0;
-                        if (skName === "Overall") {
+                        if (skName === overallLabel) {
                             if (mScore > overallMax) {
                                 overallMax = mScore;
                             }
@@ -2008,7 +2124,7 @@ export default {
                 }
                 if (overallMax <= 0 && otherMax > 0) {
                     seriesOrder = seriesOrder.filter(function(sn) {
-                        return sn !== "Overall";
+                        return sn !== overallLabel;
                     });
                 }
             }
@@ -2219,7 +2335,8 @@ export default {
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
                     if (!msg || typeof msg !== "object" || (data && data.success === false)) {
-                        self.consensusError = (data && (data.error || data.message)) || "Failed to compute consensus variable importance.";
+                        self.consensusError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.messages.consensus_compute_failed");
+                        self.consensusLoading = false;
                         return;
                     }
                     self.consensusResult = msg;
@@ -2234,12 +2351,11 @@ export default {
                     if (Array.isArray(msg.leaderboard) && msg.leaderboard.length > 0) {
                         self.syncTopFeaturesToSession(normalizeArray(msg.leaderboard), true);
                     }
+                    self.consensusLoading = false;
                 })
                 .catch(function(err) {
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.consensusError = errMsg || (err && err.message) || "Failed to load consensus analysis.";
-                })
-                .finally(function() {
+                    self.consensusError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.messages.consensus_load_failed");
                     self.consensusLoading = false;
                 });
         },
@@ -2483,6 +2599,11 @@ export default {
         }
     },
     watch: {
+        "$i18n.locale": function() {
+            if (Array.isArray(this._rawChartRows)) {
+                this.rebuildChartFromCache();
+            }
+        },
         isActive(active) {
             this._isViewActive = Boolean(active);
             if (active) {
@@ -2730,11 +2851,26 @@ export default {
         color: #334155;
     }
 
+    .cpop-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        min-width: 0;
+    }
+
     .cpop-actions {
         margin-top: 10px;
         display: flex;
         justify-content: flex-end;
     }
+}
+
+.vi-th-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
 }
 
 @media only screen and (max-width: 1199px) {

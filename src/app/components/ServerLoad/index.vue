@@ -1,6 +1,6 @@
 <template>
     <div class="server-load sidebar-server-load">
-        <div class="server-load-heading">SERVER LOAD</div>
+        <div class="server-load-heading">{{ $t("components.ServerLoad.heading") }}</div>
         <el-row>
             <el-col :span="24">
                 <el-tooltip
@@ -63,60 +63,67 @@ export default {
             }
             return isFinite(raw) ? raw : 0;
         },
-        subtitleText() {
-            const info = this.resolvedLoadInfo;
-            const cpuCount =
+        subtitleText: function () {
+            var info = this.resolvedLoadInfo;
+            var cpuCount =
                 typeof info.cpu_count !== "undefined" && info.cpu_count !== null
                     ? Number(info.cpu_count)
                     : NaN;
-            const load1m =
+            var load1m =
                 typeof info.load_1m !== "undefined" && info.load_1m !== null
                     ? Number(info.load_1m)
                     : NaN;
             if (isFinite(cpuCount) && cpuCount > 0) {
-                const coresLabel = cpuCount + (cpuCount === 1 ? " core" : " cores");
+                var coresLabel = this.$tc("components.ServerLoad.cores", cpuCount, { count: cpuCount });
                 if (isFinite(load1m)) {
-                    return coresLabel + " \u00b7 1m load " + load1m.toFixed(2);
+                    return this.$t("components.ServerLoad.subtitle_cores_load", {
+                        cores: coresLabel,
+                        load: load1m.toFixed(2),
+                    });
                 }
-                return coresLabel + " \u00b7 1m load";
+                return this.$t("components.ServerLoad.subtitle_cores_only", { cores: coresLabel });
             }
             if (isFinite(load1m)) {
-                return "1m load " + load1m.toFixed(2);
+                return this.$t("components.ServerLoad.subtitle_load_only", { load: load1m.toFixed(2) });
             }
             return "";
         },
-        tooltipContent() {
-            const info = this.resolvedLoadInfo;
-            const pct = this.effectiveLoad;
-            const formattedPct = pct % 1 === 0 ? String(pct) : pct.toFixed(1).replace(/\.0$/, "");
-            const parts = ["CPU load: " + formattedPct + "%"];
+        tooltipContent: function () {
+            var info = this.resolvedLoadInfo;
+            var pct = this.effectiveLoad;
+            var formattedPct = pct % 1 === 0 ? String(pct) : pct.toFixed(1).replace(/\.0$/, "");
+            var parts = [this.$t("components.ServerLoad.tooltip_cpu_load", { pct: formattedPct })];
 
-            const load1m = typeof info.load_1m !== "undefined" && info.load_1m !== null ? Number(info.load_1m) : NaN;
-            const cpuCount = typeof info.cpu_count !== "undefined" && info.cpu_count !== null ? Number(info.cpu_count) : NaN;
+            var load1m = typeof info.load_1m !== "undefined" && info.load_1m !== null ? Number(info.load_1m) : NaN;
+            var cpuCount = typeof info.cpu_count !== "undefined" && info.cpu_count !== null ? Number(info.cpu_count) : NaN;
+            var hasCores = isFinite(cpuCount) && cpuCount > 0;
+            var coresText = hasCores ? this.$tc("components.ServerLoad.cores", cpuCount, { count: cpuCount }) : "";
             if (isFinite(load1m)) {
-                let loadStr = "1m avg " + load1m.toFixed(2);
-                if (isFinite(cpuCount) && cpuCount > 0) {
-                    loadStr += " / " + cpuCount + " cores";
+                if (hasCores) {
+                    parts.push(
+                        this.$t("components.ServerLoad.tooltip_load_avg_cores", {
+                            load: load1m.toFixed(2),
+                            cores: coresText,
+                        })
+                    );
+                } else {
+                    parts.push(this.$t("components.ServerLoad.tooltip_load_avg", { load: load1m.toFixed(2) }));
                 }
-                parts.push(loadStr);
-            } else if (isFinite(cpuCount) && cpuCount > 0) {
-                parts.push(cpuCount + " cores");
+            } else if (hasCores) {
+                parts.push(coresText);
             }
 
-            const memVal =
+            var memVal =
                 typeof info.memory !== "undefined" && info.memory !== null
                     ? Number(info.memory)
                     : (typeof info.ram !== "undefined" && info.ram !== null ? Number(info.ram) : NaN);
             if (isFinite(memVal)) {
-                parts.push("Memory: " + memVal.toFixed(1).replace(/\.0$/, "") + "%");
+                parts.push(this.$t("components.ServerLoad.tooltip_memory", { pct: memVal.toFixed(1).replace(/\.0$/, "") }));
             }
 
-            let summary = parts.join(" \u2022 ");
+            var summary = parts.join(" \u2022 ");
             if (pct > 100) {
-                const highNote = this.$te("components.ServerLoad.high_load_tooltip")
-                    ? this.$t("components.ServerLoad.high_load_tooltip")
-                    : "Linux 1-minute load average exceeds 100% of CPU core capacity (tasks are queued for CPU time).";
-                summary += " \u2014 " + highNote;
+                summary += " \u2014 " + this.$t("components.ServerLoad.high_load_tooltip");
             }
             return summary;
         },

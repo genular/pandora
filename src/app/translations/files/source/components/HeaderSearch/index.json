@@ -1,0 +1,8 @@
+{
+  "components": {
+    "HeaderSearch": {
+      "placeholder": "Search",
+      "toggle_search": "Toggle navigation search"
+    }
+  }
+}

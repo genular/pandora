@@ -1,9 +1,0 @@
-{
-	"views": {
-		"layout": {
-			"components": {
-				"Traybar": {}
-			}
-		}
-	}
-}

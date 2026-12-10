@@ -5,12 +5,12 @@
                 type="warning"
                 show-icon
                 :closable="false"
-                title="Dataset not available"
+                :title="$t('views.apps.supervised_learning.analysis.index.missing_file.title')"
                 :description="missingFileMessage"
             ></el-alert>
             <div class="analysis-missing-file-actions">
                 <el-button type="primary" size="small" icon="el-icon-folder-opened" @click="goToWorkspace">
-                    Go to Workspace
+                    {{ $t("views.apps.supervised_learning.analysis.index.missing_file.go_to_workspace") }}
                 </el-button>
             </div>
         </div>
@@ -26,7 +26,7 @@
             v-loading="isLoading"
             :element-loading-text="$t('globals.page_loading')"
         >
-            <nav class="analysis-stepper" aria-label="Analysis setup steps">
+            <nav class="analysis-stepper" :aria-label="$t('views.apps.supervised_learning.analysis.index.stepper.aria_label')">
                 <div
                     class="stepper-step"
                     :class="{ 'is-done': stepVariablesDone, 'is-active': !stepVariablesDone }"
@@ -36,9 +36,9 @@
                         <span v-else>1</span>
                     </span>
                     <span class="stepper-text">
-                        <span class="stepper-label">Configure Variables</span>
+                        <span class="stepper-label">{{ $t("views.apps.supervised_learning.analysis.index.stepper.configure_variables") }}</span>
                         <span v-if="stepVariablesDone" class="stepper-meta">
-                            {{ selectedOutcome.length }} outcome{{ selectedOutcome.length === 1 ? "" : "s" }}
+                            {{ $tc("views.apps.supervised_learning.analysis.index.stepper.outcomes_count", selectedOutcome.length, { count: selectedOutcome.length }) }}
                         </span>
                     </span>
                 </div>
@@ -52,9 +52,9 @@
                         <span v-else>2</span>
                     </span>
                     <span class="stepper-text">
-                        <span class="stepper-label">Choose ML Algorithms</span>
+                        <span class="stepper-label">{{ $t("views.apps.supervised_learning.analysis.index.stepper.choose_algorithms") }}</span>
                         <span v-if="stepModelsDone" class="stepper-meta">
-                            {{ selectedPackages.length }} selected
+                            {{ $t("views.apps.supervised_learning.analysis.index.stepper.selected_count", { count: selectedPackages.length }) }}
                         </span>
                     </span>
                 </div>
@@ -68,8 +68,8 @@
                         <span v-else>3</span>
                     </span>
                     <span class="stepper-text">
-                        <span class="stepper-label">Validate &amp; Queue</span>
-                        <span v-if="stepReadyToValidate" class="stepper-meta">Ready</span>
+                        <span class="stepper-label">{{ $t("views.apps.supervised_learning.analysis.index.stepper.validate_and_queue") }}</span>
+                        <span v-if="stepReadyToValidate" class="stepper-meta">{{ $t("views.apps.supervised_learning.analysis.index.stepper.ready") }}</span>
                     </span>
                 </div>
             </nav>
@@ -95,7 +95,7 @@
                 <template v-else-if="errorDialogType === 'general_error'">
                     <el-button @click="errorDialogVisible = false">{{ $t("views.apps.supervised_learning.analysis.index.dialog.buttons.select_another") }}</el-button>
                 </template>
-                <span v-else>undefined error</span>
+                <span v-else>{{ $t("views.apps.supervised_learning.analysis.index.dialog.messages.error_unknown") }}</span>
             </span>
         </el-dialog>
     </div>
@@ -395,12 +395,12 @@ export default {
                         this.hydratingFile = false;
                         if (!record) {
                             this.missingFileId = queryFileId;
-                            this.missingFileMessage = "Dataset #" + queryFileId + " could not be found in your workspace. It may have been deleted or moved.";
+                            this.missingFileMessage = this.$t("views.apps.supervised_learning.analysis.index.missing_file.not_found", { id: queryFileId });
                             return;
                         }
                         if (!isCsvFileRecord(record)) {
                             this.missingFileId = queryFileId;
-                            this.missingFileMessage = "Dataset #" + queryFileId + " is not a supported CSV file. Please select a CSV dataset in Workspace.";
+                            this.missingFileMessage = this.$t("views.apps.supervised_learning.analysis.index.missing_file.not_csv", { id: queryFileId });
                             return;
                         }
                         this.missingFileId = null;
@@ -416,7 +416,7 @@ export default {
                         console.log("Failed to hydrate dataset #" + queryFileId + ":", error);
                         this.hydratingFile = false;
                         this.missingFileId = queryFileId;
-                        this.missingFileMessage = "Dataset #" + queryFileId + " could not be loaded from your workspace. Please return to Workspace and select a dataset.";
+                        this.missingFileMessage = this.$t("views.apps.supervised_learning.analysis.index.missing_file.load_failed", { id: queryFileId });
                     });
                 return;
             }
@@ -669,7 +669,10 @@ export default {
             var panelK = Number(pending.selectedPanelK || pending.k || pending.optimalK1SE || matchedFeatures.length);
             if (matchedFeatures.length > 0) {
                 this.$message.success(
-                    "Loaded top-" + panelK + " consensus biomarker panel (" + matchedFeatures.length + " features) from Exploration."
+                    this.$tc("views.apps.supervised_learning.analysis.index.messages.panel_handoff_loaded", matchedFeatures.length, {
+                        k: panelK,
+                        count: matchedFeatures.length
+                    })
                 );
             }
             return true;
@@ -791,9 +794,7 @@ export default {
                         if (outcomeUnique < 5) {
                             unique_count = outcomeUnique;
                             this.errorDialogVisible = true;
-                            this.errorDialogMessage = this.$te("views.apps.supervised_learning.analysis.index.dialog.messages.error_regression")
-                                ? this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_regression")
-                                : "Continuous Regression mode requires a numeric outcome column with at least 5 unique finite values.";
+                            this.errorDialogMessage = this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_regression");
                             this.errorDialogType = "general_error";
                             this.selectedOutcome = [];
                             break;
@@ -802,9 +803,7 @@ export default {
                         if (outcomeUnique !== 2) {
                             unique_count = outcomeUnique;
                             this.errorDialogVisible = true;
-                            this.errorDialogMessage = this.$te("views.apps.supervised_learning.analysis.index.dialog.messages.error_survival")
-                                ? this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_survival")
-                                : "Survival mode requires a binary (0/1) event status outcome column (exactly 2 unique values).";
+                            this.errorDialogMessage = this.$t("views.apps.supervised_learning.analysis.index.dialog.messages.error_survival");
                             this.errorDialogType = "general_error";
                             this.selectedOutcome = [];
                             break;

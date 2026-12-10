@@ -1,15 +1,270 @@
 {
-	"views": {
-		"apps": {
-			"unsupervised_learning": {
-				"editing": {
-					"components": {
-						"tabs": {
-							"pcaAnalysisTab": { "title": "PCA analysis" }
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "tabs": {
+              "pcaAnalysisTab": {
+                "title": "PCA analysis",
+                "alert": {
+                  "function_disabled": {
+                    "description": "Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                  }
+                },
+                "sections": {
+                  "column_selection": "Column Selection",
+                  "preprocessing": "Preprocessing",
+                  "pca_settings": "PCA Settings"
+                },
+                "form": {
+                  "columns": {
+                    "title": "Columns",
+                    "description": "Select columns to analyze and plot. Leaving this empty includes all valid columns (up to First N) except excluded and grouping columns. Enable Remove NA or an imputation method if selected columns contain missing values.",
+                    "placeholder": "Type to search"
+                  },
+                  "export_column_metadata": "Export column metadata (Excel)",
+                  "first_n_columns": {
+                    "title": "First (n) columns",
+                    "description": "When no columns are explicitly selected, up to the first n columns from the dataset are used."
+                  },
+                  "exclude_columns": {
+                    "title": "Exclude Columns",
+                    "description": "Select any columns you wish to exclude from PCA / MCA computation."
+                  },
+                  "remove_by_unique": {
+                    "title": "Remove by unique",
+                    "description": "Remove any columns with fewer unique values than the threshold below."
+                  },
+                  "unique_threshold": {
+                    "title": "Unique value threshold",
+                    "description": "Minimum number of distinct values a column must have to be kept when Remove by unique is enabled (used when no columns are explicitly selected)."
+                  },
+                  "remove_less_10p": {
+                    "title": "Remove < 10% unique",
+                    "description": "Remove columns whose unique value count is less than 10% of total observations."
+                  },
+                  "preprocess_tooltip": "Apply assay transforms and caret preprocessing (imputation, center/scale/pareto/range, zero-/near-zero-variance, high-correlation filter) before PCA / MCA. Incompatible pairs are guarded automatically.",
+                  "remove_na": {
+                    "title": "Remove NA",
+                    "description": "Drop rows containing missing (NA) values before running analysis."
+                  },
+                  "grouping_variable": {
+                    "title": "Grouping variable",
+                    "description": "Categorical columns (< 10% unique values, ≥ 2 levels) used only to color individuals and draw ellipses. Excluded from PCA calculation and preprocessing."
+                  },
+                  "axis_x": {
+                    "title": "X axis",
+                    "description": "Principal component or dimension plotted on the horizontal axis (must differ from Y axis)."
+                  },
+                  "axis_y": {
+                    "title": "Y axis",
+                    "description": "Principal component or dimension plotted on the vertical axis (must differ from X axis)."
+                  },
+                  "analysis_method": {
+                    "title": "Analysis method",
+                    "description": "Choose PCA (Principal Component Analysis) for continuous numeric variables, or MCA (Multiple Correspondence Analysis) for categorical variables.",
+                    "options": {
+                      "PCA": {
+                        "description": "Principal Component Analysis (for numeric variables)"
+                      },
+                      "MCA": {
+                        "description": "Multiple Correspondence Analysis (for categorical variables)"
+                      }
+                    }
+                  },
+                  "kmo_bartlett_limit": {
+                    "title": "KMO / Bartlett limit",
+                    "description": "Skip Bartlett (1951) sphericity and Kaiser-Meyer-Olkin tests when numeric column count exceeds this limit."
+                  },
+                  "display_loadings": {
+                    "title": "Display loadings",
+                    "description": "Overlay variable loading vectors (arrows showing feature direction and contribution strength) on grouped biplot factor maps."
+                  },
+                  "select_placeholder": "Select",
+                  "theme": "Theme",
+                  "color": "Color",
+                  "colorblind": "Colorblind-safe: {value}",
+                  "font_size": "Font size",
+                  "point_size": "Point size",
+                  "label_size": "Label size",
+                  "ellipse_alpha": "Ellipse alpha",
+                  "ratio": "Ratio",
+                  "plot_size": "Plot size",
+                  "show_ellipses": {
+                    "title": "Show confidence ellipses",
+                    "description": "Draw group concentration/confidence ellipses on grouped individuals and biplot graphs."
+                  }
+                },
+                "buttons": {
+                  "plot_image": "Plot image",
+                  "download_csv_tooltip": "Download the filtered & preprocessed PCA/MCA input dataset as CSV.",
+                  "batch_pvca": "Batch & PVCA",
+                  "apply_and_rerender": "Apply & Re-render"
+                },
+                "workbench": {
+                  "title_batch_audit": "Batch & Variance Audit",
+                  "title_analysis": "{method} Analysis Workbench",
+                  "style_button": "R Style",
+                  "style_drawer_title": "Publication R Plot Style",
+                  "interactive_hint_prefix": "Interactive & Lasso on"
+                },
+                "tabs": {
+                  "bartlett": "Bartlett's sphericity",
+                  "eigenvalues_variances": "Eigenvalues / Variances",
+                  "scree_plot": "Scree Plot",
+                  "eigenvalues_table": "Eigenvalues",
+                  "variables": "Variables",
+                  "correlation_circles": "Correlation circle(s)",
+                  "correlation_plot": "Correlation plot",
+                  "correlation_plot_clustered": "Correlation plot clustered",
+                  "quality_of_representation": "Quality of representation",
+                  "bar_plot": "Bar plot",
+                  "var_contributions": "Contributions of variables to PCs",
+                  "correlation_circle": "Correlation Circle",
+                  "dimension_description": "Dimension description",
+                  "individuals": "Individuals",
+                  "individuals_factor_map": "Individuals factor map",
+                  "all_individuals": "All individuals",
+                  "grouped": "Grouped",
+                  "biplot": "Biplot",
+                  "ind_contributions": "Contributions of individuals to PCs",
+                  "contribution_map": "Contribution map",
+                  "pca_output": "PCA Output",
+                  "batch_variance": "Batch & Variance (PVCA)"
+                },
+                "help": {
+                  "how_to_read_plot": "How to read this plot",
+                  "how_to_read_table_example": "How to read this table (illustrative example)",
+                  "scree": {
+                    "p1": "Eigenvalues measure the amount of variation retained by each principal component. The first PCs correspond to the directions with the maximum variance in the dataset.",
+                    "p2": "They help determine how many components to retain using the Kaiser (1961) / Guttman-Kaiser criterion (Guttman 1954; Kaiser 1960, 1961) or the scree \"elbow\" cutoff where remaining eigenvalues are small and comparable (Jolliffe 2002; Peres-Neto, Jackson & Somers 2005). For standardized data, an eigenvalue > 1 indicates a PC explains more variance than a single original variable. You can also retain enough components to explain a target share (e.g., 70%) of cumulative variance.",
+                    "references_prefix": "References & further reading:",
+                    "ref_geometric": "PCA geometric intuition (Cross Validated)",
+                    "ref_eigenvalues": "Eigenvalues & covariance explained (Cross Validated)",
+                    "references_and": "and",
+                    "ref_sthda": "PCA Essentials in R (STHDA guide)"
+                  },
+                  "eigenvalues_table": {
+                    "emphasis": "Illustrative example (from a standardized 10-variable reference dataset such as FactoMineR's decathlon data — not your dataset's numbers):",
+                    "body": "if all eigenvalues sum to a total variance of 10 and the first eigenvalue is 4.124, then 4.124 / 10 = 41.24% of total variance is explained by PC1. Adding the second component (e.g., 18.385%) yields a cumulative explained variance of 59.627% for the first two dimensions together."
+                  },
+                  "var_circle": "The correlation between each variable and a principal component forms its coordinates on the factor map (Abdi & Williams 2010). Positively correlated variables cluster together, negatively correlated variables lie in opposite quadrants, and distance from the origin measures representation quality (cos²).",
+                  "var_cluster": "Variable coordinates grouped into up to 3 clusters via k-means clustering and colored by cluster assignment.",
+                  "var_qual_corr": "Quality of representation of variables on each factor map axis is measured by cos² (squared cosine / squared coordinates).",
+                  "var_qual_bar": "A high cos² indicates the variable is well represented on the shown principal components (close to the circle circumference). A low cos² means it is near the origin and better captured by later dimensions. Across all PCs, a variable's cos² values sum to 1.",
+                  "var_contrib_corr": "Percentage contributions of variables in accounting for variability along each principal component. Variables strongly correlated with PC1 and PC2 explain the largest share of dataset variance.",
+                  "var_contrib_bar": "Top 10 variables contributing the highest percentage of variance to the selected principal components.",
+                  "ind_qual_corr": "The quality of representation of individuals (samples) on the factor map is called cos² (squared cosine, squared coordinates). Higher values indicate samples accurately projected onto that component.",
+                  "ind_qual_bar": "A high cos² indicates a strong representation of the individual (sample) on the shown principal components. A low cos² indicates that the individual is only weakly captured by these dimensions and better explained by later PCs. For any given individual, cos² sums to 1 across all components.",
+                  "ind_contrib_corr": "The percentage contributions of individuals (samples) to the construction of each principal component. Individuals with high contributions strongly influence the orientation of those axes and can help identify influential or outlier samples.",
+                  "ind_contrib_bar": "Top 10 individuals (samples) contributing the most to the displayed principal components."
+                },
+                "details": {
+                  "bartlett_recomputing": "Recomputing PCA/MCA results...",
+                  "bartlett_header": "Among SPSS users, these tests provide guidelines on data suitability for principal component analysis (zero-variance variables are excluded). Bartlett's test of sphericity evaluates whether the variables are uncorrelated (p > 0.05 suggests PCA may be less informative).",
+                  "kmo_header": "Kaiser-Meyer-Olkin (KMO) index test. The overall measure ranges between 0 and 1, where values closer to 1 indicate stronger sampling adequacy (0.6 is a common minimum rule of thumb).",
+                  "eigenvalues_recomputing": "Recomputing eigenvalues...",
+                  "dim1_header_prefix": "Variables significantly associated with Dimension 1 (sorted by correlation p-value, rounded to 4 digits; see",
+                  "dim1_header_suffix": "in the .Rdata export).",
+                  "dim2_header": "Dimension 2:",
+                  "summary_recomputing": "Recomputing PCA summary...",
+                  "batch_empty_note": "Select a dataset from Workspace to run the Batch & Metadata Variance Audit (PVCA / PERMANOVA)."
+                },
+                "viewer": {
+                  "axes_caption": "Axes: {x} vs {y}",
+                  "scree_caption": "Method: {method} · Axes: {x} vs {y}",
+                  "rendering_plots": "Rendering PCA plots...",
+                  "computing_plots": "Computing PCA/MCA plots...",
+                  "bartlett": {
+                    "title": "Bartlett's Sphericity & KMO Test",
+                    "loading": "Computing PCA/MCA & diagnostics...",
+                    "empty_title": "No diagnostic test output yet",
+                    "empty_description": "Runs Bartlett's sphericity test and Kaiser-Meyer-Olkin (KMO) sampling adequacy for numeric PCA inputs."
+                  },
+                  "scree_title": "Scree Plot (Variance Explained)",
+                  "main_empty": {
+                    "title": "Principal Component / Correspondence Analysis",
+                    "empty_title": "No PCA / MCA analysis generated yet",
+                    "empty_description": "Computes eigenvalues/scree plot, variable correlation circles, quality of representation (cos²), contributions, individual factor maps, grouped biplots, and Bartlett/KMO diagnostics.",
+                    "empty_hint": "Pick optional grouping variables and X/Y axes (PC1–PC10) under PCA Settings, then click Plot image."
+                  },
+                  "var_cos2_circle_title": "Variables Correlation Circle (cos²)",
+                  "var_cos2_cluster_title": "Clustered Variables Correlation Circle (k-means)",
+                  "var_cos2_matrix_title": "Variables Quality of Representation (cos² matrix)",
+                  "var_cos2_bar_title": "Variables cos² Bar Plot",
+                  "var_contrib_matrix_title": "Variable Contributions Matrix (%)",
+                  "var_contrib_bar_title": "Top Variable Contributions Bar Plot",
+                  "var_contrib_circle_title": "Variables Correlation Circle (by Contribution)",
+                  "dim_desc": {
+                    "title": "Dimension Description",
+                    "empty_title": "No dimension description available"
+                  },
+                  "ind_cos2_title": "Graph of Individuals (Samples) — cos²",
+                  "ind_grouped_title": "Individuals grouped by {name}",
+                  "ind_grouped_caption": "Samples colored by \"{name}\" · {axes}",
+                  "ind_grouped_caption_ellipses": "Samples colored by \"{name}\" with confidence ellipses · {axes}",
+                  "ind_biplot_title": "Biplot grouped by {name}",
+                  "ind_biplot_caption": "Individuals (samples) colored by \"{name}\"; feature arrows shaded by contribution · {axes}",
+                  "ind_cos2_matrix_title": "Individuals Quality of Representation (cos² matrix)",
+                  "ind_cos2_bar_title": "Individuals cos² Bar Plot",
+                  "ind_contrib_matrix_title": "Individual Contributions Matrix (%)",
+                  "ind_contrib_bar_title": "Top Individual Contributions Bar Plot",
+                  "ind_contrib_map_title": "Individuals Factor Map (by Contribution)",
+                  "summary": {
+                    "title": "PCA / MCA Summary Output",
+                    "loading": "Computing PCA/MCA summary...",
+                    "empty_title": "No PCA summary available yet"
+                  }
+                },
+                "kpi": {
+                  "samples_features_label": "Samples × Features",
+                  "complete_rows_analyzed": "Complete rows analyzed",
+                  "preprocess_steps": "{count} pre-process step | {count} pre-process steps",
+                  "dataset_dimensions": "Dataset dimensions",
+                  "pc12_variance_label": "PC1 + PC2 Variance",
+                  "render_to_compute": "Render PCA to compute",
+                  "pc12_sub": "PC1 {pc1}% · PC2 {pc2}%",
+                  "pc1_explained": "PC1 explained variance",
+                  "kaiser_label": "Kaiser PCs (λ > 1)",
+                  "awaiting_eigenvalues": "Awaiting eigenvalues",
+                  "kmo_overall_sub": "KMO overall: {value}",
+                  "across_top_pcs": "Across top {count} PC | Across top {count} PCs",
+                  "kmo_overall_label": "KMO Overall",
+                  "kmo_meritorious": "Meritorious adequacy",
+                  "kmo_acceptable": "Acceptable adequacy",
+                  "kmo_low": "Low sampling adequacy",
+                  "method_view_label": "Method / View",
+                  "view_sub": "View: {mode}"
+                },
+                "export_headers": {
+                  "feature": "Feature",
+                  "remapped": "Remapped",
+                  "unique_values": "Unique values",
+                  "numeric": "Numeric",
+                  "zero_variance": "Zero variance",
+                  "unique_10p": "10% Unique",
+                  "na_percentage": "NA percentage"
+                },
+                "messages": {
+                  "request_canceled": "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.",
+                  "preset_selected": "Selected {count} clean numeric PCA column. | Selected {count} clean numeric PCA columns.",
+                  "columns_excluded": "Excluded {count} ID / constant column from PCA. | Excluded {count} ID / constant columns from PCA.",
+                  "preprocess_applied": "Applied preprocessing: {methods}.",
+                  "starter_applied": "Applied Smart Guide starter: {summary}",
+                  "export_table_failed": "Unable to export column metadata.",
+                  "export_svg_failed": "Unable to export SVG file.",
+                  "axes_must_differ": "X axis and Y axis must be different principal components.",
+                  "grouping_na_error": "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                  "feature_na_error": "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                  "all_categorical_error": "All selected variables are categorical or binary. Please switch Analysis method to MCA or include continuous numeric columns.",
+                  "categorical_filter_error": "Categorical variables detected — please disable 'Remove by unique' and 'Remove < 10% unique' options."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

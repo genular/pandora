@@ -1,15 +1,49 @@
 {
-	"views": {
-		"apps": {
-			"supervised_learning": {
-				"exploration": {
-					"header": {
-						"selected_queue": "Queue",
-						"selected_dataset": "Dataset ID",
-						"selected_models": "Selected Model(s)"
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "header": {
+            "selected_queue": "Queue",
+            "selected_dataset": "Dataset ID",
+            "selected_models": "Selected Model(s)",
+            "title": "Results Exploration",
+            "subtitle": "Inspect dataset splits, compare trained models, and explore variable importance & ROC curves",
+            "copy_tooltip": "{action} ({label}: {value})",
+            "copy_ids_tooltip": "{action} (IDs: {ids})",
+            "queue_pill": "Queue #{id}",
+            "split_pill": "Split #{id}",
+            "models_selected": "0 models selected | 1 model selected | {count} models selected",
+            "manuscript_report": "Manuscript / Report"
+          },
+          "outcome_modes": {
+            "survival": "Survival Analysis",
+            "regression": "Continuous Regression",
+            "classification": "Classification"
+          },
+          "controls": {
+            "outcome_label": "Outcome",
+            "outcome_placeholder": "Outcome class",
+            "outcome_option": "Outcome: {name}",
+            "outcome_overall": "Overall",
+            "performance_label": "Performance metrics"
+          },
+          "alerts": {
+            "no_queue_title": "No analysis queue selected",
+            "no_queue_description": "Select a completed supervised learning queue from the Dashboard to explore dataset splits, trained models, and evaluation plots.",
+            "go_to_dashboard": "Go to Dashboard",
+            "load_error_title": "Unable to load queue exploration results",
+            "back_to_dashboard": "Back to Dashboard"
+          },
+          "errors": {
+            "load_unavailable": "Could not load Queue #{id}. It may have been deleted or is unavailable.",
+            "load_connection": "Could not load Queue #{id}. Please check your connection or return to the Dashboard."
+          },
+          "tabs": {
+            "datasets": "Datasets"
+          }
+        }
+      }
+    }
+  }
 }

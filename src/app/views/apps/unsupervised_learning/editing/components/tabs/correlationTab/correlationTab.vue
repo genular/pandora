@@ -4,7 +4,7 @@
             <el-col :span="24">
                 <el-alert
                     :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                    :description="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.tab_disabled_description')"
                     type="warning"
                     style="margin-top: 12px"
                     show-icon
@@ -33,27 +33,24 @@
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
                         <!-- Column Selection Section -->
-                        <el-collapse-item title="Column Selection" name="columnSelection">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.sections.column_selection')" name="columnSelection">
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.columns.title") }}</span>
                                     <span class="field-label-actions">
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.columns.description") }}
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
-                                        <el-button
-                                            size="mini"
-                                            type="success"
-                                            plain
-                                            circle
-                                            icon="el-icon-download"
-                                            title="Export column metadata (Excel)"
-                                            v-waves
-                                            @click="downloadTable"
-                                        ></el-button>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.columns.description')" />
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.export_column_metadata')">
+                                            <el-button
+                                                size="mini"
+                                                type="success"
+                                                plain
+                                                circle
+                                                icon="el-icon-download"
+                                                :aria-label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.export_column_metadata')"
+                                                v-waves
+                                                @click="downloadTable"
+                                            ></el-button>
+                                        </help-tooltip>
                                     </span>
                                 </div>
                                 <column-select
@@ -71,12 +68,12 @@
                             <div v-if="naWarningCount > 0 && !hasImputation" class="inline-na-badge" role="status">
                                 <i class="el-icon-warning-outline"></i>
                                 <span>
-                                    {{ naWarningCount }} {{ naWarningCount === 1 ? "column has" : "columns have" }} missing (NA) values with no imputation method selected.
+                                    {{ $tc("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.na_warning.count", naWarningCount, { count: naWarningCount }) }}
                                     <template v-if="settingsForm.na_action === 'everything' || settingsForm.na_action === 'all.obs'">
-                                        Use an imputation method or switch NA action to <code>pairwise.complete.obs</code>.
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.na_warning.use_imputation_prefix") }} <code>pairwise.complete.obs</code>.
                                     </template>
                                     <template v-else>
-                                        Handled via <code>{{ settingsForm.na_action }}</code>.
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.na_warning.handled_via") }} <code>{{ settingsForm.na_action }}</code>.
                                     </template>
                                 </span>
                             </div>
@@ -118,16 +115,16 @@
                         </el-collapse-item>
 
                         <!-- Preprocessing Section -->
-                        <el-collapse-item title="Preprocessing" name="preprocessing">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.sections.preprocessing')" name="preprocessing">
                             <preprocess-controls
                                 v-model="selectedPreProcess"
                                 :has-na="datasetHasNa"
-                                tooltip-text="Apply assay transforms and caret preprocessing (imputation, center/scale/pareto/range, zero-/near-zero-variance, high-correlation filter) before correlation. Incompatible pairs are guarded automatically."
+                                :tooltip-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.preprocess_tooltip')"
                             />
                         </el-collapse-item>
 
                         <!-- Correlation and Plot Settings Section -->
-                        <el-collapse-item title="Correlation Settings" name="correlationPlotSettings">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.sections.correlation_settings')" name="correlationPlotSettings">
                             <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.na_action.label')">
                                 <el-select
                                     size="small"
@@ -194,7 +191,7 @@
                         </el-collapse-item>
 
                         <!-- Significance Section -->
-                        <el-collapse-item title="Significance" name="significanceConfidence">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.sections.significance')" name="significanceConfidence">
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.significance.enable") }}</span>
@@ -247,7 +244,7 @@
 
                     <div class="pandora-action-buttons">
                         <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
+                            {{ $t("globals.buttons.reset_defaults") }}
                         </el-button>
                         <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
                             <div slot="content">
@@ -259,7 +256,7 @@
                             </el-button>
                         </el-tooltip>
                         <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                         <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
                             {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
@@ -271,14 +268,14 @@
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
                 <discovery-workbench-shell
                     ref="workbenchShell"
-                    title="Correlation Matrix Workbench"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.workbench.title')"
                     :kpi-cards="correlationKpiCards"
                     :stage-view.sync="stageView"
                     :show-stage-toggle="true"
                     :interactive-disabled="!hasCorrelationInteractive"
                     :allow-split="true"
-                    style-button-label="R Style"
-                    style-drawer-title="Corrplot Publication R Style"
+                    :style-button-label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.workbench.style_button')"
+                    :style-drawer-title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.workbench.style_drawer_title')"
                 >
                     <div v-if="hasRenderedPlots() && !hasCorrelationInteractive && !isCorrelationTruncated" slot="bar-actions" class="dwb-bar-actions-inline">
                         <el-button
@@ -289,7 +286,7 @@
                             :loading="loadingPlot"
                             @click="handleForceRerender"
                         >
-                            Refresh Interactive
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.refresh_interactive") }}
                         </el-button>
                     </div>
 
@@ -299,8 +296,8 @@
                         type="info"
                         show-icon
                         :closable="false"
-                        title="Interactive correlation matrix limit reached"
-                        :description="interactiveData.interactiveLimitReason || 'Interactive correlation heatmap is capped at 120 features. Lower the column cutoff or switch to Publication view.'"
+                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.notices.interactive_limit_title')"
+                        :description="interactiveData.interactiveLimitReason || $t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.notices.interactive_limit_description')"
                     ></el-alert>
 
                     <el-form slot="style-drawer" :model="settingsForm" size="small" label-position="top" class="dwb-drawer-form">
@@ -434,7 +431,7 @@
 
                         <div class="dwb-drawer-footer">
                             <el-button type="primary" size="small" icon="el-icon-refresh" :loading="loadingPlot" @click="applyStyleAndRerender">
-                                Apply &amp; Re-render
+                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.apply_and_rerender") }}
                             </el-button>
                         </div>
                     </el-form>
@@ -446,7 +443,7 @@
                                     key="corr-chart-split"
                                     mode="correlation"
                                     :interactive-data="interactiveData"
-                                    title="Interactive Correlation Heatmap"
+                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.charts.interactive_heatmap_title')"
                                     :file-name="getBaseFilename()"
                                     :height="isMobile ? 380 : 520"
                                     :loading="loadingPlot"
@@ -456,20 +453,20 @@
                                 <plot-viewer
                                     key="corr-pub-split"
                                     :src="plot_data.correlation_plot_url"
-                                    title="Correlation Matrix"
-                                    :caption="plot_data.correlation_plot_url ? ('Method: ' + settingsForm.correlation_method + ' · NA action: ' + settingsForm.na_action + ' · Order: ' + settingsForm.reorder_correlation) : ''"
+                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.title')"
+                                    :caption="plot_data.correlation_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.caption', { method: settingsForm.correlation_method, naAction: settingsForm.na_action, order: settingsForm.reorder_correlation }) : ''"
                                     :filename="getBaseFilename() + '_correlation_plot'"
                                     :loading="loadingPlot"
-                                    loading-text="Computing correlation matrix..."
+                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.loading')"
                                     :error-message="plotError"
                                     :show-svg-download="Boolean(plot_data.correlation_plot_has_svg)"
                                     :cached="isPlotCached"
                                     :cached-at="plotCachedAt"
                                     :resolve-svg="makeSvgResolver('correlation_plot')"
                                     empty-icon="el-icon-s-operation"
-                                    empty-title="No correlation matrix generated yet"
-                                    empty-description="Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing."
-                                    empty-hint="Leave Columns empty to automatically evaluate up to First (n) columns using pairwise complete observations."
+                                    :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.empty_title')"
+                                    :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.empty_description')"
+                                    :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.empty_hint')"
                                     :show-empty-action="true"
                                     :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                                     @generate="redrawImage"
@@ -484,7 +481,7 @@
                                 key="corr-chart-int"
                                 mode="correlation"
                                 :interactive-data="interactiveData"
-                                title="Interactive Correlation Heatmap"
+                                :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.charts.interactive_heatmap_title')"
                                 :file-name="getBaseFilename()"
                                 :height="isMobile ? 400 : 560"
                                 :loading="loadingPlot"
@@ -494,20 +491,20 @@
                             <plot-viewer
                                 key="corr-pub-only"
                                 :src="plot_data.correlation_plot_url"
-                                title="Correlation Matrix"
-                                :caption="plot_data.correlation_plot_url ? ('Method: ' + settingsForm.correlation_method + ' · NA action: ' + settingsForm.na_action + ' · Order: ' + settingsForm.reorder_correlation) : ''"
+                                :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.title')"
+                                :caption="plot_data.correlation_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.caption', { method: settingsForm.correlation_method, naAction: settingsForm.na_action, order: settingsForm.reorder_correlation }) : ''"
                                 :filename="getBaseFilename() + '_correlation_plot'"
                                 :loading="loadingPlot"
-                                loading-text="Computing correlation matrix..."
+                                :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.loading')"
                                 :error-message="plotError"
                                 :show-svg-download="Boolean(plot_data.correlation_plot_has_svg)"
                                 :cached="isPlotCached"
                                 :cached-at="plotCachedAt"
                                 :resolve-svg="makeSvgResolver('correlation_plot')"
                                 empty-icon="el-icon-s-operation"
-                                empty-title="No correlation matrix generated yet"
-                                empty-description="Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing."
-                                empty-hint="Leave Columns empty to automatically evaluate up to First (n) columns using pairwise complete observations."
+                                :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.empty_title')"
+                                :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.empty_description')"
+                                :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.viewer.empty_hint')"
                                 :show-empty-action="true"
                                 :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
                                 @generate="redrawImage"
@@ -540,8 +537,6 @@ import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preproc
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
-const CANCEL_NOTICE =
-    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/correlation/render-plot";
 const TAB_STATE_KEY = "correlation";
 
@@ -819,50 +814,55 @@ export default {
                 ? Number(idata.featureCount)
                 : this.effectiveColumns.length;
             var rawMethod = idata && idata.method ? String(idata.method) : String(this.settingsForm.correlation_method || "pearson");
-            var methodLabel = rawMethod.charAt(0).toUpperCase() + rawMethod.slice(1);
+            var methodKey = "views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.correlation_method.options." + rawMethod;
+            var methodLabel = this.$te(methodKey) ? this.$t(methodKey) : rawMethod;
             var naAction = idata && idata.naAction ? String(idata.naAction) : String(this.settingsForm.na_action || "pairwise.complete.obs");
+            var orderKey = "views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.options." + this.settingsForm.reorder_correlation;
+            var orderLabel = this.$te(orderKey) ? this.$t(orderKey) : this.settingsForm.reorder_correlation;
 
             var topPairVal = "—";
-            var topPairSub = "Render matrix to inspect pairs";
+            var topPairSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.render_to_inspect");
             var topPairTone = "slate";
             if (idata && Array.isArray(idata.topPairs) && idata.topPairs.length > 0 && idata.topPairs[0]) {
                 var tp = idata.topPairs[0];
                 var rNum = Number(tp.r);
                 if (isFinite(rNum)) {
                     topPairVal = (rNum > 0 ? "+" : "") + rNum.toFixed(3);
-                    topPairSub = String(tp.featureA || "") + " vs " + String(tp.featureB || "");
+                    topPairSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.pair_vs", { featureA: String(tp.featureA || ""), featureB: String(tp.featureB || "") });
                     topPairTone = Math.abs(rNum) >= 0.7 ? "rose" : (Math.abs(rNum) >= 0.4 ? "amber" : "emerald");
                 }
             }
 
             var naSub = this.hasImputation
-                ? "Imputation enabled"
-                : (this.naWarningCount > 0 ? this.naWarningCount + " cols contain NA" : "No NAs in selection");
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.imputation_enabled")
+                : (this.naWarningCount > 0
+                    ? this.$tc("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.cols_contain_na", this.naWarningCount, { count: this.naWarningCount })
+                    : this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.no_na_in_selection"));
             var naTone = this.naWarningCount > 0 && !this.hasImputation ? "amber" : "emerald";
 
             return [
                 {
-                    label: "Features Analyzed",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.features_label"),
                     value: isFinite(featCount) ? featCount.toLocaleString() : "—",
                     sub: this.settingsForm.selectedColumns.length > 0
-                        ? "Manually selected"
-                        : "First " + this.settingsForm.cutOffColumnSize + " numeric cutoff",
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.manually_selected")
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.first_n_cutoff", { count: this.settingsForm.cutOffColumnSize }),
                     tone: "blue"
                 },
                 {
-                    label: "Method",
+                    label: this.$t("globals.common.method"),
                     value: methodLabel,
-                    sub: "Order: " + this.settingsForm.reorder_correlation,
+                    sub: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.order_sub", { order: orderLabel }),
                     tone: ""
                 },
                 {
-                    label: "Top |r| Pair",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.top_pair_label"),
                     value: topPairVal,
                     sub: topPairSub,
                     tone: topPairTone
                 },
                 {
-                    label: "Missing Handling",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.kpi.missing_handling_label"),
                     value: naAction,
                     sub: naSub,
                     tone: naTone
@@ -938,7 +938,8 @@ export default {
         onGuideApplyPreset(preset) {
             if (preset && Array.isArray(preset.items)) {
                 this.settingsForm.selectedColumns = preset.items.slice();
-                this.$message.success("Selected " + this.settingsForm.selectedColumns.length + " suggested numeric features.");
+                var count = this.settingsForm.selectedColumns.length;
+                this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.preset_selected", count, { count: count }));
             }
         },
         onGuideApplyCorrSettings(cfg) {
@@ -954,11 +955,12 @@ export default {
             if (cfg.reorder) {
                 this.settingsForm.reorder_correlation = cfg.reorder;
             }
-            this.$message.success("Updated correlation settings (" + cfg.method + ", " + cfg.reorder + ", " + cfg.naAction + ").");
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.corr_settings_updated", { method: cfg.method, reorder: cfg.reorder, naAction: cfg.naAction }));
         },
         onGuideApplyPreProcess(methods) {
             this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
-            this.$message.success("Applied preprocessing: " + (this.selectedPreProcess.length ? this.selectedPreProcess.join(", ") : "none") + ".");
+            var methodList = this.selectedPreProcess.length ? this.selectedPreProcess.join(", ") : this.$t("globals.common.none");
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.preprocess_applied", { methods: methodList }));
         },
         onGuideApplyStarter(payload) {
             var s = payload && payload.starter ? payload.starter : null;
@@ -980,7 +982,7 @@ export default {
             if (Array.isArray(s.preProcess)) {
                 this.selectedPreProcess = s.preProcess.slice();
             }
-            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.starter_applied", { summary: s.summary }));
             if (payload.andPlot) {
                 this.$nextTick(() => {
                     this.redrawImage();
@@ -1197,21 +1199,21 @@ export default {
             }
             import("@/vendor/Export2Excel")
                 .then((excel) => {
-                    const tHeader = [
-                        "Feature",
-                        "Remapped",
+                    var tHeader = [
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.export_headers.feature"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.export_headers.remapped"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.unique_count.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_numeric.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_zv.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_10p.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.na_percentage.title"),
                     ];
-                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    var filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
                     excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
                 })
                 .catch((err) => {
                     console.error("Failed to export column table:", err);
-                    this.$message.error("Unable to export column metadata.");
+                    this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.export_table_failed"));
                 });
         },
         formatJson(filterVal, jsonData) {
@@ -1231,7 +1233,7 @@ export default {
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
-                        message: CANCEL_NOTICE,
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.request_canceled"),
                         type: "info",
                         duration: 5000,
                         showClose: true,
@@ -1297,7 +1299,7 @@ export default {
             }
             var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.export_svg_failed"));
             }
         },
         isTabEnabled() {
@@ -1320,7 +1322,7 @@ export default {
             if (selectedCols.length === 1) {
                 if (!silent) {
                     this.$message({
-                        message: "Please select at least two numeric columns for correlation analysis.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.select_min_columns"),
                         type: "error",
                     });
                 }
@@ -1331,7 +1333,7 @@ export default {
             if (this.naWarningCount > 0 && !this.hasImputation && this.settingsForm.na_action === "all.obs") {
                 if (!silent) {
                     this.$message({
-                        message: "Missing (NA) values detected in selected columns. Add an imputation method (medianImpute/knnImpute/bagImpute) or change NA action from 'all.obs'.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.all_obs_na_error"),
                         type: "error",
                     });
                 }

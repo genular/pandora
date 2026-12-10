@@ -13,8 +13,8 @@
                     class="dic-mini-toggle"
                     @change="handleOverviewSubModeChange"
                 >
-                    <el-radio-button label="missingness">Missingness</el-radio-button>
-                    <el-radio-button label="distribution" :disabled="distributionList.length === 0">Distributions</el-radio-button>
+                    <el-radio-button :label="'missingness'">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.missingness") }}</el-radio-button>
+                    <el-radio-button :label="'distribution'" :disabled="distributionList.length === 0">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.distributions") }}</el-radio-button>
                 </el-radio-group>
 
                 <!-- Overview Distribution column selector & chart type -->
@@ -23,7 +23,7 @@
                         v-model="selectedDistColumn"
                         size="mini"
                         filterable
-                        placeholder="Column"
+                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.column_placeholder')"
                         class="dic-col-select"
                     >
                         <el-option
@@ -33,7 +33,7 @@
                             :value="item.column"
                         >
                             <span class="dic-opt-name">{{ item.column }}</span>
-                            <span class="dic-opt-type">{{ item.type === "numeric" ? "num" : "cat" }}</span>
+                            <span class="dic-opt-type">{{ item.type === "numeric" ? $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.type_num_short") : $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.type_cat_short") }}</span>
                         </el-option>
                     </el-select>
 
@@ -43,8 +43,8 @@
                         size="mini"
                         class="dic-mini-toggle"
                     >
-                        <el-radio-button label="boxplot">Boxplot</el-radio-button>
-                        <el-radio-button label="histogram">Histogram</el-radio-button>
+                        <el-radio-button :label="'boxplot'">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.boxplot") }}</el-radio-button>
+                        <el-radio-button :label="'histogram'">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.histogram") }}</el-radio-button>
                     </el-radio-group>
                 </template>
 
@@ -52,7 +52,7 @@
                 <template v-if="mode === 'correlation' && hasCorrelationMatrix">
                     <label class="dic-switch-label">
                         <el-switch v-model="showCorrValues" size="mini"></el-switch>
-                        <span>Show r values</span>
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.show_r_values") }}</span>
                     </label>
                     <el-button
                         v-if="topPairsRows.length > 0"
@@ -62,7 +62,7 @@
                         icon="el-icon-s-data"
                         @click="showTopPairs = !showTopPairs"
                     >
-                        Top Pairs ({{ topPairsRows.length }})
+                        {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.top_pairs_btn", { count: topPairsRows.length }) }}
                     </el-button>
                 </template>
 
@@ -75,7 +75,7 @@
                         icon="el-icon-crop"
                         @click="toggleBrushMode"
                     >
-                        {{ brushModeActive ? "Brushing On" : "Brush Samples" }}
+                        {{ brushModeActive ? $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.brushing_on") : $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.brush_samples") }}
                     </el-button>
                 </template>
             </div>
@@ -86,10 +86,10 @@
                     size="mini"
                     plain
                     icon="el-icon-download"
-                    title="Download interactive figure as vector SVG"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.svg_title')"
                     @click="handleDownloadSvg"
                 >
-                    SVG
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.svg") }}
                 </el-button>
                 <el-button
                     v-if="canRenderChart"
@@ -98,10 +98,10 @@
                     :plain="!isPinned"
                     :icon="isPinned ? 'el-icon-check' : 'el-icon-paperclip'"
                     :loading="pinBusy"
-                    :title="isPinned ? 'Remove from Publication Figure Pack' : 'Pin vector SVG to Publication Figure Pack'"
+                    :title="isPinned ? $t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.pin_title_remove') : $t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.pin_title_add')"
                     @click="handleTogglePin"
                 >
-                    {{ isPinned ? "Pinned" : "+ Pin" }}
+                    {{ isPinned ? $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.pinned") : $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.toolbar.pin") }}
                 </el-button>
             </div>
         </div>
@@ -115,10 +115,10 @@
             <span class="dic-brush-summary tabular-num">
                 <i class="el-icon-crop"></i>
                 <template v-if="brushedRowIndices.length > 0">
-                    <strong>{{ brushedRowIndices.length }}</strong> of {{ totalBrushableSamples }} samples selected
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.brush.selected_summary", { selected: brushedRowIndices.length, total: totalBrushableSamples }) }}
                 </template>
                 <template v-else>
-                    Drag horizontally across heatmap columns to select sample cluster(s).
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.brush.drag_hint") }}
                 </template>
             </span>
             <div class="dic-brush-actions">
@@ -131,7 +131,7 @@
                     :disabled="brushedRowIndices.length === 0 || exporting"
                     @click="emitExportBrushed('subset')"
                 >
-                    Save Subset CSV
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.brush.save_subset_csv") }}
                 </el-button>
                 <el-button
                     size="mini"
@@ -140,10 +140,10 @@
                     icon="el-icon-collection-tag"
                     :loading="exporting"
                     :disabled="brushedRowIndices.length === 0 || brushedRowIndices.length >= totalBrushableSamples || exporting"
-                    :title="brushedRowIndices.length >= totalBrushableSamples ? 'Leave at least 1 sample unselected for annotated export' : 'Export full dataset with Cluster_Selection column'"
+                    :title="brushedRowIndices.length >= totalBrushableSamples ? $t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.brush.annotated_disabled_title') : $t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.brush.annotated_enabled_title')"
                     @click="emitExportBrushed('annotated')"
                 >
-                    Save Annotated (Cluster_Selection)
+                    {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.brush.save_annotated_csv") }}
                 </el-button>
                 <el-button
                     size="mini"
@@ -152,7 +152,7 @@
                     :disabled="brushedRowIndices.length === 0 || exporting"
                     @click="clearBrushSelection"
                 >
-                    Clear
+                    {{ $t("globals.common.clear") }}
                 </el-button>
             </div>
         </div>
@@ -162,7 +162,7 @@
             v-if="canRenderChart"
             :key="canvasWrapperKey"
             v-loading="loading"
-            element-loading-text="Updating interactive chart..."
+            :element-loading-text="$t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.updating_chart')"
             class="dic-chart-wrap"
         >
             <div ref="chartEl" class="dic-chart-host" :style="{ height: resolvedHeight + 'px' }"></div>
@@ -173,7 +173,7 @@
             class="dic-empty-state"
         >
             <i class="el-icon-warning-outline dic-empty-icon is-warn"></i>
-            <div class="dic-empty-title">Interactive canvas limit reached</div>
+            <div class="dic-empty-title">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.limit_reached") }}</div>
             <div class="dic-empty-desc">{{ truncatedReason }}</div>
         </div>
         <div
@@ -193,11 +193,11 @@
             key="dic-miss-legend"
             class="dic-meta-strip"
         >
-            <span class="dic-key-item"><i class="dic-swatch" style="background: #10b981;"></i> &lt; 5% missing</span>
-            <span class="dic-key-item"><i class="dic-swatch" style="background: #f59e0b;"></i> 5% – &lt; 20% missing</span>
-            <span class="dic-key-item"><i class="dic-swatch" style="background: #e11d48;"></i> &ge; 20% missing</span>
+            <span class="dic-key-item"><i class="dic-swatch" style="background: #10b981;"></i> {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.missingness.lt_5") }}</span>
+            <span class="dic-key-item"><i class="dic-swatch" style="background: #f59e0b;"></i> {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.missingness.between_5_20") }}</span>
+            <span class="dic-key-item"><i class="dic-swatch" style="background: #e11d48;"></i> {{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.missingness.gte_20") }}</span>
             <span class="dic-key-note tabular-num">
-                Showing {{ missingnessRows.length }} column{{ missingnessRows.length === 1 ? "" : "s" }} sorted by missing %
+                {{ $tc("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.missingness.showing_count", missingnessRows.length, { count: missingnessRows.length }) }}
             </span>
         </div>
 
@@ -209,7 +209,7 @@
         >
             <span class="dic-pair-chip">
                 <strong>{{ selectedPair.featureA }}</strong>
-                <span class="dic-pair-sep">vs</span>
+                <span class="dic-pair-sep">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.vs") }}</span>
                 <strong>{{ selectedPair.featureB }}</strong>
                 <span class="dic-pair-dot">&middot;</span>
                 <span :class="corrValueClass(selectedPair.r)">r = {{ formatCorr(selectedPair.r, 3) }}</span>
@@ -229,7 +229,7 @@
                 class="dic-pair-clear"
                 @click="selectedPair = null"
             >
-                Clear
+                {{ $t("globals.common.clear") }}
             </el-button>
         </div>
         <div
@@ -237,7 +237,7 @@
             key="dic-corr-pair-hint"
             class="dic-meta-strip"
         >
-            <span class="dic-key-note">Click any cell to inspect exact correlation statistics.</span>
+            <span class="dic-key-note">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.click_hint") }}</span>
         </div>
 
         <!-- Correlation Top 15 Strongest Pairs Table -->
@@ -247,7 +247,7 @@
             class="dic-top-pairs"
         >
             <div class="dic-top-pairs-header">
-                <span>Top {{ topPairsRows.length }} Strongest Correlations (|r|)</span>
+                <span>{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.top_pairs_heading", { count: topPairsRows.length }) }}</span>
                 <span class="dic-key-note">{{ correlationMethodLabel }}</span>
             </div>
             <div class="dic-table-scroll">
@@ -255,11 +255,11 @@
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>Feature A</th>
-                            <th>Feature B</th>
-                            <th class="is-right">r</th>
-                            <th v-if="topPairsHasP" class="is-right">p-value</th>
-                            <th v-if="topPairsHasQ" class="is-right">q-value</th>
+                            <th>{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.col_feature_a") }}</th>
+                            <th>{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.col_feature_b") }}</th>
+                            <th class="is-right">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.col_r") }}</th>
+                            <th v-if="topPairsHasP" class="is-right">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.col_p_value") }}</th>
+                            <th v-if="topPairsHasQ" class="is-right">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.col_q_value") }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -309,7 +309,7 @@
                         <i class="dic-swatch" :style="{ background: entry.color }"></i>
                         <span>{{ entry.label }}</span>
                     </span>
-                    <span v-if="track.extraCount > 0" class="dic-key-note">+{{ track.extraCount }} more</span>
+                    <span v-if="track.extraCount > 0" class="dic-key-note">{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.annotations.more_count", { count: track.extraCount }) }}</span>
                 </template>
             </div>
         </div>
@@ -477,7 +477,7 @@ function missingnessBarColor(naPct) {
     return "#10b981";
 }
 
-function buildAnnotationMeta(rawAnnotations, nSamples) {
+function buildAnnotationMeta(rawAnnotations, nSamples, trackFallbackFn) {
     var list = asArray(rawAnnotations).slice(0, MAX_ANN_TRACKS);
     var tracks = [];
     var legends = [];
@@ -486,7 +486,8 @@ function buildAnnotationMeta(rawAnnotations, nSamples) {
         if (!ann || typeof ann !== "object") {
             continue;
         }
-        var name = asString(ann.name, "Track " + (t + 1));
+        var fallbackName = typeof trackFallbackFn === "function" ? trackFallbackFn(t + 1) : String(t + 1);
+        var name = asString(ann.name, fallbackName);
         var type = asString(ann.type, "categorical") === "numeric" ? "numeric" : "categorical";
         var vals = asArray(ann.values);
         if (type === "numeric") {
@@ -647,9 +648,9 @@ export default {
                 return reason;
             }
             if (this.mode === "correlation") {
-                return "Interactive correlation heatmap exceeds the feature limit. Switch to Publication view or lower the column cutoff.";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.truncated_correlation");
             }
-            return "Interactive clustered heatmap exceeds the size limit. Switch to Publication view, enable grouped mode, or narrow row count.";
+            return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.truncated_clustering");
         },
         missingnessRows: function() {
             if (!this.interactiveData || !Array.isArray(this.interactiveData.missingness)) {
@@ -663,8 +664,8 @@ export default {
                 }
                 var naPct = toFiniteNum(r.naPct);
                 out.push({
-                    column: asString(r.column, "Col " + (i + 1)),
-                    dataType: asString(r.dataType, "unknown"),
+                    column: asString(r.column, this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.col_fallback", { index: i + 1 })),
+                    dataType: asString(r.dataType, this.$t("globals.common.unknown").toLowerCase()),
                     naCount: toFiniteNum(r.naCount) || 0,
                     naPct: naPct !== null ? naPct : 0,
                     completeCount: toFiniteNum(r.completeCount) || 0,
@@ -757,10 +758,23 @@ export default {
         hasCorrelationMatrix: function() {
             return !this.isTruncated && this.corrLabels.length > 0 && this.corrCells.length > 0;
         },
-        correlationMethodLabel: function() {
+        correlationMethodRaw: function() {
             var m = this.interactiveData ? asString(this.interactiveData.method, "") : "";
+            return m ? m.charAt(0).toUpperCase() + m.slice(1) : "";
+        },
+        correlationMethodLabel: function() {
+            var m = this.interactiveData ? asString(this.interactiveData.method, "").toLowerCase() : "";
             if (!m) {
                 return "";
+            }
+            if (m === "pearson") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.methods.pearson");
+            }
+            if (m === "spearman") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.methods.spearman");
+            }
+            if (m === "kendall") {
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.correlation.methods.kendall");
             }
             return m.charAt(0).toUpperCase() + m.slice(1);
         },
@@ -864,7 +878,10 @@ export default {
             if (this.mode !== "clustering" || !this.hasClusteringMatrix) {
                 return { tracks: [], legends: [] };
             }
-            return buildAnnotationMeta(this.interactiveData.annotations, this.clusterSampleLabels.length);
+            var self = this;
+            return buildAnnotationMeta(this.interactiveData.annotations, this.clusterSampleLabels.length, function(idx) {
+                return self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.track_fallback", { index: idx });
+            });
         },
         annotationLegends: function() {
             return this.annotationMeta.legends;
@@ -935,18 +952,18 @@ export default {
             if (this.mode === "overview") {
                 if (this.internalSubMode === "distribution") {
                     return this.activeDistribution
-                        ? "Distribution: " + this.activeDistribution.column
-                        : "Distribution Explorer";
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.titles.distribution_col", { column: this.activeDistribution.column })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.titles.distribution_explorer");
                 }
-                return "Missingness Profile";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.titles.missingness_profile");
             }
             if (this.title) {
                 return this.title;
             }
             if (this.mode === "correlation") {
-                return "Interactive Correlation Matrix";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.titles.correlation_matrix");
             }
-            return "Interactive Clustered Heatmap";
+            return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.titles.clustered_heatmap");
         },
         resolvedHeight: function() {
             var base = typeof this.height === "number" && isFinite(this.height) && this.height >= 260 ? this.height : 480;
@@ -960,15 +977,15 @@ export default {
         },
         emptyStateTitle: function() {
             if (this.mode === "overview" && this.internalSubMode === "distribution") {
-                return "No column distributions available";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.no_distributions_title");
             }
-            return "No interactive data available";
+            return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.no_data_title");
         },
         emptyStateDescription: function() {
             if (this.mode === "overview" && this.internalSubMode === "distribution") {
-                return "Select 2 or more non-constant columns and re-render to inspect grouped boxplots, histograms, or category counts.";
+                return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.no_distributions_desc");
             }
-            return "Click Plot image or refresh to load interactive data for this figure.";
+            return this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.no_data_desc");
         },
         exportSlug: function() {
             var base = sanitizeSlug(this.fileName, "dataset");
@@ -994,7 +1011,7 @@ export default {
                     parts.push(String(this.missingnessRows.length));
                 }
             } else if (this.mode === "correlation") {
-                parts.push(this.correlationMethodLabel);
+                parts.push(this.correlationMethodRaw);
                 parts.push(String(this.corrLabels.length));
             } else if (this.mode === "clustering") {
                 parts.push(String(this.clusterFeatureLabels.length) + "x" + String(this.clusterSampleLabels.length));
@@ -1004,6 +1021,9 @@ export default {
         }
     },
     watch: {
+        "$i18n.locale": function() {
+            this.scheduleRender();
+        },
         subMode: function(next) {
             if (next === "missingness" || next === "distribution") {
                 this.internalSubMode = next;
@@ -1298,6 +1318,7 @@ export default {
                     }
                 });
             }
+            var self = this;
             var needsZoom = rows.length > 20;
             var maxLabelLen = this.isCompact ? 12 : 18;
             var gridLeft = this.isCompact ? 96 : 138;
@@ -1320,10 +1341,10 @@ export default {
                         }
                         return (
                             "<div style=\"font-weight:600;margin-bottom:4px;\">" + escapeHtml(meta.column) + "</div>" +
-                            "<div>Missing: <strong>" + escapeHtml(meta.naPct.toFixed(2)) + "%</strong> (" + escapeHtml(meta.naCount) + ")</div>" +
-                            "<div>Complete: " + escapeHtml(meta.completeCount) + "</div>" +
-                            "<div>Unique values: " + escapeHtml(meta.uniqueCount) + "</div>" +
-                            "<div>Type: " + escapeHtml(meta.dataType) + "</div>"
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.missing_label")) + " <strong>" + escapeHtml(meta.naPct.toFixed(2)) + "%</strong> (" + escapeHtml(meta.naCount) + ")</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.complete_label")) + " " + escapeHtml(meta.completeCount) + "</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.unique_values_label")) + " " + escapeHtml(meta.uniqueCount) + "</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.type_label")) + " " + escapeHtml(meta.dataType) + "</div>"
                         );
                     }
                 },
@@ -1337,7 +1358,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 100,
-                    name: "Missing (%)",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.missing_axis"),
                     nameLocation: "middle",
                     nameGap: 30,
                     nameTextStyle: { color: "#475569", fontSize: 11, fontWeight: 600 },
@@ -1360,7 +1381,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Missing %",
+                        name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.missing_series"),
                         type: "bar",
                         barMaxWidth: 18,
                         data: seriesData,
@@ -1431,7 +1452,7 @@ export default {
                 if (minV === null || q25 === null || med === null || q75 === null || maxV === null) {
                     continue;
                 }
-                var gName = asString(g.group, "Group " + (i + 1));
+                var gName = asString(g.group, this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.group_fallback", { index: i + 1 }));
                 var color = PANDORA_PALETTE[labels.length % PANDORA_PALETTE.length];
                 labels.push(gName);
                 boxData.push({
@@ -1458,6 +1479,7 @@ export default {
             if (boxData.length === 0) {
                 return null;
             }
+            var self = this;
             var rotate = labels.length > 5 || this.isCompact ? 28 : 0;
             var option = {
                 backgroundColor: "#ffffff",
@@ -1477,14 +1499,18 @@ export default {
                         var meanStr = m.mean !== null
                             ? formatCompactNum(m.mean) + (m.sd !== null ? " \u00b1 " + formatCompactNum(m.sd) : "")
                             : "NA";
+                        var heading = self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.group_with_n", {
+                            group: m.group,
+                            n: m.n
+                        });
                         return (
-                            "<div style=\"font-weight:600;margin-bottom:4px;\">" + escapeHtml(m.group) + " (n = " + escapeHtml(m.n) + ")</div>" +
-                            "<div>Max: " + escapeHtml(formatCompactNum(m.max)) + "</div>" +
-                            "<div>Q75: " + escapeHtml(formatCompactNum(m.q75)) + "</div>" +
-                            "<div>Median: <strong>" + escapeHtml(formatCompactNum(m.median)) + "</strong></div>" +
-                            "<div>Q25: " + escapeHtml(formatCompactNum(m.q25)) + "</div>" +
-                            "<div>Min: " + escapeHtml(formatCompactNum(m.min)) + "</div>" +
-                            "<div>Mean \u00b1 SD: " + escapeHtml(meanStr) + "</div>"
+                            "<div style=\"font-weight:600;margin-bottom:4px;\">" + escapeHtml(heading) + "</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.stat_max")) + " " + escapeHtml(formatCompactNum(m.max)) + "</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.stat_q75")) + " " + escapeHtml(formatCompactNum(m.q75)) + "</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.stat_median")) + " <strong>" + escapeHtml(formatCompactNum(m.median)) + "</strong></div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.stat_q25")) + " " + escapeHtml(formatCompactNum(m.q25)) + "</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.stat_min")) + " " + escapeHtml(formatCompactNum(m.min)) + "</div>" +
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.stat_mean_sd")) + " " + escapeHtml(meanStr) + "</div>"
                         );
                     }
                 },
@@ -1555,7 +1581,7 @@ export default {
                 if (i + 1 < edges.length) {
                     binLabels.push(formatCompactNum(edges[i]) + " – " + formatCompactNum(edges[i + 1]));
                 } else {
-                    binLabels.push("Bin " + (i + 1));
+                    binLabels.push(this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.bin_fallback", { index: i + 1 }));
                 }
             }
             var byGroup = hist.byGroup && typeof hist.byGroup === "object" && !Array.isArray(hist.byGroup)
@@ -1586,7 +1612,7 @@ export default {
             }
             if (series.length === 0) {
                 series.push({
-                    name: "Count",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.count_axis"),
                     type: "bar",
                     barCategoryGap: "8%",
                     itemStyle: {
@@ -1598,6 +1624,7 @@ export default {
                     })
                 });
             }
+            var self = this;
             var showLegend = series.length > 1;
             return {
                 backgroundColor: "#ffffff",
@@ -1636,7 +1663,7 @@ export default {
                             );
                         }
                         if (arr.length > 1) {
-                            lines.push("<div style=\"margin-top:3px;border-top:1px solid #475569;padding-top:2px;\">Total: <strong>" + escapeHtml(total) + "</strong></div>");
+                            lines.push("<div style=\"margin-top:3px;border-top:1px solid #475569;padding-top:2px;\">" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.total_label")) + " <strong>" + escapeHtml(total) + "</strong></div>");
                         }
                         return lines.join("");
                     }
@@ -1664,7 +1691,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Count",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.count_axis"),
                     nameLocation: "middle",
                     nameGap: 46,
                     nameTextStyle: { color: "#475569", fontSize: 11, fontWeight: 600 },
@@ -1679,6 +1706,7 @@ export default {
             if (cats.length === 0) {
                 return null;
             }
+            var self = this;
             var labels = [];
             var data = [];
             for (var i = 0; i < cats.length; i++) {
@@ -1686,7 +1714,7 @@ export default {
                 if (!c || typeof c !== "object") {
                     continue;
                 }
-                var lbl = asString(c.label, "Category " + (i + 1));
+                var lbl = asString(c.label, this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.category_fallback", { index: i + 1 }));
                 var cnt = toFiniteNum(c.count) || 0;
                 var pct = toFiniteNum(c.pct);
                 labels.push(lbl);
@@ -1720,7 +1748,7 @@ export default {
                         var pctTxt = m.pct !== null ? " (" + escapeHtml(m.pct.toFixed(1)) + "%)" : "";
                         return (
                             "<div style=\"font-weight:600;margin-bottom:4px;\">" + escapeHtml(m.label) + "</div>" +
-                            "<div>Count: <strong>" + escapeHtml(m.count) + "</strong>" + pctTxt + "</div>"
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.count_label")) + " <strong>" + escapeHtml(m.count) + "</strong>" + pctTxt + "</div>"
                         );
                     }
                 },
@@ -1745,7 +1773,7 @@ export default {
                 },
                 yAxis: {
                     type: "value",
-                    name: "Count",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.count_axis"),
                     nameLocation: "middle",
                     nameGap: 46,
                     nameTextStyle: { color: "#475569", fontSize: 11, fontWeight: 600 },
@@ -1795,6 +1823,7 @@ export default {
                 }
             }
 
+            var self = this;
             var chartH = this.resolvedHeight;
             var option = {
                 backgroundColor: "#ffffff",
@@ -1820,8 +1849,12 @@ export default {
                         var pv = raw.length >= 4 ? toFiniteNum(raw[3]) : null;
                         var qv = raw.length >= 5 ? toFiniteNum(raw[4]) : null;
                         var stars = sigEnabled ? formatSignificanceStars(pv, qv, pAdjusted, sigLevel) : "";
+                        var pairTitle = self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.pair_title", {
+                            row: rowLbl,
+                            col: colLbl
+                        });
                         var lines = [
-                            "<div style=\"font-weight:600;margin-bottom:4px;\">" + escapeHtml(rowLbl) + " vs " + escapeHtml(colLbl) + "</div>",
+                            "<div style=\"font-weight:600;margin-bottom:4px;\">" + escapeHtml(pairTitle) + "</div>",
                             "<div>r = <strong>" + escapeHtml(rv.toFixed(4)) + "</strong>" + (stars ? " <span style=\"color:#fbbf24;\">" + escapeHtml(stars) + "</span>" : "") + "</div>"
                         ];
                         if (pv !== null) {
@@ -1833,9 +1866,15 @@ export default {
                         if (sigEnabled && rowLbl !== colLbl && (pv !== null || qv !== null)) {
                             var alphaTxt = sigLevel !== null ? String(sigLevel) : "0.05";
                             var metricLabel = pAdjusted && qv !== null ? "q" : "p";
+                            var sigText = stars
+                                ? self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.significant", {
+                                    metric: metricLabel,
+                                    alpha: alphaTxt
+                                })
+                                : self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.not_significant");
                             lines.push(
                                 "<div style=\"color:" + (stars ? "#6ee7b7" : "#94a3b8") + ";font-size:11px;margin-top:2px;\">" +
-                                (stars ? "Significant (" + metricLabel + " &lt; " + escapeHtml(alphaTxt) + ")" : "Not significant") +
+                                escapeHtml(sigText) +
                                 "</div>"
                             );
                         }
@@ -1900,7 +1939,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Correlation",
+                        name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.series_correlation"),
                         type: "heatmap",
                         data: seriesData,
                         itemStyle: n <= 35 ? { borderColor: "#ffffff", borderWidth: 0.5 } : undefined,
@@ -2022,9 +2061,10 @@ export default {
                 }
             ];
 
+            var self = this;
             var series = [
                 {
-                    name: "Heatmap",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.series_heatmap"),
                     type: "heatmap",
                     xAxisIndex: 0,
                     yAxisIndex: 0,
@@ -2090,7 +2130,7 @@ export default {
                     }
                 });
                 series.push({
-                    name: "Annotations",
+                    name: this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.series_annotations"),
                     type: "heatmap",
                     xAxisIndex: 1,
                     yAxisIndex: 1,
@@ -2132,10 +2172,11 @@ export default {
                         var val = raw[2];
                         var sName = sampleLabels[ci] || "";
                         var fName = featLabels[ri] || "";
+                        var valLabel = self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.value_with_scale", { scale: scaleMode });
                         var lines = [
                             "<div style=\"font-weight:600;margin-bottom:3px;\">" + escapeHtml(fName) + "</div>",
-                            "<div>Sample: <strong>" + escapeHtml(sName) + "</strong></div>",
-                            "<div>Value (" + escapeHtml(scaleMode) + "): <strong>" + escapeHtml(formatCompactNum(val)) + "</strong></div>"
+                            "<div>" + escapeHtml(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.chart.sample_label")) + " <strong>" + escapeHtml(sName) + "</strong></div>",
+                            "<div>" + escapeHtml(valLabel) + " <strong>" + escapeHtml(formatCompactNum(val)) + "</strong></div>"
                         ];
                         for (var at = 0; at < tracks.length; at++) {
                             var tr = tracks[at];
@@ -2420,7 +2461,7 @@ export default {
         handleDownloadSvg: function() {
             var svgText = this.renderCurrentSvg();
             if (!svgText) {
-                this.$message.error("Unable to render vector SVG for this chart.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.messages.svg_render_error"));
                 return;
             }
             var blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
@@ -2434,7 +2475,7 @@ export default {
             var alreadyPinned = isFigurePinned(sig);
             var svgText = alreadyPinned ? "" : this.renderCurrentSvg();
             if (!alreadyPinned && !svgText) {
-                this.$message.error("Unable to capture vector SVG for Figure Pack.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.messages.svg_capture_error"));
                 return;
             }
             this.pinBusy = true;
@@ -2451,14 +2492,14 @@ export default {
                     self.pinBusy = false;
                     self.syncPinnedState();
                     if (res && res.pinned) {
-                        self.$message.success("Pinned figure to Publication Figure Pack.");
+                        self.$message.success(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.messages.pinned_success"));
                     } else {
-                        self.$message.info("Removed figure from Publication Figure Pack.");
+                        self.$message.info(self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.messages.unpinned_info"));
                     }
                 })
                 .catch(function(err) {
                     self.pinBusy = false;
-                    self.$message.error(err && err.message ? err.message : "Could not update Figure Pack.");
+                    self.$message.error(err && err.message ? err.message : self.$t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.messages.figure_pack_error"));
                 });
         }
     }

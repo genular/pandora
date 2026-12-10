@@ -1,26 +1,131 @@
 {
-	"views": {
-		"workspace": {
-			"index": {
-				"context_menu": {
-					"select": "Select",
-					"download": "Download",
-					"delete": "Delete",
-					"preview": "Preview"
-				},
-				"buttons": {
-					"delete_all": "Delete all",
-					"create_directory": "New Directory"
-				},
-				"operations": {
-					"delete_all": {
-						"dialog": {
-							"title": "Warning",
-							"description": "This will delete all files. Do you wish to proceed?"
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "workspace": {
+      "index": {
+        "context_menu": {
+          "select": "Select",
+          "download": "Download",
+          "delete": "Delete",
+          "preview": "Preview",
+          "clean_fix": "Clean & Fix…"
+        },
+        "buttons": {
+          "delete_all": "Delete all",
+          "create_directory": "New Directory",
+          "data_discovery": "Data Discovery",
+          "data_discovery_tooltip": "Explore the selected CSV with dimensionality reduction, clustering, and correlation views.",
+          "train_ml": "Train ML Models",
+          "train_ml_tooltip": "Configure and train predictive machine-learning models on the selected CSV.",
+          "clean_fix": "Clean & Fix",
+          "clean_fix_tooltip": "Inspect and repair encoding, delimiters, headers, and disguised missing tokens in Data Doctor.",
+          "profile_preview": "Profile & Preview",
+          "refresh_profile_tooltip": "Recompute the dataset health profile from the server.",
+          "view_raw_sample": "View Raw Sample"
+        },
+        "header": {
+          "title": "Workspace",
+          "subtitle": "Upload CSV, TSV, TXT, or Excel (.xlsx / .xls) datasets with automatic format checks, or import sample data. Click a file to select it, then jump to Discovery or Predictive modeling.",
+          "item_count": "{count} item | {count} items"
+        },
+        "intake": {
+          "toggle_aria": "Inspect uploads before saving",
+          "toggle_label": "Inspect uploads",
+          "toggle_tooltip": "Scans local tabular uploads (.csv, .tsv, .txt, .xlsx, .xls) for delimiter, encoding, missing-value tokens, and header problems before saving them to your workspace.",
+          "toggle_hint": "Auto-checks delimiter, encoding, missing tokens & Excel sheets",
+          "format_guide": {
+            "button": "Format guide",
+            "title": "PANDORA Table Format Guide",
+            "layout_rule": "Place {samples} and {features} with a single header row.",
+            "layout_samples": "samples in rows",
+            "layout_features": "features in columns",
+            "size_rule": "Include at least {minCols} and {minRows}.",
+            "min_cols": "3 columns",
+            "min_rows": "2 data rows",
+            "convert_rule": "Excel (.xlsx/.xls), .tsv, and semicolon (;) files are automatically converted to UTF-8 comma CSV.",
+            "missing_rule": "Disguised missing tokens (NaaN, N/A, NULL, #DIV/0!) can be standardized to NA in one click.",
+            "download_sample": "Download sample CSV"
+          }
+        },
+        "rejected": {
+          "title": "{fileName} could not be uploaded",
+          "inspect_button": "Inspect & Fix in Data Doctor",
+          "dismiss_aria": "Dismiss upload diagnostic alert",
+          "fallback_filename": "Uploaded file",
+          "detected_delimiter": "Detected delimiter: {delimiter}",
+          "columns_found": "{count} column found | {count} columns found",
+          "data_rows": "{count} data row | {count} data rows",
+          "encoding": "Encoding: {encoding}",
+          "open_doctor_hint": "{details}. Open in Data Doctor to inspect and convert to UTF-8 comma CSV.",
+          "default_summary": "Please inspect the file formatting and try again."
+        },
+        "sort": {
+          "name": "Name",
+          "date": "Date",
+          "size": "Size",
+          "type": "Type",
+          "asc": "ASC",
+          "desc": "DESC",
+          "direction_tooltip": "Toggle ascending or descending file sort order"
+        },
+        "preview": {
+          "default_title": "Dataset Preview",
+          "subtitle_profile": "Dataset health profile & candidate targets",
+          "subtitle_raw": "Preview of the first {rows} rows and {cols} columns",
+          "tab_profile": "Health & Profile",
+          "tab_raw": "Raw Data Sample ({rows}×{cols})",
+          "loading_raw": "Loading raw sample...",
+          "no_rows": "No preview rows returned for this file.",
+          "profile_incomplete": "Server returned an incomplete dataset profile.",
+          "profile_error": "Unable to compute dataset health profile. You can still inspect the Raw Data Sample tab.",
+          "raw_error": "Could not load raw data sample.",
+          "summary_na": "N/A"
+        },
+        "operations": {
+          "delete_all": {
+            "dialog": {
+              "title": "Warning",
+              "description": "This will delete all files. Do you wish to proceed?"
+            },
+            "success": "Deleted {count} item. | Deleted {count} items."
+          },
+          "delete_single": {
+            "confirm_with_name": "{description} ({name})"
+          },
+          "download": {
+            "dialog_title": "Download links"
+          },
+          "create_directory": {
+            "prompt_message": "Please enter directory name",
+            "prompt_title": "New directory",
+            "canceled": "Input canceled"
+          }
+        },
+        "doctor": {
+          "inspect_browser_error": "Could not inspect this file in the browser.",
+          "save_copy_error": "Could not save cleaned CSV copy.",
+          "save_copy_server_error": "Failed to save cleaned CSV copy on the server.",
+          "streaming_clean_started": "Uploaded {fileName}. Running streaming cleaning on the server…",
+          "server_clean_failed": "Server cleaning failed after upload.",
+          "saved_prefix": "Saved {fileName}",
+          "uploaded_prefix": "Uploaded {fileName}",
+          "summary_with_details": "{prefix} ({details})",
+          "summary_missing_standardized": "{count} missing standardized",
+          "summary_numeric_fixed": "{count} numeric fixed",
+          "summary_labels_normalized": "{count} labels normalized",
+          "summary_headers_fixed": "{count} header fixed | {count} headers fixed",
+          "summary_rows_removed": "{count} row removed | {count} rows removed",
+          "summary_cols_removed": "{count} column removed | {count} columns removed",
+          "summary_transposed": "transposed",
+          "upload_ready_suffix": "(Ready · {score}/100)"
+        },
+        "errors": {
+          "fallback_file": "File",
+          "upload_timeout": "Upload timed out or connection was lost.",
+          "file_too_large": "File is too large for the server limit.",
+          "session_expired": "Your session has expired. Please sign in again.",
+          "http_status": "Server returned HTTP {status}."
+        }
+      }
+    }
+  }
 }

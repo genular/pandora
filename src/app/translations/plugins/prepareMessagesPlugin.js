@@ -2,76 +2,61 @@
  * @Author: LogIN-
  * @Date:   2019-01-22 12:12:02
  * @Last Modified by:   LogIN-
- * @Last Modified time: 2019-02-11 14:24:47
+ * @Last Modified time: 2026-12-10 07:38:00
  */
-const fs = require("fs");
-const glob = require("glob");
-const path = require("path");
-// https://github.com/hughsk/flat
-const flatten = require("flat");
+"use strict";
 
-/**
- * This path are relative to webpack script located: .webpack-config/webpack.base.config.js
- */
-const filePatternSource = path.resolve(__dirname, "../") + "/files/source/**/*.json";
-const filePatternDest = path.resolve(__dirname, "../") + "/files/translated/**/*.json";
-const filePattern = path.resolve(__dirname, "../") + "/files/source/**/*.json";
-const outputDir = path.resolve(__dirname, "../files");
+const path = require("path");
+const { buildTranslations, SOURCE_DIR } = require(path.resolve(__dirname, "../../../../scripts/i18n-build.js"));
+
+const PLUGIN_NAME = "PrepareMessagesPlugin";
 
 function PrepareMessagesPlugin(options) {
-	// JJ dev note: leaving this here in case we want to add options later
+    this.options = options || {};
+    this.lastErrors = [];
 }
 
-PrepareMessagesPlugin.prototype.apply = function(compiler) {
-	compiler.plugin("done", function(stats) {
-		// The result is a flat collection of `id: message` pairs.
-		const defaultMessages = glob
-			.sync(filePatternSource)
-			.map(function(filename) {
-				return fs.readFileSync(filename, "utf8");
-			})
-			.map(function(file){
-				return JSON.parse(file)
-			})
-			.reduce((collection, descriptors) => {
-				/**
-				 * Lets flatten the nested object in the following way
-				 *   'login.username': 'Username'
-				 */
-				descriptors = flatten(descriptors);
+PrepareMessagesPlugin.prototype.runBuild = function () {
+    try {
+        const res = buildTranslations({ write: true, strict: Boolean(this.options.strict) });
+        this.lastErrors = res.errors.map(function (msg) {
+            return new Error("Compiling translation messages: " + msg);
+        });
+    } catch (err) {
+        this.lastErrors = [err];
+    }
+};
 
-				for (let transID in descriptors) {
-					if (descriptors.hasOwnProperty(transID)) {
-						let defaultMessage = descriptors[transID];
-						if (collection.hasOwnProperty(transID)) {
-							stats.compilation.errors.push(new Error(`Compiling translation messages: Duplicate message id: ${transID}`));
-						}
-						if (typeof defaultMessage === "string" || defaultMessage instanceof String) {
-							collection[transID] = defaultMessage;
-						} else {
-							// console.log("Skipping untranslated key: " + transID);
-						}
-					}
-				}
-				return collection;
-			}, {});
+PrepareMessagesPlugin.prototype.apply = function (compiler) {
+    const self = this;
 
-		const defaultLanguages = glob.sync(filePatternDest).map(filename =>
-			filename
-				.split(".")
-				.slice(0, -1)
-				.join(".")
-				.split("\\")
-				.pop()
-				.split("/")
-				.pop()
-		);
-
-		if (!stats.compilation.errors.length) {
-			fs.writeFileSync(outputDir + "/translations.json", JSON.stringify(defaultMessages, null, 2));
-		}
-		fs.writeFileSync(outputDir + "/langs.json", JSON.stringify(defaultLanguages, null, 2));
-	});
+    if (compiler.hooks) {
+        compiler.hooks.beforeRun.tap(PLUGIN_NAME, function () {
+            self.runBuild();
+        });
+        compiler.hooks.watchRun.tap(PLUGIN_NAME, function () {
+            self.runBuild();
+        });
+        compiler.hooks.thisCompilation.tap(PLUGIN_NAME, function (compilation) {
+            if (self.lastErrors.length > 0) {
+                for (let i = 0; i < self.lastErrors.length; i++) {
+                    compilation.errors.push(self.lastErrors[i]);
+                }
+            }
+        });
+        compiler.hooks.afterCompile.tap(PLUGIN_NAME, function (compilation) {
+            if (compilation.contextDependencies && typeof compilation.contextDependencies.add === "function") {
+                compilation.contextDependencies.add(SOURCE_DIR);
+            }
+        });
+    } else {
+        compiler.plugin("done", function (stats) {
+            self.runBuild();
+            for (let i = 0; i < self.lastErrors.length; i++) {
+                stats.compilation.errors.push(self.lastErrors[i]);
+            }
+        });
+    }
 };
 
 module.exports = PrepareMessagesPlugin;

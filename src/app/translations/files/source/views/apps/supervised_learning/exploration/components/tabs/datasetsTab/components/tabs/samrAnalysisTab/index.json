@@ -1,21 +1,228 @@
 {
-	"views": {
-		"apps": {
-			"supervised_learning": {
-				"exploration": {
-					"components": {
-						"tabs": {
-							"datasetsTab": {
-								"components": {
-									"tabs": {
-										"samrAnalysisTab": {}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "tabs": {
+              "datasetsTab": {
+                "components": {
+                  "tabs": {
+                    "samrAnalysisTab": {
+                      "alert": {
+                        "disabled_description": "Select a dataset split in Step 1 above to unlock the SAM Differential Omics Workbench."
+                      },
+                      "help_box": {
+                        "title": "How to read SAMR",
+                        "d_statistic": "Regularized d-statistic & exchangeability factor (s₀): For each feature, SAM divides the group difference (or regression/Cox numerator) by s(i) + s₀, where s(i) is the feature's standard error and s₀ is an empirical fudge factor added to prevent near-constant, low-variance features from appearing artificially significant by chance.",
+                        "delta_corridor": "Delta (Δ) corridor & empirical FDR: The Q-Q plot pairs sorted observed scores (d_obs) against expected permutation order statistics (d_exp). Dragging Delta (Δ) widens or narrows symmetric parallel bands (d_obs − d_exp = ±Δ) around the identity line: features outside the first upper or lower crossing are called UP or DOWN. Larger Δ calls fewer, stricter hits and lowers the estimated Median and conservative 90th-percentile False Discovery Rate (FDR)."
+                      },
+                      "toolbar": {
+                        "response_label": "Response:",
+                        "response_placeholder": "Response type",
+                        "statistic_label": "Statistic:",
+                        "statistic_aria": "SAM test statistic",
+                        "run_permutations": "Run Permutations",
+                        "cancel_elapsed": "Cancel ({elapsed})",
+                        "explain_top_hits": "Explain Top Hits in PDP",
+                        "excel": "Excel",
+                        "permutations_label": "Permutations:",
+                        "knn_neighbors_label": "KNN Neighbors:",
+                        "median_center_label": "Median Center:",
+                        "median_center_aria": "Median center arrays",
+                        "random_seed_label": "Random Seed:",
+                        "time_summary_label": "Time Summary:",
+                        "delta_label": "Delta (Δ):",
+                        "fdr_target_label": "FDR Target:",
+                        "fdr_5": "FDR ≤ 5%",
+                        "fdr_10": "FDR ≤ 10%",
+                        "fdr_20": "FDR ≤ 20%",
+                        "max_signal": "Max Signal",
+                        "view_label": "View:",
+                        "view_aria": "SAM visualization mode"
+                      },
+                      "tooltips": {
+                        "response_type": "Statistical design matching your cohort outcome (e.g., Two class unpaired for binary case-control, Multiclass for ≥ 3 groups, Quantitative for continuous traits, or Survival for censored time-to-event data).",
+                        "test_statistic": "T-statistic uses parametric regularized mean differences (higher power on approximately symmetric features). Wilcoxon uses rank-based scores that are robust to skewed distributions and extreme outliers.",
+                        "permutations": "Number of label permutations used to compute expected order statistics (d_exp) and estimate empirical Median and 90th-percentile FDR (higher values reduce Monte Carlo variance).",
+                        "knn_neighbors": "Number of nearest-neighbor features (k) used by SAM's KNN imputer when missing expression values are present.",
+                        "median_center": "Subtracts each sample's median across features before testing to remove global offset shifts. Leave on No if your matrix is already normalized or centered (e.g., Z-scored, quantile-normalized, or batch-corrected inputs).",
+                        "random_seed": "Pseudo-random seed controlling permutation sampling and KNN imputation for reproducible results.",
+                        "time_summary": "Summarizes repeated longitudinal profiles per subject: Slope captures linear rate of change over time, while Signed Area captures cumulative net elevation or drop above baseline.",
+                        "delta_slider": "Controls the width of the symmetric ±Δ significance corridor around d_obs = d_exp instantaneously on the client (no permutation rerun required). Larger Δ yields stricter hits and lower FDR.",
+                        "fdr_target": "Quickly jump Δ to the smallest threshold achieving the target Median FDR, or to Max Signal to balance total called features against expected precision.",
+                        "fdr_5": "Select smallest Δ achieving Median FDR ≤ 5% (or lowest achievable FDR)",
+                        "fdr_10": "Select smallest Δ achieving Median FDR ≤ 10% (or lowest achievable FDR)",
+                        "fdr_20": "Select smallest Δ achieving Median FDR ≤ 20% (or lowest achievable FDR)",
+                        "max_signal": "Select optimal discovery threshold maximizing precision-weighted true signal",
+                        "explain_top_hits": "Explain top significant SAM biomarkers in Model Interpretation 1D PDP / ICE",
+                        "export_csv": "Export SAM biomarker results to CSV",
+                        "export_excel": "Export SAM biomarker results to Excel",
+                        "toggle_advanced": "Toggle advanced permutation & imputation parameters",
+                        "inspect_feature_pdp": "Inspect {name} in 1D PDP / ICE",
+                        "inspect_row_pdp": "Inspect biomarker in Model Interpretation 1D PDP / ICE"
+                      },
+                      "options": {
+                        "response": {
+                          "two_class_unpaired": "Two class unpaired",
+                          "two_class_paired": "Two class paired",
+                          "multiclass": "Multiclass",
+                          "quantitative": "Quantitative",
+                          "survival": "Survival",
+                          "one_class": "One class",
+                          "pattern_discovery": "Pattern discovery",
+                          "two_class_unpaired_timecourse": "Two class unpaired timecourse",
+                          "two_class_paired_timecourse": "Two class paired timecourse",
+                          "one_class_timecourse": "One class timecourse"
+                        },
+                        "statistic": {
+                          "standard": "T-statistic",
+                          "wilcoxon": "Wilcoxon"
+                        },
+                        "time_summary": {
+                          "slope": "Slope",
+                          "signed_area": "Signed Area"
+                        }
+                      },
+                      "views": {
+                        "qq": "SAM Q-Q Corridor",
+                        "volcano": "Volcano Plot",
+                        "tradeoff": "Δ vs. FDR Tradeoff",
+                        "split": "Side-by-Side (Q-Q + Volcano)"
+                      },
+                      "contrast": {
+                        "survival_default": "Survival Cox SAM · UP = higher hazard (shorter survival)",
+                        "quantitative_default": "Quantitative SAM · UP = positive association with outcome",
+                        "workbench_default": "SAM Differential Permutation Workbench ({mode})"
+                      },
+                      "kpi": {
+                        "significant_eyebrow": "Significant Biomarkers",
+                        "called_value": "{count} Called",
+                        "up_down_badge": "{up} UP / {down} DOWN",
+                        "corridor_sub": "Active corridor Δ = {delta} (of {total} profiled features)",
+                        "fdr_eyebrow": "Estimated Median FDR",
+                        "fdr_p90_badge": "90th: {value}",
+                        "fdr_sub": "~{falsePos} expected false positives ({perms} permutations)",
+                        "top_up_eyebrow": "Top Up-Regulated Biomarker",
+                        "top_down_eyebrow": "Top Down-Regulated Biomarker",
+                        "none_at_delta": "None at active Δ",
+                        "na_multiclass": "N/A (Multiclass d ≥ 0)",
+                        "d_score_badge": "d = {value}",
+                        "lower_delta_up_sub": "Lower Δ threshold to include positive-score candidates",
+                        "lower_delta_down_sub": "Lower Δ threshold to include negative-score candidates",
+                        "multiclass_sub": "Multiclass SAM scores multi-group dispersion (d ≥ 0)",
+                        "inspect_pdp": "Inspect 1D PDP"
+                      },
+                      "stage": {
+                        "loading_title": "Running SAM permutation analysis…",
+                        "loading_elapsed": "Elapsed: {elapsed}",
+                        "empty_title": "Ready to run SAM Differential Omics Analysis",
+                        "empty_desc": "Compute non-parametric permutation order statistics, Q-Q corridors, differential volcano profiles, and empirical FDR q-values across all biomarkers."
+                      },
+                      "table": {
+                        "heading": "Significant Biomarkers ({shown})",
+                        "heading_filtered": "Significant Biomarkers ({shown} of {total})",
+                        "sub_pill": "Δ = {delta} · Median FDR {fdr}",
+                        "direction_filter_aria": "Filter significant biomarkers by direction",
+                        "filter_all": "All ({count})",
+                        "filter_up": "UP ({count})",
+                        "filter_down": "DOWN ({count})",
+                        "search_placeholder": "Search biomarker…",
+                        "col_biomarker": "Biomarker",
+                        "col_sam_score": "SAM Score (d)",
+                        "col_expected": "Expected (d_exp)",
+                        "col_fold_change": "Fold Change",
+                        "col_log2_fc": "Log2 FC",
+                        "col_perm_p": "Perm p-value",
+                        "col_fdr_q": "FDR q (%)",
+                        "col_direction": "Direction",
+                        "col_pdp": "1D PDP",
+                        "row_pdp_btn": "PDP →",
+                        "dir_up": "UP",
+                        "dir_down": "DOWN",
+                        "empty_corridor": "No biomarkers exceed the active corridor Δ = {delta}. Drag the Delta slider left or click Max Signal.",
+                        "empty_filter": "No significant biomarkers match your current filter."
+                      },
+                      "messages": {
+                        "min_achievable_fdr": "Minimum achievable Median FDR on this split is {fdr}% (Δ = {delta}, {count} biomarkers called).",
+                        "request_cancelled": "SAM permutation request cancelled.",
+                        "no_explainable_names": "No explainable biomarker names were found in the SAM results.",
+                        "excel_export_failed": "Unable to export Excel file."
+                      },
+                      "chart": {
+                        "top_labels": "Top Labels",
+                        "cutoffs": "Cutoffs",
+                        "export_svg_tooltip": "Download vector SVG of interactive SAM chart",
+                        "unpin_tooltip": "Remove interactive figure from Publication Pack",
+                        "pin_tooltip": "Pin interactive figure to Publication Pack",
+                        "pin_button": "+ Pin",
+                        "caption_qq_split": "SAM Observed vs. Expected d Corridor · Click any biomarker point to inspect 1D PDP",
+                        "caption_volcano_split": "Differential Volcano Profile ({axes}) · Click any point to inspect 1D PDP",
+                        "caption_tradeoff": "Click any point along the Δ vs. FDR curve to snap the active threshold to that exact Δ",
+                        "caption_single": "Click any biomarker point to open its 1D Partial Dependence / ICE profile",
+                        "response_fallback": "SAM Differential Analysis",
+                        "axis_log2_fc": "Log2 Fold Change (log₂ FC)",
+                        "axis_sam_d": "Observed SAM Score (d)",
+                        "axis_neg_log10_p": "-log₁₀(Permutation p-value)",
+                        "axis_neg_log10_q": "-log₁₀(Empirical FDR q)",
+                        "axis_summary_pair": "{x} vs. {y}",
+                        "axis_short_log2_fc": "log₂ FC",
+                        "axis_short_sam_d": "SAM d",
+                        "axis_short_p": "-log₁₀ p",
+                        "axis_short_q": "-log₁₀ q",
+                        "title_qq": "{base} · SAM Observed vs. Expected Score Corridor (Δ = {delta})",
+                        "title_volcano": "{base} · Differential Volcano Plot (Δ = {delta})",
+                        "title_tradeoff": "{base} · Threshold Δ vs. Median FDR & Called Biomarkers",
+                        "title_split": "{base} · SAM Q-Q Corridor & Differential Volcano (Δ = {delta})",
+                        "status_up": "UP-REGULATED",
+                        "status_down": "DOWN-REGULATED",
+                        "status_ns": "NON-SIGNIFICANT",
+                        "tooltip_obs_d": "Observed SAM Score (d):",
+                        "tooltip_exp_d": "Expected Order Stat (d_exp):",
+                        "tooltip_dev_d": "Deviation (d − d_exp):",
+                        "tooltip_fold_change": "Fold Change:",
+                        "tooltip_fdr_q": "Empirical FDR q-value:",
+                        "tooltip_perm_p": "Permutation p-value:",
+                        "tooltip_click_pdp": "Click point to inspect 1D PDP / ICE profile →",
+                        "mark_cutup": "cutup {value}",
+                        "mark_cutlow": "cutlow {value}",
+                        "series_up": "UP ({count})",
+                        "series_down": "DOWN ({count})",
+                        "series_ns": "NS ({count})",
+                        "axis_d_exp": "Expected Order Statistic (d_exp)",
+                        "axis_d_obs": "Observed SAM Score (d_obs)",
+                        "series_identity": "Identity y = x",
+                        "series_upper_corridor": "Upper +Δ Corridor",
+                        "series_lower_corridor": "Lower -Δ Corridor",
+                        "series_zero_effect": "Zero Effect",
+                        "series_called": "Called Biomarkers",
+                        "series_median_fdr": "Median FDR (%)",
+                        "series_p90_fdr": "90th Pct FDR (%)",
+                        "tooltip_threshold_delta": "Threshold Δ = {delta}",
+                        "tooltip_called": "Called Biomarkers:",
+                        "tooltip_median_fdr": "Median FDR:",
+                        "tooltip_p90_fdr": "90th Pct FDR:",
+                        "tooltip_expected_fp": "Expected False Positives:",
+                        "tooltip_click_apply_delta": "Click to apply Δ = {delta}",
+                        "axis_delta": "SAM Threshold Delta (Δ)",
+                        "axis_est_fdr": "Estimated FDR (%)",
+                        "mark_active_delta": "Active Δ = {delta}",
+                        "export_panel_a": "A. SAM Observed vs. Expected d Corridor (Δ = {delta})",
+                        "export_panel_b": "B. Differential Volcano Profile",
+                        "export_svg_failed": "Unable to export interactive SAM SVG right now.",
+                        "unpin_success": "Removed SAM figure from Publication Pack.",
+                        "pin_no_chart": "No rendered SAM chart available to pin.",
+                        "pin_success": "Pinned SAM figure to Publication Pack.",
+                        "pin_failed": "Could not pin SAM figure."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

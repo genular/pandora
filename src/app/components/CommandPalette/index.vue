@@ -5,7 +5,7 @@
             class="cp-backdrop"
             role="dialog"
             aria-modal="true"
-            aria-label="Global command palette"
+            :aria-label="$t('components.CommandPalette.aria.dialog')"
             @click.self="close"
             @keydown.esc.prevent.stop="close"
         >
@@ -18,7 +18,7 @@
                         v-model="query"
                         type="text"
                         class="cp-input"
-                        placeholder="Jump to view, tab, CSV dataset, queue #ID, or action..."
+                        :placeholder="$t('components.CommandPalette.input.placeholder')"
                         autocomplete="off"
                         autocorrect="off"
                         autocapitalize="off"
@@ -33,13 +33,13 @@
                         @keydown.enter.prevent="executeActive"
                         @keydown.esc.prevent.stop="close"
                     />
-                    <i v-if="isFetching" class="el-icon-loading cp-loading-icon" title="Refreshing datasets & queue tasks"></i>
+                    <i v-if="isFetching" class="el-icon-loading cp-loading-icon" :title="$t('components.CommandPalette.input.refreshing_tooltip')"></i>
                     <button
                         v-if="query"
                         type="button"
                         class="cp-clear-btn"
-                        aria-label="Clear search"
-                        title="Clear search"
+                        :aria-label="$t('components.CommandPalette.aria.clear_search')"
+                        :title="$t('components.CommandPalette.aria.clear_search')"
                         @click="clearQuery"
                     >
                         <i class="el-icon-circle-close" aria-hidden="true"></i>
@@ -47,7 +47,7 @@
                     <button
                         type="button"
                         class="cp-esc-btn"
-                        aria-label="Close command palette"
+                        :aria-label="$t('components.CommandPalette.aria.close')"
                         @click="close"
                     >
                         Esc
@@ -58,8 +58,8 @@
                 <div id="cp-results-list" ref="resultsList" class="cp-body" role="listbox">
                     <div v-if="groupedSections.length === 0" class="cp-empty">
                         <i class="el-icon-search cp-empty-icon" aria-hidden="true"></i>
-                        <div class="cp-empty-title">No matches for "{{ query }}"</div>
-                        <div class="cp-empty-desc">Try searching for a view (e.g. ROC, PCA, UMAP), dataset name, queue number, or action.</div>
+                        <div class="cp-empty-title">{{ $t("components.CommandPalette.empty.title", { query: query }) }}</div>
+                        <div class="cp-empty-desc">{{ $t("components.CommandPalette.empty.description") }}</div>
                     </div>
 
                     <div
@@ -69,7 +69,7 @@
                     >
                         <div class="cp-section-label">
                             <span>{{ section.title }}</span>
-                            <span v-if="section.loading" class="cp-section-meta">Loading...</span>
+                            <span v-if="section.loading" class="cp-section-meta">{{ $t("globals.common.loading") }}</span>
                             <span v-else class="cp-section-count">{{ section.items.length }}</span>
                         </div>
                         <div
@@ -97,26 +97,26 @@
                                 <button
                                     type="button"
                                     class="cp-mini-btn is-primary"
-                                    title="Open in Data Discovery"
+                                    :title="$t('components.CommandPalette.dataset_actions.discovery_tooltip')"
                                     @click.stop="openDatasetIn(entry.item.file, 'discovery')"
                                 >
-                                    Discovery
+                                    {{ $t("components.CommandPalette.dataset_actions.discovery") }}
                                 </button>
                                 <button
                                     type="button"
                                     class="cp-mini-btn"
-                                    title="Start predictive ML training"
+                                    :title="$t('components.CommandPalette.dataset_actions.train_tooltip')"
                                     @click.stop="openDatasetIn(entry.item.file, 'train')"
                                 >
-                                    Train ML
+                                    {{ $t("components.CommandPalette.dataset_actions.train") }}
                                 </button>
                                 <button
                                     type="button"
                                     class="cp-mini-btn"
-                                    title="Reveal in Workspace"
+                                    :title="$t('components.CommandPalette.dataset_actions.workspace_tooltip')"
                                     @click.stop="openDatasetIn(entry.item.file, 'workspace')"
                                 >
-                                    Workspace
+                                    {{ $t("components.CommandPalette.dataset_actions.workspace") }}
                                 </button>
                             </div>
 
@@ -139,14 +139,14 @@
                 <!-- Footer keycap hints -->
                 <div class="cp-footer">
                     <div class="cp-hints">
-                        <span class="cp-hint"><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+                        <span class="cp-hint"><kbd>↑</kbd><kbd>↓</kbd> {{ $t("components.CommandPalette.footer.navigate") }}</span>
                         <span class="cp-hint-sep">·</span>
-                        <span class="cp-hint"><kbd>↵</kbd> Open</span>
+                        <span class="cp-hint"><kbd>↵</kbd> {{ $t("components.CommandPalette.footer.open") }}</span>
                         <span class="cp-hint-sep">·</span>
-                        <span class="cp-hint"><kbd>Esc</kbd> Close</span>
+                        <span class="cp-hint"><kbd>Esc</kbd> {{ $t("components.CommandPalette.footer.close") }}</span>
                     </div>
                     <div class="cp-footer-meta">
-                        <span v-if="flatItems.length > 0">{{ flatItems.length }} {{ flatItems.length === 1 ? "result" : "results" }}</span>
+                        <span v-if="flatItems.length > 0">{{ $tc("components.CommandPalette.footer.result_count", flatItems.length, { count: flatItems.length }) }}</span>
                     </div>
                 </div>
             </div>
@@ -169,15 +169,15 @@ var DEFAULT_DATASET_PREVIEW_LIMIT = 8;
 var DEFAULT_QUEUE_PREVIEW_LIMIT = 8;
 
 var STATUS_META = {
-    0: { label: "Created", tone: "info" },
-    1: { label: "Confirmed", tone: "info" },
-    2: { label: "Canceled", tone: "warning" },
-    3: { label: "Queued", tone: "primary" },
-    4: { label: "Processing", tone: "primary" },
-    5: { label: "Completed", tone: "success" },
-    6: { label: "Error", tone: "danger" },
-    7: { label: "Paused", tone: "warning" },
-    8: { label: "Resumed", tone: "primary" },
+    0: { labelKey: "components.CommandPalette.status.created", tone: "info" },
+    1: { labelKey: "components.CommandPalette.status.confirmed", tone: "info" },
+    2: { labelKey: "components.CommandPalette.status.canceled", tone: "warning" },
+    3: { labelKey: "components.CommandPalette.status.queued", tone: "primary" },
+    4: { labelKey: "components.CommandPalette.status.processing", tone: "primary" },
+    5: { labelKey: "components.CommandPalette.status.completed", tone: "success" },
+    6: { labelKey: "components.CommandPalette.status.error", tone: "danger" },
+    7: { labelKey: "components.CommandPalette.status.paused", tone: "warning" },
+    8: { labelKey: "components.CommandPalette.status.resumed", tone: "primary" },
 };
 
 function formatHumanSize(bytes) {
@@ -244,8 +244,8 @@ export default {
             query: "",
             activeIndex: 0,
             isFetching: false,
-            datasetItems: [],
-            queueItems: [],
+            rawDatasets: [],
+            rawQueues: [],
             figurePackCount: 0,
         };
     },
@@ -276,19 +276,22 @@ export default {
         viewItems: function () {
             var activeFileName =
                 Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]
-                    ? this.selectedFiles[0].basename || this.selectedFiles[0].filename || ("File #" + this.selectedFiles[0].id)
+                    ? this.selectedFiles[0].basename || this.selectedFiles[0].filename || String(this.$t("components.CommandPalette.tags.file_fallback", { id: this.selectedFiles[0].id }))
                     : "";
-            var queueTag = this.selectedQueueID ? "Queue #" + this.selectedQueueID : "Requires queue";
-            var fileTag = activeFileName ? activeFileName : "Requires CSV";
+            var queueTag = this.selectedQueueID
+                ? String(this.$t("components.CommandPalette.tags.queue_id", { id: this.selectedQueueID }))
+                : String(this.$t("components.CommandPalette.tags.requires_queue"));
+            var fileTag = activeFileName ? activeFileName : String(this.$t("components.CommandPalette.tags.requires_csv"));
+            var adminTag = String(this.$t("components.CommandPalette.tags.admin"));
 
             var items = [
                 {
                     id: "view:dashboard",
                     group: "views",
                     icon: "el-icon-odometer",
-                    title: "Dashboard",
-                    subtitle: "Analysis queue overview, task statuses, and job history",
-                    keywords: "home dashboard queue tasks jobs status",
+                    title: this.$t("components.CommandPalette.items.dashboard.title"),
+                    subtitle: this.$t("components.CommandPalette.items.dashboard.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.dashboard.keywords") + " dashboard queue",
                     actionType: "route",
                     path: "/dashboard",
                 },
@@ -296,9 +299,9 @@ export default {
                     id: "view:workspace",
                     group: "views",
                     icon: "el-icon-folder-opened",
-                    title: "Workspace",
-                    subtitle: "Upload, inspect, profile, and select CSV datasets",
-                    keywords: "workspace files uploads csv datasets folders",
+                    title: this.$t("components.CommandPalette.items.workspace.title"),
+                    subtitle: this.$t("components.CommandPalette.items.workspace.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.workspace.keywords") + " workspace csv",
                     actionType: "route",
                     path: "/workspace/index",
                 },
@@ -306,9 +309,9 @@ export default {
                     id: "view:analysis",
                     group: "views",
                     icon: "el-icon-video-play",
-                    title: "Start Predictive Analysis",
-                    subtitle: "Configure features, preprocessing, and train supervised ML models",
-                    keywords: "train ml supervised learning analysis start predictive models",
+                    title: this.$t("components.CommandPalette.items.analysis.title"),
+                    subtitle: this.$t("components.CommandPalette.items.analysis.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.analysis.keywords") + " simon ml",
                     tag: fileTag,
                     actionType: "analysis",
                 },
@@ -316,9 +319,9 @@ export default {
                     id: "view:exploration",
                     group: "views",
                     icon: "el-icon-data-analysis",
-                    title: "Results Exploration",
-                    subtitle: "Inspect splits, trained models, and evaluation plots",
-                    keywords: "exploration results supervised models evaluate",
+                    title: this.$t("components.CommandPalette.items.exploration.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exploration.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exploration.keywords") + " simon exploration",
                     tag: queueTag,
                     actionType: "exploration",
                     subTab: "",
@@ -327,9 +330,9 @@ export default {
                     id: "view:exp:datasets",
                     group: "views",
                     icon: "el-icon-files",
-                    title: "Exploration: Datasets",
-                    subtitle: "Browse dataset resamples and trained models table",
-                    keywords: "exploration datasets splits resamples models subtab",
+                    title: this.$t("components.CommandPalette.items.exp_datasets.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exp_datasets.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exp_datasets.keywords") + " datasets resamples",
                     tag: queueTag,
                     actionType: "exploration",
                     subTab: "datasets",
@@ -338,9 +341,9 @@ export default {
                     id: "view:exp:varimp",
                     group: "views",
                     icon: "el-icon-s-data",
-                    title: "Exploration: Variable Importance",
-                    subtitle: "Ranked predictor importance across selected models",
-                    keywords: "exploration varimp variable importance features predictors ranking",
+                    title: this.$t("components.CommandPalette.items.exp_varimp.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exp_varimp.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exp_varimp.keywords") + " varimp",
                     tag: queueTag,
                     actionType: "exploration",
                     subTab: "varImp",
@@ -349,9 +352,9 @@ export default {
                     id: "view:exp:roc",
                     group: "views",
                     icon: "el-icon-data-line",
-                    title: "Exploration: ROC Analysis",
-                    subtitle: "ROC curves, AUC comparisons, and PR metrics",
-                    keywords: "exploration roc auc curve precision recall classification",
+                    title: this.$t("components.CommandPalette.items.exp_roc.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exp_roc.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exp_roc.keywords") + " roc auc pr",
                     tag: queueTag,
                     actionType: "exploration",
                     subTab: "rocAnalysisTab",
@@ -360,9 +363,9 @@ export default {
                     id: "view:exp:summary",
                     group: "views",
                     icon: "el-icon-data-board",
-                    title: "Exploration: Model Summary",
-                    subtitle: "Compare distributions and performance metrics across models",
-                    keywords: "exploration summary compare metrics boxplots models",
+                    title: this.$t("components.CommandPalette.items.exp_summary.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exp_summary.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exp_summary.keywords") + " summary metrics",
                     tag: queueTag,
                     actionType: "exploration",
                     subTab: "summaryTab",
@@ -371,9 +374,9 @@ export default {
                     id: "view:exp:interpretation",
                     group: "views",
                     icon: "el-icon-discover",
-                    title: "Exploration: Model Interpretation",
-                    subtitle: "SHAP, feature effects, and explainability diagnostics",
-                    keywords: "exploration interpretation shap explainability dalex pdp",
+                    title: this.$t("components.CommandPalette.items.exp_interpretation.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exp_interpretation.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exp_interpretation.keywords") + " shap dalex pdp ice ale",
                     tag: queueTag,
                     actionType: "exploration",
                     subTab: "modelInterpretationTab",
@@ -382,9 +385,9 @@ export default {
                     id: "view:discovery",
                     group: "views",
                     icon: "el-icon-magic-stick",
-                    title: "Data Discovery",
-                    subtitle: "Unsupervised exploration, dimensionality reduction & cohorts",
-                    keywords: "discovery unsupervised editing exploration eda",
+                    title: this.$t("components.CommandPalette.items.discovery.title"),
+                    subtitle: this.$t("components.CommandPalette.items.discovery.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.discovery.keywords") + " eda",
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "overviewTab",
@@ -393,9 +396,9 @@ export default {
                     id: "view:disc:overview",
                     group: "views",
                     icon: "el-icon-s-data",
-                    title: "Data Discovery: Overview",
-                    subtitle: "Completeness, missingness, and feature distributions",
-                    keywords: "discovery overview missing values distributions eda",
+                    title: this.$t("components.CommandPalette.items.disc_overview.title"),
+                    subtitle: this.$t("components.CommandPalette.items.disc_overview.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.disc_overview.keywords") + " eda qc",
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "overviewTab",
@@ -404,9 +407,9 @@ export default {
                     id: "view:disc:correlation",
                     group: "views",
                     icon: "el-icon-s-grid",
-                    title: "Data Discovery: Correlation",
-                    subtitle: "Pairwise feature correlation matrices and significance",
-                    keywords: "discovery correlation corrplot pearson spearman matrix",
+                    title: this.$t("components.CommandPalette.items.disc_correlation.title"),
+                    subtitle: this.$t("components.CommandPalette.items.disc_correlation.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.disc_correlation.keywords") + " corrplot pearson spearman",
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "correlationTab",
@@ -415,9 +418,9 @@ export default {
                     id: "view:disc:clustering",
                     group: "views",
                     icon: "el-icon-share",
-                    title: "Data Discovery: Clustering",
-                    subtitle: "Hierarchical clustering and scaled expression heatmaps",
-                    keywords: "discovery clustering heatmap dendrogram unsupervised",
+                    title: this.$t("components.CommandPalette.items.disc_clustering.title"),
+                    subtitle: this.$t("components.CommandPalette.items.disc_clustering.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.disc_clustering.keywords") + " heatmap dendrogram",
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "clusteringTab",
@@ -426,9 +429,9 @@ export default {
                     id: "view:disc:pca",
                     group: "views",
                     icon: "el-icon-pie-chart",
-                    title: "Data Discovery: PCA",
-                    subtitle: "Principal component analysis, scree plots, and loadings",
-                    keywords: "discovery pca mca famd principal component biplot loadings",
+                    title: this.$t("components.CommandPalette.items.disc_pca.title"),
+                    subtitle: this.$t("components.CommandPalette.items.disc_pca.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.disc_pca.keywords") + " pca mca famd",
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "pcaAnalysisTab",
@@ -437,9 +440,9 @@ export default {
                     id: "view:disc:tsne",
                     group: "views",
                     icon: "el-icon-discover",
-                    title: "Data Discovery: t-SNE",
-                    subtitle: "Nonlinear 2D Barnes-Hut t-SNE embedding and clustering",
-                    keywords: "discovery tsne t-sne embedding louvain dbscan kmeans",
+                    title: this.$t("components.CommandPalette.items.disc_tsne.title"),
+                    subtitle: this.$t("components.CommandPalette.items.disc_tsne.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.disc_tsne.keywords") + " tsne t-sne louvain dbscan kmeans",
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "tSNETab",
@@ -448,9 +451,9 @@ export default {
                     id: "view:disc:umap",
                     group: "views",
                     icon: "el-icon-connection",
-                    title: "Data Discovery: UMAP",
-                    subtitle: "Topology-preserving 2D UMAP projection",
-                    keywords: "discovery umap manifold embedding projection",
+                    title: this.$t("components.CommandPalette.items.disc_umap.title"),
+                    subtitle: this.$t("components.CommandPalette.items.disc_umap.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.disc_umap.keywords") + " umap",
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "umapTab",
@@ -459,9 +462,9 @@ export default {
                     id: "view:settings",
                     group: "views",
                     icon: "el-icon-setting",
-                    title: "Account Settings",
-                    subtitle: "Account profile, personal recovery key, and preferences",
-                    keywords: "settings profile preferences system configuration api recovery",
+                    title: this.$t("components.CommandPalette.items.settings.title"),
+                    subtitle: this.$t("components.CommandPalette.items.settings.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.settings.keywords") + " settings api",
                     actionType: "route",
                     path: "/settings/index",
                     query: this.isGlobalAdmin ? { startIndex: "1" } : {},
@@ -474,10 +477,10 @@ export default {
                         id: "view:admin:overview",
                         group: "views",
                         icon: "fa fa-shield",
-                        title: "Administration Center",
-                        subtitle: "Platform KPIs, R worker pool, users, SIMON tasks, storage & audit log",
-                        keywords: "admin administration center governance overview health",
-                        tag: "Admin",
+                        title: this.$t("components.CommandPalette.items.admin_overview.title"),
+                        subtitle: this.$t("components.CommandPalette.items.admin_overview.subtitle"),
+                        keywords: this.$t("components.CommandPalette.items.admin_overview.keywords") + " admin simon",
+                        tag: adminTag,
                         actionType: "route",
                         path: "/admin/index",
                         query: { tab: "overview" },
@@ -486,10 +489,10 @@ export default {
                         id: "view:admin:users",
                         group: "views",
                         icon: "el-icon-user-solid",
-                        title: "Admin: Users, Roles & Invites",
-                        subtitle: "Manage user accounts, Global Admin roles, active sessions & invite codes",
-                        keywords: "admin users roles sessions invites registration suspend password",
-                        tag: "Admin",
+                        title: this.$t("components.CommandPalette.items.admin_users.title"),
+                        subtitle: this.$t("components.CommandPalette.items.admin_users.subtitle"),
+                        keywords: this.$t("components.CommandPalette.items.admin_users.keywords") + " admin users",
+                        tag: adminTag,
                         actionType: "route",
                         path: "/admin/index",
                         query: { tab: "users" },
@@ -498,10 +501,10 @@ export default {
                         id: "view:admin:queues",
                         group: "views",
                         icon: "el-icon-cpu",
-                        title: "Admin: Global SIMON Tasks",
-                        subtitle: "Monitor, inspect, pause/cancel, or explore all users' ML queues",
-                        keywords: "admin queues simon tasks compute inspect pause cancel locks",
-                        tag: "Admin",
+                        title: this.$t("components.CommandPalette.items.admin_queues.title"),
+                        subtitle: this.$t("components.CommandPalette.items.admin_queues.subtitle"),
+                        keywords: this.$t("components.CommandPalette.items.admin_queues.keywords") + " admin queues simon",
+                        tag: adminTag,
                         actionType: "route",
                         path: "/admin/index",
                         query: { tab: "queues" },
@@ -510,10 +513,10 @@ export default {
                         id: "view:admin:storage",
                         group: "views",
                         icon: "el-icon-coin",
-                        title: "Admin: Storage & Datasets",
-                        subtitle: "Cross-user file usage, CSV previews, and orphan artifact cleanup",
-                        keywords: "admin storage files datasets disk preview orphans cleanup",
-                        tag: "Admin",
+                        title: this.$t("components.CommandPalette.items.admin_storage.title"),
+                        subtitle: this.$t("components.CommandPalette.items.admin_storage.subtitle"),
+                        keywords: this.$t("components.CommandPalette.items.admin_storage.keywords") + " admin storage csv",
+                        tag: adminTag,
                         actionType: "route",
                         path: "/admin/index",
                         query: { tab: "storage" },
@@ -522,10 +525,10 @@ export default {
                         id: "view:admin:catalog",
                         group: "views",
                         icon: "el-icon-collection",
-                        title: "Admin: ML Packages & Public Datasets",
-                        subtitle: "Enable/disable SIMON ML algorithms and curate Public Datasets",
-                        keywords: "admin packages algorithms catalog public datasets sync",
-                        tag: "Admin",
+                        title: this.$t("components.CommandPalette.items.admin_catalog.title"),
+                        subtitle: this.$t("components.CommandPalette.items.admin_catalog.subtitle"),
+                        keywords: this.$t("components.CommandPalette.items.admin_catalog.keywords") + " admin ml catalog",
+                        tag: adminTag,
                         actionType: "route",
                         path: "/admin/index",
                         query: { tab: "catalog" },
@@ -534,10 +537,10 @@ export default {
                         id: "view:admin:system",
                         group: "views",
                         icon: "el-icon-document-checked",
-                        title: "Admin: System Operations & Audit Log",
-                        subtitle: "R worker pool telemetry, repository updates, and admin audit trail",
-                        keywords: "admin system health update git logs audit trail",
-                        tag: "Admin",
+                        title: this.$t("components.CommandPalette.items.admin_system.title"),
+                        subtitle: this.$t("components.CommandPalette.items.admin_system.subtitle"),
+                        keywords: this.$t("components.CommandPalette.items.admin_system.keywords") + " admin git audit",
+                        tag: adminTag,
                         actionType: "route",
                         path: "/admin/index",
                         query: { tab: "system" },
@@ -547,6 +550,61 @@ export default {
 
             return items;
         },
+        datasetItems: function () {
+            var self = this;
+            var kwBase = String(this.$t("components.CommandPalette.dataset_actions.keywords"));
+            return this.rawDatasets.map(function (entry) {
+                var norm = entry.file;
+                var subParts = [String(self.$t("components.CommandPalette.dataset_actions.subtitle_id", { id: norm.id }))];
+                if (entry.humanSize) {
+                    subParts.push(entry.humanSize);
+                }
+                if (entry.dirLabel && entry.dirLabel !== "uploads") {
+                    subParts.push(entry.dirLabel);
+                }
+                return {
+                    id: "dataset:" + norm.id,
+                    group: "datasets",
+                    icon: "el-icon-document",
+                    title: norm.basename,
+                    subtitle: subParts.join(" · "),
+                    keywords: kwBase + " csv " + norm.id + " " + norm.basename + " " + norm.filename,
+                    actionType: "dataset",
+                    file: norm,
+                };
+            });
+        },
+        queueItems: function () {
+            var self = this;
+            var kwBase = String(this.$t("components.CommandPalette.queue.keywords"));
+            return this.rawQueues.map(function (entry) {
+                var stMeta = STATUS_META[entry.statusCode];
+                var stLabel = stMeta
+                    ? String(self.$t(stMeta.labelKey))
+                    : String(self.$t("components.CommandPalette.status.unknown_code", { code: entry.statusCode }));
+                var stTone = stMeta ? stMeta.tone : "info";
+                var qName = entry.queueName || String(self.$t("components.CommandPalette.queue.default_name"));
+                var modelsInfo =
+                    entry.modelsSuccess > 0
+                        ? String(self.$tc("components.CommandPalette.queue.models_succeeded", entry.modelsSuccess, { count: entry.modelsSuccess }))
+                        : entry.statusCode === 5
+                        ? String(self.$t("components.CommandPalette.queue.click_explore"))
+                        : String(self.$t("components.CommandPalette.queue.click_inspect"));
+                return {
+                    id: "queue:" + entry.qid,
+                    group: "queues",
+                    icon: entry.statusCode === 5 ? "el-icon-finished" : "el-icon-tickets",
+                    title: self.$t("components.CommandPalette.queue.title", { id: entry.qid, name: qName }),
+                    subtitle: modelsInfo,
+                    keywords: kwBase + " queue #" + entry.qid + " " + entry.qid + " " + qName + " " + stLabel,
+                    badge: stLabel,
+                    badgeTone: stTone,
+                    actionType: "queue",
+                    queueId: String(entry.qid),
+                    status: entry.statusCode,
+                };
+            });
+        },
         actionItems: function () {
             var figCount = this.figurePackCount;
             return [
@@ -554,19 +612,21 @@ export default {
                     id: "action:figure-pack",
                     group: "actions",
                     icon: "el-icon-collection-tag",
-                    title: "Open Publication Figure Pack (.zip)",
-                    subtitle: "Review pinned vector SVGs, copy auto-generated Methods, and export ZIP bundle",
-                    keywords: "figure pack pin svg zip publication bundle methods reproducibility manuscript export",
-                    tag: figCount > 0 ? figCount + " pinned" : "Empty",
+                    title: this.$t("components.CommandPalette.items.action_figure_pack.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_figure_pack.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_figure_pack.keywords") + " svg zip",
+                    tag: figCount > 0
+                        ? this.$t("components.CommandPalette.tags.pinned_count", { count: figCount })
+                        : this.$t("components.CommandPalette.tags.empty"),
                     actionType: "open-figure-pack",
                 },
                 {
                     id: "action:open-assistant",
                     group: "actions",
                     icon: "el-icon-chat-dot-round",
-                    title: "Open AI Assistant",
-                    subtitle: "Ask context-aware questions about datasets, plots, QC, or models",
-                    keywords: "ai assistant chat llm copilot agy-api help ask explain prompt",
+                    title: this.$t("components.CommandPalette.items.action_open_assistant.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_open_assistant.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_open_assistant.keywords") + " ai llm agy-api",
                     tag: "Ctrl+Shift+A",
                     actionType: "open-assistant",
                 },
@@ -574,20 +634,24 @@ export default {
                     id: "action:terminal",
                     group: "actions",
                     icon: "el-icon-monitor",
-                    title: "Toggle Live Server Terminal",
-                    subtitle: this.terminalIsOpen ? "Currently open — press Enter to close drawer" : "Inspect backend logs and live server console",
-                    keywords: "terminal logs console server drawer debug toggle",
-                    tag: this.terminalIsOpen ? "Open" : "Closed",
+                    title: this.$t("components.CommandPalette.items.action_terminal.title"),
+                    subtitle: this.terminalIsOpen
+                        ? this.$t("components.CommandPalette.items.action_terminal.subtitle_open")
+                        : this.$t("components.CommandPalette.items.action_terminal.subtitle_closed"),
+                    keywords: this.$t("components.CommandPalette.items.action_terminal.keywords") + " terminal logs",
+                    tag: this.terminalIsOpen
+                        ? this.$t("components.CommandPalette.tags.open")
+                        : this.$t("components.CommandPalette.tags.closed"),
                     actionType: "toggle-terminal",
                 },
                 {
                     id: "action:terminal-dock-right",
                     group: "actions",
                     icon: "el-icon-s-unfold",
-                    title: "Dock Terminal & AI to Right",
-                    subtitle: "Pin the console and AI assistant as a right split co-pilot rail",
-                    keywords: "terminal ai assistant dock right rail side split panel layout",
-                    tag: "Right",
+                    title: this.$t("components.CommandPalette.items.action_dock_right.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_dock_right.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_dock_right.keywords") + " dock right",
+                    tag: this.$t("components.CommandPalette.tags.dock_right"),
                     actionType: "dock-terminal",
                     dockPosition: "right",
                 },
@@ -595,10 +659,10 @@ export default {
                     id: "action:terminal-dock-bottom",
                     group: "actions",
                     icon: "el-icon-bottom",
-                    title: "Dock Terminal & AI to Bottom",
-                    subtitle: "Pin the console and AI assistant as a bottom split drawer",
-                    keywords: "terminal ai assistant dock bottom drawer horizontal split panel layout",
-                    tag: "Bottom",
+                    title: this.$t("components.CommandPalette.items.action_dock_bottom.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_dock_bottom.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_dock_bottom.keywords") + " dock bottom",
+                    tag: this.$t("components.CommandPalette.tags.dock_bottom"),
                     actionType: "dock-terminal",
                     dockPosition: "bottom",
                 },
@@ -606,10 +670,10 @@ export default {
                     id: "action:terminal-dock-float",
                     group: "actions",
                     icon: "el-icon-copy-document",
-                    title: "Float Terminal & AI Window",
-                    subtitle: "Detach the console and AI assistant into a draggable floating window",
-                    keywords: "terminal ai assistant float window detach popout overlay panel layout",
-                    tag: "Float",
+                    title: this.$t("components.CommandPalette.items.action_dock_float.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_dock_float.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_dock_float.keywords") + " dock float",
+                    tag: this.$t("components.CommandPalette.tags.dock_float"),
                     actionType: "dock-terminal",
                     dockPosition: "float",
                 },
@@ -617,27 +681,27 @@ export default {
                     id: "action:guide",
                     group: "actions",
                     icon: "el-icon-guide",
-                    title: "Start Interactive Guide",
-                    subtitle: "Launch the step-by-step PANDORA walkthrough tour",
-                    keywords: "guide tour walkthrough help onboarding tutorial interactive",
+                    title: this.$t("components.CommandPalette.items.action_guide.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_guide.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_guide.keywords") + " guide tour",
                     actionType: "start-guide",
                 },
                 {
                     id: "action:clear-plot-cache",
                     group: "actions",
                     icon: "el-icon-delete",
-                    title: "Clear Local Plot Cache",
-                    subtitle: "Evict all locally cached plot responses from IndexedDB",
-                    keywords: "clear cache plots indexeddb refresh reset storage",
+                    title: this.$t("components.CommandPalette.items.action_clear_plot_cache.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_clear_plot_cache.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_clear_plot_cache.keywords") + " cache indexeddb",
                     actionType: "clear-plot-cache",
                 },
                 {
                     id: "action:settings",
                     group: "actions",
                     icon: "el-icon-s-tools",
-                    title: "System Settings",
-                    subtitle: "Manage user profile, keys, and system configuration",
-                    keywords: "action system settings preferences profile",
+                    title: this.$t("components.CommandPalette.items.action_settings.title"),
+                    subtitle: this.$t("components.CommandPalette.items.action_settings.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.action_settings.keywords") + " settings",
                     actionType: "route",
                     path: "/settings/index",
                     query: { startIndex: "1" },
@@ -685,10 +749,10 @@ export default {
             }
 
             var defs = [
-                { key: "views", title: "Views & Analysis Tabs", loading: false },
-                { key: "datasets", title: "Workspace Datasets", loading: this.isFetching && this.datasetItems.length === 0 },
-                { key: "queues", title: "Analysis Queue Tasks", loading: this.isFetching && this.queueItems.length === 0 },
-                { key: "actions", title: "Quick Actions", loading: false },
+                { key: "views", title: this.$t("components.CommandPalette.sections.views"), loading: false },
+                { key: "datasets", title: this.$t("components.CommandPalette.sections.datasets"), loading: this.isFetching && this.rawDatasets.length === 0 },
+                { key: "queues", title: this.$t("components.CommandPalette.sections.queues"), loading: this.isFetching && this.rawQueues.length === 0 },
+                { key: "actions", title: this.$t("components.CommandPalette.sections.actions"), loading: false },
             ];
 
             var sections = [];
@@ -750,8 +814,8 @@ export default {
         userId: function () {
             this._lastFetchedAt = 0;
             this._lastFetchedUser = null;
-            this.datasetItems = [];
-            this.queueItems = [];
+            this.rawDatasets = [];
+            this.rawQueues = [];
         },
     },
     created: function () {
@@ -905,22 +969,9 @@ export default {
                                 continue;
                             }
                             seenFileIds[String(norm.id)] = true;
-                            var humanSize = formatHumanSize(norm.size);
-                            var subParts = ["CSV #" + norm.id];
-                            if (humanSize) {
-                                subParts.push(humanSize);
-                            }
-                            if (dirLabel && dirLabel !== "uploads") {
-                                subParts.push(dirLabel);
-                            }
                             csvList.push({
-                                id: "dataset:" + norm.id,
-                                group: "datasets",
-                                icon: "el-icon-document",
-                                title: norm.basename,
-                                subtitle: subParts.join(" · "),
-                                keywords: "csv dataset file " + norm.id + " " + norm.basename + " " + norm.filename,
-                                actionType: "dataset",
+                                humanSize: formatHumanSize(norm.size),
+                                dirLabel: dirLabel || "",
                                 file: {
                                     id: norm.id,
                                     basename: norm.basename,
@@ -939,7 +990,7 @@ export default {
                         collectFiles(uploadsResp, "uploads");
                     }
                     if (uploadsResp || extraResp) {
-                        self.datasetItems = csvList;
+                        self.rawDatasets = csvList;
                     }
 
                     if (queuesResp && queuesResp.data && queuesResp.data.success === true) {
@@ -963,32 +1014,22 @@ export default {
                                 continue;
                             }
                             var statusCode = Number(row.status);
-                            var stMeta = STATUS_META[statusCode] || { label: "Status " + statusCode, tone: "info" };
                             var qName =
                                 typeof row.queueName === "string" && row.queueName.trim()
                                     ? row.queueName.trim()
-                                    : "Analysis Task";
-                            var modelsInfo =
+                                    : "";
+                            var modelsSuccess =
                                 typeof row.modelsSuccess !== "undefined" && Number(row.modelsSuccess) > 0
-                                    ? row.modelsSuccess + " models succeeded"
-                                    : statusCode === 5
-                                    ? "Click to explore results"
-                                    : "Click to inspect on Dashboard";
+                                    ? Number(row.modelsSuccess)
+                                    : 0;
                             mappedQueues.push({
-                                id: "queue:" + qid,
-                                group: "queues",
-                                icon: statusCode === 5 ? "el-icon-finished" : "el-icon-tickets",
-                                title: "Queue #" + qid + " — " + qName,
-                                subtitle: modelsInfo,
-                                keywords: "queue job task #" + qid + " " + qid + " " + qName + " " + stMeta.label,
-                                badge: stMeta.label,
-                                badgeTone: stMeta.tone,
-                                actionType: "queue",
-                                queueId: String(qid),
-                                status: statusCode,
+                                qid: qid,
+                                statusCode: statusCode,
+                                queueName: qName,
+                                modelsSuccess: modelsSuccess,
                             });
                         }
-                        self.queueItems = mappedQueues;
+                        self.rawQueues = mappedQueues;
                     }
                 })
                 .catch(function (err) {
@@ -1066,7 +1107,7 @@ export default {
                 this.close();
                 if (this.primarySelectedFileId === null) {
                     if (this.$message) {
-                        this.$message.info("Select a CSV dataset in Workspace first to start predictive analysis.");
+                        this.$message.info(this.$t("components.CommandPalette.messages.select_csv_analysis"));
                     }
                     this.$router.push({ path: "/workspace/index" });
                     return;
@@ -1082,7 +1123,7 @@ export default {
                 this.close();
                 if (this.primarySelectedFileId === null) {
                     if (this.$message) {
-                        this.$message.info("Select a CSV dataset in Workspace first to open Data Discovery.");
+                        this.$message.info(this.$t("components.CommandPalette.messages.select_csv_discovery"));
                     }
                     this.$router.push({ path: "/workspace/index" });
                     return;
@@ -1104,7 +1145,7 @@ export default {
                 this.close();
                 if (!this.selectedQueueID) {
                     if (this.$message) {
-                        this.$message.info("Select a completed analysis queue from the Dashboard first.");
+                        this.$message.info(this.$t("components.CommandPalette.messages.select_queue_exploration"));
                     }
                     this.$router.push({ path: "/dashboard" });
                     return;
@@ -1204,10 +1245,11 @@ export default {
 
             if (type === "clear-plot-cache") {
                 var msgApi = this.$message;
+                var clearedMsg = this.$t("components.CommandPalette.messages.plot_cache_cleared");
                 this.close();
                 clearAllCachedPlots().then(function () {
                     if (msgApi) {
-                        msgApi.success("Local plot cache cleared.");
+                        msgApi.success(clearedMsg);
                     }
                 });
             }

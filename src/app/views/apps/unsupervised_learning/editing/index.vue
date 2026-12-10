@@ -2,31 +2,31 @@
     <div class="app-container" v-loading="pageLoading" :element-loading-text="$t('globals.page_loading')">
         <el-alert
             v-if="missingDeepLinkFileId !== null && !pageLoading"
-            :title="'Dataset #' + missingDeepLinkFileId + ' not found'"
+            :title="$t('views.apps.unsupervised_learning.editing.index.empty.missing_dataset_title', { id: missingDeepLinkFileId })"
             type="warning"
             show-icon
             :closable="false"
             style="margin-bottom: 12px"
         >
             <div class="discovery-empty-alert-body">
-                <span>The requested CSV file could not be found in your Workspace directory. It may have been moved, renamed, or deleted.</span>
+                <span>{{ $t("views.apps.unsupervised_learning.editing.index.empty.missing_dataset_body") }}</span>
                 <el-button size="mini" type="primary" plain icon="el-icon-folder-opened" @click="goToWorkspace">
-                    Go to Workspace
+                    {{ $t("views.apps.unsupervised_learning.editing.index.empty.go_to_workspace") }}
                 </el-button>
             </div>
         </el-alert>
         <el-alert
             v-else-if="primarySelectedFileId === null && !pageLoading"
-            :title="$te('globals.errors.no_file_selected') ? $t('globals.errors.no_file_selected') : 'No dataset selected'"
+            :title="$t('globals.errors.no_file_selected')"
             type="warning"
             show-icon
             :closable="false"
             style="margin-bottom: 12px"
         >
             <div class="discovery-empty-alert-body">
-                <span>Please select a CSV file from Workspace to start Data Discovery.</span>
+                <span>{{ $t("views.apps.unsupervised_learning.editing.index.empty.select_file_body") }}</span>
                 <el-button size="mini" type="primary" plain icon="el-icon-folder-opened" @click="goToWorkspace">
-                    Go to Workspace
+                    {{ $t("views.apps.unsupervised_learning.editing.index.empty.go_to_workspace") }}
                 </el-button>
             </div>
         </el-alert>
@@ -37,10 +37,10 @@
                     <span class="discovery-file-name">{{ activeFileName }}</span>
                 </span>
                 <span v-if="hasAvailableColumns" class="discovery-cols-pill">
-                    {{ availableColumnCount }} {{ availableColumnCount === 1 ? "column" : "columns" }}
+                    {{ $tc("views.apps.unsupervised_learning.editing.index.header.column_count", availableColumnCount, { count: availableColumnCount }) }}
                 </span>
                 <span v-else-if="pageLoading" class="discovery-cols-pill">
-                    Loading columns...
+                    {{ $t("views.apps.unsupervised_learning.editing.index.header.loading_columns") }}
                 </span>
             </div>
             <p class="discovery-subtitle">{{ activeTabDescription }}</p>
@@ -215,18 +215,18 @@ export default {
         activeFileName() {
             if (Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]) {
                 var file = this.selectedFiles[0];
-                return file.basename || file.filename || file.name || "Dataset #" + file.id;
+                return file.basename || file.filename || file.name || this.$t("views.apps.unsupervised_learning.editing.index.header.dataset_fallback", { id: file.id });
             }
             return "";
         },
         activeTabDescription() {
             var map = {
-                overviewTab: "Inspect dataset completeness, missing values, pairwise correlations, and feature distributions at a glance.",
-                correlationTab: "Visualize pairwise feature correlations with significance testing and clustered ordering.",
-                clusteringTab: "Group samples and features using hierarchical clustering and scaled expression heatmaps.",
-                pcaAnalysisTab: "Reduce dimensionality via PCA/MCA to explore variance drivers, loadings, and sample clusters.",
-                tSNETab: "Reveal nonlinear local clusters using auto-tuned Barnes-Hut t-SNE with Louvain/DBSCAN/k-means.",
-                umapTab: "Project high-dimensional features into a topology-preserving 2D UMAP embedding.",
+                overviewTab: this.$t("views.apps.unsupervised_learning.editing.index.tab_descriptions.overviewTab"),
+                correlationTab: this.$t("views.apps.unsupervised_learning.editing.index.tab_descriptions.correlationTab"),
+                clusteringTab: this.$t("views.apps.unsupervised_learning.editing.index.tab_descriptions.clusteringTab"),
+                pcaAnalysisTab: this.$t("views.apps.unsupervised_learning.editing.index.tab_descriptions.pcaAnalysisTab"),
+                tSNETab: this.$t("views.apps.unsupervised_learning.editing.index.tab_descriptions.tSNETab"),
+                umapTab: this.$t("views.apps.unsupervised_learning.editing.index.tab_descriptions.umapTab"),
             };
             return map[this.activeEditingTabName] || map.overviewTab;
         },
@@ -541,9 +541,7 @@ export default {
                 this.setActiveTabSilently(DEFAULT_L1_TAB, null);
                 this.syncEditingUrl(null, DEFAULT_L1_TAB, true);
                 this.$message({
-                    message: this.$te("globals.errors.no_file_selected")
-                        ? this.$t("globals.errors.no_file_selected")
-                        : "Please select a file from Workspace first.",
+                    message: this.$t("globals.errors.no_file_selected"),
                     type: "warning",
                     duration: 5000,
                     showClose: true,
@@ -648,7 +646,7 @@ export default {
                     this._cancelSource = null;
                     this._inFlightFileId = null;
                     this.$message({
-                        message: this.$t("globals.errors.request_general") + (error && error.message ? `: ${error.message}` : ""),
+                        message: this.$t("globals.errors.request_general") + (error && error.message ? ": " + error.message : ""),
                         type: "error",
                         duration: 10000,
                         showClose: true,

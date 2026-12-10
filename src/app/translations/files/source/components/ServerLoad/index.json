@@ -1,0 +1,15 @@
+{
+  "components": {
+    "ServerLoad": {
+      "heading": "SERVER LOAD",
+      "cores": "{count} core | {count} cores",
+      "subtitle_cores_load": "{cores} · 1m load {load}",
+      "subtitle_cores_only": "{cores} · 1m load",
+      "subtitle_load_only": "1m load {load}",
+      "tooltip_cpu_load": "CPU load: {pct}%",
+      "tooltip_load_avg_cores": "1m avg {load} / {cores}",
+      "tooltip_load_avg": "1m avg {load}",
+      "tooltip_memory": "Memory: {pct}%"
+    }
+  }
+}

@@ -22,13 +22,13 @@
         <div class="tabs-container" :class="containerSizeClass">
             <header class="brand-header">
                 <span class="logo-text">PANDORA</span>
-                <p class="logo-subtitle">Interactive Biomedical Data Analysis &amp; Machine Learning</p>
+                <p class="logo-subtitle">{{ $t("views.authenticate.index.subtitle") }}</p>
             </header>
             <div class="action-views">
                 <div
                     class="auth-tablist"
                     role="tablist"
-                    aria-label="Authentication options"
+                    :aria-label="$t('views.authenticate.index.tablist_aria')"
                     @keydown="handleTablistKeydown"
                 >
                     <button
@@ -56,12 +56,12 @@
                     <div class="startup-gate-header">
                         <div class="startup-spinner" aria-hidden="true"></div>
                         <div class="startup-gate-titles">
-                            <h2 class="startup-gate-title">Starting PANDORA&hellip;</h2>
-                            <p class="startup-gate-subtitle">{{ readinessLabel }}</p>
+                            <h2 class="startup-gate-title">{{ $t("views.authenticate.index.startup.title") }}</h2>
+                            <p class="startup-gate-subtitle">{{ displayReadinessLabel }}</p>
                         </div>
                     </div>
 
-                    <ul class="startup-checklist" aria-label="Service startup status">
+                    <ul class="startup-checklist" :aria-label="$t('views.authenticate.index.startup.checklist_aria')">
                         <li
                             v-for="item in readinessChecklist"
                             :key="item.key"
@@ -80,8 +80,8 @@
 
                     <div class="startup-gate-footer">
                         <div class="startup-gate-hint">
-                            <span>Unlocks automatically once services are ready (usually 30&ndash;60&nbsp;s).</span>
-                            <span class="startup-gate-elapsed">Elapsed {{ formattedReadinessElapsed }}</span>
+                            <span>{{ $t("views.authenticate.index.startup.hint") }}</span>
+                            <span class="startup-gate-elapsed">{{ $t("views.authenticate.index.startup.elapsed", { time: formattedReadinessElapsed }) }}</span>
                         </div>
                         <el-button
                             size="mini"
@@ -89,7 +89,7 @@
                             :loading="readinessManualChecking"
                             @click="manualCheckReadiness"
                         >
-                            Check now
+                            {{ $t("views.authenticate.index.startup.check_now") }}
                         </el-button>
                     </div>
                 </div>
@@ -107,7 +107,7 @@
                         data-testid="first-run-setup-notice"
                     >
                         <i class="el-icon-info" aria-hidden="true"></i>
-                        <span>Fresh installation detected &mdash; no accounts exist yet. The first account you create will become the Global Administrator.</span>
+                        <span>{{ $t("views.authenticate.index.first_run_setup_notice") }}</span>
                     </div>
 
                     <div
@@ -133,7 +133,7 @@
             <span>{{ $t("views.authenticate.index.dialog.description") }}</span>
             <div slot="footer" class="dialog-footer">
                 <el-button @click="retryConfigureServers" :loading="loadingWizard">
-                    {{ $te("views.authenticate.index.dialog.retry") ? $t("views.authenticate.index.dialog.retry") : "Retry" }}
+                    {{ $t("views.authenticate.index.dialog.retry") }}
                 </el-button>
                 <el-button type="primary" @click="redirectToHomepage">{{ $t("views.authenticate.index.dialog.button") }}</el-button>
             </div>
@@ -144,6 +144,7 @@
 import LangSelect from "@/components/LangSelect";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { getSafeRedirect } from "@/utils/viewState";
+import { translateReadinessStage } from "@/utils/i18n";
 import { systemReady as ApiBackendSystemReady } from "@/api/backend";
 
 import { Login, Register, Reset } from "./components";
@@ -152,12 +153,6 @@ var READINESS_GATE_DELAY_MS = 400;
 var READINESS_POLL_BASE_MS = 2500;
 var READINESS_POLL_BACKOFF_MS = 4000;
 var READINESS_POLL_BACKOFF_AFTER = 10;
-
-var AUTH_TABS = [
-    { id: "login", label: "Sign In" },
-    { id: "register", label: "Create Account" },
-    { id: "reset", label: "Reset Password" },
-];
 
 function hasOpenOverlay() {
     if (typeof document === "undefined") {
@@ -221,9 +216,8 @@ export default {
             });
         },
     },
-    data() {
+    data: function () {
         return {
-            authTabs: AUTH_TABS,
             loadingWizard: false,
             backendServersError: false,
             prefersReducedMotion: false,
@@ -233,7 +227,7 @@ export default {
             readinessChecked: false,
             showStartupGate: false,
             readinessStage: "connecting",
-            readinessLabel: "Waiting for PANDORA backend service...",
+            readinessLabel: "",
             readinessServices: null,
             readinessWorkers: null,
             readinessStartedAt: 0,
@@ -245,22 +239,31 @@ export default {
         };
     },
     computed: {
+        authTabs: function () {
+            return [
+                { id: "login", label: this.$t("views.authenticate.index.tabs.login") },
+                { id: "register", label: this.$t("views.authenticate.index.tabs.register") },
+                { id: "reset", label: this.$t("views.authenticate.index.tabs.reset") },
+            ];
+        },
+        displayReadinessLabel: function () {
+            // Read $i18n.locale so stage label updates reactively on language switches
+            var _locale = this.$i18n ? this.$i18n.locale : "";
+            return _locale ? translateReadinessStage(this.readinessStage, this.readinessLabel) : translateReadinessStage(this.readinessStage, this.readinessLabel);
+        },
         isConfigured: {
-            get() {
+            get: function () {
                 return this.$store.getters.is_configured;
             },
-            set(value) {
+            set: function (value) {
                 this.$store.dispatch("setIsConfigured", value);
             },
         },
-        isDemoServer() {
+        isDemoServer: function () {
             return Boolean(this.$config && this.$config.isDemoServer === true);
         },
-        demoDisabledMessage() {
-            if (this.$te && this.$te("globals.demo_server.function_disabled")) {
-                return this.$t("globals.demo_server.function_disabled");
-            }
-            return "Account registration and password reset are disabled on this demo server.";
+        demoDisabledMessage: function () {
+            return this.$t("globals.demo_server.function_disabled");
         },
         activeAction() {
             if (this.action === "register") {
@@ -301,44 +304,56 @@ export default {
             var analysisState = analysisDone ? "done" : dbDone && migDone && !analysisDone ? "active" : "pending";
             var plotsState = plotsDone ? "done" : dbDone && migDone && !plotsDone ? "active" : "pending";
 
-            var analysisMeta = analysisDone ? "Ready" : "Starting";
+            var readyLabel = this.$t("views.authenticate.index.startup.states.ready");
+            var startingLabel = this.$t("views.authenticate.index.startup.states.starting");
+            var waitingLabel = this.$t("views.authenticate.index.startup.states.waiting");
+            var connectingLabel = this.$t("views.authenticate.index.startup.states.connecting");
+            var runningLabel = this.$t("views.authenticate.index.startup.states.running");
+
+            var analysisMeta = analysisDone ? readyLabel : startingLabel;
             if (workers && typeof workers.analysis_total === "number" && workers.analysis_total > 0) {
                 var aOnline = typeof workers.analysis_online === "number" ? workers.analysis_online : 0;
-                analysisMeta = aOnline + " / " + workers.analysis_total;
+                analysisMeta = this.$t("views.authenticate.index.startup.workers_ratio", {
+                    online: aOnline,
+                    total: workers.analysis_total,
+                });
             } else if (!dbDone || !migDone) {
-                analysisMeta = "Waiting";
+                analysisMeta = waitingLabel;
             }
 
-            var plotsMeta = plotsDone ? "Ready" : "Starting";
+            var plotsMeta = plotsDone ? readyLabel : startingLabel;
             if (workers && typeof workers.plots_total === "number" && workers.plots_total > 0) {
                 var pOnline = typeof workers.plots_online === "number" ? workers.plots_online : 0;
-                plotsMeta = pOnline + " / " + workers.plots_total;
+                plotsMeta = this.$t("views.authenticate.index.startup.workers_ratio", {
+                    online: pOnline,
+                    total: workers.plots_total,
+                });
             } else if (!dbDone || !migDone) {
-                plotsMeta = "Waiting";
+                plotsMeta = waitingLabel;
             }
 
             return [
                 {
                     key: "database",
-                    label: "Database",
+                    label: this.$t("views.authenticate.index.startup.services.database"),
                     state: dbState,
-                    meta: dbDone ? "Ready" : svc ? "Starting" : "Connecting",
+                    meta: dbDone ? readyLabel : svc ? startingLabel : connectingLabel,
                 },
                 {
                     key: "migrations",
-                    label: "Schema & migrations",
+                    label: this.$t("views.authenticate.index.startup.services.migrations"),
                     state: migState,
-                    meta: migDone ? "Ready" : dbDone ? "Running" : "Waiting",
+                    meta: migDone ? readyLabel : dbDone ? runningLabel : waitingLabel,
                 },
                 {
                     key: "analysis",
-                    label: "R analysis workers",
+                    label: this.$t("views.authenticate.index.startup.services.analysis"),
                     state: analysisState,
                     meta: analysisMeta,
                 },
                 {
                     key: "plots",
-                    label: "R plots workers",
+                    label: this.$t("views.authenticate.index.startup.services.plots"),
                     state: plotsState,
                     meta: plotsMeta,
                 },
@@ -448,9 +463,9 @@ export default {
             }
             return this.isDemoServer && tabId !== "login";
         },
-        getTabDisabledTitle(tabId) {
+        getTabDisabledTitle: function (tabId) {
             if (this.isWaitingForBackend) {
-                return "Starting PANDORA services...";
+                return this.$t("views.authenticate.index.tabs.starting_title");
             }
             return this.isDemoServer && tabId !== "login" ? this.demoDisabledMessage : "";
         },
@@ -523,7 +538,7 @@ export default {
             this.loadingWizard = false;
             if (result) {
                 this.readinessStage = result.stage || "connecting";
-                this.readinessLabel = result.label || "Waiting for PANDORA backend service...";
+                this.readinessLabel = translateReadinessStage(this.readinessStage, result.label || "");
                 this.readinessServices = result.services || null;
                 this.readinessWorkers = result.workers || null;
             }
@@ -607,7 +622,7 @@ export default {
                     self.readinessStartedAt = 0;
                     self.readinessElapsedSec = 0;
                     self.readinessStage = "ready";
-                    self.readinessLabel = result.label || "All core services are ready.";
+                    self.readinessLabel = translateReadinessStage("ready", result.label || "");
                     self.readinessServices = result.services || null;
                     self.readinessWorkers = result.workers || null;
                     self.needsInitialSetup = Boolean(result.needsSetup === true && !self.isDemoServer);

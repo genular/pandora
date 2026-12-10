@@ -1,21 +1,226 @@
 {
-	"views": {
-		"apps": {
-			"supervised_learning": {
-				"exploration": {
-					"components": {
-						"tabs": {
-							"datasetsTab": {
-								"components": {
-									"tabs": {
-										"variableImportanceTab": {}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "tabs": {
+              "datasetsTab": {
+                "components": {
+                  "tabs": {
+                    "variableImportanceTab": {
+                      "loading": "Processing...",
+                      "loading_chart": "Loading chart data...",
+                      "loading_consensus": "Computing consensus ranking, Pareto panel & BTM enrichment...",
+                      "loading_pareto": "Evaluating Pareto sparse signature curve...",
+                      "loading_btm": "Running Blood Transcription Module (BTM) enrichment...",
+                      "labels": {
+                        "overall": "Overall",
+                        "unknown": "Unknown",
+                        "not_available": "N/A",
+                        "feature_fallback": "feature",
+                        "class_numbered": "Class {id}",
+                        "model_numbered": "Model #{id}",
+                        "source_name": "Variable Importance",
+                        "metric_fallback": "Metric"
+                      },
+                      "filters": {
+                        "class_label": "Class",
+                        "class_placeholder": "Outcome class",
+                        "outcome_option": "Outcome: {name}",
+                        "order_label": "Order",
+                        "sort_asc": "ASC",
+                        "sort_desc": "DESC",
+                        "sort_options": {
+                          "feature_name": "Feature name",
+                          "rank": "Rank",
+                          "score_perc": "Score",
+                          "model_internal_id": "Model",
+                          "class_original": "Outcome"
+                        },
+                        "top_in_pdp": "Top {count} in PDP →",
+                        "top_in_pdp_tooltip": "Explain top ranked features in PDP / ICE",
+                        "export_table_tooltip": "Export table"
+                      },
+                      "selection": {
+                        "count_for_dotplot": "{count} selected for dotplot",
+                        "plot_pdp": "Plot PDP / ICE →",
+                        "plot_pdp_tooltip": "Plot Partial Dependence & ICE curves for up to 5 selected features",
+                        "clear": "Clear"
+                      },
+                      "table": {
+                        "model": "Model",
+                        "outcome": "Outcome",
+                        "feature": "Feature",
+                        "rank": "Rank",
+                        "rank_tooltip": "Within-model feature rank ordered by relative importance (1 = highest importance for the selected model and outcome class).",
+                        "score": "Score",
+                        "score_tooltip": "Normalized relative importance score on a 0–100 scale computed via caret::varImp for the selected model and outcome class (not percentage of variance explained).",
+                        "pdp": "PDP",
+                        "pdp_tooltip": "One-click jump to Model Interpretation to inspect 1D Partial Dependence (PDP) and Individual Conditional Expectation (ICE) curves for this feature.",
+                        "feature_score_tooltip": "{feature}: Normalized relative importance score ({score}/100, scaled via caret::varImp for the selected model/class).",
+                        "feature_score_unavailable_tooltip": "{feature}: Normalized relative importance score unavailable.",
+                        "explain_row_tooltip": "Explain feature in PDP / ICE",
+                        "explain_row_aria": "Explain {feature} in PDP / ICE"
+                      },
+                      "modes": {
+                        "tablist_aria": "Variable importance visualization modes",
+                        "importance_bars": "Importance Bars",
+                        "importance_bars_tooltip": "Horizontal bar chart of normalized 0–100 caret::varImp relative importance scores across top features, grouped by model or outcome class.",
+                        "model_heatmap": "Model Heatmap",
+                        "model_heatmap_tooltip": "Biomarker-by-model matrix comparing normalized 0–100 relative importance across selected models. Click any cell to inspect its 1D PDP / ICE profile.",
+                        "cohort_dotplot": "Cohort Dotplot",
+                        "cohort_dotplot_tooltip": "Cohort distribution plots comparing raw feature values across outcome classes for up to 25 selected features.",
+                        "consensus_table": "Consensus Table",
+                        "consensus_table_tooltip": "Cross-model rank aggregation leaderboard combining multi-model importance stability, directionality, univariate effect statistics, and Benjamini-Hochberg FDR q-values.",
+                        "pareto_panel": "Pareto Panel",
+                        "pareto_panel_tooltip": "Minimal-biomarker cross-validation trade-off curve evaluating compact top-k consensus panels to identify the parsimonious 1-SE panel size (k*).",
+                        "btm_modules": "BTM Modules",
+                        "btm_modules_tooltip": "Blood Transcription Modules (BTM) enrichment testing whether human HGNC gene symbols in the consensus ranking map to coordinated immune pathway modules."
+                      },
+                      "parameters": {
+                        "button": "Parameters",
+                        "title": "Consensus & Pareto Parameters",
+                        "top_k_limit": "Top-K Panel Limit",
+                        "top_k_limit_tooltip": "Maximum candidate signature size (k) evaluated along the Pareto cross-validation curve.",
+                        "cv_folds": "Pareto CV Folds",
+                        "cv_folds_tooltip": "Number of cross-validation folds used to estimate mean performance and 95% confidence intervals for each candidate top-k panel.",
+                        "pareto_engine": "Pareto Engine",
+                        "pareto_engine_tooltip": "Surrogate modeling learner used to score nested top-k candidate panels. Auto selects a compatible default for the current outcome mode.",
+                        "engine_auto": "Auto",
+                        "min_btm_overlap": "Min BTM Overlap",
+                        "min_btm_overlap_tooltip": "Minimum number of matched HGNC gene symbols required for a Blood Transcription Module to be included in enrichment testing.",
+                        "recompute": "Recompute Consensus",
+                        "refresh_tooltip": "Refresh multi-model consensus analysis"
+                      },
+                      "dotplot": {
+                        "too_many_title": "Too many features selected ({count}/25).",
+                        "too_many_desc": "Select up to 25 features in the left table to render cohort distributions.",
+                        "empty_title": "Select at least one feature to display cohort distributions (up to 25).",
+                        "empty_desc": "Check rows in the importance table or preview the top ranked biomarkers in one click.",
+                        "select_top": "Select top {count}"
+                      },
+                      "bars": {
+                        "all": "All",
+                        "group_model": "Model",
+                        "group_class": "Class",
+                        "feature_count_note": "{visible} / {total} features (0–100 relative scale)",
+                        "no_scores": "No variable importance scores available for this selection."
+                      },
+                      "heatmap_empty": "Computing cross-model importance concordance matrix...",
+                      "heatmap": {
+                        "title": "Cross-Model Biomarker Concordance Matrix (0–100)",
+                        "subtitle": "Click any cell to inspect its 1D PDP / ICE profile",
+                        "svg": "SVG",
+                        "svg_title": "Download vector SVG",
+                        "pin": "+ Pin",
+                        "pinned": "Pinned",
+                        "series_name": "Cross-Model Importance",
+                        "tooltip_model": "Model:",
+                        "tooltip_importance": "Importance:",
+                        "tooltip_rank": "(Rank #{rank})",
+                        "tooltip_cta": "Click to inspect 1D PDP / ICE →",
+                        "pin_title": "Cross-Model Biomarker Concordance Matrix",
+                        "pin_caption": "Normalized relative variable importance (0–100) across selected trained models.",
+                        "unpinned_info": "Removed figure from Publication Pack.",
+                        "pinned_success": "Pinned Cross-Model Concordance Matrix to Publication Pack."
+                      },
+                      "consensus": {
+                        "search_placeholder": "Filter consensus features...",
+                        "flat_stump_excluded": "{count} flat stump excluded | {count} flat stumps excluded",
+                        "cached": "Cached",
+                        "leaderboard_csv": "Leaderboard CSV",
+                        "columns": {
+                          "rank": "Rank",
+                          "feature": "Feature",
+                          "consensus": "Consensus",
+                          "median_rank": "Med. Rank",
+                          "models": "Models",
+                          "stability_pct": "Stability %",
+                          "direction": "Direction",
+                          "effect_stat": "Effect / Stat",
+                          "bh_fdr_q": "BH FDR q",
+                          "pdp": "PDP"
+                        },
+                        "explain_row_tooltip": "Explain feature in 1D PDP / ICE",
+                        "empty": "Click Refresh to compute multi-model rankings."
+                      },
+                      "pareto": {
+                        "optimal_k": "Optimal 1-SE k*: {value}",
+                        "peak_k": "Peak k: {value}",
+                        "inspect_k": "Inspect k:",
+                        "k_option": "k = {k}",
+                        "ci_label": "95% CI: {low} - {high}",
+                        "train_simon": "Train SIMON on Top-{count} Panel",
+                        "plot_title": "Pareto Performance vs. Panel Size Curve",
+                        "empty": "Pareto sparse panel curve will load when consensus runs."
+                      },
+                      "btm": {
+                        "fallback_note": "BTM enrichment requires human HGNC gene symbols; non-gene analytes (metabolites, cytokines, flow markers) safely bypass module enrichment.",
+                        "matched_genes": "Matched Gene Symbols: {matched} / {total}",
+                        "target_set_size": "Target Set Size: {size}",
+                        "columns": {
+                          "id": "ID",
+                          "module": "BTM Module",
+                          "overlap": "Overlap",
+                          "ora_q": "ORA q",
+                          "wilcox_q": "Wilcox q"
+                        },
+                        "plot_title": "BTM Module Enrichment",
+                        "empty": "BTM enrichment results will appear after consensus runs.",
+                        "unavailable": {
+                          "no_genes": "Non-Gene Feature Set Detected",
+                          "no_eligible": "No Eligible Immune Modules Met Overlap Threshold",
+                          "error": "BTM Enrichment Error",
+                          "generic": "BTM Enrichment Not Available ({status})",
+                          "skipped": "skipped"
+                        }
+                      },
+                      "kpi": {
+                        "top_consensus_eyebrow": "#1 Consensus Biomarker",
+                        "score_badge": "Score {score}",
+                        "top_ranked_fallback": "Top ranked",
+                        "top_ranked_eyebrow": "#1 Ranked Biomarker",
+                        "model_subtitle": "Model {model}",
+                        "model_subtitle_computing": "Model {model} (computing consensus...)",
+                        "concordance_eyebrow": "Cross-Model Concordance",
+                        "active_models": "{count} Active Model | {count} Active Models",
+                        "models_count": "{count} Model | {count} Models",
+                        "flat_excluded_badge": "{count} flat excluded",
+                        "top20_badge": "{pct} top-20",
+                        "concordance_subtitle": "Present in {models} models | Med. rank {rank}",
+                        "concordance_evaluating": "Evaluating cross-model rank stability",
+                        "pareto_eyebrow": "Optimal 1-SE Sparse Panel",
+                        "pareto_features": "k* = {count} feature | k* = {count} features",
+                        "evaluating": "Evaluating...",
+                        "pending": "Pending",
+                        "peak_cv_subtitle": "Peak CV performance at k = {k}",
+                        "parsimony_subtitle": "1-SE parsimony rule across CV folds",
+                        "fdr_eyebrow": "Univariate BH-FDR Screen",
+                        "fdr_sig_value": "{sig} / {total} (q < 0.05)",
+                        "features_count": "{count} feature | {count} features",
+                        "fdr_q10_badge": "{count} at q < 0.10",
+                        "fdr_min_q_badge": "min q {value}",
+                        "btm_enriched_subtitle": "{count} enriched BTM immune module | {count} enriched BTM immune modules",
+                        "fdr_subtitle": "Benjamini-Hochberg FDR adjusted univariate effect test"
+                      },
+                      "messages": {
+                        "fetch_error": "Error fetching variable importance data.",
+                        "consensus_compute_failed": "Failed to compute consensus variable importance.",
+                        "consensus_load_failed": "Failed to load consensus analysis."
+                      },
+                      "alert": {
+                        "disabled_title": "Notification",
+                        "disabled_description": "Unfortunately this function is currently disabled."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

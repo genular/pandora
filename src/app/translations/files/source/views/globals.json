@@ -10,9 +10,304 @@
     "unsupervised_learning_exploration": "Start",
     "additional_modules": "Modules",
     "additional_modules_rnaseq": "RNA-seq",
+    "api_docs": "API & Docs",
     "administration": "Administration"
   },
   "globals": {
+    "help": {
+      "more_info": "More information",
+      "how_to_read": "How to read this view",
+      "learn": "Learn",
+      "hide_tips": "Hide tips",
+      "help": "Help",
+      "parameters": "Parameters",
+      "advanced": "Advanced",
+      "show_detail": "Show detail",
+      "hide_detail": "Hide detail"
+    },
+    "alerts": {
+      "feature_unavailable_title": "Notification",
+      "not_available": "Not available"
+    },
+    "common": {
+      "refresh": "Refresh",
+      "retry": "Retry",
+      "checking": "Checking...",
+      "loading": "Loading...",
+      "none": "None",
+      "all": "All",
+      "yes": "Yes",
+      "no": "No",
+      "on": "On",
+      "off": "Off",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "active": "Active",
+      "inactive": "Inactive",
+      "default": "Default",
+      "auto": "Auto",
+      "custom": "Custom",
+      "optional": "Optional",
+      "required": "Required",
+      "unknown": "Unknown",
+      "error": "Error",
+      "warning": "Warning",
+      "info": "Info",
+      "success": "Success",
+      "status": "Status",
+      "actions": "Actions",
+      "details": "Details",
+      "summary": "Summary",
+      "search": "Search",
+      "filter": "Filter",
+      "reset": "Reset",
+      "clear": "Clear",
+      "apply": "Apply",
+      "create": "Create",
+      "add": "Add",
+      "edit": "Edit",
+      "update": "Update",
+      "remove": "Remove",
+      "delete": "Delete",
+      "rename": "Rename",
+      "view": "View",
+      "open": "Open",
+      "back": "Back",
+      "next": "Next",
+      "done": "Done",
+      "skip": "Skip",
+      "continue": "Continue",
+      "confirm": "Confirm",
+      "submit": "Submit",
+      "upload": "Upload",
+      "download": "Download",
+      "export": "Export",
+      "import": "Import",
+      "copied": "Copied to clipboard",
+      "copy_failed": "Failed to copy to clipboard",
+      "no_data": "No data available",
+      "no_results": "No matching results",
+      "select_placeholder": "Select...",
+      "type_to_search": "Type to search...",
+      "samples": "Samples",
+      "features": "Features",
+      "models": "Models",
+      "rows": "Rows",
+      "columns": "Columns",
+      "name": "Name",
+      "type": "Type",
+      "value": "Value",
+      "score": "Score",
+      "rank": "Rank",
+      "count": "Count",
+      "size": "Size",
+      "created": "Created",
+      "updated": "Updated",
+      "duration": "Duration",
+      "elapsed": "Elapsed",
+      "stage": "Stage",
+      "mode": "Mode",
+      "method": "Method",
+      "metric": "Metric",
+      "seed": "Random seed",
+      "permutations": "Permutations",
+      "folds": "Folds",
+      "repeats": "Repeats",
+      "threshold": "Threshold",
+      "classification": "Classification",
+      "regression": "Regression",
+      "survival": "Survival",
+      "training": "Training",
+      "testing": "Testing",
+      "interactive": "Interactive",
+      "publication": "Publication",
+      "split": "Split",
+      "ask_ai": "Ask AI",
+      "pin": "Pin",
+      "pinned": "Pinned",
+      "re_render": "Re-render",
+      "cached": "Cached",
+      "fullscreen": "Fullscreen",
+      "coming_soon": "Coming soon",
+      "request_canceled": "Request canceled"
+    },
+    "telemetry": {
+      "stages": {
+        "queued": "Queued",
+        "loading": "Loading",
+        "preprocessing": "Preprocessing",
+        "rfe": "Feature selection (RFE)",
+        "training": "Training",
+        "evaluating": "Evaluating",
+        "saving": "Saving",
+        "retrying": "Retrying",
+        "done": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "errors": {
+        "TIMEOUT": {
+          "summary": "Training exceeded the per-model time limit.",
+          "hint": "Increase the per-model time limit, reduce cross-validation folds or repeats, filter predictors, or use a faster regularized model."
+        },
+        "PKG_MISSING": {
+          "summary": "A required R modeling package or shared library is not installed.",
+          "hint": "Use an alternative installed algorithm from the recommended preset, or ask an administrator to install the missing package."
+        },
+        "ZERO_VARIANCE": {
+          "summary": "One or more predictors have zero or near-zero variance inside training folds.",
+          "hint": "Enable zv or nzv filtering in preprocessing or exclude constant features before rerunning."
+        },
+        "RANK_DEFICIENT": {
+          "summary": "Predictors are collinear or outnumber training observations for an unregularized fit.",
+          "hint": "Switch to a regularized or projection learner (e.g., glmnet, ridge, pls, spls, sda), drop correlated predictors, or apply PCA."
+        },
+        "CONVERGENCE": {
+          "summary": "Model optimization failed to converge within its iteration budget.",
+          "hint": "Add center and scale (or YeoJohnson) preprocessing, remove strongly collinear features, or try a regularized variant such as glmnet or bayesglm."
+        },
+        "SINGLE_CLASS": {
+          "summary": "A training split or resample fold contained fewer than two outcome classes (or zero survival events).",
+          "hint": "Provide more samples per class, decrease CV fold count, adjust the train/test split ratio, or verify outcome labels."
+        },
+        "CLASS_COLLAPSE": {
+          "summary": "The learner predicted only a single class or encountered an empty class during resampling.",
+          "hint": "Consider imbalance sampling (down-sampling or SMOTE), fewer CV folds, or a regularized model less prone to majority-class collapse."
+        },
+        "MEMORY": {
+          "summary": "Model training ran out of available worker memory.",
+          "hint": "Reduce feature dimensionality (variance filter, PCA, or feature selection), reduce CV repeats, or drop memory-heavy kernel/ensemble models."
+        },
+        "SAVE_FAILED": {
+          "summary": "The trained model artifact could not be saved or uploaded to storage.",
+          "hint": "Check runtime disk space and storage permissions, then resume or retry the task."
+        },
+        "UNSUPPORTED": {
+          "summary": "The algorithm is incompatible with this cohort outcome type, class count, or missing values.",
+          "hint": "Add imputation (e.g., medianImpute) if missing values exist, or pick an algorithm supporting your outcome mode and number of classes."
+        },
+        "WORKER_CRASH": {
+          "summary": "The isolated model worker terminated unexpectedly (native C/C++/Fortran/Java crash).",
+          "hint": "This crash was isolated so remaining algorithms continued. Verify numeric scaling/imputation or drop this algorithm for the current dataset."
+        },
+        "WORKER_INTERRUPTED": {
+          "summary": "Execution was interrupted before this model completed (pause, cancel, or worker restart).",
+          "hint": "Resume the task from the queue monitor to continue running unfinished models."
+        },
+        "UNKNOWN": {
+          "summary": "Model training failed with an unexpected error.",
+          "hint": "Inspect the diagnostic excerpt below, verify preprocessing (center, scale, nzv, imputation), or compare against a baseline glmnet run."
+        }
+      }
+    },
+    "readiness": {
+      "stages": {
+        "connecting": "Waiting for PANDORA backend service...",
+        "starting": "Initializing PANDORA services...",
+        "frontend_build": "Building web interface for configured URL...",
+        "storage": "Preparing persistent storage and database files...",
+        "config": "Updating service configuration...",
+        "database": "Starting database service...",
+        "migrations": "Applying database schema migrations...",
+        "workers": "Starting R compute and plotting workers...",
+        "ready": "All core services are ready."
+      }
+    },
+    "batch": {
+      "methods": {
+        "none": "None",
+        "eb_combat": "EB ComBat",
+        "location_only": "Batch Centering",
+        "ols_residualize": "OLS Residualize",
+        "combat_plus_ols": "ComBat + OLS"
+      },
+      "policies": {
+        "unseen_passthrough": "Unseen batches passed through unadjusted",
+        "known_adjusted": "Known training batches adjusted",
+        "applied": "Training-fit adjustment applied",
+        "skipped": "Batch adjustment skipped",
+        "none": "No batch adjustment applied"
+      }
+    },
+    "estimator": {
+      "glm": "Logistic GLM",
+      "lm": "Linear OLS",
+      "coxph": "Cox proportional hazards",
+      "bayesglm_separation_fallback": "BayesGLM (separation fallback)",
+      "firth": "Firth penalized likelihood"
+    },
+    "admin_actions": {
+      "user_update": {
+        "label": "User updated",
+        "description": "Account role, status, or profile metadata was modified by an administrator."
+      },
+      "user_delete": {
+        "label": "User deleted",
+        "description": "User account and associated sessions were permanently removed."
+      },
+      "user_approve": {
+        "label": "User approved",
+        "description": "Pending account registration was activated for sign-in."
+      },
+      "user_suspend": {
+        "label": "User suspended",
+        "description": "Account sign-in access was disabled and active sessions revoked."
+      },
+      "invite_create": {
+        "label": "Invite code created",
+        "description": "A new registration invite code was generated."
+      },
+      "invite_revoke": {
+        "label": "Invite code revoked",
+        "description": "An existing registration invite code was deactivated."
+      },
+      "queue_action": {
+        "label": "Queue action",
+        "description": "An administrator paused, resumed, canceled, retried, unlocked, or deleted a task."
+      },
+      "storage_cleanup": {
+        "label": "Storage cleanup",
+        "description": "Orphaned artifact or dangling database file records were pruned."
+      },
+      "catalog_sync": {
+        "label": "Catalog synced",
+        "description": "Installed ML algorithm packages or bundled public atlas datasets were refreshed."
+      },
+      "settings_update": {
+        "label": "Settings updated",
+        "description": "Global platform configuration or registration settings were saved."
+      },
+      "system_update": {
+        "label": "System update",
+        "description": "A git status check or repository update was invoked from Administration."
+      }
+    },
+    "preprocessing": {
+      "groups": {
+        "assay": "Assay Transforms (In-Fold)",
+        "filtering": "Variance & Collinearity",
+        "imputation": "Missing-Value Imputation",
+        "scaling": "Centering & Scaling",
+        "skew": "Skewness Transforms",
+        "projection": "Projection & Normalization"
+      },
+      "presets": {
+        "cytof_label": "CyTOF (asinh / 5)",
+        "cytof_tooltip": "Mass cytometry preset: cofactor-5 hyperbolic arcsine transform, remove constant/near-constant markers, then Pareto scaling.",
+        "flow_label": "Flow (asinh / 150)",
+        "flow_tooltip": "Fluorescence flow cytometry preset: cofactor-150 hyperbolic arcsine transform, remove constant/near-constant markers, then Pareto scaling.",
+        "rnaseq_label": "RNA-seq (log2(x+1))",
+        "rnaseq_tooltip": "Normalized expression/counts preset: log2(x+1) variance stabilization, remove zero/near-zero variance genes, then standardize.",
+        "olink_label": "Proteomics / Olink",
+        "olink_tooltip": "NPX/proteomics preset: remove constant/near-constant analytes, median impute missing values in-fold, then standardize.",
+        "metabolomics_label": "Metabolomics",
+        "metabolomics_tooltip": "LC-MS/GC-MS preset: log2(x+1) transform, zero/near-zero variance filtering, median imputation, and Pareto scaling.",
+        "microbiome_label": "Microbiome (CLR)",
+        "microbiome_tooltip": "Compositional relative-abundance preset: centered log-ratio (CLR) transform after zero/near-zero variance filtering, then center and scale.",
+        "standard_label": "Standard Clinical",
+        "standard_tooltip": "General tabular baseline: in-fold centering and unit-variance scaling (center, scale)."
+      }
+    },
     "page_loading": "Processing",
     "page_loading_slow": "please be patient this may take a while...",
     "buttons": {
@@ -48,7 +343,8 @@
     "errors": {
       "request_general": "There was an error processing your request. Please try again later.",
       "unsupported_device": "Unfortunately your device is still unsupported. We are working on supporting smaller screen devices. Please visit us again with bigger screen 😞",
-      "no_file_selected": "No dataset file selected. Please select a CSV file in Workspace first."
+      "no_file_selected": "No dataset file selected. Please select a CSV file in Workspace first.",
+      "verification_failed": "Verification failed, please authenticate again"
     },
     "performanceVariables": {
       "placeholder": "Select performance measurement",

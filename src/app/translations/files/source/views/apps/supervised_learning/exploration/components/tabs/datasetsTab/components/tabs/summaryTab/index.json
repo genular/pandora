@@ -1,21 +1,262 @@
 {
-	"views": {
-		"apps": {
-			"supervised_learning": {
-				"exploration": {
-					"components": {
-						"tabs": {
-							"datasetsTab": {
-								"components": {
-									"tabs": {
-										"summaryTab": {}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "tabs": {
+              "datasetsTab": {
+                "components": {
+                  "tabs": {
+                    "summaryTab": {
+                      "toolbar": {
+                        "metric_label": "Metric:",
+                        "metrics_aria": "Benchmark evaluation metrics",
+                        "stage_interactive": "Interactive",
+                        "stage_publication": "Publication",
+                        "stage_split": "Split",
+                        "refresh": "Refresh",
+                        "refresh_tooltip": "Recompute cross-validation benchmark & diagnostics on R server",
+                        "views_aria": "Benchmark diagnostic views"
+                      },
+                      "views": {
+                        "folds_title_survival": "Concordance Benchmark",
+                        "folds_title": "CV Fold Distributions",
+                        "folds_subtitle": "Per-fold boxplot & individual fold dots",
+                        "gap_title": "Train CV vs. Holdout Gap",
+                        "gap_subtitle": "Overfitting & generalization check",
+                        "pairwise_title": "Pairwise Significance",
+                        "pairwise_subtitle": "Paired t-test, Wilcoxon & Holm p",
+                        "pairwise_pairs_badge": "{count} pair | {count} pairs",
+                        "pairwise_min_badge": "2+ models",
+                        "pairwise_hint_survival": "Survival concordance models do not store paired caret CV folds",
+                        "pairwise_hint_min_models": "Select 2 or more models in Step 2 to run paired significance tests",
+                        "tuning_title": "Tuning Profiles",
+                        "tuning_subtitle": "Hyperparameter grid CV curve",
+                        "tuning_badge": "{count} tuned",
+                        "models_badge": "{count} model | {count} models"
+                      },
+                      "metrics_short": {
+                        "ROC": "AUROC",
+                        "AUC": "AUROC",
+                        "Sens": "Sens",
+                        "Sensitivity": "Sens",
+                        "Mean_Sensitivity": "Macro Sens",
+                        "Spec": "Spec",
+                        "Specificity": "Spec",
+                        "Mean_Specificity": "Macro Spec",
+                        "Accuracy": "Accuracy",
+                        "Balanced_Accuracy": "Bal. Acc",
+                        "Mean_Balanced_Accuracy": "Bal. Acc",
+                        "Kappa": "Kappa",
+                        "F": "F1",
+                        "F1": "F1",
+                        "Mean_F1": "Macro F1",
+                        "logLoss": "LogLoss",
+                        "LogLoss": "LogLoss",
+                        "RMSE": "RMSE",
+                        "Rsquared": "R-Squared",
+                        "MAE": "MAE",
+                        "CIndex": "C-Index",
+                        "HazardRatio": "Hazard Ratio"
+                      },
+                      "metrics_full": {
+                        "ROC": "AUROC",
+                        "AUC": "AUROC",
+                        "Sens": "Sensitivity",
+                        "Sensitivity": "Sensitivity",
+                        "Mean_Sensitivity": "Macro Sensitivity",
+                        "Spec": "Specificity",
+                        "Specificity": "Specificity",
+                        "Mean_Specificity": "Macro Specificity",
+                        "Accuracy": "Accuracy",
+                        "Balanced_Accuracy": "Balanced Accuracy",
+                        "Mean_Balanced_Accuracy": "Balanced Accuracy",
+                        "Kappa": "Cohen's Kappa",
+                        "F": "F1 Score",
+                        "F1": "F1 Score",
+                        "Mean_F1": "Macro F1",
+                        "logLoss": "Log Loss",
+                        "LogLoss": "Log Loss",
+                        "RMSE": "RMSE",
+                        "Rsquared": "R-Squared",
+                        "MAE": "MAE",
+                        "CIndex": "Harrell's C-Index",
+                        "HazardRatio": "Hazard Ratio"
+                      },
+                      "kpi": {
+                        "leader_eyebrow": "#1 CV Benchmark Leader ({metric})",
+                        "holdout_badge": "Holdout {value}",
+                        "metric_badge": "{metric} {value}",
+                        "leader_sub_survival": "Train C-Index {value}",
+                        "leader_sub_survival_hr": "Train C-Index {value} · HR {hr}",
+                        "leader_sub_cv": "CV Mean {mean} +/- {sd} across {folds} fold | CV Mean {mean} +/- {sd} across {folds} folds",
+                        "generalization_eyebrow": "Train-vs-Holdout Generalization",
+                        "gap_value": "{gap} gap",
+                        "overfit_badge": "Overfit Warning",
+                        "calibrated_badge": "Well-Calibrated",
+                        "overfit_sub": "CV exceeds holdout test by > 0.12 on {worstModel} (tightest: {bestModel} {bestGap})",
+                        "calibrated_sub": "Tightest calibration: {model} (CV {cv} vs. Holdout {holdout})",
+                        "cv_only": "CV Only",
+                        "no_holdout_sub": "No direct holdout counterpart recorded for {metric}",
+                        "survival_eyebrow": "Survival Risk Stratification",
+                        "hr_value": "HR {hr}",
+                        "p_badge": "p = {value}",
+                        "cox_surv_badge": "Cox / Surv",
+                        "survival_sub": "Holdout log-rank separation for top concordance model {model}",
+                        "stability_eyebrow": "Fold-to-Fold Stability",
+                        "iqr_badge": "IQR {iqr}",
+                        "stability_sub": "Lowest dispersion across CV splits (SD = {sd}, Mean = {mean})",
+                        "pareto_eyebrow": "Pareto Speed-vs-Score",
+                        "pareto_fastest_sub": "Fastest high-scoring model ({metric} = {value})",
+                        "pareto_top_sub": "Top benchmark model ({metric} = {value})"
+                      },
+                      "stage": {
+                        "updating": "Updating cross-validation benchmark diagnostics...",
+                        "interactive_title": "Model Benchmark & CV Diagnostics",
+                        "interactive_loading": "Computing cross-validation fold diagnostics...",
+                        "interactive_empty_title": "No CV benchmark data loaded yet",
+                        "interactive_empty_desc": "Select at least one trained model in Step 2 to inspect CV fold distributions, holdout generalization gap, and tuning profiles.",
+                        "compute_benchmark": "Compute Benchmark",
+                        "pub_title": "Publication Cross-Validation Resampling Boxplot",
+                        "pub_alt": "Comparison of model cross-validation performance distributions",
+                        "pub_loading": "Rendering publication model benchmark boxplot...",
+                        "pub_empty_title": "No comparison plot available",
+                        "pub_empty_desc": "Select at least one valid model to render cross-validation benchmark distributions.",
+                        "reload_plot": "Reload plot"
+                      },
+                      "console": {
+                        "title": "Raw R caret::resamples Console Output",
+                        "sub_both": "(Summary & Pairwise Diffs)",
+                        "sub_summary": "(Resampling Summary)",
+                        "differences_title": "Pairwise performance differences",
+                        "summary_title": "Model fitting result summaries",
+                        "copy_tooltip": "Copy to clipboard"
+                      },
+                      "alert": {
+                        "disabled_title": "Notification",
+                        "disabled_description": "Select at least one trained model in Step 2 above to inspect Cross-Validation Benchmark & Diagnostics."
+                      },
+                      "messages": {
+                        "cancelled": "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
+                        "export_svg_error": "Unable to export SVG file.",
+                        "generate_failed": "Cross-validation benchmark data could not be generated for the selected models.",
+                        "no_data": "No summary data returned by the server."
+                      },
+                      "duration": {
+                        "na": "N/A",
+                        "ms": "{value} ms",
+                        "s": "{value} s",
+                        "m_s": "{mins}m {secs}s"
+                      },
+                      "interactive": {
+                        "fold_dots": "Fold Dots",
+                        "holdout_marker": "Holdout Marker",
+                        "select_model": "Select model",
+                        "tuning_option": "{model} ({count} pts)",
+                        "svg": "SVG",
+                        "svg_title": "Download vector SVG of interactive benchmark chart",
+                        "pin": "+ Pin",
+                        "pinned": "Pinned",
+                        "pin_title": "Pin interactive figure to Publication Pack",
+                        "unpin_title": "Remove interactive figure from Publication Pack",
+                        "pairwise_empty": "Select at least 2 trained models in Step 2 to compute paired fold-by-fold significance tests and Holm-adjusted p-values.",
+                        "pairwise_caption_prefix": "Signed Mean Fold Difference (Row Model A − Column Model B) on",
+                        "pairwise_caption_suffix": "· Stars indicate Holm-adjusted paired t-test significance (* p<0.05, ** p<0.01, *** p<0.001)",
+                        "pairwise_table_heading": "Paired Resample Hypothesis Tests ({metric})",
+                        "vs": "vs.",
+                        "columns": {
+                          "model_pair": "Model Pair (A vs. B)",
+                          "folds": "Folds",
+                          "mean_diff": "Mean Diff (A - B)",
+                          "ci_95": "95% Paired CI",
+                          "paired_t_p": "Paired t p",
+                          "wilcoxon_p": "Wilcoxon p",
+                          "holm_adj_p": "Holm-Adj p"
+                        },
+                        "titles": {
+                          "survival": "Survival Concordance Benchmark (Training vs. Testing C-Index)",
+                          "folds": "Cross-Validation Fold Distributions · {metric}",
+                          "gap": "Training CV Mean vs. Holdout Test Generalization · {metric}",
+                          "pairwise": "Pairwise Resample Difference Matrix · {metric}",
+                          "tuning": "{model} · Hyperparameter Tuning Profile ({metric})",
+                          "model_fallback": "Model",
+                          "default": "Model Benchmark & CV Diagnostics"
+                        },
+                        "subtitles": {
+                          "survival": "Dashed line marks 0.50 non-informative concordance",
+                          "folds": "Boxplot median & IQR with individual CV fold evaluations",
+                          "gap": "Dumbbell gap highlights holdout calibration vs. potential overfitting",
+                          "pairwise": "Holm-Bonferroni adjusted paired t-test & Wilcoxon signed-rank p-values",
+                          "tuning_best": "Winning bestTune: {label}",
+                          "tuning_default": "Grid CV score +/- 1 SD"
+                        },
+                        "charts": {
+                          "train_cindex": "Training C-Index",
+                          "holdout_cindex": "Holdout Test C-Index",
+                          "hazard_ratio": "Hazard Ratio:",
+                          "log_rank_p": "Log-Rank p:",
+                          "harrells_cindex": "Harrell's C-Index",
+                          "chance_050": "Chance 0.50",
+                          "fold_fallback": "Fold {index}",
+                          "cv_fold_boxplot": "CV Fold Boxplot",
+                          "individual_cv_folds": "Individual CV Folds",
+                          "holdout_test_score": "Holdout Test Score",
+                          "holdout_test": "Holdout Test",
+                          "folds_paren": "({count} fold) | ({count} folds)",
+                          "cv_mean_sd": "CV Mean +/- SD:",
+                          "median_iqr": "Median [IQR]:",
+                          "min_max": "Min / Max:",
+                          "holdout_test_label": "Holdout Test:",
+                          "fold_score": "Fold Score:",
+                          "model_cv_mean": "Model CV Mean:",
+                          "holdout_score": "Holdout Score:",
+                          "cv_mean_gap": "CV Mean: {mean} (Gap: {gap})",
+                          "axis_lower_better": "{metric} (Lower is better)",
+                          "axis_higher_better": "{metric} (Higher is better)",
+                          "status_unavailable": "Holdout metric unavailable",
+                          "status_overfit": "Overfit Warning (CV exceeds Holdout by > 0.12)",
+                          "status_calibrated": "Well-Calibrated Generalization",
+                          "status_outperforms": "Holdout Outperforms Training CV",
+                          "status_moderate": "Moderate Generalization Drift",
+                          "train_cv_mean_sd_label": "Training CV Mean +/- SD:",
+                          "holdout_test_score_label": "Holdout Test Score:",
+                          "generalization_gap_label": "Generalization Gap:",
+                          "status_label": "Status: {status}",
+                          "train_cv_mean_sd_series": "Training CV Mean (+/-1 SD)",
+                          "gap_cv_sd_series": "Gap & CV SD",
+                          "self_reference": "(Self Reference = 0.000)",
+                          "paired_folds_paren": "({count} paired fold) | ({count} paired folds)",
+                          "mean_fold_diff_label": "Mean Fold Diff:",
+                          "paired_ci_95_label": "95% Paired CI:",
+                          "paired_t_p_label": "Paired t-test p:",
+                          "wilcoxon_p_label": "Wilcoxon p:",
+                          "holm_adj_p_label": "Holm-Adjusted p:",
+                          "col_model_b": "Column Model B",
+                          "row_model_a": "Row Model A",
+                          "mean_fold_diff_series": "Mean Fold Diff",
+                          "grid_fallback": "Grid #{index}",
+                          "grid_cv_mean": "Grid CV Mean",
+                          "winning_best_tune": "Winning bestTune",
+                          "grid_config_label": "Grid Config:",
+                          "cv_sd_series": "CV +/-1 SD"
+                        },
+                        "messages": {
+                          "export_svg_warning": "Unable to export interactive SVG right now.",
+                          "unpinned_info": "Removed figure from Publication Pack.",
+                          "no_chart_to_pin": "No rendered chart available to pin.",
+                          "pinned_success": "Pinned interactive benchmark figure to Publication Pack.",
+                          "pin_failed": "Could not pin figure."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

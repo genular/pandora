@@ -3,6 +3,7 @@ import { store } from "@/store";
 import estore from "@/utils/storage/settings";
 import { isAuthRouteAllowed, getSafeRedirect, buildLoginLocation } from "@/utils/viewState";
 import { isTransientConnectivityError } from "@/utils/request";
+import { tKey } from "@/utils/i18n";
 
 var deferAuthHydrationForReadiness = false;
 
@@ -178,7 +179,7 @@ router.beforeEach((to, from, next) => {
                     store
                         .dispatch("userLogout")
                         .then(() => {
-                            Message.error("Verification failed, please authenticate again");
+                            Message.error(tKey("globals.errors.verification_failed"));
                             next(loginTarget);
                             NProgress.done();
                         })

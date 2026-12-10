@@ -69,6 +69,25 @@
 							"analyze_simon": "Analyze Clusters in SIMON",
 							"export_cluster_csv": "Download Clustered CSV",
 							"save_workspace": "Save Clustered CSV to Workspace"
+						},
+						"empty": {
+							"missing_dataset_title": "Dataset #{id} not found",
+							"missing_dataset_body": "The requested CSV file could not be found in your Workspace directory. It may have been moved, renamed, or deleted.",
+							"select_file_body": "Please select a CSV file from Workspace to start Data Discovery.",
+							"go_to_workspace": "Go to Workspace"
+						},
+						"header": {
+							"dataset_fallback": "Dataset #{id}",
+							"column_count": "{count} column | {count} columns",
+							"loading_columns": "Loading columns..."
+						},
+						"tab_descriptions": {
+							"overviewTab": "Inspect dataset completeness, missing values, pairwise correlations, and feature distributions at a glance.",
+							"correlationTab": "Visualize pairwise feature correlations with significance testing and clustered ordering.",
+							"clusteringTab": "Group samples and features using hierarchical clustering and scaled expression heatmaps.",
+							"pcaAnalysisTab": "Reduce dimensionality via PCA/MCA to explore variance drivers, loadings, and sample clusters.",
+							"tSNETab": "Reveal nonlinear local clusters using auto-tuned Barnes-Hut t-SNE with Louvain/DBSCAN/k-means.",
+							"umapTab": "Project high-dimensional features into a topology-preserving 2D UMAP embedding."
 						}
 					}
 				}

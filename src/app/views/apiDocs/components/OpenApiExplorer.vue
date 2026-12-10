@@ -3,35 +3,48 @@
         <!-- Auth bar for interactive Try-it-out -->
         <div class="auth-strip">
             <div class="auth-strip__field">
-                <label class="auth-strip__label" for="oas-auth-source">Try-it-out credential</label>
+                <label class="auth-strip__label" for="oas-auth-source">{{ $t("views.apiDocs.explorer.credential_label") }}</label>
                 <el-select id="oas-auth-source" v-model="authSource" size="small" style="width: 100%;" @change="handleAuthSourceChange">
-                    <el-option label="Current browser session (works on all endpoints)" value="session"></el-option>
+                    <el-option :label="$t('views.apiDocs.explorer.opt_browser_session')" value="session"></el-option>
                     <el-option
                         v-for="k in activeKeys"
                         :key="k.id"
-                        :label="'API key: ' + k.name + ' (' + k.masked_key + ')'"
+                        :label="$t('views.apiDocs.explorer.opt_api_key', { name: k.name, masked: k.masked_key })"
                         :value="'key:' + k.id"
                     ></el-option>
-                    <el-option label="Paste custom API key…" value="manual"></el-option>
+                    <el-option :label="$t('views.apiDocs.explorer.opt_manual_key')" value="manual"></el-option>
                 </el-select>
             </div>
             <div v-if="authSource === 'manual'" class="auth-strip__field">
-                <label class="auth-strip__label" for="oas-manual-key">API key value</label>
+                <label class="auth-strip__label" for="oas-manual-key">{{ $t("views.apiDocs.explorer.manual_key_label") }}</label>
                 <el-input
                     id="oas-manual-key"
                     v-model="manualApiKey"
                     size="small"
                     :type="showManualKey ? 'text' : 'password'"
-                    placeholder="pdr_live_..."
+                    :placeholder="$t('views.apiDocs.explorer.manual_key_placeholder')"
                     autocomplete="off"
                 >
-                    <el-button slot="append" :icon="showManualKey ? 'el-icon-lock' : 'el-icon-view'" @click="showManualKey = !showManualKey"></el-button>
+                    <el-button
+                        slot="append"
+                        :icon="showManualKey ? 'el-icon-lock' : 'el-icon-view'"
+                        :aria-label="$t('views.apiDocs.explorer.toggle_key_visibility_aria')"
+                        @click="showManualKey = !showManualKey"
+                    ></el-button>
                 </el-input>
             </div>
             <div class="auth-strip__field auth-strip__field--narrow">
-                <label class="auth-strip__label" for="oas-header-mode">Header format</label>
+                <label class="auth-strip__label auth-strip__label--help" for="oas-header-mode">
+                    <span>{{ $t("views.apiDocs.explorer.header_format_label") }}</span>
+                    <help-tooltip
+                        :content="$t('views.apiDocs.keys.header_modes_tooltip')"
+                        :aria-label="$t('views.apiDocs.explorer.header_format_label')"
+                        placement="top"
+                        :max-width="340"
+                    />
+                </label>
                 <el-select id="oas-header-mode" v-model="headerMode" size="small" style="width: 100%;">
-                    <el-option label="Authorization: Bearer" value="bearer"></el-option>
+                    <el-option :label="$t('views.apiDocs.explorer.opt_bearer')" value="bearer"></el-option>
                     <el-option label="X-API-Key" value="x-api-key"></el-option>
                     <el-option label="X-TOKEN" value="x-token"></el-option>
                 </el-select>
@@ -45,32 +58,52 @@
                 size="small"
                 clearable
                 prefix-icon="el-icon-search"
-                placeholder="Search paths, summaries, descriptions, tags…"
+                :placeholder="$t('views.apiDocs.explorer.search_placeholder')"
                 class="filter-bar__search"
             ></el-input>
 
-            <el-radio-group v-model="serviceFilter" size="small" class="filter-bar__service">
-                <el-radio-button label="all">All ({{ allOperations.length }})</el-radio-button>
-                <el-radio-button label="backend">Backend ({{ serviceCounts.backend }})</el-radio-button>
-                <el-radio-button label="plots">Plots ({{ serviceCounts.plots }})</el-radio-button>
-                <el-radio-button label="analysis">Analysis ({{ serviceCounts.analysis }})</el-radio-button>
-            </el-radio-group>
+            <span class="filter-bar__service-wrap">
+                <el-radio-group v-model="serviceFilter" size="small" class="filter-bar__service">
+                    <el-radio-button :label="'all'">{{ $t("views.apiDocs.explorer.filter_all", { count: allOperations.length }) }}</el-radio-button>
+                    <el-radio-button :label="'backend'">
+                        <help-tooltip :content="$t('views.apiDocs.explorer.service_backend_tooltip')" placement="top">
+                            <span>{{ $t("views.apiDocs.explorer.filter_backend", { count: serviceCounts.backend }) }}</span>
+                        </help-tooltip>
+                    </el-radio-button>
+                    <el-radio-button :label="'plots'">
+                        <help-tooltip :content="$t('views.apiDocs.explorer.service_plots_tooltip')" placement="top">
+                            <span>{{ $t("views.apiDocs.explorer.filter_plots", { count: serviceCounts.plots }) }}</span>
+                        </help-tooltip>
+                    </el-radio-button>
+                    <el-radio-button :label="'analysis'">
+                        <help-tooltip :content="$t('views.apiDocs.explorer.service_analysis_tooltip')" placement="top">
+                            <span>{{ $t("views.apiDocs.explorer.filter_analysis", { count: serviceCounts.analysis }) }}</span>
+                        </help-tooltip>
+                    </el-radio-button>
+                </el-radio-group>
+                <help-tooltip
+                    :content="$t('views.apiDocs.explorer.service_filter_help')"
+                    :aria-label="$t('views.apiDocs.explorer.service_filter_help')"
+                    placement="top"
+                    :max-width="340"
+                />
+            </span>
 
             <el-select v-model="methodFilter" size="small" class="filter-bar__method">
-                <el-option label="All methods" value="ALL"></el-option>
+                <el-option :label="$t('views.apiDocs.explorer.all_methods')" value="ALL"></el-option>
                 <el-option label="GET" value="GET"></el-option>
                 <el-option label="POST" value="POST"></el-option>
                 <el-option label="DELETE" value="DELETE"></el-option>
             </el-select>
 
             <div class="filter-bar__expand">
-                <el-button size="mini" plain @click="expandVisible">Expand all</el-button>
-                <el-button size="mini" plain @click="collapseAll">Collapse all</el-button>
+                <el-button size="mini" plain @click="expandVisible">{{ $t("views.apiDocs.explorer.expand_all") }}</el-button>
+                <el-button size="mini" plain @click="collapseAll">{{ $t("views.apiDocs.explorer.collapse_all") }}</el-button>
             </div>
         </div>
 
         <!-- Horizontally scrollable tag bar -->
-        <div class="tag-strip" role="tablist" aria-label="Filter endpoints by tag">
+        <div class="tag-strip" role="tablist" :aria-label="$t('views.apiDocs.explorer.tags_aria')">
             <button
                 type="button"
                 role="tab"
@@ -79,7 +112,7 @@
                 :class="{ 'is-active': selectedTag === 'ALL' }"
                 @click="selectedTag = 'ALL'"
             >
-                All tags <span>{{ filteredBeforeTag.length }}</span>
+                {{ $t("views.apiDocs.explorer.all_tags") }} <span>{{ filteredBeforeTag.length }}</span>
             </button>
             <button
                 v-for="tag in availableTags"
@@ -99,12 +132,12 @@
 
         <div v-if="loading && !spec" class="empty-box">
             <i class="el-icon-loading" aria-hidden="true"></i>
-            <p>Loading OpenAPI 3.0.3 specification…</p>
+            <p>{{ $t("views.apiDocs.explorer.loading_spec") }}</p>
         </div>
 
         <div v-else-if="groupedOperations.length === 0" class="empty-box">
-            <p>No endpoints matched your current filter.</p>
-            <el-button size="mini" plain @click="resetFilters">Reset filters</el-button>
+            <p>{{ $t("views.apiDocs.explorer.no_matches") }}</p>
+            <el-button size="mini" plain @click="resetFilters">{{ $t("views.apiDocs.explorer.reset_filters") }}</el-button>
         </div>
 
         <!-- Grouped tag sections -->
@@ -138,12 +171,24 @@
                             <code class="op-path">{{ op.path }}</code>
                             <span class="op-title">{{ op.summary }}</span>
                             <span class="op-badges">
-                                <span v-if="op.adminOnly" class="meta-badge is-admin">Admin only</span>
-                                <span v-if="op.sessionOnly" class="meta-badge is-session">Session only</span>
-                                <span v-if="op.isPublic" class="meta-badge is-public">Public</span>
-                                <span v-if="op.service === 'plots'" class="meta-badge is-plots">R Plots</span>
-                                <span v-if="op.service === 'analysis'" class="meta-badge is-analysis">R Analysis</span>
-                                <span v-if="op.hasBase64" class="meta-badge is-b64">Base64</span>
+                                <help-tooltip v-if="op.adminOnly" :content="$t('views.apiDocs.explorer.badge_admin_tooltip')" placement="top">
+                                    <span class="meta-badge is-admin">{{ $t("views.apiDocs.explorer.badge_admin") }}</span>
+                                </help-tooltip>
+                                <help-tooltip v-if="op.sessionOnly" :content="$t('views.apiDocs.explorer.badge_session_tooltip')" placement="top">
+                                    <span class="meta-badge is-session">{{ $t("views.apiDocs.explorer.badge_session") }}</span>
+                                </help-tooltip>
+                                <help-tooltip v-if="op.isPublic" :content="$t('views.apiDocs.explorer.badge_public_tooltip')" placement="top">
+                                    <span class="meta-badge is-public">{{ $t("views.apiDocs.explorer.badge_public") }}</span>
+                                </help-tooltip>
+                                <help-tooltip v-if="op.service === 'plots'" :content="$t('views.apiDocs.explorer.badge_plots_tooltip')" placement="top">
+                                    <span class="meta-badge is-plots">{{ $t("views.apiDocs.shell.service_plots") }}</span>
+                                </help-tooltip>
+                                <help-tooltip v-if="op.service === 'analysis'" :content="$t('views.apiDocs.explorer.badge_analysis_tooltip')" placement="top">
+                                    <span class="meta-badge is-analysis">{{ $t("views.apiDocs.shell.service_analysis") }}</span>
+                                </help-tooltip>
+                                <help-tooltip v-if="op.hasBase64" :content="$t('views.apiDocs.explorer.badge_base64_tooltip')" placement="top">
+                                    <span class="meta-badge is-b64">Base64</span>
+                                </help-tooltip>
                             </span>
                             <i
                                 class="op-chevron"
@@ -156,28 +201,28 @@
                             <p v-if="op.description" class="op-desc">{{ op.description }}</p>
 
                             <div class="op-meta-line">
-                                <span><strong>Server:</strong> <code>{{ op.serverUrl }}</code></span>
-                                <span><strong>Operation ID:</strong> <code>{{ op.operationId }}</code></span>
+                                <span><strong>{{ $t("views.apiDocs.explorer.server_label") }}</strong> <code>{{ op.serverUrl }}</code></span>
+                                <span><strong>{{ $t("views.apiDocs.explorer.operation_id_label") }}</strong> <code>{{ op.operationId }}</code></span>
                             </div>
 
                             <!-- Parameters documentation -->
                             <div v-if="op.parameters.length > 0" class="op-section">
-                                <h4 class="op-section__title">Parameters</h4>
+                                <h4 class="op-section__title">{{ $t("views.apiDocs.explorer.parameters_heading") }}</h4>
                                 <div class="spec-table-wrap">
                                     <table class="spec-table">
                                         <thead>
                                             <tr>
-                                                <th>Name</th>
-                                                <th>In</th>
-                                                <th>Type</th>
-                                                <th>Description</th>
+                                                <th>{{ $t("globals.common.name") }}</th>
+                                                <th>{{ $t("views.apiDocs.explorer.col_in") }}</th>
+                                                <th>{{ $t("globals.common.type") }}</th>
+                                                <th>{{ $t("views.apiDocs.explorer.col_description") }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr v-for="p in op.parameters" :key="p.in + ':' + p.name">
                                                 <td>
                                                     <code>{{ p.name }}</code>
-                                                    <span v-if="p.required" class="req-star">required</span>
+                                                    <span v-if="p.required" class="req-star">{{ $t("views.apiDocs.explorer.required_badge") }}</span>
                                                 </td>
                                                 <td><span class="in-pill">{{ p.in }}</span></td>
                                                 <td><code>{{ formatParamType(p.schema) }}</code></td>
@@ -190,11 +235,11 @@
 
                             <!-- Base64 raw JSON reference -->
                             <div v-if="op.hasBase64" class="op-section">
-                                <h4 class="op-section__title">Base64 Field JSON Example(s)</h4>
+                                <h4 class="op-section__title">{{ $t("views.apiDocs.explorer.b64_examples_heading") }}</h4>
                                 <div v-for="(sampleVal, fieldName) in op.base64Fields" :key="fieldName" class="b64-sample">
                                     <div class="b64-sample__head">
                                         <code>{{ fieldName }}</code>
-                                        <span>URL-encoded Base64 of this JSON value</span>
+                                        <span>{{ $t("views.apiDocs.explorer.b64_field_hint") }}</span>
                                     </div>
                                     <pre class="mini-code"><code>{{ formatPretty(sampleVal) }}</code></pre>
                                 </div>
@@ -203,22 +248,22 @@
                             <!-- Request body schema -->
                             <div v-if="op.bodyContentType" class="op-section">
                                 <h4 class="op-section__title">
-                                    Request Body <code class="ct-badge">{{ op.bodyContentType }}</code>
+                                    {{ $t("views.apiDocs.explorer.request_body_heading") }} <code class="ct-badge">{{ op.bodyContentType }}</code>
                                 </h4>
                                 <div v-if="op.bodyProperties.length > 0" class="spec-table-wrap">
                                     <table class="spec-table">
                                         <thead>
                                             <tr>
-                                                <th>Field</th>
-                                                <th>Type</th>
-                                                <th>Description</th>
+                                                <th>{{ $t("views.apiDocs.explorer.col_field") }}</th>
+                                                <th>{{ $t("globals.common.type") }}</th>
+                                                <th>{{ $t("views.apiDocs.explorer.col_description") }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr v-for="prop in op.bodyProperties" :key="prop.name">
                                                 <td>
                                                     <code>{{ prop.name }}</code>
-                                                    <span v-if="prop.required" class="req-star">required</span>
+                                                    <span v-if="prop.required" class="req-star">{{ $t("views.apiDocs.explorer.required_badge") }}</span>
                                                 </td>
                                                 <td><code>{{ prop.type }}</code></td>
                                                 <td>{{ prop.description || "—" }}</td>
@@ -231,7 +276,7 @@
 
                             <!-- Responses -->
                             <div class="op-section">
-                                <h4 class="op-section__title">Responses</h4>
+                                <h4 class="op-section__title">{{ $t("views.apiDocs.explorer.responses_heading") }}</h4>
                                 <div class="resp-list">
                                     <div v-for="resp in op.responseList" :key="resp.code" class="resp-row">
                                         <span class="http-code" :class="httpCodeTone(resp.code)">{{ resp.code }}</span>
@@ -243,25 +288,32 @@
                             <!-- Interactive Try-It-Out -->
                             <div class="try-box">
                                 <div class="try-box__head">
-                                    <h4 class="op-section__title" style="margin: 0;">Try It Out</h4>
+                                    <h4 class="op-section__title" style="margin: 0;">{{ $t("views.apiDocs.explorer.try_it_out") }}</h4>
                                     <div class="try-box__actions">
                                         <el-button size="mini" plain icon="el-icon-document-copy" @click="copyCurl(op)">
-                                            Copy cURL
+                                            {{ $t("views.apiDocs.explorer.copy_curl") }}
                                         </el-button>
-                                        <el-button
-                                            size="mini"
-                                            :type="isMutating(op.method) || op.adminOnly ? 'warning' : 'primary'"
-                                            icon="el-icon-video-play"
-                                            :loading="Boolean(tryState[op.key] && tryState[op.key].loading)"
-                                            @click="executeOperation(op)"
+                                        <help-tooltip
+                                            :disabled="!(isMutating(op.method) || op.adminOnly)"
+                                            :content="op.adminOnly ? $t('views.apiDocs.explorer.execute_admin_tooltip') : $t('views.apiDocs.explorer.execute_mutating_tooltip')"
+                                            tone="warning"
+                                            placement="top"
                                         >
-                                            Execute
-                                        </el-button>
+                                            <el-button
+                                                size="mini"
+                                                :type="isMutating(op.method) || op.adminOnly ? 'warning' : 'primary'"
+                                                icon="el-icon-video-play"
+                                                :loading="Boolean(tryState[op.key] && tryState[op.key].loading)"
+                                                @click="executeOperation(op)"
+                                            >
+                                                {{ $t("views.apiDocs.explorer.execute_btn") }}
+                                            </el-button>
+                                        </help-tooltip>
                                     </div>
                                 </div>
 
                                 <p v-if="op.sessionOnly && authSource !== 'session'" class="session-warn">
-                                    Note: this endpoint is <strong>session-only</strong>; executing it with an API key will return <code>HTTP 403</code>.
+                                    {{ $t("views.apiDocs.explorer.session_warn") }}
                                 </p>
 
                                 <div v-if="tryState[op.key]" class="try-inputs">
@@ -274,10 +326,10 @@
                                             </label>
                                             <div v-if="op.base64Fields && typeof op.base64Fields[p.name] !== 'undefined'" class="try-field__helpers">
                                                 <button type="button" class="inline-link-btn" @click="fillEncodedExample(op, p.name)">
-                                                    Fill encoded example
+                                                    {{ $t("views.apiDocs.explorer.fill_encoded_example") }}
                                                 </button>
                                                 <button type="button" class="inline-link-btn" @click="encodeFieldInPlace(op, p.name)">
-                                                    Encode JSON → Base64
+                                                    {{ $t("views.apiDocs.explorer.encode_json_to_b64") }}
                                                 </button>
                                             </div>
                                         </div>
@@ -285,20 +337,20 @@
                                             v-model="tryState[op.key].params[p.name]"
                                             size="mini"
                                             class="mono-field"
-                                            :placeholder="p.in === 'path' ? 'Enter ' + p.name : 'Optional'"
+                                            :placeholder="p.in === 'path' ? $t('views.apiDocs.explorer.enter_param_placeholder', { name: p.name }) : $t('globals.common.optional')"
                                         ></el-input>
                                     </div>
 
                                     <div v-if="op.bodyContentType && op.bodyContentType !== 'multipart/form-data'" class="try-field">
                                         <div class="try-field__label-row">
-                                            <label>Request body (<code>{{ op.bodyContentType }}</code>)</label>
+                                            <label>{{ $t("views.apiDocs.explorer.request_body_inline") }} (<code>{{ op.bodyContentType }}</code>)</label>
                                             <button
                                                 v-if="op.bodyContentType === 'application/x-www-form-urlencoded'"
                                                 type="button"
                                                 class="inline-link-btn"
                                                 @click="encodeBodySubmitData(op)"
                                             >
-                                                Wrap JSON as submitData=&lt;base64&gt;
+                                                {{ $t("views.apiDocs.explorer.wrap_submit_data") }}
                                             </button>
                                         </div>
                                         <el-input
@@ -310,11 +362,11 @@
                                         ></el-input>
                                     </div>
                                     <p v-else-if="op.bodyContentType === 'multipart/form-data'" class="multipart-note">
-                                        Multipart file upload is best executed via <code>curl -F "file=@dataset.csv"</code> or the Workspace Upload UI.
+                                        {{ $t("views.apiDocs.explorer.multipart_note_prefix") }} <code>curl -F "file=@dataset.csv"</code> {{ $t("views.apiDocs.explorer.multipart_note_suffix") }}
                                     </p>
 
                                     <div class="curl-preview">
-                                        <div class="curl-preview__label">cURL preview</div>
+                                        <div class="curl-preview__label">{{ $t("views.apiDocs.explorer.curl_preview") }}</div>
                                         <pre class="mini-code is-dark"><code>{{ buildCurl(op, false) }}</code></pre>
                                     </div>
 
@@ -322,9 +374,9 @@
                                     <div v-if="tryState[op.key].result" class="live-resp">
                                         <div class="live-resp__meta">
                                             <span class="http-code" :class="httpCodeTone(tryState[op.key].result.status)">
-                                                HTTP {{ tryState[op.key].result.status || "ERR" }}
+                                                {{ $t("views.apiDocs.explorer.http_status", { status: tryState[op.key].result.status || "ERR" }) }}
                                             </span>
-                                            <span>{{ tryState[op.key].result.elapsedMs }} ms</span>
+                                            <span>{{ $t("views.apiDocs.explorer.elapsed_ms", { ms: tryState[op.key].result.elapsedMs }) }}</span>
                                             <span v-if="tryState[op.key].result.contentType" class="live-resp__ct">
                                                 {{ tryState[op.key].result.contentType }}
                                             </span>
@@ -335,7 +387,7 @@
                                                 icon="el-icon-document-copy"
                                                 @click="copyResponse(tryState[op.key].result.rawText)"
                                             >
-                                                Copy response
+                                                {{ $t("views.apiDocs.explorer.copy_response") }}
                                             </el-button>
                                         </div>
                                         <pre class="mini-code is-dark live-resp__body"><code>{{ tryState[op.key].result.displayText }}</code></pre>
@@ -463,7 +515,7 @@ export default {
                             : service === "analysis"
                             ? defaultAnalysis
                             : defaultBackend;
-                    var tag = Array.isArray(op.tags) && op.tags.length > 0 ? op.tags[0] : "General";
+                    var tag = Array.isArray(op.tags) && op.tags.length > 0 ? op.tags[0] : this.$t("views.apiDocs.explorer.default_tag");
                     var base64Fields = op["x-base64-fields"] && typeof op["x-base64-fields"] === "object" ? op["x-base64-fields"] : null;
                     var hasBase64 = Boolean(base64Fields && Object.keys(base64Fields).length > 0);
                     var bodyInfo = this.extractBodyInfo(op.requestBody);
@@ -703,7 +755,7 @@ export default {
                     this.$set(this.expandedOps, ops[i].key, true);
                     count++;
                     if (count >= 40) {
-                        this.$message.info("Expanded the first 40 matching endpoints. Narrow your filter to expand more.");
+                        this.$message.info(this.$t("views.apiDocs.explorer.toasts.expanded_limit"));
                         return;
                     }
                 }
@@ -762,7 +814,7 @@ export default {
                 return;
             }
             this.$set(this.tryState[op.key].params, paramName, encodeBase64Utf8(current));
-            this.$message.success("Encoded " + paramName + " to URL-safe Base64.");
+            this.$message.success(this.$t("views.apiDocs.explorer.toasts.encoded_param", { name: paramName }));
         },
         encodeBodySubmitData: function (op) {
             this.ensureTryState(op);
@@ -773,9 +825,9 @@ export default {
             try {
                 var parsed = JSON.parse(raw);
                 this.tryState[op.key].body = "submitData=" + encodeBase64Utf8(JSON.stringify(parsed));
-                this.$message.success("Wrapped JSON body as submitData=<base64>.");
+                this.$message.success(this.$t("views.apiDocs.explorer.toasts.wrapped_body"));
             } catch (e) {
-                this.$message.warning("Enter raw JSON before wrapping into submitData.");
+                this.$message.warning(this.$t("views.apiDocs.explorer.toasts.enter_raw_json"));
             }
         },
         buildResolvedUrl: function (op) {
@@ -820,10 +872,10 @@ export default {
             var self = this;
             copyTextToClipboard(self.buildCurl(op))
                 .then(function () {
-                    self.$message.success("cURL command copied (secret left masked).");
+                    self.$message.success(self.$t("views.apiDocs.explorer.toasts.curl_copied"));
                 })
                 .catch(function () {
-                    self.$message.error("Copy failed.");
+                    self.$message.error(self.$t("views.apiDocs.shell.toasts.copy_failed"));
                 });
         },
         resolveCredential: function () {
@@ -843,7 +895,7 @@ export default {
                 return revealUserApiKey(id, { silentError: true }).then(function (res) {
                     var data = res && res.data ? res.data : null;
                     if (!data || !data.success || !data.key || !data.key.api_key) {
-                        throw new Error("Could not retrieve the selected API key.");
+                        throw new Error(self.$t("views.apiDocs.explorer.toasts.retrieve_key_failed"));
                     }
                     self.secretCache[id] = data.key.api_key;
                     return data.key.api_key;
@@ -860,13 +912,13 @@ export default {
             for (var i = 0; i < op.parameters.length; i++) {
                 var p = op.parameters[i];
                 if (p.in === "path" && !String(state.params[p.name] || "").trim()) {
-                    self.$message.warning('Please provide path parameter "' + p.name + '".');
+                    self.$message.warning(self.$t("views.apiDocs.explorer.toasts.missing_path_param", { name: p.name }));
                     return;
                 }
             }
 
             if (op.bodyContentType === "multipart/form-data") {
-                self.$message.info("Use cURL or the Workspace Upload tab for multipart file uploads.");
+                self.$message.info(self.$t("views.apiDocs.explorer.toasts.multipart_info"));
                 return;
             }
 
@@ -878,7 +930,7 @@ export default {
                         dataPayload = JSON.parse(state.body);
                         headers["Content-Type"] = "application/json";
                     } catch (eJson) {
-                        self.$message.warning("Request body is not valid JSON.");
+                        self.$message.warning(self.$t("views.apiDocs.explorer.toasts.invalid_body_json"));
                         return;
                     }
                 } else if (op.bodyContentType === "application/x-www-form-urlencoded" && String(state.body || "").trim() !== "") {
@@ -926,14 +978,14 @@ export default {
                         }
                         var displayText =
                             formatted.length > MAX_RESPONSE_PREVIEW_CHARS
-                                ? formatted.slice(0, MAX_RESPONSE_PREVIEW_CHARS) + "\n\n… (preview truncated at 120 KB; use Copy response for full output)"
+                                ? formatted.slice(0, MAX_RESPONSE_PREVIEW_CHARS) + "\n\n" + self.$t("views.apiDocs.explorer.toasts.preview_truncated")
                                 : formatted;
                         state.result = {
                             status: resp.status,
                             elapsedMs: Math.max(1, Math.round(t1 - t0)),
                             contentType: ct,
                             rawText: formatted,
-                            displayText: displayText || "(empty body)",
+                            displayText: displayText || self.$t("views.apiDocs.explorer.toasts.empty_body"),
                         };
                     })
                     .catch(function (err) {
@@ -942,8 +994,8 @@ export default {
                             status: 0,
                             elapsedMs: Math.max(1, Math.round(t1 - t0)),
                             contentType: "error",
-                            rawText: String((err && err.message) || "Request failed"),
-                            displayText: String((err && err.message) || "Network or CORS error while executing request."),
+                            rawText: String((err && err.message) || self.$t("views.apiDocs.explorer.toasts.request_failed")),
+                            displayText: String((err && err.message) || self.$t("views.apiDocs.explorer.toasts.network_error")),
                         };
                     })
                     .then(function () {
@@ -953,11 +1005,11 @@ export default {
 
             if (self.isMutating(op.method) || op.adminOnly) {
                 self.$confirm(
-                    "Send a live " + op.method + " request to " + op.path + "?",
-                    op.adminOnly ? "Confirm Admin API Call" : "Confirm Live Request",
+                    self.$t("views.apiDocs.explorer.toasts.confirm_live_body", { method: op.method, path: op.path }),
+                    self.$t(op.adminOnly ? "views.apiDocs.explorer.toasts.confirm_admin_title" : "views.apiDocs.explorer.toasts.confirm_live_title"),
                     {
-                        confirmButtonText: "Execute",
-                        cancelButtonText: "Cancel",
+                        confirmButtonText: self.$t("views.apiDocs.explorer.execute_btn"),
+                        cancelButtonText: self.$t("globals.buttons.cancel"),
                         type: "warning",
                     }
                 )
@@ -971,10 +1023,10 @@ export default {
             var self = this;
             copyTextToClipboard(text)
                 .then(function () {
-                    self.$message.success("Response copied to clipboard.");
+                    self.$message.success(self.$t("views.apiDocs.explorer.toasts.response_copied"));
                 })
                 .catch(function () {
-                    self.$message.error("Copy failed.");
+                    self.$message.error(self.$t("views.apiDocs.shell.toasts.copy_failed"));
                 });
         },
     },
@@ -1012,6 +1064,12 @@ export default {
         font-weight: 600;
         color: #475569;
         margin-bottom: 4px;
+
+        &--help {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+        }
     }
 }
 
@@ -1024,6 +1082,14 @@ export default {
     &__search {
         flex: 1 1 240px;
         min-width: 0;
+    }
+
+    &__service-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex: 0 0 auto;
+        max-width: 100%;
     }
 
     &__service {

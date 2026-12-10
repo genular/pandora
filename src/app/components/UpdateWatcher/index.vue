@@ -28,7 +28,7 @@
                     <div class="sys-pop__metric-row">
                         <span class="sys-pop__metric-label">
                             <i class="el-icon-cpu" aria-hidden="true"></i>
-                            Server load
+                            {{ $t("components.UpdateWatcher.server_load") }}
                         </span>
                         <span class="sys-pop__metric-value">
                             <strong>{{ formattedServerLoad }}</strong>
@@ -39,23 +39,23 @@
                     <template v-if="isGlobalAdmin">
                         <div v-if="hasChecked && !checkFailed" class="sys-pop__git-rows">
                             <div class="sys-pop__git-row">
-                                <span class="sys-pop__git-label">Frontend</span>
+                                <span class="sys-pop__git-label">{{ $t("components.UpdateWatcher.frontend") }}</span>
                                 <span class="sys-pop__git-value" :class="{ 'is-behind': frontendBehind > 0 }">
                                     {{ frontendStatusText }}
                                 </span>
                             </div>
                             <div class="sys-pop__git-row">
-                                <span class="sys-pop__git-label">Backend</span>
+                                <span class="sys-pop__git-label">{{ $t("components.UpdateWatcher.backend") }}</span>
                                 <span class="sys-pop__git-value" :class="{ 'is-behind': backendBehind > 0 }">
                                     {{ backendStatusText }}
                                 </span>
                             </div>
                         </div>
                         <div v-else-if="checkFailed" class="sys-pop__git-muted">
-                            Remote git check unavailable on this host
+                            {{ $t("components.UpdateWatcher.git_unavailable") }}
                         </div>
                         <div v-else class="sys-pop__git-muted">
-                            Checking remote repository status...
+                            {{ $t("components.UpdateWatcher.git_checking") }}
                         </div>
 
                         <el-button
@@ -66,56 +66,56 @@
                             icon="el-icon-refresh"
                             @click="handleManualCheck"
                         >
-                            {{ isManualChecking ? "Checking..." : "Check for updates" }}
+                            {{ isManualChecking ? $t("globals.common.checking") : $t("components.UpdateWatcher.check_for_updates") }}
                         </el-button>
                     </template>
                 </div>
 
                 <!-- Quick Actions -->
                 <div class="sys-pop__divider"></div>
-                <nav class="sys-pop__menu" aria-label="System quick actions">
+                <nav class="sys-pop__menu" :aria-label="$t('components.UpdateWatcher.quick_actions_aria')">
                     <button type="button" class="sys-pop__item" @click="startInteractiveGuide">
                         <span class="sys-pop__item-icon">
                             <i class="el-icon-guide" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">Start Interactive Guide</span>
+                        <span class="sys-pop__item-text">{{ $t("components.UpdateWatcher.menu.start_guide") }}</span>
                     </button>
 
                     <button type="button" class="sys-pop__item" @click="openAboutModal">
                         <span class="sys-pop__item-icon">
                             <i class="el-icon-info" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">About PANDORA</span>
+                        <span class="sys-pop__item-text">{{ $t("components.UpdateWatcher.menu.about") }}</span>
                     </button>
 
                     <button v-if="isGlobalAdmin" type="button" class="sys-pop__item" @click="navigateToAdminCenter">
                         <span class="sys-pop__item-icon">
                             <i class="fa fa-shield" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">Administration Center</span>
-                        <span v-if="isBehind" class="sys-pop__item-badge is-alert">Update</span>
+                        <span class="sys-pop__item-text">{{ $t("components.UpdateWatcher.menu.admin_center") }}</span>
+                        <span v-if="isBehind" class="sys-pop__item-badge is-alert">{{ $t("components.UpdateWatcher.menu.update_badge") }}</span>
                     </button>
 
                     <button type="button" class="sys-pop__item" @click="navigateToApiDocs">
                         <span class="sys-pop__item-icon">
                             <i class="fa fa-key" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">API Keys &amp; OpenAPI Docs</span>
+                        <span class="sys-pop__item-text">{{ $t("components.UpdateWatcher.menu.api_docs") }}</span>
                     </button>
 
                     <button type="button" class="sys-pop__item" @click="navigateToSettings">
                         <span class="sys-pop__item-icon">
                             <i class="el-icon-setting" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">{{ isGlobalAdmin ? "Account &amp; Profile Settings" : "Account Settings" }}</span>
+                        <span class="sys-pop__item-text">{{ isGlobalAdmin ? $t("components.UpdateWatcher.menu.account_profile_settings") : $t("components.UpdateWatcher.menu.account_settings") }}</span>
                     </button>
 
                     <button type="button" class="sys-pop__item" @click="toggleServerTerminal">
                         <span class="sys-pop__item-icon">
                             <i class="fa fa-terminal" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">Live Server Terminal</span>
-                        <span v-if="isTerminalOpen" class="sys-pop__item-badge is-live">Open</span>
+                        <span class="sys-pop__item-text">{{ $t("components.UpdateWatcher.menu.live_terminal") }}</span>
+                        <span v-if="isTerminalOpen" class="sys-pop__item-badge is-live">{{ $t("components.UpdateWatcher.menu.open_badge") }}</span>
                     </button>
 
                     <a
@@ -128,7 +128,7 @@
                         <span class="sys-pop__item-icon">
                             <i class="fa fa-github" aria-hidden="true"></i>
                         </span>
-                        <span class="sys-pop__item-text">Documentation on GitHub</span>
+                        <span class="sys-pop__item-text">{{ $t("components.UpdateWatcher.menu.github_docs") }}</span>
                         <i class="fa fa-external-link sys-pop__item-ext" aria-hidden="true"></i>
                     </a>
                 </nav>
@@ -211,38 +211,42 @@ export default {
             const rounded = Math.round(raw * 10) / 10;
             return (rounded % 1 === 0 ? String(rounded) : rounded.toFixed(1)) + "%";
         },
-        coreCountLabel() {
-            const info = this.backendServerLoad;
-            const cpuCount =
+        coreCountLabel: function () {
+            var info = this.backendServerLoad;
+            var cpuCount =
                 typeof info.cpu_count !== "undefined" && info.cpu_count !== null
                     ? Number(info.cpu_count)
                     : NaN;
             if (isFinite(cpuCount) && cpuCount > 0) {
-                return cpuCount + (cpuCount === 1 ? " core" : " cores");
+                return this.$tc("components.UpdateWatcher.cores", cpuCount, { count: cpuCount });
             }
             return "";
         },
-        frontendBehind() {
-            const fe = this.updateStatus && this.updateStatus.frontend;
-            const n = fe && typeof fe.behindBy !== "undefined" ? Number(fe.behindBy) : 0;
+        frontendBehind: function () {
+            var fe = this.updateStatus && this.updateStatus.frontend;
+            var n = fe && typeof fe.behindBy !== "undefined" ? Number(fe.behindBy) : 0;
             return isFinite(n) && n > 0 ? n : 0;
         },
-        backendBehind() {
-            const be = this.updateStatus && this.updateStatus.backend;
-            const n = be && typeof be.behindBy !== "undefined" ? Number(be.behindBy) : 0;
+        backendBehind: function () {
+            var be = this.updateStatus && this.updateStatus.backend;
+            var n = be && typeof be.behindBy !== "undefined" ? Number(be.behindBy) : 0;
             return isFinite(n) && n > 0 ? n : 0;
         },
-        frontendStatusText() {
+        frontendStatusText: function () {
             if (this.frontendBehind > 0) {
-                return this.frontendBehind + (this.frontendBehind === 1 ? " commit behind" : " commits behind");
+                return this.$tc("components.UpdateWatcher.commits_behind", this.frontendBehind, {
+                    count: this.frontendBehind,
+                });
             }
-            return "Up to date";
+            return this.$t("components.UpdateWatcher.up_to_date_short");
         },
-        backendStatusText() {
+        backendStatusText: function () {
             if (this.backendBehind > 0) {
-                return this.backendBehind + (this.backendBehind === 1 ? " commit behind" : " commits behind");
+                return this.$tc("components.UpdateWatcher.commits_behind", this.backendBehind, {
+                    count: this.backendBehind,
+                });
             }
-            return "Up to date";
+            return this.$t("components.UpdateWatcher.up_to_date_short");
         },
         registrationCheckCounter: {
             get() {
@@ -271,19 +275,19 @@ export default {
             }
             return "ok";
         },
-        statusPillText() {
+        statusPillText: function () {
             if (this.statusTone === "checking") {
-                return "Checking...";
+                return this.$t("globals.common.checking");
             }
             if (this.statusTone === "update") {
-                return "Update available";
+                return this.$t("components.UpdateWatcher.update_available");
             }
             if (this.statusTone === "online") {
-                return "Online";
+                return this.$t("components.UpdateWatcher.online");
             }
-            return "Up to date";
+            return this.$t("components.UpdateWatcher.up_to_date_short");
         },
-        statusDotClass() {
+        statusDotClass: function () {
             return {
                 "is-ok": this.statusTone === "ok",
                 "is-update": this.statusTone === "update",
@@ -292,23 +296,17 @@ export default {
                 "is-checking": this.statusTone === "checking",
             };
         },
-        statusLabel() {
+        statusLabel: function () {
             if (this.isBehind) {
-                return this.$te("components.UpdateWatcher.updates_available")
-                    ? this.$t("components.UpdateWatcher.updates_available")
-                    : "System info — updates available";
+                return this.$t("components.UpdateWatcher.updates_available");
             }
             if (!this.hasChecked) {
-                return this.$te("components.UpdateWatcher.checking")
-                    ? this.$t("components.UpdateWatcher.checking")
-                    : "System info — checking update status";
+                return this.$t("components.UpdateWatcher.checking");
             }
             if (this.checkFailed) {
-                return "System info & quick actions";
+                return this.$t("components.UpdateWatcher.status_quick_actions");
             }
-            return this.$te("components.UpdateWatcher.up_to_date")
-                ? this.$t("components.UpdateWatcher.up_to_date")
-                : "System info — up to date";
+            return this.$t("components.UpdateWatcher.up_to_date");
         },
     },
     watch: {
@@ -335,93 +333,94 @@ export default {
             }
             this.fetchUpdates(true);
         },
-        fetchUpdates(isManual) {
+        fetchUpdates: function (isManual) {
+            var self = this;
             if (!this.isGlobalAdmin) {
                 this.hasChecked = true;
                 this.checkFailed = true;
                 this.isManualChecking = false;
                 return Promise.resolve();
             }
-            const manual = Boolean(isManual);
+            var manual = Boolean(isManual);
             if (manual) {
                 this.isManualChecking = true;
             }
             return checkUpdates({ silentError: true })
-                .then((response) => {
-                    this.hasChecked = true;
-                    const data = response && response.data ? response.data : null;
+                .then(function (response) {
+                    self.hasChecked = true;
+                    var data = response && response.data ? response.data : null;
                     if (data && data.success && data.updates) {
-                        this.checkFailed = false;
-                        this.errorMessage = null;
-                        this.updateStatus = {
+                        self.checkFailed = false;
+                        self.errorMessage = null;
+                        self.updateStatus = {
                             frontend: data.updates.Frontend || null,
                             backend: data.updates.Backend || null,
                         };
                         if (manual) {
-                            const totalBehind = this.frontendBehind + this.backendBehind;
+                            var totalBehind = self.frontendBehind + self.backendBehind;
                             if (totalBehind > 0) {
-                                this.$message.warning(
-                                    "Updates available (Frontend: " +
-                                        this.frontendBehind +
-                                        " behind, Backend: " +
-                                        this.backendBehind +
-                                        " behind)."
+                                self.$message.warning(
+                                    self.$t("components.UpdateWatcher.messages.updates_summary", {
+                                        frontend: self.frontendBehind,
+                                        backend: self.backendBehind,
+                                    })
                                 );
                             } else {
-                                this.$message.success("PANDORA is up to date.");
+                                self.$message.success(self.$t("components.UpdateWatcher.messages.is_up_to_date"));
                             }
                         }
                     } else {
-                        this.checkFailed = true;
-                        this.errorMessage = "Remote git check unavailable on this host";
+                        self.checkFailed = true;
+                        self.errorMessage = self.$t("components.UpdateWatcher.git_unavailable");
                         if (manual) {
-                            this.$message.info("Remote git check is unavailable on this host.");
+                            self.$message.info(self.$t("components.UpdateWatcher.messages.git_unavailable_toast"));
                         }
                     }
                 })
-                .catch((error) => {
-                    this.hasChecked = true;
-                    this.checkFailed = true;
-                    this.errorMessage = "Remote git check unavailable on this host";
+                .catch(function (error) {
+                    self.hasChecked = true;
+                    self.checkFailed = true;
+                    self.errorMessage = self.$t("components.UpdateWatcher.git_unavailable");
                     console.error(error);
                     if (manual) {
-                        this.$message.info("Could not reach the remote update check service.");
+                        self.$message.info(self.$t("components.UpdateWatcher.messages.check_unreachable"));
                     }
                 })
-                .then(() => {
+                .then(function () {
                     if (manual) {
-                        this.isManualChecking = false;
+                        self.isManualChecking = false;
                     }
                 });
         },
-        checkRegistrationStatus() {
+        checkRegistrationStatus: function () {
+            var self = this;
             return checkRegistration({ silentError: true })
-                .then((response) => {
-                    const data = response && response.data ? response.data : null;
+                .then(function (response) {
+                    var data = response && response.data ? response.data : null;
                     if (data && data.success === false) {
-                        const nextCount = (Number(this.registrationCheckCounter) || 0) + 1;
-                        this.registrationCheckCounter = nextCount;
+                        var nextCount = (Number(self.registrationCheckCounter) || 0) + 1;
+                        self.registrationCheckCounter = nextCount;
                         if (nextCount > 5) {
-                            this.logoutUser();
+                            self.logoutUser();
                         } else {
-                            const remainingMinutes = Math.max(15, (6 - nextCount) * 15);
-                            this.$message.warning(
-                                "Your registration key is invalid. Please update it in Settings within " +
-                                    remainingMinutes +
-                                    " minutes to avoid being signed out."
+                            var remainingMinutes = Math.max(15, (6 - nextCount) * 15);
+                            self.$message.warning(
+                                self.$t("components.UpdateWatcher.messages.registration_invalid", {
+                                    minutes: remainingMinutes,
+                                })
                             );
                         }
                     } else if (data && data.success === true) {
                         // Reset the counter if registration is valid
-                        this.registrationCheckCounter = 0;
+                        self.registrationCheckCounter = 0;
                     }
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     console.error("An error occurred while checking registration status", error);
-                    const nextCount = (Number(this.registrationCheckCounter) || 0) + 1;
-                    this.registrationCheckCounter = nextCount;
+                    var nextCount = (Number(self.registrationCheckCounter) || 0) + 1;
+                    self.registrationCheckCounter = nextCount;
                     if (nextCount > 5) {
-                        this.$message.error("Repeated errors connecting to the registration server.");
+                        self.$message.error(self.$t("components.UpdateWatcher.messages.registration_errors"));
                     }
                 });
         },

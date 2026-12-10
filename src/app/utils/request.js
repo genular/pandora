@@ -10,6 +10,7 @@ import {
     notifyBackendReachable,
     isConnectionDegraded,
 } from "@/utils/connectionMonitor";
+import { tKey } from "@/utils/i18n";
 
 var DEFAULT_TIMEOUT_MS = 45000;
 var LONG_TASK_TIMEOUT_MS = 300000;
@@ -348,8 +349,8 @@ service.interceptors.response.use(
         }
 
         // Error message displayed to user
-        let errorMessage = "";
-        let statusKey = "net";
+        var errorMessage = "";
+        var statusKey = "net";
 
         // The request was made and the server responded with a status code
         if (error && typeof error.response !== "undefined") {
@@ -364,8 +365,8 @@ service.interceptors.response.use(
                     store.dispatch("clearClientSession", { preserveConfig: true });
 
                     showDedupedNotification("401:session_expired", {
-                        title: "Session expired",
-                        message: "Your session has expired. Please sign in again.",
+                        title: tKey("utils.core.request.session_expired_title"),
+                        message: tKey("utils.core.request.session_expired_message"),
                         type: "warning",
                         duration: 5000,
                     });
@@ -383,18 +384,18 @@ service.interceptors.response.use(
             }
         } else if (error && error.code === "ECONNABORTED") {
             statusKey = "timeout";
-            errorMessage = "Request timed out while waiting for the server. Please try again.";
+            errorMessage = tKey("utils.core.request.timeout");
         } else if (error && error.request) {
             statusKey = "unreachable";
-            errorMessage = "Unable to reach the server. Please check your connection and try again.";
+            errorMessage = tKey("utils.core.request.unreachable");
         } else {
             statusKey = "setup";
-            errorMessage = "Request failed and could not be prepared. Please try again later.";
+            errorMessage = tKey("utils.core.request.setup_failed");
         }
 
         if (!silent && !suppressBecauseBanner && errorMessage !== "") {
             showDedupedNotification(statusKey + ":" + errorMessage, {
-                title: "Remote request failed",
+                title: tKey("utils.core.request.remote_failed_title"),
                 message: errorMessage,
                 type: "error",
                 duration: 5000,

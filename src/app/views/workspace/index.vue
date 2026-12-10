@@ -3,14 +3,14 @@
         <!-- Compact page header -->
         <header class="workspace-page-header">
             <div class="workspace-header-text">
-                <h2 class="workspace-page-title">Workspace</h2>
+                <h2 class="workspace-page-title">{{ $t("views.workspace.index.header.title") }}</h2>
                 <p class="workspace-page-subtitle">
-                    Upload CSV, TSV, TXT, or Excel (.xlsx / .xls) datasets with automatic format checks, or import sample data. Click a file to select it, then jump to Discovery or Predictive modeling.
+                    {{ $t("views.workspace.index.header.subtitle") }}
                 </p>
             </div>
             <span v-if="totalFiles > 0" class="workspace-count-pill">
                 <i class="el-icon-document" aria-hidden="true"></i>
-                <span>{{ totalFiles }} {{ totalFiles === 1 ? "item" : "items" }}</span>
+                <span>{{ $tc("views.workspace.index.header.item_count", totalFiles, { count: totalFiles }) }}</span>
             </span>
         </header>
 
@@ -36,11 +36,16 @@
                         :width="34"
                         active-color="#2563eb"
                         inactive-color="#94a3b8"
-                        aria-label="Inspect uploads before saving"
+                        :aria-label="$t('views.workspace.index.intake.toggle_aria')"
                         @change="persistInspectUploads"
                     ></el-switch>
-                    <span class="intake-toggle-label">Inspect uploads</span>
-                    <span class="intake-toggle-hint">Auto-checks delimiter, encoding, missing tokens &amp; Excel sheets</span>
+                    <span class="intake-toggle-label">{{ $t("views.workspace.index.intake.toggle_label") }}</span>
+                    <help-tooltip
+                        :content="$t('views.workspace.index.intake.toggle_tooltip')"
+                        placement="top"
+                        :max-width="310"
+                    ></help-tooltip>
+                    <span class="intake-toggle-hint">{{ $t("views.workspace.index.intake.toggle_hint") }}</span>
                 </div>
                 <el-popover
                     placement="bottom-end"
@@ -49,12 +54,12 @@
                     popper-class="workspace-format-guide-popover"
                 >
                     <div class="format-guide-content">
-                        <div class="format-guide-title">PANDORA Table Format Guide</div>
+                        <div class="format-guide-title">{{ $t("views.workspace.index.intake.format_guide.title") }}</div>
                         <ul class="format-guide-list">
-                            <li>Place <strong>samples in rows</strong> and <strong>features in columns</strong> with a single header row.</li>
-                            <li>Include at least <strong>3 columns</strong> and <strong>2 data rows</strong>.</li>
-                            <li>Excel (<code>.xlsx</code>/<code>.xls</code>), <code>.tsv</code>, and semicolon (<code>;</code>) files are automatically converted to UTF-8 comma CSV.</li>
-                            <li>Disguised missing tokens (<code>NaaN</code>, <code>N/A</code>, <code>NULL</code>, <code>#DIV/0!</code>) can be standardized to <code>NA</code> in one click.</li>
+                            <li>{{ $t("views.workspace.index.intake.format_guide.layout_rule", { samples: $t("views.workspace.index.intake.format_guide.layout_samples"), features: $t("views.workspace.index.intake.format_guide.layout_features") }) }}</li>
+                            <li>{{ $t("views.workspace.index.intake.format_guide.size_rule", { minCols: $t("views.workspace.index.intake.format_guide.min_cols"), minRows: $t("views.workspace.index.intake.format_guide.min_rows") }) }}</li>
+                            <li>{{ $t("views.workspace.index.intake.format_guide.convert_rule") }}</li>
+                            <li>{{ $t("views.workspace.index.intake.format_guide.missing_rule") }}</li>
                         </ul>
                         <el-button
                             size="mini"
@@ -64,7 +69,7 @@
                             icon="el-icon-download"
                             @click="downloadSampleTemplate"
                         >
-                            Download sample CSV
+                            {{ $t("views.workspace.index.intake.format_guide.download_sample") }}
                         </el-button>
                     </div>
                     <el-button
@@ -74,7 +79,7 @@
                         icon="el-icon-info"
                         class="intake-guide-btn"
                     >
-                        Format guide
+                        {{ $t("views.workspace.index.intake.format_guide.button") }}
                     </el-button>
                 </el-popover>
             </div>
@@ -103,7 +108,7 @@
             <div v-if="lastRejectedUpload" class="workspace-rejected-banner" role="alert">
                 <i class="el-icon-warning rejected-icon" aria-hidden="true"></i>
                 <div class="rejected-body">
-                    <div class="rejected-title">{{ lastRejectedUpload.fileName }} could not be uploaded</div>
+                    <div class="rejected-title">{{ $t("views.workspace.index.rejected.title", { fileName: lastRejectedUpload.fileName }) }}</div>
                     <div class="rejected-summary">{{ lastRejectedUpload.summaryText }}</div>
                 </div>
                 <div class="rejected-actions">
@@ -116,16 +121,22 @@
                         icon="el-icon-magic-stick"
                         @click="reopenRejectedInDoctor"
                     >
-                        Inspect &amp; Fix in Data Doctor
+                        {{ $t("views.workspace.index.rejected.inspect_button") }}
                     </el-button>
-                    <button
-                        type="button"
-                        class="rejected-dismiss-btn"
-                        aria-label="Dismiss upload diagnostic alert"
-                        @click="lastRejectedUpload = null"
+                    <el-tooltip
+                        :content="$t('views.workspace.index.rejected.dismiss_aria')"
+                        placement="top"
+                        :open-delay="120"
                     >
-                        <i class="el-icon-close"></i>
-                    </button>
+                        <button
+                            type="button"
+                            class="rejected-dismiss-btn"
+                            :aria-label="$t('views.workspace.index.rejected.dismiss_aria')"
+                            @click="lastRejectedUpload = null"
+                        >
+                            <i class="el-icon-close"></i>
+                        </button>
+                    </el-tooltip>
                 </div>
             </div>
         </section>
@@ -143,9 +154,22 @@
                 </div>
                 <div class="workspace-sort-controls">
                     <el-select @change="refreshFilesInDirectory" size="small" class="filter-item workspace-sort-select" v-model="fetchSettings.args.sort_by">
-                        <el-option v-for="item in fetchSettings.options.sort" :key="item.key" :label="item.label" :value="item.key"></el-option>
+                        <el-option v-for="item in sortOptions" :key="item.key" :label="item.label" :value="item.key"></el-option>
                     </el-select>
-                    <el-switch v-model="fetchSettings.args.sort" @change="refreshFilesInDirectory" active-color="#059669" inactive-color="#64748b" active-text="ASC" inactive-text="DESC"></el-switch>
+                    <el-tooltip
+                        :content="$t('views.workspace.index.sort.direction_tooltip')"
+                        placement="top"
+                        :open-delay="150"
+                    >
+                        <el-switch
+                            v-model="fetchSettings.args.sort"
+                            @change="refreshFilesInDirectory"
+                            active-color="#059669"
+                            inactive-color="#64748b"
+                            :active-text="$t('views.workspace.index.sort.asc')"
+                            :inactive-text="$t('views.workspace.index.sort.desc')"
+                        ></el-switch>
+                    </el-tooltip>
                 </div>
             </div>
             <div v-if="selectedFiles.length > 0" class="workspace-selected-actions">
@@ -160,21 +184,33 @@
                 </div>
                 <div class="selected-file-controls">
                     <div v-if="isSelectedFileCsv" class="selected-launch-buttons">
-                        <el-button
-                            size="mini"
-                            round
-                            class="btn-launch-discovery"
-                            icon="el-icon-data-line"
-                            @click.prevent.stop="navigateToModule('/apps/unsupervised-learning/start-exploration')"
-                        >Data Discovery</el-button>
-                        <el-button
-                            size="mini"
-                            type="primary"
-                            round
-                            class="btn-launch-ml"
-                            icon="el-icon-cpu"
-                            @click.prevent.stop="navigateToModule('/apps/supervised-learning/start-analysis')"
-                        >Train ML Models</el-button>
+                        <el-tooltip
+                            :content="$t('views.workspace.index.buttons.data_discovery_tooltip')"
+                            placement="top"
+                            :open-delay="150"
+                        >
+                            <el-button
+                                size="mini"
+                                round
+                                class="btn-launch-discovery"
+                                icon="el-icon-data-line"
+                                @click.prevent.stop="navigateToModule('/apps/unsupervised-learning/start-exploration')"
+                            >{{ $t("views.workspace.index.buttons.data_discovery") }}</el-button>
+                        </el-tooltip>
+                        <el-tooltip
+                            :content="$t('views.workspace.index.buttons.train_ml_tooltip')"
+                            placement="top"
+                            :open-delay="150"
+                        >
+                            <el-button
+                                size="mini"
+                                type="primary"
+                                round
+                                class="btn-launch-ml"
+                                icon="el-icon-cpu"
+                                @click.prevent.stop="navigateToModule('/apps/supervised-learning/start-analysis')"
+                            >{{ $t("views.workspace.index.buttons.train_ml") }}</el-button>
+                        </el-tooltip>
                     </div>
                     <span v-if="isSelectedFileCsv" class="selected-actions-divider" aria-hidden="true"></span>
                     <div class="selected-file-buttons">
@@ -187,15 +223,21 @@
                             icon="el-icon-view"
                             @click.prevent.stop="runSelectedFileAction('preview')"
                         >{{ $t("views.workspace.index.context_menu.preview") }}</el-button>
-                        <el-button
+                        <el-tooltip
                             v-if="isSelectedFileTabular && !$config.isDemoServer"
-                            size="mini"
-                            round
-                            class="btn-clean-file"
-                            icon="el-icon-magic-stick"
-                            data-testid="workspace-clean-file-btn"
-                            @click.prevent.stop="runSelectedFileAction('clean')"
-                        >Clean &amp; Fix</el-button>
+                            :content="$t('views.workspace.index.buttons.clean_fix_tooltip')"
+                            placement="top"
+                            :open-delay="150"
+                        >
+                            <el-button
+                                size="mini"
+                                round
+                                class="btn-clean-file"
+                                icon="el-icon-magic-stick"
+                                data-testid="workspace-clean-file-btn"
+                                @click.prevent.stop="runSelectedFileAction('clean')"
+                            >{{ $t("views.workspace.index.buttons.clean_fix") }}</el-button>
+                        </el-tooltip>
                         <el-button
                             size="mini"
                             type="success"
@@ -228,7 +270,7 @@
                 <li class="menu-option" @click="contextAction('download')">{{ $t("views.workspace.index.context_menu.download") }}</li>
                 <li class="menu-option" v-if="!$config.isDemoServer" @click="contextAction('delete')">{{ $t("views.workspace.index.context_menu.delete") }}</li>
                 <li class="menu-option" v-if="contextmenu.selectedFile && contextmenu.selectedFile.extension === 'csv'" @click="contextAction('preview')">{{ $t("views.workspace.index.context_menu.preview") }}</li>
-                <li class="menu-option" v-if="isContextFileTabular(contextmenu.selectedFile) && !$config.isDemoServer" @click="contextAction('clean')">Clean &amp; Fix&hellip;</li>
+                <li class="menu-option" v-if="isContextFileTabular(contextmenu.selectedFile) && !$config.isDemoServer" @click="contextAction('clean')">{{ $t("views.workspace.index.context_menu.clean_fix") }}</li>
             </ul>
         </div>
         <el-dialog
@@ -243,29 +285,35 @@
                 <div class="preview-dialog-title-wrap">
                     <span class="preview-dialog-title" :title="previewFileName">
                         <i class="el-icon-data-analysis" aria-hidden="true"></i>
-                        {{ previewFileName || "Dataset Preview" }}
+                        {{ previewFileName || $t("views.workspace.index.preview.default_title") }}
                     </span>
                     <span class="preview-dialog-subtitle">
-                        {{ previewActiveTab === "profile" ? "Dataset health profile & candidate targets" : "Preview of the First " + currentPreviewRows + " Rows and 50 Columns" }}
+                        {{ previewActiveTab === "profile" ? $t("views.workspace.index.preview.subtitle_profile") : $t("views.workspace.index.preview.subtitle_raw", { rows: currentPreviewRows, cols: 50 }) }}
                     </span>
                 </div>
                 <div class="preview-dialog-head-actions">
-                    <el-button
-                        size="mini"
-                        plain
-                        round
-                        icon="el-icon-refresh"
-                        :loading="previewProfileLoading"
-                        class="btn-preview-refresh"
-                        @click="refreshPreviewProfile"
+                    <el-tooltip
+                        :content="$t('views.workspace.index.buttons.refresh_profile_tooltip')"
+                        placement="bottom"
+                        :open-delay="150"
                     >
-                        Profile &amp; Preview
-                    </el-button>
+                        <el-button
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-refresh"
+                            :loading="previewProfileLoading"
+                            class="btn-preview-refresh"
+                            @click="refreshPreviewProfile"
+                        >
+                            {{ $t("views.workspace.index.buttons.profile_preview") }}
+                        </el-button>
+                    </el-tooltip>
                 </div>
             </div>
 
             <el-tabs v-model="previewActiveTab" class="workspace-preview-tabs">
-                <el-tab-pane name="profile" label="Health & Profile">
+                <el-tab-pane name="profile" :label="$t('views.workspace.index.preview.tab_profile')">
                     <dataset-profiler
                         :columns="previewProfileColumns"
                         :summary="previewProfileSummary"
@@ -280,8 +328,8 @@
                     ></dataset-profiler>
                 </el-tab-pane>
 
-                <el-tab-pane name="raw" :label="'Raw Data Sample (' + currentPreviewRows + '\u00d750)'">
-                    <div class="dataset_preview_container" v-loading="previewRawLoading" element-loading-text="Loading raw sample...">
+                <el-tab-pane name="raw" :label="$t('views.workspace.index.preview.tab_raw', { rows: currentPreviewRows, cols: 50 })">
+                    <div class="dataset_preview_container" v-loading="previewRawLoading" :element-loading-text="$t('views.workspace.index.preview.loading_raw')">
                         <el-table 
                             :max-height="isMobile ? 380 : 500"
                             border 
@@ -314,7 +362,7 @@
                         </el-table>
                         <div v-else-if="!previewRawLoading" class="preview-raw-empty">
                             <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                            <span>{{ previewRawError || "No preview rows returned for this file." }}</span>
+                            <span>{{ previewRawError || $t("views.workspace.index.preview.no_rows") }}</span>
                         </div>
                     </div>
                 </el-tab-pane>
@@ -329,11 +377,11 @@
                         icon="el-icon-view"
                         @click="previewActiveTab = previewActiveTab === 'profile' ? 'raw' : 'profile'"
                     >
-                        {{ previewActiveTab === "profile" ? "View Raw Sample" : "Profile & Preview" }}
+                        {{ previewActiveTab === "profile" ? $t("views.workspace.index.buttons.view_raw_sample") : $t("views.workspace.index.buttons.profile_preview") }}
                     </el-button>
                 </div>
                 <div class="preview-footer-right">
-                    <el-button size="small" round @click="previewFileDataDialog = false">Close</el-button>
+                    <el-button size="small" round @click="previewFileDataDialog = false">{{ $t("globals.buttons.close") }}</el-button>
                 </div>
             </div>
         </el-dialog>
@@ -484,14 +532,6 @@ export default {
                     sort_by: "created",
                     sort: true,
                 },
-                options: {
-                    sort: [
-                        { label: "Name", key: "display_filename" },
-                        { label: "Date", key: "created" },
-                        { label: "Size", key: "size" },
-                        { label: "Type", key: "item_type" }
-                    ],
-                },
             },
             contextmenu: {
                 element: null,
@@ -570,6 +610,14 @@ export default {
                 return false;
             }
             return this.isContextFileTabular(this.selectedFiles[0]);
+        },
+        sortOptions() {
+            return [
+                { label: this.$t("views.workspace.index.sort.name"), key: "display_filename" },
+                { label: this.$t("views.workspace.index.sort.date"), key: "created" },
+                { label: this.$t("views.workspace.index.sort.size"), key: "size" },
+                { label: this.$t("views.workspace.index.sort.type"), key: "item_type" },
+            ];
         },
     },
     methods: {
@@ -655,9 +703,6 @@ export default {
                 this.refreshFilesInDirectory();
             }
         },
-        tOr(key, fallback) {
-            return this.$te && this.$te(key) ? this.$t(key) : fallback;
-        },
         cancelPreviewRequests() {
             if (this._previewProfileCancelSource) {
                 this._previewProfileCancelSource.cancel("Preview dialog closed");
@@ -689,10 +734,7 @@ export default {
             if (allItems.length === 0) {
                 this.$message({
                     type: "info",
-                    message: this.tOr(
-                        "views.workspace.index.operations.delete_all.empty",
-                        "Current directory is already empty."
-                    ),
+                    message: this.$t("views.workspace.index.operations.delete_all.empty"),
                 });
                 return;
             }
@@ -746,18 +788,16 @@ export default {
                         if (allSucceeded) {
                             this.$message({
                                 type: "success",
-                                message: this.tOr(
+                                message: this.$tc(
                                     "views.workspace.index.operations.delete_all.success",
-                                    "Deleted " + compactFiles.length + " item(s)."
+                                    compactFiles.length,
+                                    { count: compactFiles.length }
                                 ),
                             });
                         } else if (anySucceeded) {
                             this.$message({
                                 type: "warning",
-                                message: this.tOr(
-                                    "views.workspace.index.operations.delete_all.partial",
-                                    "Some items could not be deleted. Directory has been refreshed."
-                                ),
+                                message: this.$t("views.workspace.index.operations.delete_all.partial"),
                             });
                         } else {
                             this.$message({
@@ -872,7 +912,7 @@ export default {
                     const sum = values.reduce((prev, curr) => prev + curr, 0);
                     sums[index] = parseFloat(sum.toFixed(3)); // Ensure the result is a number
                 } else {
-                    sums[index] = 'N/A'; // Use 'N/A' if there are no numeric values to sum
+                    sums[index] = this.$t("views.workspace.index.preview.summary_na");
                 }
             });
             return sums;
@@ -961,7 +1001,7 @@ export default {
                             };
                         }
                     } else {
-                        self.previewProfileError = "Server returned an incomplete dataset profile.";
+                        self.previewProfileError = self.$t("views.workspace.index.preview.profile_incomplete");
                     }
                     self.previewProfileLoading = false;
                 })
@@ -974,7 +1014,7 @@ export default {
                     }
                     self._previewProfileCancelSource = null;
                     self.previewProfileLoading = false;
-                    self.previewProfileError = "Unable to compute dataset health profile. You can still inspect the Raw Data Sample tab.";
+                    self.previewProfileError = self.$t("views.workspace.index.preview.profile_error");
                 });
         },
         refreshPreviewProfile() {
@@ -1093,7 +1133,7 @@ export default {
                     }
                     this._previewRawCancelSource = null;
                     console.error(error);
-                    this.previewRawError = "Could not load raw data sample.";
+                    this.previewRawError = this.$t("views.workspace.index.preview.raw_error");
                     this.previewRawLoading = false;
                 });
         },
@@ -1110,7 +1150,7 @@ export default {
                     ApiGenarateFileDownloadLink({ downloadType: "userFile", recordID: this.contextmenu.selectedFile.fileId })
                         .then((response) => {
                             if (response.data.success === true && response.data.message.length > 0) {
-                                this.$alert(downloadItemsTemplate(response.data.message), "Download links", {
+                                this.$alert(downloadItemsTemplate(response.data.message), this.$t("views.workspace.index.operations.download.dialog_title"), {
                                     dangerouslyUseHTMLString: true,
                                     callback: (action) => {},
                                 });
@@ -1269,7 +1309,7 @@ export default {
                     if (self._isDestroyed) {
                         return;
                     }
-                    var msg = err && err.message ? err.message : "Could not inspect this file in the browser.";
+                    var msg = err && err.message ? err.message : self.$t("views.workspace.index.doctor.inspect_browser_error");
                     self.enqueueDoctorItem({
                         file: file,
                         done: done,
@@ -1369,7 +1409,7 @@ export default {
                         isReopen: true,
                         result: {
                             file: rawFile,
-                            error: err && err.message ? err.message : "Could not inspect this file in the browser.",
+                            error: err && err.message ? err.message : self.$t("views.workspace.index.doctor.inspect_browser_error"),
                         },
                     });
                 });
@@ -1479,7 +1519,7 @@ export default {
                     if (!data || data.success !== true) {
                         var errMsg = data && data.message
                             ? (Array.isArray(data.message) ? data.message.join("; ") : String(data.message))
-                            : "Could not save cleaned CSV copy.";
+                            : self.$t("views.workspace.index.doctor.save_copy_error");
                         self.doctorExternalError = errMsg;
                         self.doctorSaving = false;
                         self.$message({ type: "error", showClose: true, message: errMsg });
@@ -1491,7 +1531,7 @@ export default {
                     self.finalizeServerCleanedFile(data.file, payload.outputName, data.summary, payload.diagnosis);
                 })
                 .catch(function (error) {
-                    var msg = "Failed to save cleaned CSV copy on the server.";
+                    var msg = self.$t("views.workspace.index.doctor.save_copy_server_error");
                     if (error && error.response && error.response.data && error.response.data.message) {
                         var rm = error.response.data.message;
                         msg = Array.isArray(rm) ? rm.join("; ") : String(rm);
@@ -1506,7 +1546,7 @@ export default {
             this.$message({
                 type: "info",
                 duration: 5000,
-                message: "Uploaded " + uploadedName + ". Running streaming cleaning on the server\u2026",
+                message: this.$t("views.workspace.index.doctor.streaming_clean_started", { fileName: uploadedName }),
             });
             this.loading = true;
             ApiCleanWorkspaceFile(fileId, pending.options, pending.outputName, { silentError: true })
@@ -1518,13 +1558,13 @@ export default {
                     } else {
                         var errMsg = data && data.message
                             ? (Array.isArray(data.message) ? data.message.join("; ") : String(data.message))
-                            : "Server cleaning failed after upload.";
+                            : self.$t("views.workspace.index.doctor.server_clean_failed");
                         self.$message({ type: "error", showClose: true, duration: 8000, message: errMsg });
                     }
                 })
                 .catch(function (error) {
                     self.loading = false;
-                    var msg = "Server cleaning failed after upload.";
+                    var msg = self.$t("views.workspace.index.doctor.server_clean_failed");
                     if (error && error.response && error.response.data && error.response.data.message) {
                         var rm = error.response.data.message;
                         msg = Array.isArray(rm) ? rm.join("; ") : String(rm);
@@ -1562,7 +1602,9 @@ export default {
             });
         },
         formatCleanSuccessMessage(fileName, summary, isSavedCopy) {
-            var prefix = (isSavedCopy ? "Saved " : "Uploaded ") + fileName;
+            var prefix = isSavedCopy
+                ? this.$t("views.workspace.index.doctor.saved_prefix", { fileName: fileName })
+                : this.$t("views.workspace.index.doctor.uploaded_prefix", { fileName: fileName });
             if (!summary || typeof summary !== "object") {
                 return prefix;
             }
@@ -1570,7 +1612,7 @@ export default {
             var naCount = Number(summary.na_tokens_replaced || summary.naTokensReplaced || 0) +
                 Number(summary.inf_replaced || summary.infReplaced || 0);
             if (naCount > 0) {
-                parts.push(naCount + " missing standardized");
+                parts.push(this.$t("views.workspace.index.doctor.summary_missing_standardized", { count: naCount }));
             }
             var numFix = Number(summary.decimal_commas_fixed || summary.decimalCommasFixed || 0) +
                 Number(summary.thousands_stripped || summary.thousandsStripped || 0) +
@@ -1579,32 +1621,34 @@ export default {
                 Number(summary.mixed_coerced || summary.mixedCoerced || 0) +
                 Number(summary.sentinels_replaced || summary.sentinelsReplaced || 0);
             if (numFix > 0) {
-                parts.push(numFix + " numeric fixed");
+                parts.push(this.$t("views.workspace.index.doctor.summary_numeric_fixed", { count: numFix }));
             }
             var labelMerged = Number(summary.labels_merged || summary.labelsMerged || 0) +
                 Number(summary.booleans_standardized || summary.booleansStandardized || 0);
             if (labelMerged > 0) {
-                parts.push(labelMerged + " labels normalized");
+                parts.push(this.$t("views.workspace.index.doctor.summary_labels_normalized", { count: labelMerged }));
             }
             var headersFixed = Number(summary.headers_renamed || summary.headersRenamed || 0);
             if (headersFixed > 0) {
-                parts.push(headersFixed + " headers fixed");
+                parts.push(this.$tc("views.workspace.index.doctor.summary_headers_fixed", headersFixed, { count: headersFixed }));
             }
             var rowsDropped = Number(summary.empty_rows_dropped || summary.emptyRowsDropped || 0) +
                 Number(summary.duplicates_removed || summary.duplicatesRemoved || 0);
             if (rowsDropped > 0) {
-                parts.push(rowsDropped + " rows removed");
+                parts.push(this.$tc("views.workspace.index.doctor.summary_rows_removed", rowsDropped, { count: rowsDropped }));
             }
             var colsDropped = Number(summary.empty_cols_dropped || summary.emptyColsDropped || 0) +
                 Number(summary.constant_cols_dropped || summary.constantColsDropped || 0) +
                 Number(summary.high_na_cols_dropped || summary.highNaColsDropped || 0);
             if (colsDropped > 0) {
-                parts.push(colsDropped + " cols removed");
+                parts.push(this.$tc("views.workspace.index.doctor.summary_cols_removed", colsDropped, { count: colsDropped }));
             }
             if (summary.transposed) {
-                parts.push("transposed");
+                parts.push(this.$t("views.workspace.index.doctor.summary_transposed"));
             }
-            return parts.length > 0 ? prefix + " (" + parts.join(", ") + ")" : prefix;
+            return parts.length > 0
+                ? this.$t("views.workspace.index.doctor.summary_with_details", { prefix: prefix, details: parts.join(", ") })
+                : prefix;
         },
         buildRejectionSummaryText(diag, messageLines) {
             if (diag && typeof diag === "object") {
@@ -1613,24 +1657,24 @@ export default {
                 }
                 var bits = [];
                 if (diag.detected_delimiter && diag.detected_delimiter !== ",") {
-                    bits.push("Detected delimiter: " + formatDelimiterLabel(diag.detected_delimiter));
+                    bits.push(this.$t("views.workspace.index.rejected.detected_delimiter", { delimiter: formatDelimiterLabel(diag.detected_delimiter) }));
                 }
                 if (typeof diag.cols_total === "number") {
-                    bits.push(diag.cols_total + " column" + (diag.cols_total === 1 ? "" : "s") + " found");
+                    bits.push(this.$tc("views.workspace.index.rejected.columns_found", diag.cols_total, { count: diag.cols_total }));
                 }
                 if (typeof diag.rows_total === "number") {
-                    bits.push(diag.rows_total + " data row" + (diag.rows_total === 1 ? "" : "s"));
+                    bits.push(this.$tc("views.workspace.index.rejected.data_rows", diag.rows_total, { count: diag.rows_total }));
                 }
                 if (diag.encoding && String(diag.encoding).toUpperCase() !== "UTF-8") {
-                    bits.push("Encoding: " + diag.encoding);
+                    bits.push(this.$t("views.workspace.index.rejected.encoding", { encoding: diag.encoding }));
                 }
                 if (bits.length > 0) {
-                    return bits.join(" \u00b7 ") + ". Open in Data Doctor to inspect and convert to UTF-8 comma CSV.";
+                    return this.$t("views.workspace.index.rejected.open_doctor_hint", { details: bits.join(" \u00b7 ") });
                 }
             }
             return Array.isArray(messageLines) && messageLines.length > 0
                 ? messageLines.join(" ")
-                : "Please inspect the file formatting and try again.";
+                : this.$t("views.workspace.index.rejected.default_summary");
         },
         dropzoneUploaded(uploadResponse, element) {
             // If we have file info than upload is successful
@@ -1661,7 +1705,7 @@ export default {
                     });
                 } else if (typeof uploadResponse._cleanScore === "number") {
                     this.$message({
-                        message: uploadResponse.name + " " + this.$t("views.workspace.components.dropzone.messages.upload_sucessfull") + " (Ready \u00b7 " + uploadResponse._cleanScore + "/100)",
+                        message: uploadResponse.name + " " + this.$t("views.workspace.components.dropzone.messages.upload_sucessfull") + " " + this.$t("views.workspace.index.doctor.upload_ready_suffix", { score: uploadResponse._cleanScore }),
                         type: "success",
                     });
                 } else {
@@ -1674,30 +1718,31 @@ export default {
                 if (uploadResponse.name && this._pendingDoctorRecsByName[uploadResponse.name]) {
                     delete this._pendingDoctorRecsByName[uploadResponse.name];
                 }
-                const safeName = escapeHtmlText(uploadResponse.name);
-                const failedLabel = escapeHtmlText(
-                    this.tOr("views.workspace.components.dropzone.messages.upload_unsucessfull", "Errors while uploading file")
+                var safeName = escapeHtmlText(uploadResponse.name);
+                var failedLabel = escapeHtmlText(
+                    this.$t("views.workspace.components.dropzone.messages.upload_unsucessfull")
                 );
-                let errorMessage = safeName + " " + failedLabel + "<br /><br />";
-                const messages = Array.isArray(uploadResponse.remote_message)
+                var errorMessage = safeName + " " + failedLabel + "<br /><br />";
+                var messages = Array.isArray(uploadResponse.remote_message)
                     ? uploadResponse.remote_message
                     : [uploadResponse.remote_message];
-                const plainLines = [];
-                let counter = 1;
-                messages.forEach((item) => {
-                    const key = "views.workspace.components.dropzone.messages." + item;
-                    const text = this.$te && this.$te(key) ? this.$t(key) : String(item);
+                var plainLines = [];
+                var counter = 1;
+                var selfMsg = this;
+                messages.forEach(function (item) {
+                    var key = "views.workspace.components.dropzone.messages." + item;
+                    var text = selfMsg.$te && selfMsg.$te(key) ? selfMsg.$t(key) : String(item);
                     plainLines.push(text);
                     errorMessage += counter + ". " + escapeHtmlText(text) + "<br />";
                     counter++;
                 });
-                const remoteDiag = uploadResponse.remote_diagnostics || null;
+                var remoteDiag = uploadResponse.remote_diagnostics || null;
                 if (remoteDiag && typeof remoteDiag.summary_text === "string" && remoteDiag.summary_text.trim() !== "") {
                     errorMessage += "<br />" + escapeHtmlText(remoteDiag.summary_text.trim());
                 }
                 if (remoteDiag || (uploadResponse._originalRawFile && isTabularCandidate(uploadResponse.name))) {
                     this.lastRejectedUpload = {
-                        fileName: uploadResponse.name || "Uploaded file",
+                        fileName: uploadResponse.name || this.$t("views.workspace.index.rejected.fallback_filename"),
                         summaryText: this.buildRejectionSummaryText(remoteDiag, plainLines),
                         rawFile: uploadResponse._originalRawFile || null,
                     };
@@ -1713,8 +1758,8 @@ export default {
             }
         },
         dropzoneError(file, errorMessage, xhr) {
-            const fileName = file && file.name ? file.name : "File";
-            let detail = "";
+            var fileName = file && file.name ? file.name : this.$t("views.workspace.index.errors.fallback_file");
+            var detail = "";
             if (typeof errorMessage === "string" && errorMessage.trim().length > 0) {
                 detail = errorMessage.trim();
             } else if (errorMessage && typeof errorMessage === "object") {
@@ -1728,20 +1773,17 @@ export default {
             }
             if (!detail && xhr) {
                 if (xhr.status === 0) {
-                    detail = "Upload timed out or connection was lost.";
+                    detail = this.$t("views.workspace.index.errors.upload_timeout");
                 } else if (xhr.status === 413) {
-                    detail = "File is too large for the server limit.";
+                    detail = this.$t("views.workspace.index.errors.file_too_large");
                 } else if (xhr.status === 401) {
-                    detail = "Your session has expired. Please sign in again.";
+                    detail = this.$t("views.workspace.index.errors.session_expired");
                 } else if (xhr.status >= 400) {
-                    detail = "Server returned HTTP " + xhr.status + ".";
+                    detail = this.$t("views.workspace.index.errors.http_status", { status: xhr.status });
                 }
             }
             if (!detail) {
-                detail = this.tOr(
-                    "views.workspace.components.dropzone.messages.upload_unsucessfull",
-                    "Upload failed. Please try again."
-                );
+                detail = this.$t("views.workspace.components.dropzone.messages.upload_unsucessfull");
             }
             this.$message({
                 showClose: true,
@@ -1764,15 +1806,12 @@ export default {
                 });
                 return;
             }
-            const label = file.name || file.basename || ("#" + file.fileId);
-            const itemKind = Number(file.item_type) === 3 ? "directory" : "file";
-            const confirmMsg = this.$te("views.workspace.index.operations.delete_single.dialog.description")
-                ? this.$t("views.workspace.index.operations.delete_single.dialog.description") + " (" + label + ")"
-                : 'Delete ' + itemKind + ' "' + label + '" permanently?';
-            const confirmTitle = this.tOr(
-                "views.workspace.index.operations.delete_single.dialog.title",
-                this.$t("views.workspace.index.operations.delete_all.dialog.title")
-            );
+            var label = file.name || file.basename || ("#" + file.fileId);
+            var confirmMsg = this.$t("views.workspace.index.operations.delete_single.confirm_with_name", {
+                description: this.$t("views.workspace.index.operations.delete_single.dialog.description"),
+                name: label,
+            });
+            var confirmTitle = this.$t("views.workspace.index.operations.delete_single.dialog.title");
 
             this.$confirm(confirmMsg, confirmTitle, {
                 type: "warning",
@@ -1826,10 +1865,14 @@ export default {
                 });
         },
         createDirectory() {
-            this.$prompt('Please enter directory name', 'New directory', {
-                confirmButtonText: 'OK',
-                cancelButtonText: 'Cancel',
-            }).then(({ value }) => {
+            this.$prompt(
+                this.$t("views.workspace.index.operations.create_directory.prompt_message"),
+                this.$t("views.workspace.index.operations.create_directory.prompt_title"),
+                {
+                    confirmButtonText: this.$t("globals.buttons.ok"),
+                    cancelButtonText: this.$t("globals.buttons.cancel"),
+                }
+            ).then(({ value }) => {
                 this.loading = true;
                 ApiCreateDirectory({ currentDirectory: this.workspace_current_directory, subDirectory: value })
                     .then((response) => {
@@ -1855,7 +1898,7 @@ export default {
             }).catch(() => {
                 this.$message({
                     type: 'info',
-                    message: 'Input canceled'
+                    message: this.$t("views.workspace.index.operations.create_directory.canceled")
                 });
                 this.refreshFilesInDirectory();
             });

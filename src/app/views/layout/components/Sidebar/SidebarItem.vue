@@ -213,18 +213,12 @@ export default {
                 });
             }
         },
-        getRestrictionHintMessage(data, reason) {
+        getRestrictionHintMessage: function (data, reason) {
             if (reason === "file") {
-                if (this.$te("views.layout.components.Sidebar.select_csv_first")) {
-                    return this.$t("views.layout.components.Sidebar.select_csv_first");
-                }
-                return "Select a CSV file in Workspace first";
+                return this.$t("views.layout.components.Sidebar.select_csv_first");
             }
             if (reason === "action") {
-                if (this.$te("views.layout.components.Sidebar.select_completed_task_first")) {
-                    return this.$t("views.layout.components.Sidebar.select_completed_task_first");
-                }
-                return "Select a completed task on Dashboard first";
+                return this.$t("views.layout.components.Sidebar.select_completed_task_first");
             }
             return this.$t("views.layout.components.Sidebar.action_not_allowed");
         },

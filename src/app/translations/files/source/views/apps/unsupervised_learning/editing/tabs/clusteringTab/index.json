@@ -7,12 +7,24 @@
             "tabs": {
               "clusteringTab": {
                 "title": "Hierarchical clustering",
+                "alert": {
+                  "function_disabled": {
+                    "description": "Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                  }
+                },
+                "sections": {
+                  "column_selection": "Column Selection",
+                  "preprocessing": "Preprocessing",
+                  "clustering_settings": "Clustering Settings",
+                  "grouping": "Grouping"
+                },
                 "form": {
                   "columns": {
                     "title": "Columns",
                     "placeholder": "Type to search",
                     "description": "Select columns to include in hierarchical clustering. Leaving this empty automatically selects up to the configured column cutoff."
                   },
+                  "export_column_metadata": "Export column metadata (Excel)",
                   "first_n_columns": {
                     "title": "First (n) columns",
                     "description": "If you have not selected any Columns we will take first n columns from your dataset, based on this value, that have number of unique values less than 10%."
@@ -29,10 +41,17 @@
                     "title": "Preprocess",
                     "description": "Should we apply preprocessing ('medianImpute', 'center', 'scale') and remove 'near-zero-variance' features before any calculation?"
                   },
+                  "preprocess_tooltip": "Apply assay transforms and caret preprocessing (imputation, center/scale/pareto/range, zero-/near-zero-variance, high-correlation filter) to numeric rows before clustering. Incompatible pairs are guarded automatically.",
                   "remove_na": {
                     "title": "Remove NA?",
                     "description": "Should we drop rows with NA values in dataset before any calculation?"
                   },
+                  "select_placeholder": "Select",
+                  "grouped_display": {
+                    "title": "Grouped display",
+                    "description": "Aggregate numeric values by group mean on the heatmap (scales by row when enabled)."
+                  },
+                  "grouped_column_label": "Grouped column",
                   "scale": {
                     "label": "Scale",
                     "options": {
@@ -98,7 +117,71 @@
                 },
                 "buttons": {
                   "plot_image": "Plot image",
-                  "download": "Download plot"
+                  "download": "Download plot",
+                  "refresh_interactive": "Refresh Interactive",
+                  "apply_and_rerender": "Apply & Re-render",
+                  "open_in_simon": "Open in SIMON →"
+                },
+                "workbench": {
+                  "title": "Clustered Heatmap Workbench",
+                  "style_button": "R Style",
+                  "style_drawer_title": "pheatmap Publication R Style"
+                },
+                "notices": {
+                  "interactive_limit_title": "Interactive clustered heatmap limit reached",
+                  "interactive_limit_description": "Interactive clustered heatmap is capped at 120 features x 400 samples. Narrow row count, enable grouped aggregation, or switch to Publication view."
+                },
+                "charts": {
+                  "interactive_heatmap_title": "Interactive Clustered Heatmap"
+                },
+                "viewer": {
+                  "title": "Hierarchical Clustering Heatmap",
+                  "caption": "Distance: {distance} · Linkage: {linkage} · Scale: {scale}",
+                  "loading": "Computing hierarchical clustering heatmap...",
+                  "empty_title": "No clustering heatmap generated yet",
+                  "empty_description": "Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations.",
+                  "empty_hint": "Click Plot image to auto-select low-NA categorical annotations and numeric rows, or pick exact columns on the left."
+                },
+                "kpi": {
+                  "features_label": "Features (Rows)",
+                  "manually_selected_rows": "Manually selected numeric rows",
+                  "auto_selected_rows": "Auto-selected lowest-NA rows",
+                  "samples_groups_label": "Samples / Groups",
+                  "groups_value": "{count} group | {count} groups",
+                  "aggregated_group_mean": "Aggregated by group mean",
+                  "annotation_tracks": "{count} annotation track | {count} annotation tracks",
+                  "scaling_label": "Scaling",
+                  "preprocess_sub": "Preprocess: {methods}",
+                  "no_extra_preprocessing": "No extra preprocessing",
+                  "distance_linkage_label": "Distance · Linkage",
+                  "tree_order_sub": "Tree order #{order}"
+                },
+                "export_headers": {
+                  "feature": "Feature",
+                  "remapped": "Remapped"
+                },
+                "messages": {
+                  "request_canceled": "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.",
+                  "preset_selected": "Selected {count} suggested heatmap feature row. | Selected {count} suggested heatmap feature rows.",
+                  "preprocess_applied": "Applied preprocessing: {methods}.",
+                  "starter_applied": "Applied Smart Guide starter: {summary}",
+                  "export_table_failed": "Unable to export column metadata.",
+                  "dataset_id_missing": "Dataset ID is missing; cannot export brushed samples.",
+                  "brush_min_samples": "Brush at least 1 sample column before exporting.",
+                  "export_brushed_failed": "Failed to export brushed cohort CSV.",
+                  "temp_token_failed": "Could not resolve temporary CSV artifact token.",
+                  "save_cohort_failed": "Failed to save cohort CSV to Workspace.",
+                  "mode_annotated": "Annotated cluster cohort",
+                  "mode_subset": "Brushed sample subset",
+                  "cohort_saved_title": "{mode} saved to Workspace",
+                  "cohort_saved_body": "{filename} ({count} brushed sample) | {filename} ({count} brushed samples)",
+                  "cohort_saved_simple": "Saved {filename} to Workspace.",
+                  "save_cohort_error": "Could not save brushed cohort CSV to Workspace.",
+                  "export_svg_failed": "Unable to export SVG file.",
+                  "no_valid_columns": "Cannot generate plot with current selection of columns. Not enough columns were found that have valid categorical values or no columns are selected.",
+                  "no_valid_rows": "Cannot generate plot with current selection of rows. Not enough rows were found that have valid numerical values or no row/columns were selected.",
+                  "annotation_na_error": "NA values detected in annotation columns. Please enable 'Remove NA'.",
+                  "row_na_error": "NA values detected in selected rows. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute)."
                 }
               }
             }

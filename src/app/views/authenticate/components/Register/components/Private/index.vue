@@ -1,8 +1,17 @@
 <template>
     <div class="register-private-container">
         <el-steps class="steps" :active="currentStep" align-center>
-            <el-step @click.native="navigateToStep(0)" title="Step 1" icon="el-icon-edit" description="Create personal account"></el-step>
-            <el-step title="Step 2" icon="el-icon-view" description="Welcome"></el-step>
+            <el-step
+                @click.native="navigateToStep(0)"
+                :title="$t('views.authenticate.components.Register.components.Private.steps.step1_title')"
+                icon="el-icon-edit"
+                :description="$t('views.authenticate.components.Register.components.Private.steps.step1_desc')"
+            ></el-step>
+            <el-step
+                :title="$t('views.authenticate.components.Register.components.Private.steps.step2_title')"
+                icon="el-icon-view"
+                :description="$t('views.authenticate.components.Register.components.Private.steps.step2_desc')"
+            ></el-step>
         </el-steps>
 
         <div class="form-container">
@@ -26,13 +35,13 @@
                                 {{ alertMessages.length === 1 ? alertMessages[0] : alertMessage }}
                             </div>
                             <div v-else>
-                                <div class="auth-alert-text">Please fix the following before creating your account:</div>
+                                <div class="auth-alert-text">{{ $t("views.authenticate.components.Register.components.Private.fix_following") }}</div>
                                 <ul class="auth-alert-list">
                                     <li v-for="(msg, idx) in alertMessages" :key="idx">{{ msg }}</li>
                                 </ul>
                             </div>
                             <div v-if="lockoutSeconds > 0" class="auth-alert-countdown">
-                                Try again in <strong>{{ formattedLockout }}</strong>
+                                {{ $t("views.authenticate.components.Register.components.Private.try_again_in", { time: formattedLockout }) }}
                             </div>
                         </div>
                     </div>
@@ -41,7 +50,7 @@
                         <div class="register-field">
                             <div class="auth-label-row">
                                 <label for="register-username" class="auth-field-label">
-                                    Username<span class="req-mark" aria-hidden="true">*</span>
+                                    {{ $t("views.authenticate.components.Register.components.Private.fields.username.label") }}<span class="req-mark" aria-hidden="true">*</span>
                                 </label>
                             </div>
                             <el-input
@@ -56,7 +65,7 @@
                                 spellcheck="false"
                                 :aria-invalid="isFieldInvalid('username') ? 'true' : 'false'"
                                 :aria-describedby="fieldDescribedBy('username', 'register-username')"
-                                placeholder="e.g. j.doe"
+                                :placeholder="$t('views.authenticate.components.Register.components.Private.fields.username.placeholder')"
                                 @input="handleRemoteInput('users', 'username', $event)"
                                 @change="handleRemoteImmediate('users', 'username', $event)"
                                 @blur="handleFieldBlur('users', 'username')"
@@ -69,13 +78,13 @@
                             <p v-else-if="fieldWarnings.username" id="register-username-warn" role="status" class="field-warning">
                                 {{ fieldWarnings.username }}
                             </p>
-                            <p v-else id="register-username-hint" class="note">3–32 characters: letters, numbers, _, ., or -.</p>
+                            <p v-else id="register-username-hint" class="note">{{ $t("views.authenticate.components.Register.components.Private.fields.username.hint") }}</p>
                         </div>
 
                         <div class="register-field">
                             <div class="auth-label-row">
                                 <label for="register-email" class="auth-field-label">
-                                    Institutional email<span class="req-mark" aria-hidden="true">*</span>
+                                    {{ $t("views.authenticate.components.Register.components.Private.fields.email.label") }}<span class="req-mark" aria-hidden="true">*</span>
                                 </label>
                             </div>
                             <el-input
@@ -90,7 +99,7 @@
                                 spellcheck="false"
                                 :aria-invalid="isFieldInvalid('email') ? 'true' : 'false'"
                                 :aria-describedby="fieldDescribedBy('email', 'register-email')"
-                                placeholder="name@institution.org"
+                                :placeholder="$t('views.authenticate.components.Register.components.Private.fields.email.placeholder')"
                                 @input="handleRemoteInput('users_details', 'email', $event)"
                                 @change="handleRemoteImmediate('users_details', 'email', $event)"
                                 @blur="handleFieldBlur('users_details', 'email')"
@@ -103,17 +112,17 @@
                             <p v-else-if="fieldWarnings.email" id="register-email-warn" role="status" class="field-warning">
                                 {{ fieldWarnings.email }}
                             </p>
-                            <p v-else id="register-email-hint" class="note">Use a university or organization email address.</p>
+                            <p v-else id="register-email-hint" class="note">{{ $t("views.authenticate.components.Register.components.Private.fields.email.hint") }}</p>
                         </div>
 
                         <div class="register-field">
                             <div class="auth-label-row">
                                 <label for="register-password" class="auth-field-label">
-                                    Password<span class="req-mark" aria-hidden="true">*</span>
+                                    {{ $t("views.authenticate.components.Register.components.Private.fields.password.label") }}<span class="req-mark" aria-hidden="true">*</span>
                                 </label>
                                 <span v-if="capsLockOn" class="caps-lock-pill" role="status">
                                     <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                                    Caps Lock is on
+                                    {{ $t("views.authenticate.components.Register.components.Private.caps_lock_on") }}
                                 </span>
                             </div>
                             <div class="password-input-wrap">
@@ -129,7 +138,7 @@
                                     spellcheck="false"
                                     :aria-invalid="isFieldInvalid('password') ? 'true' : 'false'"
                                     :aria-describedby="isFieldInvalid('password') ? 'register-password-error' : 'register-password-hint'"
-                                    placeholder="At least 8 characters"
+                                    :placeholder="$t('views.authenticate.components.Register.components.Private.fields.password.placeholder')"
                                     @input="handleLocalField('password')"
                                     @change="handleLocalField('password')"
                                     @blur="handleLocalBlur('password')"
@@ -140,9 +149,9 @@
                                     type="button"
                                     class="password-toggle-btn"
                                     tabindex="-1"
-                                    :aria-label="passwordType === 'password' ? 'Show password' : 'Hide password'"
+                                    :aria-label="passwordType === 'password' ? $t('views.authenticate.components.Register.components.Private.show_password') : $t('views.authenticate.components.Register.components.Private.hide_password')"
                                     :aria-pressed="passwordType !== 'password' ? 'true' : 'false'"
-                                    :title="passwordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                                    :title="passwordType === 'password' ? $t('views.authenticate.components.Register.components.Private.show_password_shortcut') : $t('views.authenticate.components.Register.components.Private.hide_password_shortcut')"
                                     @click="togglePasswordVisibility('password')"
                                 >
                                     <i class="fa fa-icon" :class="passwordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
@@ -156,7 +165,7 @@
                         <div class="register-field">
                             <div class="auth-label-row">
                                 <label for="register-confirm-password" class="auth-field-label">
-                                    Confirm password<span class="req-mark" aria-hidden="true">*</span>
+                                    {{ $t("views.authenticate.components.Register.components.Private.fields.confirm_password.label") }}<span class="req-mark" aria-hidden="true">*</span>
                                 </label>
                             </div>
                             <div class="password-input-wrap">
@@ -172,7 +181,7 @@
                                     spellcheck="false"
                                     :aria-invalid="isFieldInvalid('confirmPassword') ? 'true' : 'false'"
                                     :aria-describedby="isFieldInvalid('confirmPassword') ? 'register-confirm-password-error' : undefined"
-                                    placeholder="Re-enter password"
+                                    :placeholder="$t('views.authenticate.components.Register.components.Private.fields.confirm_password.placeholder')"
                                     @input="handleLocalField('confirmPassword')"
                                     @change="handleLocalField('confirmPassword')"
                                     @blur="handleLocalBlur('confirmPassword')"
@@ -183,9 +192,9 @@
                                     type="button"
                                     class="password-toggle-btn"
                                     tabindex="-1"
-                                    :aria-label="confirmPasswordType === 'password' ? 'Show confirm password' : 'Hide confirm password'"
+                                    :aria-label="confirmPasswordType === 'password' ? $t('views.authenticate.components.Register.components.Private.fields.confirm_password.show') : $t('views.authenticate.components.Register.components.Private.fields.confirm_password.hide')"
                                     :aria-pressed="confirmPasswordType !== 'password' ? 'true' : 'false'"
-                                    :title="confirmPasswordType === 'password' ? 'Show password (Alt+Shift+P)' : 'Hide password (Alt+Shift+P)'"
+                                    :title="confirmPasswordType === 'password' ? $t('views.authenticate.components.Register.components.Private.show_password_shortcut') : $t('views.authenticate.components.Register.components.Private.hide_password_shortcut')"
                                     @click="togglePasswordVisibility('confirm')"
                                 >
                                     <i class="fa fa-icon" :class="confirmPasswordType === 'password' ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
@@ -223,23 +232,23 @@
                                 <ul class="pwd-strength-checks">
                                     <li :class="{ 'is-met': passwordStrength.checks.length }">
                                         <i :class="passwordStrength.checks.length ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                                        8+ chars
+                                        {{ $t("views.authenticate.components.Register.components.Private.password_checks.length") }}
                                     </li>
                                     <li :class="{ 'is-met': passwordStrength.checks.lower }">
                                         <i :class="passwordStrength.checks.lower ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                                        Lowercase
+                                        {{ $t("views.authenticate.components.Register.components.Private.password_checks.lower") }}
                                     </li>
                                     <li :class="{ 'is-met': passwordStrength.checks.upper }">
                                         <i :class="passwordStrength.checks.upper ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                                        Uppercase
+                                        {{ $t("views.authenticate.components.Register.components.Private.password_checks.upper") }}
                                     </li>
                                     <li :class="{ 'is-met': passwordStrength.checks.number }">
                                         <i :class="passwordStrength.checks.number ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                                        Number
+                                        {{ $t("views.authenticate.components.Register.components.Private.password_checks.number") }}
                                     </li>
                                     <li :class="{ 'is-met': passwordStrength.checks.symbol }">
                                         <i :class="passwordStrength.checks.symbol ? 'el-icon-check' : 'el-icon-minus'" aria-hidden="true"></i>
-                                        Symbol
+                                        {{ $t("views.authenticate.components.Register.components.Private.password_checks.symbol") }}
                                     </li>
                                 </ul>
                             </div>
@@ -248,7 +257,7 @@
                         <div class="register-field">
                             <div class="auth-label-row">
                                 <label for="register-first-name" class="auth-field-label">
-                                    First name<span class="req-mark" aria-hidden="true">*</span>
+                                    {{ $t("views.authenticate.components.Register.components.Private.fields.first_name.label") }}<span class="req-mark" aria-hidden="true">*</span>
                                 </label>
                             </div>
                             <el-input
@@ -260,7 +269,7 @@
                                 autocomplete="given-name"
                                 :aria-invalid="isFieldInvalid('firstName') ? 'true' : 'false'"
                                 :aria-describedby="isFieldInvalid('firstName') ? 'register-first-name-error' : undefined"
-                                placeholder="John"
+                                :placeholder="$t('views.authenticate.components.Register.components.Private.fields.first_name.placeholder')"
                                 @input="handleLocalField('firstName')"
                                 @change="handleLocalField('firstName')"
                                 @blur="handleLocalBlur('firstName')"
@@ -275,7 +284,7 @@
                         <div class="register-field">
                             <div class="auth-label-row">
                                 <label for="register-last-name" class="auth-field-label">
-                                    Last name<span class="req-mark" aria-hidden="true">*</span>
+                                    {{ $t("views.authenticate.components.Register.components.Private.fields.last_name.label") }}<span class="req-mark" aria-hidden="true">*</span>
                                 </label>
                             </div>
                             <el-input
@@ -287,7 +296,7 @@
                                 autocomplete="family-name"
                                 :aria-invalid="isFieldInvalid('lastName') ? 'true' : 'false'"
                                 :aria-describedby="isFieldInvalid('lastName') ? 'register-last-name-error' : undefined"
-                                placeholder="Doe"
+                                :placeholder="$t('views.authenticate.components.Register.components.Private.fields.last_name.placeholder')"
                                 @input="handleLocalField('lastName')"
                                 @change="handleLocalField('lastName')"
                                 @blur="handleLocalBlur('lastName')"
@@ -301,8 +310,8 @@
 
                         <div class="register-field">
                             <div class="auth-label-row">
-                                <label for="register-phone" class="auth-field-label">Phone number</label>
-                                <span class="optional-tag">Optional</span>
+                                <label for="register-phone" class="auth-field-label">{{ $t("views.authenticate.components.Register.components.Private.fields.phone.label") }}</label>
+                                <span class="optional-tag">{{ $t("globals.common.optional") }}</span>
                             </div>
                             <el-input
                                 ref="field_phoneNumber"
@@ -311,7 +320,7 @@
                                 type="tel"
                                 v-model="userForm.phoneNumber"
                                 autocomplete="tel"
-                                placeholder="+44 7500 000000"
+                                :placeholder="$t('views.authenticate.components.Register.components.Private.fields.phone.placeholder')"
                                 @input="handleLocalField('phoneNumber')"
                                 @change="handleLocalField('phoneNumber')"
                             />
@@ -320,7 +329,7 @@
                         <div class="register-field">
                             <div class="auth-label-row">
                                 <label for="register-registration-key" class="auth-field-label">
-                                    Registration code<span class="req-mark" aria-hidden="true">*</span>
+                                    {{ $t("views.authenticate.components.Register.components.Private.fields.registration_key.label") }}<span class="req-mark" aria-hidden="true">*</span>
                                 </label>
                             </div>
                             <el-input
@@ -335,7 +344,7 @@
                                 spellcheck="false"
                                 :aria-invalid="isFieldInvalid('registration_key') ? 'true' : 'false'"
                                 :aria-describedby="fieldDescribedBy('registration_key', 'register-registration-key')"
-                                placeholder="Invite or registration key"
+                                :placeholder="$t('views.authenticate.components.Register.components.Private.fields.registration_key.placeholder')"
                                 @input="handleRemoteInput('users_details', 'registration_key', $event)"
                                 @change="handleRemoteImmediate('users_details', 'registration_key', $event)"
                                 @blur="handleFieldBlur('users_details', 'registration_key')"
@@ -363,7 +372,7 @@
                                 {{ fieldWarnings.registration_key }}
                             </p>
                             <p v-else id="register-registration-key-hint" class="note">
-                                Provided by your instance admin or request portal.
+                                {{ $t("views.authenticate.components.Register.components.Private.fields.registration_key.hint") }}
                             </p>
                         </div>
 
@@ -391,25 +400,25 @@
                             :loading="loading.account || validatingForSubmit"
                             :disabled="loading.account || validatingForSubmit || lockoutSeconds > 0"
                         >
-                            <span v-if="lockoutSeconds > 0">Try again in {{ formattedLockout }}</span>
-                            <span v-else-if="loading.account">Creating account...</span>
-                            <span v-else-if="validatingForSubmit">Checking details...</span>
+                            <span v-if="lockoutSeconds > 0">{{ $t("views.authenticate.components.Register.components.Private.try_again_in", { time: formattedLockout }) }}</span>
+                            <span v-else-if="loading.account">{{ $t("views.authenticate.components.Register.components.Private.actions.creating") }}</span>
+                            <span v-else-if="validatingForSubmit">{{ $t("views.authenticate.components.Register.components.Private.actions.checking") }}</span>
                             <span v-else>
-                                Create account
+                                {{ $t("views.authenticate.components.Register.components.Private.actions.submit") }}
                                 <i class="el-icon-arrow-right el-icon-right" aria-hidden="true"></i>
                             </span>
                         </el-button>
                     </div>
 
                     <div class="reg-code-help">
-                        <span>Don't have a registration code? </span>
+                        <span>{{ $t("views.authenticate.components.Register.components.Private.reg_code_help.prompt") }} </span>
                         <el-link
                             href="https://pandora.atomic-lab.org/request-api-key/"
                             target="_blank"
                             rel="noopener noreferrer"
                             type="primary"
                         >
-                            Request one here
+                            {{ $t("views.authenticate.components.Register.components.Private.reg_code_help.request_link") }}
                         </el-link>
                     </div>
                 </el-form>
@@ -419,21 +428,21 @@
                 <div class="welcome-badge" aria-hidden="true">
                     <i class="el-icon-check"></i>
                 </div>
-                <h2 class="steps-container-title">Welcome to PANDORA, {{ userForm.firstName }}!</h2>
+                <h2 class="steps-container-title">{{ $t("views.authenticate.components.Register.components.Private.welcome.title", { name: userForm.firstName }) }}</h2>
                 <p class="welcome_text">
-                    <span>Your account has been created and is ready to use.</span>
+                    <span>{{ $t("views.authenticate.components.Register.components.Private.welcome.subtitle") }}</span>
                     <span v-if="assignedAccountType === 1" class="bootstrap-admin-pill">
-                        <i class="fa fa-shield" aria-hidden="true"></i> Global Administrator (Initial Instance Account)
+                        <i class="fa fa-shield" aria-hidden="true"></i> {{ $t("views.authenticate.components.Register.components.Private.welcome.bootstrap_admin") }}
                     </span>
                 </p>
 
                 <div v-if="issuedRecoveryKey" class="issued-recovery-box">
                     <div class="issued-recovery-header">
-                        <span class="issued-recovery-title">Personal Password Recovery Key</span>
-                        <span class="issued-recovery-length">32 characters</span>
+                        <span class="issued-recovery-title">{{ $t("views.authenticate.components.Register.components.Private.welcome.recovery_title") }}</span>
+                        <span class="issued-recovery-length">{{ $t("views.authenticate.components.Register.components.Private.welcome.recovery_length") }}</span>
                     </div>
                     <p class="issued-recovery-desc">
-                        Store this unique key in a password manager or safe location. It is exclusive to your account:
+                        {{ $t("views.authenticate.components.Register.components.Private.welcome.recovery_desc") }}
                     </p>
                     <div class="issued-recovery-code-row">
                         <code class="issued-recovery-code" data-recovery-key="true">{{ issuedRecoveryKey }}</code>
@@ -445,12 +454,12 @@
                             class="copy-key-btn"
                             @click="copyIssuedRecoveryKey"
                         >
-                            {{ copySuccess ? "Copied" : "Copy key" }}
+                            {{ copySuccess ? $t("views.authenticate.components.Register.components.Private.welcome.copied") : $t("views.authenticate.components.Register.components.Private.welcome.copy_key") }}
                         </el-button>
                     </div>
                     <div class="recovery-reminder-badge" role="note">
                         <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                        <span>Make sure to save your recovery key — it is required to reset your password offline.</span>
+                        <span>{{ $t("views.authenticate.components.Register.components.Private.welcome.recovery_reminder") }}</span>
                     </div>
                 </div>
 
@@ -461,7 +470,7 @@
 
                 <div class="form-actions is-centered">
                     <el-button type="primary" class="auth-submit-btn continue-btn" :loading="loading.account" @click="userLogin">
-                        Continue to PANDORA
+                        {{ $t("views.authenticate.components.Register.components.Private.welcome.continue") }}
                         <i class="el-icon-arrow-right el-icon-right" aria-hidden="true"></i>
                     </el-button>
                 </div>
@@ -914,7 +923,7 @@ export default {
                     self.lockoutSeconds = 0;
                     self.clearLockoutTimer();
                     self.alertType = "info";
-                    self.alertMessage = "Cooldown ended. You can try creating your account again.";
+                    self.alertMessage = self.$t("views.authenticate.components.Register.components.Private.messages.cooldown_ended");
                     self.alertMessages = [];
                     if (self.requiresCaptcha && !self.captchaChallenge) {
                         self.loadFreshCaptcha(false);
@@ -924,9 +933,9 @@ export default {
                 }
             }, 1000);
         },
-        handleCaptchaRateLimit(retryAfter) {
+        handleCaptchaRateLimit: function (retryAfter) {
             this.alertType = "warning";
-            this.alertMessage = "Too many verification code requests. Please pause a moment and try again.";
+            this.alertMessage = this.$t("views.authenticate.components.Register.components.Private.messages.captcha_rate_limited");
             this.alertMessages = [];
             this.startLockout(retryAfter || 60);
         },
@@ -993,9 +1002,9 @@ export default {
                 self.copySuccess = false;
                 self._copyTimer = null;
             }, 2500);
-            this.$message.success("Personal recovery key copied to clipboard.");
+            this.$message.success(this.$t("views.authenticate.components.Register.components.Private.messages.recovery_copied"));
         },
-        fallbackCopyText(text) {
+        fallbackCopyText: function (text) {
             try {
                 var ta = document.createElement("textarea");
                 ta.value = text;
@@ -1012,10 +1021,10 @@ export default {
                 if (copied) {
                     this.markRecoveryKeyCopied();
                 } else {
-                    this.$message.warning("Please select and copy your recovery key manually.");
+                    this.$message.warning(this.$t("views.authenticate.components.Register.components.Private.messages.recovery_copy_manual"));
                 }
             } catch (e) {
-                this.$message.warning("Please select and copy your recovery key manually.");
+                this.$message.warning(this.$t("views.authenticate.components.Register.components.Private.messages.recovery_copy_manual"));
             }
         },
         copyIssuedRecoveryKey() {
@@ -1037,9 +1046,9 @@ export default {
                 this.fallbackCopyText(key);
             }
         },
-        handleRegisterFailure(status, data, retryAfter) {
+        handleRegisterFailure: function (status, data, retryAfter) {
             var code = data && typeof data.code === "string" ? data.code : "";
-            var fallback = "Cannot create account. Please review the form details and try again.";
+            var fallback = this.$t("views.authenticate.components.Register.components.Private.messages.create_failed");
             var messages = extractErrorMessages(data, fallback);
 
             if (data && (data.requires_captcha === true || code === "captcha_required" || code === "captcha_invalid")) {
@@ -1062,7 +1071,7 @@ export default {
                 this.startLockout(retryAfter || 60);
             } else if (code === "captcha_invalid") {
                 this.alertType = "error";
-                this.captchaError = "Code did not match or expired. Enter the new code above.";
+                this.captchaError = this.$t("views.authenticate.components.Register.components.Private.messages.captcha_invalid_inline");
                 if (rotatedCaptcha) {
                     var self = this;
                     this.$nextTick(function () {
@@ -1071,7 +1080,7 @@ export default {
                 }
             } else if (code === "captcha_required") {
                 this.alertType = "warning";
-                this.captchaError = "Enter the security code shown above.";
+                this.captchaError = this.$t("views.authenticate.components.Register.components.Private.messages.captcha_required_inline");
                 if (rotatedCaptcha) {
                     var selfReq = this;
                     this.$nextTick(function () {
@@ -1136,12 +1145,12 @@ export default {
                 if (self.requiresCaptcha) {
                     if (!self.captchaChallenge || !self.captchaChallenge.id) {
                         self.alertType = "warning";
-                        self.alertMessage = "Loading security verification code...";
+                        self.alertMessage = self.$t("views.authenticate.components.Register.components.Private.messages.captcha_loading");
                         self.loadFreshCaptcha(true);
                         return;
                     }
                     if (!self.captchaAnswer || !self.captchaAnswer.trim()) {
-                        self.captchaError = "Please enter the security verification code.";
+                        self.captchaError = self.$t("views.authenticate.components.Register.components.Private.messages.captcha_enter");
                         self.focusCaptcha();
                         return;
                     }
@@ -1190,13 +1199,13 @@ export default {
                         var resp = error && error.response ? error.response : null;
                         if (!resp && error && error.code === "ECONNABORTED") {
                             self.alertType = "error";
-                            self.alertMessage = "Request timed out while creating your account. Please try again.";
+                            self.alertMessage = self.$t("views.authenticate.components.Register.components.Private.messages.timeout");
                             self.alertMessages = [self.alertMessage];
                             return;
                         }
                         if (!resp && error && error.request) {
                             self.alertType = "error";
-                            self.alertMessage = "Unable to reach the server. Please check your connection and try again.";
+                            self.alertMessage = self.$t("views.authenticate.components.Register.components.Private.messages.network_error");
                             self.alertMessages = [self.alertMessage];
                             return;
                         }
@@ -1231,18 +1240,18 @@ export default {
                             nav.catch(function () {});
                         }
                     } else {
-                        self.autoLoginError = "Unable to sign in automatically. Please use the Sign In tab above.";
+                        self.autoLoginError = self.$t("views.authenticate.components.Register.components.Private.messages.auto_login_failed");
                     }
                 })
                 .catch(function (err) {
                     self.loading.account = false;
                     self.autoLoginError =
                         (err && typeof err.message === "string" && err.message) ||
-                        "Unable to sign in automatically. Please use the Sign In tab above.";
+                        self.$t("views.authenticate.components.Register.components.Private.messages.auto_login_failed");
                 });
         },
         /** Per-field validation and backend availability check (returns Promise of field state) */
-        checkFieldAvailability(validationTable, validationField, rawValue, formName, isSubmitFlush) {
+        checkFieldAvailability: function (validationTable, validationField, rawValue, formName, isSubmitFlush) {
             var validationValue = typeof rawValue === "string" ? rawValue : "";
             var trimmedValue = validationValue.trim();
 
@@ -1254,11 +1263,11 @@ export default {
 
             if (validationField === "password") {
                 if (validationValue.length < 8) {
-                    this.setFieldState(formName, validationField, "invalid", "Password must be at least 8 characters.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.password_min"), "");
                     return Promise.resolve("invalid");
                 }
                 if (validationValue.length > 128) {
-                    this.setFieldState(formName, validationField, "invalid", "Password cannot exceed 128 characters.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.password_max"), "");
                     return Promise.resolve("invalid");
                 }
                 this.setFieldState(formName, validationField, "valid", "", "");
@@ -1267,11 +1276,11 @@ export default {
 
             if (validationField === "confirmPassword") {
                 if (validationValue.length === 0) {
-                    this.setFieldState(formName, validationField, "invalid", "Please confirm your password.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.confirm_required"), "");
                     return Promise.resolve("invalid");
                 }
                 if (validationValue !== this.userForm.password) {
-                    this.setFieldState(formName, validationField, "invalid", "Passwords do not match.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.passwords_mismatch"), "");
                     return Promise.resolve("invalid");
                 }
                 this.setFieldState(formName, validationField, "valid", "", "");
@@ -1280,8 +1289,11 @@ export default {
 
             if (validationField === "firstName" || validationField === "lastName") {
                 if (!trimmedValue) {
-                    var label = validationField === "firstName" ? "First name" : "Last name";
-                    this.setFieldState(formName, validationField, "invalid", label + " is required.", "");
+                    var reqKey =
+                        validationField === "firstName"
+                            ? "views.authenticate.components.Register.components.Private.validation.first_name_required"
+                            : "views.authenticate.components.Register.components.Private.validation.last_name_required";
+                    this.setFieldState(formName, validationField, "invalid", this.$t(reqKey), "");
                     return Promise.resolve("invalid");
                 }
                 this.setFieldState(formName, validationField, "valid", "", "");
@@ -1291,12 +1303,12 @@ export default {
             if (validationField === "username") {
                 if (!trimmedValue || trimmedValue.length < 3) {
                     this.cancelFieldRequest(validationField);
-                    this.setFieldState(formName, validationField, "invalid", "Username must be at least 3 characters.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.username_min"), "");
                     return Promise.resolve("invalid");
                 }
                 if (trimmedValue.length > 32) {
                     this.cancelFieldRequest(validationField);
-                    this.setFieldState(formName, validationField, "invalid", "Username cannot exceed 32 characters.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.username_max"), "");
                     return Promise.resolve("invalid");
                 }
                 if (validateUsername(validationValue) === false) {
@@ -1305,7 +1317,7 @@ export default {
                         formName,
                         validationField,
                         "invalid",
-                        "Only letters, numbers, '_', '.', and '-' are allowed.",
+                        this.$t("views.authenticate.components.Register.components.Private.validation.username_chars"),
                         ""
                     );
                     return Promise.resolve("invalid");
@@ -1313,14 +1325,14 @@ export default {
             } else if (validationField === "email") {
                 if (!trimmedValue) {
                     this.cancelFieldRequest(validationField);
-                    this.setFieldState(formName, validationField, "invalid", "Please enter your email address.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.email_required"), "");
                     return Promise.resolve("invalid");
                 }
                 var atIndex = trimmedValue.indexOf("@");
                 var emailDomain = atIndex !== -1 ? trimmedValue.substring(atIndex + 1).toLowerCase() : "";
                 if (validateEmail(trimmedValue) === false) {
                     this.cancelFieldRequest(validationField);
-                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid email address.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.email_invalid"), "");
                     return Promise.resolve("invalid");
                 }
                 if (FREE_EMAIL_DOMAINS.has(emailDomain)) {
@@ -1329,7 +1341,7 @@ export default {
                         formName,
                         validationField,
                         "invalid",
-                        "Please use an institutional or company email address.",
+                        this.$t("views.authenticate.components.Register.components.Private.validation.email_institutional"),
                         ""
                     );
                     return Promise.resolve("invalid");
@@ -1338,7 +1350,7 @@ export default {
                 // Backend System::checkRegistrationKey validates both invite codes and 32-char keys
                 if (trimmedValue.length < 6 || /\s/.test(trimmedValue)) {
                     this.cancelFieldRequest(validationField);
-                    this.setFieldState(formName, validationField, "invalid", "Please enter a valid registration code.", "");
+                    this.setFieldState(formName, validationField, "invalid", this.$t("views.authenticate.components.Register.components.Private.validation.registration_key_invalid_format"), "");
                     return Promise.resolve("invalid");
                 }
             }
@@ -1385,13 +1397,13 @@ export default {
                         return "valid";
                     }
                     if (data && data.success === true && data.message === false) {
-                        var takenMsg = "This value is not available.";
+                        var takenMsg = self.$t("views.authenticate.components.Register.components.Private.validation.value_unavailable");
                         if (validationField === "username") {
-                            takenMsg = "This username is already taken.";
+                            takenMsg = self.$t("views.authenticate.components.Register.components.Private.validation.username_taken");
                         } else if (validationField === "email") {
-                            takenMsg = "This email address is already registered.";
+                            takenMsg = self.$t("views.authenticate.components.Register.components.Private.validation.email_registered");
                         } else if (validationField === "registration_key") {
-                            takenMsg = "Invalid registration code.";
+                            takenMsg = self.$t("views.authenticate.components.Register.components.Private.validation.registration_key_invalid");
                         }
                         self.setFieldState(formName, validationField, "invalid", takenMsg, "");
                         return "invalid";
@@ -1400,7 +1412,7 @@ export default {
                         formName,
                         validationField,
                         "invalid",
-                        "Unable to verify availability. Please try again.",
+                        self.$t("views.authenticate.components.Register.components.Private.validation.verify_failed"),
                         ""
                     );
                     return "invalid";
@@ -1421,7 +1433,7 @@ export default {
                             validationField,
                             "rate_limited",
                             "",
-                            "Too many checks — pause a moment and try again."
+                            self.$t("views.authenticate.components.Register.components.Private.validation.rate_limited_hint")
                         );
                         return "rate_limited";
                     }
@@ -1429,7 +1441,7 @@ export default {
                         formName,
                         validationField,
                         "invalid",
-                        "Unable to verify availability. Please try again.",
+                        self.$t("views.authenticate.components.Register.components.Private.validation.verify_failed"),
                         ""
                     );
                     return "invalid";

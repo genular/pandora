@@ -1,21 +1,66 @@
 {
-	"views": {
-		"apps": {
-			"supervised_learning": {
-				"exploration": {
-					"components": {
-						"tabs": {
-							"datasetsTab": {
-								"components": {
-									"tabs": {
-										"otherDistributionTab": {}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "tabs": {
+              "datasetsTab": {
+                "components": {
+                  "tabs": {
+                    "otherDistributionTab": {
+                      "placeholder_notice": "This tab is not functional in this version and is only a placeholder for future work.",
+                      "alert": {
+                        "disabled_title": "Notification",
+                        "disabled_description": "Unfortunately this function is currently disabled."
+                      },
+                      "charts": {
+                        "toolbar": {
+                          "png": "PNG",
+                          "png_title": "Download PNG image (2x)",
+                          "svg": "SVG",
+                          "svg_title": "Download vector SVG",
+                          "pin": "+ Pin",
+                          "pinned": "Pinned",
+                          "pin_title": "Pin figure to Publication Pack (.zip)",
+                          "unpin_title": "Remove figure from Publication Pack"
+                        },
+                        "toolbox": {
+                          "toggle_data": "Toggle data",
+                          "save_as_image": "Save as image",
+                          "show_data": "Show data"
+                        },
+                        "bar_title": "Feature Distribution Bar Chart",
+                        "pie_title": "Feature Summary Distribution Pie Charts",
+                        "categories": {
+                          "training": "Training",
+                          "testing": "Testing"
+                        },
+                        "series": {
+                          "male": "Male",
+                          "female": "Female",
+                          "min_distribution": "Min distribution",
+                          "max_distribution": "Max distribution",
+                          "median": "Median",
+                          "unique_values": "Unique values"
+                        },
+                        "messages": {
+                          "export_png_error": "Unable to export PNG file.",
+                          "export_svg_warning": "Unable to export SVG right now.",
+                          "no_chart_to_pin": "No rendered chart available to pin.",
+                          "pinned_success": "Pinned figure to Publication Pack.",
+                          "unpinned_info": "Removed figure from Publication Pack.",
+                          "pin_update_error": "Could not update Publication Pack."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

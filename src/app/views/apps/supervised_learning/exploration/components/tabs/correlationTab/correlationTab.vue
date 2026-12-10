@@ -243,7 +243,7 @@
                         :show-png-download="Boolean(hasValidPlot)"
                         :show-pin-action="Boolean(hasValidPlot)"
                         :filename="plotFilename"
-                        title="Correlation Matrix"
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.plot.title')"
                         :loading="loadingPlot"
                         :loading-text="$t('globals.page_loading')"
                         :cancelable="false"
@@ -556,7 +556,7 @@ export default {
                 ok = downloadTextBlob(this.renderedImageData, this.plotFilename + ".svg", "image/svg+xml;charset=utf-8");
             }
             if (!ok && this.$message) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.correlationTab.messages.export_svg_error"));
             }
         },
         downloadPngImage() {
@@ -577,7 +577,7 @@ export default {
                         }
                         downloadBase64Png(pngDataUrl, outName);
                     } else if (self.$message) {
-                        self.$message.error("Unable to export PNG file.");
+                        self.$message.error(self.$t("views.apps.supervised_learning.exploration.components.tabs.correlationTab.messages.export_png_error"));
                     }
                 });
             }

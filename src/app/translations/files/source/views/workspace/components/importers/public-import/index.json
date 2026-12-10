@@ -1,62 +1,133 @@
 {
-	"views": {
-		"workspace": {
-			"components": {
-				"importers": {
-					"public_import": {
-						"button": "Public Import",
-						"dialog": {
-							"title": "Please choose dataset you wish to import",
-							"filters": {
-								"full_text": {
-									"placeholder": "Search by keyword"
-								},
-								"buttons": {
-									"search": "Search",
-									"export": "Export table"
-								}
-							},
-							"table": {
-								"no_data": "If some datasets are found it will appear here",
-								"header": {
-									"dataset_id": "ID",
-									"title": "Title",
-									"total_rows": "Rows",
-									"total_columns": "Columns",
-									"sparsity": "Sparsity",
-									"updated": "Updated",
-									"actions": "Actions"
-								},
-								"expand": {
-									"headings": {
-										"description": "Description",
-										"format": "Data format",
-										"source": "Source",
-										"references": "References"
-									}
-								},
-								"operations": {
-									"preview": {
-										"title": "More information",
-										"dialog": {
-											"error": "Cannot display preview of the dataset. Please download it manually",
-											"download_link": "here",
-											"title": "Dataset preview"
-										}
-									},
-									"import": {
-										"title": "Import dataset into workspace",
-										"dialog": {
-											"title": "Info",
-											"message": "Are you sure you want to import this dataset(s) into your workspace?"
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "workspace": {
+      "components": {
+        "importers": {
+          "public_import": {
+            "button": "Public Import",
+            "dialog": {
+              "title": "Please choose dataset you wish to import",
+              "atlas_title": "Public Benchmark Datasets Atlas",
+              "atlas_subtitle": "Curated cross-modality immunology, vaccinology & biology datasets across 12 wet-lab techniques, paired external validation cohorts, multi-omics, and official PANDORA tutorials.",
+              "categories_aria": "Filter datasets by modality or task",
+              "categories": {
+                "all": "All Datasets",
+                "vaccinology": "Vaccinology",
+                "cytof_flow": "CyTOF & Flow",
+                "proteomics": "Proteomics & Cytokines",
+                "transcriptomics": "Transcriptomics & scRNA",
+                "metabolomics_microbiome": "Metabolomics & Microbiome",
+                "epigenetics_survival": "Epigenetics & Survival",
+                "multi_omics": "Multi-Omics",
+                "external_validation": "External Validation Pairs",
+                "tutorials": "Official Tutorials"
+              },
+              "filters": {
+                "full_text": {
+                  "placeholder": "Search by keyword"
+                },
+                "buttons": {
+                  "search": "Search",
+                  "export": "Export table"
+                }
+              },
+              "toolbar": {
+                "search_placeholder": "Search COVID-19, Olink, CyTOF, CLR, BTM, Survival, age, DOI...",
+                "import_selected": "Import Selected ({count})",
+                "export_list": "Export List"
+              },
+              "loading": {
+                "importing": "Importing dataset(s) into your workspace...",
+                "catalog": "Loading public benchmark catalog..."
+              },
+              "recipe": {
+                "recommended_targets": "Recommended Target(s)",
+                "unsupervised_exploratory": "Unsupervised / exploratory",
+                "native_transforms": "Native PANDORA Transform(s)",
+                "group_split_column": "Group-Aware Split Column",
+                "group_column_badge": "groupColumn",
+                "group_column_tooltip": "Includes a grouping column (for example, subject or donor ID) so cross-validation folds keep related samples together.",
+                "external_validation_pair": "External Validation Pair",
+                "import_pair": "Import Discovery + External Test Pair",
+                "source_label": "Source:",
+                "reference_label": "Reference:",
+                "doi_prefix": "DOI: {doi}"
+              },
+              "preview": {
+                "heading_rows": "Data Preview (first {rows} row) | Data Preview (first {rows} rows)",
+                "heading_rows_cols": "Data Preview (first {rows} rows · showing {shown} of {total} columns)",
+                "download_raw": "Download Raw CSV",
+                "unavailable": "Inline preview unavailable for this dataset. Use {action} to inspect locally.",
+                "empty_value": "NA"
+              },
+              "table": {
+                "no_data": "If some datasets are found it will appear here",
+                "dimensions_unit": "samples × cols",
+                "header": {
+                  "dataset_id": "ID",
+                  "title": "Title",
+                  "dataset_modality": "Dataset & Modality",
+                  "dimensions": "Dimensions",
+                  "missing": "Missing",
+                  "total_rows": "Rows",
+                  "total_columns": "Columns",
+                  "sparsity": "Sparsity",
+                  "updated": "Updated",
+                  "actions": "Actions"
+                },
+                "actions": {
+                  "inspect_tooltip": "Inspect recipe, citation & 5-row preview",
+                  "download_tooltip": "Download raw CSV to computer",
+                  "import": "Import"
+                },
+                "expand": {
+                  "headings": {
+                    "description": "Description",
+                    "format": "Data format",
+                    "source": "Source",
+                    "references": "References"
+                  }
+                },
+                "operations": {
+                  "preview": {
+                    "title": "More information",
+                    "dialog": {
+                      "error": "Cannot display preview of the dataset. Please download it manually",
+                      "download_link": "here",
+                      "title": "Dataset preview"
+                    }
+                  },
+                  "import": {
+                    "title": "Import dataset into workspace",
+                    "dialog": {
+                      "title": "Info",
+                      "message": "Are you sure you want to import this dataset(s) into your workspace?"
+                    }
+                  }
+                }
+              },
+              "footer": {
+                "selected_one": "{count} dataset selected",
+                "selected_other": "{count} datasets selected",
+                "clear_selection": "Clear selection",
+                "tip": "Tip: Click any row to preview targets, recommended preprocessing, DOI & first 5 rows."
+              },
+              "messages": {
+                "dataset_fallback": "Dataset #{id}",
+                "confirm_single": "Import \"{title}\" into your workspace?",
+                "confirm_multiple": "Import {count} selected datasets into your workspace?",
+                "confirm_title": "Import Public Dataset",
+                "imported_single": "Imported \"{title}\" into Workspace.",
+                "imported_single_dims": "Imported \"{title}\" ({rows} × {cols}) into Workspace.",
+                "imported_multiple": "Imported {count} benchmark datasets into Workspace.",
+                "imported_partial": "Imported {ok} dataset(s); {failed} failed.",
+                "import_failed": "Could not import the requested dataset(s).",
+                "download_failed": "Could not download dataset CSV."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

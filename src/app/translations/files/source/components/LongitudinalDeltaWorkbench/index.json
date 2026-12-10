@@ -1,0 +1,168 @@
+{
+  "components": {
+    "LongitudinalDeltaWorkbench": {
+      "title": "Longitudinal Paired-Delta Workbench",
+      "subtitle": "Align repeated donor visits, inspect paired shifts & trajectories, and save a ready-to-train delta table to Workspace.",
+      "donor_chip": {
+        "summary": "{total} donors · {paired} paired",
+        "duplicates": "· {count} dup",
+        "inspecting": "Inspecting visits..."
+      },
+      "help": {
+        "title": "How to read & configure",
+        "intro": "Build baseline-relative features from repeated-measures studies by pairing each donor's follow-up visit(s) (Tk) against their own baseline (T0). Subtracting or scaling within donor removes inter-individual baseline variability before exploratory testing or modeling.",
+        "paired_features": "Paired feature generation: select the Subject / Donor ID, Timepoint / Visit column, baseline level (T0), and one or more target timepoints (Tk). Preview summarizes paired-t and Wilcoxon signed-rank tests (raw p and BH FDR-adjusted q) alongside interactive median + IQR trajectory plots.",
+        "leakage_avoidance": "Leakage avoidance: never split repeated visits from the same donor across training and test sets. Export using 1 Row / Donor (wide format) to train directly in SIMON with zero cross-split donor leakage. If you export Long Post-Baseline Δ, assign the Subject / Donor ID as the Donor / Group ID column in SIMON.",
+        "simon_handoff": "Downstream SIMON use: click Save Δ-CSV to Workspace to keep the derived table for later, or Save & Open in SIMON to hand off immediately with the suggested outcome and grouping columns pre-filled."
+      },
+      "fields": {
+        "subject_label": "Subject / Donor ID",
+        "subject_placeholder": "Select subject column",
+        "unique_meta": "{count} uniq",
+        "time_label": "Timepoint / Visit",
+        "time_placeholder": "Select timepoint column",
+        "baseline_label": "Baseline (T0)",
+        "baseline_placeholder": "Pick donor & visit first",
+        "baseline_tooltip": "Reference timepoint for each donor. Every selected target visit (Tk) is compared against this visit; donors missing a valid baseline row are excluded from pairing.",
+        "targets_label": "Target Timepoints (Tk)",
+        "targets_placeholder": "Select target visit(s)",
+        "targets_tooltip": "One or more post-baseline visits paired back to T0. In Per-Donor Slope mode, T0 and all selected Tk visits are combined to fit each donor's trend line.",
+        "outcome_label": "Outcome / Grouping (optional)",
+        "outcome_placeholder": "None (single cohort)",
+        "layout_label": "Output Layout",
+        "layout_tooltip": "1 Row / Donor (wide format) creates one row per subject with feature-by-timepoint delta columns, preventing duplicate-donor leakage directly in SIMON. Long Post-Baseline Δ stacks one row per donor × target visit — if you choose Long format, you must set Donor / Group ID in SIMON so visits from the same donor stay in the same fold. Per-Donor Slope always outputs 1 Row / Donor.",
+        "layout_wide": "1 Row / Donor",
+        "layout_long": "Long Post-Baseline Δ",
+        "transform_label": "Transform",
+        "transform_tooltip": "Δ = Tk − T0: arithmetic shift from baseline in original units. log₂ Fold-Rise: log₂((Tk + c) / (T0 + c)) using the zero pseudocount c; skips features with non-positive/negative values. % Change: 100 × (Tk − T0) / T0; skips zero-baseline pairs unless a pseudocount is applied. Baseline + Δ: retains both the T0 value and Δ = Tk − T0 so models can adjust for starting level. Per-Donor Slope: ordinary least-squares (OLS) slope across numeric visit times per donor.",
+        "duplicates_label": "Duplicates",
+        "duplicates_tooltip": "How to collapse repeated measurements when the same donor appears multiple times at the same visit before pairing: Mean averages replicates, Median takes the middle value (robust to outliers), and First keeps the first row in file order.",
+        "level_with_count": "{level} (n={count})"
+      },
+      "transforms": {
+        "diff": "Δ = Tk − T0",
+        "log2_fc": "log₂ Fold-Rise",
+        "pct_change": "% Change",
+        "both_baseline_and_delta": "Baseline + Δ",
+        "slope": "Per-Donor Slope",
+        "export_diff": "Delta (Tk - T0)",
+        "export_log2_fc": "log2 Fold-Rise",
+        "export_pct_change": "% Change",
+        "export_both_baseline_and_delta": "Baseline + Delta",
+        "export_slope": "Per-Donor Slope"
+      },
+      "duplicates": {
+        "mean": "Mean",
+        "median": "Median",
+        "first": "First"
+      },
+      "advanced": {
+        "button": "Advanced Options",
+        "button_with_count": "Advanced Options ({count})",
+        "title": "Advanced Options",
+        "feature_subset_label": "Numeric Feature Subset (empty = auto all numeric)",
+        "feature_subset_placeholder": "Auto-detect all numeric features",
+        "carry_metadata_label": "Carry Metadata Columns",
+        "carry_metadata_placeholder": "Optional donor metadata to retain",
+        "carry_metadata_tooltip": "Additional donor-level covariates (for example age, sex, or batch) copied from each donor's baseline record into the exported CSV without applying baseline-delta transformation.",
+        "pseudocount_label": "Zero Pseudocount (log₂ FC)",
+        "pseudocount_tooltip": "Small positive offset added before computing log₂ fold-rise when measurements contain zeros. Auto sets the offset per feature to 0.5 × minimum positive value; Fixed value applies one constant offset across all transformed features.",
+        "pseudocount_auto": "Auto (0.5 × min positive)",
+        "pseudocount_fixed": "Fixed value",
+        "pseudocount_value_label": "Value",
+        "min_timepoints_label": "Minimum Timepoints for Slope (2–10)",
+        "min_timepoints_tooltip": "Minimum number of distinct non-missing visits required for a donor to fit an OLS linear slope in Per-Donor Slope mode. Donors with fewer available visits are excluded.",
+        "time_map_label": "Numeric Time Map (optional override)",
+        "time_map_tooltip": "Explicit numeric time coordinate (such as day, week, or month) for each selected visit label used as the x-axis during OLS slope fitting. Leave blank to auto-parse the first number from each visit label.",
+        "time_map_placeholder": "auto"
+      },
+      "hints": {
+        "unmapped_slope_prefix": "No numeric value detected in visit label(s): {levels}. Open",
+        "unmapped_slope_suffix": "to provide a numeric time map for slope fitting."
+      },
+      "actions": {
+        "preview": "Preview Trajectories",
+        "save_workspace": "Save Δ-CSV to Workspace",
+        "save_and_simon": "Save & Open in SIMON →",
+        "download_svg_tooltip": "Download trajectory plot as vector SVG",
+        "pin_add": "+ Pin",
+        "pin_tooltip": "Pin current trajectory chart to Publication Figure Pack",
+        "unpin_tooltip": "Remove current trajectory chart from Publication Figure Pack"
+      },
+      "empty": {
+        "title": "Ready to preview longitudinal changes",
+        "text_prefix": "Select a donor identifier, a visit/timepoint column, baseline (T0), and at least one target timepoint (Tk), then click",
+        "text_suffix": "."
+      },
+      "kpi": {
+        "total_donors": "Total Donors",
+        "input_rows": "{count} input row | {count} input rows",
+        "paired_complete": "Paired Complete",
+        "of_total_donors": "{pct} of total donors",
+        "features_transformed": "Features Transformed",
+        "of_numeric": "of {count} numeric",
+        "neg_skipped": "({count} neg skipped)",
+        "duplicates_dropped": "Duplicates Collapsed / Dropped",
+        "no_donors_excluded": "No donors excluded",
+        "dropped_no_baseline": "{count} no T0",
+        "dropped_min_visits": "{count} < min visits",
+        "dropped_no_target": "{count} no Tk"
+      },
+      "chart": {
+        "feature_placeholder": "Select trajectory feature",
+        "show_donor_curves": "Show individual donor curves",
+        "caption_base": "Bold lines: group median · Shaded band: Q25–Q75 IQR",
+        "caption_donors": "· Thin curves: {count} donor | · Thin curves: {count} donors",
+        "no_trajectories": "No trajectory series returned for the selected parameters.",
+        "publication_alt": "Longitudinal paired donor trajectories publication plot",
+        "publication_empty": "Publication SVG/PNG image was not returned by the server for this preview. Switch to Interactive view to inspect and export vector SVG.",
+        "default_y_label": "Value",
+        "donor_fallback": "Donor_{index}",
+        "tooltip_donor": "Donor: {id}",
+        "tooltip_group": "Group: {group}",
+        "tooltip_median_iqr": "{group} (Median & IQR)",
+        "tooltip_n": "(n={count})",
+        "export_title_fallback": "Longitudinal Trajectory",
+        "export_subtext": "{mode} · Baseline: {baseline}",
+        "panel_fallback": "Panel",
+        "pin_title_pub": "Longitudinal Trajectories ({mode})",
+        "pin_title_feature": "Trajectory: {feature}",
+        "pin_subtitle_with_file": "{file} · {count} paired donor | {file} · {count} paired donors",
+        "pin_subtitle": "{count} paired donor | {count} paired donors",
+        "pin_caption": "Longitudinal trajectory view ({mode}, baseline {baseline})."
+      },
+      "table": {
+        "title": "Paired-Change Summary Statistics",
+        "subtitle": "Showing {shown} of {total} row. Click any row to focus its trajectory curve. | Showing {shown} of {total} rows. Click any row to focus its trajectory curve.",
+        "search_placeholder": "Search feature or visit...",
+        "col_feature": "Feature",
+        "col_target": "Target",
+        "col_n_paired": "n Paired",
+        "col_median_pair": "Med T0 / Tk",
+        "col_mean_delta": "Mean Δ",
+        "col_median_delta": "Median Δ",
+        "col_cohens_dz": "Cohen's dz",
+        "col_paired_t_p": "Paired-t p",
+        "col_paired_t_q": "Paired-t q",
+        "col_wilcox_p": "Wilcoxon p",
+        "col_wilcox_q": "Wilcoxon q"
+      },
+      "messages": {
+        "inspect_levels_error": "Could not inspect timepoint levels for the selected columns.",
+        "inspect_levels_failed": "Failed to inspect timepoint levels.",
+        "preview_error": "Could not compute longitudinal trajectory preview.",
+        "preview_failed": "Failed to preview longitudinal trajectories.",
+        "svg_export_warning": "Could not render vector SVG for the current chart.",
+        "pinned_success": "Pinned figure to Publication Figure Pack.",
+        "unpinned_info": "Removed figure from Publication Figure Pack.",
+        "pin_update_error": "Could not update Publication Figure Pack.",
+        "generate_csv_failed": "Failed to generate longitudinal delta CSV.",
+        "resolve_token_failed": "Could not resolve temporary CSV artifact token.",
+        "save_csv_failed": "Failed to save delta CSV to Workspace.",
+        "saved_summary": "Saved {name} ({rows} rows × {cols} columns) to Workspace.",
+        "invalid_file_id": "Workspace did not return a valid file ID for SIMON handoff.",
+        "save_csv_error": "Could not save longitudinal delta CSV to Workspace."
+      }
+    }
+  }
+}

@@ -3,8 +3,8 @@
         <el-row type="flex" align="top" v-if="tabEnabled === false">
             <el-col :span="24">
                 <el-alert
-                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                    :title="$t('globals.alerts.feature_unavailable_title')"
+                    :description="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.alert.function_disabled.description')"
                     type="warning"
                     style="margin-top: 12px"
                     show-icon
@@ -32,27 +32,24 @@
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
-                        <el-collapse-item title="Column Selection" name="columnSelection">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.sections.column_selection')" name="columnSelection">
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Columns</span>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.columns.title") }}</span>
                                     <span class="field-label-actions">
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                Select columns to analyze and plot. Leaving this empty includes all valid columns (up to First N) except excluded and grouping columns. Enable Remove NA or an imputation method if selected columns contain missing values.
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
-                                        <el-button
-                                            size="mini"
-                                            type="success"
-                                            plain
-                                            circle
-                                            icon="el-icon-download"
-                                            title="Export column metadata (Excel)"
-                                            v-waves
-                                            @click="downloadTable"
-                                        ></el-button>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.columns.description')" />
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.export_column_metadata')">
+                                            <el-button
+                                                size="mini"
+                                                type="success"
+                                                plain
+                                                circle
+                                                icon="el-icon-download"
+                                                :aria-label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.export_column_metadata')"
+                                                v-waves
+                                                @click="downloadTable"
+                                            ></el-button>
+                                        </help-tooltip>
                                     </span>
                                 </div>
                                 <column-select
@@ -62,28 +59,22 @@
                                     :emit-object="true"
                                     value-key="remapped"
                                     size="small"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">First (n) columns</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">When no columns are explicitly selected, up to the first n columns from the dataset are used.</div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.first_n_columns.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.first_n_columns.description')" />
                                 </div>
                                 <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="100" :min="2" :max="50000"></el-input-number>
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Exclude Columns</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">Select any columns you wish to exclude from PCA / MCA computation.</div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.exclude_columns.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.exclude_columns.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.excludedColumns"
@@ -92,37 +83,35 @@
                                     :emit-object="true"
                                     value-key="remapped"
                                     size="small"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
                         </el-collapse-item>
 
-                        <el-collapse-item title="Preprocessing" name="preprocessingOptions">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.sections.preprocessing')" name="preprocessingOptions">
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Remove by unique
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Remove any columns with fewer unique values than the threshold below.</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.remove_by_unique.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.remove_by_unique.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.cutOffUnique"></el-switch>
                                 </div>
                             </el-form-item>
 
-                            <el-form-item v-if="settingsForm.cutOffUnique === true" label="Unique value threshold">
+                            <el-form-item v-if="settingsForm.cutOffUnique === true">
+                                <div class="field-label-row">
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.unique_threshold.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.unique_threshold.description')" />
+                                </div>
                                 <el-input-number size="small" v-model="settingsForm.cutOffUniqueSize" :step="1" :max="10000" :min="1"></el-input-number>
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Remove &lt; 10% unique
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Remove columns whose unique value count is less than 10% of total observations.</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.remove_less_10p.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.remove_less_10p.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.remove_less_10p"></el-switch>
                                 </div>
@@ -131,33 +120,25 @@
                             <preprocess-controls
                                 v-model="selectedPreProcess"
                                 :has-na="datasetHasNa"
-                                tooltip-text="Apply assay transforms and caret preprocessing (imputation, center/scale/pareto/range, zero-/near-zero-variance, high-correlation filter) before PCA / MCA. Incompatible pairs are guarded automatically."
+                                :tooltip-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.preprocess_tooltip')"
                             />
 
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Remove NA
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Drop rows containing missing (NA) values before running analysis.</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.remove_na.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.remove_na.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.removeNA"></el-switch>
                                 </div>
                             </el-form-item>
                         </el-collapse-item>
 
-                        <el-collapse-item title="PCA Settings" name="PCASettings">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.sections.pca_settings')" name="PCASettings">
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Grouping variable</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Categorical columns (&lt; 10% unique values, &ge; 2 levels) used only to color individuals and draw ellipses. Excluded from PCA calculation and preprocessing.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.grouping_variable.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.grouping_variable.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.groupingVariables"
@@ -167,13 +148,17 @@
                                     value-key="remapped"
                                     size="small"
                                     :option-disabled-fn="isGroupingOptionDisabled"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
 
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
-                                    <el-form-item label="X axis">
+                                    <el-form-item>
+                                        <div class="field-label-row">
+                                            <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.axis_x.title") }}</span>
+                                            <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.axis_x.description')" />
+                                        </div>
                                         <el-select size="small" v-model="settingsForm.pcaComponentsDisplayX" placeholder="PC1">
                                             <el-option
                                                 v-for="item in selectedOptions.pca_components"
@@ -186,7 +171,11 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Y axis">
+                                    <el-form-item>
+                                        <div class="field-label-row">
+                                            <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.axis_y.title") }}</span>
+                                            <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.axis_y.description')" />
+                                        </div>
                                         <el-select size="small" v-model="settingsForm.pcaComponentsDisplayY" placeholder="PC2">
                                             <el-option
                                                 v-for="item in selectedOptions.pca_components"
@@ -202,13 +191,17 @@
 
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
-                                    <el-form-item label="Analysis method">
-                                        <el-select v-model="settingsForm.analysis_method" size="small" placeholder="Select">
+                                    <el-form-item>
+                                        <div class="field-label-row">
+                                            <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.analysis_method.title") }}</span>
+                                            <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.analysis_method.description')" />
+                                        </div>
+                                        <el-select v-model="settingsForm.analysis_method" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.select_placeholder')">
                                             <el-option v-for="item in selectedOptions.analysis_method" :key="item.id" :label="item.name" :value="item.id">
                                                 <span style="float: left">{{ item.name }}</span>
                                                 <span style="float: right; color: #8492a6; font-size: 13px">
                                                     <el-tooltip placement="top">
-                                                        <div slot="content" style="text-align: center">{{ item.description }}</div>
+                                                        <div slot="content" style="text-align: center">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.analysis_method.options." + item.id + ".description") }}</div>
                                                         <span class="el-icon-info"></span>
                                                     </el-tooltip>
                                                 </span>
@@ -219,11 +212,8 @@
                                 <el-col :span="12">
                                     <el-form-item>
                                         <div class="field-label-row">
-                                            <span class="field-label-text">KMO / Bartlett limit</span>
-                                            <el-tooltip placement="top">
-                                                <div slot="content">Skip Bartlett (1951) sphericity and Kaiser-Meyer-Olkin tests when numeric column count exceeds this limit.</div>
-                                                <i class="el-icon-question"></i>
-                                            </el-tooltip>
+                                            <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.kmo_bartlett_limit.title") }}</span>
+                                            <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.kmo_bartlett_limit.description')" />
                                         </div>
                                         <el-input-number size="small" v-model="settingsForm.kmo_bartlett_limit" :step="100" :max="100000" :min="1"></el-input-number>
                                     </el-form-item>
@@ -232,7 +222,10 @@
 
                             <el-form-item>
                                 <div class="switch-row">
-                                    <span class="field-label-text">Display loadings</span>
+                                    <span class="field-label-text">
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.display_loadings.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.display_loadings.description')" />
+                                    </span>
                                     <el-switch v-model="settingsForm.displayLoadings"></el-switch>
                                 </div>
                             </el-form-item>
@@ -241,7 +234,7 @@
 
                     <div class="pandora-action-buttons">
                         <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
+                            {{ $t("globals.buttons.reset_defaults") }}
                         </el-button>
                         <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
                             <div slot="content">
@@ -253,16 +246,16 @@
                             </el-button>
                         </el-tooltip>
                         <el-tooltip v-if="plot_data.saveDatasetHash !== false" placement="top">
-                            <div slot="content">Download the filtered &amp; preprocessed PCA/MCA input dataset as CSV.</div>
+                            <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.buttons.download_csv_tooltip") }}</div>
                             <el-button size="small" type="success" plain round icon="el-icon-document" @click="downloadRawData(plot_data.saveDatasetHash, '_pca_dataset')">
                                 CSV
                             </el-button>
                         </el-tooltip>
                         <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                         <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.buttons.plot_image") }}
                         </el-button>
                     </div>
                 </el-form>
@@ -275,23 +268,23 @@
                     :stage-view.sync="workbenchStageView"
                     :show-stage-toggle="activePCATabName !== 'tab_batch_audit'"
                     :interactive-disabled="!hasInteractiveScatter"
-                    style-button-label="R Style"
-                    style-drawer-title="Publication R Plot Style"
+                    :style-button-label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.workbench.style_button')"
+                    :style-drawer-title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.workbench.style_drawer_title')"
                 >
                     <span
                         v-if="hasInteractiveScatter && activePCATabName !== 'tab_individuals' && activePCATabName !== 'tab_batch_audit'"
                         slot="bar-left"
                         class="dwb-bar-hint"
                     >
-                        Interactive &amp; Lasso on
+                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.workbench.interactive_hint_prefix") }}
                         <el-button type="text" size="mini" class="dwb-inline-link" @click="activePCATabName = 'tab_individuals'">
-                            Individuals
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.individuals") }}
                         </el-button>
                     </span>
 
                     <div slot="bar-actions" class="dwb-bar-actions-inline">
                         <span v-if="isPlotCached && activePCATabName !== 'tab_batch_audit'" class="scatter-cache-chip">
-                            <i class="el-icon-time"></i> Cached
+                            <i class="el-icon-time"></i> {{ $t("globals.common.cached") }}
                         </span>
                         <el-button
                             v-if="activePCATabName !== 'tab_batch_audit' && Number(selectedFileId) > 0"
@@ -300,7 +293,7 @@
                             icon="el-icon-s-data"
                             @click="activePCATabName = 'tab_batch_audit'"
                         >
-                            Batch &amp; PVCA
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.buttons.batch_pvca") }}
                         </el-button>
                         <el-button
                             v-if="hasInteractiveScatter && activePCATabName !== 'tab_batch_audit'"
@@ -310,7 +303,7 @@
                             :disabled="loadingPlot"
                             @click="handleForceRerender"
                         >
-                            Re-render
+                            {{ $t("globals.common.re_render") }}
                         </el-button>
                     </div>
 
@@ -318,8 +311,8 @@
                         <el-form :model="settingsForm" size="small" class="pandora-settings-form dwb-drawer-form">
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
-                                    <el-form-item label="Theme">
-                                        <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.theme')">
+                                        <el-select v-model="settingsForm.theme" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.select_placeholder')">
                                             <el-option v-for="item in selectedOptions.theme" :key="item.id" :label="item.name" :value="item.id">
                                                 <span style="float: left">{{ item.name }}</span>
                                                 <span style="float: right; color: #8492a6; font-size: 13px">
@@ -341,8 +334,8 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Color">
-                                        <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.color')">
+                                        <el-select v-model="settingsForm.colorPalette" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.select_placeholder')">
                                             <el-option v-for="item in selectedOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
                                                 <span style="float: left">{{ item.value }}</span>
                                                 <span style="float: right; color: #8492a6; font-size: 13px">
@@ -354,7 +347,7 @@
                                                                 style="height: 125px"
                                                             />
                                                             <br />
-                                                            <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                            <span style="max-width: 150px; display: block">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.colorblind", { value: item.colorblind ? $t("globals.common.yes") : $t("globals.common.no") }) }}</span>
                                                         </div>
                                                         <span class="el-icon-info"></span>
                                                     </el-tooltip>
@@ -364,32 +357,32 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Font size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.font_size')">
                                         <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Point size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.point_size')">
                                         <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.1" :max="25"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Label size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.label_size')">
                                         <el-input-number size="small" v-model="settingsForm.labelSize" :step="1" :min="1" :max="25"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Ellipse alpha">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.ellipse_alpha')">
                                         <el-input-number size="small" v-model="settingsForm.ellipseAlpha" :step="0.01" :min="0" :max="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Ratio">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.ratio')">
                                         <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Plot size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.plot_size')">
                                         <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
@@ -398,11 +391,8 @@
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Show confidence ellipses
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Draw group concentration/confidence ellipses on grouped individuals and biplot graphs.</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.show_ellipses.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.form.show_ellipses.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.addEllipses"></el-switch>
                                 </div>
@@ -410,7 +400,7 @@
 
                             <div class="dwb-drawer-footer">
                                 <el-button type="primary" size="small" round icon="el-icon-refresh" :disabled="loadingPlot" @click="redrawImage">
-                                    Apply &amp; Re-render
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.buttons.apply_and_rerender") }}
                                 </el-button>
                             </div>
                         </el-form>
@@ -420,25 +410,25 @@
                 <el-tabs v-model="activePCATabName" type="border-card" class="tab-container-second">
                     <!-- Bartlett / KMO Tab -->
                     <el-tab-pane
-                        label="Bartlett's sphericity"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.bartlett')"
                         name="bartlett"
                         :lazy="true"
                         :disabled="activePCATabName !== 'bartlett' && !hasBartlettDetails"
                     >
                         <div v-if="loadingPlot && hasBartlettDetails" class="text-pane-loading-bar" role="status">
-                            <span><i class="el-icon-loading"></i> Recomputing PCA/MCA results...</span>
-                            <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelActiveRequest(false)">Cancel</el-button>
+                            <span><i class="el-icon-loading"></i> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.bartlett_recomputing") }}</span>
+                            <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelActiveRequest(false)">{{ $t("globals.buttons.cancel") }}</el-button>
                         </div>
                         <div v-if="hasBartlettDetails">
                             <div v-if="details.bartlett !== false" class="code-output">
                                 <div class="code-header">
-                                    Among SPSS users, these tests provide guidelines on data suitability for principal component analysis (zero-variance variables are excluded). Bartlett's test of sphericity evaluates whether the variables are uncorrelated (p &gt; 0.05 suggests PCA may be less informative).
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.bartlett_header") }}
                                 </div>
                                 <div class="highlight_code">{{ details.bartlett }}</div>
                             </div>
                             <div v-if="details.kmo !== false" class="code-output">
                                 <div class="code-header">
-                                    Kaiser-Meyer-Olkin (KMO) index test. The overall measure ranges between 0 and 1, where values closer to 1 indicate stronger sampling adequacy (0.6 is a common minimum rule of thumb).
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.kmo_header") }}
                                 </div>
                                 <div class="highlight_code">{{ details.kmo }}</div>
                             </div>
@@ -446,17 +436,17 @@
                         <plot-viewer
                             v-else
                             :src="''"
-                            title="Bartlett's Sphericity & KMO Test"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.bartlett.title')"
                             :loading="loadingPlot"
-                            loading-text="Computing PCA/MCA & diagnostics..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.bartlett.loading')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-document"
-                            empty-title="No diagnostic test output yet"
-                            empty-description="Runs Bartlett's sphericity test and Kaiser-Meyer-Olkin (KMO) sampling adequacy for numeric PCA inputs."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.bartlett.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.bartlett.empty_description')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -465,7 +455,7 @@
 
                     <!-- Eigenvalues / Variances Tab (default) -->
                     <el-tab-pane
-                        label="Eigenvalues / Variances"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.eigenvalues_variances')"
                         name="tab_eigenvalues"
                         :disabled="activePCATabName !== 'tab_eigenvalues' && isTabDisabled('plot_scree') && details.eig === false"
                     >
@@ -474,36 +464,36 @@
                             v-model="activeEigSubTab"
                             :tab-position="responsiveTabPosition('left')"
                         >
-                            <el-tab-pane label="Scree Plot" name="tab_eigenvalues_scree_plot">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.scree_plot')" name="tab_eigenvalues_scree_plot">
                                 <el-collapse v-model="openHelpPanels.scree" class="pca-help-collapse">
-                                    <el-collapse-item title="How to read this plot" name="help">
+                                    <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                         <div class="tab_intro_text">
                                             <p>
-                                                Eigenvalues measure the amount of variation retained by each principal component. The first PCs correspond to the directions with the maximum variance in the dataset.
+                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.scree.p1") }}
                                             </p>
                                             <p>
-                                                They help determine how many components to retain using the Kaiser (1961) / Guttman-Kaiser criterion (Guttman 1954; Kaiser 1960, 1961) or the scree "elbow" cutoff where remaining eigenvalues are small and comparable (Jolliffe 2002; Peres-Neto, Jackson &amp; Somers 2005). For standardized data, an eigenvalue &gt; 1 indicates a PC explains more variance than a single original variable. You can also retain enough components to explain a target share (e.g., 70%) of cumulative variance.
+                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.scree.p2") }}
                                             </p>
                                             <p>
-                                                References &amp; further reading:
-                                                <a href="https://stats.stackexchange.com/a/143949" target="_blank" rel="noopener noreferrer">PCA geometric intuition (Cross Validated)</a>,
-                                                <a href="https://stats.stackexchange.com/a/35653" target="_blank" rel="noopener noreferrer">Eigenvalues &amp; covariance explained (Cross Validated)</a>, and
+                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.scree.references_prefix") }}
+                                                <a href="https://stats.stackexchange.com/a/143949" target="_blank" rel="noopener noreferrer">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.scree.ref_geometric") }}</a>,
+                                                <a href="https://stats.stackexchange.com/a/35653" target="_blank" rel="noopener noreferrer">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.scree.ref_eigenvalues") }}</a>, {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.scree.references_and") }}
                                                 <a
                                                     href="https://web.archive.org/web/20210221232219/https://www.sthda.com/english/articles/31-principal-component-methods-in-r-practical-guide/112-pca-principal-component-analysis-essentials/"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                >PCA Essentials in R (STHDA guide)</a>.
+                                                >{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.scree.ref_sthda") }}</a>.
                                             </p>
                                         </div>
                                     </el-collapse-item>
                                 </el-collapse>
                                 <plot-viewer
                                     :src="plot_data.plot_scree_url"
-                                    title="Scree Plot (Variance Explained)"
-                                    :caption="'Method: ' + settingsForm.analysis_method + ' · Axes: ' + settingsForm.pcaComponentsDisplayX + ' vs ' + settingsForm.pcaComponentsDisplayY"
+                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.scree_title')"
+                                    :caption="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.scree_caption', { method: settingsForm.analysis_method, x: settingsForm.pcaComponentsDisplayX, y: settingsForm.pcaComponentsDisplayY })"
                                     :filename="getBaseFilename() + '_pca_plot_scree'"
                                     :loading="loadingPlot"
-                                    loading-text="Computing PCA/MCA plots..."
+                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.computing_plots')"
                                     :error-message="plotError"
                                     :show-svg-download="Boolean(plot_data.plot_scree_has_svg)"
                                     :resolve-svg="makeSvgResolver('plot_scree')"
@@ -515,16 +505,16 @@
                                     @download-svg="downloadSvgKey('plot_scree', getBaseFilename() + '_pca_plot_scree')"
                                 />
                             </el-tab-pane>
-                            <el-tab-pane label="Eigenvalues" name="tab_eigenvalues_table" :lazy="true">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.eigenvalues_table')" name="tab_eigenvalues_table" :lazy="true">
                                 <div v-if="loadingPlot" class="text-pane-loading-bar" role="status">
-                                    <span><i class="el-icon-loading"></i> Recomputing eigenvalues...</span>
-                                    <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelActiveRequest(false)">Cancel</el-button>
+                                    <span><i class="el-icon-loading"></i> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.eigenvalues_recomputing") }}</span>
+                                    <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelActiveRequest(false)">{{ $t("globals.buttons.cancel") }}</el-button>
                                 </div>
                                 <el-collapse v-model="openHelpPanels.eig" class="pca-help-collapse">
-                                    <el-collapse-item title="How to read this table (illustrative example)" name="help">
+                                    <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_table_example')" name="help">
                                         <div class="tab_intro_text">
-                                            <em>Illustrative example (from a standardized 10-variable reference dataset such as FactoMineR's decathlon data — not your dataset's numbers):</em>
-                                            if all eigenvalues sum to a total variance of 10 and the first eigenvalue is 4.124, then 4.124 / 10 = 41.24% of total variance is explained by PC1. Adding the second component (e.g., 18.385%) yields a cumulative explained variance of 59.627% for the first two dimensions together.
+                                            <em>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.eigenvalues_table.emphasis") }}</em>
+                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.eigenvalues_table.body") }}
                                         </div>
                                     </el-collapse-item>
                                 </el-collapse>
@@ -536,18 +526,18 @@
                         <plot-viewer
                             v-else
                             :src="''"
-                            title="Principal Component / Correspondence Analysis"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.main_empty.title')"
                             :loading="loadingPlot"
-                            loading-text="Computing PCA/MCA plots..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.computing_plots')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-pie-chart"
-                            empty-title="No PCA / MCA analysis generated yet"
-                            empty-description="Computes eigenvalues/scree plot, variable correlation circles, quality of representation (cos²), contributions, individual factor maps, grouped biplots, and Bartlett/KMO diagnostics."
-                            empty-hint="Pick optional grouping variables and X/Y axes (PC1–PC10) under PCA Settings, then click Plot image."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.main_empty.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.main_empty.empty_description')"
+                            :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.main_empty.empty_hint')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -556,29 +546,29 @@
 
                     <!-- Variables Tab -->
                     <el-tab-pane
-                        label="Variables"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.variables')"
                         name="tab_variables"
                         :lazy="true"
                         :disabled="activePCATabName !== 'tab_variables' && isTabDisabled('plot_var_cos2_correlation')"
                     >
                         <el-tabs v-model="activeVarSubTab" :tab-position="responsiveTabPosition('left')">
-                            <el-tab-pane label="Correlation circle(s)" name="tab_variables_correlation_circle">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_circles')" name="tab_variables_correlation_circle">
                                 <el-tabs v-model="activeVarCircleTab" tab-position="top">
-                                    <el-tab-pane label="Correlation plot" name="tab_variables_correlation_circle_correlation_plot">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_plot')" name="tab_variables_correlation_circle_correlation_plot">
                                         <el-collapse v-model="openHelpPanels.varCircle" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    The correlation between each variable and a principal component forms its coordinates on the factor map (Abdi &amp; Williams 2010). Positively correlated variables cluster together, negatively correlated variables lie in opposite quadrants, and distance from the origin measures representation quality (cos²).
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.var_circle") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_var_cos2_correlation_url"
-                                            title="Variables Correlation Circle (cos²)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.var_cos2_circle_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_var_cos2_correlation'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_cos2_correlation_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_var_cos2_correlation')"
@@ -589,21 +579,21 @@
                                             @download-svg="downloadSvgKey('plot_var_cos2_correlation', getBaseFilename() + '_pca_var_cos2_correlation')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Correlation plot clustered" name="tab_variables_correlation_circle_correlation_plot_clustered" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_plot_clustered')" name="tab_variables_correlation_circle_correlation_plot_clustered" :lazy="true">
                                         <el-collapse v-model="openHelpPanels.varCluster" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    Variable coordinates grouped into up to 3 clusters via k-means clustering and colored by cluster assignment.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.var_cluster") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_var_cos2_correlation_cluster_url"
-                                            title="Clustered Variables Correlation Circle (k-means)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.var_cos2_cluster_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_var_cos2_cluster'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_cos2_correlation_cluster_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_var_cos2_correlation_cluster')"
@@ -617,22 +607,22 @@
                                 </el-tabs>
                             </el-tab-pane>
 
-                            <el-tab-pane label="Quality of representation" name="tab_variables_quality" :lazy="true">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.quality_of_representation')" name="tab_variables_quality" :lazy="true">
                                 <el-tabs v-model="activeVarQualityTab" tab-position="top">
-                                    <el-tab-pane label="Correlation plot" name="tab_variables_quality_correlation">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_plot')" name="tab_variables_quality_correlation">
                                         <el-collapse v-model="openHelpPanels.varQualCorr" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    Quality of representation of variables on each factor map axis is measured by cos² (squared cosine / squared coordinates).
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.var_qual_corr") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_var_cos2_corrplot_url"
-                                            title="Variables Quality of Representation (cos² matrix)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.var_cos2_matrix_title')"
                                             :filename="getBaseFilename() + '_pca_var_cos2_corrplot'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_cos2_corrplot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_var_cos2_corrplot')"
@@ -643,21 +633,21 @@
                                             @download-svg="downloadSvgKey('plot_var_cos2_corrplot', getBaseFilename() + '_pca_var_cos2_corrplot')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Bar plot" name="tab_variables_quality_bar" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.bar_plot')" name="tab_variables_quality_bar" :lazy="true">
                                         <el-collapse v-model="openHelpPanels.varQualBar" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    A high cos² indicates the variable is well represented on the shown principal components (close to the circle circumference). A low cos² means it is near the origin and better captured by later dimensions. Across all PCs, a variable's cos² values sum to 1.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.var_qual_bar") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_var_bar_plot_url"
-                                            title="Variables cos² Bar Plot"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.var_cos2_bar_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_var_cos2_bar'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_bar_plot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_var_bar_plot')"
@@ -671,22 +661,22 @@
                                 </el-tabs>
                             </el-tab-pane>
 
-                            <el-tab-pane label="Contributions of variables to PCs" name="tab_variables_contributions" :lazy="true">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.var_contributions')" name="tab_variables_contributions" :lazy="true">
                                 <el-tabs v-model="activeVarContribTab" tab-position="top">
-                                    <el-tab-pane label="Correlation plot" name="tab_variables_contributions_correlation">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_plot')" name="tab_variables_contributions_correlation">
                                         <el-collapse v-model="openHelpPanels.varContribCorr" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    Percentage contributions of variables in accounting for variability along each principal component. Variables strongly correlated with PC1 and PC2 explain the largest share of dataset variance.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.var_contrib_corr") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_var_contrib_corrplot_url"
-                                            title="Variable Contributions Matrix (%)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.var_contrib_matrix_title')"
                                             :filename="getBaseFilename() + '_pca_var_contrib_corrplot'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_contrib_corrplot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_var_contrib_corrplot')"
@@ -697,21 +687,21 @@
                                             @download-svg="downloadSvgKey('plot_var_contrib_corrplot', getBaseFilename() + '_pca_var_contrib_corrplot')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Bar plot" name="tab_variables_contributions_bar" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.bar_plot')" name="tab_variables_contributions_bar" :lazy="true">
                                         <el-collapse v-model="openHelpPanels.varContribBar" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    Top 10 variables contributing the highest percentage of variance to the selected principal components.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.var_contrib_bar") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_var_contrib_bar_plot_url"
-                                            title="Top Variable Contributions Bar Plot"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.var_contrib_bar_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_var_contrib_bar'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_contrib_bar_plot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_var_contrib_bar_plot')"
@@ -722,14 +712,14 @@
                                             @download-svg="downloadSvgKey('plot_var_contrib_bar_plot', getBaseFilename() + '_pca_var_contrib_bar')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Correlation Circle" name="tab_variables_contributions_correlation_circle" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_circle')" name="tab_variables_contributions_correlation_circle" :lazy="true">
                                         <plot-viewer
                                             :src="plot_data.plot_var_contrib_correlation_url"
-                                            title="Variables Correlation Circle (by Contribution)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.var_contrib_circle_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_var_contrib_circle'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_var_contrib_correlation_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_var_contrib_correlation')"
@@ -740,28 +730,28 @@
                                             @download-svg="downloadSvgKey('plot_var_contrib_correlation', getBaseFilename() + '_pca_var_contrib_circle')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Dimension description" name="tab_variables_contributions_dimension" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.dimension_description')" name="tab_variables_contributions_dimension" :lazy="true">
                                         <div v-if="details.desc_dim_1 !== false || details.desc_dim_2 !== false">
                                             <div v-if="details.desc_dim_1 !== false" class="code-output">
                                                 <div class="code-header">
-                                                    Variables significantly associated with Dimension 1 (sorted by correlation p-value, rounded to 4 digits; see <code>data$res.desc$Dim.1</code> in the .Rdata export).
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.dim1_header_prefix") }} <code>data$res.desc$Dim.1</code> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.dim1_header_suffix") }}
                                                 </div>
                                                 <div class="highlight_code">{{ details.desc_dim_1 }}</div>
                                             </div>
                                             <div v-if="details.desc_dim_2 !== false" class="code-output">
-                                                <div class="code-header">Dimension 2:</div>
+                                                <div class="code-header">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.dim2_header") }}</div>
                                                 <div class="highlight_code">{{ details.desc_dim_2 }}</div>
                                             </div>
                                         </div>
                                         <plot-viewer
                                             v-else
                                             :src="''"
-                                            title="Dimension Description"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.dim_desc.title')"
                                             :loading="loadingPlot"
                                             :cached="isPlotCached"
                                             :cached-at="plotCachedAt"
                                             empty-icon="el-icon-document"
-                                            empty-title="No dimension description available"
+                                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.dim_desc.empty_title')"
                                             @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                         />
@@ -773,15 +763,15 @@
 
                     <!-- Individuals Tab (fixed all copy-pasted 'variables' labels/prose -> 'individuals / samples') -->
                     <el-tab-pane
-                        label="Individuals"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.individuals')"
                         name="tab_individuals"
                         :lazy="true"
                         :disabled="activePCATabName !== 'tab_individuals' && isTabDisabled('plot_ind_cos2_correlation')"
                     >
                         <el-tabs v-model="activeIndSubTab" :tab-position="responsiveTabPosition('left')">
-                            <el-tab-pane label="Individuals factor map" name="tab_individuals_factor_map">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.individuals_factor_map')" name="tab_individuals_factor_map">
                                 <el-tabs v-model="activeIndCircleTab" tab-position="top">
-                                    <el-tab-pane label="All individuals" name="tab_individuals_factor_map_original">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.all_individuals')" name="tab_individuals_factor_map_original">
                                         <div
                                             v-if="stage.effectiveView === 'split' && interactiveScatterData"
                                             key="pca-split-ind-cos2"
@@ -803,11 +793,11 @@
                                                 <plot-viewer
                                                     :key="'pca-split-pub-ind-cos2'"
                                                     :src="plot_data.plot_ind_cos2_correlation_url"
-                                                    title="Graph of Individuals (Samples) — cos²"
+                                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_cos2_title')"
                                                     :caption="axesCaption"
                                                     :filename="getBaseFilename() + '_pca_ind_cos2'"
                                                     :loading="loadingPlot"
-                                                    loading-text="Rendering PCA plots..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                                     :error-message="plotError"
                                                     :show-svg-download="Boolean(plot_data.plot_ind_cos2_correlation_has_svg)"
                                                     :resolve-svg="makeSvgResolver('plot_ind_cos2_correlation')"
@@ -838,11 +828,11 @@
                                             v-else
                                             :key="'pca-pub-ind-cos2'"
                                             :src="plot_data.plot_ind_cos2_correlation_url"
-                                            title="Graph of Individuals (Samples) — cos²"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_cos2_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_ind_cos2'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_cos2_correlation_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_ind_cos2_correlation')"
@@ -855,7 +845,7 @@
                                     </el-tab-pane>
 
                                     <el-tab-pane
-                                        label="Grouped"
+                                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.grouped')"
                                         name="tab_individuals_factor_map_grouped"
                                         :lazy="true"
                                         :disabled="!plot_data.plot_ind_cos2_correlation_grouped.length"
@@ -893,11 +883,11 @@
                                                         <plot-viewer
                                                             :key="'pca-split-pub-ind-grp-' + plotIndex"
                                                             :src="plotData.pngUrl"
-                                                            :title="'Individuals grouped by ' + plotData.name"
-                                                            :caption="'Samples colored by &quot;' + plotData.name + '&quot;' + (settingsForm.addEllipses ? ' with confidence ellipses' : '') + ' · ' + axesCaption"
+                                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_grouped_title', { name: plotData.name })"
+                                                            :caption="settingsForm.addEllipses ? $t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_grouped_caption_ellipses', { name: plotData.name, axes: axesCaption }) : $t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_grouped_caption', { name: plotData.name, axes: axesCaption })"
                                                             :filename="getBaseFilename() + '_pca_ind_grouped_' + plotIndex"
                                                             :loading="loadingPlot"
-                                                            loading-text="Rendering PCA plots..."
+                                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                                             :show-svg-download="Boolean(plotData.hasSvg)"
                                                             :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                                             :cached="isPlotCached"
@@ -927,11 +917,11 @@
                                                     v-else
                                                     :key="'pca-pub-ind-grp-' + plotIndex"
                                                     :src="plotData.pngUrl"
-                                                    :title="'Individuals grouped by ' + plotData.name"
-                                                    :caption="'Samples colored by &quot;' + plotData.name + '&quot;' + (settingsForm.addEllipses ? ' with confidence ellipses' : '') + ' · ' + axesCaption"
+                                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_grouped_title', { name: plotData.name })"
+                                                    :caption="settingsForm.addEllipses ? $t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_grouped_caption_ellipses', { name: plotData.name, axes: axesCaption }) : $t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_grouped_caption', { name: plotData.name, axes: axesCaption })"
                                                     :filename="getBaseFilename() + '_pca_ind_grouped_' + plotIndex"
                                                     :loading="loadingPlot"
-                                                    loading-text="Rendering PCA plots..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                                     :show-svg-download="Boolean(plotData.hasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                                     :cached="isPlotCached"
@@ -945,7 +935,7 @@
                                     </el-tab-pane>
 
                                     <el-tab-pane
-                                        label="Biplot"
+                                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.biplot')"
                                         name="tab_individuals_factor_map_biplot"
                                         :lazy="true"
                                         :disabled="!plot_data.plot_ind_cos2_correlation_grouped_biplot.length"
@@ -983,11 +973,11 @@
                                                         <plot-viewer
                                                             :key="'pca-split-pub-ind-biplot-' + plotIndex"
                                                             :src="plotData.pngUrl"
-                                                            :title="'Biplot grouped by ' + plotData.name"
-                                                            :caption="'Individuals (samples) colored by &quot;' + plotData.name + '&quot;; feature arrows shaded by contribution · ' + axesCaption"
+                                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_biplot_title', { name: plotData.name })"
+                                                            :caption="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_biplot_caption', { name: plotData.name, axes: axesCaption })"
                                                             :filename="getBaseFilename() + '_pca_ind_biplot_' + plotIndex"
                                                             :loading="loadingPlot"
-                                                            loading-text="Rendering PCA plots..."
+                                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                                             :show-svg-download="Boolean(plotData.hasSvg)"
                                                             :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                                             :cached="isPlotCached"
@@ -1017,11 +1007,11 @@
                                                     v-else
                                                     :key="'pca-pub-ind-biplot-' + plotIndex"
                                                     :src="plotData.pngUrl"
-                                                    :title="'Biplot grouped by ' + plotData.name"
-                                                    :caption="'Individuals (samples) colored by &quot;' + plotData.name + '&quot;; feature arrows shaded by contribution · ' + axesCaption"
+                                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_biplot_title', { name: plotData.name })"
+                                                    :caption="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_biplot_caption', { name: plotData.name, axes: axesCaption })"
                                                     :filename="getBaseFilename() + '_pca_ind_biplot_' + plotIndex"
                                                     :loading="loadingPlot"
-                                                    loading-text="Rendering PCA plots..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                                     :show-svg-download="Boolean(plotData.hasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                                     :cached="isPlotCached"
@@ -1036,22 +1026,22 @@
                                 </el-tabs>
                             </el-tab-pane>
 
-                            <el-tab-pane label="Quality of representation" name="tab_individuals_quality" :lazy="true">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.quality_of_representation')" name="tab_individuals_quality" :lazy="true">
                                 <el-tabs v-model="activeIndQualityTab" tab-position="top">
-                                    <el-tab-pane label="Correlation plot" name="tab_individuals_quality_correlation">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_plot')" name="tab_individuals_quality_correlation">
                                         <el-collapse v-model="openHelpPanels.indQualCorr" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    The quality of representation of individuals (samples) on the factor map is called cos² (squared cosine, squared coordinates). Higher values indicate samples accurately projected onto that component.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.ind_qual_corr") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_ind_cos2_corrplot_url"
-                                            title="Individuals Quality of Representation (cos² matrix)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_cos2_matrix_title')"
                                             :filename="getBaseFilename() + '_pca_ind_cos2_corrplot'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_cos2_corrplot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_ind_cos2_corrplot')"
@@ -1062,21 +1052,21 @@
                                             @download-svg="downloadSvgKey('plot_ind_cos2_corrplot', getBaseFilename() + '_pca_ind_cos2_corrplot')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Bar plot" name="tab_individuals_quality_bar" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.bar_plot')" name="tab_individuals_quality_bar" :lazy="true">
                                         <el-collapse v-model="openHelpPanels.indQualBar" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    A high cos² indicates a strong representation of the individual (sample) on the shown principal components. A low cos² indicates that the individual is only weakly captured by these dimensions and better explained by later PCs. For any given individual, cos² sums to 1 across all components.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.ind_qual_bar") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_ind_bar_plot_url"
-                                            title="Individuals cos² Bar Plot"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_cos2_bar_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_ind_cos2_bar'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_bar_plot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_ind_bar_plot')"
@@ -1090,22 +1080,22 @@
                                 </el-tabs>
                             </el-tab-pane>
 
-                            <el-tab-pane label="Contributions of individuals to PCs" name="tab_individuals_contributions" :lazy="true">
+                            <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.ind_contributions')" name="tab_individuals_contributions" :lazy="true">
                                 <el-tabs v-model="activeIndContribTab" tab-position="top">
-                                    <el-tab-pane label="Correlation plot" name="tab_individuals_contributions_correlation">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_plot')" name="tab_individuals_contributions_correlation">
                                         <el-collapse v-model="openHelpPanels.indContribCorr" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    The percentage contributions of individuals (samples) to the construction of each principal component. Individuals with high contributions strongly influence the orientation of those axes and can help identify influential or outlier samples.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.ind_contrib_corr") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_ind_contrib_corrplot_url"
-                                            title="Individual Contributions Matrix (%)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_contrib_matrix_title')"
                                             :filename="getBaseFilename() + '_pca_ind_contrib_corrplot'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_contrib_corrplot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_ind_contrib_corrplot')"
@@ -1116,21 +1106,21 @@
                                             @download-svg="downloadSvgKey('plot_ind_contrib_corrplot', getBaseFilename() + '_pca_ind_contrib_corrplot')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Bar plot" name="tab_individuals_contributions_bar" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.bar_plot')" name="tab_individuals_contributions_bar" :lazy="true">
                                         <el-collapse v-model="openHelpPanels.indContribBar" class="pca-help-collapse">
-                                            <el-collapse-item title="How to read this plot" name="help">
+                                            <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.how_to_read_plot')" name="help">
                                                 <div class="tab_intro_text">
-                                                    Top 10 individuals (samples) contributing the most to the displayed principal components.
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.help.ind_contrib_bar") }}
                                                 </div>
                                             </el-collapse-item>
                                         </el-collapse>
                                         <plot-viewer
                                             :src="plot_data.plot_ind_contrib_bar_plot_url"
-                                            title="Top Individual Contributions Bar Plot"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_contrib_bar_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_ind_contrib_bar'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_contrib_bar_plot_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_ind_contrib_bar_plot')"
@@ -1141,7 +1131,7 @@
                                             @download-svg="downloadSvgKey('plot_ind_contrib_bar_plot', getBaseFilename() + '_pca_ind_contrib_bar')"
                                         />
                                     </el-tab-pane>
-                                    <el-tab-pane label="Contribution map" name="tab_individuals_contributions_map" :lazy="true">
+                                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.contribution_map')" name="tab_individuals_contributions_map" :lazy="true">
                                         <div
                                             v-if="stage.effectiveView === 'split' && interactiveScatterData"
                                             key="pca-split-ind-contrib"
@@ -1163,11 +1153,11 @@
                                                 <plot-viewer
                                                     :key="'pca-split-pub-ind-contrib'"
                                                     :src="plot_data.plot_ind_contrib_correlation_url"
-                                                    title="Individuals Factor Map (by Contribution)"
+                                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_contrib_map_title')"
                                                     :caption="axesCaption"
                                                     :filename="getBaseFilename() + '_pca_ind_contrib_map'"
                                                     :loading="loadingPlot"
-                                                    loading-text="Rendering PCA plots..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                                     :error-message="plotError"
                                                     :show-svg-download="Boolean(plot_data.plot_ind_contrib_correlation_has_svg)"
                                                     :resolve-svg="makeSvgResolver('plot_ind_contrib_correlation')"
@@ -1198,11 +1188,11 @@
                                             v-else
                                             :key="'pca-pub-ind-contrib'"
                                             :src="plot_data.plot_ind_contrib_correlation_url"
-                                            title="Individuals Factor Map (by Contribution)"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.ind_contrib_map_title')"
                                             :caption="axesCaption"
                                             :filename="getBaseFilename() + '_pca_ind_contrib_map'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering PCA plots..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.rendering_plots')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.plot_ind_contrib_correlation_has_svg)"
                                             :resolve-svg="makeSvgResolver('plot_ind_contrib_correlation')"
@@ -1220,14 +1210,14 @@
 
                     <!-- PCA Output Summary Tab -->
                     <el-tab-pane
-                        label="PCA Output"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.pca_output')"
                         name="tab_pca_details"
                         :lazy="true"
                         :disabled="activePCATabName !== 'tab_pca_details' && details.pca === false"
                     >
                         <div v-if="loadingPlot && details.pca !== false" class="text-pane-loading-bar" role="status">
-                            <span><i class="el-icon-loading"></i> Recomputing PCA summary...</span>
-                            <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelActiveRequest(false)">Cancel</el-button>
+                            <span><i class="el-icon-loading"></i> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.summary_recomputing") }}</span>
+                            <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelActiveRequest(false)">{{ $t("globals.buttons.cancel") }}</el-button>
                         </div>
                         <div v-if="details.pca !== false" class="code-output">
                             <div class="highlight_code">{{ details.pca }}</div>
@@ -1235,16 +1225,16 @@
                         <plot-viewer
                             v-else
                             :src="''"
-                            title="PCA / MCA Summary Output"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.summary.title')"
                             :loading="loadingPlot"
-                            loading-text="Computing PCA/MCA summary..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.summary.loading')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-document"
-                            empty-title="No PCA summary available yet"
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.summary.empty_title')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -1253,7 +1243,7 @@
 
                     <!-- Batch & Variance (PVCA) Tab -->
                     <el-tab-pane
-                        label="Batch & Variance (PVCA)"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.batch_variance')"
                         name="tab_batch_audit"
                         :lazy="true"
                     >
@@ -1266,7 +1256,7 @@
                             :selected-pre-process="selectedPreProcess"
                         />
                         <div v-else key="pca-batch-variance-empty" class="dwb-empty-note">
-                            Select a dataset from Workspace to run the Batch &amp; Metadata Variance Audit (PVCA / PERMANOVA).
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.details.batch_empty_note") }}
                         </div>
                     </el-tab-pane>
                 </el-tabs>
@@ -1296,8 +1286,6 @@ import plotThemes from "@/assets/plots/themes.json";
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
-const CANCEL_NOTICE =
-    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/pcaAnalysis/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
 
@@ -1668,8 +1656,8 @@ export default {
 
             selectedOptions: {
                 analysis_method: [
-                    { id: "PCA", name: "PCA", description: "Principal Component Analysis (for numeric variables)" },
-                    { id: "MCA", name: "MCA", description: "Multiple Correspondence Analysis (for categorical variables)" },
+                    { id: "PCA", name: "PCA" },
+                    { id: "MCA", name: "MCA" },
                 ],
                 pca_components: PC_AXIS_OPTIONS,
                 theme: plotThemes,
@@ -1697,10 +1685,10 @@ export default {
         },
         workbenchTitle: function() {
             if (this.activePCATabName === "tab_batch_audit") {
-                return "Batch & Variance Audit";
+                return this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.workbench.title_batch_audit");
             }
             var method = this.settingsForm && this.settingsForm.analysis_method ? this.settingsForm.analysis_method : "PCA";
-            return method + " Analysis Workbench";
+            return this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.workbench.title_analysis", { method: method });
         },
         workbenchKpiCards: function() {
             var summary = this.selectedFileDetails ? this.selectedFileDetails.summary : null;
@@ -1715,22 +1703,24 @@ export default {
             var dimValue = (sampleCount !== null ? String(sampleCount) : "—") + " × " + (totalCols > 0 ? String(featureCount) : "—");
             var ppCount = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.length : 0;
             var dimSub = this.interactiveScatterData
-                ? "Complete rows analyzed"
-                : (ppCount > 0 ? ppCount + " pre-process step(s)" : "Dataset dimensions");
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.complete_rows_analyzed")
+                : (ppCount > 0
+                    ? this.$tc("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.preprocess_steps", ppCount, { count: ppCount })
+                    : this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.dataset_dimensions"));
 
             var eigRows = this.details && Array.isArray(this.details.eigenvalues) && this.details.eigenvalues.length > 0
                 ? this.details.eigenvalues
                 : parseEigenvaluesFromText(this.details ? this.details.eig : "");
             var pc12Value = "—";
-            var pc12Sub = "Render PCA to compute";
+            var pc12Sub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.render_to_compute");
             if (eigRows.length >= 2 && eigRows[0].variance_pct !== null && eigRows[1].variance_pct !== null) {
                 var v1 = eigRows[0].variance_pct;
                 var v2 = eigRows[1].variance_pct;
                 pc12Value = (v1 + v2).toFixed(1) + "%";
-                pc12Sub = "PC1 " + v1.toFixed(1) + "% · PC2 " + v2.toFixed(1) + "%";
+                pc12Sub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.pc12_sub", { pc1: v1.toFixed(1), pc2: v2.toFixed(1) });
             } else if (eigRows.length === 1 && eigRows[0].variance_pct !== null) {
                 pc12Value = eigRows[0].variance_pct.toFixed(1) + "%";
-                pc12Sub = "PC1 explained variance";
+                pc12Sub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.pc1_explained");
             } else if (this.interactiveScatterData) {
                 var px = parseAxisPct(this.interactiveScatterData.xLabel);
                 var py = parseAxisPct(this.interactiveScatterData.yLabel);
@@ -1741,9 +1731,9 @@ export default {
             }
 
             var kmoVal = parseKmoOverall(this.details ? this.details.kmo : "");
-            var kaiserLabel = "Kaiser PCs (λ > 1)";
+            var kaiserLabel = this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.kaiser_label");
             var kaiserValue = "—";
-            var kaiserSub = "Awaiting eigenvalues";
+            var kaiserSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.awaiting_eigenvalues");
             if (eigRows.length > 0) {
                 var kaiserCount = 0;
                 var validEvCount = 0;
@@ -1765,26 +1755,37 @@ export default {
                         lastRow.eigenvalue > 1;
                     kaiserValue = String(kaiserCount) + (truncatedAboveOne ? "+" : "");
                     kaiserSub = kmoVal !== null
-                        ? "KMO overall: " + kmoVal.toFixed(3)
-                        : "Across top " + validEvCount + " PCs";
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.kmo_overall_sub", { value: kmoVal.toFixed(3) })
+                        : this.$tc("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.across_top_pcs", validEvCount, { count: validEvCount });
                 }
             } else if (kmoVal !== null) {
-                kaiserLabel = "KMO Overall";
+                kaiserLabel = this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.kmo_overall_label");
                 kaiserValue = kmoVal.toFixed(3);
-                kaiserSub = kmoVal >= 0.8 ? "Meritorious adequacy" : (kmoVal >= 0.6 ? "Acceptable adequacy" : "Low sampling adequacy");
+                kaiserSub = kmoVal >= 0.8
+                    ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.kmo_meritorious")
+                    : (kmoVal >= 0.6
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.kmo_acceptable")
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.kmo_low"));
             }
 
             var method = this.settingsForm && this.settingsForm.analysis_method ? this.settingsForm.analysis_method : "PCA";
             var axisX = this.settingsForm && this.settingsForm.pcaComponentsDisplayX ? this.settingsForm.pcaComponentsDisplayX : "PC1";
             var axisY = this.settingsForm && this.settingsForm.pcaComponentsDisplayY ? this.settingsForm.pcaComponentsDisplayY : "PC2";
             var mode = this.hasInteractiveScatter ? this.workbenchStageView : "publication";
-            var modeLabel = mode === "split" ? "Split" : (mode === "interactive" ? "Interactive" : "Publication");
+            var modeLabel = mode === "split"
+                ? this.$t("globals.common.split")
+                : (mode === "interactive" ? this.$t("globals.common.interactive") : this.$t("globals.common.publication"));
 
             return [
-                { label: "Samples × Features", value: dimValue, sub: dimSub, tone: "blue" },
-                { label: "PC1 + PC2 Variance", value: pc12Value, sub: pc12Sub, tone: "emerald" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.samples_features_label"), value: dimValue, sub: dimSub, tone: "blue" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.pc12_variance_label"), value: pc12Value, sub: pc12Sub, tone: "emerald" },
                 { label: kaiserLabel, value: kaiserValue, sub: kaiserSub, tone: "amber" },
-                { label: "Method / View", value: method + " · " + axisX + "/" + axisY, sub: "View: " + modeLabel, tone: "slate" }
+                {
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.method_view_label"),
+                    value: method + " · " + axisX + "/" + axisY,
+                    sub: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.kpi.view_sub", { mode: modeLabel }),
+                    tone: "slate"
+                }
             ];
         },
         selectedFiles: {
@@ -1844,7 +1845,10 @@ export default {
             return this.hasInteractiveScatter ? this.interactiveData : null;
         },
         axesCaption() {
-            return "Axes: " + this.settingsForm.pcaComponentsDisplayX + " vs " + this.settingsForm.pcaComponentsDisplayY;
+            return this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.viewer.axes_caption", {
+                x: this.settingsForm.pcaComponentsDisplayX,
+                y: this.settingsForm.pcaComponentsDisplayY
+            });
         },
     },
     created() {
@@ -1926,18 +1930,19 @@ export default {
             if (preset && Array.isArray(preset.items)) {
                 var filtered = removeColumnsByKeys(preset.items.slice(), this.settingsForm.groupingVariables);
                 this.settingsForm.selectedColumns = removeColumnsByKeys(filtered, this.settingsForm.excludedColumns);
-                this.$message.success("Selected " + this.settingsForm.selectedColumns.length + " clean numeric PCA columns.");
+                var count = this.settingsForm.selectedColumns.length;
+                this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.preset_selected", count, { count: count }));
             }
         },
         onGuideExcludeColumns(cols) {
             var toDrop = removeColumnsByKeys(cols, this.settingsForm.groupingVariables);
             this.settingsForm.excludedColumns = mergeUniqueColumns(this.settingsForm.excludedColumns, toDrop);
             this.settingsForm.selectedColumns = removeColumnsByKeys(this.settingsForm.selectedColumns, toDrop);
-            this.$message.success("Excluded " + toDrop.length + " ID / constant column(s) from PCA.");
+            this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.columns_excluded", toDrop.length, { count: toDrop.length }));
         },
         onGuideApplyPreProcess(methods) {
             this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
-            this.$message.success("Applied preprocessing: " + this.selectedPreProcess.join(", ") + ".");
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.preprocess_applied", { methods: this.selectedPreProcess.join(", ") }));
         },
         onGuideApplyStarter(payload) {
             var s = payload && payload.starter ? payload.starter : null;
@@ -1955,7 +1960,7 @@ export default {
             if (Array.isArray(s.preProcess)) {
                 this.selectedPreProcess = s.preProcess.slice();
             }
-            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.starter_applied", { summary: s.summary }));
             if (payload.andPlot) {
                 this.$nextTick(() => {
                     this.redrawImage();
@@ -2219,13 +2224,21 @@ export default {
             }
             import("@/vendor/Export2Excel")
                 .then((excel) => {
-                    const tHeader = ["Feature", "Remapped", "Unique values", "Numeric", "Zero variance", "10% Unique", "NA percentage"];
-                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    var tHeader = [
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.export_headers.feature"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.export_headers.remapped"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.export_headers.unique_values"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.export_headers.numeric"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.export_headers.zero_variance"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.export_headers.unique_10p"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.export_headers.na_percentage")
+                    ];
+                    var filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
                     excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
                 })
                 .catch((err) => {
                     console.error("Failed to export column table:", err);
-                    this.$message.error("Unable to export column metadata.");
+                    this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.export_table_failed"));
                 });
         },
         formatJson(filterVal, jsonData) {
@@ -2245,7 +2258,7 @@ export default {
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
-                        message: CANCEL_NOTICE,
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.request_canceled"),
                         type: "info",
                         duration: 5000,
                         showClose: true,
@@ -2317,7 +2330,7 @@ export default {
             }
             var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.export_svg_failed"));
             }
         },
         isTabEnabled() {
@@ -2380,7 +2393,7 @@ export default {
             if (pcX === pcY) {
                 if (!silent) {
                     this.$message({
-                        message: "X axis and Y axis must be different principal components.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.axes_must_differ"),
                         type: "warning",
                     });
                 }
@@ -2428,7 +2441,7 @@ export default {
             if (hasGroupNA && settingsForm.removeNA === false) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.grouping_na_error"),
                         type: "error",
                     });
                 }
@@ -2497,7 +2510,7 @@ export default {
             if (hasFeatureNA && settingsForm.removeNA === false && !hasImputationMethod(preProcessList)) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.feature_na_error"),
                         type: "error",
                     });
                 }
@@ -2507,7 +2520,7 @@ export default {
             if (settingsForm.analysis_method === "PCA" && allCategorical === true) {
                 if (!silent) {
                     this.$message({
-                        message: "All selected variables are categorical or binary. Please switch Analysis method to MCA or include continuous numeric columns.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.all_categorical_error"),
                         type: "error",
                     });
                 }
@@ -2517,7 +2530,7 @@ export default {
             if (allCategorical === true && (settingsForm.cutOffUnique === true || settingsForm.remove_less_10p === true)) {
                 if (!silent) {
                     this.$message({
-                        message: "Categorical variables detected — please disable 'Remove by unique' and 'Remove < 10% unique' options.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.categorical_filter_error"),
                         type: "error",
                     });
                 }

@@ -5,20 +5,20 @@
                 <div class="api-hero__eyebrow">
                     <span class="scope-pill" :class="{ 'is-admin': effectiveIsAdmin }">
                         <i :class="effectiveIsAdmin ? 'fa fa-shield' : 'el-icon-user'" aria-hidden="true"></i>
-                        {{ effectiveIsAdmin ? "Global Administrator Scope" : "Standard User Scope" }}
+                        {{ effectiveIsAdmin ? $t("views.apiDocs.shell.scope_admin") : $t("views.apiDocs.shell.scope_standard") }}
                     </span>
                     <span v-if="endpointCounts.total > 0" class="count-pill">
-                        OpenAPI 3.0.3 · {{ endpointCounts.total }} endpoints
+                        {{ $tc("views.apiDocs.shell.spec_endpoints_count", endpointCounts.total, { count: endpointCounts.total }) }}
                     </span>
                 </div>
-                <h1 class="api-hero__title">API Keys &amp; OpenAPI Reference</h1>
+                <h1 class="api-hero__title">{{ $t("views.apiDocs.shell.title") }}</h1>
                 <p class="api-hero__subtitle">
-                    Generate personal API keys to automate PANDORA across the Backend, R Plots, and R Analysis services, and explore live endpoint definitions matched to your permissions.
+                    {{ $t("views.apiDocs.shell.subtitle") }}
                 </p>
             </div>
             <div class="api-hero__actions">
                 <el-button size="small" plain icon="el-icon-refresh" :loading="keysLoading || specLoading" @click="refreshAll">
-                    Refresh
+                    {{ $t("globals.common.refresh") }}
                 </el-button>
                 <el-button
                     size="small"
@@ -27,25 +27,26 @@
                     :disabled="!spec"
                     @click="downloadOpenApiJson"
                 >
-                    Download openapi.json
+                    {{ $t("views.apiDocs.shell.download_spec") }}
                 </el-button>
             </div>
         </header>
 
         <!-- Service base URL bar -->
-        <div class="servers-strip" aria-label="Configured service base URLs">
+        <div class="servers-strip" :aria-label="$t('views.apiDocs.shell.servers_aria')">
             <div v-for="srv in serverChips" :key="srv.id" class="server-chip">
                 <span class="server-chip__label">{{ srv.label }}</span>
                 <code class="server-chip__url">{{ srv.url }}</code>
-                <button
-                    type="button"
-                    class="server-chip__copy"
-                    :title="'Copy ' + srv.label + ' URL'"
-                    :aria-label="'Copy ' + srv.label + ' URL'"
-                    @click="copyUrl(srv)"
-                >
-                    <i class="el-icon-document-copy" aria-hidden="true"></i>
-                </button>
+                <help-tooltip :content="$t('views.apiDocs.shell.copy_service_url', { label: srv.label })" placement="top">
+                    <button
+                        type="button"
+                        class="server-chip__copy"
+                        :aria-label="$t('views.apiDocs.shell.copy_service_url', { label: srv.label })"
+                        @click="copyUrl(srv)"
+                    >
+                        <i class="el-icon-document-copy" aria-hidden="true"></i>
+                    </button>
+                </help-tooltip>
             </div>
         </div>
 
@@ -53,7 +54,7 @@
             <el-tab-pane name="keys">
                 <span slot="label">
                     <i class="fa fa-key tab-icon" aria-hidden="true"></i>
-                    API Keys &amp; Quick Start
+                    {{ $t("views.apiDocs.shell.tab_keys") }}
                     <span v-if="keys.length > 0" class="tab-count">{{ keys.length }}</span>
                 </span>
                 <api-keys-panel
@@ -73,7 +74,7 @@
             <el-tab-pane name="reference">
                 <span slot="label">
                     <i class="fa fa-book tab-icon" aria-hidden="true"></i>
-                    OpenAPI Reference
+                    {{ $t("views.apiDocs.shell.tab_reference") }}
                     <span v-if="endpointCounts.total > 0" class="tab-count">{{ endpointCounts.total }}</span>
                 </span>
                 <open-api-explorer
@@ -162,13 +163,13 @@ export default {
             serverChips: function () {
                 var chips = [];
                 if (this.resolvedBackendUrl) {
-                    chips.push({ id: "backend", label: "Backend", url: this.resolvedBackendUrl });
+                    chips.push({ id: "backend", label: this.$t("views.apiDocs.shell.service_backend"), url: this.resolvedBackendUrl });
                 }
                 if (this.resolvedPlotsUrl) {
-                    chips.push({ id: "plots", label: "R Plots", url: this.resolvedPlotsUrl });
+                    chips.push({ id: "plots", label: this.$t("views.apiDocs.shell.service_plots"), url: this.resolvedPlotsUrl });
                 }
                 if (this.resolvedAnalysisUrl) {
-                    chips.push({ id: "analysis", label: "R Analysis", url: this.resolvedAnalysisUrl });
+                    chips.push({ id: "analysis", label: this.$t("views.apiDocs.shell.service_analysis"), url: this.resolvedAnalysisUrl });
                 }
                 return chips;
             },
@@ -204,14 +205,14 @@ export default {
                             self.encryptionSource = data.encryption_source;
                         }
                     } else {
-                        self.$message.error((data && data.message) || "Failed to load API keys.");
+                        self.$message.error((data && data.message) || self.$t("views.apiDocs.shell.toasts.load_keys_failed"));
                     }
                 })
                 .catch(function (err) {
                     var msg =
                         err && err.response && err.response.data && err.response.data.message
                             ? err.response.data.message
-                            : "Failed to load API keys.";
+                            : self.$t("views.apiDocs.shell.toasts.load_keys_failed");
                     self.$message.error(msg);
                 })
                 .then(function () {
@@ -227,11 +228,11 @@ export default {
                     if (data && data.openapi && data.paths) {
                         self.spec = data;
                     } else {
-                        self.$message.error("Unexpected OpenAPI response format.");
+                        self.$message.error(self.$t("views.apiDocs.shell.toasts.unexpected_spec"));
                     }
                 })
                 .catch(function () {
-                    self.$message.error("Failed to load OpenAPI 3.0.3 definition.");
+                    self.$message.error(self.$t("views.apiDocs.shell.toasts.load_spec_failed"));
                 })
                 .then(function () {
                     self.specLoading = false;
@@ -250,10 +251,10 @@ export default {
             var self = this;
             copyTextToClipboard(srv.url)
                 .then(function () {
-                    self.$message.success(srv.label + " URL copied.");
+                    self.$message.success(self.$t("views.apiDocs.shell.toasts.url_copied", { label: srv.label }));
                 })
                 .catch(function () {
-                    self.$message.error("Copy failed.");
+                    self.$message.error(self.$t("views.apiDocs.shell.toasts.copy_failed"));
                 });
         },
         downloadOpenApiJson: function () {

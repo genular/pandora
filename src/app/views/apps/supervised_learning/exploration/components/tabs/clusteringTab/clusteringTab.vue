@@ -47,7 +47,7 @@
                             <el-checkbox v-model="settingsForm.removeNA"></el-checkbox>
                         </el-form-item>
                         <el-form-item :label="$t('views.apps.supervised_learning.exploration.components.tabs.clusteringTab.form.scale.label')">
-                            <el-select v-model="settingsForm.scale" placeholder="Select">
+                            <el-select v-model="settingsForm.scale" :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.clusteringTab.form.scale.placeholder')">
                                 <el-option
                                     v-for="item in settingOptions.scale"
                                     :key="item.id"
@@ -206,7 +206,7 @@
                         :show-png-download="Boolean(hasValidPlot)"
                         :show-pin-action="Boolean(hasValidPlot)"
                         :filename="plotFilename"
-                        title="Hierarchical Clustering Heatmap"
+                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.clusteringTab.plot.title')"
                         :loading="loadingPlot"
                         :loading-text="$t('globals.page_loading')"
                         :cancelable="false"
@@ -532,7 +532,7 @@ export default {
                 ok = downloadTextBlob(this.renderedImageData, this.plotFilename + ".svg", "image/svg+xml;charset=utf-8");
             }
             if (!ok && this.$message) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.clusteringTab.messages.export_svg_error"));
             }
         },
         downloadPngImage() {
@@ -553,7 +553,7 @@ export default {
                         }
                         downloadBase64Png(pngDataUrl, outName);
                     } else if (self.$message) {
-                        self.$message.error("Unable to export PNG file.");
+                        self.$message.error(self.$t("views.apps.supervised_learning.exploration.components.tabs.clusteringTab.messages.export_png_error"));
                     }
                 });
             }

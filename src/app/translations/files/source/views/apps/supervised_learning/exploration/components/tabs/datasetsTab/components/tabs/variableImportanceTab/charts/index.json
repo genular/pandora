@@ -1,23 +1,47 @@
 {
-	"views": {
-		"apps": {
-			"supervised_learning": {
-				"exploration": {
-					"components": {
-						"tabs": {
-							"datasetsTab": {
-								"components": {
-									"tabs": {
-										"variableImportanceTab": {
-											"charts": {}
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+  "views": {
+    "apps": {
+      "supervised_learning": {
+        "exploration": {
+          "components": {
+            "tabs": {
+              "datasetsTab": {
+                "components": {
+                  "tabs": {
+                    "variableImportanceTab": {
+                      "charts": {
+                        "controls": {
+                          "theme": "Theme",
+                          "color": "Color",
+                          "font": "Font",
+                          "dot": "Dot",
+                          "ratio": "Ratio",
+                          "select_placeholder": "Select",
+                          "colorblind": "colorblind: {value}",
+                          "redraw_plot": "Redraw Plot"
+                        },
+                        "plot": {
+                          "title": "Feature Distribution Across Dataset",
+                          "alt": "Feature distribution boxplot",
+                          "loading_text": "Rendering feature boxplot...",
+                          "empty_title": "No boxplot generated yet",
+                          "empty_description": "Click Redraw Plot to render distributions for the selected features.",
+                          "empty_action_text": "Redraw Plot"
+                        },
+                        "messages": {
+                          "cancelled": "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
+                          "export_svg_error": "Unable to export SVG file.",
+                          "empty_payload": "The server returned an empty image payload."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

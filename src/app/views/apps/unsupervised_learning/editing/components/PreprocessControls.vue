@@ -2,17 +2,14 @@
     <el-form-item class="editing-preprocess-controls">
         <div class="field-label-row">
             <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess.title") }}</span>
-            <el-tooltip placement="top">
-                <div slot="content">{{ tooltipText }}</div>
-                <i class="el-icon-question"></i>
-            </el-tooltip>
+            <help-tooltip :content="resolvedTooltipText" placement="top" />
         </div>
 
         <div v-if="showAssayPresets" class="editing-assay-presets-wrap">
             <span class="editing-assay-presets-label">
-                {{ $te("views.apps.unsupervised_learning.editing.index.assay_presets.title") ? $t("views.apps.unsupervised_learning.editing.index.assay_presets.title") : "Assay Presets" }}
+                {{ $t("views.apps.unsupervised_learning.editing.index.assay_presets.title") }}
             </span>
-            <div class="editing-assay-presets" role="group" aria-label="Assay preprocessing presets">
+            <div class="editing-assay-presets" role="group" :aria-label="$t('views.apps.unsupervised_learning.editing.components.PreprocessControls.assay_presets_aria')">
                 <el-tooltip
                     v-for="preset in assayPresets"
                     :key="'editing_ap_' + preset.key"
@@ -81,7 +78,7 @@ export default {
         },
         tooltipText: {
             type: String,
-            default: "Apply assay and caret preprocessing before analysis. Mutually exclusive transforms are guarded automatically."
+            default: ""
         },
         hasNa: {
             type: Boolean,
@@ -107,11 +104,14 @@ export default {
         computedOptions() {
             return computePreProcessOptions(this.normalizedValue, { includeDisabled: this.includeDisabled });
         },
+        resolvedTooltipText() {
+            return this.tooltipText || this.$t("views.apps.unsupervised_learning.editing.components.PreprocessControls.default_tooltip");
+        },
         conflictWord() {
-            var key = "views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with";
-            return this.$te(key) ? this.$t(key) : "conflicts with";
+            return this.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.incompatible_with");
         },
         assayPresets() {
+            void (this.$i18n && this.$i18n.locale);
             return ASSAY_PRESETS;
         }
     },
@@ -137,7 +137,12 @@ export default {
             }
             this.$emit("input", next);
             this.$emit("change", next);
-            this.$message.success("Applied " + this.presetDisplayLabel(preset) + " preset (" + next.join(", ") + ").");
+            this.$message.success(
+                this.$t("views.apps.unsupervised_learning.editing.components.PreprocessControls.preset_applied", {
+                    preset: this.presetDisplayLabel(preset),
+                    methods: next.join(", ")
+                })
+            );
         },
         onSelectChange(nextVals) {
             var resolved = resolvePreProcessSelection(nextVals, { sort: true });

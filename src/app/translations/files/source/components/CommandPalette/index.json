@@ -1,0 +1,244 @@
+{
+  "components": {
+    "CommandPalette": {
+      "aria": {
+        "dialog": "Global command palette",
+        "clear_search": "Clear search",
+        "close": "Close command palette"
+      },
+      "input": {
+        "placeholder": "Jump to view, tab, CSV dataset, queue #ID, or action...",
+        "refreshing_tooltip": "Refreshing datasets & queue tasks"
+      },
+      "empty": {
+        "title": "No matches for \"{query}\"",
+        "description": "Try searching for a view (e.g. ROC, PCA, UMAP), dataset name, queue number, or action."
+      },
+      "sections": {
+        "views": "Views & Analysis Tabs",
+        "datasets": "Workspace Datasets",
+        "queues": "Analysis Queue Tasks",
+        "actions": "Quick Actions"
+      },
+      "dataset_actions": {
+        "discovery": "Discovery",
+        "discovery_tooltip": "Open in Data Discovery",
+        "train": "Train ML",
+        "train_tooltip": "Start predictive ML training",
+        "workspace": "Workspace",
+        "workspace_tooltip": "Reveal in Workspace",
+        "subtitle_id": "CSV #{id}",
+        "keywords": "csv dataset file"
+      },
+      "queue": {
+        "title": "Queue #{id} — {name}",
+        "default_name": "Analysis Task",
+        "models_succeeded": "{count} model succeeded | {count} models succeeded",
+        "click_explore": "Click to explore results",
+        "click_inspect": "Click to inspect on Dashboard",
+        "keywords": "queue job task"
+      },
+      "status": {
+        "created": "Created",
+        "confirmed": "Confirmed",
+        "canceled": "Canceled",
+        "queued": "Queued",
+        "processing": "Processing",
+        "completed": "Completed",
+        "error": "Error",
+        "paused": "Paused",
+        "resumed": "Resumed",
+        "unknown_code": "Status {code}"
+      },
+      "tags": {
+        "file_fallback": "File #{id}",
+        "queue_id": "Queue #{id}",
+        "requires_queue": "Requires queue",
+        "requires_csv": "Requires CSV",
+        "admin": "Admin",
+        "pinned_count": "{count} pinned",
+        "empty": "Empty",
+        "open": "Open",
+        "closed": "Closed",
+        "dock_right": "Right",
+        "dock_bottom": "Bottom",
+        "dock_float": "Float"
+      },
+      "footer": {
+        "navigate": "Navigate",
+        "open": "Open",
+        "close": "Close",
+        "result_count": "{count} result | {count} results"
+      },
+      "items": {
+        "dashboard": {
+          "title": "Dashboard",
+          "subtitle": "Analysis queue overview, task statuses, and job history",
+          "keywords": "home dashboard queue tasks jobs status"
+        },
+        "workspace": {
+          "title": "Workspace",
+          "subtitle": "Upload, inspect, profile, and select CSV datasets",
+          "keywords": "workspace files uploads csv datasets folders"
+        },
+        "analysis": {
+          "title": "Start Predictive Analysis",
+          "subtitle": "Configure features, preprocessing, and train supervised ML models",
+          "keywords": "train ml supervised learning analysis start predictive models"
+        },
+        "exploration": {
+          "title": "Results Exploration",
+          "subtitle": "Inspect splits, trained models, and evaluation plots",
+          "keywords": "exploration results supervised models evaluate"
+        },
+        "exp_datasets": {
+          "title": "Exploration: Datasets",
+          "subtitle": "Browse dataset resamples and trained models table",
+          "keywords": "exploration datasets splits resamples models subtab"
+        },
+        "exp_varimp": {
+          "title": "Exploration: Variable Importance",
+          "subtitle": "Ranked predictor importance across selected models",
+          "keywords": "exploration varimp variable importance features predictors ranking"
+        },
+        "exp_roc": {
+          "title": "Exploration: ROC Analysis",
+          "subtitle": "ROC curves, AUC comparisons, and PR metrics",
+          "keywords": "exploration roc auc curve precision recall classification"
+        },
+        "exp_summary": {
+          "title": "Exploration: Model Summary",
+          "subtitle": "Compare distributions and performance metrics across models",
+          "keywords": "exploration summary compare metrics boxplots models"
+        },
+        "exp_interpretation": {
+          "title": "Exploration: Model Interpretation",
+          "subtitle": "SHAP, feature effects, and explainability diagnostics",
+          "keywords": "exploration interpretation shap explainability dalex pdp"
+        },
+        "discovery": {
+          "title": "Data Discovery",
+          "subtitle": "Unsupervised exploration, dimensionality reduction & cohorts",
+          "keywords": "discovery unsupervised editing exploration eda"
+        },
+        "disc_overview": {
+          "title": "Data Discovery: Overview",
+          "subtitle": "Completeness, missingness, and feature distributions",
+          "keywords": "discovery overview missing values distributions eda"
+        },
+        "disc_correlation": {
+          "title": "Data Discovery: Correlation",
+          "subtitle": "Pairwise feature correlation matrices and significance",
+          "keywords": "discovery correlation corrplot pearson spearman matrix"
+        },
+        "disc_clustering": {
+          "title": "Data Discovery: Clustering",
+          "subtitle": "Hierarchical clustering and scaled expression heatmaps",
+          "keywords": "discovery clustering heatmap dendrogram unsupervised"
+        },
+        "disc_pca": {
+          "title": "Data Discovery: PCA",
+          "subtitle": "Principal component analysis, scree plots, and loadings",
+          "keywords": "discovery pca mca famd principal component biplot loadings"
+        },
+        "disc_tsne": {
+          "title": "Data Discovery: t-SNE",
+          "subtitle": "Nonlinear 2D Barnes-Hut t-SNE embedding and clustering",
+          "keywords": "discovery tsne t-sne embedding louvain dbscan kmeans"
+        },
+        "disc_umap": {
+          "title": "Data Discovery: UMAP",
+          "subtitle": "Topology-preserving 2D UMAP projection",
+          "keywords": "discovery umap manifold embedding projection"
+        },
+        "settings": {
+          "title": "Account Settings",
+          "subtitle": "Account profile, personal recovery key, and preferences",
+          "keywords": "settings profile preferences system configuration api recovery"
+        },
+        "admin_overview": {
+          "title": "Administration Center",
+          "subtitle": "Platform KPIs, R worker pool, users, SIMON tasks, storage & audit log",
+          "keywords": "admin administration center governance overview health"
+        },
+        "admin_users": {
+          "title": "Admin: Users, Roles & Invites",
+          "subtitle": "Manage user accounts, Global Admin roles, active sessions & invite codes",
+          "keywords": "admin users roles sessions invites registration suspend password"
+        },
+        "admin_queues": {
+          "title": "Admin: Global SIMON Tasks",
+          "subtitle": "Monitor, inspect, pause/cancel, or explore all users' ML queues",
+          "keywords": "admin queues simon tasks compute inspect pause cancel locks"
+        },
+        "admin_storage": {
+          "title": "Admin: Storage & Datasets",
+          "subtitle": "Cross-user file usage, CSV previews, and orphan artifact cleanup",
+          "keywords": "admin storage files datasets disk preview orphans cleanup"
+        },
+        "admin_catalog": {
+          "title": "Admin: ML Packages & Public Datasets",
+          "subtitle": "Enable/disable SIMON ML algorithms and curate Public Datasets",
+          "keywords": "admin packages algorithms catalog public datasets sync"
+        },
+        "admin_system": {
+          "title": "Admin: System Operations & Audit Log",
+          "subtitle": "R worker pool telemetry, repository updates, and admin audit trail",
+          "keywords": "admin system health update git logs audit trail"
+        },
+        "action_figure_pack": {
+          "title": "Open Publication Figure Pack (.zip)",
+          "subtitle": "Review pinned vector SVGs, copy auto-generated Methods, and export ZIP bundle",
+          "keywords": "figure pack pin svg zip publication bundle methods reproducibility manuscript export"
+        },
+        "action_open_assistant": {
+          "title": "Open AI Assistant",
+          "subtitle": "Ask context-aware questions about datasets, plots, QC, or models",
+          "keywords": "ai assistant chat llm copilot agy-api help ask explain prompt"
+        },
+        "action_terminal": {
+          "title": "Toggle Live Server Terminal",
+          "subtitle_open": "Currently open — press Enter to close drawer",
+          "subtitle_closed": "Inspect backend logs and live server console",
+          "keywords": "terminal logs console server drawer debug toggle"
+        },
+        "action_dock_right": {
+          "title": "Dock Terminal & AI to Right",
+          "subtitle": "Pin the console and AI assistant as a right split co-pilot rail",
+          "keywords": "terminal ai assistant dock right rail side split panel layout"
+        },
+        "action_dock_bottom": {
+          "title": "Dock Terminal & AI to Bottom",
+          "subtitle": "Pin the console and AI assistant as a bottom split drawer",
+          "keywords": "terminal ai assistant dock bottom drawer horizontal split panel layout"
+        },
+        "action_dock_float": {
+          "title": "Float Terminal & AI Window",
+          "subtitle": "Detach the console and AI assistant into a draggable floating window",
+          "keywords": "terminal ai assistant float window detach popout overlay panel layout"
+        },
+        "action_guide": {
+          "title": "Start Interactive Guide",
+          "subtitle": "Launch the step-by-step PANDORA walkthrough tour",
+          "keywords": "guide tour walkthrough help onboarding tutorial interactive"
+        },
+        "action_clear_plot_cache": {
+          "title": "Clear Local Plot Cache",
+          "subtitle": "Evict all locally cached plot responses from IndexedDB",
+          "keywords": "clear cache plots indexeddb refresh reset storage"
+        },
+        "action_settings": {
+          "title": "System Settings",
+          "subtitle": "Manage user profile, keys, and system configuration",
+          "keywords": "action system settings preferences profile"
+        }
+      },
+      "messages": {
+        "select_csv_analysis": "Select a CSV dataset in Workspace first to start predictive analysis.",
+        "select_csv_discovery": "Select a CSV dataset in Workspace first to open Data Discovery.",
+        "select_queue_exploration": "Select a completed analysis queue from the Dashboard first.",
+        "plot_cache_cleared": "Local plot cache cleared."
+      }
+    }
+  }
+}

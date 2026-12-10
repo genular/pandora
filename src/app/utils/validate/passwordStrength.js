@@ -1,7 +1,8 @@
 /*
- * Dependency-free password strength estimator and lockout countdown formatter.
+ * Password strength estimator and lockout countdown formatter.
  * Strictly ES5/ES2015 syntax for Vue 2.6 + Webpack 4 + Babel 6 compatibility.
  */
+import { tKey } from "@/utils/i18n";
 
 export function evaluatePasswordStrength(password) {
     var pwd = typeof password === "string" ? password : "";
@@ -49,10 +50,10 @@ export function evaluatePasswordStrength(password) {
     }
 
     var levels = {
-        1: { label: "Weak", color: "#dc2626" },
-        2: { label: "Fair", color: "#d97706" },
-        3: { label: "Good", color: "#0284c7" },
-        4: { label: "Strong", color: "#16a34a" },
+        1: { label: tKey("utils.core.password_strength.weak"), color: "#dc2626" },
+        2: { label: tKey("utils.core.password_strength.fair"), color: "#d97706" },
+        3: { label: tKey("utils.core.password_strength.good"), color: "#0284c7" },
+        4: { label: tKey("utils.core.password_strength.strong"), color: "#16a34a" },
     };
 
     return {

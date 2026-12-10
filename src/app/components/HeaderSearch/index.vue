@@ -1,6 +1,14 @@
 <template>
     <div :class="{'show':show}" class="header-search">
-        <el-button type="primary" icon="el-icon-search" round class="search-icon" @click.stop="click" ></el-button>
+        <el-button
+            type="primary"
+            icon="el-icon-search"
+            round
+            class="search-icon"
+            :aria-label="$t('components.HeaderSearch.toggle_search')"
+            :title="$t('components.HeaderSearch.toggle_search')"
+            @click.stop="click"
+        ></el-button>
 
         <el-select ref="headerSearchSelect" 
             v-model="search" 
@@ -8,7 +16,7 @@
             filterable 
             default-first-option 
             remote 
-            placeholder="Search" 
+            :placeholder="$t('components.HeaderSearch.placeholder')" 
             class="header-search-select" 
             @change="change">
                 <el-option v-for="item in options" 
@@ -25,6 +33,7 @@
 import Fuse from 'fuse.js'
 
 import path from 'path'
+import { generateRouteTitle } from '@/utils/i18n'
 
 export default {
     name: 'HeaderSearch',
@@ -43,7 +52,10 @@ export default {
         }
     },
     watch: {
-        routes() {
+        routes: function () {
+            this.searchPool = this.generateRoutes(this.routes)
+        },
+        '$i18n.locale': function () {
             this.searchPool = this.generateRoutes(this.routes)
         },
         searchPool(list) {
@@ -102,23 +114,27 @@ export default {
                 }]
             })
         },
+        generateRouteTitle: generateRouteTitle,
         // Filter out the routes that can be displayed in the sidebar
         // And generate the internationalized title
-        generateRoutes(routes, basePath = '/', prefixTitle = []) {
-            let res = []
+        generateRoutes: function (routes, basePath, prefixTitle) {
+            var resolvedBase = typeof basePath === 'string' ? basePath : '/'
+            var resolvedPrefix = Array.isArray(prefixTitle) ? prefixTitle : []
+            var list = Array.isArray(routes) ? routes : []
+            var res = []
 
-            for (const router of routes) {
+            for (var i = 0; i < list.length; i++) {
+                var router = list[i]
                 // skip hidden router
                 if (router.hidden) { continue }
 
-                const data = {
-                    path: path.resolve(basePath, router.path),
-                    title: [...prefixTitle]
+                var data = {
+                    path: path.resolve(resolvedBase, router.path),
+                    title: resolvedPrefix.slice()
                 }
 
                 if (router.meta && router.meta.title) {
-                    data.title = [...data.title, router.meta.title]
-                    console.log(data.title);
+                    data.title = data.title.concat([this.generateRouteTitle(router.meta.title)])
 
                     if (router.redirect !== 'noRedirect') {
                         // only push the routes with title
@@ -129,11 +145,9 @@ export default {
 
                 // recursive child routes
                 if (router.children) {
-
-                    const tempRoutes = this.generateRoutes(router.children, data.path, data.title)
-
+                    var tempRoutes = this.generateRoutes(router.children, data.path, data.title)
                     if (tempRoutes.length >= 1) {
-                        res = [...res, ...tempRoutes]
+                        res = res.concat(tempRoutes)
                     }
                 }
             }

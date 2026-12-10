@@ -4,56 +4,58 @@
         <div class="kpi-grid">
             <div class="kpi-card is-clickable" @click="$emit('navigate-tab', 'users')">
                 <div class="kpi-card__top">
-                    <span class="kpi-card__label">Users &amp; Sessions</span>
+                    <span class="kpi-card__label">{{ $t("views.admin.overview.kpi_users") }}</span>
                     <span class="kpi-card__icon is-indigo"><i class="el-icon-user-solid" aria-hidden="true"></i></span>
                 </div>
                 <div class="kpi-card__value">{{ users.total || 0 }}</div>
                 <div class="kpi-card__meta">
-                    <span class="meta-pill is-indigo">{{ users.global_admins || 0 }} Admin{{ users.global_admins === 1 ? "" : "s" }}</span>
-                    <span class="meta-pill is-emerald">{{ users.active_sessions || 0 }} Active session{{ users.active_sessions === 1 ? "" : "s" }}</span>
-                    <span v-if="users.suspended > 0" class="meta-pill is-rose">{{ users.suspended }} Suspended</span>
+                    <span class="meta-pill is-indigo">{{ $tc("views.admin.overview.admins_count", users.global_admins || 0, { count: users.global_admins || 0 }) }}</span>
+                    <span class="meta-pill is-emerald">{{ $tc("views.admin.overview.active_sessions_count", users.active_sessions || 0, { count: users.active_sessions || 0 }) }}</span>
+                    <span v-if="users.suspended > 0" class="meta-pill is-rose">{{ $t("views.admin.overview.suspended_count", { count: users.suspended }) }}</span>
                 </div>
             </div>
 
             <div class="kpi-card is-clickable" @click="$emit('navigate-tab', 'queues')">
                 <div class="kpi-card__top">
-                    <span class="kpi-card__label">SIMON Tasks &amp; Models</span>
+                    <span class="kpi-card__label">{{ $t("views.admin.overview.kpi_tasks") }}</span>
                     <span class="kpi-card__icon is-blue"><i class="el-icon-cpu" aria-hidden="true"></i></span>
                 </div>
                 <div class="kpi-card__value">{{ compute.total_queues || 0 }}</div>
                 <div class="kpi-card__meta">
-                    <span v-if="compute.active_queues > 0" class="meta-pill is-blue">{{ compute.active_queues }} Active</span>
-                    <span class="meta-pill is-emerald">{{ compute.completed_queues || 0 }} Done</span>
-                    <span class="meta-pill is-slate">{{ compute.succeeded_models || 0 }} / {{ compute.total_models || 0 }} Models</span>
+                    <span v-if="compute.active_queues > 0" class="meta-pill is-blue">{{ $t("views.admin.overview.active_count", { count: compute.active_queues }) }}</span>
+                    <span class="meta-pill is-emerald">{{ $t("views.admin.overview.done_count", { count: compute.completed_queues || 0 }) }}</span>
+                    <span class="meta-pill is-slate">{{ $t("views.admin.overview.models_ratio", { succeeded: compute.succeeded_models || 0, total: compute.total_models || 0 }) }}</span>
                 </div>
             </div>
 
             <div class="kpi-card is-clickable" @click="$emit('navigate-tab', 'storage')">
                 <div class="kpi-card__top">
-                    <span class="kpi-card__label">Workspace &amp; Artifact Storage</span>
+                    <span class="kpi-card__label">{{ $t("views.admin.overview.kpi_storage") }}</span>
                     <span class="kpi-card__icon is-amber"><i class="el-icon-coin" aria-hidden="true"></i></span>
                 </div>
                 <div class="kpi-card__value">{{ formatBytes(storage.total_bytes || 0) }}</div>
                 <div class="kpi-card__meta">
-                    <span class="meta-pill is-slate">{{ storage.uploaded_files || 0 }} CSVs ({{ formatBytes(storage.uploaded_bytes || 0) }})</span>
-                    <span class="meta-pill is-slate">{{ storage.artifact_files || 0 }} Artifacts</span>
+                    <span class="meta-pill is-slate">{{ $tc("views.admin.overview.csvs_summary", storage.uploaded_files || 0, { count: storage.uploaded_files || 0, size: formatBytes(storage.uploaded_bytes || 0) }) }}</span>
+                    <span class="meta-pill is-slate">{{ $tc("views.admin.overview.artifacts_count", storage.artifact_files || 0, { count: storage.artifact_files || 0 }) }}</span>
                 </div>
-                <div v-if="diskUsedPercent !== null" class="kpi-disk-bar" :title="diskTooltip">
-                    <div class="kpi-disk-bar__fill" :style="{ width: diskUsedPercent + '%' }"></div>
-                </div>
+                <help-tooltip v-if="diskUsedPercent !== null" :content="diskTooltip" :inline="false" placement="top">
+                    <div class="kpi-disk-bar">
+                        <div class="kpi-disk-bar__fill" :style="{ width: diskUsedPercent + '%' }"></div>
+                    </div>
+                </help-tooltip>
             </div>
 
             <div class="kpi-card is-clickable" @click="$emit('navigate-tab', 'catalog')">
                 <div class="kpi-card__top">
-                    <span class="kpi-card__label">ML Packages &amp; Catalog</span>
+                    <span class="kpi-card__label">{{ $t("views.admin.overview.kpi_catalog") }}</span>
                     <span class="kpi-card__icon is-emerald"><i class="el-icon-collection" aria-hidden="true"></i></span>
                 </div>
                 <div class="kpi-card__value">{{ catalog.installed_packages || 0 }} <small>/ {{ catalog.total_packages || 0 }}</small></div>
                 <div class="kpi-card__meta">
-                    <span class="meta-pill is-slate">Cls {{ catalog.classification_packages || 0 }}</span>
-                    <span class="meta-pill is-slate">Reg {{ catalog.regression_packages || 0 }}</span>
-                    <span class="meta-pill is-slate">Surv {{ catalog.survival_packages || 0 }}</span>
-                    <span class="meta-pill is-indigo">{{ catalog.public_datasets || 0 }} Public DBs</span>
+                    <span class="meta-pill is-slate">{{ $t("views.admin.overview.cls_count", { count: catalog.classification_packages || 0 }) }}</span>
+                    <span class="meta-pill is-slate">{{ $t("views.admin.overview.reg_count", { count: catalog.regression_packages || 0 }) }}</span>
+                    <span class="meta-pill is-slate">{{ $t("views.admin.overview.surv_count", { count: catalog.survival_packages || 0 }) }}</span>
+                    <span class="meta-pill is-indigo">{{ $tc("views.admin.overview.public_dbs_count", catalog.public_datasets || 0, { count: catalog.public_datasets || 0 }) }}</span>
                 </div>
             </div>
         </div>
@@ -62,14 +64,19 @@
         <div class="panel-card worker-strip-card">
             <div class="panel-card__header">
                 <div class="panel-card__title">
-                    <i class="el-icon-Connection" aria-hidden="true"></i>
-                    <span>R Compute &amp; Visualization Worker Pool</span>
+                    <i class="el-icon-connection" aria-hidden="true"></i>
+                    <span>{{ $t("views.admin.overview.worker_pool_title") }}</span>
+                    <help-tooltip
+                        :content="$t('views.admin.overview.worker_pool_tooltip')"
+                        :aria-label="$t('views.admin.overview.worker_pool_title')"
+                        placement="top"
+                    />
                     <span class="worker-summary-pill" :class="workersOnlineAll ? 'is-ok' : 'is-warn'">
-                        {{ workers.online_count || 0 }} / {{ workersTotalCount }} Online
+                        {{ $t("views.admin.overview.worker_online_ratio", { online: workers.online_count || 0, total: workersTotalCount }) }}
                     </span>
                 </div>
                 <el-button size="mini" plain icon="el-icon-setting" @click="$emit('navigate-tab', 'system')">
-                    System Diagnostics
+                    {{ $t("views.admin.overview.system_diagnostics") }}
                 </el-button>
             </div>
             <div class="worker-grid">
@@ -78,15 +85,31 @@
                     :key="node.name"
                     class="worker-chip"
                     :class="node.online ? 'is-online' : 'is-offline'"
-                    :title="node.max_cores ? node.name + ' (' + node.max_cores + ' cores max)' : node.name"
                 >
                     <span class="worker-chip__dot" aria-hidden="true"></span>
                     <div class="worker-chip__body">
-                        <div class="worker-chip__name">{{ node.name }}</div>
+                        <div class="worker-chip__name">
+                            <help-tooltip v-if="node.max_cores" :content="workerChipTooltip(node)" placement="top">
+                                <span>{{ node.name }}</span>
+                            </help-tooltip>
+                            <span v-else>{{ node.name }}</span>
+                        </div>
                         <div class="worker-chip__sub">
-                            :{{ node.port }} &middot; {{ node.service }}<span v-if="node.tier && node.tier !== node.service"> &middot; {{ node.tier }}</span>
-                            <span v-if="node.online && node.latency_ms !== null">&middot; {{ node.latency_ms }} ms</span>
-                            <span v-else-if="!node.online">&middot; unreachable</span>
+                            <span>:{{ node.port }} &middot; {{ node.service }}</span>
+                            <span v-if="node.tier && node.tier !== node.service" class="worker-chip__tier">
+                                &middot;
+                                <help-tooltip :content="workerTierTooltip(node)" :wrap-focusable="true" placement="top">
+                                    <span class="worker-chip__tier-label">{{ node.tier }}</span>
+                                </help-tooltip>
+                            </span>
+                            <help-tooltip
+                                v-else-if="node.service"
+                                :content="workerTierTooltip(node)"
+                                :aria-label="node.tier || node.service"
+                                placement="top"
+                            />
+                            <span v-if="node.online && node.latency_ms !== null">&middot; {{ $t("views.admin.overview.worker_latency", { ms: node.latency_ms }) }}</span>
+                            <span v-else-if="!node.online">&middot; {{ $t("views.admin.overview.worker_unreachable") }}</span>
                         </div>
                     </div>
                 </div>
@@ -99,17 +122,17 @@
                 <div class="panel-card__header">
                     <div class="panel-card__title">
                         <i class="el-icon-pie-chart" aria-hidden="true"></i>
-                        <span>User Storage &amp; Compute Footprint</span>
+                        <span>{{ $t("views.admin.overview.footprint_title") }}</span>
                     </div>
-                    <el-button size="mini" type="text" @click="$emit('navigate-tab', 'users')">Manage Users &rarr;</el-button>
+                    <el-button size="mini" type="text" @click="$emit('navigate-tab', 'users')">{{ $t("views.admin.overview.manage_users") }}</el-button>
                 </div>
-                <div v-if="perUserStorage.length === 0" class="empty-state-mini">No user records found.</div>
+                <div v-if="perUserStorage.length === 0" class="empty-state-mini">{{ $t("views.admin.overview.no_users") }}</div>
                 <div v-else class="user-footprint-list">
                     <div v-for="u in perUserStorage" :key="u.uid" class="footprint-row">
                         <div class="footprint-row__info">
                             <span class="footprint-row__name">@{{ u.username }}</span>
                             <span class="role-badge" :class="'is-' + roleMeta(u.account_type).tone">{{ roleMeta(u.account_type).label }}</span>
-                            <span class="footprint-row__stats">{{ u.queues_count }} task{{ u.queues_count === 1 ? "" : "s" }} &middot; {{ u.files_count }} file{{ u.files_count === 1 ? "" : "s" }}</span>
+                            <span class="footprint-row__stats">{{ $tc("views.admin.overview.tasks_count", u.queues_count || 0, { count: u.queues_count || 0 }) }} &middot; {{ $tc("views.admin.overview.files_count", u.files_count || 0, { count: u.files_count || 0 }) }}</span>
                             <strong class="footprint-row__bytes">{{ formatBytes(u.storage_bytes) }}</strong>
                         </div>
                         <div class="footprint-bar">
@@ -120,10 +143,10 @@
 
                 <div class="panel-divider"></div>
                 <div class="panel-card__subheader">
-                    <span>Recent SIMON Tasks Across Instance</span>
-                    <el-button size="mini" type="text" @click="$emit('navigate-tab', 'queues')">All Tasks &rarr;</el-button>
+                    <span>{{ $t("views.admin.overview.recent_tasks_title") }}</span>
+                    <el-button size="mini" type="text" @click="$emit('navigate-tab', 'queues')">{{ $t("views.admin.overview.all_tasks") }}</el-button>
                 </div>
-                <div v-if="recentQueues.length === 0" class="empty-state-mini">No SIMON tasks submitted yet.</div>
+                <div v-if="recentQueues.length === 0" class="empty-state-mini">{{ $t("views.admin.overview.no_tasks") }}</div>
                 <div v-else class="recent-list">
                     <div v-for="q in recentQueues" :key="q.queueID" class="recent-item">
                         <div class="recent-item__main">
@@ -133,7 +156,7 @@
                         </div>
                         <div class="recent-item__right">
                             <span class="status-pill" :class="'is-' + queueStatusMeta(q.status).tone">{{ queueStatusMeta(q.status).label }}</span>
-                            <el-button size="mini" plain @click="$emit('inspect-queue', q.queueID)">Inspect</el-button>
+                            <el-button size="mini" plain @click="$emit('inspect-queue', q.queueID)">{{ $t("views.admin.common.inspect") }}</el-button>
                         </div>
                     </div>
                 </div>
@@ -143,22 +166,30 @@
                 <div class="panel-card__header">
                     <div class="panel-card__title">
                         <i class="el-icon-document-checked" aria-hidden="true"></i>
-                        <span>Recent Administrator Audit Trail</span>
+                        <span>{{ $t("views.admin.overview.audit_title") }}</span>
                     </div>
-                    <el-button size="mini" type="text" @click="$emit('navigate-tab', 'system')">Full Audit Log &rarr;</el-button>
+                    <el-button size="mini" type="text" @click="$emit('navigate-tab', 'system')">{{ $t("views.admin.overview.full_audit_log") }}</el-button>
                 </div>
                 <div v-if="recentAudit.length === 0" class="empty-state-mini">
-                    No privileged administrative mutations logged yet. Actions performed in Administration Center are recorded here automatically.
+                    {{ $t("views.admin.overview.no_audit") }}
                 </div>
                 <div v-else class="audit-feed">
                     <div v-for="ev in recentAudit" :key="ev.id || ev.ts_iso" class="audit-feed__item">
                         <div class="audit-feed__top">
-                            <span class="audit-feed__action">{{ ev.action }}</span>
+                            <span class="audit-feed__action-wrap">
+                                <span class="audit-feed__action">{{ auditActionInfo(ev.action).label }}</span>
+                                <help-tooltip
+                                    v-if="auditActionInfo(ev.action).description"
+                                    :content="auditActionInfo(ev.action).description"
+                                    :aria-label="auditActionInfo(ev.action).label"
+                                    placement="top"
+                                />
+                            </span>
                             <span class="audit-feed__time">{{ ev.ts }}</span>
                         </div>
                         <div class="audit-feed__summary">{{ ev.summary }}</div>
                         <div class="audit-feed__actor">
-                            Actor: <strong>@{{ ev.actor_username }}</strong> &middot; Target: {{ ev.target }}
+                            {{ $t("views.admin.overview.audit_actor") }} <strong>@{{ ev.actor_username }}</strong> &middot; {{ $t("views.admin.overview.audit_target") }} {{ ev.target }}
                         </div>
                     </div>
                 </div>
@@ -168,6 +199,7 @@
 </template>
 
 <script>
+import { translateAdminAction } from "@/utils/i18n";
 import { formatBytes, formatDuration, roleMeta, queueStatusMeta } from "../adminUtils";
 
 export default {
@@ -236,7 +268,10 @@ export default {
             if (!isFinite(free) || !isFinite(total) || total <= 0) {
                 return "";
             }
-            return formatBytes(free) + " free of " + formatBytes(total) + " host volume";
+            return this.$t("views.admin.overview.disk_tooltip", {
+                free: formatBytes(free),
+                total: formatBytes(total),
+            });
         },
     },
     methods: {
@@ -244,6 +279,31 @@ export default {
         formatDuration: formatDuration,
         roleMeta: roleMeta,
         queueStatusMeta: queueStatusMeta,
+        auditActionInfo: function (action) {
+            return translateAdminAction(action);
+        },
+        workerChipTooltip: function (node) {
+            if (!node) {
+                return "";
+            }
+            return node.max_cores
+                ? this.$t("views.admin.overview.worker_chip_tooltip_cores", { name: node.name, cores: node.max_cores })
+                : node.name;
+        },
+        workerTierTooltip: function (node) {
+            if (!node) {
+                return "";
+            }
+            var rawTier = node.tier || node.service || "";
+            var svc = String(node.service || rawTier).toLowerCase();
+            if (svc.indexOf("analysis") !== -1) {
+                return this.$t("views.admin.overview.worker_tier_analysis_tooltip", { tier: rawTier });
+            }
+            if (svc.indexOf("plot") !== -1) {
+                return this.$t("views.admin.overview.worker_tier_plots_tooltip", { tier: rawTier });
+            }
+            return this.$t("views.admin.overview.worker_tier_generic_tooltip", { tier: rawTier });
+        },
         userStoragePct: function (bytes) {
             var total = Number(this.storage.total_bytes) || 0;
             var val = Number(bytes) || 0;
@@ -503,11 +563,17 @@ export default {
     }
 
     &__sub {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 2px;
         font-size: 11px;
         color: #64748b;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    }
+
+    &__tier-label {
+        border-bottom: 1px dotted #94a3b8;
+        cursor: help;
     }
 }
 
@@ -681,6 +747,12 @@ export default {
         justify-content: space-between;
         gap: 8px;
         margin-bottom: 3px;
+    }
+
+    &__action-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
     }
 
     &__action {

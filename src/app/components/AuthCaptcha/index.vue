@@ -1,7 +1,7 @@
 <template>
     <div class="auth-captcha-card" :class="{ 'has-error': Boolean(displayError), 'is-disabled': disabled }">
         <div class="auth-captcha-header">
-            <label :for="inputId" class="auth-captcha-label">Security verification</label>
+            <label :for="inputId" class="auth-captcha-label">{{ $t("components.AuthCaptcha.label") }}</label>
             <span class="auth-captcha-expiry" :class="{ 'is-expired': remainingSeconds === 0 }">
                 {{ expiryText }}
             </span>
@@ -12,19 +12,19 @@
                 <img
                     v-if="captcha && captcha.image"
                     :src="captcha.image"
-                    alt="Security verification code"
+                    :alt="$t('components.AuthCaptcha.image_alt')"
                     width="200"
                     height="64"
                     class="auth-captcha-img"
                 />
-                <div v-else class="auth-captcha-placeholder">Loading code...</div>
+                <div v-else class="auth-captcha-placeholder">{{ $t("components.AuthCaptcha.loading_code") }}</div>
             </div>
             <button
                 type="button"
                 class="auth-captcha-refresh"
                 :disabled="refreshing || disabled"
-                aria-label="Refresh security code"
-                title="Get a new code"
+                :aria-label="$t('components.AuthCaptcha.refresh_aria')"
+                :title="$t('components.AuthCaptcha.refresh_title')"
                 @click="handleRefresh"
             >
                 <i class="el-icon-refresh" :class="{ 'is-spinning': refreshing }" aria-hidden="true"></i>
@@ -42,7 +42,7 @@
             autocapitalize="characters"
             autocorrect="off"
             spellcheck="false"
-            :placeholder="'Enter ' + codeLength + '-character code'"
+            :placeholder="$t('components.AuthCaptcha.placeholder', { length: codeLength })"
             :aria-invalid="displayError ? 'true' : 'false'"
             :aria-describedby="displayError ? inputId + '-error' : inputId + '-hint'"
             class="auth-captcha-input"
@@ -53,7 +53,7 @@
             {{ displayError }}
         </div>
         <div v-else :id="inputId + '-hint'" class="auth-captcha-hint">
-            Letters are not case-sensitive.
+            {{ $t("components.AuthCaptcha.hint") }}
         </div>
     </div>
 </template>
@@ -105,14 +105,14 @@ export default {
         displayError() {
             return this.error || this.localError;
         },
-        expiryText() {
+        expiryText: function () {
             if (this.remainingSeconds === null) {
-                return "Expires in ~5 min";
+                return this.$t("components.AuthCaptcha.expires_default");
             }
             if (this.remainingSeconds <= 0) {
-                return "Code expired — refresh";
+                return this.$t("components.AuthCaptcha.expired");
             }
-            return "Expires in " + formatCountdown(this.remainingSeconds);
+            return this.$t("components.AuthCaptcha.expires_in", { time: formatCountdown(this.remainingSeconds) });
         },
     },
     watch: {
@@ -180,7 +180,7 @@ export default {
                             self.focus();
                         });
                     } else {
-                        self.localError = "Unable to refresh the security code. Please try again.";
+                        self.localError = self.$t("components.AuthCaptcha.refresh_failed");
                     }
                 })
                 .catch(function (error) {
@@ -200,9 +200,9 @@ export default {
                         self.$emit("rate-limited", retryAfter || 60);
                         self.localError =
                             (data && typeof data.message === "string" && data.message) ||
-                            "Too many code requests. Please pause a moment.";
+                            self.$t("components.AuthCaptcha.rate_limited");
                     } else {
-                        self.localError = "Unable to refresh the security code. Please try again.";
+                        self.localError = self.$t("components.AuthCaptcha.refresh_failed");
                     }
                 });
         },

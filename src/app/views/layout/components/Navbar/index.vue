@@ -20,12 +20,12 @@
             <button
                 type="button"
                 class="right-menu-item cmd-search-trigger"
-                :title="'Quick search (' + shortcutLabel + ')'"
-                aria-label="Open command palette"
+                :title="$t('views.layout.components.Navbar.quick_search_tooltip', { shortcut: shortcutLabel })"
+                :aria-label="$t('views.layout.components.Navbar.open_command_palette')"
                 @click="$emit('open-command-palette')"
             >
                 <i class="el-icon-search cmd-search-icon" aria-hidden="true"></i>
-                <span v-if="!isMobile" class="cmd-search-text">Search…</span>
+                <span v-if="!isMobile" class="cmd-search-text">{{ $t("views.layout.components.Navbar.search_ellipsis") }}</span>
                 <kbd v-if="!isMobile" class="cmd-search-kbd">{{ shortcutLabel }}</kbd>
             </button>
 
@@ -34,8 +34,8 @@
                 type="button"
                 class="right-menu-item ai-assistant-trigger"
                 :class="{ 'is-active': isAssistantActive }"
-                :title="'AI Assistant (' + aiShortcutLabel + ')'"
-                aria-label="AI Assistant"
+                :title="$t('views.layout.components.Navbar.ai_assistant_tooltip', { shortcut: aiShortcutLabel })"
+                :aria-label="$t('views.layout.components.Navbar.ai_assistant')"
                 :aria-pressed="String(isAssistantActive)"
                 @click="toggleAssistantPanel"
             >
@@ -49,7 +49,7 @@
                 >
                     <path d="M8 1.2l1.35 3.65L13 6.2l-3.65 1.35L8 11.2 6.65 7.55 3 6.2l3.65-1.35L8 1.2zm4.2 8.1l.68 1.82 1.82.68-1.82.68-.68 1.82-.68-1.82-1.82-.68 1.82-.68.68-1.82zM3.4 10.1l.52 1.38 1.38.52-1.38.52-.52 1.38-.52-1.38-1.38-.52 1.38-.52.52-1.38z" />
                 </svg>
-                <span class="ai-trigger-text">AI</span>
+                <span class="ai-trigger-text">{{ $t("views.layout.components.Navbar.ai_short") }}</span>
             </button>
 
             <error-log v-if="errorLogs.length > 0" class="right-menu-item error-logs"></error-log>

@@ -10,7 +10,7 @@
                     <div v-if="isValidating" class="validate-status-strip" role="status" aria-live="polite">
                         <i class="el-icon-loading status-spinner"></i>
                         <span class="status-text">
-                            {{ $te("views.apps.supervised_learning.analysis.components.StartButton.other.validating") ? $t("views.apps.supervised_learning.analysis.components.StartButton.other.validating") : "Validating dataset..." }}
+                            {{ $t("views.apps.supervised_learning.analysis.components.StartButton.other.validating") }}
                         </span>
                         <span class="status-elapsed">{{ formattedElapsed }}</span>
                         <el-button
@@ -21,7 +21,7 @@
                             icon="el-icon-close"
                             @click="cancelValidation"
                         >
-                            {{ $te("globals.buttons.cancel") ? $t("globals.buttons.cancel") : "Cancel" }}
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                     </div>
                     <el-button
@@ -34,7 +34,7 @@
                         :disabled="isValidateDisabled === true || isValidating"
                         @click="validateJob"
                     >
-                        Validate data
+                        {{ $t("views.apps.supervised_learning.analysis.components.StartButton.other.validate_data") }}
                     </el-button>
                 </div>
             </el-col>
@@ -50,16 +50,14 @@
             <div class="tip">
                 <div class="confirm-dialog-header">
                     <div>{{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.header") }}:</div>
-                    <el-tooltip placement="top">
-                        <div slot="content">
-                            {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.description") }}
-                        </div>
-                        <div class="sparsity-info">
-                            {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.title") }}
-                            <span style="font-weight: bold" v-if="datasetQueueSparsity !== false && !isNaN(datasetQueueSparsity)">{{ Math.round(datasetQueueSparsity * 100) }}%</span>
-                            <span style="font-weight: bold" v-else>Not calculated</span>
-                        </div>
-                    </el-tooltip>
+                    <div class="sparsity-info">
+                        {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.title") }}
+                        <span style="font-weight: bold" v-if="datasetQueueSparsity !== false && !isNaN(datasetQueueSparsity)">{{ Math.round(datasetQueueSparsity * 100) }}%</span>
+                        <span style="font-weight: bold" v-else>{{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.not_calculated") }}</span><help-tooltip
+                            :content="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.description')"
+                            :aria-label="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.sparsity.title')"
+                        ></help-tooltip>
+                    </div>
                 </div>
                 <el-tabs v-if="datasetResamples.length > 0" type="border-card">
                     <el-tab-pane
@@ -110,6 +108,8 @@
                                         type="primary"
                                         size="small"
                                         :loading="downloadingResampleId === scope.row.id"
+                                        :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.download_resample')"
+                                        :aria-label="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.download_resample')"
                                         @click.native.prevent="downloadResampleDataset(scope.$index, index)"
                                         icon="el-icon-download"
                                         circle
@@ -125,7 +125,15 @@
                                         <div v-for="(message, messageIndex) in scope.row.message" :key="messageIndex">
                                             {{ formatResampleErrorMessage(message) }} {{ message.data }}
                                         </div>
-                                        <el-button slot="reference" type="danger" size="small" icon="el-icon-warning" circle></el-button>
+                                        <el-button
+                                            slot="reference"
+                                            type="danger"
+                                            size="small"
+                                            icon="el-icon-warning"
+                                            :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.view_resample_errors')"
+                                            :aria-label="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.table.view_resample_errors')"
+                                            circle
+                                        ></el-button>
                                     </el-popover>
                                 </template>
                             </el-table-column>
@@ -168,7 +176,7 @@
 
         <!-- Safe Vue-rendered Validation Issues / Invalid Columns Recovery Dialog -->
         <el-dialog
-            :title="$te('views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.title') ? $t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.title') : 'Dataset validation issue'"
+            :title="$t('views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.title')"
             :visible.sync="validationIssueDialogVisible"
             width="560px"
             :close-on-click-modal="false"
@@ -187,7 +195,7 @@
 
                 <div v-if="invalidColumnsList.length > 0" class="invalid-columns-section">
                     <div class="invalid-columns-heading">
-                        {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.columns_heading") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.columns_heading") : "Affected columns" }}
+                        {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.columns_heading") }}
                         ({{ invalidColumnsList.length }}):
                     </div>
                     <div class="invalid-columns-chips">
@@ -201,12 +209,12 @@
                         >{{ col }}</el-tag>
                     </div>
                     <p class="invalid-columns-hint">
-                        {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.recovery_hint") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.recovery_hint") : "These columns contain missing or non-numeric values. You can impute missing numeric values with medianImpute or exclude these columns and re-validate immediately." }}
+                        {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.recovery_hint") }}
                     </p>
                 </div>
             </div>
             <span slot="footer" class="dialog-footer validation-issue-footer">
-                <el-button size="small" @click="validationIssueDialogVisible = false">Close</el-button>
+                <el-button size="small" @click="validationIssueDialogVisible = false">{{ $t("globals.buttons.close") }}</el-button>
                 <el-button
                     v-if="invalidColumnsList.length > 0"
                     size="small"
@@ -216,7 +224,7 @@
                     :loading="isApplyingRecovery"
                     @click="excludeInvalidColumnsAndRevalidate"
                 >
-                    {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.exclude_and_revalidate") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.exclude_and_revalidate") : "Exclude these columns & Re-validate" }}
+                    {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.exclude_and_revalidate") }}
                 </el-button>
                 <el-button
                     v-if="invalidColumnsList.length > 0"
@@ -226,7 +234,7 @@
                     :loading="isApplyingRecovery"
                     @click="addMedianImputeAndRevalidate"
                 >
-                    {{ $te("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.impute_and_revalidate") ? $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.impute_and_revalidate") : "Add medianImpute & Re-validate" }}
+                    {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.impute_and_revalidate") }}
                 </el-button>
             </span>
         </el-dialog>
@@ -756,7 +764,11 @@ export default {
                 for (var w = 0; w < list.length; w++) {
                     var warn = list[w];
                     if (warn && (warn.code === "P_GE_N_UNREGULARIZED" || warn.code === "SMALL_N_COLLAPSE")) {
-                        reasons.push(warn.code === "SMALL_N_COLLAPSE" ? "small-N collapse risk" : "overparameterized (P >= N)");
+                        reasons.push(
+                            warn.code === "SMALL_N_COLLAPSE"
+                                ? this.$t("views.apps.supervised_learning.analysis.components.StartButton.regime_advisory.small_n_collapse")
+                                : this.$t("views.apps.supervised_learning.analysis.components.StartButton.regime_advisory.overparameterized")
+                        );
                     }
                 }
                 if (reasons.length > 0) {
@@ -766,15 +778,15 @@ export default {
             if (flagged.length === 0) {
                 return "";
             }
-            var preview = flagged.slice(0, 3).join("; ") + (flagged.length > 3 ? "; +" + (flagged.length - 3) + " more" : "");
-            return (
-                flagged.length +
-                " selected algorithm" +
-                (flagged.length === 1 ? "" : "s") +
-                " flagged for this cohort regime (e.g. " +
-                preview +
-                ") — review recommended, launch remains allowed."
+            var preview = flagged.slice(0, 3).join("; ") + (
+                flagged.length > 3
+                    ? this.$t("views.apps.supervised_learning.analysis.components.StartButton.regime_advisory.more_suffix", { count: flagged.length - 3 })
+                    : ""
             );
+            return this.$tc("views.apps.supervised_learning.analysis.components.StartButton.regime_advisory.summary", flagged.length, {
+                count: flagged.length,
+                preview: preview
+            });
         },
         imbalanceSampling() {
             return (this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisImbalanceSampling : "none") || "none";
@@ -798,26 +810,19 @@ export default {
             if (code && this.$te(key)) {
                 return this.$t(key);
             }
-            var fallbackMap = {
-                missing_outcome: "Selected outcome column has missing values in this resample.",
-                insufficient_classes: "Too few samples per class in this resample partition.",
-                zero_variance: "Selected features have zero variance in this resample.",
-                insufficient_events: "Too few survival events in this resample partition.",
-                insufficient_survival_events: "Too few survival events in this resample partition.",
-                insufficient_samples: "Too few valid samples in this resample partition.",
-                split_too_small: "Resample test holdout is too small for reliable evaluation.",
-                non_numeric_outcome: "Selected outcome must be numeric in this mode.",
-                insufficient_unique_values: "Too few distinct outcome values in this resample.",
-                invalid_regression_unique_values: "Regression requires at least 5 distinct numeric outcome values.",
-                insufficient_group_levels: "Group-blocked splitting requires at least 2 distinct subject/group IDs."
-            };
-            if (code && fallbackMap[code]) {
-                return fallbackMap[code];
-            }
             if (message && message.message) {
                 return String(message.message);
             }
-            return code ? code.replace(/_/g, " ") : "Resample partition failed validation.";
+            return code ? code.replace(/_/g, " ") : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.errors_resample.messages.generic_failed");
+        },
+        getOutcomeModeLabel: function (mode) {
+            if (mode === "regression") {
+                return this.$t("globals.common.regression");
+            }
+            if (mode === "survival") {
+                return this.$t("globals.common.survival");
+            }
+            return this.$t("globals.common.classification");
         },
         startElapsedTimer() {
             this.stopElapsedTimer();
@@ -845,7 +850,7 @@ export default {
             this.stopElapsedTimer();
             this.$message({
                 type: "info",
-                message: "Validation request cancelled.",
+                message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.validation_canceled"),
             });
         },
         downloadResampleDataset(rowIndex, resampleIndex) {
@@ -858,7 +863,7 @@ export default {
             ApiGenarateFileDownloadLink({ downloadType: "resample", recordID: item.id })
                 .then((response) => {
                     if (response && response.data && response.data.success === true && response.data.message.length > 0) {
-                        this.$alert(downloadItemsTemplate(response.data.message), "Download links", {
+                        this.$alert(downloadItemsTemplate(response.data.message), this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.download_links.title"), {
                             dangerouslyUseHTMLString: true,
                             callback: () => {},
                         });
@@ -928,9 +933,7 @@ export default {
             this.processTask().catch(() => {
                 this.$message({
                     type: "error",
-                    message: this.$te("views.apps.supervised_learning.analysis.components.StartButton.other.submit_failed")
-                        ? this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.submit_failed")
-                        : "Unable to submit analysis task to the server. Please try again.",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.submit_failed"),
                 });
             });
         },
@@ -1003,8 +1006,8 @@ export default {
                     if (!seenCodes.invalid_columns) {
                         seenCodes.invalid_columns = true;
                         issueCards.push({
-                            title: "Invalid or missing column values detected",
-                            description: "One or more selected columns contain missing (NA) or non-numeric entries.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_columns.title"),
+                            description: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_columns.description"),
                             type: "warning",
                         });
                     }
@@ -1012,8 +1015,8 @@ export default {
                     if (!seenCodes.no_resamples) {
                         seenCodes.no_resamples = true;
                         issueCards.push({
-                            title: "No valid resamples could be generated",
-                            description: "Adjust your selected predictors, enable imputation (e.g., medianImpute), or change the partition split.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.no_resamples.title"),
+                            description: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.no_resamples.description"),
                             type: "warning",
                         });
                     }
@@ -1021,8 +1024,8 @@ export default {
                     if (!seenCodes.queue_exists) {
                         seenCodes.queue_exists = true;
                         issueCards.push({
-                            title: "An identical analysis queue already exists",
-                            description: "Check your Dashboard for an existing job with the same dataset, features, models, and preprocessing settings.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.queue_exists.title"),
+                            description: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.queue_exists.description"),
                             type: "info",
                         });
                     }
@@ -1030,8 +1033,8 @@ export default {
                     if (!seenCodes.source_not_found) {
                         seenCodes.source_not_found = true;
                         issueCards.push({
-                            title: "Source dataset file not found",
-                            description: "The selected workspace file could not be accessed on the server. Return to Workspace and re-select or re-upload the file.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.source_not_found.title"),
+                            description: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.source_not_found.description"),
                             type: "error"
                         });
                     }
@@ -1039,8 +1042,8 @@ export default {
                     if (!seenCodes.conflicting_preprocess) {
                         seenCodes.conflicting_preprocess = true;
                         issueCards.push({
-                            title: "Conflicting preprocessing methods",
-                            description: msg.data ? String(msg.data) : "One or more selected preprocessing transformations cannot be combined (for example, CLR with standardization/BoxCox/YeoJohnson, or multiple imputation/transformation methods).",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.conflicting_preprocess.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.conflicting_preprocess.description"),
                             type: "error"
                         });
                     }
@@ -1048,8 +1051,8 @@ export default {
                     if (!seenCodes.missing_survival_time) {
                         seenCodes.missing_survival_time = true;
                         issueCards.push({
-                            title: "Survival Time Column required",
-                            description: "Select a numeric follow-up time column in Step 1 before starting a Survival Analysis job.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.missing_survival_time.title"),
+                            description: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.missing_survival_time.description"),
                             type: "error"
                         });
                     }
@@ -1057,8 +1060,8 @@ export default {
                     if (!seenCodes.invalid_survival_time_column) {
                         seenCodes.invalid_survival_time_column = true;
                         issueCards.push({
-                            title: "Invalid Survival Time Column selection",
-                            description: msg.data ? String(msg.data) : "The selected survival time column is missing from the dataset or conflicts with the outcome/group column.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_time_column.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_time_column.description"),
                             type: "error"
                         });
                     }
@@ -1066,8 +1069,8 @@ export default {
                     if (!seenCodes.invalid_survival_time) {
                         seenCodes.invalid_survival_time = true;
                         issueCards.push({
-                            title: "Invalid survival follow-up times",
-                            description: msg.data ? String(msg.data) : "Survival follow-up time must contain strictly numeric, non-negative (> 0) values without excessive missing entries.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_time.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_time.description"),
                             type: "error"
                         });
                     }
@@ -1075,8 +1078,8 @@ export default {
                     if (!seenCodes.invalid_survival_event_levels) {
                         seenCodes.invalid_survival_event_levels = true;
                         issueCards.push({
-                            title: "Invalid survival event indicator",
-                            description: msg.data ? String(msg.data) : "Survival event outcome must be binary (0 = censored, 1 = event).",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_event_levels.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_event_levels.description"),
                             type: "error"
                         });
                     }
@@ -1084,8 +1087,8 @@ export default {
                     if (!seenCodes.insufficient_survival_events) {
                         seenCodes.insufficient_survival_events = true;
                         issueCards.push({
-                            title: "Too few survival events",
-                            description: msg.data ? String(msg.data) : "At least several observed events (status = 1) are required in both training and test splits for survival modeling.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.insufficient_survival_events.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.insufficient_survival_events.description"),
                             type: "warning"
                         });
                     }
@@ -1093,8 +1096,8 @@ export default {
                     if (!seenCodes.invalid_group_column) {
                         seenCodes.invalid_group_column = true;
                         issueCards.push({
-                            title: "Invalid Subject / Group ID Column",
-                            description: msg.data ? String(msg.data) : "The selected Subject / Group ID column was not found or overlaps with the outcome or survival time column.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_group_column.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_group_column.description"),
                             type: "error"
                         });
                     }
@@ -1102,8 +1105,8 @@ export default {
                     if (!seenCodes.insufficient_group_levels) {
                         seenCodes.insufficient_group_levels = true;
                         issueCards.push({
-                            title: "Too few unique Subject / Group IDs",
-                            description: msg.data ? String(msg.data) : "Group-blocked splitting requires at least 2 distinct subject/group IDs to form train and test partitions without leakage.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.insufficient_group_levels.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.insufficient_group_levels.description"),
                             type: "error"
                         });
                     }
@@ -1111,8 +1114,8 @@ export default {
                     if (!seenCodes.invalid_survival_packages) {
                         seenCodes.invalid_survival_packages = true;
                         issueCards.push({
-                            title: "Selected models do not support Survival Analysis",
-                            description: msg.data ? String(msg.data) : "Clear incompatible models in Step 2 and select models marked as Survival-compatible.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_packages.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_survival_packages.description"),
                             type: "error"
                         });
                     }
@@ -1120,8 +1123,8 @@ export default {
                     if (!seenCodes.invalid_regression_packages) {
                         seenCodes.invalid_regression_packages = true;
                         issueCards.push({
-                            title: "Selected models do not support Continuous Regression",
-                            description: msg.data ? String(msg.data) : "Clear classification-only models in Step 2 and select Regression-compatible models.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_regression_packages.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.invalid_regression_packages.description"),
                             type: "error"
                         });
                     }
@@ -1129,8 +1132,8 @@ export default {
                     if (!seenCodes.non_numeric_regression_outcome) {
                         seenCodes.non_numeric_regression_outcome = true;
                         issueCards.push({
-                            title: "Outcome variable is not numeric",
-                            description: msg.data ? String(msg.data) : "Continuous Regression mode requires a numeric response column.",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.non_numeric_regression_outcome.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.non_numeric_regression_outcome.description"),
                             type: "error"
                         });
                     }
@@ -1138,15 +1141,15 @@ export default {
                     if (!seenCodes.insufficient_regression_unique_values) {
                         seenCodes.insufficient_regression_unique_values = true;
                         issueCards.push({
-                            title: "Too few distinct outcome values for Regression",
-                            description: msg.data ? String(msg.data) : "Continuous Regression requires at least 5 distinct numeric values (use Classification mode for categorical or binary targets).",
+                            title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.insufficient_regression_unique_values.title"),
+                            description: msg.data ? String(msg.data) : this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.codes.insufficient_regression_unique_values.description"),
                             type: "warning"
                         });
                     }
                 } else if (code) {
                     var fallbackDesc = msg.data ? String(msg.data) : "";
                     issueCards.push({
-                        title: "Validation error: " + String(code),
+                        title: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.unknown_title", { code: String(code) }),
                         description: fallbackDesc,
                         type: "error",
                     });
@@ -1156,7 +1159,7 @@ export default {
             if (issueCards.length === 0) {
                 issueCards.push({
                     title: this.$t("globals.errors.request_general"),
-                    description: "Pre-analysis validation failed without additional server details.",
+                    description: this.$t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.validation_issues.no_details"),
                     type: "error",
                 });
             }
@@ -1178,7 +1181,7 @@ export default {
             this.validationIssueDialogVisible = false;
             this.$message({
                 type: "info",
-                message: "Added medianImpute preprocessing. Re-validating dataset...",
+                message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.added_median_impute_revalidating"),
             });
             this.$nextTick(() => {
                 this.validateJob();
@@ -1277,7 +1280,7 @@ export default {
                     } else if (isAllSwitch) {
                         this.$message({
                             type: "warning",
-                            message: "Could not resolve column positions automatically. Please exclude them manually in the Exclude dropdown.",
+                            message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.exclude_resolve_manual"),
                         });
                         return;
                     }
@@ -1300,7 +1303,7 @@ export default {
                             this.validationIssueDialogVisible = false;
                             this.$message({
                                 type: "warning",
-                                message: "All explicitly selected predictors were excluded. Please select at least one valid predictor column.",
+                                message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.all_predictors_excluded"),
                             });
                             return;
                         }
@@ -1309,7 +1312,7 @@ export default {
                     this.validationIssueDialogVisible = false;
                     this.$message({
                         type: "info",
-                        message: "Excluded " + cols.length + " column" + (cols.length === 1 ? "" : "s") + ". Re-validating dataset...",
+                        message: this.$tc("views.apps.supervised_learning.analysis.components.StartButton.messages.excluded_columns_revalidating", cols.length, { count: cols.length }),
                     });
                     this.$nextTick(() => {
                         this.validateJob();
@@ -1319,7 +1322,7 @@ export default {
                     this.isApplyingRecovery = false;
                     this.$message({
                         type: "error",
-                        message: "Failed to resolve invalid columns for exclusion.",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.exclude_resolve_failed"),
                     });
                 });
         },
@@ -1349,7 +1352,10 @@ export default {
                         return pkg.label || pkg.internal_id || String(pkg.id);
                     }).join(", ");
                     message_warnings.push(
-                        "Selected model(s) are incompatible with " + (this.outcomeMode || "classification") + " mode or outcome classes (" + badNames + "). Remove or replace disabled models in Step 2."
+                        this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.incompatible_models", {
+                            mode: this.getOutcomeModeLabel(this.outcomeMode || "classification"),
+                            models: badNames
+                        })
                     );
                 }
             }
@@ -1377,12 +1383,12 @@ export default {
 
             if (currentOutcomeMode === "survival") {
                 if (!survCol || !survRemapped) {
-                    message_warnings.push("Survival Analysis mode requires selecting a Survival Time Column in Step 1.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.survival_time_required"));
                 } else if (
                     survRemapped === outcomeRemapped ||
                     (outcomeOriginal && survOriginal && survOriginal === outcomeOriginal)
                 ) {
-                    message_warnings.push("Survival Time Column must be different from the Survival Event (Outcome) column.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.survival_time_same_as_outcome"));
                 }
             }
 
@@ -1391,14 +1397,14 @@ export default {
                     grpRemapped === outcomeRemapped ||
                     (outcomeOriginal && grpOriginal && grpOriginal === outcomeOriginal)
                 ) {
-                    message_warnings.push("Subject / Group ID Column must be different from the Response / Outcome column.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.group_same_as_outcome"));
                 }
                 if (
                     currentOutcomeMode === "survival" &&
                     survRemapped &&
                     (grpRemapped === survRemapped || (grpOriginal && survOriginal && grpOriginal === survOriginal))
                 ) {
-                    message_warnings.push("Subject / Group ID Column must be different from the Survival Time Column.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.group_same_as_survival_time"));
                 }
             }
 
@@ -1409,10 +1415,10 @@ export default {
 
             if (batchCol) {
                 if (firstOutcome && isSameColumnRef(batchCol, firstOutcome)) {
-                    message_warnings.push("Batch / Plate / Site Column must be different from the Response / Outcome column.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.batch_same_as_outcome"));
                 }
                 if (currentOutcomeMode === "survival" && survCol && isSameColumnRef(batchCol, survCol)) {
-                    message_warnings.push("Batch / Plate / Site Column must be different from the Survival Time Column.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.batch_same_as_survival_time"));
                 }
             }
 
@@ -1420,20 +1426,20 @@ export default {
                 for (var rc = 0; rc < residCovCols.length; rc++) {
                     var covItem = residCovCols[rc];
                     if (firstOutcome && isSameColumnRef(covItem, firstOutcome)) {
-                        message_warnings.push("Nuisance covariate '" + covItem.original + "' must be different from the Response / Outcome column.");
+                        message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.covariate_same_as_outcome", { column: covItem.original }));
                     }
                     if (currentOutcomeMode === "survival" && survCol && isSameColumnRef(covItem, survCol)) {
-                        message_warnings.push("Nuisance covariate '" + covItem.original + "' must be different from the Survival Time Column.");
+                        message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.covariate_same_as_survival_time", { column: covItem.original }));
                     }
                 }
             }
 
             if (timeCol) {
                 if (firstOutcome && isSameColumnRef(timeCol, firstOutcome)) {
-                    message_warnings.push("Timepoint / Visit Column must be different from the Response / Outcome column.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.timepoint_same_as_outcome"));
                 }
                 if (currentOutcomeMode === "survival" && survCol && isSameColumnRef(timeCol, survCol)) {
-                    message_warnings.push("Timepoint / Visit Column must be different from the Survival Time Column.");
+                    message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.timepoint_same_as_survival_time"));
                 }
             }
 
@@ -1452,10 +1458,10 @@ export default {
                         outcomeMeta.unique_count !== null &&
                         Number(outcomeMeta.unique_count) < 5
                     ) {
-                        message_warnings.push("Regression mode requires a numeric outcome with at least 5 distinct values.");
+                        message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.regression_min_unique"));
                     }
                     if (outcomeMeta.data_type === "character" || outcomeMeta.data_type === "factor" || outcomeMeta.numeric === false) {
-                        message_warnings.push("Regression mode requires a numeric outcome variable.");
+                        message_warnings.push(this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.regression_numeric_required"));
                     }
                 }
             }
@@ -1471,7 +1477,7 @@ export default {
                 if (totalRows > 0 && Math.floor((totalRows * testPct) / 100) < 5) {
                     this.$message({
                         type: "warning",
-                        message: "Test holdout appears smaller than 5 rows; consider decreasing the train split percentage for stable regression metrics."
+                        message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.warnings.regression_small_holdout")
                     });
                 }
             }

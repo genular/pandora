@@ -63,7 +63,7 @@ export default {
                 "X-Token": this.authToken || "failed",
                 "U-Path": this.workingDirectory
             },
-            dictMaxFilesExceeded: "You can not upload any more files.",
+            dictMaxFilesExceeded: this.$t("views.workspace.components.dropzone.messages.max_files_exceeded"),
             previewTemplate: `
                 <div class="dz-preview dz-file-preview">
                     <div class="dz-image" style="width: ${this.thumbnailWidth}px; height: ${this.thumbnailHeight}px" >
@@ -253,7 +253,7 @@ export default {
                     if (file) {
                         file._uploadFailed = true;
                     }
-                    vm.$emit("dropzone-error", file, "Upload timed out. Please check your connection and try again.", xhr);
+                    vm.$emit("dropzone-error", file, vm.$t("views.workspace.components.dropzone.messages.upload_timeout"), xhr);
                 };
             }
         });

@@ -1,9 +1,10 @@
 import Vue from "vue";
 import Clipboard from "clipboard";
+import { tKey } from "@/utils/i18n";
 
 function clipboardSuccess() {
     Vue.prototype.$message({
-        message: "Copy successfully",
+        message: tKey("utils.core.clipboard.success"),
         type: "success",
         duration: 1500
     });
@@ -11,22 +12,24 @@ function clipboardSuccess() {
 
 function clipboardError() {
     Vue.prototype.$message({
-        message: "Copy failed",
+        message: tKey("utils.core.clipboard.failed"),
         type: "error"
     });
 }
 
 export default function handleClipboard(text, event) {
-    const clipboard = new Clipboard(event.target, {
-        text: () => text
+    var clipboard = new Clipboard(event.target, {
+        text: function () {
+            return text;
+        }
     });
-    clipboard.on("success", () => {
+    clipboard.on("success", function () {
         clipboardSuccess();
         clipboard.off("error");
         clipboard.off("success");
         clipboard.destroy();
     });
-    clipboard.on("error", () => {
+    clipboard.on("error", function () {
         clipboardError();
         clipboard.off("error");
         clipboard.off("success");

@@ -5,17 +5,17 @@
                 size="mini"
                 plain
                 icon="el-icon-picture-outline"
-                title="Download PNG image (2x)"
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.png_title')"
                 @click="exportChartPng"
-            >PNG</el-button>
+            >{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.png") }}</el-button>
             <el-button
                 size="mini"
                 type="success"
                 plain
                 icon="el-icon-download"
-                title="Download vector SVG"
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.svg_title')"
                 @click="exportChartSvg"
-            >SVG</el-button>
+            >{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.svg") }}</el-button>
             <el-button
                 size="mini"
                 plain
@@ -23,9 +23,9 @@
                 :class="{ 'is-pinned': isPinned }"
                 :loading="pinBusy"
                 :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
-                :title="isPinned ? 'Remove figure from Publication Pack' : 'Pin figure to Publication Pack (.zip)'"
+                :title="isPinned ? $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.unpin_title') : $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.pin_title')"
                 @click="handleTogglePin"
-            >{{ isPinned ? "Pinned" : "+ Pin" }}</el-button>
+            >{{ isPinned ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbar.pin") }}</el-button>
         </div>
         <div ref="chartEl" :class="className" :style="{ height: height, width: '100%' }"></div>
     </div>
@@ -70,8 +70,8 @@ export default {
         };
     },
     computed: {
-        exportTitle() {
-            return "Feature Summary Distribution Pie Charts";
+        exportTitle: function () {
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.pie_title");
         },
         exportFilename() {
             var parts = ["exploration"];
@@ -88,6 +88,11 @@ export default {
         isPinned() {
             void this.figurePackTick;
             return isFigurePinned(this.pinSignature);
+        },
+    },
+    watch: {
+        "$i18n.locale": function () {
+            this.initChart();
         },
     },
     mounted() {
@@ -157,11 +162,11 @@ export default {
                 });
                 var ok = downloadBase64Png(dataUrl, this.exportFilename);
                 if (!ok && this.$message) {
-                    this.$message.error("Unable to export PNG file.");
+                    this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.messages.export_png_error"));
                 }
             } catch (e) {
                 if (this.$message) {
-                    this.$message.error("Unable to export PNG file.");
+                    this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.messages.export_png_error"));
                 }
             }
         },
@@ -173,7 +178,7 @@ export default {
             var svgText = renderEchartsOptionToSvg(echarts, this._lastChartOption, dims.width, dims.height);
             if (!svgText) {
                 if (this.$message) {
-                    this.$message.warning("Unable to export SVG right now.");
+                    this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.messages.export_svg_warning"));
                 }
                 return;
             }
@@ -205,7 +210,7 @@ export default {
                 }
                 if (!svgText && !pngBase64) {
                     if (this.$message) {
-                        this.$message.warning("No rendered chart available to pin.");
+                        this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.messages.no_chart_to_pin"));
                     }
                     return;
                 }
@@ -224,16 +229,16 @@ export default {
                     self.figurePackTick += 1;
                     if (self.$message) {
                         if (res && res.pinned) {
-                            self.$message.success("Pinned figure to Publication Pack.");
+                            self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.messages.pinned_success"));
                         } else {
-                            self.$message.info("Removed figure from Publication Pack.");
+                            self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.messages.unpinned_info"));
                         }
                     }
                 })
                 .catch(function (err) {
                     self.pinBusy = false;
                     if (self.$message) {
-                        self.$message.warning((err && err.message) || "Could not update Publication Pack.");
+                        self.$message.warning((err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.messages.pin_update_error"));
                     }
                 });
         },
@@ -241,7 +246,13 @@ export default {
             if (!this.$refs.chartEl) {
                 return;
             }
+            if (this.chart) {
+                this.chart.dispose();
+                this.chart = null;
+            }
             this.chart = echarts.init(this.$refs.chartEl, "macarons");
+            var trainingLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.categories.training");
+            var testingLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.categories.testing");
 
             var chartOptions = {
                 legend: {},
@@ -258,12 +269,12 @@ export default {
                     feature: {
                         saveAsImage: {
                             type: "png",
-                            title: "save as image",
+                            title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbox.save_as_image"),
                             name: "chart",
                         },
                         dataView: {
                             show: true,
-                            title: "show data",
+                            title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.toolbox.show_data"),
                         },
                     },
                 },
@@ -272,43 +283,43 @@ export default {
                 },
                 series: [
                     {
-                        name: "min distribution",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.series.min_distribution"),
                         type: "pie",
                         radius: "28%",
                         center: ["25%", "30%"],
                         data: [
-                            { value: 25, name: "Training" },
-                            { value: 75, name: "Testing" },
+                            { value: 25, name: trainingLabel },
+                            { value: 75, name: testingLabel },
                         ],
                     },
                     {
-                        name: "max distribution",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.series.max_distribution"),
                         type: "pie",
                         radius: "28%",
                         center: ["75%", "30%"],
                         data: [
-                            { value: 50, name: "Training" },
-                            { value: 50, name: "Testing" },
+                            { value: 50, name: trainingLabel },
+                            { value: 50, name: testingLabel },
                         ],
                     },
                     {
-                        name: "median",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.series.median"),
                         type: "pie",
                         radius: "28%",
                         center: ["25%", "75%"],
                         data: [
-                            { value: 50, name: "Training" },
-                            { value: 50, name: "Testing" },
+                            { value: 50, name: trainingLabel },
+                            { value: 50, name: testingLabel },
                         ],
                     },
                     {
-                        name: "unique values",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.otherDistributionTab.charts.series.unique_values"),
                         type: "pie",
                         radius: "28%",
                         center: ["75%", "75%"],
                         data: [
-                            { value: 50, name: "Training" },
-                            { value: 50, name: "Testing" },
+                            { value: 50, name: trainingLabel },
+                            { value: 50, name: testingLabel },
                         ],
                     },
                 ],

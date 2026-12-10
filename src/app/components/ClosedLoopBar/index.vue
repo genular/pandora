@@ -1,31 +1,34 @@
 <template>
-    <div v-if="shouldRender" class="closed-loop-bar-host" role="navigation" aria-label="Closed-loop analysis workflow">
+    <div v-if="shouldRender" class="closed-loop-bar-host" role="navigation" :aria-label="$t('components.ClosedLoopBar.nav_aria')">
         <!-- Collapsed micro-strip so users can restore without overlapping page headers -->
         <div v-if="isCollapsed" class="closed-loop-bar is-collapsed">
-            <button
-                type="button"
-                class="clb-expand-chip"
-                title="Expand workflow pipeline bar"
-                @click="toggleCollapsed(false)"
-            >
-                <span v-if="isTrainingRunning" class="clb-pulse-dot" aria-hidden="true"></span>
-                <span v-else-if="isTrainingJustCompleted" class="clb-done-dot" aria-hidden="true"></span>
-                <i class="el-icon-arrow-down" aria-hidden="true"></i>
-                <span>Workflow</span>
-                <span v-if="isTrainingRunning" class="clb-mini-timer">{{ formattedElapsed }}</span>
-                <span v-else-if="isTrainingJustCompleted" class="clb-mini-ready">Models ready</span>
-            </button>
-            <div class="clb-actions is-compact-actions">
+            <help-tooltip :content="$t('components.ClosedLoopBar.expand_tooltip')" placement="bottom" :wrap-focusable="true">
                 <button
                     type="button"
-                    class="clb-pack-btn is-micro"
-                    :class="{ 'has-items': figureCount > 0 }"
-                    title="Open Publication Figure Pack"
-                    @click="openFigurePack"
+                    class="clb-expand-chip"
+                    :aria-label="$t('components.ClosedLoopBar.expand_tooltip')"
+                    @click="toggleCollapsed(false)"
                 >
-                    <i class="el-icon-collection-tag" aria-hidden="true"></i>
-                    <span>Figure Pack ({{ figureCount }})</span>
+                    <span v-if="isTrainingRunning" class="clb-pulse-dot" aria-hidden="true"></span>
+                    <span v-else-if="isTrainingJustCompleted" class="clb-done-dot" aria-hidden="true"></span>
+                    <i class="el-icon-arrow-down" aria-hidden="true"></i>
+                    <span>{{ $t("components.ClosedLoopBar.workflow_label") }}</span>
+                    <span v-if="isTrainingRunning" class="clb-mini-timer">{{ formattedElapsed }}</span>
+                    <span v-else-if="isTrainingJustCompleted" class="clb-mini-ready">{{ $t("components.ClosedLoopBar.models_ready") }}</span>
                 </button>
+            </help-tooltip>
+            <div class="clb-actions is-compact-actions">
+                <help-tooltip :content="$t('components.ClosedLoopBar.figure_pack_tooltip')" placement="bottom" :wrap-focusable="true">
+                    <button
+                        type="button"
+                        class="clb-pack-btn is-micro"
+                        :class="{ 'has-items': figureCount > 0 }"
+                        @click="openFigurePack"
+                    >
+                        <i class="el-icon-collection-tag" aria-hidden="true"></i>
+                        <span>{{ $t("components.ClosedLoopBar.figure_pack_label", { count: figureCount }) }}</span>
+                    </button>
+                </help-tooltip>
             </div>
         </div>
 
@@ -33,131 +36,153 @@
         <div v-else class="closed-loop-bar">
             <div class="clb-stages">
                 <!-- Stage 1: Discover -->
-                <button
-                    type="button"
-                    class="clb-pill"
-                    :class="discoverStateClass"
-                    :title="discoverTooltip"
-                    @click="goToDiscover"
-                >
-                    <span class="clb-step-num">
-                        <i v-if="discoverStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
-                        <span v-else>1</span>
-                    </span>
-                    <span class="clb-label">Discover</span>
-                    <span v-if="discoverBadge" class="clb-meta-badge">{{ discoverBadge }}</span>
-                </button>
+                <help-tooltip :content="discoverTooltip" placement="bottom" :wrap-focusable="true">
+                    <button
+                        type="button"
+                        class="clb-pill"
+                        :class="discoverStateClass"
+                        @click="goToDiscover"
+                    >
+                        <span class="clb-step-num">
+                            <i v-if="discoverStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
+                            <span v-else>1</span>
+                        </span>
+                        <span class="clb-label">{{ $t("components.ClosedLoopBar.stages.discover") }}</span>
+                        <span v-if="discoverBadge" class="clb-meta-badge">{{ discoverBadge }}</span>
+                    </button>
+                </help-tooltip>
 
                 <i class="el-icon-arrow-right clb-sep" aria-hidden="true"></i>
 
                 <!-- Stage 2: AutoML -->
-                <button
-                    type="button"
-                    class="clb-pill"
-                    :class="automlStateClass"
-                    :title="automlTooltip"
-                    @click="goToAutoML"
-                >
-                    <span v-if="isTrainingRunning" class="clb-step-num is-spinner" aria-hidden="true">
-                        <i class="el-icon-loading"></i>
-                    </span>
-                    <span v-else-if="isTrainingJustCompleted" class="clb-step-num is-emerald" aria-hidden="true">
-                        <i class="el-icon-check"></i>
-                    </span>
-                    <span v-else-if="isTrainingError" class="clb-step-num is-error" aria-hidden="true">
-                        <i class="el-icon-warning-outline"></i>
-                    </span>
-                    <span v-else class="clb-step-num">
-                        <i v-if="automlStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
-                        <span v-else>2</span>
-                    </span>
-                    <span v-if="isTrainingJustCompleted" class="clb-label">Explore Models &rarr;</span>
-                    <span v-else-if="isTrainingRunning" class="clb-label">AutoML</span>
-                    <span v-else-if="isTrainingError" class="clb-label">AutoML Error</span>
-                    <span v-else class="clb-label">AutoML</span>
-                    <span v-if="isTrainingRunning" class="clb-timer-badge">
-                        <span class="clb-pulse-dot" aria-hidden="true"></span>
-                        <span>{{ formattedElapsed }}</span>
-                    </span>
-                </button>
+                <help-tooltip :content="automlTooltip" placement="bottom" :wrap-focusable="true">
+                    <button
+                        type="button"
+                        class="clb-pill"
+                        :class="automlStateClass"
+                        @click="goToAutoML"
+                    >
+                        <span v-if="isTrainingRunning" class="clb-step-num is-spinner" aria-hidden="true">
+                            <i class="el-icon-loading"></i>
+                        </span>
+                        <span v-else-if="isTrainingJustCompleted" class="clb-step-num is-emerald" aria-hidden="true">
+                            <i class="el-icon-check"></i>
+                        </span>
+                        <span v-else-if="isTrainingError" class="clb-step-num is-error" aria-hidden="true">
+                            <i class="el-icon-warning-outline"></i>
+                        </span>
+                        <span v-else class="clb-step-num">
+                            <i v-if="automlStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
+                            <span v-else>2</span>
+                        </span>
+                        <span v-if="isTrainingJustCompleted" class="clb-label">{{ $t("components.ClosedLoopBar.stages.explore_models") }}</span>
+                        <span v-else-if="isTrainingRunning" class="clb-label">{{ $t("components.ClosedLoopBar.stages.automl") }}</span>
+                        <span v-else-if="isTrainingError" class="clb-label">{{ $t("components.ClosedLoopBar.stages.automl_error") }}</span>
+                        <span v-else class="clb-label">{{ $t("components.ClosedLoopBar.stages.automl") }}</span>
+                        <span v-if="isTrainingRunning" class="clb-timer-badge">
+                            <span class="clb-pulse-dot" aria-hidden="true"></span>
+                            <span>{{ formattedElapsed }}</span>
+                        </span>
+                    </button>
+                </help-tooltip>
 
                 <i class="el-icon-arrow-right clb-sep" aria-hidden="true"></i>
 
                 <!-- Stage 3: ROC & VarImp -->
-                <button
-                    type="button"
-                    class="clb-pill"
-                    :class="rocStateClass"
-                    :disabled="!effectiveQueueId"
-                    :title="rocTooltip"
-                    @click="goToExplorationSubTab('rocAnalysisTab')"
+                <help-tooltip
+                    :content="rocTooltip"
+                    placement="bottom"
+                    :wrap-focusable="true"
+                    :class="{ 'is-disabled-wrap': !effectiveQueueId }"
                 >
-                    <span class="clb-step-num">
-                        <i v-if="rocStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
-                        <span v-else>3</span>
-                    </span>
-                    <span class="clb-label">ROC &amp; VarImp</span>
-                    <span v-if="cvBadge" class="clb-meta-badge">{{ cvBadge }}</span>
-                </button>
+                    <button
+                        type="button"
+                        class="clb-pill"
+                        :class="rocStateClass"
+                        :disabled="!effectiveQueueId"
+                        @click="goToExplorationSubTab('rocAnalysisTab')"
+                    >
+                        <span class="clb-step-num">
+                            <i v-if="rocStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
+                            <span v-else>3</span>
+                        </span>
+                        <span class="clb-label">{{ $t("components.ClosedLoopBar.stages.roc_varimp") }}</span>
+                        <span v-if="cvBadge" class="clb-meta-badge">{{ cvBadge }}</span>
+                    </button>
+                </help-tooltip>
 
                 <i class="el-icon-arrow-right clb-sep" aria-hidden="true"></i>
 
                 <!-- Stage 4: IML / PDP -->
-                <button
-                    type="button"
-                    class="clb-pill"
-                    :class="imlStateClass"
-                    :disabled="!effectiveQueueId"
-                    :title="imlTooltip"
-                    @click="goToExplorationSubTab('modelInterpretationTab')"
+                <help-tooltip
+                    :content="imlTooltip"
+                    placement="bottom"
+                    :wrap-focusable="true"
+                    :class="{ 'is-disabled-wrap': !effectiveQueueId }"
                 >
-                    <span class="clb-step-num">
-                        <i v-if="imlStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
-                        <span v-else>4</span>
-                    </span>
-                    <span class="clb-label">IML / PDP</span>
-                </button>
+                    <button
+                        type="button"
+                        class="clb-pill"
+                        :class="imlStateClass"
+                        :disabled="!effectiveQueueId"
+                        @click="goToExplorationSubTab('modelInterpretationTab')"
+                    >
+                        <span class="clb-step-num">
+                            <i v-if="imlStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
+                            <span v-else>4</span>
+                        </span>
+                        <span class="clb-label">{{ $t("components.ClosedLoopBar.stages.iml_pdp") }}</span>
+                    </button>
+                </help-tooltip>
 
                 <i class="el-icon-arrow-right clb-sep" aria-hidden="true"></i>
 
                 <!-- Stage 5: Validate CSV -->
-                <button
-                    type="button"
-                    class="clb-pill"
-                    :class="validateStateClass"
-                    :disabled="!effectiveQueueId"
-                    :title="validateTooltip"
-                    @click="goToValidateCsv"
+                <help-tooltip
+                    :content="validateTooltip"
+                    placement="bottom"
+                    :wrap-focusable="true"
+                    :class="{ 'is-disabled-wrap': !effectiveQueueId }"
                 >
-                    <span class="clb-step-num">
-                        <i v-if="validateStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
-                        <span v-else>5</span>
-                    </span>
-                    <span class="clb-label">Validate CSV</span>
-                    <span v-if="validationBadge" class="clb-meta-badge is-val">{{ validationBadge }}</span>
-                </button>
+                    <button
+                        type="button"
+                        class="clb-pill"
+                        :class="validateStateClass"
+                        :disabled="!effectiveQueueId"
+                        @click="goToValidateCsv"
+                    >
+                        <span class="clb-step-num">
+                            <i v-if="validateStateClass === 'is-done'" class="el-icon-check" aria-hidden="true"></i>
+                            <span v-else>5</span>
+                        </span>
+                        <span class="clb-label">{{ $t("components.ClosedLoopBar.stages.validate_csv") }}</span>
+                        <span v-if="validationBadge" class="clb-meta-badge is-val">{{ validationBadge }}</span>
+                    </button>
+                </help-tooltip>
             </div>
 
             <div class="clb-actions">
-                <button
-                    type="button"
-                    class="clb-pack-btn"
-                    :class="{ 'has-items': figureCount > 0 }"
-                    title="Open Publication Figure Pack & Methods export"
-                    @click="openFigurePack"
-                >
-                    <i class="el-icon-collection-tag" aria-hidden="true"></i>
-                    <span>Figure Pack ({{ figureCount }})</span>
-                </button>
-                <button
-                    type="button"
-                    class="clb-collapse-btn"
-                    aria-label="Minimize workflow bar"
-                    title="Minimize workflow bar"
-                    @click="toggleCollapsed(true)"
-                >
-                    <i class="el-icon-arrow-up" aria-hidden="true"></i>
-                </button>
+                <help-tooltip :content="$t('components.ClosedLoopBar.figure_pack_expanded_tooltip')" placement="bottom" :wrap-focusable="true">
+                    <button
+                        type="button"
+                        class="clb-pack-btn"
+                        :class="{ 'has-items': figureCount > 0 }"
+                        @click="openFigurePack"
+                    >
+                        <i class="el-icon-collection-tag" aria-hidden="true"></i>
+                        <span>{{ $t("components.ClosedLoopBar.figure_pack_label", { count: figureCount }) }}</span>
+                    </button>
+                </help-tooltip>
+                <help-tooltip :content="$t('components.ClosedLoopBar.minimize_tooltip')" placement="bottom" :wrap-focusable="true">
+                    <button
+                        type="button"
+                        class="clb-collapse-btn"
+                        :aria-label="$t('components.ClosedLoopBar.minimize_tooltip')"
+                        @click="toggleCollapsed(true)"
+                    >
+                        <i class="el-icon-arrow-up" aria-hidden="true"></i>
+                    </button>
+                </help-tooltip>
             </div>
         </div>
     </div>
@@ -210,8 +235,7 @@ export default {
             fallbackStartMs: 0,
         };
     },
-    computed: {
-        ...mapGetters(["selectedFiles", "pandoraExplorationSelectedQueueID", "auth_token"]),
+    computed: Object.assign(mapGetters(["selectedFiles", "pandoraExplorationSelectedQueueID", "auth_token"]), {
         isAuthenticated: function () {
             return Boolean(this.auth_token);
         },
@@ -360,9 +384,12 @@ export default {
             var d = this.session && this.session.discovery ? this.session.discovery : {};
             if (d.cohortACount > 0) {
                 if (d.mode === "dual" && d.cohortBCount > 0) {
-                    return d.cohortACount + "v" + d.cohortBCount;
+                    return this.$t("components.ClosedLoopBar.badges.dual_cohort", {
+                        countA: d.cohortACount,
+                        countB: d.cohortBCount,
+                    });
                 }
-                return "n=" + d.cohortACount;
+                return this.$t("components.ClosedLoopBar.badges.single_cohort", { count: d.cohortACount });
             }
             return "";
         },
@@ -378,10 +405,10 @@ export default {
             var v = this.session && this.session.validation ? this.session.validation : {};
             var auc = Number(v.ensembleAuroc);
             if (v.ensembleAuroc !== null && typeof v.ensembleAuroc !== "undefined" && isFinite(auc)) {
-                return "AUC " + auc.toFixed(2);
+                return this.$t("components.ClosedLoopBar.badges.auc", { value: auc.toFixed(2) });
             }
             if (v.totalRows > 0 && !v.hasGroundTruth) {
-                return "Blind " + v.totalRows;
+                return this.$t("components.ClosedLoopBar.badges.blind", { count: v.totalRows });
             }
             return "";
         },
@@ -455,42 +482,42 @@ export default {
         discoverTooltip: function () {
             var d = this.session && this.session.discovery ? this.session.discovery : {};
             if (d.fileName) {
-                return "Data Discovery on " + d.fileName;
+                return this.$t("components.ClosedLoopBar.tooltips.discover_file", { fileName: d.fileName });
             }
             return this.effectiveFileId
-                ? "Open unsupervised Data Discovery & lasso selection"
-                : "Select a CSV dataset in Workspace to begin Discovery";
+                ? this.$t("components.ClosedLoopBar.tooltips.discover_ready")
+                : this.$t("components.ClosedLoopBar.tooltips.discover_select_csv");
         },
         automlTooltip: function () {
             if (this.isTrainingRunning) {
-                return "AutoML job running (" + this.formattedElapsed + ") — click to inspect Dashboard queue";
+                return this.$t("components.ClosedLoopBar.tooltips.automl_running", { elapsed: this.formattedElapsed });
             }
             if (this.isTrainingJustCompleted) {
-                return "Queue #" + this.completedTrainingQueueId + " completed — click to explore trained models & ROC curves";
+                return this.$t("components.ClosedLoopBar.tooltips.automl_completed", { queueId: this.completedTrainingQueueId });
             }
             if (this.isTrainingError) {
-                return "Last AutoML run finished with errors — click to view details on Dashboard";
+                return this.$t("components.ClosedLoopBar.tooltips.automl_error");
             }
             return this.effectiveFileId
-                ? "Configure and launch supervised AutoML training"
-                : "Select a CSV dataset in Workspace to train predictive models";
+                ? this.$t("components.ClosedLoopBar.tooltips.automl_ready")
+                : this.$t("components.ClosedLoopBar.tooltips.automl_select_csv");
         },
         rocTooltip: function () {
             return this.effectiveQueueId
-                ? "Inspect ROC curves & Variable Importance for Queue #" + this.effectiveQueueId
-                : "Complete or select a trained queue first";
+                ? this.$t("components.ClosedLoopBar.tooltips.roc_ready", { queueId: this.effectiveQueueId })
+                : this.$t("components.ClosedLoopBar.tooltips.select_queue_first");
         },
         imlTooltip: function () {
             return this.effectiveQueueId
-                ? "Inspect Model Interpretation (PDP / ICE) for Queue #" + this.effectiveQueueId
-                : "Complete or select a trained queue first";
+                ? this.$t("components.ClosedLoopBar.tooltips.iml_ready", { queueId: this.effectiveQueueId })
+                : this.$t("components.ClosedLoopBar.tooltips.select_queue_first");
         },
         validateTooltip: function () {
             return this.effectiveQueueId
-                ? "Validate trained ensemble on a blind or labeled external CSV (Queue #" + this.effectiveQueueId + ")"
-                : "Complete or select a trained queue first";
+                ? this.$t("components.ClosedLoopBar.tooltips.validate_ready", { queueId: this.effectiveQueueId })
+                : this.$t("components.ClosedLoopBar.tooltips.select_queue_first");
         },
-    },
+    }),
     watch: {
         isTrainingRunning: {
             immediate: true,
@@ -612,7 +639,7 @@ export default {
                 return;
             }
             if (this.$message) {
-                this.$message.info("Select a CSV dataset in Workspace first to start AutoML training.");
+                this.$message.info(this.$t("components.ClosedLoopBar.messages.select_csv_automl"));
             }
             this.safePush({ path: "/workspace/index" });
         },
@@ -850,11 +877,20 @@ export default {
         color: #94a3b8;
         cursor: not-allowed;
         opacity: 0.72;
+        pointer-events: none;
 
         .clb-step-num {
             background: #e2e8f0;
             color: #94a3b8;
         }
+    }
+}
+
+.closed-loop-bar /deep/ .pandora-help-wrap {
+    flex: 0 0 auto;
+
+    &.is-disabled-wrap {
+        cursor: not-allowed;
     }
 }
 

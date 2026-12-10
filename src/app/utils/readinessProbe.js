@@ -1,3 +1,5 @@
+import { translateReadinessStage } from "@/utils/i18n";
+
 var DEFAULT_READY_PATH = "/backend/system/ready";
 
 /**
@@ -17,7 +19,7 @@ export function fetchSystemReadiness(newBaseURL, options) {
                 ready: false,
                 httpStatus: 0,
                 stage: "connecting",
-                label: "Waiting for PANDORA backend service...",
+                label: translateReadinessStage("connecting"),
                 needsSetup: false,
                 services: null,
                 workers: null,
@@ -78,16 +80,13 @@ export function fetchSystemReadiness(newBaseURL, options) {
                     }
                 }
                 var isReady = Boolean(res.ok && data && data.ready === true);
+                var resolvedStage = data && typeof data.stage === "string" ? data.stage : isReady ? "ready" : "connecting";
+                var rawLabel = data && typeof data.label === "string" ? data.label : "";
                 return buildResult({
                     ready: isReady,
                     httpStatus: res.status,
-                    stage: data && typeof data.stage === "string" ? data.stage : isReady ? "ready" : "connecting",
-                    label:
-                        data && typeof data.label === "string"
-                            ? data.label
-                            : isReady
-                            ? "All core services are ready."
-                            : "Waiting for PANDORA backend service...",
+                    stage: resolvedStage,
+                    label: translateReadinessStage(resolvedStage, rawLabel),
                     needsSetup: Boolean(data && data.needs_setup === true),
                     services: data && data.services && typeof data.services === "object" ? data.services : null,
                     workers: data && data.workers && typeof data.workers === "object" ? data.workers : null,

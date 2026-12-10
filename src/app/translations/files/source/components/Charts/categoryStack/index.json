@@ -1,0 +1,18 @@
+{
+  "components": {
+    "Charts": {
+      "categoryStack": {
+        "x_axis_name": "Relative Importance Score (0–100)",
+        "save_png_title": "Save PNG (2x)",
+        "tooltip": {
+          "sum_models": "Sum (across models)",
+          "sum_classes": "Sum (across classes)",
+          "mean_models": "Mean (across models)",
+          "mean_classes": "Mean (across classes)",
+          "breakdown_title": "Per-model / class breakdown:",
+          "more_entries": "+{count} more entry | +{count} more entries"
+        }
+      }
+    }
+  }
+}

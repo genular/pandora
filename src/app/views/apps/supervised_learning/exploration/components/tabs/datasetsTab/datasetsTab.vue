@@ -7,13 +7,13 @@
                         <div class="step-heading-group">
                             <span class="step-circle" :class="{ 'is-complete': selectedFeatureSetId > 0 }" aria-hidden="true">1</span>
                             <div class="step-title-copy">
-                                <div class="card_intro">Dataset splits</div>
-                                <div class="step-helper">Pick a training/testing split to inspect its trained models.</div>
+                                <div class="card_intro">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.heading") }}</div>
+                                <div class="step-helper">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.helper") }}</div>
                             </div>
                         </div>
                         <div class="models_actions_right">
                             <span v-if="activeResamplesList.length > 0" class="selection-count-badge is-neutral">
-                                {{ activeResamplesList.length }} {{ activeResamplesList.length === 1 ? "split" : "splits" }}
+                                {{ $tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.split_count", activeResamplesList.length, { count: activeResamplesList.length }) }}
                             </span>
                             <div v-if="selectedFeatureSetId > 0 && hasDynamicDistributionTabs && queueClassesDisplay.length > 0" class="models_actions_wrap">
                                 <div class="models_actions">
@@ -41,17 +41,17 @@
                     <el-table ref="resamplesTable" v-loading="tableLoading.resamples" :data="displayResamples" :row-class-name="resamplesTableRowClass" @select-all="selectResample" @select="selectResample" row-key="resampleID" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
 
-                        <el-table-column :fixed="isMobile ? false : true" min-width="136" :label="'IDs'" prop="dataSource" :show-overflow-tooltip="true">
+                        <el-table-column :fixed="isMobile ? false : true" min-width="136" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.ids')" prop="dataSource" :show-overflow-tooltip="true">
                             <template slot-scope="scope">
                                 <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.title')">
                                     <span v-if="isNullResample(scope.row)" class="null-twin-cell">
-                                        <el-tag size="mini" type="info" effect="plain">Permuted Null</el-tag>
+                                        <el-tag size="mini" type="info" effect="plain">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.permuted_null") }}</el-tag>
                                         <span v-if="scope.row.parentResampleID" class="null-parent-ref"> -&gt; #{{ scope.row.parentResampleID }}</span>
                                     </span>
                                     <span v-else-if="isRfePredictedResample(scope.row)">
                                         {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.predicted") }}
                                     </span>
-                                    <span v-else-if="scope.row.dataSource == 2 || scope.row.dataSource == 0">Original RFE</span>
+                                    <span v-else-if="scope.row.dataSource == 2 || scope.row.dataSource == 0">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.original_rfe") }}</span>
                                     <span v-else>
                                         {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.data_source.initial") }}
                                     </span>
@@ -81,7 +81,7 @@
                             </template>
                         </el-table-column>
 
-                        <el-table-column :label="'Details'" prop="samplesTotal" min-width="144">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.details')" prop="samplesTotal" min-width="144">
                             <template slot-scope="scope">
                                 <span style="white-space: nowrap;">
                                     <span :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.samples_total')" v-if="scope.row.samplesTotal">{{ scope.row.samplesTotal }}</span>
@@ -98,14 +98,14 @@
                                 <el-popover v-if="tableFiltersOrder['resamplesTable'].length > 0" placement="left" :trigger="isCompact ? 'click' : 'hover'">
                                     <el-card class="box-card">
                                         <div slot="header" class="clearfix">
-                                            <el-button @click="clearTableFilter('resamplesTable')" type="text">Clear all filters</el-button>
+                                            <el-button @click="clearTableFilter('resamplesTable')" type="text">{{ $t("globals.buttons.clear_all_filters") }}</el-button>
                                         </div>
                                         <div v-for="(item, index) in tableFiltersOrder['resamplesTable']" :key="item" class="text item">
                                             {{ index + 1 + ". " + item }}
                                         </div>
                                     </el-card>
                                     <el-button slot="reference" type="primary" size="mini">
-                                        Filters ({{ tableFiltersOrder['resamplesTable'].length }})
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.filters.count_button", { count: tableFiltersOrder['resamplesTable'].length }) }}
                                     </el-button>
                                 </el-popover>
                                 <span v-else>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.actions") }}</span>
@@ -129,8 +129,8 @@
                         <div class="step-heading-group">
                             <span class="step-circle" :class="{ 'is-complete': selectedModelsIDs.length > 0 }" aria-hidden="true">2</span>
                             <div class="step-title-copy">
-                                <div class="card_intro">Compare trained models</div>
-                                <div class="step-helper">Check models to compare metrics, ROC curves, and top features.</div>
+                                <div class="card_intro">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.heading") }}</div>
+                                <div class="step-helper">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.helper") }}</div>
                             </div>
                         </div>
                         <div class="models_actions models-header-actions">
@@ -139,7 +139,7 @@
                                 class="selection-count-badge"
                                 :class="selectedModelsIDs.length > 0 ? 'is-active' : 'is-neutral'"
                             >
-                                {{ selectedModelsIDs.length }} of {{ validModelsCount }} selected
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.selected_of_total", { selected: selectedModelsIDs.length, total: validModelsCount }) }}
                             </span>
                             <el-button
                                 v-if="validModelsCount > 0"
@@ -148,7 +148,7 @@
                                 round
                                 @click="toggleSelectAllModels"
                             >
-                                {{ allValidModelsSelected ? "Clear" : "Select all" }}
+                                {{ allValidModelsSelected ? $t("globals.common.clear") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.actions.select_all") }}
                             </el-button>
                             <el-button
                                 v-if="selectedModelsIDs.length > 0 && !allValidModelsSelected"
@@ -157,7 +157,7 @@
                                 class="clear-selection-link"
                                 @click="clearSelectedModels"
                             >
-                                Clear
+                                {{ $t("globals.common.clear") }}
                             </el-button>
                             <el-button
                                 v-if="tableFiltersOrder['modelDetailsTable'].length > 0"
@@ -168,20 +168,21 @@
                                 icon="el-icon-refresh-left"
                                 @click="clearTableFilter('modelDetailsTable')"
                             >
-                                {{ $te("globals.buttons.clear_all_filters") ? $t("globals.buttons.clear_all_filters") : "Clear all filters" }} ({{ tableFiltersOrder['modelDetailsTable'].length }})
+                                {{ $t("globals.buttons.clear_all_filters") }} ({{ tableFiltersOrder['modelDetailsTable'].length }})
                             </el-button>
                             <div v-if="selectedModelsIDs.length > 0" class="models-toolbar-actions">
-                                <el-button
-                                    size="mini"
-                                    type="primary"
-                                    round
-                                    icon="el-icon-cpu"
-                                    class="predict-cohort-btn"
-                                    title="Run selected trained model(s) on a new Workspace CSV cohort"
-                                    @click="openPredictDialog(null)"
-                                >
-                                    Predict on CSV ({{ selectedModelsIDs.length }})
-                                </el-button>
+                                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.actions.predict_csv_tooltip')" placement="top">
+                                    <el-button
+                                        size="mini"
+                                        type="primary"
+                                        round
+                                        icon="el-icon-cpu"
+                                        class="predict-cohort-btn"
+                                        @click="openPredictDialog(null)"
+                                    >
+                                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.actions.predict_csv", { count: selectedModelsIDs.length }) }}
+                                    </el-button>
+                                </help-tooltip>
                                 <el-button-group>
                                     <el-button size="mini" :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.title')" type="success" icon="el-icon-download" @click="handleOperations('downloadModels', null)"></el-button>
                                     <!-- TODO
@@ -212,13 +213,13 @@
                         <div class="chance-banner-main">
                             <i class="el-icon-warning-outline" aria-hidden="true"></i>
                             <span>
-                                <strong>Small-Sample Exact Chance Threshold (Combrisson-Jerbi)</strong>
-                                · Test N = {{ selectedResampleChanceBanner.nTest }}, Classes = {{ selectedResampleChanceBanner.numClasses }}
-                                · Theoretical Chance: <strong>{{ selectedResampleChanceBanner.theoreticalPct }}</strong>
-                                (p &lt; 0.05 cutoff: <strong>{{ selectedResampleChanceBanner.alpha05Pct }}</strong><span v-if="selectedResampleChanceBanner.alpha01Pct">, p &lt; 0.01: <strong>{{ selectedResampleChanceBanner.alpha01Pct }}</strong></span>)
+                                <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.chance_banner.title") }}</strong>
+                                · {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.chance_banner.sample_info", { nTest: selectedResampleChanceBanner.nTest, numClasses: selectedResampleChanceBanner.numClasses }) }}
+                                · {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.chance_banner.theoretical_label") }} <strong>{{ selectedResampleChanceBanner.theoreticalPct }}</strong>
+                                ({{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.chance_banner.alpha05_cutoff") }} <strong>{{ selectedResampleChanceBanner.alpha05Pct }}</strong><span v-if="selectedResampleChanceBanner.alpha01Pct">, {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.chance_banner.alpha01_cutoff") }} <strong>{{ selectedResampleChanceBanner.alpha01Pct }}</strong></span>)
                                 <span v-if="selectedResampleChanceBanner.nirPct">
-                                    · Majority-Class NIR: <strong>{{ selectedResampleChanceBanner.nirPct }}</strong>
-                                    (p &lt; 0.05 cutoff: <strong>{{ selectedResampleChanceBanner.nirAlpha05Pct }}</strong>)
+                                    · {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.chance_banner.nir_label") }} <strong>{{ selectedResampleChanceBanner.nirPct }}</strong>
+                                    ({{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.chance_banner.alpha05_cutoff") }} <strong>{{ selectedResampleChanceBanner.nirAlpha05Pct }}</strong>)
                                 </span>
                             </span>
                         </div>
@@ -270,7 +271,7 @@
                                         placement="top"
                                         :content="formatChanceTooltip(scope.row.chanceStats)"
                                     >
-                                        <el-tag size="mini" type="warning" class="model-chance-tag">Small-sample chance</el-tag>
+                                        <el-tag size="mini" type="warning" class="model-chance-tag">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.tags.small_sample_chance") }}</el-tag>
                                     </el-tooltip>
                                     <el-tooltip
                                         v-else-if="scope.row.chanceStats && scope.row.chanceStats.passesSmallSampleAlpha05 === true"
@@ -278,7 +279,7 @@
                                         :content="formatChanceTooltip(scope.row.chanceStats)"
                                     >
                                         <el-tag size="mini" type="success" class="model-chance-tag">
-                                            p={{ formatShortPValue(scope.row.chanceStats.binomPValueTheoretical) }}
+                                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.tags.p_value", { value: formatShortPValue(scope.row.chanceStats.binomPValueTheoretical) }) }}
                                         </el-tag>
                                     </el-tooltip>
                                 </div>
@@ -306,7 +307,7 @@
                         </el-table-column>
                         <el-table-column
                             v-if="hasAnyNullComparison"
-                            label="Delta vs. Null"
+                            :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.header.delta_vs_null')"
                             min-width="155"
                         >
                             <template slot-scope="scope">
@@ -344,7 +345,7 @@
                     <div class="step-heading-group">
                         <span class="step-circle" :class="{ 'is-complete': selectedModelsIDs.length > 0 }" aria-hidden="true">3</span>
                         <div class="step-title-copy">
-                            <div class="card_intro">Visual &amp; Statistical Analysis</div>
+                            <div class="card_intro">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.analysis_section.heading") }}</div>
                             <div class="step-helper">{{ activeSubTabDescription }}</div>
                         </div>
                     </div>
@@ -358,7 +359,7 @@
                     <div class="prompt-banner-main">
                         <i class="el-icon-info prompt-banner-icon" aria-hidden="true"></i>
                         <span class="prompt-banner-text">
-                            Select one or more models in Step 2 above to unlock Variable Importance, Training Summary, ROC Curves, and Model Interpretation.
+                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.analysis_section.select_models_prompt") }}
                         </span>
                     </div>
                     <el-button
@@ -370,7 +371,7 @@
                         class="prompt-banner-btn"
                         @click="selectTopModels(3)"
                     >
-                        Select top {{ topAutoSelectCount }} {{ topAutoSelectCount === 1 ? "model" : "models" }}
+                        {{ $tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.analysis_section.select_top_models", topAutoSelectCount, { count: topAutoSelectCount }) }}
                     </el-button>
                 </div>
 
@@ -382,16 +383,18 @@
                         :name="item.key"
                         :disabled="isSubTabDisabled(item)"
                     >
-                        <span slot="label" class="sub-tab-label" :title="getSubTabDisabledHint(item)">
-                            <i :class="item.icon" class="sub-tab-icon" aria-hidden="true"></i>
-                            <span>{{ item.label }}</span>
-                            <span
-                                v-if="isSubTabDisabled(item) && item.restriction_details >= 2 && selectedModelsIDs.length > 0"
-                                class="tab-req-pill"
-                            >
-                                {{ item.restriction_details }}+
+                        <help-tooltip slot="label" :content="getSubTabDisabledHint(item)" :disabled="!isSubTabDisabled(item)" placement="top">
+                            <span class="sub-tab-label">
+                                <i :class="item.icon" class="sub-tab-icon" aria-hidden="true"></i>
+                                <span>{{ item.label }}</span>
+                                <span
+                                    v-if="isSubTabDisabled(item) && item.restriction_details >= 2 && selectedModelsIDs.length > 0"
+                                    class="tab-req-pill"
+                                >
+                                    {{ item.restriction_details }}+
+                                </span>
                             </span>
-                        </span>
+                        </help-tooltip>
                         <keep-alive>
                             <sub-tab-pane
                                 v-if="activeDatasetSubTabName === item.key && !isSubTabDisabled(item)"
@@ -744,7 +747,7 @@ export default {
                     restriction: "selectedFeatureSetId"
                 },
                 {
-                    label: "Permutation & Chance",
+                    label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.permutationChanceTab.title"),
                     view: "permutationChanceTab",
                     key: "permutationChanceTab",
                     icon: "el-icon-s-opportunity",
@@ -832,16 +835,29 @@ export default {
         allDatasetSubTabs() {
             var stored = Array.isArray(this.datasetsTabMapOptions) ? this.datasetsTabMapOptions : [];
             var mode = this.resolvedOutcomeMode;
+            var self = this;
+            var base = "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.";
             var coreTabs = this.datasetsTabMapOptionsTemplate.map(function(tpl) {
                 var cloned = Object.assign({}, tpl);
-                if (cloned.key === "summaryTab") {
+                if (cloned.key === "varImp") {
+                    cloned.label = self.$t(base + "variableImportanceTab.title");
+                } else if (cloned.key === "summaryTab") {
                     cloned.restriction_details = 1;
+                    cloned.label = self.$t(base + "summaryTab.title");
                 } else if (cloned.key === "rocAnalysisTab") {
                     if (mode === "survival") {
-                        cloned.label = "Survival Analysis";
+                        cloned.label = self.$t(base + "rocAnalysisTab.title_survival");
                     } else if (mode === "regression") {
-                        cloned.label = "Regression Diagnostics";
+                        cloned.label = self.$t(base + "rocAnalysisTab.title_regression");
+                    } else {
+                        cloned.label = self.$t(base + "rocAnalysisTab.title");
                     }
+                } else if (cloned.key === "modelInterpretationTab") {
+                    cloned.label = self.$t(base + "modelInterpretationTab.title");
+                } else if (cloned.key === "samrAnalysisTab") {
+                    cloned.label = self.$t(base + "samrAnalysisTab.title");
+                } else if (cloned.key === "permutationChanceTab") {
+                    cloned.label = self.$t(base + "permutationChanceTab.title");
                 }
                 return cloned;
             });
@@ -874,26 +890,26 @@ export default {
         },
         modelsTableEmptyText() {
             if (this.selectedFeatureSetId <= 0 && this.activeResamplesList.length > 0) {
-                return "Check a dataset split in Step 1 above to view its trained models.";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.empty_select_split");
             }
             return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.no_data");
         },
         activeSubTabDescription() {
-            var rocDesc = "Evaluate ROC curves, sensitivity/specificity trade-offs, and AUC scores.";
+            var rocDesc = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.rocAnalysisTab_classification");
             if (this.resolvedOutcomeMode === "survival") {
-                rocDesc = "Inspect Kaplan-Meier survival curves, Hazard Ratio forest plots, and Cox concordance.";
+                rocDesc = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.rocAnalysisTab_survival");
             } else if (this.resolvedOutcomeMode === "regression") {
-                rocDesc = "Inspect observed vs. predicted scatter plots, residual diagnostics, and continuous error metrics.";
+                rocDesc = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.rocAnalysisTab_regression");
             }
             var descriptions = {
-                varImp: "Rank top predictive features, multi-model consensus rankings, Pareto panels, and BTM enrichment.",
-                summaryTab: "Compare cross-validation metric distributions and training summaries across selected models.",
+                varImp: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.varImp"),
+                summaryTab: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.summaryTab"),
                 rocAnalysisTab: rocDesc,
-                modelInterpretationTab: "Explore 1D PDP/ICE/c-ICE/ALE effects, H-statistic 2D interactions, global permutation & surrogate rules, and patient-level Shapley/LIME explanations.",
-                samrAnalysisTab: "Run Significance Analysis of Microarrays (SAM) to detect differentially expressed features.",
-                permutationChanceTab: "Run repeated outer-CV permutation / uniform random baselines and exact Combrisson-Jerbi binomial thresholds."
+                modelInterpretationTab: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.modelInterpretationTab"),
+                samrAnalysisTab: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.samrAnalysisTab"),
+                permutationChanceTab: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.permutationChanceTab")
             };
-            return descriptions[this.activeDatasetSubTabName] || "Explore class distribution patterns across the selected dataset split.";
+            return descriptions[this.activeDatasetSubTabName] || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.descriptions.default");
         },
         currentQueueIdForPredict() {
             return this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
@@ -1056,7 +1072,7 @@ export default {
                 ApiGenarateFileDownloadLink({ downloadType: "resample", recordID: rowInfo.resampleID })
                     .then((response) => {
                         if (response && response.data && response.data.success === true && response.data.message.length > 0) {
-                            this.$alert(downloadItemsTemplate(response.data.message), "Download links (train/test partitions)", {
+                            this.$alert(downloadItemsTemplate(response.data.message), this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.download.dialog_title"), {
                                 dangerouslyUseHTMLString: true,
                                 callback: () => {}
                             });
@@ -1141,11 +1157,11 @@ export default {
                 ApiGenarateFileDownloadLink({ downloadType: "models", recordID: this.selectedModelsIDs })
                     .then((response) => {
                         if (response && response.data && response.data.success === true && response.data.message.length > 0) {
-                            this.$confirm(downloadItemsTemplate(response.data.message), "Download links", {
+                            this.$confirm(downloadItemsTemplate(response.data.message), this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.dialog_title"), {
                                 dangerouslyUseHTMLString: true,
                                 distinguishCancelAndClose: true,
-                                confirmButtonText: "Close",
-                                cancelButtonText: "Export table",
+                                confirmButtonText: this.$t("globals.buttons.close"),
+                                cancelButtonText: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.download.export_table"),
                                 callback: (action) => {
                                     // Export table is clicked, make the export!
                                     if (action === "cancel") {
@@ -1196,7 +1212,7 @@ export default {
             if (targets.length === 0) {
                 this.$message({
                     type: "warning",
-                    message: "Please select at least one successfully trained model to run predictions."
+                    message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.select_model_predict")
                 });
                 return;
             }
@@ -1211,7 +1227,7 @@ export default {
             if (!this.selectedFeatureSetId || Number(this.selectedFeatureSetId) <= 0) {
                 this.$message({
                     type: "warning",
-                    message: "Please select a dataset split in Step 1 to plot PDP / ICE explanations."
+                    message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.select_split_explain")
                 });
                 return;
             }
@@ -1221,7 +1237,7 @@ export default {
                 } else {
                     this.$message({
                         type: "warning",
-                        message: "Please select at least one successfully trained model to plot PDP / ICE explanations."
+                        message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.select_model_explain")
                     });
                     return;
                 }
@@ -1343,7 +1359,7 @@ export default {
                     var label =
                         modelRow.modelName ||
                         (modelRow.packageDetails && modelRow.packageDetails.internal_id) ||
-                        "Model #" + String(modelRow.modelID);
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.model_fallback", { id: String(modelRow.modelID) });
                     selectedModelNames.push(String(label));
                 }
             }
@@ -1477,7 +1493,9 @@ export default {
                         var isMulti = selectedClass.unique > 2;
                         var template = {
                             restriction: "selectedClasses",
-                            label: (isMulti ? "Other: " : "Boolean: ") + selectedClass.original,
+                            label: isMulti
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.dynamic.other", { name: selectedClass.original })
+                                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.dynamic.boolean", { name: selectedClass.original }),
                             view: isMulti ? "otherDistributionTab" : "booleanDistributionTab",
                             icon: isMulti ? "fa fa-bar-chart" : "fa fa-area-chart",
                             key: selectedClass.remapped,
@@ -1539,12 +1557,10 @@ export default {
                 return "";
             }
             if (item.restriction === "selectedModels") {
-                if (typeof item.restriction_details === "number" && item.restriction_details >= 2) {
-                    return "Select at least " + item.restriction_details + " models in Step 2 to unlock " + item.label;
-                }
-                return "Select at least 1 model in Step 2 to unlock " + item.label;
+                var reqCount = typeof item.restriction_details === "number" && item.restriction_details >= 2 ? item.restriction_details : 1;
+                return this.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.disabled_hints.select_models", reqCount, { count: reqCount, label: item.label });
             }
-            return "Select a dataset split in Step 1 to unlock " + item.label;
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.disabled_hints.select_split", { label: item.label });
         },
         resetForQueueSwitch() {
             this._isHydratingQueue = true;
@@ -2186,7 +2202,7 @@ export default {
                     this.$refs.resamplesTable.toggleRowSelection(row, false);
                 }
                 this.$message({
-                    message: "No models processed in this resample since it was used for Recursive Feature Elimination",
+                    message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.rfe_no_models"),
                     type: "warning"
                 });
                 return;
@@ -2279,21 +2295,7 @@ export default {
             if (item && this.$te(key)) {
                 return this.$t(key);
             }
-            var fallbackMap = {
-                RMSE: "RMSE",
-                Rsquared: "R-squared (R2)",
-                MAE: "MAE",
-                PearsonR: "Pearson r",
-                SpearmanRho: "Spearman rho",
-                MedAE: "Median AE",
-                ExplainedVariance: "Explained Variance",
-                CIndex: "Harrell's C-Index",
-                LogRankPValue: "Log-rank p-value",
-                HazardRatio: "Hazard Ratio (HR)",
-                IntegratedBrier: "Integrated Brier Score",
-                MedianSurvival: "Median Survival"
-            };
-            return fallbackMap[item] || String(item || "");
+            return String(item || "");
         },
         formatMetricValue(metricName, val) {
             if (val === undefined || val === null || val === "") {
@@ -2327,23 +2329,29 @@ export default {
             var accPct = typeof cs.accuracy === "number" ? (cs.accuracy * 100).toFixed(1) + "%" : "-";
             var thPct = typeof cs.thresholdTheoreticalAlpha05 === "number" ? (cs.thresholdTheoreticalAlpha05 * 100).toFixed(1) + "%" : "-";
             var pTxt = this.formatShortPValue(cs.binomPValueTheoretical);
-            return "Test accuracy: " + accPct + " vs. p=0.05 threshold (" + thPct + "), exact binomial p=" + pTxt + " (n=" + String(cs.nTest || "-") + ")";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.tooltips.chance_stats", {
+                accuracy: accPct,
+                threshold: thPct,
+                pValue: pTxt,
+                nTest: String(cs.nTest || "-")
+            });
         },
         formatNullDeltaSummary(nc) {
             if (!nc || typeof nc !== "object") {
                 return "-";
             }
+            var self = this;
             var parts = [];
-            var fmtDelta = function(label, val) {
+            var fmtDelta = function(key, val) {
                 if (typeof val !== "number" || isNaN(val)) {
                     return;
                 }
                 var sign = val >= 0 ? "+" : "";
-                parts.push(label + " " + sign + val.toFixed(3));
+                parts.push(self.$t(key, { value: sign + val.toFixed(3) }));
             };
-            fmtDelta("Acc", nc.deltaAccuracy);
-            fmtDelta("BalAcc", nc.deltaBalancedAccuracy);
-            fmtDelta("AUC", nc.deltaPredictAUC);
+            fmtDelta("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.null_delta.acc", nc.deltaAccuracy);
+            fmtDelta("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.null_delta.bal_acc", nc.deltaBalancedAccuracy);
+            fmtDelta("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.null_delta.auc", nc.deltaPredictAUC);
             return parts.length > 0 ? parts.join(" | ") : "-";
         },
         resamplesTableRowClass({ row }) {
@@ -2399,7 +2407,7 @@ export default {
                             [h("span", { class: "custom-table-header-text-" + column.property }, column.label)]
                         )
                     ]),
-                    h("el-popover", { props: { placement: "top-start", title: column.label + " filters", trigger: "click" }}, [
+                    h("el-popover", { props: { placement: "top-start", title: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.column_filter.popover_title", { label: column.label }), trigger: "click" }}, [
                         h("div", {}, [
                             h("el-slider", {
                                 props: {
@@ -2437,7 +2445,7 @@ export default {
                                 {
                                     props: {
                                         value: currentSortby,
-                                        placeholder: "Sort by",
+                                        placeholder: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.column_filter.sort_placeholder"),
                                         size: "mini",
                                         clearable: true
                                     },
@@ -2463,13 +2471,13 @@ export default {
                                 [
                                     h("el-option", {
                                         props: {
-                                            label: "Descending",
+                                            label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.column_filter.descending"),
                                             value: "descending"
                                         }
                                     }),
                                     h("el-option", {
                                         props: {
-                                            label: "Ascending",
+                                            label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.column_filter.ascending"),
                                             value: "ascending"
                                         }
                                     })
@@ -2702,7 +2710,7 @@ export default {
                     console.error("Failed to export Excel:", error);
                     this.$message({
                         type: "error",
-                        message: "Unable to export table."
+                        message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.export_failed")
                     });
                     this.tableLoading[tableType] = false;
                 });

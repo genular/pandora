@@ -4,6 +4,25 @@
 			"supervised_learning": {
 				"analysis": {
 					"index": {
+						"missing_file": {
+							"title": "Dataset not available",
+							"go_to_workspace": "Go to Workspace",
+							"not_found": "Dataset #{id} could not be found in your workspace. It may have been deleted or moved.",
+							"not_csv": "Dataset #{id} is not a supported CSV file. Please select a CSV dataset in Workspace.",
+							"load_failed": "Dataset #{id} could not be loaded from your workspace. Please return to Workspace and select a dataset."
+						},
+						"stepper": {
+							"aria_label": "Analysis setup steps",
+							"configure_variables": "Configure Variables",
+							"outcomes_count": "1 outcome | {count} outcomes",
+							"choose_algorithms": "Choose ML Algorithms",
+							"selected_count": "{count} selected",
+							"validate_and_queue": "Validate & Queue",
+							"ready": "Ready"
+						},
+						"messages": {
+							"panel_handoff_loaded": "Loaded top-{k} consensus biomarker panel (1 feature) from Exploration. | Loaded top-{k} consensus biomarker panel ({count} features) from Exploration."
+						},
 						"dialog": {
 							"title": "Warning",
 							"messages": {
@@ -12,7 +31,8 @@
 								"error_read": "File could not be read, so no columns can be detected. Please re-check your file, clear cache and try again",
 								"error_classification": "In this version only classification problems are supported. Please select outcome variable that contains 2 or more classes.",
 								"error_regression": "Regression mode requires a numeric outcome column with at least 5 distinct values.",
-								"error_survival": "Survival Analysis mode requires a binary (0/1) event outcome column."
+								"error_survival": "Survival Analysis mode requires a binary (0/1) event outcome column.",
+								"error_unknown": "Unexpected error"
 							},
 							"buttons": {
 								"cancel": "Cancel",

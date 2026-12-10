@@ -1,0 +1,156 @@
+{
+  "components": {
+    "ExpressAutoMLDialog": {
+      "defaults": {
+        "embedding": "Embedding",
+        "dataset": "dataset"
+      },
+      "header": {
+        "title": "Express AutoML Screening",
+        "mode_dual": "Cohort A vs. Cohort B — Dual Lasso",
+        "mode_rest": "Cohort A vs. Rest"
+      },
+      "success": {
+        "title": "Analysis Queued Successfully",
+        "subtitle": "Training runs asynchronously in the background. You can track live progress from the top workflow bar without leaving Discovery.",
+        "queue_id": "Queue ID",
+        "ensemble": "Ensemble",
+        "ensemble_value": "{count} model ({preset}) | {count} models ({preset})",
+        "derived_csv": "Derived Workspace CSV",
+        "target_column": "Target Column",
+        "classes": "Classes",
+        "classes_value": "{labelA} vs. {labelB}",
+        "models": "Models",
+        "excluded_heading": "Leakage Shield Excluded ({count})"
+      },
+      "stepper": {
+        "preparing": "Preparing Express AutoML…",
+        "elapsed": "{seconds}s",
+        "step_1_label": "1/4 Exporting cohort CSV",
+        "step_1_short": "1/4 Export CSV",
+        "step_2_label": "2/4 Uploading to Workspace",
+        "step_2_short": "2/4 Upload",
+        "step_3_label": "3/4 Validating split & packages",
+        "step_3_short": "3/4 Validate",
+        "step_4_label": "4/4 Queueing models",
+        "step_4_short": "4/4 Queue"
+      },
+      "error": {
+        "exclude_and_retry": "Exclude {count} flagged col & retry | Exclude {count} flagged cols & retry",
+        "open_full_setup": "Open in Full Setup →"
+      },
+      "sections": {
+        "target": {
+          "title": "Target Subgroup Definition",
+          "label_a": "Cohort A Label",
+          "label_b_dual": "Cohort B Label",
+          "label_b_rest": "Rest Label",
+          "target_column": "Target Column Name",
+          "placeholder_a": "Selected",
+          "placeholder_b_dual": "Cohort_B",
+          "placeholder_b_rest": "Other",
+          "placeholder_target": "lasso_cohort",
+          "sanitize_a": "Cohort A → \"{value}\"",
+          "sanitize_b_dual": "Cohort B → \"{value}\"",
+          "sanitize_b_rest": "Rest → \"{value}\"",
+          "sanitize_col": "Column → \"{value}\"",
+          "sanitize_note": "R-safe labels applied on export: {changes}.",
+          "samples_count": "{count} sample | {count} samples",
+          "excluded_rows": "· {count} excluded",
+          "balance_aria": "{labelA} {pctA}% vs {labelB} {pctB}%",
+          "imbalance_pill": "Class imbalance ({pct} minority)",
+          "upsample_label": "Up-sample minority class (in-fold)",
+          "upsample_title": "In-fold Minority Up-Sampling",
+          "upsample_tooltip": "Randomly duplicates minority-class samples with replacement strictly inside each training fold to balance class weights. Held-out test and validation rows are never duplicated, preventing evaluation leakage."
+        },
+        "shield": {
+          "title": "Automatic Leakage Shield",
+          "help_title": "Leakage Shield & Circular-Inference Caveat",
+          "help_tooltip": "Automatically flags sample IDs, embedding coordinate or derived columns, active grouping/outcome columns, constants, and non-numeric metadata so learners do not memorize identifiers or trivial proxies. Caveat: when cohorts are brushed directly from an unsupervised embedding computed on the same features, internal cross-validation metrics are exploratory and optimistically biased (circular inference) until validated on an independent external cohort.",
+          "scanning": "Scanning columns…",
+          "excluded_ratio": "{excluded} / {total} excluded",
+          "exclude_all": "Exclude all",
+          "keep_all": "Keep all",
+          "banner": "Excluded automatically so models learn from real numeric features instead of cheating on sample IDs or known metadata/outcomes. Click any chip to toggle.",
+          "chip_excluded_tooltip": "Excluded from predictors: {column} ({reason}). Click to include.",
+          "chip_included_tooltip": "Included in predictors: {column} ({reason}). Click to exclude.",
+          "empty_note": "No obvious sample-ID, constant, or categorical metadata columns detected.",
+          "reasons": {
+            "id_like": "ID-like",
+            "categorical_metadata": "Metadata",
+            "constant": "Constant",
+            "active_group": "Grouping",
+            "non_numeric": "Non-numeric"
+          }
+        },
+        "preset": {
+          "title": "Model Ensemble Preset",
+          "radiogroup_aria": "Model ensemble preset",
+          "fast_baseline_label": "Fast 5-Model Screening",
+          "fast_baseline_desc": "Fastest closed-loop screening across linear, Bayesian, and tree baselines.",
+          "interpretable_label": "Interpretable Clinical",
+          "interpretable_desc": "Transparent coefficients, regularized linear weights, and readable rules.",
+          "tree_boosting_label": "Tree & Boosting Power",
+          "tree_boosting_desc": "High-capacity non-linear ensembles for complex omics interactions.",
+          "preprocess_prefix": "In-fold leak-free:",
+          "preprocess_split": "75/25 stratified split",
+          "preprocess_upsampled_suffix": "-sampled minority"
+        }
+      },
+      "models": {
+        "rpart": "Single recursive-partitioning decision tree producing fast, easy-to-read threshold split rules.",
+        "lda": "Linear Discriminant Analysis; finds a linear separating boundary assuming roughly Gaussian class distributions.",
+        "glmnet": "Elastic-net regularized generalized linear model combining L1/L2 penalties for correlated high-dimensional features.",
+        "nb": "Naive Bayes probabilistic classifier; lightweight baseline assuming conditional independence across features.",
+        "rf": "Random Forest bagged ensemble of decision trees that captures non-linear interactions and handles noise reliably.",
+        "glm": "Standard unregularized logistic generalized linear model yielding directly interpretable odds-ratio coefficients.",
+        "bayesglm": "Bayesian generalized linear model with weakly informative priors to stabilize fits with small N or class separation.",
+        "c50": "C5.0 boosted decision trees and rule sets balancing compact interpretability with strong predictive accuracy.",
+        "ranger": "Fast, multi-threaded Random Forest implementation suited to wider numeric omics feature panels.",
+        "xgbTree": "Extreme Gradient Boosting (XGBoost) over sequential trees for high-capacity non-linear modeling.",
+        "gbm": "Stochastic Gradient Boosting Machine fitting sequential shallow trees to minimize classification loss."
+      },
+      "preprocess_tips": {
+        "zv": "Removes zero-variance (strictly constant) predictors estimated inside each training fold.",
+        "nzv": "Removes near-zero-variance predictors dominated by a single repeated value inside each training fold.",
+        "medianImpute": "Fills missing numeric entries using each predictor's median computed strictly on the training fold.",
+        "center": "Subtracts each predictor's training-fold mean so features are centered around zero.",
+        "scale": "Divides each predictor by its training-fold standard deviation to equalize feature scales.",
+        "up": "Up-samples the minority class with replacement inside each training fold without touching held-out test rows."
+      },
+      "footer": {
+        "stay_in_discovery": "Stay in Discovery (track in top bar)",
+        "open_dashboard": "Open Queue Dashboard",
+        "customize_full_setup": "Customize in Full Setup →",
+        "launch": "Launch Express AutoML"
+      },
+      "validation": {
+        "min_samples": "Both classes need at least 2 samples to run binary classification.",
+        "non_empty_labels": "Provide non-empty labels for both cohorts.",
+        "distinct_labels": "Cohort labels must be distinct (case-insensitive)."
+      },
+      "messages": {
+        "invalid_cols_more": " (+{count} more)",
+        "invalid_cols_list": "Non-numeric or invalid columns detected: {preview}.",
+        "invalid_cols_generic": "One or more predictor columns contain non-numeric or invalid values.",
+        "no_resamples": "No valid train/test resamples could be generated for this cohort size (try selecting slightly larger cohorts or adjusting settings in Full Setup).",
+        "queue_exists": "An identical analysis queue already exists on your Dashboard.",
+        "missing_object_hash": "Missing exported object hash.",
+        "resolve_token_failed": "Could not resolve temporary CSV artifact token.",
+        "export_failed": "Cohort CSV export failed.",
+        "upload_failed": "Could not upload cohort CSV to Workspace.",
+        "invalid_file_meta": "Invalid file metadata returned from Workspace.",
+        "created_for_setup": "Created \"{filename}\" with target column {column}.",
+        "prepare_setup_failed": "Could not prepare dataset for Full Analysis Setup.",
+        "missing_target_column": "Could not locate generated target column \"{column}\" in uploaded CSV header.",
+        "all_excluded": "All candidate predictor columns are excluded by the Leakage Shield. Uncheck at least 1 column to train a model.",
+        "no_algorithms": "No binary classification algorithms are currently available on the backend.",
+        "no_valid_resamples": "Pre-analysis validation produced no valid train/test resamples for Express AutoML.",
+        "preanalysis_failed": "Pre-analysis validation could not queue this cohort automatically.",
+        "queue_declined": "The backend declined to queue the validated analysis task. Try opening it in Full Setup.",
+        "queue_started": "Express AutoML Queue #{queueId} started ({count} model). | Express AutoML Queue #{queueId} started ({count} models).",
+        "launch_failed": "Could not launch Express AutoML."
+      }
+    }
+  }
+}

@@ -25,7 +25,7 @@
                     :disabled="state.manualChecking"
                     @click="handleRetry"
                 >
-                    {{ state.manualChecking ? "Checking..." : "Retry" }}
+                    {{ state.manualChecking ? $t("globals.common.checking") : $t("globals.common.retry") }}
                 </button>
             </div>
         </div>
@@ -38,40 +38,46 @@ import {
     triggerManualReconnect,
     clearConnectionBannerForAuth,
 } from "@/utils/connectionMonitor";
+import { translateReadinessStage } from "@/utils/i18n";
 
 export default {
     name: "ConnectionBanner",
     computed: {
-        state() {
+        state: function () {
             return connectionState;
         },
-        isOnAuthRoute() {
+        isOnAuthRoute: function () {
             var path = this.$route && typeof this.$route.path === "string" ? this.$route.path : "";
             return path === "/authenticate" || path === "/authenticate/";
         },
-        isVisible() {
+        isVisible: function () {
             return !this.isOnAuthRoute && this.state.status !== "online";
         },
-        statusText() {
-            if (this.state.label) {
-                return this.state.label;
-            }
+        statusText: function () {
+            var _locale = this.$i18n ? this.$i18n.locale : "";
             if (this.state.status === "offline") {
-                return "You appear to be offline. Waiting for network connection...";
+                return this.$t("components.ConnectionBanner.offline");
             }
             if (this.state.status === "restored") {
-                return "Connection restored.";
+                return this.$t("components.ConnectionBanner.restored");
             }
-            return "Reconnecting to PANDORA server...";
+            if (this.state.labelKey && this.$te && this.$te(this.state.labelKey)) {
+                return this.$t(this.state.labelKey);
+            }
+            if (this.state.stage) {
+                var fallback = this.state.label || this.$t("components.ConnectionBanner.reconnecting");
+                return _locale ? translateReadinessStage(this.state.stage, fallback) : translateReadinessStage(this.state.stage, fallback);
+            }
+            return this.state.label || this.$t("components.ConnectionBanner.reconnecting");
         },
-        workerSummary() {
+        workerSummary: function () {
             var w = this.state.workers;
             if (this.state.status !== "reconnecting" || this.state.stage !== "workers" || !w) {
                 return "";
             }
             if (typeof w.total === "number" && w.total > 0) {
                 var online = typeof w.online === "number" ? w.online : 0;
-                return "(" + online + "/" + w.total + " workers online)";
+                return this.$t("components.ConnectionBanner.workers_online", { online: online, total: w.total });
             }
             return "";
         },

@@ -11,29 +11,29 @@
             <i class="el-icon-info outcome-hint-icon" aria-hidden="true"></i>
             <span class="outcome-hint-text">
                 <template v-if="outcomeMode === 'survival'">
-                    Pick a binary (0/1) <strong>Response</strong> event column in Step 1 above to unlock Cox Survival models and presets.
+                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.banners.outcome_hint_survival") }}
                 </template>
                 <template v-else-if="outcomeMode === 'regression'">
-                    Pick a numeric <strong>Response</strong> variable (&ge;5 unique values) in Step 1 above to unlock Continuous Regression models and presets.
+                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.banners.outcome_hint_regression") }}
                 </template>
                 <template v-else>
-                    Pick a <strong>Response</strong> variable in Step 1 above to unlock compatible ML models and quick presets.
+                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.banners.outcome_hint_classification") }}
                 </template>
             </span>
         </div>
 
-        <div v-if="regimeAdvice && (regimeAdvice.hasProfile || regimePresets.length > 0)" class="regime-advisor-banner" :class="{ 'is-detected': regimeAdvice.hasProfile }" role="region" aria-label="Regime advisor">
+        <div v-if="regimeAdvice && (regimeAdvice.hasProfile || regimePresets.length > 0)" class="regime-advisor-banner" :class="{ 'is-detected': regimeAdvice.hasProfile }" role="region" :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.regime.aria_label')">
             <div class="regime-banner-main">
                 <div class="regime-banner-heading">
                     <span class="regime-eyebrow">
                         <i :class="detectedRegimeIcon" aria-hidden="true"></i>
-                        Regime Advisor
+                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.eyebrow") }}
                     </span>
                     <strong class="regime-title">{{ detectedRegimeTitle }}</strong>
                     <span v-if="regimeAdvice.hasProfile" key="regime-metrics" class="regime-metric-badges">
-                        <span class="regime-metric-badge">N_train &asymp; {{ regimeAdvice.cohortStats.nTrainEst }} {{ regimeAdvice.cohortStats.unitLabel }}</span>
-                        <span class="regime-metric-badge">P = {{ regimeAdvice.cohortStats.nFeatures }}</span>
-                        <span class="regime-metric-badge">P/N = {{ formattedPOverN }}</span>
+                        <span class="regime-metric-badge">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.metric_n_train", { count: regimeAdvice.cohortStats.nTrainEst, unit: regimeAdvice.cohortStats.unitLabel }) }}</span>
+                        <span class="regime-metric-badge">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.metric_p", { count: regimeAdvice.cohortStats.nFeatures }) }}</span>
+                        <span class="regime-metric-badge">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.metric_p_over_n", { ratio: formattedPOverN }) }}</span>
                     </span>
                 </div>
                 <p class="regime-rationale">{{ regimeAdvice.rationale }}</p>
@@ -48,7 +48,7 @@
                     icon="el-icon-magic-stick"
                     @click="applyRegimePreset(recommendedPreset)"
                 >
-                    Apply Recommended Suite
+                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.apply_recommended") }}
                 </el-button>
                 <button
                     v-if="showSuggestedSamplingChip"
@@ -58,7 +58,7 @@
                     @click="applySuggestedImbalanceSampling"
                 >
                     <i class="el-icon-scale-to-original" aria-hidden="true"></i>
-                    Enable {{ regimeAdvice.suggestedImbalanceSampling }} sampling
+                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.enable_sampling", { method: formatSamplingLabel(regimeAdvice.suggestedImbalanceSampling) }) }}
                 </button>
                 <button
                     v-if="showSuggestedImputeChip"
@@ -68,21 +68,21 @@
                     @click="applySuggestedMedianImpute"
                 >
                     <i class="el-icon-first-aid-kit" aria-hidden="true"></i>
-                    Add medianImpute
+                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.add_median_impute") }}
                 </button>
             </div>
         </div>
 
         <div class="pkg-toolbar-strip">
-            <div class="pkg-chip-group" role="group" aria-label="Filter models">
-                <span class="chip-group-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") : "Show" }}:</span>
+            <div class="pkg-chip-group" role="group" :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.filters.aria_label')">
+                <span class="chip-group-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") }}:</span>
                 <button
                     type="button"
                     class="pkg-chip"
                     :class="{ 'is-active': filter.classification }"
                     @click="toggleTypeFilter('classification')"
                 >
-                    Classification
+                    {{ $t("globals.common.classification") }}
                 </button>
                 <button
                     type="button"
@@ -90,7 +90,7 @@
                     :class="{ 'is-active': filter.regression }"
                     @click="toggleTypeFilter('regression')"
                 >
-                    Regression
+                    {{ $t("globals.common.regression") }}
                 </button>
                 <button
                     type="button"
@@ -98,7 +98,7 @@
                     :class="{ 'is-active': filter.survival }"
                     @click="toggleTypeFilter('survival')"
                 >
-                    Survival
+                    {{ $t("globals.common.survival") }}
                 </button>
                 <button
                     type="button"
@@ -106,11 +106,11 @@
                     :class="{ 'is-active': filter.hideUnavailable }"
                     @click="toggleHideUnavailable"
                 >
-                    {{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.filters.hide_unavailable") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.hide_unavailable") : "Hide unavailable" }}
+                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.hide_unavailable") }}
                 </button>
             </div>
-            <div class="pkg-chip-group pkg-presets-group" role="group" aria-label="Quick presets">
-                <span class="chip-group-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.presets.title") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets.title") : "Presets" }}:</span>
+            <div class="pkg-chip-group pkg-presets-group" role="group" :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.presets.aria_label')">
+                <span class="chip-group-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets.title") }}:</span>
                 <el-tooltip
                     v-for="preset in regimePresets"
                     :key="preset.id"
@@ -123,7 +123,7 @@
                             {{ preset.internalIds.join(", ") }}
                         </div>
                         <div v-else key="tt-models-empty" class="preset-tt-models">
-                            Select a compatible response variable to enable models.
+                            {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets.select_outcome_to_enable") }}
                         </div>
                     </div>
                     <button
@@ -135,7 +135,7 @@
                         <i :class="preset.icon || 'el-icon-magic-stick'" aria-hidden="true"></i>
                         <span>{{ preset.shortLabel || preset.label }}</span>
                         <span class="preset-count">({{ preset.packageIds.length }})</span>
-                        <span v-if="preset.recommended" class="preset-rec-badge">Recommended</span>
+                        <span v-if="preset.recommended" class="preset-rec-badge">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets.recommended_badge") }}</span>
                     </button>
                 </el-tooltip>
             </div>
@@ -149,19 +149,21 @@
                             {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.title") }}
                             <span class="track-count">{{ enabledPackagesAvaliable }}/{{ allPackagesTotal }}</span>
                         </span>
-                        <el-tooltip
-                            placement="top"
-                            :content="$te('views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all_tooltip') ? $t('views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all_tooltip') : 'Toggle all enabled models between available and selected'"
-                        >
-                            <span class="select-all-wrap">
-                                <span class="select-all-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all") : "Select all" }}</span>
-                                <el-switch
-                                    :value="allEnabledSelected"
-                                    :disabled="enabledPackagesTotal === 0"
-                                    @change="handleToggleAllPackages"
-                                ></el-switch>
+                        <span class="select-all-wrap">
+                            <span class="select-all-label">
+                                {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all") }}
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all_tooltip')"
+                                    :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all')"
+                                ></help-tooltip>
                             </span>
-                        </el-tooltip>
+                            <el-switch
+                                :value="allEnabledSelected"
+                                :disabled="enabledPackagesTotal === 0"
+                                :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.available.select_all')"
+                                @change="handleToggleAllPackages"
+                            ></el-switch>
+                        </span>
                     </div>
                     <div class="box-item">
                         <el-row :gutter="8" class="search-filter-row">
@@ -171,7 +173,7 @@
                                     size="small"
                                     clearable
                                     prefix-icon="el-icon-search"
-                                    :placeholder="$te('views.apps.supervised_learning.analysis.components.PackageSelection.filters.search_placeholder') ? $t('views.apps.supervised_learning.analysis.components.PackageSelection.filters.search_placeholder') : 'Search by name, id, or tag...'"
+                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.PackageSelection.filters.search_placeholder')"
                                     @input="onSearchInput"
                                     @clear="onSearchClear"
                                 ></el-input>
@@ -185,7 +187,7 @@
                                     multiple
                                     collapse-tags
                                     filterable
-                                    placeholder="Filter by model features"
+                                    :placeholder="$t('views.apps.supervised_learning.analysis.components.PackageSelection.filters.model_features_placeholder')"
                                 >
                                     <el-option v-for="item in packagesFeatures" :key="item" :label="item" :value="item"></el-option>
                                 </el-select>
@@ -194,8 +196,7 @@
 
                         <div class="filtered-actions-bar">
                             <span class="filtered-summary">
-                                Showing {{ visibleAvailablePackages.length }} of {{ filteredAvailablePackages.length }}
-                                <span v-if="hasActiveFilter"> (filtered from {{ avaliablePackages.length }})</span>
+                                {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.showing_count", { visible: visibleAvailablePackages.length, filtered: filteredAvailablePackages.length }) }}<span v-if="hasActiveFilter">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.filtered_from", { total: avaliablePackages.length }) }}</span>
                             </span>
                             <div class="filtered-bar-btns">
                                 <el-button
@@ -204,7 +205,7 @@
                                     type="text"
                                     @click="resetFilters"
                                 >
-                                    Reset filters
+                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.reset") }}
                                 </el-button>
                                 <el-button
                                     v-if="filteredEnabledAvailable.length > 0 && (hasActiveFilter || filter.packagesFeatures.length > 0)"
@@ -214,7 +215,7 @@
                                     icon="el-icon-plus"
                                     @click="addAllFiltered"
                                 >
-                                    Add all {{ filteredEnabledAvailable.length }} filtered
+                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.add_all_filtered", { count: filteredEnabledAvailable.length }) }}
                                 </el-button>
                             </div>
                         </div>
@@ -240,7 +241,7 @@
                                         <span
                                             v-if="!item.disabled"
                                             class="drag-handle"
-                                            title="Drag to move"
+                                            :title="$t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.drag_to_move')"
                                             @click.stop
                                         >&#8942;&#8942;</span>
                                         <span
@@ -279,8 +280,8 @@
                                             type="button"
                                             class="pkg-action-btn is-add"
                                             :disabled="item.disabled"
-                                            :title="item.disabled ? 'Unavailable for current outcome' : 'Add ' + item.label"
-                                            :aria-label="'Add ' + item.label"
+                                            :title="item.disabled ? $t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.unavailable_for_outcome') : $t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.add_model', { label: item.label })"
+                                            :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.add_model', { label: item.label })"
                                             @click.stop="selectPackage(item)"
                                         >
                                             <i class="el-icon-plus"></i>
@@ -295,14 +296,14 @@
                                                     <span :key="'avail-type-' + typeIdx">{{ typeItem }}</span>
                                                 </template>
                                             </span>
-                                            <el-tag v-if="isSurvivalPkg(item)" size="mini" type="warning" style="margin-left: 6px;">Survival</el-tag>
+                                            <el-tag v-if="isSurvivalPkg(item)" size="mini" type="warning" style="margin-left: 6px;">{{ $t("globals.common.survival") }}</el-tag>
                                             <el-tooltip v-if="hasCitations(item)" placement="top">
                                                 <div slot="content" class="pkg-citation-tooltip">
                                                     <div v-for="(value, key) in item.citations" :key="key" class="citation-entry">
                                                         <strong>{{ key }}</strong> - {{ value }}
                                                     </div>
                                                 </div>
-                                                <i class="el-icon-info pkg-info-icon" title="Citations"></i>
+                                                <i class="el-icon-info pkg-info-icon" :title="$t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.citations')"></i>
                                             </el-tooltip>
                                         </div>
                                         <div v-if="nonEmptyTags(item).length > 0" class="tag-container">
@@ -319,15 +320,15 @@
                             </draggable>
 
                             <div v-if="filteredAvailablePackages.length === 0" class="pkg-empty-state">
-                                {{ hasActiveFilter ? "No models match the current filter." : "No available models remaining." }}
+                                {{ hasActiveFilter ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.empty_filtered") : $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.empty_available") }}
                             </div>
 
                             <div v-if="remainingAvailableCount > 0" class="pkg-pagination-footer">
                                 <el-button size="mini" plain round @click="showMoreAvailable">
-                                    Show more ({{ remainingAvailableCount }} remaining)
+                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.show_more", { count: remainingAvailableCount }) }}
                                 </el-button>
                                 <el-button size="mini" type="text" @click="showAllAvailable">
-                                    Show all
+                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.show_all") }}
                                 </el-button>
                             </div>
                         </div>
@@ -352,37 +353,39 @@
                                 :disabled="selectedPackages.length === 0"
                                 @click="clearSelectedPackages"
                             >
-                                {{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.clear_selected") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.clear_selected") : "Clear selected" }}
+                                {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.clear_selected") }}
                             </el-button>
                             <span class="timeout-control">
-                                Timeout:
+                                {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.timeout_label") }}:
                                 <el-input-number size="mini" v-model="modelProcessingTimeLimit" :step="1" :min="1" :max="1000" :precision="0"></el-input-number>
-                                <el-tooltip placement="top" style="padding-left: 3px">
-                                    <div slot="content">Model processing timeout in minutes. If model is not finished in this time period it will be terminated.</div>
-                                    <i class="el-icon-question"></i>
-                                </el-tooltip>
+                                <help-tooltip
+                                    :content="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.timeout_tooltip')"
+                                    :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.timeout_label')"
+                                ></help-tooltip>
                             </span>
                         </div>
                     </div>
                     <div class="box-item">
                         <div class="selected-switches-row">
                             <div class="switch-item">
-                                <el-tooltip placement="top">
-                                    <div slot="content">
-                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.description") }}
-                                    </div>
-                                    <span class="field-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.title") }}</span>
-                                </el-tooltip>
-                                <el-switch v-model="filterExtraction"></el-switch>
+                                <span class="field-label">
+                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.title") }}
+                                    <help-tooltip
+                                        :content="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.description')"
+                                        :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.title')"
+                                    ></help-tooltip>
+                                </span>
+                                <el-switch v-model="filterExtraction" :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.extraction.title')"></el-switch>
                             </div>
                             <div class="switch-item">
-                                <el-tooltip placement="top">
-                                    <div slot="content">
-                                        {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.description") }}
-                                    </div>
-                                    <span class="field-label">{{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.title") }}</span>
-                                </el-tooltip>
-                                <el-switch v-model="backwardSelection"></el-switch>
+                                <span class="field-label">
+                                    {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.title") }}
+                                    <help-tooltip
+                                        :content="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.description')"
+                                        :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.title')"
+                                    ></help-tooltip>
+                                </span>
+                                <el-switch v-model="backwardSelection" :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.head.selected.feature_selection.title')"></el-switch>
                             </div>
                         </div>
                         <div class="draggable-containers">
@@ -405,7 +408,7 @@
                                     <div class="pkg-row-header" @click="toggleExpand(item.id)">
                                         <span
                                             class="drag-handle"
-                                            title="Drag to reorder or remove"
+                                            :title="$t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.drag_to_reorder')"
                                             @click.stop
                                         >&#8942;&#8942;</span>
                                         <span
@@ -438,8 +441,8 @@
                                         <button
                                             type="button"
                                             class="pkg-action-btn is-remove"
-                                            :title="'Remove ' + item.label"
-                                            :aria-label="'Remove ' + item.label"
+                                            :title="$t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.remove_model', { label: item.label })"
+                                            :aria-label="$t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.remove_model', { label: item.label })"
                                             @click.stop="deSelectPackage(item)"
                                         >
                                             <i class="el-icon-close"></i>
@@ -454,14 +457,14 @@
                                                     <span :key="'sel-type-' + typeIdx">{{ typeItem }}</span>
                                                 </template>
                                             </span>
-                                            <el-tag v-if="isSurvivalPkg(item)" size="mini" type="warning" style="margin-left: 6px;">Survival</el-tag>
+                                            <el-tag v-if="isSurvivalPkg(item)" size="mini" type="warning" style="margin-left: 6px;">{{ $t("globals.common.survival") }}</el-tag>
                                             <el-tooltip v-if="hasCitations(item)" placement="top">
                                                 <div slot="content" class="pkg-citation-tooltip">
                                                     <div v-for="(value, key) in item.citations" :key="key" class="citation-entry">
                                                         <strong>{{ key }}</strong> - {{ value }}
                                                     </div>
                                                 </div>
-                                                <i class="el-icon-info pkg-info-icon" title="Citations"></i>
+                                                <i class="el-icon-info pkg-info-icon" :title="$t('views.apps.supervised_learning.analysis.components.PackageSelection.containers.citations')"></i>
                                             </el-tooltip>
                                         </div>
                                         <div v-if="nonEmptyTags(item).length > 0" class="tag-container">
@@ -478,7 +481,7 @@
                             </draggable>
 
                             <div v-if="selectedPackages.length === 0" class="pkg-empty-state">
-                                Use a preset chip above, click + on a model, or drag models here using the handle.
+                                {{ $t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.empty_selected") }}
                             </div>
                         </div>
                     </div>
@@ -497,27 +500,27 @@ var PAGE_STEP = 40;
 
 var REGIME_META = {
     high_dim_omics: {
-        title: "High-Dimensional Omics (P >> N)",
+        titleKey: "views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.high_dim_omics.label",
         icon: "el-icon-cpu"
     },
     small_n: {
-        title: "Small-N Regularized Screening",
+        titleKey: "views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.small_n.label",
         icon: "el-icon-aim"
     },
     clinical_tabular: {
-        title: "Clinical Tabular",
+        titleKey: "views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.clinical_tabular.label",
         icon: "el-icon-s-data"
     },
     nonlinear_interaction: {
-        title: "Non-Linear Interaction Suite",
+        titleKey: "views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.nonlinear_interaction.label",
         icon: "el-icon-share"
     },
     imbalanced: {
-        title: "Imbalanced Cohort Suite",
+        titleKey: "views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.imbalanced.label",
         icon: "el-icon-scale-to-original"
     },
     fast_sanity: {
-        title: "Fast Sanity Run",
+        titleKey: "views.apps.supervised_learning.analysis.components.PackageSelection.regime.presets.fast_sanity.label",
         icon: "el-icon-timer"
     }
 };
@@ -920,9 +923,9 @@ export default {
         detectedRegimeTitle: function() {
             var key = this.regimeAdvice && this.regimeAdvice.detectedRegime ? this.regimeAdvice.detectedRegime : "clinical_tabular";
             if (!this.regimeAdvice || !this.regimeAdvice.hasProfile) {
-                return "Awaiting cohort & predictor selection";
+                return this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.awaiting_selection");
             }
-            return REGIME_META[key] ? REGIME_META[key].title : key;
+            return REGIME_META[key] ? this.$t(REGIME_META[key].titleKey) : key;
         },
         detectedRegimeIcon: function() {
             var key = this.regimeAdvice && this.regimeAdvice.detectedRegime ? this.regimeAdvice.detectedRegime : "clinical_tabular";
@@ -1080,11 +1083,18 @@ export default {
                 labels.push(this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.regression"));
             }
             if (this.isSurvivalPkg(item)) {
-                labels.push(this.$te("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.survival")
-                    ? this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.survival")
-                    : "Survival");
+                labels.push(this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.containers.method_type.survival"));
             }
             return labels;
+        },
+        formatSamplingLabel: function(token) {
+            if (token === "smote") {
+                return this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.sampling.smote");
+            }
+            if (token === "up") {
+                return this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.sampling.up");
+            }
+            return this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.regime.sampling.down");
         },
         hasCitations(item) {
             return Boolean(item && item.citations && typeof item.citations === "object" && Object.keys(item.citations).length > 0);
@@ -1186,7 +1196,7 @@ export default {
             this.avaliablePackages = orderBy(unique.slice(), "internal_id");
             this.selectedPackages = [];
             this.$message({
-                message: "Selected models cleared.",
+                message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.cleared_selected"),
                 type: "info",
             });
         },
@@ -1206,7 +1216,7 @@ export default {
             this.avaliablePackages = nextAvailable;
             this.selectedPackages = nextSelected;
             this.$message({
-                message: "Added " + toAdd.length + " filtered model" + (toAdd.length === 1 ? "" : "s") + ".",
+                message: this.$tc("views.apps.supervised_learning.analysis.components.PackageSelection.messages.added_filtered", toAdd.length, { count: toAdd.length }),
                 type: "success",
             });
         },
@@ -1243,17 +1253,17 @@ export default {
             if (matches.length === 0) {
                 if (alreadySelectedCount > 0) {
                     this.$message({
-                        message: preset.label + " models are already selected.",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.preset_already_selected", { label: preset.label }),
                         type: "info"
                     });
                 } else if (this.showOutcomeHint || preset.packageIds.length === 0) {
                     this.$message({
-                        message: "Select a valid response outcome first to enable " + preset.label + " models.",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.preset_select_outcome_first", { label: preset.label }),
                         type: "warning"
                     });
                 } else {
                     this.$message({
-                        message: "No matching installed models found for " + preset.label + ".",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.preset_no_matches", { label: preset.label }),
                         type: "warning"
                     });
                 }
@@ -1268,7 +1278,7 @@ export default {
             });
             this.selectedPackages = removeDuplicateObjectsByKey(matches.concat(selList), "id");
             this.$message({
-                message: "Added " + matches.length + " model" + (matches.length === 1 ? "" : "s") + " from " + preset.label + ".",
+                message: this.$tc("views.apps.supervised_learning.analysis.components.PackageSelection.messages.added_from_regime_preset", matches.length, { count: matches.length, label: preset.label }),
                 type: "success"
             });
         },
@@ -1278,7 +1288,11 @@ export default {
                 return;
             }
             this.$store.dispatch("setSimonAnalysisImbalanceSampling", next);
-            this.$message.success("Enabled CV-internal " + next + " sampling.");
+            this.$message.success(
+                this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.enabled_sampling", {
+                    method: this.formatSamplingLabel(next)
+                })
+            );
         },
         applySuggestedMedianImpute: function() {
             var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
@@ -1289,7 +1303,7 @@ export default {
                 next.push("medianImpute");
             }
             this.$store.dispatch("setSimonAnalysisSelectedPreProcess", next);
-            this.$message.success("Added medianImpute to preprocessing pipeline.");
+            this.$message.success(this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.added_median_impute"));
         },
         applyPreset(preset) {
             if (preset && Array.isArray(preset.packageIds)) {
@@ -1331,17 +1345,17 @@ export default {
             if (matches.length === 0) {
                 if (alreadySelectedCount > 0) {
                     this.$message({
-                        message: preset.label + " models are already selected.",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.preset_already_selected", { label: preset.label }),
                         type: "info",
                     });
                 } else if (disabledMatchCount > 0) {
                     this.$message({
-                        message: "Select a valid response outcome first to enable " + preset.label + " models.",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.preset_select_outcome_first", { label: preset.label }),
                         type: "warning",
                     });
                 } else {
                     this.$message({
-                        message: "No matching installed models found for " + preset.label + ".",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.preset_no_matches", { label: preset.label }),
                         type: "warning",
                     });
                 }
@@ -1357,7 +1371,7 @@ export default {
             });
             this.selectedPackages = removeDuplicateObjectsByKey(matches.concat(selList), "id");
             this.$message({
-                message: "Added " + matches.length + " model" + (matches.length === 1 ? "" : "s") + " from " + preset.label + " preset.",
+                message: this.$tc("views.apps.supervised_learning.analysis.components.PackageSelection.messages.added_from_preset", matches.length, { count: matches.length, label: preset.label }),
                 type: "success",
             });
         },
@@ -1399,7 +1413,7 @@ export default {
 
                 if (shouldNotify === true) {
                     this.$message({
-                        message: item.label + " selected!",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.model_selected", { label: item.label }),
                         type: "success",
                     });
                 }
@@ -1426,7 +1440,7 @@ export default {
 
                 if (shouldNotify === true) {
                     this.$message({
-                        message: item.label + " de-selected!",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.PackageSelection.messages.model_deselected", { label: item.label }),
                         type: "warning",
                     });
                 }

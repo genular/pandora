@@ -1,0 +1,11 @@
+{
+  "components": {
+    "QueueCompletionWatcher": {
+      "task_fallback": "Task #{id}",
+      "completed_title": "Analysis #{id} completed",
+      "completed_message": "{label} is ready — click to explore trained models & ROC curves.",
+      "error_title": "Analysis #{id} finished with errors",
+      "error_message": "{label} — click to inspect details on Dashboard."
+    }
+  }
+}

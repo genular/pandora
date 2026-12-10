@@ -1,17 +1,17 @@
 <template>
     <div class="errPage-wrapper">
         <div class="errPage-container">
-            <el-button @click="back" icon="el-icon-arrow-left" class="pan-back-btn">Back</el-button>
+            <el-button @click="back" icon="el-icon-arrow-left" class="pan-back-btn">{{ $t("globals.common.back") }}</el-button>
             <el-row :gutter="24" class="errPage-row">
                 <el-col :xs="24" :sm="12" class="errPage-text">
-                    <h1 class="text-jumbo text-ginormous">Oops!</h1>
-                    <p class="errPage-subtitle">You do not have permission to access this page.</p>
+                    <h1 class="text-jumbo text-ginormous">{{ $t("views.errorPage.page401.oops") }}</h1>
+                    <p class="errPage-subtitle">{{ $t("views.errorPage.page401.subtitle") }}</p>
                 </el-col>
                 <el-col :xs="24" :sm="12" class="errPage-media">
-                    <img :src="errGif" class="errPage-gif" alt="Girl has dropped her ice cream.">
+                    <img :src="errGif" class="errPage-gif" :alt="$t('views.errorPage.page401.image_alt')">
                 </el-col>
             </el-row>
-            <el-dialog title="damn..." :visible.sync="dialogVisible">
+            <el-dialog :title="$t('views.errorPage.page401.dialog_title')" :visible.sync="dialogVisible">
                 <img class="pan-img" :src="ewizardClap">
             </el-dialog>
         </div>

@@ -1,0 +1,154 @@
+{
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "discoverySuggestions": {
+              "group_reason": {
+                "binary_classes": "Binary (2 classes)",
+                "n_classes": "{count} classes",
+                "well_balanced": "well balanced ({ratio}:1)",
+                "imbalance_ratio": "{ratio}:1 ratio",
+                "complete_no_na": "complete (0% NA)",
+                "pct_missing": "{pct} missing",
+                "recognized_cohort": "recognized cohort label"
+              },
+              "numeric_reason": {
+                "zero_na": "0% NA",
+                "pct_na": "{pct} NA",
+                "range": "range {min} to {max}",
+                "median": "med {median}",
+                "right_skewed": "right-skewed",
+                "endpoint_metric": "endpoint / clinical metric"
+              },
+              "assay_cues": {
+                "compositional_label": "Compositional (CLR)",
+                "compositional_reason": "Most numeric features lie in [0, 1] or [0, 100]; centered log-ratio (clr) removes constant-sum distortion in relative frequencies and microbiome data.",
+                "cytokine_label": "Cytokine / Count (log2_lod)",
+                "cytokine_reason": "Non-negative values span >4 decades (max > 10,000); log2_lod stabilizes extreme right-skewed intensities and counts.",
+                "flow_label": "Flow MFI (asinh150)",
+                "flow_reason": "High dynamic-range positive fluorescence values; arcsinh(x/150) + Pareto scaling compresses bright tails while staying linear near zero.",
+                "cytof_label": "CyTOF (asinh5)",
+                "cytof_reason": "Non-negative moderate-range intensities detected; arcsinh(x/5) + Pareto scaling suits mass cytometry and linear marker scales."
+              },
+              "prep_reasons": {
+                "missing_entries": "missing entries detected (medianImpute)",
+                "constant_removed": "constant column(s) removed (zv)",
+                "high_dim": "more features than samples (p > n, nzv)",
+                "mixed_scales": "feature ranges differ by >{ratio}x (center + scale)",
+                "already_signed": "already signed/log-scale — center + scale equalizes variance",
+                "equalize_contribution": "equalizes feature contribution (center + scale)",
+                "rationale_sentence": "{reasons}."
+              },
+              "learn": {
+                "default_group": "a categorical cohort column",
+                "overview": {
+                  "goal": "Inspect distributions, skewness, extreme outliers, and pairwise trends across {rows} samples before running multivariate models.",
+                  "goal_generic": "Inspect distributions, skewness, extreme outliers, and pairwise trends across your samples before running multivariate models.",
+                  "how_to_read": "Diagonal curves show each feature's shape (bell-shaped vs right-skewed). The first column you pick also sorts every row in the Table Plot tab so you can spot linked missingness patterns.",
+                  "pitfall": "Selecting more than 5–6 features crowds the pairwise matrix and slows rendering. If a column has >10% NA, check Table Plot to verify missing values are not concentrated in one clinical group.",
+                  "tip_skewed": "Your numeric spans are skewed or on mixed units — turning Preprocess ON (or checking right-skewed analytes before modeling) reveals hidden bimodality.",
+                  "tip_balanced": "Your leading features share fairly balanced scales — color by {group} to spot class separation early."
+                },
+                "correlation": {
+                  "goal": "Quantify co-expressed or redundant feature modules across {features} numeric columns and relate baseline markers to continuous outcomes.",
+                  "how_to_read": "Hierarchical clustering order (hclust) groups positively correlated analytes into crisp diagonal blocks. Redundancy (>|0.85|) signals collinear predictors during ML training.",
+                  "pitfall": "Pearson correlation measures strictly linear relationships and can be distorted by a single extreme outlier. Leaving NA handling on listwise deletion drops every patient missing even one feature.",
+                  "tip_skewed": "Because {count} numeric features are right-skewed or span wide ranges, Spearman rank correlation + pairwise.complete.obs is safer here.",
+                  "tip_symmetric": "Enable significance testing (with FDR p-value adjustment) under Correlation Settings before reporting pairwise associations in a manuscript."
+                },
+                "clustering": {
+                  "goal": "Discover coherent sample subgroups and co-regulated biomarker signatures simultaneously using a two-way clustered heatmap.",
+                  "how_to_read": "In PANDORA heatmaps, Columns = top categorical annotation bars (e.g. {group}), while Rows = the measured numeric features. Dendrogram branch heights reflect Euclidean/correlation dissimilarity.",
+                  "pitfall": "Mixing annotations into numeric rows fails validation, and omitting center + scale lets one high-magnitude column (e.g. 10,000 MFI) flatten the color scale of smaller features (e.g. 0–1).",
+                  "tip": "Start with 15–25 variable rows and 1–2 biological annotation bars so row labels remain legible, then inspect whether samples cluster by biology or by batch/donor."
+                },
+                "pca": {
+                  "goal": "Compress {features} correlated measurements into orthogonal Principal Components (PC1, PC2, …) that explain the largest linear variance.",
+                  "how_to_read": "Check Scree plot first (how much variance PC1+PC2 capture), Individuals plot (colored by {group}) for group drift or outliers, and Variable Contribution / Cos2 to see which features drive each axis.",
+                  "pitfall": "Never leave unique IDs or grouping labels inside the numeric input matrix — always put labels in Grouping variable so confidence ellipses are painted post-hoc without data leakage.",
+                  "tip_high_dim": "This is a wide table (p = {features} > n = {rows}); focusing on the cleanest variable subset and enabling nzv + center + scale keeps the biplot readable.",
+                  "tip_standard": "If PC1 separates samples by batch or acquisition plate instead of biology, adjust design or filter technical confounders before ML."
+                },
+                "tsne": {
+                  "goal": "Reveal fine-grained nonlinear local neighborhoods and immune/cellular subclusters across {rows} observations.",
+                  "goal_generic": "Reveal fine-grained nonlinear local neighborhoods and immune/cellular subclusters across your observations.",
+                  "how_to_read": "Points sitting tightly together in a cluster share similar multivariate profiles. Color by {group} or overlay a continuous marker via Color variable, then inspect Cluster Markers.",
+                  "pitfall": "Do not over-interpret the size of clusters or the empty gap between distant islands in t-SNE — t-SNE preserves local neighbors, not global Euclidean distances.",
+                  "tip_small_n": "Only n = {rows} samples detected: t-SNE needs perplexity < (n - 1) / 3 and can look unstable below n = 30. Compare against PCA and Hierarchical clustering.",
+                  "tip_standard": "Keep Auto-tune ON, or start near perplexity = {perplexity} for n = {rows} samples.",
+                  "tip_standard_generic": "Keep Auto-tune ON, or start near perplexity = {perplexity}."
+                },
+                "umap": {
+                  "goal": "Build a fast nonlinear 2D manifold preserving both local subclusters and more macro-scale trajectory geometry than t-SNE.",
+                  "how_to_read": "Compare cluster colors (Louvain/KNN) against {group} (categorical) and continuous markers (Color variable). Adding a Grouping variable also unlocks supervised metric-learning UMAP tabs.",
+                  "pitfall": "As with t-SNE, raw unscaled units or unexcluded ID columns warp nearest-neighbor graphs immediately. Always standardize features and verify clusters with PCA or differential markers.",
+                  "tip_repeated_id": "Repeated subject ID ({column}) detected — try checking whether points cluster by donor rather than disease state.",
+                  "tip_small_n": "With n = {rows} samples, UMAP embeddings are sensitive to random seed and neighbor count — cross-check with PCA.",
+                  "tip_standard": "Start with clean scaled features and inspect Louvain Cluster Markers right beneath the interactive scatter plot."
+                }
+              },
+              "headline": {
+                "rows": "{count} rows",
+                "numeric": "{count} numeric",
+                "group_cols": "{count} group col | {count} group cols",
+                "pct_na": "{pct} NA",
+                "right_skewed": "Right-skewed",
+                "mixed_scales": "Mixed scales"
+              },
+              "cautions": {
+                "repeated_id": "Repeated subject ID detected ({columns}) — kept out of suggested numeric inputs to avoid donor-ID distortion.",
+                "small_n": "Small sample size (n = {rows}): nonlinear embeddings can vary sharply by seed. Cross-check groupings in PCA and Hierarchical clustering.",
+                "high_na": "{count} numeric column has >10% missing values — suggestions prioritize the cleanest columns first. | {count} numeric columns have >10% missing values — suggestions prioritize the cleanest columns first."
+              },
+              "starter": {
+                "label": "Apply starter recipe",
+                "overview_base": "{count} readable features",
+                "overview_group_part": "group by {group}",
+                "overview_scaled_part": "scaled",
+                "correlation_summary": "{count} features · {method} · hclust · pairwise NA",
+                "method_spearman": "Spearman",
+                "method_pearson": "Pearson",
+                "clustering_annotations": "{count} annotation bar | {count} annotation bars",
+                "clustering_rows": "{count} numeric rows",
+                "embedding_cols": "{count} numeric cols",
+                "embedding_color_by": "color by {group}",
+                "embedding_exclude": "exclude {count} ID/const"
+              },
+              "presets": {
+                "ov_top4_label": "Top {count} cleanest variable",
+                "ov_top4_tooltip": "Ideal compact grid ({count}×{count}) ranked by completeness, continuous range, and dispersion.",
+                "ov_outcomes_label": "Endpoint / clinical ({count})",
+                "ov_outcomes_tooltip": "Recognized outcome, titer, fold-change, or clinical covariate columns.",
+                "ov_top6_label": "Top {count} features",
+                "ov_top6_tooltip": "Slightly broader 6-column comparison for Distribution and Table Plot.",
+                "corr_top12_label": "Top {count} cleanest variable",
+                "corr_top12_tooltip": "Keeps axis labels legible while capturing the cleanest, most informative numeric markers.",
+                "corr_outcomes_label": "Endpoints / fold-change ({count})",
+                "corr_outcomes_tooltip": "Compare correlations strictly across outcome, antibody, viral load, or clinical endpoints.",
+                "corr_top20_label": "Top {count} features",
+                "corr_top20_tooltip": "Broader correlation map for detecting co-regulated biomarker blocks.",
+                "cl_top20_label": "Top {count} feature rows",
+                "cl_top20_tooltip": "Readable two-way heatmap prioritizing low-missingness numeric features with wide spread.",
+                "cl_top35_label": "Top {count} feature rows",
+                "cl_top35_tooltip": "Richer signature heatmap showing broader pathway/panel clustering.",
+                "cl_outcomes_label": "Endpoints / clinical ({count})",
+                "cl_outcomes_tooltip": "Cluster samples across continuous outcome or clinical biomarker rows.",
+                "emb_all_clean_label": "All {count} clean numeric",
+                "emb_top_clean_label": "Top {count} cleanest numeric",
+                "emb_top_tooltip": "Excludes IDs, constants, and categorical labels while keeping the most complete variable numeric features.",
+                "emb_top25_label": "Compact top 25",
+                "emb_top25_tooltip": "Faster embedding with reduced noise from sparse or low-spread variables."
+              },
+              "corr_reason": {
+                "skewed": "{skewed} of {total} numeric features are right-skewed or span wide scales — Spearman rank correlation resists outliers.",
+                "symmetric": "Feature distributions look reasonably symmetric — Pearson captures linear relationships (switch to Spearman if outliers appear)."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

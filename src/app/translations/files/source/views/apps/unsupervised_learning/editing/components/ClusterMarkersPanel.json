@@ -1,0 +1,44 @@
+{
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "ClusterMarkersPanel": {
+              "summary": {
+                "clusters_label": "Clusters:",
+                "features_tested_label": "Features tested:",
+                "significant_label": "Significant (FDR < 0.05):",
+                "showing_label": "Showing:",
+                "cap_note": "Top balanced subset shown; download CSV for all {count} rows."
+              },
+              "direction": {
+                "all": "All directions",
+                "up": "Up (↑)",
+                "down": "Down (↓)",
+                "up_pill": "↑ Up",
+                "down_pill": "↓ Down"
+              },
+              "columns": {
+                "cluster": "Cluster",
+                "feature": "Feature",
+                "dir": "Dir",
+                "log2fc": "log2FC",
+                "mean_cluster_rest": "Mean (Cl / Rest)",
+                "median_cluster_rest": "Median (Cl / Rest)",
+                "wilcoxon_p": "Wilcoxon p",
+                "bh_fdr": "BH FDR",
+                "kruskal_fdr": "Kruskal FDR",
+                "n_cluster_rest": "n (Cl / Rest)"
+              },
+              "cluster_label": {
+                "outlier": "Outlier (100)",
+                "numbered": "Cluster {cluster}"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

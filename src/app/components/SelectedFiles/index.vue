@@ -21,23 +21,23 @@
                 type="button"
                 class="close-container"
                 @click="closeSelectedFile(file.id)"
-                :aria-label="'Remove file ' + file.basename"
-                :title="'Remove file ' + file.basename"
+                :aria-label="$t('components.SelectedFiles.remove_file', { name: file.basename })"
+                :title="$t('components.SelectedFiles.remove_file', { name: file.basename })"
             >&times;</button>
         </div>
         <div
             v-if="selectedQueueID && selectedQueueID !== ''"
             class="files-view-item selectedQueueID"
-            :title="'Queue #' + selectedQueueID"
+            :title="$t('components.SelectedFiles.queue_label', { id: selectedQueueID })"
         >
             <i class="el-icon-data-analysis pill-icon" aria-hidden="true"></i>
-            <span class="file-label">Queue <strong>#{{ selectedQueueID }}</strong></span>
+            <span class="file-label">{{ $t("components.SelectedFiles.queue_label", { id: selectedQueueID }) }}</span>
             <button
                 type="button"
                 class="close-container"
                 @click.prevent.stop="closeSelectedQueue()"
-                aria-label="Clear queue selection"
-                title="Clear queue selection"
+                :aria-label="$t('components.SelectedFiles.clear_queue')"
+                :title="$t('components.SelectedFiles.clear_queue')"
             >&times;</button>
         </div>
     </div>

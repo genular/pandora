@@ -1,7 +1,7 @@
 <template>
     <el-dialog
         :visible="visible"
-        title="Manuscript Methods, TRIPOD+AI & Reproducible Script"
+        :title="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.title')"
         width="86%"
         top="4vh"
         custom-class="pandora-manuscript-dialog"
@@ -12,16 +12,20 @@
         <div class="manuscript-modal-toolbar">
             <div class="toolbar-left">
                 <el-tag v-if="report && report.outcomeMode" size="small" type="primary" effect="plain">
-                    Mode: {{ formatModeLabel(report.outcomeMode) }}
+                    {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.mode_tag", { mode: formatModeLabel(report.outcomeMode) }) }}
                 </el-tag>
                 <el-tag v-if="resampleID" size="small" type="info" effect="plain">
-                    Resample #{{ resampleID }}
+                    {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.resample_tag", { id: resampleID }) }}
                 </el-tag>
                 <el-tag v-if="hasExternalCohort" size="small" type="success" effect="plain">
-                    Includes External Cohort Validation
+                    {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.includes_external") }}
                 </el-tag>
                 <span class="topk-control">
-                    <span class="topk-label">Top-k Features:</span>
+                    <span class="topk-label">{{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.top_k_label") }}</span>
+                    <help-tooltip
+                        :content="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.top_k_tooltip')"
+                        :aria-label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.top_k_label')"
+                    ></help-tooltip>
                     <el-input-number
                         v-model="topKFeatures"
                         :min="1"
@@ -38,7 +42,7 @@
                     :loading="loading"
                     @click="loadReport(true)"
                 >
-                    Regenerate
+                    {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.regenerate") }}
                 </el-button>
             </div>
             <div class="toolbar-right">
@@ -48,12 +52,13 @@
                     :disabled="!activeCopyText"
                     @click="copyActiveContent($event)"
                 >
-                    Copy Tab
+                    {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.copy_tab") }}
                 </el-button>
                 <el-button
                     size="mini"
                     icon="el-icon-download"
                     :disabled="!report"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.download_markdown_aria')"
                     @click="downloadArtifact('markdown')"
                 >
                     .md
@@ -62,6 +67,7 @@
                     size="mini"
                     icon="el-icon-download"
                     :disabled="!report"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.download_html_aria')"
                     @click="downloadArtifact('html')"
                 >
                     .html
@@ -70,6 +76,7 @@
                     size="mini"
                     icon="el-icon-download"
                     :disabled="!report"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.download_bibtex_aria')"
                     @click="downloadArtifact('bibtex')"
                 >
                     .bib
@@ -78,6 +85,7 @@
                     size="mini"
                     icon="el-icon-download"
                     :disabled="!report"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.toolbar.download_r_aria')"
                     @click="downloadArtifact('reproducibleR')"
                 >
                     .R
@@ -94,24 +102,34 @@
             style="margin-bottom: 12px;"
         ></el-alert>
 
-        <div v-loading="loading" element-loading-text="Generating manuscript artifacts..." class="manuscript-modal-body">
+        <div
+            v-loading="loading"
+            :element-loading-text="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.loading')"
+            class="manuscript-modal-body"
+        >
             <el-tabs v-if="report" v-model="activeTab" type="border-card">
-                <el-tab-pane label="STAR Methods" name="starMethods">
+                <el-tab-pane
+                    :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.star_methods.label')"
+                    name="starMethods"
+                >
                     <div class="tab-action-bar">
-                        <span class="tab-caption">Publication-ready Methods narrative derived from exact queue configuration and pipeline hashes.</span>
+                        <span class="tab-caption">{{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.star_methods.caption") }}</span>
                         <el-button
                             size="mini"
                             icon="el-icon-document-copy"
                             :disabled="!report.starMethods"
                             @click="copyText(report.starMethods, $event)"
                         >
-                            Copy STAR Methods
+                            {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.star_methods.copy") }}
                         </el-button>
                     </div>
-                    <div class="manuscript-prose-box">{{ report.starMethods || "No STAR Methods narrative returned." }}</div>
+                    <div class="manuscript-prose-box">{{ report.starMethods || $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.star_methods.empty") }}</div>
                 </el-tab-pane>
 
-                <el-tab-pane label="TRIPOD+AI Checklist" name="tripodChecklist">
+                <el-tab-pane
+                    :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.label')"
+                    name="tripodChecklist"
+                >
                     <div v-if="report.tripodSummary" class="tripod-summary-bar">
                         <el-tag
                             v-for="(val, key) in report.tripodSummary"
@@ -120,7 +138,7 @@
                             :type="tripodSummaryTag(key)"
                             effect="plain"
                         >
-                            {{ formatSummaryKey(key) }}: {{ val }}
+                            {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary_tag", { label: formatSummaryKey(key), count: val }) }}
                         </el-tag>
                     </div>
                     <el-table
@@ -129,58 +147,82 @@
                         border
                         stripe
                         max-height="420"
+                        :empty-text="$t('globals.common.no_data')"
                         style="width: 100%;"
                     >
-                        <el-table-column prop="id" label="#" width="60" align="center"></el-table-column>
-                        <el-table-column prop="domain" label="Section / Domain" width="150"></el-table-column>
-                        <el-table-column prop="item" label="Requirement" min-width="240"></el-table-column>
-                        <el-table-column label="Status" width="165" align="center">
+                        <el-table-column
+                            prop="id"
+                            :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.columns.index')"
+                            width="60"
+                            align="center"
+                        ></el-table-column>
+                        <el-table-column
+                            prop="domain"
+                            :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.columns.domain')"
+                            width="150"
+                        ></el-table-column>
+                        <el-table-column
+                            prop="item"
+                            :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.columns.requirement')"
+                            min-width="240"
+                        ></el-table-column>
+                        <el-table-column :label="$t('globals.common.status')" width="165" align="center">
                             <template slot-scope="scope">
                                 <el-tag
                                     size="mini"
                                     :type="tripodStatusTag(scope.row.status)"
                                 >
-                                    {{ scope.row.status || "N/A" }}
+                                    {{ formatTripodStatus(scope.row.status) }}
                                 </el-tag>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="evidence" label="Auto-Populated Evidence" min-width="240"></el-table-column>
+                        <el-table-column
+                            prop="evidence"
+                            :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.columns.evidence')"
+                            min-width="240"
+                        ></el-table-column>
                     </el-table>
                 </el-tab-pane>
 
-                <el-tab-pane label="BibTeX Citations" name="bibtex">
+                <el-tab-pane
+                    :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.bibtex.label')"
+                    name="bibtex"
+                >
                     <div class="tab-action-bar">
-                        <span class="tab-caption">Software, algorithm, and statistical validation references used in this run.</span>
+                        <span class="tab-caption">{{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.bibtex.caption") }}</span>
                         <el-button
                             size="mini"
                             icon="el-icon-document-copy"
                             :disabled="!report.bibtex"
                             @click="copyText(report.bibtex, $event)"
                         >
-                            Copy BibTeX
+                            {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.bibtex.copy") }}
                         </el-button>
                     </div>
-                    <pre class="manuscript-code-box">{{ report.bibtex || "% No BibTeX entries returned." }}</pre>
+                    <pre class="manuscript-code-box">{{ report.bibtex || $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.bibtex.empty") }}</pre>
                 </el-tab-pane>
 
-                <el-tab-pane label="Reproducible R Script" name="reproducibleR">
+                <el-tab-pane
+                    :label="$t('views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.reproducible_r.label')"
+                    name="reproducibleR"
+                >
                     <div class="tab-action-bar">
-                        <span class="tab-caption">Standalone script reproducing preprocessing, splits, model training, and evaluation.</span>
+                        <span class="tab-caption">{{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.reproducible_r.caption") }}</span>
                         <el-button
                             size="mini"
                             icon="el-icon-document-copy"
                             :disabled="!report.reproducibleR"
                             @click="copyText(report.reproducibleR, $event)"
                         >
-                            Copy R Script
+                            {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.reproducible_r.copy") }}
                         </el-button>
                     </div>
-                    <pre class="manuscript-code-box">{{ report.reproducibleR || "# No reproducible R script returned." }}</pre>
+                    <pre class="manuscript-code-box">{{ report.reproducibleR || $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.reproducible_r.empty") }}</pre>
                 </el-tab-pane>
             </el-tabs>
 
             <div v-else-if="!loading && !errorMessage" class="manuscript-empty-state">
-                Select a resample split and open this panel to generate STAR Methods, TRIPOD+AI checklist, BibTeX citations, and a reproducible R script.
+                {{ $t("views.apps.supervised_learning.exploration.components.ManuscriptModal.empty_state") }}
             </div>
         </div>
     </el-dialog>
@@ -291,33 +333,71 @@ export default {
         handleVisibleChange(val) {
             this.$emit("update:visible", val);
         },
-        formatModeLabel(mode) {
+        formatModeLabel: function(mode) {
             if (mode === "survival") {
-                return "Survival Analysis";
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.modes.survival");
             }
             if (mode === "regression") {
-                return "Continuous Regression";
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.modes.regression");
             }
-            return "Classification";
+            return this.$t("globals.common.classification");
         },
-        formatSummaryKey(key) {
+        formatSummaryKey: function(key) {
             var k = String(key || "");
             if (k === "reported" || k === "met") {
-                return "Reported";
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.reported");
             }
             if (k === "partial") {
-                return "Partial";
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.partial");
             }
             if (k === "missing") {
-                return "Missing / User Action";
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.missing");
             }
             if (k === "notApplicable" || k === "na") {
-                return "N/A";
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.not_applicable");
             }
             if (k === "total") {
-                return "Total";
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.total");
             }
             return k;
+        },
+        formatTripodStatus: function(status) {
+            var raw = String(status || "").trim();
+            if (!raw) {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.not_applicable");
+            }
+            var s = raw.toLowerCase();
+            if (s === "reported") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.status.reported");
+            }
+            if (s === "met") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.status.met");
+            }
+            if (s === "pass") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.status.pass");
+            }
+            if (s === "complete") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.status.complete");
+            }
+            if (s === "yes") {
+                return this.$t("globals.common.yes");
+            }
+            if (s === "partial") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.status.partial");
+            }
+            if (s === "warning") {
+                return this.$t("globals.common.warning");
+            }
+            if (s === "missing") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.status.missing");
+            }
+            if (s === "missing / user action") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.missing");
+            }
+            if (s === "not applicable" || s === "n/a") {
+                return this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.tabs.tripod.summary.not_applicable");
+            }
+            return raw;
         },
         tripodSummaryTag(key) {
             var k = String(key || "").toLowerCase();
@@ -366,9 +446,9 @@ export default {
                 this.loadReport(false);
             }
         },
-        loadReport(forceRefresh) {
+        loadReport: function(forceRefresh) {
             if (!this.queueID || !this.resampleID) {
-                this.errorMessage = "Please select a valid queue and resample partition first.";
+                this.errorMessage = this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.errors.missing_selection");
                 return;
             }
             var self = this;
@@ -388,21 +468,20 @@ export default {
             };
             fetchManuscriptReport(payload)
                 .then(function(resp) {
+                    self.loading = false;
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
                     if (!msg || typeof msg !== "object" || (data && data.success === false)) {
-                        self.errorMessage = (data && (data.error || data.message)) || "Unable to generate manuscript report.";
+                        self.errorMessage = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.errors.unable_to_generate");
                         return;
                     }
                     self.report = msg;
                     self.lastLoadedSignature = self.buildSignature();
                 })
                 .catch(function(err) {
-                    var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.errorMessage = errMsg || (err && err.message) || "Failed to generate manuscript report.";
-                })
-                .finally(function() {
                     self.loading = false;
+                    var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
+                    self.errorMessage = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.errors.failed_to_generate");
                 });
         },
         copyText(text, event) {

@@ -1,6 +1,7 @@
 import Vue from "vue";
 import { store } from "@/store";
 import { fetchSystemReadiness } from "@/utils/readinessProbe";
+import { tKey, translateReadinessStage } from "@/utils/i18n";
 
 var POLL_BASE_MS = 2500;
 var POLL_BACKOFF_MS = 4000;
@@ -11,6 +12,7 @@ export var connectionState = Vue.observable({
     status: "online", // "online" | "offline" | "reconnecting" | "restored"
     stage: "ready",
     label: "",
+    labelKey: "",
     workers: null,
     checking: false,
     manualChecking: false,
@@ -79,17 +81,20 @@ function markRestored() {
     connectionState.workers = null;
     if (connectionState.status === "offline" || connectionState.status === "reconnecting") {
         connectionState.status = "restored";
-        connectionState.label = "Connection restored.";
+        connectionState.labelKey = "utils.core.connection.restored";
+        connectionState.label = tKey("utils.core.connection.restored");
         restoredTimer = setTimeout(function () {
             restoredTimer = null;
             if (connectionState.status === "restored") {
                 connectionState.status = "online";
                 connectionState.label = "";
+                connectionState.labelKey = "";
             }
         }, RESTORED_HIDE_MS);
     } else {
         connectionState.status = "online";
         connectionState.label = "";
+        connectionState.labelKey = "";
     }
 }
 
@@ -120,7 +125,8 @@ function runProbe(isManual) {
         abortInFlight();
         connectionState.status = "offline";
         connectionState.stage = "offline";
-        connectionState.label = "You appear to be offline. Waiting for network connection...";
+        connectionState.labelKey = "utils.core.connection.offline";
+        connectionState.label = tKey("utils.core.connection.offline");
         connectionState.workers = null;
         connectionState.checking = false;
         connectionState.manualChecking = false;
@@ -151,10 +157,14 @@ function runProbe(isManual) {
             return;
         }
         consecutivePending += 1;
+        var nextStage = (result && result.stage) || "connecting";
         connectionState.status = "reconnecting";
-        connectionState.stage = (result && result.stage) || "connecting";
-        connectionState.label =
-            (result && result.label) || "Reconnecting to PANDORA server...";
+        connectionState.stage = nextStage;
+        connectionState.labelKey = "";
+        connectionState.label = translateReadinessStage(
+            nextStage,
+            (result && result.label) || tKey("utils.core.connection.reconnecting")
+        );
         connectionState.workers = (result && result.workers) || null;
         scheduleNextPoll();
     });
@@ -175,14 +185,16 @@ export function notifyBackendUnavailable() {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
         connectionState.status = "offline";
         connectionState.stage = "offline";
-        connectionState.label = "You appear to be offline. Waiting for network connection...";
+        connectionState.labelKey = "utils.core.connection.offline";
+        connectionState.label = tKey("utils.core.connection.offline");
         connectionState.workers = null;
         return;
     }
     if (connectionState.status !== "reconnecting") {
         connectionState.status = "reconnecting";
         connectionState.stage = "connecting";
-        connectionState.label = "Reconnecting to PANDORA server...";
+        connectionState.labelKey = "utils.core.connection.reconnecting";
+        connectionState.label = tKey("utils.core.connection.reconnecting");
         connectionState.workers = null;
         consecutivePending = 0;
     }
@@ -230,6 +242,7 @@ export function clearConnectionBannerForAuth() {
     connectionState.status = "online";
     connectionState.stage = "ready";
     connectionState.label = "";
+    connectionState.labelKey = "";
     connectionState.workers = null;
 }
 
@@ -246,7 +259,8 @@ export function initConnectionMonitor() {
         abortInFlight();
         connectionState.status = "offline";
         connectionState.stage = "offline";
-        connectionState.label = "You appear to be offline. Waiting for network connection...";
+        connectionState.labelKey = "utils.core.connection.offline";
+        connectionState.label = tKey("utils.core.connection.offline");
         connectionState.workers = null;
     };
     onOnlineHandler = function () {
@@ -256,7 +270,8 @@ export function initConnectionMonitor() {
         if (connectionState.status === "offline" || connectionState.status === "reconnecting") {
             connectionState.status = "reconnecting";
             connectionState.stage = "connecting";
-            connectionState.label = "Network back online. Checking PANDORA server...";
+            connectionState.labelKey = "utils.core.connection.network_back_online";
+            connectionState.label = tKey("utils.core.connection.network_back_online");
             if (pollTimer !== null) {
                 clearTimeout(pollTimer);
                 pollTimer = null;

@@ -6,9 +6,26 @@
             class="interp-kpi-card"
             :class="card.tone ? 'is-' + card.tone : ''"
         >
-            <div class="kpi-eyebrow">{{ card.eyebrow }}</div>
+            <div class="kpi-eyebrow-row">
+                <div class="kpi-eyebrow">{{ card.eyebrow }}</div>
+                <help-tooltip
+                    v-if="card.help"
+                    :content="card.help"
+                    :aria-label="card.eyebrow"
+                    :max-width="290"
+                    placement="top"
+                ></help-tooltip>
+            </div>
             <div class="kpi-main-row">
-                <span class="kpi-value" :title="card.value">{{ card.value }}</span>
+                <help-tooltip
+                    :content="card.value !== undefined && card.value !== null ? String(card.value) : ''"
+                    :disabled="!card.value || String(card.value).length < 18"
+                    :inline="false"
+                    class="kpi-value-wrap"
+                    placement="top"
+                >
+                    <span class="kpi-value">{{ card.value }}</span>
+                </help-tooltip>
                 <span v-if="card.badge" class="kpi-badge">{{ card.badge }}</span>
             </div>
             <div class="kpi-sub">{{ card.subtitle }}</div>
@@ -166,46 +183,89 @@ export default {
             }
             var agreeVal =
                 nonFlatCount === 0
-                    ? "Flat (0 active)"
-                    : Math.max(posCount, negCount) + "/" + nonFlatCount + (posCount >= negCount ? " Increase ↑" : " Decrease ↓");
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_flat")
+                    : posCount >= negCount
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_increase", {
+                          agree: Math.max(posCount, negCount),
+                          total: nonFlatCount,
+                      })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_decrease", {
+                          agree: Math.max(posCount, negCount),
+                          total: nonFlatCount,
+                      });
+            var excludedCount = modelNames.length - nonFlatCount;
 
             var heteroCard = {
-                eyebrow: "ICE Slope Heterogeneity",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.hetero_eyebrow"),
+                help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.hetero_help"),
                 value: fmtNum(sum.iceHeterogeneity, 4),
-                badge: sum.hasInteractionSignal ? "Interaction Signal" : "Homogeneous",
+                badge: sum.hasInteractionSignal
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.hetero_badge_signal")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.hetero_badge_homogeneous"),
                 tone: sum.hasInteractionSignal ? "warn" : "neutral",
                 subtitle: sum.hasInteractionSignal
-                    ? "Divergent sample slopes suggest a non-additive feature interaction"
-                    : "Individual sample trajectories shift in parallel",
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.hetero_sub_signal")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.hetero_sub_homogeneous"),
             };
             if (sum.hasInteractionSignal) {
-                heteroCard.actionText = "Screen 2D Interactions";
+                heteroCard.actionText = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.hetero_action");
                 heteroCard.actionEvent = "jump-interactions";
                 heteroCard.actionPayload = fObj.remapped;
             }
 
             return [
                 {
-                    eyebrow: isAle ? "1D ALE Shift (p10 → p90)" : "Marginal Effect Δ (p10 → p90)",
+                    eyebrow: isAle
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.ale_shift_eyebrow")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.pdp_shift_eyebrow"),
+                    help: isAle
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.ale_shift_help")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.pdp_shift_help"),
                     value: fmtSigned(delta, 4),
-                    badge: sum.direction === "positive" ? "↑ Positive" : sum.direction === "negative" ? "↓ Negative" : "Flat",
+                    badge:
+                        sum.direction === "positive"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.dir_positive")
+                            : sum.direction === "negative"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.dir_negative")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.dir_flat"),
                     tone: dirTone,
-                    subtitle: "Cohort baseline E[f(X)] = " + fmtNum(sum.baselineMean, 3) + " · Total range swing = " + fmtNum(sum.totalSwing, 3),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.shift_subtitle", {
+                        baseline: fmtNum(sum.baselineMean, 3),
+                        swing: fmtNum(sum.totalSwing, 3),
+                    }),
                 },
                 {
-                    eyebrow: "Response Curve Shape",
-                    value: sum.shape || "Profile",
-                    badge: sum.spearmanRho !== null && sum.spearmanRho !== undefined ? "ρ = " + fmtNum(sum.spearmanRho, 2) : "",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.shape_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.shape_help"),
+                    value: sum.shape || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.shape_default"),
+                    badge:
+                        sum.spearmanRho !== null && sum.spearmanRho !== undefined
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.shape_rho_badge", {
+                                  rho: fmtNum(sum.spearmanRho, 2),
+                              })
+                            : "",
                     tone: "neutral",
                     subtitle: fObj.display,
                 },
                 heteroCard,
                 {
-                    eyebrow: "Cross-Model Concordance",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_help"),
                     value: agreeVal,
-                    badge: modelNames.length + (modelNames.length === 1 ? " model" : " models"),
+                    badge: this.$tc(
+                        "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_models_badge",
+                        modelNames.length,
+                        { count: modelNames.length }
+                    ),
                     tone: nonFlatCount > 0 && (posCount === nonFlatCount || negCount === nonFlatCount) ? "pos" : "neutral",
-                    subtitle: nonFlatCount < modelNames.length ? modelNames.length - nonFlatCount + " flat/stump model excluded" : "Directional consensus across selected models",
+                    subtitle:
+                        excludedCount > 0
+                            ? this.$tc(
+                                  "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_excluded",
+                                  excludedCount,
+                                  { count: excludedCount }
+                              )
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.effects.concordance_consensus"),
                 },
             ];
         },
@@ -224,40 +284,67 @@ export default {
                 (ia.focalFeature ? ia.focalFeature.display : "") +
                 " × " +
                 (ia.partnerFeature ? ia.partnerFeature.display : "");
+            var sampleCount = Array.isArray(ia.observedPoints) ? ia.observedPoints.length : 0;
 
             return [
                 {
-                    eyebrow: "Strongest Interacting Biomarker",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.top_h_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.top_h_help"),
                     value: topH ? topH.display : "-",
-                    badge: topH && topH.hScore != null ? "H = " + fmtNum(topH.hScore, 3) : "",
+                    badge:
+                        topH && topH.hScore != null
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.top_h_badge", {
+                                  score: fmtNum(topH.hScore, 3),
+                              })
+                            : "",
                     tone: topH && topH.hScore > 0.15 ? "pos" : "neutral",
-                    subtitle: "Overall Friedman H-statistic share of interaction variance",
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.top_h_sub"),
                 },
                 {
-                    eyebrow: "Active Pair Interaction (H)",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.pair_h_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.pair_h_help"),
                     value: ia.pairHScore !== null && ia.pairHScore !== undefined ? fmtNum(ia.pairHScore, 3) : "0.000",
-                    badge: this.surfaceType === "ale_2d" ? "2D ALE" : "2D PDP",
+                    badge:
+                        this.surfaceType === "ale_2d"
+                            ? "2D ALE"
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.pair_h_badge_pdp"),
                     tone: ia.pairHScore > 0.12 ? "pos" : "neutral",
                     subtitle: pairTitle,
                 },
                 {
-                    eyebrow: "2D Joint Surface Swing",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.swing_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.swing_help"),
                     value: surf && surf.jointSwing != null ? fmtNum(surf.jointSwing, 4) : "-",
-                    badge: surf ? "[" + fmtNum(surf.zMin, 2) + ", " + fmtNum(surf.zMax, 2) + "]" : "",
+                    badge: surf
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.swing_badge_range", {
+                              min: fmtNum(surf.zMin, 2),
+                              max: fmtNum(surf.zMax, 2),
+                          })
+                        : "",
                     tone: "neutral",
-                    subtitle: this.surfaceType === "ale_2d" ? "Pure 2nd-order synergy after removing 1D main effects" : "Combined 1D + 2D joint prediction surface",
+                    subtitle:
+                        this.surfaceType === "ale_2d"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.swing_sub_ale")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.swing_sub_pdp"),
                 },
                 {
-                    eyebrow: "Empirical Data Support",
-                    value: (Array.isArray(ia.observedPoints) ? ia.observedPoints.length : 0) + " samples",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.support_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.support_help"),
+                    value: this.$tc(
+                        "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.support_value",
+                        sampleCount,
+                        { count: sampleCount }
+                    ),
                     badge:
                         this.maskConvexHull && surf && surf.inHullCoveragePct != null
-                            ? surf.inHullCoveragePct + "% in Hull"
-                            : "Rug Overlay",
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.support_badge_hull", {
+                                  pct: surf.inHullCoveragePct,
+                              })
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.support_badge_rug"),
                     tone: this.maskConvexHull ? "pos" : "neutral",
                     subtitle: this.maskConvexHull
-                        ? "Extrapolated grid corners outside the observed 2D convex hull are masked"
-                        : "Observed holdout sample coordinates plotted over surface",
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.support_sub_hull")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.interactions.support_sub_rug"),
                 },
             ];
         },
@@ -276,14 +363,24 @@ export default {
             var topRule = surr && Array.isArray(surr.rules) && surr.rules.length > 0 ? surr.rules[0] : null;
 
             var driverCard = {
-                eyebrow: "#1 Holdout Driver",
-                value: top1 ? top1.display : "None (Flat)",
-                badge: top1 && top1.lossDrop != null ? "+" + fmtNum(top1.lossDrop, 4) : "",
+                eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.driver_eyebrow"),
+                help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.driver_help"),
+                value: top1
+                    ? top1.display
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.driver_none"),
+                badge:
+                    top1 && top1.lossDrop != null
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.driver_badge", {
+                              loss: fmtNum(top1.lossDrop, 4),
+                          })
+                        : "",
                 tone: top1 && top1.lossDrop > 0 ? "pos" : "neutral",
-                subtitle: gl.lossMetricLabel || "Permutation loss increase",
+                subtitle:
+                    gl.lossMetricLabel ||
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.driver_sub_fallback"),
             };
             if (top1 && top1.remapped) {
-                driverCard.actionText = "Inspect 1D Profile";
+                driverCard.actionText = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.driver_action");
                 driverCard.actionEvent = "jump-effect";
                 driverCard.actionPayload = top1.remapped;
             }
@@ -291,23 +388,54 @@ export default {
             return [
                 driverCard,
                 {
-                    eyebrow: "80% Attribution Footprint",
-                    value: (gl.effectiveFeatures80Pct || 0) + " / " + imp.length + " features",
-                    badge: imp.length > 0 && gl.effectiveFeatures80Pct <= 3 ? "Compact" : "Distributed",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.footprint_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.footprint_help"),
+                    value: this.$tc(
+                        "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.footprint_value",
+                        imp.length,
+                        { effective: gl.effectiveFeatures80Pct || 0, total: imp.length }
+                    ),
+                    badge:
+                        imp.length > 0 && gl.effectiveFeatures80Pct <= 3
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.footprint_compact")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.footprint_distributed"),
                     tone: "neutral",
-                    subtitle: "Minimum biomarkers explaining >=80% of total permutation loss",
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.footprint_sub"),
                 },
                 {
-                    eyebrow: "Tree Surrogate Fidelity (R²)",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.fidelity_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.fidelity_help"),
                     value: surr && surr.rSquared != null ? (surr.rSquared * 100).toFixed(1) + "%" : "-",
-                    badge: surr ? surr.nLeaves + " rule leaves" : "",
+                    badge: surr
+                        ? this.$tc(
+                              "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.fidelity_leaves_badge",
+                              surr.nLeaves,
+                              { count: surr.nLeaves }
+                          )
+                        : "",
                     tone: surr && surr.rSquared >= 0.7 ? "pos" : "neutral",
-                    subtitle: surr ? "Variance of " + this.activeModel + " explained by depth-" + surr.maxDepth + " rules" : "Surrogate unavailable",
+                    subtitle: surr
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.fidelity_sub", {
+                              model: this.activeModel,
+                              depth: surr.maxDepth,
+                          })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.fidelity_unavailable"),
                 },
                 {
-                    eyebrow: "Highest-Score Surrogate Leaf",
-                    value: topRule && topRule.surrogatePrediction != null ? "Pred " + fmtNum(topRule.surrogatePrediction, 3) : "-",
-                    badge: topRule ? "n=" + topRule.nSamples + " (" + topRule.pctSamples + "%)" : "",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.top_leaf_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.top_leaf_help"),
+                    value:
+                        topRule && topRule.surrogatePrediction != null
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.top_leaf_value", {
+                                  value: fmtNum(topRule.surrogatePrediction, 3),
+                              })
+                            : "-",
+                    badge: topRule
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.global.top_leaf_badge", {
+                              count: topRule.nSamples,
+                              pct: topRule.pctSamples,
+                          })
+                        : "",
                     tone: "neutral",
                     subtitle: topRule ? topRule.rule : "-",
                 },
@@ -360,35 +488,60 @@ export default {
                         };
                     }
                 }
+                var naLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.na");
                 var gapAB = (Number(sExp.prediction) || 0) - (Number(sExpB.prediction) || 0);
                 return [
                     {
-                        eyebrow: "Sample A (" + sExp.sampleId + ")",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.sample_a_eyebrow", {
+                            sampleId: sExp.sampleId,
+                        }),
+                        help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.sample_a_help"),
                         value: fmtNum(sExp.prediction, 4),
-                        badge: "True: " + (sExp.trueOutcome || "N/A"),
+                        badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.true_badge", {
+                            outcome: sExp.trueOutcome || naLabel,
+                        }),
                         tone: "pos",
-                        subtitle: "Primary focal sample prediction",
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.sample_a_sub"),
                     },
                     {
-                        eyebrow: "Sample B (" + sExpB.sampleId + ")",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.sample_b_eyebrow", {
+                            sampleId: sExpB.sampleId,
+                        }),
+                        help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.sample_b_help"),
                         value: fmtNum(sExpB.prediction, 4),
-                        badge: "True: " + (sExpB.trueOutcome || "N/A"),
+                        badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.true_badge", {
+                            outcome: sExpB.trueOutcome || naLabel,
+                        }),
                         tone: "neutral",
-                        subtitle: "Contrasting reference sample prediction",
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.sample_b_sub"),
                     },
                     {
-                        eyebrow: "Prediction Gap (A − B)",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.gap_eyebrow"),
+                        help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.gap_help"),
                         value: fmtSigned(gapAB, 4),
-                        badge: gapAB >= 0 ? "A > B" : "A < B",
+                        badge:
+                            gapAB >= 0
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.gap_gt")
+                                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.gap_lt"),
                         tone: gapAB >= 0 ? "pos" : "neg",
-                        subtitle: "Net model output difference between Sample A and Sample B",
+                        subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.gap_sub"),
                     },
                     {
-                        eyebrow: "Top Differentiating Biomarker",
+                        eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.top_diff_eyebrow"),
+                        help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.top_diff_help"),
                         value: topDiff ? topDiff.display : "-",
-                        badge: topDiff ? "Δ = " + fmtSigned(topDiff.delta, 4) : "",
+                        badge: topDiff
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.top_diff_badge", {
+                                  delta: fmtSigned(topDiff.delta, 4),
+                              })
+                            : "",
                         tone: topDiff && topDiff.delta >= 0 ? "pos" : "neg",
-                        subtitle: topDiff ? "A = " + topDiff.valA + " vs. B = " + topDiff.valB : "-",
+                        subtitle: topDiff
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.top_diff_sub", {
+                                  valA: topDiff.valA,
+                                  valB: topDiff.valB,
+                              })
+                            : "-",
                     },
                 ];
             }
@@ -420,34 +573,69 @@ export default {
             var predV = sExp.prediction;
             var delta = Number(predV) - Number(baseV);
 
+            var naText = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.na");
             return [
                 {
-                    eyebrow: "Sample Prediction vs. Cohort",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pred_vs_cohort_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pred_vs_cohort_help"),
                     value: fmtNum(predV, 4),
-                    badge: fmtSigned(delta, 4) + " vs. E[f(X)]",
+                    badge: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pred_vs_cohort_badge", {
+                        delta: fmtSigned(delta, 4),
+                    }),
                     tone: delta >= 0 ? "pos" : "neg",
-                    subtitle: sExp.sampleId + " · Cohort baseline E[f(X)] = " + fmtNum(baseV, 4),
+                    subtitle: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pred_vs_cohort_sub", {
+                        sampleId: sExp.sampleId,
+                        baseline: fmtNum(baseV, 4),
+                    }),
                 },
                 {
-                    eyebrow: isLime ? "Local Surrogate Fidelity" : "Observed Cohort Truth",
-                    value: isLime && sExp.lime && sExp.lime.localR2 != null ? "R² = " + fmtNum(sExp.lime.localR2, 3) : sExp.trueOutcome || "N/A",
-                    badge: isLime ? "True: " + (sExp.trueOutcome || "N/A") : "Exact Σφ Closure",
+                    eyebrow: isLime
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.lime_fidelity_eyebrow")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.truth_eyebrow"),
+                    help: isLime
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.lime_fidelity_help")
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.truth_help"),
+                    value:
+                        isLime && sExp.lime && sExp.lime.localR2 != null
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.lime_r2_value", {
+                                  r2: fmtNum(sExp.lime.localR2, 3),
+                              })
+                            : sExp.trueOutcome || naText,
+                    badge: isLime
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.true_badge", {
+                              outcome: sExp.trueOutcome || naText,
+                          })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.shapley_closure_badge"),
                     tone: "neutral",
-                    subtitle: isLime ? "Weighted local linear fit around " + sExp.sampleId : "Additive Shapley attributions sum strictly to f(x) - E[f(X)]",
+                    subtitle: isLime
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.lime_fidelity_sub", {
+                              sampleId: sExp.sampleId,
+                          })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.shapley_closure_sub"),
                 },
                 {
-                    eyebrow: "Strongest Positive Push",
-                    value: bestPos ? fmtSigned(bestPos.val, 4) : "None",
-                    badge: bestPos ? "+ Push" : "",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pos_push_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pos_push_help"),
+                    value: bestPos ? fmtSigned(bestPos.val, 4) : this.$t("globals.common.none"),
+                    badge: bestPos
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pos_push_badge")
+                        : "",
                     tone: bestPos ? "pos" : "neutral",
-                    subtitle: bestPos ? bestPos.label : "No positive feature contribution",
+                    subtitle: bestPos
+                        ? bestPos.label
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.pos_push_empty"),
                 },
                 {
-                    eyebrow: "Strongest Negative Pull",
-                    value: bestNeg ? fmtSigned(bestNeg.val, 4) : "None",
-                    badge: bestNeg ? "- Pull" : "",
+                    eyebrow: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.neg_pull_eyebrow"),
+                    help: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.neg_pull_help"),
+                    value: bestNeg ? fmtSigned(bestNeg.val, 4) : this.$t("globals.common.none"),
+                    badge: bestNeg
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.neg_pull_badge")
+                        : "",
                     tone: bestNeg ? "neg" : "neutral",
-                    subtitle: bestNeg ? bestNeg.label : "No negative feature contribution",
+                    subtitle: bestNeg
+                        ? bestNeg.label
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.kpi.local.neg_pull_empty"),
                 },
             ];
         },
@@ -500,13 +688,27 @@ export default {
     }
 }
 
+.kpi-eyebrow-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+
 .kpi-eyebrow {
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: #64748b;
-    margin-bottom: 4px;
+    min-width: 0;
+}
+
+.kpi-value-wrap {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
 }
 
 .kpi-main-row {
@@ -519,6 +721,7 @@ export default {
 }
 
 .kpi-value {
+    display: block;
     font-size: 16px;
     font-weight: 800;
     color: #0f172a;

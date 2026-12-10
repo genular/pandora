@@ -141,6 +141,13 @@
 									"plot_image": "Plot image",
 									"download": "Download plot"
 								},
+								"plot": {
+									"title": "Correlation Matrix"
+								},
+								"messages": {
+									"export_svg_error": "Unable to export SVG file.",
+									"export_png_error": "Unable to export PNG file."
+								},
 								"alert": {
 									"function_disabled": {
 										"title": "Notification",

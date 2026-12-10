@@ -1,0 +1,12 @@
+{
+  "components": {
+    "QuickTour": {
+      "dialog_aria": "Guided Tour",
+      "step_counter": "Step {current} of {total}",
+      "close_title": "Close tour (Esc)",
+      "close_aria": "Close guided tour",
+      "steps_aria": "Tour steps",
+      "go_to_step": "Go to step {step}"
+    }
+  }
+}

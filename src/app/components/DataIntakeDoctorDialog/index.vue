@@ -17,16 +17,16 @@
                 </span>
                 <div class="doctor-header-text">
                     <div class="doctor-title-row">
-                        <h3 class="doctor-title">Data Intake &amp; Format Doctor</h3>
+                        <h3 class="doctor-title">{{ $t("components.DataIntakeDoctorDialog.header.title") }}</h3>
                         <span v-if="mode === 'upload' && queueTotal > 1" class="doctor-queue-pill tabular-num">
-                            File {{ queueIndex }} of {{ queueTotal }}
+                            {{ $t("components.DataIntakeDoctorDialog.header.queue_progress", { index: queueIndex, total: queueTotal }) }}
                         </span>
                         <span v-else-if="mode === 'existing'" class="doctor-mode-pill">
-                            Workspace Copy
+                            {{ $t("components.DataIntakeDoctorDialog.header.workspace_copy") }}
                         </span>
                     </div>
                     <div class="doctor-subtitle-row">
-                        <span class="doctor-filename" :title="displayFileName">{{ displayFileName || "Dataset" }}</span>
+                        <span class="doctor-filename" :title="displayFileName">{{ displayFileName || $t("components.DataIntakeDoctorDialog.header.default_filename") }}</span>
                         <div v-if="formatChips.length > 0" class="doctor-format-chips">
                             <span
                                 v-for="(chip, cIdx) in formatChips"
@@ -45,20 +45,20 @@
             <!-- Loading State -->
             <div v-if="loading" class="doctor-state-card" role="status" aria-live="polite">
                 <i class="el-icon-loading doctor-state-spinner" aria-hidden="true"></i>
-                <div class="doctor-state-title">Inspecting dataset structure&hellip;</div>
+                <div class="doctor-state-title">{{ $t("components.DataIntakeDoctorDialog.states.loading_title") }}</div>
                 <div class="doctor-state-desc">
-                    Checking encoding, delimiters, headers, disguised missing values, numeric types, and spreadsheet quirks.
+                    {{ $t("components.DataIntakeDoctorDialog.states.loading_desc") }}
                 </div>
             </div>
 
             <!-- Error State -->
             <div v-else-if="loadError" class="doctor-state-card is-error" role="alert">
                 <i class="el-icon-warning-outline doctor-state-icon" aria-hidden="true"></i>
-                <div class="doctor-state-title">Unable to inspect this file</div>
+                <div class="doctor-state-title">{{ $t("components.DataIntakeDoctorDialog.states.error_title") }}</div>
                 <div class="doctor-state-desc">{{ loadError }}</div>
                 <div v-if="mode === 'existing'" class="doctor-state-actions">
                     <el-button size="mini" type="primary" plain round icon="el-icon-refresh" @click="triggerServerInspectNow">
-                        Retry inspection
+                        {{ $t("components.DataIntakeDoctorDialog.states.retry_inspection") }}
                     </el-button>
                 </div>
             </div>
@@ -69,7 +69,7 @@
                 <div v-if="actionError" class="doctor-banner is-error" role="alert">
                     <i class="el-icon-warning doctor-banner-icon" aria-hidden="true"></i>
                     <span class="doctor-banner-text">{{ actionError }}</span>
-                    <button type="button" class="doctor-banner-close" aria-label="Dismiss error" @click="actionError = ''">
+                    <button type="button" class="doctor-banner-close" :aria-label="$t('components.DataIntakeDoctorDialog.banners.dismiss_error_aria')" @click="actionError = ''">
                         <i class="el-icon-close"></i>
                     </button>
                 </div>
@@ -78,7 +78,7 @@
                 <div v-if="isLargeUploadSample" class="doctor-banner is-info" role="status">
                     <i class="el-icon-info doctor-banner-icon" aria-hidden="true"></i>
                     <span class="doctor-banner-text">
-                        Preview is based on the first 4 MB of this large file. Applying fixes will upload the file and run streaming cleaning on the server, saving a clean copy without freezing your browser.
+                        {{ $t("components.DataIntakeDoctorDialog.banners.large_upload_sample") }}
                     </span>
                 </div>
 
@@ -86,12 +86,12 @@
                 <div v-else-if="mode === 'existing'" class="doctor-banner is-neutral">
                     <i class="el-icon-info doctor-banner-icon" aria-hidden="true"></i>
                     <span class="doctor-banner-text">
-                        Diagnostics and preview reflect a safe server scan window. Saving creates a new cleaned CSV copy &mdash; your original file stays untouched.
+                        {{ $t("components.DataIntakeDoctorDialog.banners.existing_sample") }}
                     </span>
                 </div>
 
                 <!-- Readiness Hero Strip -->
-                <section class="doctor-hero" aria-label="Dataset readiness summary">
+                <section class="doctor-hero" :aria-label="$t('components.DataIntakeDoctorDialog.hero.aria_label')">
                     <div class="doctor-score-card" :class="'tone-' + scoreAfterTone">
                         <div class="doctor-score-ring" :class="'tone-' + scoreAfterTone">
                             <span class="score-num tabular-num">{{ diagnosisScoreAfter }}</span>
@@ -106,13 +106,13 @@
                                 <span v-if="scoreDelta > 0" class="score-delta is-up">+{{ scoreDelta }}</span>
                                 <span v-else-if="scoreDelta < 0" class="score-delta is-down">{{ scoreDelta }}</span>
                             </div>
-                            <div class="score-caption">Readiness score after selected fixes</div>
+                            <div class="score-caption">{{ $t("components.DataIntakeDoctorDialog.hero.score_caption") }}</div>
                         </div>
                     </div>
 
                     <div class="doctor-kpi-grid">
                         <div class="doctor-kpi-card">
-                            <div class="kpi-label">Dimensions</div>
+                            <div class="kpi-label">{{ $t("components.DataIntakeDoctorDialog.hero.dimensions_label") }}</div>
                             <div class="kpi-value tabular-num">
                                 {{ formatCount(rowsBefore) }} &times; {{ formatCount(colsBefore) }}
                             </div>
@@ -121,38 +121,38 @@
                                     &rarr; {{ formatCount(rowsAfter) }} &times; {{ formatCount(colsAfter) }}
                                 </template>
                                 <template v-else>
-                                    {{ isSampled ? "Sampled rows" : "Rows \u00d7 columns" }}
+                                    {{ isSampled ? $t("components.DataIntakeDoctorDialog.hero.sampled_rows") : $t("components.DataIntakeDoctorDialog.hero.rows_x_columns") }}
                                 </template>
                             </div>
                         </div>
 
                         <div class="doctor-kpi-card">
-                            <div class="kpi-label">Missing Tokens</div>
+                            <div class="kpi-label">{{ $t("components.DataIntakeDoctorDialog.hero.missing_tokens_label") }}</div>
                             <div class="kpi-value tabular-num" :class="{ 'is-amber': totalMissingTokens > 0 && convertingMissingTokens === 0 }">
                                 {{ formatCount(totalMissingTokens) }}
                             </div>
                             <div class="kpi-sub tabular-num" :class="{ 'is-emerald': convertingMissingTokens > 0 }">
                                 <template v-if="totalMissingTokens > 0">
-                                    {{ formatCount(convertingMissingTokens) }} &rarr; NA
+                                    {{ $t("components.DataIntakeDoctorDialog.hero.converting_to_na", { count: formatCount(convertingMissingTokens) }) }}
                                 </template>
                                 <template v-else>
-                                    No disguised tokens
+                                    {{ $t("components.DataIntakeDoctorDialog.hero.no_disguised_tokens") }}
                                 </template>
                             </div>
                         </div>
 
                         <div class="doctor-kpi-card">
-                            <div class="kpi-label">Numeric Rescues</div>
+                            <div class="kpi-label">{{ $t("components.DataIntakeDoctorDialog.hero.numeric_rescues_label") }}</div>
                             <div class="kpi-value tabular-num" :class="{ 'is-emerald': rescuedNumericCount > 0 }">
                                 {{ formatCount(rescuedNumericCount) }}
                             </div>
                             <div class="kpi-sub">
-                                {{ rescuedNumericCount > 0 ? "Text \u2192 Numeric cols" : "Numeric typing intact" }}
+                                {{ rescuedNumericCount > 0 ? $t("components.DataIntakeDoctorDialog.hero.text_to_numeric_cols") : $t("components.DataIntakeDoctorDialog.hero.numeric_typing_intact") }}
                             </div>
                         </div>
 
                         <div class="doctor-kpi-card">
-                            <div class="kpi-label">Issues</div>
+                            <div class="kpi-label">{{ $t("components.DataIntakeDoctorDialog.hero.issues_label") }}</div>
                             <div
                                 class="kpi-value tabular-num"
                                 :class="blockingIssues.length > 0 ? 'is-rose' : (activeFixCount > 0 ? 'is-blue' : 'is-emerald')"
@@ -161,13 +161,13 @@
                             </div>
                             <div class="kpi-sub">
                                 <template v-if="blockingIssues.length > 0">
-                                    Blocking {{ blockingIssues.length === 1 ? "error" : "errors" }}
+                                    {{ $tc("components.DataIntakeDoctorDialog.hero.blocking_error_count", blockingIssues.length) }}
                                 </template>
                                 <template v-else-if="activeFixCount > 0">
-                                    Auto-{{ activeFixCount === 1 ? "fix" : "fixes" }} active
+                                    {{ $tc("components.DataIntakeDoctorDialog.hero.auto_fix_active_count", activeFixCount) }}
                                 </template>
                                 <template v-else>
-                                    Clean format
+                                    {{ $t("components.DataIntakeDoctorDialog.hero.clean_format") }}
                                 </template>
                             </div>
                         </div>
@@ -175,9 +175,9 @@
                 </section>
 
                 <!-- Compact Parsing Controls Strip -->
-                <section class="doctor-controls-bar" aria-label="Parsing options">
+                <section class="doctor-controls-bar" :aria-label="$t('components.DataIntakeDoctorDialog.controls.aria_label')">
                     <div v-if="isExcel && sheetNames.length > 1" class="doctor-ctrl">
-                        <label class="doctor-ctrl-label" for="doctor-ctrl-sheet">Sheet</label>
+                        <label class="doctor-ctrl-label" for="doctor-ctrl-sheet">{{ $t("components.DataIntakeDoctorDialog.controls.sheet") }}</label>
                         <el-select
                             id="doctor-ctrl-sheet"
                             v-model="selectedSheet"
@@ -196,7 +196,10 @@
                     </div>
 
                     <div v-if="!isExcel" class="doctor-ctrl">
-                        <label class="doctor-ctrl-label" for="doctor-ctrl-delim">Delimiter</label>
+                        <label class="doctor-ctrl-label" for="doctor-ctrl-delim">
+                            {{ $t("components.DataIntakeDoctorDialog.controls.delimiter") }}
+                            <help-tooltip :content="$t('components.DataIntakeDoctorDialog.controls.delimiter_tooltip')" placement="top"></help-tooltip>
+                        </label>
                         <el-select
                             id="doctor-ctrl-delim"
                             v-model="options.delimiter"
@@ -205,18 +208,19 @@
                             :disabled="busy"
                             @change="handleParsingOptionChange"
                         >
-                            <el-option :label="'Auto (' + detectedDelimiterText + ')'" :value="autoDelimiterValue"></el-option>
-                            <el-option label="Comma (,)" value=","></el-option>
-                            <el-option label="Semicolon (;)" value=";"></el-option>
-                            <el-option label="Tab (\t)" value="	"></el-option>
-                            <el-option label="Pipe (|)" value="|"></el-option>
+                            <el-option :label="$t('components.DataIntakeDoctorDialog.controls.delimiter_auto', { detected: detectedDelimiterText })" :value="autoDelimiterValue"></el-option>
+                            <el-option :label="$t('utils.datasetDoctor.delimiters.comma')" value=","></el-option>
+                            <el-option :label="$t('utils.datasetDoctor.delimiters.semicolon')" value=";"></el-option>
+                            <el-option :label="$t('utils.datasetDoctor.delimiters.tab')" value="	"></el-option>
+                            <el-option :label="$t('utils.datasetDoctor.delimiters.pipe')" value="|"></el-option>
                         </el-select>
                     </div>
 
                     <div class="doctor-ctrl">
                         <label class="doctor-ctrl-label" for="doctor-ctrl-skip">
-                            Skip top rows
-                            <span v-if="isSkipRowsAuto && detectedSkipRows > 0" class="ctrl-auto-tag">auto</span>
+                            {{ $t("components.DataIntakeDoctorDialog.controls.skip_top_rows") }}
+                            <span v-if="isSkipRowsAuto && detectedSkipRows > 0" class="ctrl-auto-tag">{{ $t("components.DataIntakeDoctorDialog.controls.auto_tag") }}</span>
+                            <help-tooltip :content="$t('components.DataIntakeDoctorDialog.controls.skip_top_rows_tooltip')" placement="top"></help-tooltip>
                         </label>
                         <el-input-number
                             id="doctor-ctrl-skip"
@@ -232,13 +236,16 @@
                     </div>
 
                     <div class="doctor-ctrl is-grow">
-                        <label class="doctor-ctrl-label" for="doctor-ctrl-na">Custom NA tokens</label>
+                        <label class="doctor-ctrl-label" for="doctor-ctrl-na">
+                            {{ $t("components.DataIntakeDoctorDialog.controls.custom_na_tokens") }}
+                            <help-tooltip :content="$t('components.DataIntakeDoctorDialog.controls.custom_na_tooltip')" placement="top"></help-tooltip>
+                        </label>
                         <el-input
                             id="doctor-ctrl-na"
                             v-model="customNaInput"
                             size="mini"
                             clearable
-                            placeholder="e.g. pending, QNS, -999"
+                            :placeholder="$t('components.DataIntakeDoctorDialog.controls.custom_na_placeholder')"
                             class="doctor-ctrl-input is-full"
                             :disabled="busy"
                             @input="handleCustomNaInput"
@@ -248,7 +255,8 @@
                     <div class="doctor-ctrl" :class="{ 'is-attention': hasCensoredIssue }">
                         <label class="doctor-ctrl-label" for="doctor-ctrl-censored">
                             <span v-if="hasCensoredIssue" class="ctrl-attention-dot" aria-hidden="true"></span>
-                            Censored (&lt;x, &lt;LOD)
+                            {{ $t("components.DataIntakeDoctorDialog.controls.censored_label") }}
+                            <help-tooltip :content="$t('components.DataIntakeDoctorDialog.controls.censored_tooltip')" placement="top"></help-tooltip>
                         </label>
                         <el-select
                             id="doctor-ctrl-censored"
@@ -258,9 +266,9 @@
                             :disabled="busy"
                             @change="handleOptionChanged"
                         >
-                            <el-option label="Keep as-is" value="keep"></el-option>
-                            <el-option label="Convert to NA" value="na"></el-option>
-                            <el-option label="Half-LOD (<x → x/2)" value="half_lod"></el-option>
+                            <el-option :label="$t('components.DataIntakeDoctorDialog.controls.censored_keep')" value="keep"></el-option>
+                            <el-option :label="$t('components.DataIntakeDoctorDialog.controls.censored_na')" value="na"></el-option>
+                            <el-option :label="$t('components.DataIntakeDoctorDialog.controls.censored_half_lod')" value="half_lod"></el-option>
                         </el-select>
                     </div>
 
@@ -274,17 +282,17 @@
                             :disabled="busy"
                             @click="triggerServerInspectNow"
                         >
-                            Re-scan on server
+                            {{ $t("components.DataIntakeDoctorDialog.controls.rescan_server") }}
                         </el-button>
                     </div>
                 </section>
 
                 <!-- 3-Pane Tabs -->
-                <el-tabs v-model="activeTab" class="doctor-tabs" v-loading="sheetLoading || serverRescanning" element-loading-text="Re-analyzing…">
+                <el-tabs v-model="activeTab" class="doctor-tabs" v-loading="sheetLoading || serverRescanning" :element-loading-text="$t('components.DataIntakeDoctorDialog.states.reanalyzing')">
                     <!-- TAB 1: ISSUES & FIXES -->
                     <el-tab-pane name="issues">
                         <span slot="label" class="doctor-tab-label">
-                            <span>Issues &amp; Fixes</span>
+                            <span>{{ $t("components.DataIntakeDoctorDialog.tabs.issues") }}</span>
                             <span
                                 v-if="blockingIssues.length > 0"
                                 class="tab-badge is-rose tabular-num"
@@ -304,9 +312,9 @@
                                 <div class="doctor-section-head">
                                     <h4 class="doctor-section-title is-rose">
                                         <i class="el-icon-warning" aria-hidden="true"></i>
-                                        Blocking Errors ({{ blockingIssues.length }})
+                                        {{ $t("components.DataIntakeDoctorDialog.issues.blocking_heading", { count: blockingIssues.length }) }}
                                     </h4>
-                                    <span class="doctor-section-hint">Adjust parsing options above or fix the source file before importing.</span>
+                                    <span class="doctor-section-hint">{{ $t("components.DataIntakeDoctorDialog.issues.blocking_hint") }}</span>
                                 </div>
                                 <div class="doctor-issue-list">
                                     <div
@@ -327,7 +335,7 @@
                                                 </div>
                                                 <p v-if="issue.plainWhy" class="issue-desc">{{ issue.plainWhy }}</p>
                                                 <p v-if="issue.recommendation" class="issue-rec">
-                                                    <strong>How to resolve:</strong> {{ issue.recommendation }}
+                                                    <strong>{{ $t("components.DataIntakeDoctorDialog.issues.how_to_resolve") }}</strong> {{ issue.recommendation }}
                                                 </p>
                                                 <div v-if="issueColumns(issue).length > 0" class="issue-col-tags">
                                                     <span
@@ -336,7 +344,7 @@
                                                         class="issue-col-pill"
                                                     >{{ colName }}</span>
                                                     <span v-if="issueColumns(issue).length > 6" class="issue-col-more">
-                                                        +{{ issueColumns(issue).length - 6 }} more
+                                                        {{ $t("components.DataIntakeDoctorDialog.issues.more_items", { count: issueColumns(issue).length - 6 }) }}
                                                     </span>
                                                 </div>
                                                 <div v-if="issueExamples(issue).length > 0" class="issue-examples-box">
@@ -355,12 +363,12 @@
                                 <div class="doctor-section-head">
                                     <h4 class="doctor-section-title is-safe">
                                         <i class="el-icon-circle-check" aria-hidden="true"></i>
-                                        Recommended Safe Fixes ({{ safeFixIssues.length }})
+                                        {{ $t("components.DataIntakeDoctorDialog.issues.safe_heading", { count: safeFixIssues.length }) }}
                                     </h4>
                                     <div class="doctor-section-links">
-                                        <el-button type="text" size="mini" :disabled="busy" @click="selectAllSafeFixes">Select all</el-button>
+                                        <el-button type="text" size="mini" :disabled="busy" @click="selectAllSafeFixes">{{ $t("components.DataIntakeDoctorDialog.issues.select_all") }}</el-button>
                                         <span class="link-sep" aria-hidden="true">&middot;</span>
-                                        <el-button type="text" size="mini" :disabled="busy" @click="resetDefaultOptions">Reset defaults</el-button>
+                                        <el-button type="text" size="mini" :disabled="busy" @click="resetDefaultOptions">{{ $t("globals.buttons.reset_defaults") }}</el-button>
                                     </div>
                                 </div>
                                 <div class="doctor-issue-list">
@@ -378,11 +386,24 @@
                                                     :disabled="busy"
                                                     @change="handleOptionChanged"
                                                 ></el-checkbox>
-                                                <span v-else class="issue-auto-badge" title="Applied automatically when saving as CSV">Auto</span>
+                                                <el-tooltip
+                                                    v-else
+                                                    :content="$t('components.DataIntakeDoctorDialog.issues.auto_badge_tooltip')"
+                                                    placement="top"
+                                                    :open-delay="120"
+                                                >
+                                                    <span class="issue-auto-badge">{{ $t("components.DataIntakeDoctorDialog.issues.auto_badge") }}</span>
+                                                </el-tooltip>
                                             </div>
                                             <div class="issue-card-main">
                                                 <div class="issue-title-line">
                                                     <span class="issue-title">{{ issue.title }}</span>
+                                                    <help-tooltip
+                                                        v-if="getFixHelpText(issue)"
+                                                        :content="getFixHelpText(issue)"
+                                                        placement="top"
+                                                        :max-width="310"
+                                                    ></help-tooltip>
                                                     <span v-if="issue.count > 0" class="issue-count-pill is-blue tabular-num">
                                                         {{ formatCount(issue.count) }}
                                                     </span>
@@ -398,7 +419,7 @@
                                                         class="issue-col-pill"
                                                     >{{ colName }}</span>
                                                     <span v-if="issueColumns(issue).length > 6" class="issue-col-more">
-                                                        +{{ issueColumns(issue).length - 6 }} more
+                                                        {{ $t("components.DataIntakeDoctorDialog.issues.more_items", { count: issueColumns(issue).length - 6 }) }}
                                                     </span>
                                                 </div>
                                                 <div v-if="issueExamples(issue).length > 0" class="issue-examples-wrap">
@@ -409,7 +430,7 @@
                                                         @click="toggleExamples(issueKey('safe', issue, sIdx))"
                                                     >
                                                         <i :class="isExamplesExpanded(issueKey('safe', issue, sIdx)) ? 'el-icon-arrow-down' : 'el-icon-arrow-right'" aria-hidden="true"></i>
-                                                        <span>Examples ({{ issueExamples(issue).length }})</span>
+                                                        <span>{{ $t("components.DataIntakeDoctorDialog.issues.examples_toggle", { count: issueExamples(issue).length }) }}</span>
                                                     </button>
                                                     <div v-if="isExamplesExpanded(issueKey('safe', issue, sIdx))" class="issue-examples-box">
                                                         <div class="issue-example-chip" v-for="(ex, ei) in issueExamples(issue).slice(0, 8)" :key="'sex_' + ei">
@@ -428,9 +449,9 @@
                                 <div class="doctor-section-head">
                                     <h4 class="doctor-section-title is-optional">
                                         <i class="el-icon-setting" aria-hidden="true"></i>
-                                        Optional Fixes (Review Before Applying)
+                                        {{ $t("components.DataIntakeDoctorDialog.issues.optional_heading") }}
                                     </h4>
-                                    <span class="doctor-section-hint">Unchecked by default so scientific meaning is never changed silently.</span>
+                                    <span class="doctor-section-hint">{{ $t("components.DataIntakeDoctorDialog.issues.optional_hint") }}</span>
                                 </div>
                                 <div class="doctor-issue-list">
                                     <div
@@ -452,6 +473,12 @@
                                             <div class="issue-card-main">
                                                 <div class="issue-title-line">
                                                     <span class="issue-title">{{ issue.title }}</span>
+                                                    <help-tooltip
+                                                        v-if="getFixHelpText(issue)"
+                                                        :content="getFixHelpText(issue)"
+                                                        placement="top"
+                                                        :max-width="310"
+                                                    ></help-tooltip>
                                                     <span v-if="issue.count > 0" class="issue-count-pill is-amber tabular-num">
                                                         {{ formatCount(issue.count) }}
                                                     </span>
@@ -463,32 +490,32 @@
 
                                                 <!-- Inline censored selector mirror when censored issue is listed -->
                                                 <div v-if="isCensoredIssueItem(issue)" class="issue-inline-control">
-                                                    <span class="inline-ctrl-label">Handling policy:</span>
+                                                    <span class="inline-ctrl-label">{{ $t("components.DataIntakeDoctorDialog.issues.handling_policy") }}</span>
                                                     <el-select
                                                         v-model="options.censored_policy"
                                                         size="mini"
                                                         :disabled="busy"
                                                         @change="handleOptionChanged"
                                                     >
-                                                        <el-option label="Keep as-is" value="keep"></el-option>
-                                                        <el-option label="Convert to NA" value="na"></el-option>
-                                                        <el-option label="Half-LOD (<x → x/2)" value="half_lod"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.controls.censored_keep')" value="keep"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.controls.censored_na')" value="na"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.controls.censored_half_lod')" value="half_lod"></el-option>
                                                     </el-select>
                                                 </div>
 
                                                 <!-- Inline high-missingness threshold selector -->
                                                 <div v-if="issue.optionKey === 'drop_high_na_threshold'" class="issue-inline-control">
-                                                    <span class="inline-ctrl-label">Drop columns with missingness:</span>
+                                                    <span class="inline-ctrl-label">{{ $t("components.DataIntakeDoctorDialog.issues.drop_missingness_label") }}</span>
                                                     <el-select
                                                         v-model="options.drop_high_na_threshold"
                                                         size="mini"
                                                         :disabled="busy"
                                                         @change="handleOptionChanged"
                                                     >
-                                                        <el-option label="Keep all" :value="0"></el-option>
-                                                        <el-option label="Drop > 50% NA" :value="50"></el-option>
-                                                        <el-option label="Drop > 70% NA" :value="70"></el-option>
-                                                        <el-option label="Drop > 90% NA" :value="90"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.keep_all')" :value="0"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_50')" :value="50"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_70')" :value="70"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_90')" :value="90"></el-option>
                                                     </el-select>
                                                 </div>
 
@@ -532,7 +559,7 @@
                                                         <span class="merge-to">"{{ pair.to }}"</span>
                                                     </span>
                                                     <span v-if="getLabelMergePairs(issue).length > 12" class="issue-col-more">
-                                                        +{{ getLabelMergePairs(issue).length - 12 }} more
+                                                        {{ $t("components.DataIntakeDoctorDialog.issues.more_items", { count: getLabelMergePairs(issue).length - 12 }) }}
                                                     </span>
                                                 </div>
 
@@ -543,7 +570,7 @@
                                                         class="issue-col-pill"
                                                     >{{ colName }}</span>
                                                     <span v-if="issueColumns(issue).length > 6" class="issue-col-more">
-                                                        +{{ issueColumns(issue).length - 6 }} more
+                                                        {{ $t("components.DataIntakeDoctorDialog.issues.more_items", { count: issueColumns(issue).length - 6 }) }}
                                                     </span>
                                                 </div>
 
@@ -555,7 +582,7 @@
                                                         @click="toggleExamples(issueKey('opt', issue, oIdx))"
                                                     >
                                                         <i :class="isExamplesExpanded(issueKey('opt', issue, oIdx)) ? 'el-icon-arrow-down' : 'el-icon-arrow-right'" aria-hidden="true"></i>
-                                                        <span>Examples ({{ issueExamples(issue).length }})</span>
+                                                        <span>{{ $t("components.DataIntakeDoctorDialog.issues.examples_toggle", { count: issueExamples(issue).length }) }}</span>
                                                     </button>
                                                     <div v-if="isExamplesExpanded(issueKey('opt', issue, oIdx))" class="issue-examples-box">
                                                         <div class="issue-example-chip" v-for="(ex, ei) in issueExamples(issue).slice(0, 8)" :key="'oex_' + ei">
@@ -575,11 +602,12 @@
                                             </div>
                                             <div class="issue-card-main">
                                                 <div class="issue-title-line">
-                                                    <span class="issue-title">Replace suspected sentinel numeric codes with NA</span>
+                                                    <span class="issue-title">{{ $t("components.DataIntakeDoctorDialog.issues.sentinel_fallback_title") }}</span>
+                                                    <help-tooltip :content="$t('components.DataIntakeDoctorDialog.fix_help.sentinel_values')" placement="top" :max-width="310"></help-tooltip>
                                                     <span class="issue-count-pill is-amber tabular-num">{{ detectedSentinels.length }}</span>
                                                 </div>
                                                 <p class="issue-desc">
-                                                    These extreme placeholder numbers often encode missing measurements in clinical or lab exports. Select only values you confirm are not genuine readings.
+                                                    {{ $t("components.DataIntakeDoctorDialog.issues.sentinel_fallback_desc") }}
                                                 </p>
                                                 <div class="sentinel-checkbox-grid">
                                                     <label
@@ -613,21 +641,22 @@
                                             </div>
                                             <div class="issue-card-main">
                                                 <div class="issue-title-line">
-                                                    <span class="issue-title">Drop high-missingness columns</span>
+                                                    <span class="issue-title">{{ $t("components.DataIntakeDoctorDialog.issues.high_na_fallback_title") }}</span>
+                                                    <help-tooltip :content="$t('components.DataIntakeDoctorDialog.fix_help.drop_high_na_threshold')" placement="top" :max-width="310"></help-tooltip>
                                                 </div>
-                                                <p class="issue-desc">Remove columns whose post-cleaning missing rate exceeds the chosen threshold.</p>
+                                                <p class="issue-desc">{{ $t("components.DataIntakeDoctorDialog.issues.high_na_fallback_desc") }}</p>
                                                 <div class="issue-inline-control">
-                                                    <span class="inline-ctrl-label">Threshold:</span>
+                                                    <span class="inline-ctrl-label">{{ $t("components.DataIntakeDoctorDialog.issues.threshold_label") }}</span>
                                                     <el-select
                                                         v-model="options.drop_high_na_threshold"
                                                         size="mini"
                                                         :disabled="busy"
                                                         @change="handleOptionChanged"
                                                     >
-                                                        <el-option label="Keep all" :value="0"></el-option>
-                                                        <el-option label="Drop > 50% NA" :value="50"></el-option>
-                                                        <el-option label="Drop > 70% NA" :value="70"></el-option>
-                                                        <el-option label="Drop > 90% NA" :value="90"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.keep_all')" :value="0"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_50')" :value="50"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_70')" :value="70"></el-option>
+                                                        <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_90')" :value="90"></el-option>
                                                     </el-select>
                                                 </div>
                                             </div>
@@ -645,9 +674,9 @@
                                     <i class="el-icon-circle-check"></i>
                                 </span>
                                 <div class="clean-text">
-                                    <div class="clean-title">This dataset looks clean and ready for PANDORA!</div>
+                                    <div class="clean-title">{{ $t("components.DataIntakeDoctorDialog.issues.clean_title") }}</div>
                                     <div class="clean-desc">
-                                        No blocking format errors, disguised missing values, or structural inconsistencies were detected.
+                                        {{ $t("components.DataIntakeDoctorDialog.issues.clean_desc") }}
                                     </div>
                                 </div>
                             </div>
@@ -661,7 +690,7 @@
                                     @click="showMoreTransforms = !showMoreTransforms"
                                 >
                                     <i :class="showMoreTransforms ? 'el-icon-arrow-down' : 'el-icon-arrow-right'" aria-hidden="true"></i>
-                                    <span>Additional optional transforms</span>
+                                    <span>{{ $t("components.DataIntakeDoctorDialog.issues.more_transforms_toggle") }}</span>
                                 </button>
                                 <div v-if="showMoreTransforms" class="more-transforms-panel">
                                     <label
@@ -674,19 +703,28 @@
                                             :disabled="busy"
                                             @change="handleOptionChanged"
                                         >{{ item.label }}</el-checkbox>
+                                        <help-tooltip
+                                            v-if="item.help"
+                                            :content="item.help"
+                                            placement="top"
+                                            :max-width="300"
+                                        ></help-tooltip>
                                     </label>
                                     <div v-if="!hasHighNaOptionalIssue && !hasAnyHighNaColumn" class="manual-opt-select">
-                                        <span>High-NA columns:</span>
+                                        <span>
+                                            {{ $t("components.DataIntakeDoctorDialog.issues.high_na_columns_label") }}
+                                            <help-tooltip :content="$t('components.DataIntakeDoctorDialog.fix_help.drop_high_na_threshold')" placement="top" :max-width="300"></help-tooltip>
+                                        </span>
                                         <el-select
                                             v-model="options.drop_high_na_threshold"
                                             size="mini"
                                             :disabled="busy"
                                             @change="handleOptionChanged"
                                         >
-                                            <el-option label="Keep all" :value="0"></el-option>
-                                            <el-option label="Drop > 50% NA" :value="50"></el-option>
-                                            <el-option label="Drop > 70% NA" :value="70"></el-option>
-                                            <el-option label="Drop > 90% NA" :value="90"></el-option>
+                                            <el-option :label="$t('components.DataIntakeDoctorDialog.issues.keep_all')" :value="0"></el-option>
+                                            <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_50')" :value="50"></el-option>
+                                            <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_70')" :value="70"></el-option>
+                                            <el-option :label="$t('components.DataIntakeDoctorDialog.issues.drop_gt_90')" :value="90"></el-option>
                                         </el-select>
                                     </div>
                                 </div>
@@ -699,13 +737,13 @@
                                         <i class="el-icon-data-analysis"></i>
                                     </span>
                                     <div>
-                                        <h4 class="advisor-title">Downstream PANDORA Processing Advisor</h4>
-                                        <p class="advisor-sub">Suggested settings for Discovery &amp; Predictive Modeling plus non-destructive advisories.</p>
+                                        <h4 class="advisor-title">{{ $t("components.DataIntakeDoctorDialog.advisor.title") }}</h4>
+                                        <p class="advisor-sub">{{ $t("components.DataIntakeDoctorDialog.advisor.subtitle") }}</p>
                                     </div>
                                 </div>
 
                                 <div v-if="mlMethods.length > 0" class="advisor-methods-row">
-                                    <span class="advisor-row-label">Suggested preprocessing:</span>
+                                    <span class="advisor-row-label">{{ $t("components.DataIntakeDoctorDialog.advisor.suggested_preprocessing") }}</span>
                                     <div class="advisor-chips">
                                         <el-tooltip
                                             v-for="(method, mi) in mlMethods"
@@ -720,7 +758,7 @@
                                 </div>
 
                                 <div v-if="mlAssayCues.length > 0" class="advisor-methods-row">
-                                    <span class="advisor-row-label">Assay cues:</span>
+                                    <span class="advisor-row-label">{{ $t("components.DataIntakeDoctorDialog.advisor.assay_cues") }}</span>
                                     <div class="advisor-chips">
                                         <el-tooltip
                                             v-for="(cue, ci) in mlAssayCues"
@@ -757,7 +795,7 @@
                                         <div class="advisor-note-body">
                                             <div class="advisor-note-title-row">
                                                 <strong>{{ adv.title }}</strong>
-                                                <span v-if="adv.notAutoEdited" class="advisory-only-tag">Advisory only &middot; Not auto-renamed</span>
+                                                <span v-if="adv.notAutoEdited" class="advisory-only-tag">{{ $t("components.DataIntakeDoctorDialog.advisor.advisory_only_tag") }}</span>
                                             </div>
                                             <div v-if="adv.text" class="advisor-note-text">{{ adv.text }}</div>
                                             <div v-if="adv.examples && adv.examples.length > 0" class="issue-col-tags">
@@ -775,7 +813,7 @@
                     <!-- TAB 2: BEFORE -> AFTER PREVIEW -->
                     <el-tab-pane name="preview">
                         <span slot="label" class="doctor-tab-label">
-                            <span>Before &rarr; After Preview</span>
+                            <span>{{ $t("components.DataIntakeDoctorDialog.tabs.preview") }}</span>
                             <span v-if="previewChangedRowCount > 0" class="tab-badge is-emerald tabular-num">
                                 {{ formatCount(previewChangedRowCount) }}
                             </span>
@@ -786,28 +824,28 @@
                                 <el-switch
                                     v-model="showChangedRowsOnly"
                                     active-color="#2563eb"
-                                    active-text="Show changed rows only"
+                                    :active-text="$t('components.DataIntakeDoctorDialog.preview.show_changed_only')"
                                 ></el-switch>
                                 <div class="preview-legend">
-                                    <span class="legend-chip is-changed">Changed</span>
-                                    <span class="legend-chip is-na">&rarr; NA</span>
-                                    <span class="legend-chip is-unresolved">Unresolved text</span>
-                                    <span class="legend-chip is-dropped">Dropped</span>
+                                    <span class="legend-chip is-changed">{{ $t("components.DataIntakeDoctorDialog.preview.legend_changed") }}</span>
+                                    <span class="legend-chip is-na">{{ $t("components.DataIntakeDoctorDialog.preview.legend_na") }}</span>
+                                    <span class="legend-chip is-unresolved">{{ $t("components.DataIntakeDoctorDialog.preview.legend_unresolved") }}</span>
+                                    <span class="legend-chip is-dropped">{{ $t("components.DataIntakeDoctorDialog.preview.legend_dropped") }}</span>
                                 </div>
                                 <span class="preview-cap-note tabular-num">
-                                    Showing {{ displayedPreviewRows.length }} of {{ previewTotalRows }} rows &middot; up to 40 cols
+                                    {{ $t("components.DataIntakeDoctorDialog.preview.showing_rows", { shown: displayedPreviewRows.length, total: previewTotalRows, maxCols: 40 }) }}
                                 </span>
                             </div>
 
                             <div v-if="previewColumnMeta.length === 0" class="preview-empty-card">
                                 <i class="el-icon-document" aria-hidden="true"></i>
-                                <span>No preview columns available with the current parsing settings.</span>
+                                <span>{{ $t("components.DataIntakeDoctorDialog.preview.no_columns") }}</span>
                             </div>
 
                             <div v-else-if="showChangedRowsOnly && displayedPreviewRows.length === 0" class="preview-empty-card">
                                 <i class="el-icon-circle-check" aria-hidden="true"></i>
-                                <span>No cell differences in the first {{ previewTotalRows }} rows under the active fix selections.</span>
-                                <el-button type="text" size="mini" @click="showChangedRowsOnly = false">Show all rows</el-button>
+                                <span>{{ $t("components.DataIntakeDoctorDialog.preview.no_differences", { total: previewTotalRows }) }}</span>
+                                <el-button type="text" size="mini" @click="showChangedRowsOnly = false">{{ $t("components.DataIntakeDoctorDialog.preview.show_all_rows") }}</el-button>
                             </div>
 
                             <div v-else class="doctor-preview-scroll">
@@ -821,21 +859,21 @@
                                                 :class="{ 'is-col-dropped': col.dropped, 'is-col-rescued': col.rescuedNumeric }"
                                             >
                                                 <div class="pv-th-inner">
-                                                    <span class="pv-col-name" :title="col.cleanedName">{{ col.cleanedName || "(blank)" }}</span>
+                                                    <span class="pv-col-name" :title="col.cleanedName">{{ col.cleanedName || $t("components.DataIntakeDoctorDialog.preview.blank_header") }}</span>
                                                     <span
                                                         v-if="col.origName !== col.cleanedName"
                                                         class="pv-col-orig"
                                                         :title="col.origName"
-                                                    >{{ col.origName === "" ? "(blank)" : col.origName }}</span>
+                                                    >{{ col.origName === "" ? $t("components.DataIntakeDoctorDialog.preview.blank_header") : col.origName }}</span>
                                                     <el-tooltip
                                                         v-if="col.dropped"
-                                                        :content="col.dropReason || 'Column flagged for removal'"
+                                                        :content="formatDropReason(col.dropReason) || $t('components.DataIntakeDoctorDialog.preview.col_dropped_fallback')"
                                                         placement="top"
                                                     >
-                                                        <span class="pv-type-chip is-dropped">Dropped</span>
+                                                        <span class="pv-type-chip is-dropped">{{ $t("components.DataIntakeDoctorDialog.preview.dropped_badge") }}</span>
                                                     </el-tooltip>
                                                     <span v-else-if="col.rescuedNumeric" class="pv-type-chip is-rescued">
-                                                        Text &rarr; Num
+                                                        {{ $t("components.DataIntakeDoctorDialog.preview.text_to_num") }}
                                                     </span>
                                                     <span v-else class="pv-type-chip" :class="isNumericType(col.cleanedType) ? 'is-num' : 'is-text'">
                                                         {{ shortTypeLabel(col.cleanedType || col.rawType) }}
@@ -849,11 +887,17 @@
                                             v-for="(row, ri) in displayedPreviewRows"
                                             :key="'pvr_' + (row.origRowNumber || row.sourceRowNumber || ri)"
                                             :class="{ 'is-row-dropped': row.dropped, 'is-row-changed': row.hasChanges && !row.dropped }"
-                                            :title="row.dropped && row.dropReason ? row.dropReason : ''"
                                         >
                                             <td class="col-rownum tabular-num">
                                                 {{ row.origRowNumber || row.sourceRowNumber || (ri + 1) }}
-                                                <span v-if="row.dropped" class="row-drop-dot" title="Row dropped">&times;</span>
+                                                <el-tooltip
+                                                    v-if="row.dropped"
+                                                    :content="formatDropReason(row.dropReason) || $t('components.DataIntakeDoctorDialog.preview.row_dropped')"
+                                                    placement="right"
+                                                    :open-delay="120"
+                                                >
+                                                    <span class="row-drop-dot">&times;</span>
+                                                </el-tooltip>
                                             </td>
                                             <td
                                                 v-for="(cell, ci) in row.cells"
@@ -866,10 +910,16 @@
                                                     <span class="diff-new" :class="'is-' + cell.kind">{{ formatCellDisplay(cell.after) }}</span>
                                                 </template>
                                                 <template v-else-if="cell && cell.kind === 'unresolved'">
-                                                    <span class="diff-unresolved" title="Unparseable text inside a predominantly numeric column">
-                                                        <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                                                        {{ formatCellDisplay(typeof cell.after !== 'undefined' ? cell.after : cell.before) }}
-                                                    </span>
+                                                    <el-tooltip
+                                                        :content="$t('components.DataIntakeDoctorDialog.preview.unresolved_tooltip')"
+                                                        placement="top"
+                                                        :open-delay="120"
+                                                    >
+                                                        <span class="diff-unresolved">
+                                                            <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                                                            {{ formatCellDisplay(typeof cell.after !== 'undefined' ? cell.after : cell.before) }}
+                                                        </span>
+                                                    </el-tooltip>
                                                 </template>
                                                 <template v-else-if="cell && cell.kind === 'dropped'">
                                                     <span class="diff-dropped">{{ formatCellDisplay(cell.before) }}</span>
@@ -888,47 +938,47 @@
                     <!-- TAB 3: MISSING & COLUMN BREAKDOWN -->
                     <el-tab-pane name="breakdown">
                         <span slot="label" class="doctor-tab-label">
-                            <span>Missing &amp; Column Breakdown</span>
+                            <span>{{ $t("components.DataIntakeDoctorDialog.tabs.breakdown") }}</span>
                         </span>
 
                         <div class="doctor-tab-pane-body">
                             <!-- Disguised Missing & Error Tokens -->
                             <div class="doctor-section">
                                 <div class="doctor-section-head">
-                                    <h4 class="doctor-section-title">Disguised Missing &amp; Error Tokens</h4>
+                                    <h4 class="doctor-section-title">{{ $t("components.DataIntakeDoctorDialog.breakdown.tokens_heading") }}</h4>
                                     <span class="doctor-section-hint tabular-num">
-                                        {{ missingTokens.length }} distinct {{ missingTokens.length === 1 ? "token" : "tokens" }}
+                                        {{ $tc("components.DataIntakeDoctorDialog.breakdown.distinct_tokens", missingTokens.length, { count: missingTokens.length }) }}
                                     </span>
                                 </div>
                                 <div v-if="missingTokens.length === 0" class="breakdown-empty-note">
                                     <i class="el-icon-circle-check" aria-hidden="true"></i>
-                                    <span>No disguised missing or spreadsheet error tokens were found.</span>
+                                    <span>{{ $t("components.DataIntakeDoctorDialog.breakdown.tokens_empty") }}</span>
                                 </div>
                                 <div v-else class="doctor-mini-table-wrap">
                                     <table class="doctor-mini-table">
                                         <thead>
                                             <tr>
-                                                <th>Token</th>
-                                                <th class="is-right">Count</th>
-                                                <th>Category</th>
-                                                <th>Sample Columns</th>
-                                                <th>Status</th>
+                                                <th>{{ $t("components.DataIntakeDoctorDialog.breakdown.col_token") }}</th>
+                                                <th class="is-right">{{ $t("components.DataIntakeDoctorDialog.breakdown.col_count") }}</th>
+                                                <th>{{ $t("components.DataIntakeDoctorDialog.breakdown.col_category") }}</th>
+                                                <th>{{ $t("components.DataIntakeDoctorDialog.breakdown.col_sample_columns") }}</th>
+                                                <th>{{ $t("components.DataIntakeDoctorDialog.breakdown.col_status") }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr v-for="(mt, mIdx) in missingTokens" :key="'mt_' + mIdx">
                                                 <td><code class="token-chip">{{ formatTokenDisplay(mt.token) }}</code></td>
                                                 <td class="is-right tabular-num">{{ formatCount(mt.count) }}</td>
-                                                <td><span class="token-cat">{{ String(mt.category || "missing").replace(/_/g, " ") }}</span></td>
+                                                <td><span class="token-cat">{{ formatTokenCategory(mt.category) }}</span></td>
                                                 <td class="token-cols">
                                                     <template v-if="Array.isArray(mt.columns) && mt.columns.length > 0">
-                                                        {{ mt.columns.slice(0, 4).join(", ") }}<template v-if="mt.columns.length > 4"> +{{ mt.columns.length - 4 }} more</template>
+                                                        {{ mt.columns.slice(0, 4).join(", ") }}<template v-if="mt.columns.length > 4"> {{ $t("components.DataIntakeDoctorDialog.issues.more_items", { count: mt.columns.length - 4 }) }}</template>
                                                     </template>
                                                     <template v-else>&mdash;</template>
                                                 </td>
                                                 <td>
                                                     <span class="status-pill" :class="mt.willConvert ? 'is-emerald' : 'is-muted'">
-                                                        {{ mt.willConvert ? "Will convert \u2192 NA" : "Kept as-is" }}
+                                                        {{ mt.willConvert ? $t("components.DataIntakeDoctorDialog.breakdown.status_convert") : $t("components.DataIntakeDoctorDialog.breakdown.status_keep") }}
                                                     </span>
                                                 </td>
                                             </tr>
@@ -940,13 +990,13 @@
                             <!-- Column Diagnostics Explorer -->
                             <div class="doctor-section">
                                 <div class="doctor-section-head">
-                                    <h4 class="doctor-section-title">Column Diagnostics Explorer</h4>
+                                    <h4 class="doctor-section-title">{{ $t("components.DataIntakeDoctorDialog.breakdown.explorer_heading") }}</h4>
                                     <span class="doctor-section-hint tabular-num">
-                                        {{ formatCount(filteredColumns.length) }} of {{ formatCount(columnDiagnostics.length) }} columns
+                                        {{ $t("components.DataIntakeDoctorDialog.breakdown.columns_of_total", { shown: formatCount(filteredColumns.length), total: formatCount(columnDiagnostics.length) }) }}
                                     </span>
                                 </div>
                                 <div class="col-explorer-toolbar">
-                                    <div class="col-filter-pills" role="group" aria-label="Filter columns">
+                                    <div class="col-filter-pills" role="group" :aria-label="$t('components.DataIntakeDoctorDialog.breakdown.filter_aria')">
                                         <button
                                             v-for="flt in columnFilterOptions"
                                             :key="flt.key"
@@ -964,7 +1014,7 @@
                                         size="mini"
                                         clearable
                                         prefix-icon="el-icon-search"
-                                        placeholder="Search column name..."
+                                        :placeholder="$t('components.DataIntakeDoctorDialog.breakdown.search_placeholder')"
                                         class="col-search-input"
                                         @input="columnPage = 1"
                                     ></el-input>
@@ -977,31 +1027,31 @@
                                         border
                                         class="doctor-col-table"
                                         style="width: 100%"
-                                        empty-text="No columns match the active filter."
+                                        :empty-text="$t('components.DataIntakeDoctorDialog.breakdown.empty_filtered')"
                                     >
                                         <el-table-column label="#" width="50" align="center">
                                             <template slot-scope="scope">
                                                 <span class="tabular-num col-idx">{{ (typeof scope.row.index === 'number' ? scope.row.index + 1 : scope.$index + 1) }}</span>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column label="Column" min-width="165">
+                                        <el-table-column :label="$t('components.DataIntakeDoctorDialog.breakdown.col_name')" min-width="165">
                                             <template slot-scope="scope">
                                                 <div class="cd-name-cell">
-                                                    <span class="cd-clean-name">{{ scope.row.cleanedName || scope.row.originalName || "(blank)" }}</span>
+                                                    <span class="cd-clean-name">{{ scope.row.cleanedName || scope.row.originalName || $t("components.DataIntakeDoctorDialog.preview.blank_header") }}</span>
                                                     <span
                                                         v-if="scope.row.originalName !== scope.row.cleanedName"
                                                         class="cd-orig-name"
-                                                    >{{ scope.row.originalName === "" ? "(blank)" : scope.row.originalName }}</span>
+                                                    >{{ scope.row.originalName === "" ? $t("components.DataIntakeDoctorDialog.preview.blank_header") : scope.row.originalName }}</span>
                                                     <span v-if="scope.row.extractedUnit" class="cd-unit-pill">
-                                                        unit: {{ scope.row.extractedUnit }}
+                                                        {{ $t("components.DataIntakeDoctorDialog.breakdown.unit_badge", { unit: scope.row.extractedUnit }) }}
                                                     </span>
                                                 </div>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column label="Type" width="136">
+                                        <el-table-column :label="$t('components.DataIntakeDoctorDialog.breakdown.col_type')" width="136">
                                             <template slot-scope="scope">
                                                 <span v-if="scope.row.rescuedNumeric" class="pv-type-chip is-rescued">
-                                                    Text &rarr; Num
+                                                    {{ $t("components.DataIntakeDoctorDialog.preview.text_to_num") }}
                                                 </span>
                                                 <span
                                                     v-else-if="scope.row.rawType && scope.row.cleanedType && scope.row.rawType !== scope.row.cleanedType"
@@ -1018,7 +1068,7 @@
                                                 </span>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column label="NA %" width="128" align="right">
+                                        <el-table-column :label="$t('components.DataIntakeDoctorDialog.breakdown.col_na_pct')" width="128" align="right">
                                             <template slot-scope="scope">
                                                 <span class="tabular-num cd-na-text">
                                                     <template v-if="formatPct(scope.row.naBeforePct) !== formatPct(scope.row.naAfterPct)">
@@ -1032,19 +1082,19 @@
                                                 </span>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column label="Range / Unique" min-width="145">
+                                        <el-table-column :label="$t('components.DataIntakeDoctorDialog.breakdown.col_range_unique')" min-width="145">
                                             <template slot-scope="scope">
                                                 <span class="tabular-num cd-range-text">{{ formatColumnRange(scope.row) }}</span>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column label="Issues" min-width="170">
+                                        <el-table-column :label="$t('components.DataIntakeDoctorDialog.breakdown.col_issues')" min-width="170">
                                             <template slot-scope="scope">
                                                 <div v-if="Array.isArray(scope.row.issues) && scope.row.issues.length > 0" class="cd-issues-wrap">
                                                     <span v-for="(iss, ii) in scope.row.issues" :key="'cdi_' + ii" class="cd-issue-chip">
                                                         {{ formatColumnIssue(iss) }}
                                                     </span>
                                                 </div>
-                                                <span v-else class="cd-clean-tag">Clean</span>
+                                                <span v-else class="cd-clean-tag">{{ $t("components.DataIntakeDoctorDialog.breakdown.clean_tag") }}</span>
                                             </template>
                                         </el-table-column>
                                     </el-table>
@@ -1052,12 +1102,12 @@
 
                                 <div v-if="filteredColumns.length > columnPageSize" class="col-pager">
                                     <span class="col-pager-info tabular-num">
-                                        Showing {{ columnPageStart }}&ndash;{{ columnPageEnd }} of {{ formatCount(filteredColumns.length) }}
+                                        {{ $t("components.DataIntakeDoctorDialog.breakdown.pager_showing", { start: columnPageStart, end: columnPageEnd, total: formatCount(filteredColumns.length) }) }}
                                     </span>
                                     <div class="col-pager-btns">
-                                        <el-button size="mini" plain :disabled="columnPage <= 1" @click="columnPage = columnPage - 1">Prev</el-button>
+                                        <el-button size="mini" plain :disabled="columnPage <= 1" @click="columnPage = columnPage - 1">{{ $t("components.DataIntakeDoctorDialog.breakdown.pager_prev") }}</el-button>
                                         <span class="col-pager-num tabular-num">{{ columnPage }} / {{ totalColumnPages }}</span>
-                                        <el-button size="mini" plain :disabled="columnPage >= totalColumnPages" @click="columnPage = columnPage + 1">Next</el-button>
+                                        <el-button size="mini" plain :disabled="columnPage >= totalColumnPages" @click="columnPage = columnPage + 1">{{ $t("components.DataIntakeDoctorDialog.breakdown.pager_next") }}</el-button>
                                     </div>
                                 </div>
                             </div>
@@ -1071,13 +1121,13 @@
         <div slot="footer" class="doctor-footer">
             <div class="doctor-footer-left">
                 <div class="doctor-output-field">
-                    <label for="doctor-output-name" class="output-label">Save as</label>
+                    <label for="doctor-output-name" class="output-label">{{ $t("components.DataIntakeDoctorDialog.footer.save_as") }}</label>
                     <el-input
                         id="doctor-output-name"
                         v-model="outputFilename"
                         size="small"
                         :disabled="busy || !diagnosis"
-                        placeholder="dataset_cleaned.csv"
+                        :placeholder="$t('components.DataIntakeDoctorDialog.footer.filename_placeholder')"
                         class="output-input"
                     ></el-input>
                 </div>
@@ -1094,7 +1144,7 @@
                                 icon="el-icon-download"
                                 :disabled="Boolean(downloadCsvDisabledReason)"
                                 @click="handleDownloadCsv"
-                            >Download CSV</el-button>
+                            >{{ $t("components.DataIntakeDoctorDialog.footer.download_csv") }}</el-button>
                         </span>
                     </el-tooltip>
                     <el-button
@@ -1103,13 +1153,13 @@
                         icon="el-icon-tickets"
                         :disabled="!diagnosis || busy"
                         @click="handleDownloadReport"
-                    >Report (.txt)</el-button>
+                    >{{ $t("components.DataIntakeDoctorDialog.footer.download_report") }}</el-button>
                 </div>
             </div>
 
             <div class="doctor-footer-right">
                 <el-button size="small" :disabled="saving" @click="handleCancel">
-                    {{ mode === "upload" && queueTotal > 1 ? "Skip" : "Cancel" }}
+                    {{ mode === "upload" && queueTotal > 1 ? $t("globals.common.skip") : $t("globals.buttons.cancel") }}
                 </el-button>
 
                 <el-tooltip
@@ -1124,7 +1174,7 @@
                             plain
                             :disabled="Boolean(uploadOriginalDisabledReason)"
                             @click="handleUploadOriginal"
-                        >Upload Original As-Is</el-button>
+                        >{{ $t("components.DataIntakeDoctorDialog.footer.upload_original") }}</el-button>
                     </span>
                 </el-tooltip>
 
@@ -1163,16 +1213,44 @@ import {
     triggerTextDownload,
 } from "@/utils/datasetDoctor";
 
-var MANUAL_OPTIONAL_DEFS = [
-    { key: "strip_units", label: "Strip recurring units / symbols (%, mg/L)" },
-    { key: "coerce_mixed_numeric", label: "Coerce unparseable text in numeric cols to NA" },
-    { key: "merge_label_variants", label: "Merge categorical case/spacing variants" },
-    { key: "standardize_booleans", label: "Standardize mixed booleans (TRUE/FALSE)" },
-    { key: "deduplicate_rows", label: "Remove exact duplicate rows" },
-    { key: "drop_constant_cols", label: "Drop constant (zero-variance) columns" },
-    { key: "sanitize_header_chars", label: "Sanitize special header characters" },
-    { key: "transpose", label: "Transpose table (swap rows \u2194 columns)" },
+var MANUAL_OPTIONAL_KEYS = [
+    "strip_units",
+    "coerce_mixed_numeric",
+    "merge_label_variants",
+    "standardize_booleans",
+    "deduplicate_rows",
+    "drop_constant_cols",
+    "sanitize_header_chars",
+    "transpose",
 ];
+
+var FIX_HELP_KEYS = {
+    bom_detected: "components.DataIntakeDoctorDialog.fix_help.bom_detected",
+    legacy_encoding: "components.DataIntakeDoctorDialog.fix_help.legacy_encoding",
+    line_endings_or_nul: "components.DataIntakeDoctorDialog.fix_help.line_endings_or_nul",
+    preamble_rows: "components.DataIntakeDoctorDialog.fix_help.preamble_rows",
+    non_comma_delimiter: "components.DataIntakeDoctorDialog.fix_help.non_comma_delimiter",
+    standardize_na: "components.DataIntakeDoctorDialog.fix_help.standardize_na",
+    convert_inf: "components.DataIntakeDoctorDialog.fix_help.convert_inf",
+    fix_decimal_comma: "components.DataIntakeDoctorDialog.fix_help.fix_decimal_comma",
+    strip_thousands: "components.DataIntakeDoctorDialog.fix_help.strip_thousands",
+    trim_whitespace: "components.DataIntakeDoctorDialog.fix_help.trim_whitespace",
+    fix_headers: "components.DataIntakeDoctorDialog.fix_help.fix_headers",
+    drop_empty_rows: "components.DataIntakeDoctorDialog.fix_help.drop_empty_rows",
+    drop_empty_cols: "components.DataIntakeDoctorDialog.fix_help.drop_empty_cols",
+    fix_ragged_rows: "components.DataIntakeDoctorDialog.fix_help.fix_ragged_rows",
+    strip_units: "components.DataIntakeDoctorDialog.fix_help.strip_units",
+    censored_policy: "components.DataIntakeDoctorDialog.fix_help.censored_policy",
+    coerce_mixed_numeric: "components.DataIntakeDoctorDialog.fix_help.coerce_mixed_numeric",
+    sentinel_values: "components.DataIntakeDoctorDialog.fix_help.sentinel_values",
+    merge_label_variants: "components.DataIntakeDoctorDialog.fix_help.merge_label_variants",
+    standardize_booleans: "components.DataIntakeDoctorDialog.fix_help.standardize_booleans",
+    deduplicate_rows: "components.DataIntakeDoctorDialog.fix_help.deduplicate_rows",
+    drop_constant_cols: "components.DataIntakeDoctorDialog.fix_help.drop_constant_cols",
+    drop_high_na_threshold: "components.DataIntakeDoctorDialog.fix_help.drop_high_na_threshold",
+    sanitize_header_chars: "components.DataIntakeDoctorDialog.fix_help.sanitize_header_chars",
+    transpose: "components.DataIntakeDoctorDialog.fix_help.transpose",
+};
 
 var BOOLEAN_OPTION_KEYS = [
     "standardize_na",
@@ -1217,20 +1295,6 @@ function parseCustomTokens(rawText) {
         }
     }
     return out;
-}
-
-function formatByteSize(bytes) {
-    var n = Number(bytes);
-    if (!isFinite(n) || n <= 0) {
-        return "";
-    }
-    if (n < 1024) {
-        return n + " B";
-    }
-    if (n < 1024 * 1024) {
-        return (n / 1024).toFixed(1) + " KB";
-    }
-    return (n / (1024 * 1024)).toFixed(1) + " MB";
 }
 
 function ensureCsvExtension(name, fallbackName) {
@@ -1460,11 +1524,11 @@ export default {
                 if (effDelim === "\t") {
                     chips.push({ label: "TSV", tone: "blue" });
                 } else if (effDelim === ";") {
-                    chips.push({ label: "CSV (;)", tone: "amber" });
+                    chips.push({ label: this.$t("components.DataIntakeDoctorDialog.format_chips.csv_semicolon"), tone: "amber" });
                 } else if (effDelim === "|") {
-                    chips.push({ label: "CSV (|)", tone: "amber" });
+                    chips.push({ label: this.$t("components.DataIntakeDoctorDialog.format_chips.csv_pipe"), tone: "amber" });
                 } else {
-                    chips.push({ label: "CSV (,)", tone: "slate" });
+                    chips.push({ label: this.$t("components.DataIntakeDoctorDialog.format_chips.csv_comma"), tone: "slate" });
                 }
             }
             if (this.diagnosis) {
@@ -1472,16 +1536,16 @@ export default {
                 var enc = String(rawEnc).toUpperCase();
                 var hasBom = Boolean(typeof stats.hasBom === "boolean" ? stats.hasBom : this.diagnosis.hasBom);
                 if (enc && enc !== "UTF-8" && enc !== "UTF8" && enc !== "UTF-8-BOM" && enc !== "ASCII" && !this.isExcel) {
-                    chips.push({ label: hasBom ? enc + " BOM" : enc, tone: "amber" });
+                    chips.push({ label: hasBom ? this.$t("components.DataIntakeDoctorDialog.format_chips.encoding_bom", { encoding: enc }) : enc, tone: "amber" });
                 } else if (hasBom || enc === "UTF-8-BOM") {
-                    chips.push({ label: "UTF-8 BOM", tone: "amber" });
+                    chips.push({ label: this.$t("components.DataIntakeDoctorDialog.format_chips.utf8_bom"), tone: "amber" });
                 }
                 var le = String(stats.lineEndings || this.diagnosis.lineEndings || "").toUpperCase();
                 if (le && le !== "LF" && le !== "NONE") {
                     chips.push({ label: le, tone: "slate" });
                 }
             }
-            var sizeLabel = formatByteSize(this.displayFileSize);
+            var sizeLabel = this.formatByteSize(this.displayFileSize);
             if (sizeLabel) {
                 chips.push({ label: sizeLabel, tone: "slate" });
             }
@@ -1494,7 +1558,7 @@ export default {
                 return formatDelimiterLabel(d);
             }
             if (d === "\t") {
-                return "Tab";
+                return this.$t("utils.datasetDoctor.delimiters.tab");
             }
             return d;
         },
@@ -1527,12 +1591,12 @@ export default {
         },
         scoreAfterLabel: function () {
             if (this.blockingIssues.length > 0 || this.diagnosisScoreAfter < 50) {
-                return "Needs Attention";
+                return this.$t("components.DataIntakeDoctorDialog.hero.score_needs_attention");
             }
             if (this.diagnosisScoreAfter < 80) {
-                return "Fixable Issues";
+                return this.$t("components.DataIntakeDoctorDialog.hero.score_fixable");
             }
-            return "Ready for PANDORA";
+            return this.$t("components.DataIntakeDoctorDialog.hero.score_ready");
         },
         rowsBefore: function () {
             if (this.mode === "existing" && this.serverDiagnostics && typeof this.serverDiagnostics.rows_total === "number") {
@@ -1694,9 +1758,14 @@ export default {
                 }
             }
             var out = [];
-            for (var j = 0; j < MANUAL_OPTIONAL_DEFS.length; j++) {
-                if (!present[MANUAL_OPTIONAL_DEFS[j].key]) {
-                    out.push(MANUAL_OPTIONAL_DEFS[j]);
+            for (var j = 0; j < MANUAL_OPTIONAL_KEYS.length; j++) {
+                var key = MANUAL_OPTIONAL_KEYS[j];
+                if (!present[key]) {
+                    out.push({
+                        key: key,
+                        label: this.$t("components.DataIntakeDoctorDialog.manual_options." + key),
+                        help: FIX_HELP_KEYS[key] ? this.$t(FIX_HELP_KEYS[key]) : "",
+                    });
                 }
             }
             return out;
@@ -1785,12 +1854,17 @@ export default {
                 var sev = String(n.severity || "info").toLowerCase();
                 var noteTitle = n.title;
                 if (!noteTitle && n.type) {
-                    var pretty = String(n.type).replace(/_/g, " ");
-                    noteTitle = pretty.charAt(0).toUpperCase() + pretty.slice(1);
+                    var noteTypeKey = "components.DataIntakeDoctorDialog.advisor.note_types." + String(n.type);
+                    if (this.$te && this.$te(noteTypeKey)) {
+                        noteTitle = this.$t(noteTypeKey);
+                    } else {
+                        var pretty = String(n.type).replace(/_/g, " ");
+                        noteTitle = pretty.charAt(0).toUpperCase() + pretty.slice(1);
+                    }
                 }
                 list.push({
                     tone: sev === "warning" || sev === "warn" || sev === "error" ? "warning" : "info",
-                    title: noteTitle || "Statistical note",
+                    title: noteTitle || this.$t("components.DataIntakeDoctorDialog.advisor.statistical_note_fallback"),
                     text: n.text || n.message || "",
                     examples: [],
                     notAutoEdited: false,
@@ -1806,7 +1880,7 @@ export default {
                 var isGeneDate = idLower.indexOf("gene") !== -1 || titleLower.indexOf("date") !== -1;
                 list.push({
                     tone: isGeneDate || adv.severity === "warning" ? "warning" : "info",
-                    title: adv.title || "Advisory",
+                    title: adv.title || this.$t("components.DataIntakeDoctorDialog.advisor.advisory_fallback"),
                     text: adv.plainWhy || adv.recommendation || "",
                     examples: this.issueExamples(adv).length > 0 ? this.issueExamples(adv) : this.issueColumns(adv),
                     notAutoEdited: isGeneDate,
@@ -1893,10 +1967,10 @@ export default {
                 }
             }
             return [
-                { key: "all", label: "All", count: cols.length },
-                { key: "issues", label: "With issues", count: withIssues },
-                { key: "rescued", label: "Rescued numeric", count: rescued },
-                { key: "text", label: "Text / Mixed", count: textMixed },
+                { key: "all", label: this.$t("components.DataIntakeDoctorDialog.breakdown.filter_all"), count: cols.length },
+                { key: "issues", label: this.$t("components.DataIntakeDoctorDialog.breakdown.filter_issues"), count: withIssues },
+                { key: "rescued", label: this.$t("components.DataIntakeDoctorDialog.breakdown.filter_rescued"), count: rescued },
+                { key: "text", label: this.$t("components.DataIntakeDoctorDialog.breakdown.filter_text"), count: textMixed },
             ];
         },
         filteredColumns: function () {
@@ -1940,28 +2014,28 @@ export default {
         },
         downloadCsvDisabledReason: function () {
             if (!this.diagnosis) {
-                return "Inspect a dataset first.";
+                return this.$t("components.DataIntakeDoctorDialog.disabled_reasons.inspect_first");
             }
             if (this.busy) {
-                return "Please wait for processing to finish.";
+                return this.$t("components.DataIntakeDoctorDialog.disabled_reasons.wait_processing");
             }
             if (this.isSampled) {
-                return "Direct browser CSV download is disabled for sampled files. Use server cleaning to generate the complete CSV.";
+                return this.$t("components.DataIntakeDoctorDialog.disabled_reasons.sampled_download");
             }
             if (this.hasBlocking) {
-                return "Resolve blocking format errors before downloading a cleaned CSV.";
+                return this.$t("components.DataIntakeDoctorDialog.disabled_reasons.blocking_download");
             }
             return "";
         },
         uploadOriginalDisabledReason: function () {
             if (this.busy) {
-                return "Please wait for processing to finish.";
+                return this.$t("components.DataIntakeDoctorDialog.disabled_reasons.wait_processing");
             }
             if (this.isExcel) {
-                return "Excel workbooks (.xlsx / .xls) must be converted to CSV before uploading.";
+                return this.$t("components.DataIntakeDoctorDialog.disabled_reasons.excel_must_convert");
             }
             if ((this.hasBlocking || (this.diagnosis && this.diagnosis.canUploadOriginal === false)) && !this.isLargeUploadSample) {
-                return "This file has blocking format errors that will be rejected by the server.";
+                return this.$t("components.DataIntakeDoctorDialog.disabled_reasons.blocking_upload");
             }
             return "";
         },
@@ -1976,12 +2050,14 @@ export default {
         },
         primaryButtonLabel: function () {
             if (this.mode === "existing") {
-                return "Save Cleaned Copy";
+                return this.$t("components.DataIntakeDoctorDialog.footer.save_cleaned_copy");
             }
             if (this.isLargeUploadSample) {
-                return "Upload & Clean on Server";
+                return this.$t("components.DataIntakeDoctorDialog.footer.upload_clean_server");
             }
-            return this.hasActiveChanges ? "Apply Fixes & Upload" : "Upload CSV";
+            return this.hasActiveChanges
+                ? this.$t("components.DataIntakeDoctorDialog.footer.apply_upload")
+                : this.$t("components.DataIntakeDoctorDialog.footer.upload_csv");
         },
     },
     methods: {
@@ -2035,7 +2111,7 @@ export default {
 
             if (this.mode === "existing") {
                 if (!this.workspaceFile || !(this.workspaceFile.id || this.workspaceFile.fileId)) {
-                    this.loadError = "No Workspace file was selected for inspection.";
+                    this.loadError = this.$t("components.DataIntakeDoctorDialog.errors.no_workspace_file");
                     return;
                 }
                 var wsName = this.workspaceFile.basename || this.workspaceFile.name || "dataset.csv";
@@ -2046,7 +2122,7 @@ export default {
             }
 
             if (!this.initialResult) {
-                this.loadError = "No inspection results were available for this file.";
+                this.loadError = this.$t("components.DataIntakeDoctorDialog.errors.no_initial_result");
                 return;
             }
             if (this.initialResult.error) {
@@ -2131,7 +2207,7 @@ export default {
                     if (!data || data.success !== true) {
                         var errMsg = data && data.message
                             ? (Array.isArray(data.message) ? data.message.join("; ") : String(data.message))
-                            : "Server could not inspect this file.";
+                            : self.$t("components.DataIntakeDoctorDialog.errors.server_inspect_failed");
                         if (isRescan) {
                             self.actionError = errMsg;
                         } else {
@@ -2189,7 +2265,7 @@ export default {
                         return;
                     }
                     self._inspectCancelSource = null;
-                    var msg = "Could not inspect this Workspace file on the server.";
+                    var msg = self.$t("components.DataIntakeDoctorDialog.errors.server_inspect_request_failed");
                     if (error && error.response && error.response.data && error.response.data.message) {
                         var rm = error.response.data.message;
                         msg = Array.isArray(rm) ? rm.join("; ") : String(rm);
@@ -2253,7 +2329,7 @@ export default {
                     this.columnPage = 1;
                 }
             } catch (err) {
-                this.actionError = err && err.message ? err.message : "Failed to re-analyze file with selected options.";
+                this.actionError = err && err.message ? err.message : this.$t("components.DataIntakeDoctorDialog.errors.reanalyze_failed");
             }
         },
         scheduleServerRescan: function () {
@@ -2357,7 +2433,7 @@ export default {
                     if (seq !== self._sheetSeq) {
                         return;
                     }
-                    self.actionError = err && err.message ? err.message : "Could not load selected workbook sheet.";
+                    self.actionError = err && err.message ? err.message : self.$t("components.DataIntakeDoctorDialog.errors.sheet_load_failed");
                     self.sheetLoading = false;
                 });
         },
@@ -2486,10 +2562,56 @@ export default {
             }
             return pairs;
         },
+        getFixHelpText: function (issue) {
+            if (!issue || typeof issue !== "object") {
+                return "";
+            }
+            var lookup = (issue.optionKey && FIX_HELP_KEYS[issue.optionKey]) || (issue.id && FIX_HELP_KEYS[issue.id]) || "";
+            return lookup ? this.$t(lookup) : "";
+        },
+        formatByteSize: function (bytes) {
+            var n = Number(bytes);
+            if (!isFinite(n) || n <= 0) {
+                return "";
+            }
+            if (n < 1024) {
+                return this.$t("components.DataIntakeDoctorDialog.units.bytes", { value: n });
+            }
+            if (n < 1024 * 1024) {
+                return this.$t("components.DataIntakeDoctorDialog.units.kilobytes", { value: (n / 1024).toFixed(1) });
+            }
+            return this.$t("components.DataIntakeDoctorDialog.units.megabytes", { value: (n / (1024 * 1024)).toFixed(1) });
+        },
+        formatTokenCategory: function (category) {
+            var code = String(category || "missing");
+            var key = "components.DataIntakeDoctorDialog.breakdown.token_categories." + code;
+            if (this.$te && this.$te(key)) {
+                return this.$t(key);
+            }
+            return code.replace(/_/g, " ");
+        },
+        formatDropReason: function (reason) {
+            if (!reason) {
+                return "";
+            }
+            var code = String(reason);
+            var key = "components.DataIntakeDoctorDialog.preview.drop_reasons." + code;
+            if (this.$te && this.$te(key)) {
+                return this.$t(key);
+            }
+            return code.replace(/_/g, " ");
+        },
         formatColumnIssue: function (iss) {
             var raw = typeof iss === "string" ? iss : (iss && (iss.label || iss.title || iss.id) ? String(iss.label || iss.title || iss.id) : "");
             if (!raw) {
                 return "";
+            }
+            if (raw.indexOf("unit:") === 0) {
+                return this.$t("components.DataIntakeDoctorDialog.breakdown.column_issues.unit", { unit: raw.slice(5) });
+            }
+            var key = "components.DataIntakeDoctorDialog.breakdown.column_issues." + raw;
+            if (this.$te && this.$te(key)) {
+                return this.$t(key);
             }
             var pretty = raw.replace(/_/g, " ");
             return pretty.charAt(0).toUpperCase() + pretty.slice(1);
@@ -2503,9 +2625,9 @@ export default {
             }
             var parts = [];
             if (typeof ex.row !== "undefined") {
-                parts.push("Row " + ex.row);
+                parts.push(this.$t("components.DataIntakeDoctorDialog.examples.row", { row: ex.row }));
             } else if (typeof ex.line !== "undefined") {
-                parts.push("Line " + ex.line);
+                parts.push(this.$t("components.DataIntakeDoctorDialog.examples.line", { line: ex.line }));
             }
             if (ex.column || ex.col) {
                 parts.push(String(ex.column || ex.col));
@@ -2564,31 +2686,31 @@ export default {
         shortTypeLabel: function (typeStr) {
             var t = String(typeStr || "").toLowerCase();
             if (t === "numeric" || t === "number" || t === "float" || t === "double") {
-                return "Num";
+                return this.$t("components.DataIntakeDoctorDialog.types.num");
             }
             if (t === "integer" || t === "int") {
-                return "Int";
+                return this.$t("components.DataIntakeDoctorDialog.types.int");
             }
             if (t === "boolean" || t === "bool" || t === "logical") {
-                return "Bool";
+                return this.$t("components.DataIntakeDoctorDialog.types.bool");
             }
             if (t === "empty") {
-                return "Empty";
+                return this.$t("components.DataIntakeDoctorDialog.types.empty");
             }
             if (t === "mixed") {
-                return "Mixed";
+                return this.$t("components.DataIntakeDoctorDialog.types.mixed");
             }
             if (t === "categorical" || t === "factor") {
-                return "Cat";
+                return this.$t("components.DataIntakeDoctorDialog.types.cat");
             }
-            return "Text";
+            return this.$t("components.DataIntakeDoctorDialog.types.text");
         },
         formatCount: function (val) {
             var n = Number(val);
             if (!isFinite(n)) {
                 return "0";
             }
-            return n.toLocaleString("en-US");
+            return n.toLocaleString();
         },
         formatPct: function (val) {
             var n = Number(val);
@@ -2615,7 +2737,7 @@ export default {
                 return this.formatCompactNum(col.min) + " \u2013 " + this.formatCompactNum(col.max);
             }
             if (typeof col.uniqueCount === "number" && isFinite(col.uniqueCount)) {
-                return this.formatCount(col.uniqueCount) + " unique";
+                return this.$t("components.DataIntakeDoctorDialog.breakdown.unique_count", { count: this.formatCount(col.uniqueCount) });
             }
             return "\u2014";
         },
@@ -2628,7 +2750,7 @@ export default {
         },
         formatTokenDisplay: function (token) {
             if (token === "") {
-                return "(empty)";
+                return this.$t("components.DataIntakeDoctorDialog.breakdown.empty_token");
             }
             return String(token);
         },
@@ -2659,12 +2781,12 @@ export default {
                     self.exporting = false;
                 };
                 reader.onerror = function () {
-                    self.actionError = "Could not serialize CSV download.";
+                    self.actionError = self.$t("components.DataIntakeDoctorDialog.errors.serialize_csv_failed");
                     self.exporting = false;
                 };
                 reader.readAsText(fileObj);
             } catch (err) {
-                this.actionError = err && err.message ? err.message : "Could not generate cleaned CSV.";
+                this.actionError = err && err.message ? err.message : this.$t("components.DataIntakeDoctorDialog.errors.generate_csv_failed");
                 this.exporting = false;
             }
         },
@@ -2682,7 +2804,7 @@ export default {
                 var reportName = outName.replace(/\.csv$/i, "") + "_cleaning_report.txt";
                 triggerTextDownload(reportName, report, "text/plain;charset=utf-8");
             } catch (err) {
-                this.actionError = err && err.message ? err.message : "Could not generate audit report.";
+                this.actionError = err && err.message ? err.message : this.$t("components.DataIntakeDoctorDialog.errors.generate_report_failed");
             }
         },
         handleBeforeClose: function (done) {
@@ -2759,7 +2881,7 @@ export default {
                 });
             } catch (err) {
                 this.exporting = false;
-                this.actionError = err && err.message ? err.message : "Failed to build cleaned CSV file.";
+                this.actionError = err && err.message ? err.message : this.$t("components.DataIntakeDoctorDialog.errors.build_csv_failed");
             }
         },
     },

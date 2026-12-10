@@ -3,37 +3,37 @@
         <el-col :span="split">
             <el-card class="box-card" shadow="hover">
                 <div slot="header" class="clearfix">
-                    <div class="plan-title">{{plan.invoice_name}}</div>
-                    <div class="plan-price">{{plan.price}} {{plan.currency_code}} / {{plan.period_unit}}</div>
+                    <div class="plan-title">{{ plan.invoice_name }}</div>
+                    <div class="plan-price">{{ $t("views.authenticate.components.Register.components.Private.plan.price_per_period", { price: plan.price, currency: plan.currency_code, period: plan.period_unit }) }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">Parallel processing x{{plan.meta_data.servers_included}}</div>
+                    <div class="plan-item-title">{{ $t("views.authenticate.components.Register.components.Private.plan.parallel_processing", { count: plan.meta_data.servers_included }) }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">CPU Cores: {{plan.meta_data.servers_included * 8}}</div>
+                    <div class="plan-item-title">{{ $t("views.authenticate.components.Register.components.Private.plan.cpu_cores", { count: plan.meta_data.servers_included * 8 }) }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">Storage {{plan.meta_data.features.storage_quota_gb}} GB</div>
+                    <div class="plan-item-title">{{ $t("views.authenticate.components.Register.components.Private.plan.storage_gb", { size: plan.meta_data.features.storage_quota_gb }) }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">{{plan.meta_data.features.private_projects_quota }} private project</div>
+                    <div class="plan-item-title">{{ $tc("views.authenticate.components.Register.components.Private.plan.private_projects", plan.meta_data.features.private_projects_quota, { count: plan.meta_data.features.private_projects_quota }) }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">{{plan.meta_data.features.public_models_quota}} public models</div>
+                    <div class="plan-item-title">{{ $tc("views.authenticate.components.Register.components.Private.plan.public_models", plan.meta_data.features.public_models_quota, { count: plan.meta_data.features.public_models_quota }) }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">Bandwidth</div>
-                    <div class="plan-item-value">{{plan.meta_data.features.bandwidth_quota}}</div>
+                    <div class="plan-item-title">{{ $t("views.authenticate.components.Register.components.Private.plan.bandwidth") }}</div>
+                    <div class="plan-item-value">{{ plan.meta_data.features.bandwidth_quota }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">Support</div>
-                    <div class="plan-item-value">{{plan.meta_data.features.support}}</div>
+                    <div class="plan-item-title">{{ $t("views.authenticate.components.Register.components.Private.plan.support") }}</div>
+                    <div class="plan-item-value">{{ plan.meta_data.features.support }}</div>
                 </div>
                 <div class="plan-item">
-                    <div class="plan-item-title">Exploratory analysis</div>
+                    <div class="plan-item-title">{{ $t("views.authenticate.components.Register.components.Private.plan.exploratory_analysis") }}</div>
                 </div>
                 <div class="select-plan">
-                    <el-button type="primary" @click="$emit('chage-plan-id', plan.id)">Select</el-button>
+                    <el-button type="primary" @click="$emit('chage-plan-id', plan.id)">{{ $t("views.authenticate.components.Register.components.Private.plan.select") }}</el-button>
                 </div>
             </el-card>
         </el-col>

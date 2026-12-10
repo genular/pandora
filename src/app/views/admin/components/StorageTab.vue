@@ -4,27 +4,63 @@
         <div class="panel-card orphan-strip">
             <div class="orphan-strip__info">
                 <span class="orphan-strip__title">
-                    <i class="el-icon-Brush" aria-hidden="true"></i>
-                    Storage Hygiene &amp; Orphan Scanner
+                    <i class="el-icon-brush" aria-hidden="true"></i>
+                    {{ $t("views.admin.storage.orphan_title") }}
                 </span>
+                <p class="orphan-strip__subtitle">
+                    {{ $t("views.admin.storage.orphan_subtitle") }}
+                </p>
                 <div class="orphan-metrics">
-                    <span>Unreferenced Artifacts: <strong>{{ orphans.unreferenced_artifacts_count || 0 }}</strong></span>
-                    <span>Dangling User Files: <strong>{{ orphans.dangling_user_files_count || 0 }}</strong></span>
-                    <span>Missing on Disk: <strong>{{ orphans.missing_on_disk_count || 0 }}</strong></span>
-                    <span>Reclaimable: <strong>{{ formatBytes(orphans.reclaimable_bytes || 0) }}</strong></span>
+                    <span class="orphan-metric-item">
+                        {{ $t("views.admin.storage.unreferenced_artifacts") }}
+                        <strong>{{ orphans.unreferenced_artifacts_count || 0 }}</strong>
+                        <help-tooltip
+                            :content="$t('views.admin.storage.unreferenced_artifacts_tooltip')"
+                            :aria-label="$t('views.admin.storage.unreferenced_artifacts')"
+                            placement="top"
+                        />
+                    </span>
+                    <span class="orphan-metric-item">
+                        {{ $t("views.admin.storage.dangling_user_files") }}
+                        <strong>{{ orphans.dangling_user_files_count || 0 }}</strong>
+                        <help-tooltip
+                            :content="$t('views.admin.storage.dangling_user_files_tooltip')"
+                            :aria-label="$t('views.admin.storage.dangling_user_files')"
+                            placement="top"
+                        />
+                    </span>
+                    <span class="orphan-metric-item">
+                        {{ $t("views.admin.storage.missing_on_disk") }}
+                        <strong>{{ orphans.missing_on_disk_count || 0 }}</strong>
+                        <help-tooltip
+                            :content="$t('views.admin.storage.missing_on_disk_tooltip')"
+                            :aria-label="$t('views.admin.storage.missing_on_disk')"
+                            placement="top"
+                        />
+                    </span>
+                    <span class="orphan-metric-item">
+                        {{ $t("views.admin.storage.reclaimable") }}
+                        <strong>{{ formatBytes(orphans.reclaimable_bytes || 0) }}</strong>
+                    </span>
                 </div>
             </div>
-            <el-button
-                size="small"
-                type="warning"
-                plain
-                icon="el-icon-magic-stick"
-                :loading="cleaningOrphans"
-                :disabled="!hasOrphans"
-                @click="confirmCleanOrphans"
+            <help-tooltip
+                :content="hasOrphans ? $t('views.admin.storage.clean_orphans_tooltip') : $t('views.admin.storage.clean_orphans_none_tooltip')"
+                :wrap-focusable="true"
+                placement="top"
             >
-                Clean Orphaned Records
-            </el-button>
+                <el-button
+                    size="small"
+                    type="warning"
+                    plain
+                    icon="el-icon-magic-stick"
+                    :loading="cleaningOrphans"
+                    :disabled="!hasOrphans"
+                    @click="confirmCleanOrphans"
+                >
+                    {{ $t("views.admin.storage.clean_orphans_btn") }}
+                </el-button>
+            </help-tooltip>
         </div>
 
         <!-- Global Files Table -->
@@ -32,91 +68,115 @@
             <div class="panel-card__header">
                 <div class="panel-card__title">
                     <i class="el-icon-coin" aria-hidden="true"></i>
-                    <span>Global Workspace &amp; Generated Files ({{ total }})</span>
+                    <span>{{ $t("views.admin.storage.files_title", { count: total }) }}</span>
                 </div>
                 <div class="filter-toolbar">
                     <el-input
                         v-model="filters.search"
                         size="small"
                         clearable
-                        placeholder="Search filename or @username..."
+                        :placeholder="$t('views.admin.storage.search_placeholder')"
                         prefix-icon="el-icon-search"
                         class="toolbar-search"
                         @keyup.enter.native="handleFilterChange"
                         @clear="handleFilterChange"
                     ></el-input>
-                    <el-select v-model="filters.item_type" size="small" clearable placeholder="All file types" class="toolbar-select" @change="handleFilterChange">
-                        <el-option label="Uploaded Datasets (CSV)" :value="1"></el-option>
-                        <el-option label="System Artifacts (Splits/Models)" :value="2"></el-option>
-                    </el-select>
-                    <el-button size="small" icon="el-icon-refresh" @click="fetchFiles">Refresh</el-button>
+                    <span class="filter-with-help">
+                        <el-select v-model="filters.item_type" size="small" clearable :placeholder="$t('views.admin.storage.all_file_types')" class="toolbar-select" @change="handleFilterChange">
+                            <el-option :label="$t('views.admin.storage.opt_uploaded_csv')" :value="1"></el-option>
+                            <el-option :label="$t('views.admin.storage.opt_system_artifact')" :value="2"></el-option>
+                        </el-select>
+                        <help-tooltip
+                            :content="$t('views.admin.storage.category_filter_tooltip')"
+                            :aria-label="$t('views.admin.storage.col_category')"
+                            placement="top"
+                        />
+                    </span>
+                    <el-button size="small" icon="el-icon-refresh" @click="fetchFiles">{{ $t("globals.common.refresh") }}</el-button>
                 </div>
             </div>
 
             <div class="responsive-table-wrap">
                 <el-table :data="files" size="small" stripe style="width: 100%">
-                    <el-table-column label="File" min-width="225">
+                    <el-table-column :label="$t('views.admin.storage.col_file')" min-width="225">
                         <template slot-scope="scope">
                             <div class="file-name-row">
                                 <span class="fid-pill">#{{ scope.row.fileID }}</span>
                                 <strong>{{ scope.row.displayFilename }}{{ scope.row.extension || "" }}</strong>
                             </div>
-                            <div class="sub-muted">Created {{ scope.row.created }}</div>
+                            <div class="sub-muted">{{ $t("views.admin.common.created_at", { date: scope.row.created }) }}</div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Owner" width="135">
+                    <el-table-column :label="$t('views.admin.common.owner')" width="135">
                         <template slot-scope="scope">
                             <strong>@{{ scope.row.username }}</strong>
-                            <div class="sub-muted">UID #{{ scope.row.uid }}</div>
+                            <div class="sub-muted">{{ $t("views.admin.common.uid_tag", { uid: scope.row.uid }) }}</div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Category" width="145">
-                        <template slot-scope="scope">
-                            <span class="type-pill" :class="scope.row.itemType === 1 ? 'is-upload' : 'is-artifact'">
-                                {{ scope.row.itemType === 1 ? "Uploaded CSV" : "System Artifact" }}
+                    <el-table-column :label="$t('views.admin.storage.col_category')" width="155">
+                        <template slot="header">
+                            <span class="th-with-help">
+                                <span>{{ $t("views.admin.storage.col_category") }}</span>
+                                <help-tooltip
+                                    :content="$t('views.admin.storage.category_filter_tooltip')"
+                                    :aria-label="$t('views.admin.storage.col_category')"
+                                    placement="top"
+                                />
                             </span>
                         </template>
+                        <template slot-scope="scope">
+                            <help-tooltip
+                                :content="scope.row.itemType === 1 ? $t('views.admin.storage.badge_uploaded_csv_tooltip') : $t('views.admin.storage.badge_system_artifact_tooltip')"
+                                :wrap-focusable="true"
+                                placement="top"
+                            >
+                                <span class="type-pill" :class="scope.row.itemType === 1 ? 'is-upload' : 'is-artifact'">
+                                    {{ scope.row.itemType === 1 ? $t("views.admin.storage.badge_uploaded_csv") : $t("views.admin.storage.badge_system_artifact") }}
+                                </span>
+                            </help-tooltip>
+                        </template>
                     </el-table-column>
 
-                    <el-table-column label="Size" width="110">
+                    <el-table-column :label="$t('globals.common.size')" width="110">
                         <template slot-scope="scope">
                             <strong>{{ formatBytes(scope.row.size) }}</strong>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Disk &amp; Refs" width="145">
+                    <el-table-column :label="$t('views.admin.storage.col_disk_refs')" width="145">
                         <template slot-scope="scope">
                             <el-tag size="mini" :type="scope.row.existsOnDisk ? 'success' : 'danger'">
-                                {{ scope.row.existsOnDisk ? "On Disk" : "Missing" }}
+                                {{ scope.row.existsOnDisk ? $t("views.admin.storage.on_disk") : $t("views.admin.storage.missing") }}
                             </el-tag>
                             <span v-if="scope.row.referencedQueues > 0" class="sub-muted" style="margin-left: 5px;">
-                                {{ scope.row.referencedQueues }} task{{ scope.row.referencedQueues === 1 ? "" : "s" }}
+                                {{ $tc("views.admin.storage.tasks_ref_count", scope.row.referencedQueues, { count: scope.row.referencedQueues }) }}
                             </span>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Actions" min-width="230" align="right">
+                    <el-table-column :label="$t('globals.common.actions')" min-width="230" align="right">
                         <template slot-scope="scope">
                             <div class="row-actions">
                                 <el-button size="mini" type="primary" plain @click="openPreview(scope.row)">
-                                    {{ isCsvRow(scope.row) ? "Preview CSV" : "Inspect" }}
+                                    {{ isCsvRow(scope.row) ? $t("views.admin.storage.preview_csv_btn") : $t("views.admin.common.inspect") }}
                                 </el-button>
-                                <el-button
-                                    v-if="scope.row.itemType === 1 && isCsvRow(scope.row)"
-                                    size="mini"
-                                    plain
-                                    title="Publish dataset to Public Datasets Catalog"
-                                    @click="openPublishModal(scope.row)"
-                                >
-                                    Publish
-                                </el-button>
+                                <help-tooltip v-if="scope.row.itemType === 1 && isCsvRow(scope.row)" :content="$t('views.admin.storage.publish_tooltip')" placement="top">
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        @click="openPublishModal(scope.row)"
+                                    >
+                                        {{ $t("views.admin.storage.publish_btn") }}
+                                    </el-button>
+                                </help-tooltip>
                                 <el-button
                                     size="mini"
                                     type="danger"
                                     plain
                                     icon="el-icon-delete"
+                                    :aria-label="$t('views.admin.storage.delete_file_aria')"
                                     @click="confirmDeleteFile(scope.row)"
                                 ></el-button>
                             </div>
@@ -139,7 +199,7 @@
 
         <!-- Read-Only CSV Dataset Preview Modal -->
         <el-dialog
-            :title="preview.file ? 'Read-Only File Inspector — #' + preview.file.fileID + ' ' + preview.file.displayFilename : 'File Preview'"
+            :title="preview.file ? $t('views.admin.storage.preview_title_file', { id: preview.file.fileID, name: preview.file.displayFilename }) : $t('views.admin.storage.preview_title_default')"
             :visible.sync="preview.visible"
             width="880px"
             top="5vh"
@@ -149,10 +209,10 @@
                 <div v-if="preview.file">
                     <div class="preview-meta-bar">
                         <div>
-                            <strong>Owner:</strong> @{{ preview.file.username }} (#{{ preview.file.uid }}) &middot;
-                            <strong>Size:</strong> {{ formatBytes(preview.file.size) }}
+                            <strong>{{ $t("views.admin.storage.meta_owner") }}</strong> @{{ preview.file.username }} (#{{ preview.file.uid }}) &middot;
+                            <strong>{{ $t("views.admin.storage.meta_size") }}</strong> {{ formatBytes(preview.file.size) }}
                             <span v-if="preview.file.rowsTotal !== null">
-                                &middot; <strong>Dimensions:</strong> {{ preview.file.rowsTotal }} rows &times; {{ preview.file.columnsTotal }} columns
+                                &middot; <strong>{{ $t("views.admin.storage.meta_dimensions") }}</strong> {{ $t("views.admin.storage.dimensions_value", { rows: preview.file.rowsTotal, cols: preview.file.columnsTotal }) }}
                             </span>
                         </div>
                         <a
@@ -162,14 +222,14 @@
                             rel="noopener noreferrer"
                             class="download-link-btn"
                         >
-                            <i class="el-icon-download" aria-hidden="true"></i> Download Archive
+                            <i class="el-icon-download" aria-hidden="true"></i> {{ $t("views.admin.storage.download_archive") }}
                         </a>
                     </div>
 
                     <div v-if="preview.isCsv && preview.headers.length > 0" class="csv-preview-wrap">
                         <div class="sub-muted" style="margin-bottom: 6px;">
-                            Showing first {{ preview.rows.length }} row(s) across {{ preview.headers.length }} column(s)
-                            <span v-if="preview.truncated">(wide matrix truncated to first 40 columns for preview)</span>
+                            {{ $t("views.admin.storage.preview_summary", { rows: preview.rows.length, cols: preview.headers.length }) }}
+                            <span v-if="preview.truncated">{{ $t("views.admin.storage.preview_truncated") }}</span>
                         </div>
                         <el-table :data="preview.rows" size="mini" border max-height="360" style="width: 100%">
                             <el-table-column
@@ -183,38 +243,38 @@
                         </el-table>
                     </div>
                     <div v-else class="empty-state-mini">
-                        Binary or compressed model artifact — use Download Archive above to inspect locally in R.
+                        {{ $t("views.admin.storage.preview_binary_note") }}
                     </div>
                 </div>
             </div>
         </el-dialog>
 
         <!-- Publish Workspace CSV to Public Catalog Modal -->
-        <el-dialog title="Publish CSV Dataset to Public Catalog" :visible.sync="publishDialog.visible" width="500px" append-to-body>
+        <el-dialog :title="$t('views.admin.storage.publish_dialog_title')" :visible.sync="publishDialog.visible" width="500px" append-to-body>
             <el-form :model="publishDialog.form" label-position="top" size="small">
-                <el-form-item label="Catalog Title *">
-                    <el-input v-model="publishDialog.form.title" placeholder="e.g. Influenza Cohort Cytokine Panel"></el-input>
+                <el-form-item :label="$t('views.admin.storage.field_catalog_title_req')">
+                    <el-input v-model="publishDialog.form.title" :placeholder="$t('views.admin.storage.placeholder_catalog_title')"></el-input>
                 </el-form-item>
-                <el-form-item label="Scientific Description">
-                    <el-input v-model="publishDialog.form.description" type="textarea" :rows="3" placeholder="Cohort summary, outcomes, and assay details"></el-input>
+                <el-form-item :label="$t('views.admin.storage.field_scientific_desc')">
+                    <el-input v-model="publishDialog.form.description" type="textarea" :rows="3" :placeholder="$t('views.admin.storage.placeholder_scientific_desc')"></el-input>
                 </el-form-item>
                 <el-row :gutter="12">
                     <el-col :xs="24" :sm="12">
-                        <el-form-item label="Source / Study">
-                            <el-input v-model="publishDialog.form.source" placeholder="e.g. aTomic Lab"></el-input>
+                        <el-form-item :label="$t('views.admin.storage.field_source_study')">
+                            <el-input v-model="publishDialog.form.source" :placeholder="$t('views.admin.storage.placeholder_source_study')"></el-input>
                         </el-form-item>
                     </el-col>
                     <el-col :xs="24" :sm="12">
-                        <el-form-item label="DOI / Reference">
-                            <el-input v-model="publishDialog.form.references" placeholder="DOI or citation"></el-input>
+                        <el-form-item :label="$t('views.admin.storage.field_doi_ref')">
+                            <el-input v-model="publishDialog.form.references" :placeholder="$t('views.admin.storage.placeholder_doi_ref')"></el-input>
                         </el-form-item>
                     </el-col>
                 </el-row>
             </el-form>
             <span slot="footer">
-                <el-button size="small" @click="publishDialog.visible = false">Cancel</el-button>
+                <el-button size="small" @click="publishDialog.visible = false">{{ $t("globals.buttons.cancel") }}</el-button>
                 <el-button size="small" type="primary" :loading="publishDialog.saving" @click="submitPublishDataset">
-                    Publish to All Users
+                    {{ $t("views.admin.storage.publish_all_users_btn") }}
                 </el-button>
             </span>
         </el-dialog>
@@ -261,7 +321,7 @@ export default {
                     source_file_id: 0,
                     title: "",
                     description: "",
-                    source: "PANDORA Instance",
+                    source: "",
                     references: "",
                 },
             },
@@ -330,78 +390,85 @@ export default {
                 });
         },
         confirmDeleteFile: function (row) {
-            this.$confirm(
-                'Delete file #' + row.fileID + ' "' + row.displayFilename + '" (@' + row.username + ") from storage and database?",
-                "Delete File",
+            var self = this;
+            self.$confirm(
+                self.$t("views.admin.storage.toasts.delete_file_confirm", {
+                    id: row.fileID,
+                    name: row.displayFilename,
+                    username: row.username,
+                }),
+                self.$t("views.admin.storage.toasts.delete_file_title"),
                 {
-                    confirmButtonText: "Delete",
-                    cancelButtonText: "Cancel",
+                    confirmButtonText: self.$t("globals.common.delete"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
                     type: "warning",
                 }
             )
-                .then(() => {
+                .then(function () {
                     adminDeleteFiles({ file_ids: [row.fileID] })
-                        .then(() => {
-                            this.$message.success("File deleted.");
-                            this.fetchFiles();
-                            this.$emit("mutated");
+                        .then(function () {
+                            self.$message.success(self.$t("views.admin.storage.toasts.file_deleted"));
+                            self.fetchFiles();
+                            self.$emit("mutated");
                         })
-                        .catch((err) => {
-                            var msg = (err && err.response && err.response.data && err.response.data.message) || "Could not delete file.";
-                            this.$message.error(msg);
+                        .catch(function (err) {
+                            var msg = (err && err.response && err.response.data && err.response.data.message) || self.$t("views.admin.storage.toasts.delete_file_failed");
+                            self.$message.error(msg);
                         });
                 })
-                .catch(() => {});
+                .catch(function () {});
         },
         confirmCleanOrphans: function () {
-            this.$confirm(
-                "Remove unreferenced generated artifacts, files from deleted users, and broken missing-disk file entries?",
-                "Clean Storage Orphans",
+            var self = this;
+            self.$confirm(
+                self.$t("views.admin.storage.toasts.clean_orphans_confirm"),
+                self.$t("views.admin.storage.toasts.clean_orphans_title"),
                 {
-                    confirmButtonText: "Clean Orphans",
-                    cancelButtonText: "Cancel",
+                    confirmButtonText: self.$t("views.admin.storage.toasts.clean_orphans_confirm_btn"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
                     type: "warning",
                 }
             )
-                .then(() => {
-                    this.cleaningOrphans = true;
+                .then(function () {
+                    self.cleaningOrphans = true;
                     adminDeleteFiles({ cleanup_orphans: true })
-                        .then((res) => {
-                            this.cleaningOrphans = false;
+                        .then(function (res) {
+                            self.cleaningOrphans = false;
                             var cnt = res && res.data && res.data.data ? res.data.data.cleaned_count : 0;
-                            this.$message.success("Cleaned " + cnt + " orphaned file record(s).");
-                            this.fetchFiles();
-                            this.$emit("mutated");
+                            self.$message.success(self.$tc("views.admin.storage.toasts.orphans_cleaned", cnt || 0, { count: cnt || 0 }));
+                            self.fetchFiles();
+                            self.$emit("mutated");
                         })
-                        .catch(() => {
-                            this.cleaningOrphans = false;
+                        .catch(function () {
+                            self.cleaningOrphans = false;
                         });
                 })
-                .catch(() => {});
+                .catch(function () {});
         },
         openPublishModal: function (row) {
             this.publishDialog.form = {
                 source_file_id: row.fileID,
-                title: row.displayFilename || ("Dataset #" + row.fileID),
-                description: "Shared dataset published by platform administrator.",
-                source: "PANDORA Instance (@" + row.username + ")",
+                title: row.displayFilename || this.$t("views.admin.storage.default_dataset_title", { id: row.fileID }),
+                description: this.$t("views.admin.storage.default_publish_desc"),
+                source: this.$t("views.admin.storage.default_publish_source", { username: row.username }),
                 references: "",
             };
             this.publishDialog.visible = true;
         },
         submitPublishDataset: function () {
-            this.publishDialog.saving = true;
-            adminSavePublicDataset(this.publishDialog.form)
-                .then(() => {
-                    this.publishDialog.saving = false;
-                    this.publishDialog.visible = false;
-                    this.$message.success("Dataset published to Public Datasets Catalog.");
-                    this.$emit("mutated");
+            var self = this;
+            self.publishDialog.saving = true;
+            adminSavePublicDataset(self.publishDialog.form)
+                .then(function () {
+                    self.publishDialog.saving = false;
+                    self.publishDialog.visible = false;
+                    self.$message.success(self.$t("views.admin.storage.toasts.dataset_published"));
+                    self.$emit("mutated");
                 })
-                .catch((err) => {
-                    this.publishDialog.saving = false;
-                    var msg = (err && err.response && err.response.data && err.response.data.message) || "Failed to publish dataset.";
-                    this.$message.error(msg);
+                .catch(function (err) {
+                    self.publishDialog.saving = false;
+                    var msg = (err && err.response && err.response.data && err.response.data.message) || self.$t("views.admin.storage.toasts.publish_failed");
+                    self.$message.error(msg);
                 });
         },
     },
@@ -450,7 +517,14 @@ export default {
         display: flex;
         align-items: center;
         gap: 6px;
-        margin-bottom: 4px;
+        margin-bottom: 2px;
+    }
+
+    &__subtitle {
+        margin: 0 0 6px;
+        font-size: 11.5px;
+        color: #64748b;
+        line-height: 1.4;
     }
 }
 
@@ -460,6 +534,14 @@ export default {
     gap: 14px;
     font-size: 12px;
     color: #475569;
+}
+
+.orphan-metric-item,
+.filter-with-help,
+.th-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
 }
 
 .filter-toolbar {

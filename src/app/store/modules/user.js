@@ -14,6 +14,7 @@ import { clearClosedLoopSession } from "@/utils/closedLoopSession";
 import { clearFigurePack } from "@/utils/figurePack";
 import { clearAssistantContext } from "@/utils/assistantScreenContext";
 import queueWatcherBus from "@/utils/queueWatcherBus";
+import { tKey } from "@/utils/i18n";
 
 var ALLOWED_SERVER_TYPES = {
     ANALYSIS: true,
@@ -56,7 +57,7 @@ function parseRetryAfterHeader(data, headers) {
 }
 
 function normalizeAuthError(error, fallbackMessage) {
-    var fallback = fallbackMessage || "Authentication failed. Please try again.";
+    var fallback = fallbackMessage || tKey("utils.core.auth.failed");
     var response = error && error.response ? error.response : null;
     var data =
         response && response.data && typeof response.data === "object"
@@ -89,10 +90,10 @@ function normalizeAuthError(error, fallbackMessage) {
         messages = [message];
     } else if (error && error.code === "ECONNABORTED") {
         code = code || "timeout";
-        message = "Request timed out while waiting for the server. Please try again.";
+        message = tKey("utils.core.request.timeout");
     } else if (error && error.request && !response) {
         code = code || "network_error";
-        message = "Unable to reach the server. Please check your connection and try again.";
+        message = tKey("utils.core.request.unreachable");
     } else {
         message = fallback;
     }
@@ -218,7 +219,7 @@ const user = {
             return new Promise((resolve, reject) => {
                 var trimmedBackend = typeof backendServerUrl === "string" ? backendServerUrl.trim() : "";
                 if (trimmedBackend !== "" && !isValidServerUrl(trimmedBackend)) {
-                    reject(new Error("Invalid backend server URL."));
+                    reject(new Error(tKey("utils.core.auth.invalid_backend_url")));
                     return;
                 }
                 ApiBackendSystemConfigure(trimmedBackend)
@@ -275,11 +276,11 @@ const user = {
                             commit("SET_AUTH_TOKEN", data.auth_token);
                             resolve(true);
                         } else {
-                            reject(normalizeAuthError({ response: response }, "Invalid username or password."));
+                            reject(normalizeAuthError({ response: response }, tKey("utils.core.auth.invalid_credentials")));
                         }
                     })
-                    .catch(error => {
-                        reject(normalizeAuthError(error, "Invalid username or password."));
+                    .catch(function (error) {
+                        reject(normalizeAuthError(error, tKey("utils.core.auth.invalid_credentials")));
                     });
             });
         },
@@ -298,16 +299,16 @@ const user = {
                             reject(
                                 normalizeAuthError(
                                     { response: response },
-                                    "Could not reset password. Please check your details and try again."
+                                    tKey("utils.core.auth.reset_failed")
                                 )
                             );
                         }
                     })
-                    .catch(error => {
+                    .catch(function (error) {
                         reject(
                             normalizeAuthError(
                                 error,
-                                "Could not reset password. Please check your details and try again."
+                                tKey("utils.core.auth.reset_failed")
                             )
                         );
                     });

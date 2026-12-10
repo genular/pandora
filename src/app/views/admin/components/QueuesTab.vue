@@ -4,111 +4,145 @@
             <div class="panel-card__header">
                 <div class="panel-card__title">
                     <i class="el-icon-cpu" aria-hidden="true"></i>
-                    <span>Global SIMON Analysis Tasks ({{ total }})</span>
+                    <span>{{ $t("views.admin.queues.title", { count: total }) }}</span>
                 </div>
                 <div class="filter-toolbar">
                     <el-input
                         v-model="filters.search"
                         size="small"
                         clearable
-                        placeholder="Search #ID, task name, user, or CSV..."
+                        :placeholder="$t('views.admin.queues.search_placeholder')"
                         prefix-icon="el-icon-search"
                         class="toolbar-search"
                         @keyup.enter.native="handleFilterChange"
                         @clear="handleFilterChange"
                     ></el-input>
-                    <el-select v-model="filters.status" size="small" clearable placeholder="All statuses" class="toolbar-select" @change="handleFilterChange">
-                        <el-option label="Queued (1)" :value="1"></el-option>
-                        <el-option label="Running (3)" :value="3"></el-option>
-                        <el-option label="Running Cron (4)" :value="4"></el-option>
-                        <el-option label="Completed (5)" :value="5"></el-option>
-                        <el-option label="Failed (6)" :value="6"></el-option>
-                        <el-option label="Paused (7)" :value="7"></el-option>
-                        <el-option label="Canceled (2)" :value="2"></el-option>
+                    <span class="filter-with-help">
+                        <el-select v-model="filters.status" size="small" clearable :placeholder="$t('views.admin.queues.all_statuses')" class="toolbar-select" @change="handleFilterChange">
+                            <el-option :label="$t('views.admin.queues.opt_queued')" :value="1"></el-option>
+                            <el-option :label="$t('views.admin.queues.opt_running_3')" :value="3"></el-option>
+                            <el-option :label="$t('views.admin.queues.opt_running_4')" :value="4"></el-option>
+                            <el-option :label="$t('views.admin.queues.opt_completed')" :value="5"></el-option>
+                            <el-option :label="$t('views.admin.queues.opt_failed')" :value="6"></el-option>
+                            <el-option :label="$t('views.admin.queues.opt_paused')" :value="7"></el-option>
+                            <el-option :label="$t('views.admin.queues.opt_canceled')" :value="2"></el-option>
+                        </el-select>
+                        <help-tooltip
+                            :content="$t('views.admin.queues.status_filter_help')"
+                            :aria-label="$t('globals.common.status')"
+                            placement="top"
+                            :max-width="340"
+                        />
+                    </span>
+                    <el-select v-model="filters.outcome_mode" size="small" clearable :placeholder="$t('views.admin.queues.all_modes')" class="toolbar-select" @change="handleFilterChange">
+                        <el-option :label="$t('globals.common.classification')" value="classification"></el-option>
+                        <el-option :label="$t('globals.common.regression')" value="regression"></el-option>
+                        <el-option :label="$t('globals.common.survival')" value="survival"></el-option>
                     </el-select>
-                    <el-select v-model="filters.outcome_mode" size="small" clearable placeholder="All modes" class="toolbar-select" @change="handleFilterChange">
-                        <el-option label="Classification" value="classification"></el-option>
-                        <el-option label="Regression" value="regression"></el-option>
-                        <el-option label="Survival" value="survival"></el-option>
-                    </el-select>
-                    <el-button size="small" icon="el-icon-refresh" @click="fetchQueues">Refresh</el-button>
+                    <el-button size="small" icon="el-icon-refresh" @click="fetchQueues">{{ $t("globals.common.refresh") }}</el-button>
                 </div>
             </div>
 
             <div class="responsive-table-wrap">
                 <el-table :data="queues" size="small" stripe style="width: 100%">
-                    <el-table-column label="Task" min-width="210">
+                    <el-table-column :label="$t('views.admin.queues.col_task')" min-width="210">
                         <template slot-scope="scope">
                             <div class="q-title-row">
                                 <span class="qid-pill">#{{ scope.row.queueID }}</span>
                                 <strong>{{ scope.row.queueName }}</strong>
                             </div>
                             <div class="sub-muted">
-                                Dataset: {{ scope.row.datasetFilename || ("File #" + scope.row.ufid) }} &middot; Created {{ scope.row.created }}
+                                {{ $t("views.admin.queues.dataset_label", { name: scope.row.datasetFilename || $t("views.admin.common.file_fallback", { id: scope.row.ufid }) }) }} &middot; {{ $t("views.admin.common.created_at", { date: scope.row.created }) }}
                             </div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Owner" width="135">
+                    <el-table-column :label="$t('views.admin.common.owner')" width="135">
                         <template slot-scope="scope">
                             <strong>@{{ scope.row.username }}</strong>
-                            <div class="sub-muted">UID #{{ scope.row.uid }}</div>
+                            <div class="sub-muted">{{ $t("views.admin.common.uid_tag", { uid: scope.row.uid }) }}</div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Mode &amp; Design" min-width="170">
+                    <el-table-column :label="$t('views.admin.queues.col_mode_design')" min-width="170">
                         <template slot-scope="scope">
                             <div class="mode-pills">
-                                <span class="mode-tag">{{ scope.row.outcomeMode }}</span>
-                                <span v-if="scope.row.permuteLabels" class="mode-tag is-null" title="Paired permuted-label null baseline">Permuted Null</span>
+                                <span class="mode-tag">{{ outcomeModeLabel(scope.row.outcomeMode) }}</span>
+                                <help-tooltip
+                                    v-if="scope.row.permuteLabels"
+                                    :content="$t('views.admin.queues.permuted_null_tooltip')"
+                                    :wrap-focusable="true"
+                                    placement="top"
+                                >
+                                    <span class="mode-tag is-null">{{ $t("views.admin.queues.permuted_null") }}</span>
+                                </help-tooltip>
                             </div>
                             <div class="sub-muted">
-                                Target: {{ scope.row.outcomeLabel || "—" }} &middot; {{ scope.row.packagesCount }} pkgs
+                                {{ $tc("views.admin.queues.target_pkgs", scope.row.packagesCount || 0, { target: scope.row.outcomeLabel || "—", count: scope.row.packagesCount || 0 }) }}
                             </div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Status" width="130">
+                    <el-table-column :label="$t('globals.common.status')" width="135">
+                        <template slot="header">
+                            <span class="th-with-help">
+                                <span>{{ $t("globals.common.status") }}</span>
+                                <help-tooltip
+                                    :content="$t('views.admin.queues.status_filter_help')"
+                                    :aria-label="$t('globals.common.status')"
+                                    placement="top"
+                                    :max-width="340"
+                                />
+                            </span>
+                        </template>
                         <template slot-scope="scope">
                             <span class="status-pill" :class="'is-' + queueStatusMeta(scope.row.status).tone">
                                 {{ queueStatusMeta(scope.row.status).label }}
                             </span>
-                            <div v-if="scope.row.hasStopFlag" class="lock-flag" title="Stop flag exists in runtime locks directory (stop_cron_analysis_<id>)">
-                                <i class="el-icon-lock" aria-hidden="true"></i> stop-lock
+                            <div v-if="scope.row.hasStopFlag" class="lock-flag">
+                                <help-tooltip
+                                    :content="$t('views.admin.queues.stop_lock_tooltip', { id: scope.row.queueID })"
+                                    :wrap-focusable="true"
+                                    placement="top"
+                                >
+                                    <span class="lock-flag__inner">
+                                        <i class="el-icon-lock" aria-hidden="true"></i> {{ $t("views.admin.queues.stop_lock") }}
+                                    </span>
+                                </help-tooltip>
                             </div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Splits &amp; Models" width="135">
+                    <el-table-column :label="$t('views.admin.queues.col_splits_models')" width="135">
                         <template slot-scope="scope">
-                            <div><strong>{{ scope.row.modelsSuccess }}</strong> / {{ scope.row.modelsTotal }} models</div>
-                            <div class="sub-muted">{{ scope.row.resamplesTotal }} split{{ scope.row.resamplesTotal === 1 ? "" : "s" }} &middot; {{ formatDuration(scope.row.processingTime) }}</div>
+                            <div><strong>{{ scope.row.modelsSuccess }}</strong> / {{ scope.row.modelsTotal }} {{ $t("views.admin.queues.models_suffix") }}</div>
+                            <div class="sub-muted">{{ $tc("views.admin.queues.splits_count", scope.row.resamplesTotal || 0, { count: scope.row.resamplesTotal || 0 }) }} &middot; {{ formatDuration(scope.row.processingTime) }}</div>
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="Governance &amp; Scientific Inspection" min-width="295" align="right">
+                    <el-table-column :label="$t('views.admin.queues.col_governance')" min-width="295" align="right">
                         <template slot-scope="scope">
                             <div class="row-actions">
                                 <el-button size="mini" type="primary" plain @click="openInspector(scope.row.queueID)">
-                                    Inspect
+                                    {{ $t("views.admin.common.inspect") }}
                                 </el-button>
-                                <el-button
-                                    v-if="scope.row.modelsSuccess > 0"
-                                    size="mini"
-                                    plain
-                                    icon="el-icon-data-analysis"
-                                    title="Open in full scientific Exploration suite"
-                                    @click="openInExploration(scope.row.queueID)"
-                                >
-                                    Explore
-                                </el-button>
+                                <help-tooltip v-if="scope.row.modelsSuccess > 0" :content="$t('views.admin.queues.explore_tooltip')" placement="top">
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        icon="el-icon-data-analysis"
+                                        @click="openInExploration(scope.row.queueID)"
+                                    >
+                                        {{ $t("views.admin.queues.explore_btn") }}
+                                    </el-button>
+                                </help-tooltip>
                                 <el-button
                                     v-if="[0, 1, 3, 4, 8].indexOf(scope.row.status) !== -1"
                                     size="mini"
                                     plain
                                     @click="runAction(scope.row, 'pause')"
                                 >
-                                    Pause
+                                    {{ $t("views.admin.queues.pause_btn") }}
                                 </el-button>
                                 <el-button
                                     v-if="scope.row.status === 7"
@@ -116,7 +150,7 @@
                                     plain
                                     @click="runAction(scope.row, 'resume')"
                                 >
-                                    Resume
+                                    {{ $t("views.admin.queues.resume_btn") }}
                                 </el-button>
                                 <el-button
                                     v-if="[1, 3, 4, 7, 8].indexOf(scope.row.status) !== -1"
@@ -125,25 +159,31 @@
                                     plain
                                     @click="runAction(scope.row, 'cancel')"
                                 >
-                                    Cancel
+                                    {{ $t("globals.buttons.cancel") }}
                                 </el-button>
-                                <el-button
+                                <help-tooltip
                                     v-if="scope.row.hasStopFlag"
-                                    size="mini"
-                                    plain
-                                    title="Remove stale lock in runtime locks directory (stop_cron_analysis_<id>)"
-                                    @click="runAction(scope.row, 'clear_locks')"
+                                    :content="$t('views.admin.queues.unlock_tooltip', { id: scope.row.queueID })"
+                                    placement="top"
                                 >
-                                    Unlock
-                                </el-button>
-                                <el-button
-                                    size="mini"
-                                    type="danger"
-                                    plain
-                                    icon="el-icon-delete"
-                                    title="Delete task and trained model artifacts"
-                                    @click="confirmDeleteQueue(scope.row)"
-                                ></el-button>
+                                    <el-button
+                                        size="mini"
+                                        plain
+                                        @click="runAction(scope.row, 'clear_locks')"
+                                    >
+                                        {{ $t("views.admin.queues.unlock_btn") }}
+                                    </el-button>
+                                </help-tooltip>
+                                <help-tooltip :content="$t('views.admin.queues.delete_task_tooltip')" placement="top">
+                                    <el-button
+                                        size="mini"
+                                        type="danger"
+                                        plain
+                                        icon="el-icon-delete"
+                                        :aria-label="$t('views.admin.queues.delete_task_tooltip')"
+                                        @click="confirmDeleteQueue(scope.row)"
+                                    ></el-button>
+                                </help-tooltip>
                             </div>
                         </template>
                     </el-table-column>
@@ -164,7 +204,7 @@
 
         <!-- Deep Scientific Queue Inspector Dialog -->
         <el-dialog
-            :title="inspector.data && inspector.data.queue ? 'SIMON Task Inspector — #' + inspector.data.queue.queueID + ' ' + inspector.data.queue.queueName : 'SIMON Task Inspector'"
+            :title="inspector.data && inspector.data.queue ? $t('views.admin.queues.inspector_title_task', { id: inspector.data.queue.queueID, name: inspector.data.queue.queueName }) : $t('views.admin.queues.inspector_title_default')"
             :visible.sync="inspector.visible"
             width="880px"
             top="4vh"
@@ -174,10 +214,10 @@
                 <div v-if="inspector.data && inspector.data.queue" class="inspector-content">
                     <div class="inspector-top-bar">
                         <div class="inspector-meta-grid">
-                            <div><strong>Owner:</strong> @{{ inspector.data.queue.username }} (#{{ inspector.data.queue.uid }})</div>
-                            <div><strong>Dataset:</strong> {{ inspector.data.queue.datasetFilename || ("File #" + inspector.data.queue.ufid) }}</div>
-                            <div><strong>Mode &amp; Outcome:</strong> {{ inspector.data.queue.outcomeMode }} &rarr; <code>{{ inspector.data.queue.outcomeLabel || "—" }}</code></div>
-                            <div><strong>Partition / PreProcess:</strong> {{ inspector.data.queue.partitionSplit }}% train &middot; {{ (inspector.data.queue.preProcess || []).join(", ") || "none" }}</div>
+                            <div><strong>{{ $t("views.admin.queues.meta_owner") }}</strong> @{{ inspector.data.queue.username }} (#{{ inspector.data.queue.uid }})</div>
+                            <div><strong>{{ $t("views.admin.queues.meta_dataset") }}</strong> {{ inspector.data.queue.datasetFilename || $t("views.admin.common.file_fallback", { id: inspector.data.queue.ufid }) }}</div>
+                            <div><strong>{{ $t("views.admin.queues.meta_mode_outcome") }}</strong> {{ outcomeModeLabel(inspector.data.queue.outcomeMode) }} &rarr; <code>{{ inspector.data.queue.outcomeLabel || "—" }}</code></div>
+                            <div><strong>{{ $t("views.admin.queues.meta_partition_preprocess") }}</strong> {{ $t("views.admin.queues.train_pct", { pct: inspector.data.queue.partitionSplit }) }} &middot; {{ (inspector.data.queue.preProcess || []).join(", ") || $t("views.admin.queues.none_lower") }}</div>
                         </div>
                         <div class="inspector-cta">
                             <el-button
@@ -187,30 +227,37 @@
                                 icon="el-icon-data-analysis"
                                 @click="openInExploration(inspector.data.queue.queueID)"
                             >
-                                Open in Exploration &rarr;
+                                {{ $t("views.admin.queues.open_in_exploration") }}
                             </el-button>
                         </div>
                     </div>
 
                     <el-tabs v-model="inspector.activeSection" type="card">
-                        <el-tab-pane :label="'Trained Models (' + inspector.data.models_total_count + ')'" name="models">
+                        <el-tab-pane :label="$t('views.admin.queues.tab_models', { count: inspector.data.models_total_count })" name="models">
                             <el-table :data="inspector.data.models" size="mini" border max-height="320" style="width: 100%">
-                                <el-table-column prop="modelID" label="#ID" width="70"></el-table-column>
-                                <el-table-column label="Algorithm" min-width="155">
+                                <el-table-column prop="modelID" :label="$t('views.admin.queues.col_id_hash')" width="70"></el-table-column>
+                                <el-table-column :label="$t('views.admin.queues.col_algorithm')" min-width="155">
                                     <template slot-scope="scope">
                                         <strong>{{ scope.row.modelLabel || scope.row.modelName }}</strong>
-                                        <span v-if="Number(scope.row.dataSource) === 3" class="null-badge">Permuted Null</span>
+                                        <help-tooltip
+                                            v-if="Number(scope.row.dataSource) === 3"
+                                            :content="$t('views.admin.queues.permuted_null_tooltip')"
+                                            :wrap-focusable="true"
+                                            placement="top"
+                                        >
+                                            <span class="null-badge">{{ $t("views.admin.queues.permuted_null") }}</span>
+                                        </help-tooltip>
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="resampleID" label="Split" width="75"></el-table-column>
-                                <el-table-column label="Status" width="90">
+                                <el-table-column prop="resampleID" :label="$t('globals.common.split')" width="75"></el-table-column>
+                                <el-table-column :label="$t('globals.common.status')" width="90">
                                     <template slot-scope="scope">
                                         <el-tag size="mini" :type="Number(scope.row.status) > 0 ? 'success' : 'danger'">
-                                            {{ Number(scope.row.status) > 0 ? "Trained" : "Failed" }}
+                                            {{ Number(scope.row.status) > 0 ? $t("views.admin.queues.status_trained") : $t("views.admin.common.statuses.failed") }}
                                         </el-tag>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Primary Metrics" min-width="240">
+                                <el-table-column :label="$t('views.admin.queues.col_primary_metrics')" min-width="240">
                                     <template slot-scope="scope">
                                         <span class="metrics-inline">{{ formatModelMetrics(scope.row.performance) }}</span>
                                     </template>
@@ -218,46 +265,53 @@
                             </el-table>
                         </el-tab-pane>
 
-                        <el-tab-pane :label="'Dataset Splits (' + inspector.data.resamples.length + ')'" name="resamples">
+                        <el-tab-pane :label="$t('views.admin.queues.tab_resamples', { count: inspector.data.resamples.length })" name="resamples">
                             <el-table :data="inspector.data.resamples" size="mini" border max-height="320" style="width: 100%">
-                                <el-table-column prop="resampleID" label="Split #ID" width="90"></el-table-column>
-                                <el-table-column label="Type" width="130">
+                                <el-table-column prop="resampleID" :label="$t('views.admin.queues.col_split_id')" width="90"></el-table-column>
+                                <el-table-column :label="$t('globals.common.type')" width="150">
                                     <template slot-scope="scope">
-                                        <span v-if="scope.row.isPermutedNull" class="null-badge">Permuted Null (#{{ scope.row.parentResampleID }})</span>
-                                        <span v-else>Observed Split</span>
+                                        <help-tooltip
+                                            v-if="scope.row.isPermutedNull"
+                                            :content="$t('views.admin.queues.permuted_null_tooltip')"
+                                            :wrap-focusable="true"
+                                            placement="top"
+                                        >
+                                            <span class="null-badge">{{ $t("views.admin.queues.permuted_null_parent", { id: scope.row.parentResampleID }) }}</span>
+                                        </help-tooltip>
+                                        <span v-else>{{ $t("views.admin.queues.observed_split") }}</span>
                                     </template>
                                 </el-table-column>
-                                <el-table-column label="Samples (Train / Test)" width="165">
+                                <el-table-column :label="$t('views.admin.queues.col_samples_split')" width="165">
                                     <template slot-scope="scope">
                                         {{ scope.row.samplesTotal }} ({{ scope.row.samplesTraining }} / {{ scope.row.samplesTesting }})
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="featuresTotal" label="Features" width="95"></el-table-column>
-                                <el-table-column label="Models" width="105">
+                                <el-table-column prop="featuresTotal" :label="$t('globals.common.features')" width="95"></el-table-column>
+                                <el-table-column :label="$t('globals.common.models')" width="105">
                                     <template slot-scope="scope">
                                         {{ scope.row.modelsSuccess }} / {{ scope.row.modelsTotal }}
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="error" label="Error / Notes" min-width="150"></el-table-column>
+                                <el-table-column prop="error" :label="$t('views.admin.queues.col_error_notes')" min-width="150"></el-table-column>
                             </el-table>
                         </el-tab-pane>
 
-                        <el-tab-pane :label="'Top Predictors (' + inspector.data.top_features.length + ')'" name="features">
+                        <el-tab-pane :label="$t('views.admin.queues.tab_features', { count: inspector.data.top_features.length })" name="features">
                             <div v-if="inspector.data.top_features.length === 0" class="empty-state-mini">
-                                No variable importance scores recorded for this task.
+                                {{ $t("views.admin.queues.no_features") }}
                             </div>
                             <el-table v-else :data="inspector.data.top_features" size="mini" border max-height="320" style="width: 100%">
-                                <el-table-column label="Feature / Biomarker" min-width="220">
+                                <el-table-column :label="$t('views.admin.queues.col_feature_biomarker')" min-width="220">
                                     <template slot-scope="scope">
                                         <strong>{{ scope.row.original || scope.row.feature_name }}</strong>
                                     </template>
                                 </el-table-column>
-                                <el-table-column prop="score" label="Importance Score" width="150"></el-table-column>
+                                <el-table-column prop="score" :label="$t('views.admin.queues.col_importance_score')" width="150"></el-table-column>
                             </el-table>
                         </el-tab-pane>
 
-                        <el-tab-pane label="Execution Logs" name="logs">
-                            <pre class="inspector-log-pre">{{ inspector.data.logs || "No execution log entries recorded for this queue." }}</pre>
+                        <el-tab-pane :label="$t('views.admin.queues.tab_logs')" name="logs">
+                            <pre class="inspector-log-pre">{{ inspector.data.logs || $t("views.admin.queues.no_logs") }}</pre>
                         </el-tab-pane>
                     </el-tabs>
                 </div>
@@ -314,6 +368,13 @@ export default {
     methods: {
         formatDuration: formatDuration,
         queueStatusMeta: queueStatusMeta,
+        outcomeModeLabel: function (mode) {
+            var token = String(mode || "").trim().toLowerCase();
+            if (token === "classification" || token === "regression" || token === "survival") {
+                return this.$t("globals.common." + token);
+            }
+            return mode || "";
+        },
         handleFilterChange: function () {
             this.filters.page = 1;
             this.fetchQueues();
@@ -356,38 +417,38 @@ export default {
             });
         },
         runAction: function (row, action) {
+            var self = this;
             adminQueueAction({ queue_id: row.queueID, action: action })
-                .then((res) => {
-                    var msg = (res && res.data && res.data.data && res.data.data.message) || "Queue updated.";
-                    this.$message.success(msg);
-                    this.fetchQueues();
-                    this.$emit("mutated");
+                .then(function (res) {
+                    var msg = (res && res.data && res.data.data && res.data.data.message) || self.$t("views.admin.queues.toasts.queue_updated");
+                    self.$message.success(msg);
+                    self.fetchQueues();
+                    self.$emit("mutated");
                 })
-                .catch((err) => {
-                    var msg = (err && err.response && err.response.data && err.response.data.message) || "Queue action failed.";
-                    this.$message.error(msg);
+                .catch(function (err) {
+                    var msg = (err && err.response && err.response.data && err.response.data.message) || self.$t("views.admin.queues.toasts.queue_action_failed");
+                    self.$message.error(msg);
                 });
         },
         confirmDeleteQueue: function (row) {
-            this.$confirm(
-                'Permanently delete SIMON Task #' +
-                    row.queueID +
-                    ' "' +
-                    row.queueName +
-                    '" (@' +
-                    row.username +
-                    ") and all trained models?",
-                "Delete SIMON Task",
+            var self = this;
+            self.$confirm(
+                self.$t("views.admin.queues.toasts.delete_confirm", {
+                    id: row.queueID,
+                    name: row.queueName,
+                    username: row.username,
+                }),
+                self.$t("views.admin.queues.toasts.delete_title"),
                 {
-                    confirmButtonText: "Delete Task",
-                    cancelButtonText: "Cancel",
+                    confirmButtonText: self.$t("views.admin.queues.toasts.delete_confirm_btn"),
+                    cancelButtonText: self.$t("globals.buttons.cancel"),
                     type: "error",
                 }
             )
-                .then(() => {
-                    this.runAction(row, "delete");
+                .then(function () {
+                    self.runAction(row, "delete");
                 })
-                .catch(() => {});
+                .catch(function () {});
         },
         formatModelMetrics: function (perf) {
             if (!perf || typeof perf !== "object") {
@@ -535,6 +596,17 @@ export default {
     font-size: 11px;
     color: #b45309;
     font-weight: 600;
+
+    &__inner {
+        cursor: help;
+    }
+}
+
+.filter-with-help,
+.th-with-help {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
 
 .row-actions {

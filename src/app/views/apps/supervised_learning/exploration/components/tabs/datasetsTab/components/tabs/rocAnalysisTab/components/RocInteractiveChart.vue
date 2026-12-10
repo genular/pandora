@@ -6,29 +6,31 @@
                 <div class="roc-ic-sub">{{ chartSubtitle }}</div>
             </div>
             <div class="roc-ic-actions">
-                <el-button
-                    size="mini"
-                    plain
-                    round
-                    icon="el-icon-download"
-                    :disabled="!hasChartData"
-                    title="Export vector SVG"
-                    @click="exportSvg"
-                >
-                    SVG
-                </el-button>
-                <el-button
-                    size="mini"
-                    :type="isPinned ? 'success' : 'default'"
-                    plain
-                    round
-                    :icon="isPinned ? 'el-icon-check' : 'el-icon-paperclip'"
-                    :disabled="!hasChartData"
-                    title="Pin vector chart to Figure Pack"
-                    @click="pinChart"
-                >
-                    {{ isPinned ? "Pinned" : "+ Pin" }}
-                </el-button>
+                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.export_svg_tooltip')" :wrap-focusable="true" placement="top">
+                    <el-button
+                        size="mini"
+                        plain
+                        round
+                        icon="el-icon-download"
+                        :disabled="!hasChartData"
+                        @click="exportSvg"
+                    >
+                        SVG
+                    </el-button>
+                </help-tooltip>
+                <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pin_tooltip')" :wrap-focusable="true" placement="top">
+                    <el-button
+                        size="mini"
+                        :type="isPinned ? 'success' : 'default'"
+                        plain
+                        round
+                        :icon="isPinned ? 'el-icon-check' : 'el-icon-paperclip'"
+                        :disabled="!hasChartData"
+                        @click="pinChart"
+                    >
+                        {{ isPinned ? $t("globals.common.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pin_button") }}
+                    </el-button>
+                </help-tooltip>
             </div>
         </div>
 
@@ -152,7 +154,9 @@ export default {
     },
     computed: {
         partLabel: function() {
-            return this.partition === "training" ? "Training CV" : "Testing Holdout";
+            return this.partition === "training"
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.training_cv")
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.partitions.testing_holdout");
         },
         effectiveClass: function() {
             if (this.targetClass) {
@@ -201,64 +205,68 @@ export default {
             return isFigurePinned(this.figureId);
         },
         chartTitle: function() {
+            var modelFallback = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.model_fallback");
             var scopeLbl = this.overlayModels && this.visibleModels.length > 1
-                ? "Multi-Model Comparison (" + this.visibleModels.length + " models)"
-                : (this.activeModel || "Model");
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.multi_model_scope", { count: this.visibleModels.length })
+                : (this.activeModel || modelFallback);
+            var singleModel = this.activeModel || modelFallback;
             if (this.mode === "regression") {
                 if (this.subView === "residuals_pred") {
-                    return this.partLabel + " - Residuals vs. Predicted (" + scopeLbl + ")";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_residuals_pred", { partition: this.partLabel, scope: scopeLbl });
                 }
-                return this.partLabel + " - Observed vs. Predicted (" + scopeLbl + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_obs_pred", { partition: this.partLabel, scope: scopeLbl });
             }
             if (this.mode === "survival") {
                 if (this.subView === "hr_forest") {
-                    return "Cox Hazard Ratio Forest Plot (" + (this.activeModel || "Model") + ")";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_hr_forest", { model: singleModel });
                 }
-                return this.partLabel + " - Kaplan-Meier Risk Stratification (" + (this.activeModel || "Model") + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_km_curve", { partition: this.partLabel, model: singleModel });
             }
             if (this.subView === "pr") {
-                return this.partLabel + " - Precision-Recall Curve (" + scopeLbl + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_pr", { partition: this.partLabel, scope: scopeLbl });
             }
             if (this.subView === "calibration") {
-                return this.partLabel + " - Probability Calibration & Reliability (" + scopeLbl + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_calibration", { partition: this.partLabel, scope: scopeLbl });
             }
             if (this.subView === "dca") {
-                return this.partLabel + " - Clinical Decision Curve Analysis (" + scopeLbl + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_dca", { partition: this.partLabel, scope: scopeLbl });
             }
             if (this.subView === "cutoff") {
-                return this.partLabel + " - Operating Threshold Tradeoff (" + (this.activeModel || "Model") + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_cutoff", { partition: this.partLabel, model: singleModel });
             }
-            return this.partLabel + " - Receiver Operating Characteristic (" + scopeLbl + ")";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.title_roc", { partition: this.partLabel, scope: scopeLbl });
         },
         chartSubtitle: function() {
             if (this.mode === "regression") {
                 return this.partition === "testing"
-                    ? "Dashed y = x identity / +-1.96 SD bands · Click any holdout point to explain in Shapley ->"
-                    : "Cross-validation predictions across folds · Hover points to inspect sample residuals";
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_reg_testing")
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_reg_training");
             }
             if (this.mode === "survival") {
                 if (this.subView === "hr_forest") {
-                    return "Log10 Hazard Ratio with 95% CI whiskers · Click any feature to inspect 1D effect";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_surv_hr");
                 }
-                return "Stratified at training-median risk cutoff (+ censored observations)";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_surv_km");
             }
-            var clsTxt = this.effectiveClass ? "Positive class: " + this.effectiveClass : "One-vs-All";
+            var clsTxt = this.effectiveClass
+                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.positive_class_prefix", { className: this.effectiveClass })
+                : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.publication.one_vs_all");
             if (this.subView === "pr") {
-                return clsTxt + " · Dashed baseline = positive prevalence · Click curve to snap threshold";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_pr", { classText: clsTxt });
             }
             if (this.subView === "calibration") {
-                return clsTxt + " · Reliability bins + smooth LOESS calibration vs. y = x ideal diagonal";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_calibration", { classText: clsTxt });
             }
             if (this.subView === "dca") {
-                return clsTxt + " · Net Benefit vs. Treat-All & Treat-None across clinical threshold probabilities";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_dca", { classText: clsTxt });
             }
             if (this.subView === "cutoff") {
-                return clsTxt + " · Active threshold = " + Number(this.cutoffThreshold).toFixed(2) + " · Click anywhere on curves to update cutoff";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_cutoff", { classText: clsTxt, threshold: Number(this.cutoffThreshold).toFixed(2) });
             }
-            return clsTxt + " · Exact DeLong 95% CI · Active cutoff marker = " + Number(this.cutoffThreshold).toFixed(2);
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.sub_roc", { classText: clsTxt, threshold: Number(this.cutoffThreshold).toFixed(2) });
         },
         emptyMessage: function() {
-            return "Interactive diagnostic curve data is not available for this selection.";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.empty_message");
         },
         builtSpec: function() {
             if (!this.structured) {
@@ -305,6 +313,9 @@ export default {
             this.scheduleRender();
         },
         structured: function() {
+            this.scheduleRender();
+        },
+        "$i18n.locale": function() {
             this.scheduleRender();
         }
     },
@@ -435,13 +446,15 @@ export default {
             return best;
         },
         buildRocSpec: function() {
+            var self = this;
             var parts = this.structured && this.structured.partitions ? this.structured.partitions[this.partition] : null;
             if (!parts) {
                 return null;
             }
+            var chanceSeriesName = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.roc_chance_series");
             var series = [
                 {
-                    name: "Chance (AUC = 0.500)",
+                    name: chanceSeriesName,
                     type: "line",
                     symbol: "none",
                     silent: true,
@@ -466,7 +479,9 @@ export default {
                         ? this.delongRaw[this.partition][mk][curveEntry.label || cls]
                         : null;
                     var aucNum = ciInfo && typeof ciInfo.auc === "number" ? ciInfo.auc : curveEntry.auc;
-                    var sLabel = mk + (typeof aucNum === "number" && isFinite(aucNum) ? " (AUC " + aucNum.toFixed(3) + ")" : "");
+                    var sLabel = typeof aucNum === "number" && isFinite(aucNum)
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.series_with_auc", { name: mk, auc: aucNum.toFixed(3) })
+                        : mk;
                     var col = MODEL_PALETTE[mIdx % MODEL_PALETTE.length];
 
                     var pts = curveEntry.points.map(function(pt) {
@@ -479,7 +494,7 @@ export default {
                     var markPts = [];
                     if (op && isFinite(Number(op.specificity)) && isFinite(Number(op.sensitivity))) {
                         markPts.push({
-                            name: "Thr " + Number(op.threshold).toFixed(2),
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.thr_marker", { value: Number(op.threshold).toFixed(2) }),
                             coord: [Number((1 - Number(op.specificity)).toFixed(4)), Number(Number(op.sensitivity).toFixed(4))],
                             itemStyle: { color: col, borderColor: "#ffffff", borderWidth: 2 },
                             symbolSize: 10
@@ -529,14 +544,16 @@ export default {
                         var mPts = [];
                         if (opS && isFinite(Number(opS.specificity)) && isFinite(Number(opS.sensitivity))) {
                             mPts.push({
-                                name: "Thr " + Number(opS.threshold).toFixed(2),
+                                name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.thr_marker", { value: Number(opS.threshold).toFixed(2) }),
                                 coord: [Number((1 - Number(opS.specificity)).toFixed(4)), Number(Number(opS.sensitivity).toFixed(4))],
                                 itemStyle: { color: cCol, borderColor: "#ffffff", borderWidth: 2 },
                                 symbolSize: 11
                             });
                         }
                         series.push({
-                            name: ck + (typeof aucS === "number" && isFinite(aucS) ? " (AUC " + aucS.toFixed(3) + ciTxt + ")" : ""),
+                            name: typeof aucS === "number" && isFinite(aucS)
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.series_with_auc_ci", { name: ck, auc: aucS.toFixed(3), ci: ciTxt })
+                                : ck,
                             type: "line",
                             showSymbol: false,
                             symbolSize: 6,
@@ -565,15 +582,17 @@ export default {
                         formatter: function(items) {
                             if (!Array.isArray(items) || items.length === 0) return "";
                             var fprV = items[0].value && items[0].value.length >= 2 ? Number(items[0].value[0]) : 0;
-                            var html = "<div style='font-weight:700;margin-bottom:4px;'>FPR: " + fprV.toFixed(3) + " (Spec: " + (1 - fprV).toFixed(3) + ")</div>";
+                            var hdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.roc_tooltip_header", { fpr: fprV.toFixed(3), spec: (1 - fprV).toFixed(3) });
+                            var html = "<div style='font-weight:700;margin-bottom:4px;'>" + escapeHtml(hdr) + "</div>";
                             for (var k = 0; k < items.length; k++) {
                                 var it = items[k];
-                                if (it.seriesName.indexOf("Chance") === 0) continue;
+                                if (it.seriesName === chanceSeriesName) continue;
                                 var tprV = it.value && it.value.length >= 2 ? Number(it.value[1]) : 0;
                                 var thrV = it.data && typeof it.data.threshold === "number" && isFinite(it.data.threshold)
-                                    ? " · thr=" + it.data.threshold.toFixed(2)
+                                    ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.roc_tooltip_thr", { value: it.data.threshold.toFixed(2) })
                                     : "";
-                                html += "<div>" + escapeHtml(it.seriesName) + ": <b>TPR " + tprV.toFixed(3) + "</b>" + escapeHtml(thrV) + "</div>";
+                                var tprTxt = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.roc_tooltip_tpr", { value: tprV.toFixed(3) });
+                                html += "<div>" + escapeHtml(it.seriesName) + ": <b>" + escapeHtml(tprTxt) + "</b>" + escapeHtml(thrV) + "</div>";
                             }
                             return html;
                         }
@@ -582,7 +601,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "False Positive Rate (1 - Specificity)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.roc_x_axis"),
                         nameLocation: "middle",
                         nameGap: 28,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -592,7 +611,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "True Positive Rate (Sensitivity)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.roc_y_axis"),
                         nameLocation: "middle",
                         nameGap: 40,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -603,6 +622,7 @@ export default {
             };
         },
         buildPrSpec: function() {
+            var self = this;
             var prSec = this.prCurvesRaw ? this.prCurvesRaw[this.partition] : null;
             if (!prSec || typeof prSec !== "object") {
                 return null;
@@ -627,7 +647,9 @@ export default {
                         return { value: [Number(pt.recall), Number(pt.precision)], threshold: pt.threshold };
                     });
                     series.push({
-                        name: mk + (typeof prObj.prAucIntegral === "number" ? " (PR-AUC " + prObj.prAucIntegral.toFixed(3) + ")" : ""),
+                        name: typeof prObj.prAucIntegral === "number"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.series_with_pr_auc", { name: mk, auc: prObj.prAucIntegral.toFixed(3) })
+                            : mk,
                         type: "line",
                         showSymbol: false,
                         lineStyle: { width: 2.5, color: col },
@@ -652,7 +674,9 @@ export default {
                         }
                         var cCol = MODEL_PALETTE[cIdx % MODEL_PALETTE.length];
                         series.push({
-                            name: ck + (typeof po.prAucIntegral === "number" ? " (PR-AUC " + po.prAucIntegral.toFixed(3) + ")" : ""),
+                            name: typeof po.prAucIntegral === "number"
+                                ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.series_with_pr_auc", { name: ck, auc: po.prAucIntegral.toFixed(3) })
+                                : ck,
                             type: "line",
                             showSymbol: false,
                             areaStyle: keys.length === 1 ? { color: cCol, opacity: 0.08 } : undefined,
@@ -671,7 +695,7 @@ export default {
             }
             if (prevVal !== null && isFinite(prevVal)) {
                 series.unshift({
-                    name: "Prevalence (" + prevVal.toFixed(3) + ")",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pr_prevalence_series", { value: prevVal.toFixed(3) }),
                     type: "line",
                     symbol: "none",
                     silent: true,
@@ -689,11 +713,13 @@ export default {
                         formatter: function(items) {
                             if (!Array.isArray(items) || items.length === 0) return "";
                             var rec = items[0].value ? Number(items[0].value[0]).toFixed(3) : "-";
-                            var html = "<div style='font-weight:700;margin-bottom:4px;'>Recall (Sensitivity): " + rec + "</div>";
+                            var hdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pr_tooltip_header", { recall: rec });
+                            var html = "<div style='font-weight:700;margin-bottom:4px;'>" + escapeHtml(hdr) + "</div>";
                             for (var i = 0; i < items.length; i++) {
                                 var it = items[i];
                                 var pv = it.value ? Number(it.value[1]).toFixed(3) : "-";
-                                html += "<div>" + escapeHtml(it.seriesName) + ": <b>PPV " + pv + "</b></div>";
+                                var ppvTxt = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pr_tooltip_ppv", { value: pv });
+                                html += "<div>" + escapeHtml(it.seriesName) + ": <b>" + escapeHtml(ppvTxt) + "</b></div>";
                             }
                             return html;
                         }
@@ -702,7 +728,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "Recall (Sensitivity)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pr_x_axis"),
                         nameLocation: "middle",
                         nameGap: 28,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -712,7 +738,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "Precision (PPV)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pr_y_axis"),
                         nameLocation: "middle",
                         nameGap: 40,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -723,12 +749,13 @@ export default {
             };
         },
         buildCalibrationSpec: function() {
+            var self = this;
             var parts = this.structured && this.structured.partitions ? this.structured.partitions[this.partition] : null;
             if (!parts) return null;
             var cls = this.effectiveClass;
             var series = [
                 {
-                    name: "Perfect Calibration (y = x)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_perfect_series"),
                     type: "line",
                     symbol: "none",
                     silent: true,
@@ -747,8 +774,12 @@ export default {
                 if (!cal || !Array.isArray(cal.bins) || cal.bins.length === 0) continue;
 
                 var col = MODEL_PALETTE[mIdx % MODEL_PALETTE.length];
-                var brierTxt = typeof cal.brierScore === "number" ? "Brier " + cal.brierScore.toFixed(3) : "";
-                var eceTxt = typeof cal.ece === "number" ? "ECE " + cal.ece.toFixed(3) : "";
+                var brierTxt = typeof cal.brierScore === "number"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_brier_val", { value: cal.brierScore.toFixed(3) })
+                    : "";
+                var eceTxt = typeof cal.ece === "number"
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.kpi.cls_ece_badge", { value: cal.ece.toFixed(3) })
+                    : "";
                 var metaBadge = [brierTxt, eceTxt].filter(Boolean).join(", ");
 
                 var binPts = cal.bins.map(function(b) {
@@ -761,7 +792,7 @@ export default {
                 });
 
                 series.push({
-                    name: mk + (metaBadge ? " (" + metaBadge + ")" : "") + " Bins",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_bins_series", { name: mk, meta: metaBadge ? " (" + metaBadge + ")" : "" }),
                     type: "scatter",
                     itemStyle: { color: col, opacity: 0.9, borderColor: "#ffffff", borderWidth: 1.2 },
                     data: binPts
@@ -769,7 +800,7 @@ export default {
 
                 if (Array.isArray(cal.smoothCurve) && cal.smoothCurve.length >= 3) {
                     series.push({
-                        name: mk + " LOESS Calibration",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_loess_series", { name: mk }),
                         type: "line",
                         showSymbol: false,
                         smooth: true,
@@ -781,7 +812,7 @@ export default {
                     });
                 } else {
                     series.push({
-                        name: mk + " Reliability Curve",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_reliability_series", { name: mk }),
                         type: "line",
                         showSymbol: false,
                         lineStyle: { color: col, width: 2.0 },
@@ -807,16 +838,19 @@ export default {
                             var predV = Number(p.value[0]).toFixed(3);
                             var obsV = Number(p.value[1]).toFixed(3);
                             var cnt = p.data && p.data.count ? " (n = " + p.data.count + ")" : "";
-                            var gap = p.data && typeof p.data.gap === "number" ? "<br/>|Pred - Obs| Gap: <b>" + Number(p.data.gap).toFixed(3) + "</b>" : "";
+                            var gapLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_tooltip_gap"));
+                            var predLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_tooltip_pred"));
+                            var obsLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_tooltip_obs"));
+                            var gap = p.data && typeof p.data.gap === "number" ? "<br/>" + gapLbl + " <b>" + Number(p.data.gap).toFixed(3) + "</b>" : "";
                             return "<div style='font-weight:700;'>" + escapeHtml(p.seriesName) + escapeHtml(cnt) + "</div>" +
-                                "Mean Predicted Prob: <b>" + predV + "</b><br/>Empirical Positive Rate: <b>" + obsV + "</b>" + gap;
+                                predLbl + " <b>" + predV + "</b><br/>" + obsLbl + " <b>" + obsV + "</b>" + gap;
                         }
                     },
                     xAxis: {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "Mean Predicted Probability",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_x_axis"),
                         nameLocation: "middle",
                         nameGap: 28,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -826,7 +860,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "Observed Positive Fraction",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cal_y_axis"),
                         nameLocation: "middle",
                         nameGap: 40,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -837,6 +871,7 @@ export default {
             };
         },
         buildDcaSpec: function() {
+            var self = this;
             var parts = this.structured && this.structured.partitions ? this.structured.partitions[this.partition] : null;
             if (!parts) return null;
             var cls = this.effectiveClass;
@@ -856,7 +891,7 @@ export default {
                 if (!addedBaseline) {
                     addedBaseline = true;
                     series.push({
-                        name: "Treat None (NB = 0)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_treat_none"),
                         type: "line",
                         symbol: "none",
                         silent: true,
@@ -866,7 +901,7 @@ export default {
                         })
                     });
                     series.push({
-                        name: "Treat All (Prevalence " + Number(dca.prevalence || 0).toFixed(2) + ")",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_treat_all", { value: Number(dca.prevalence || 0).toFixed(2) }),
                         type: "line",
                         symbol: "none",
                         lineStyle: { color: "#94a3b8", width: 1.8, type: "dashed" },
@@ -900,7 +935,7 @@ export default {
                 }
 
                 series.push({
-                    name: mk + " Net Benefit",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_net_benefit_series", { name: mk }),
                     type: "line",
                     showSymbol: false,
                     lineStyle: { color: col, width: 2.6 },
@@ -911,7 +946,7 @@ export default {
                         symbol: "none",
                         silent: true,
                         lineStyle: { color: "#dc2626", type: "dashed", width: 1.3 },
-                        label: { formatter: "p_t=" + Number(this.cutoffThreshold).toFixed(2), fontSize: 10.5, color: "#dc2626" },
+                        label: { formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_mark_pt", { value: Number(this.cutoffThreshold).toFixed(2) }), fontSize: 10.5, color: "#dc2626" },
                         data: [{ xAxis: Number(this.cutoffThreshold || 0.5) }]
                     } : undefined
                 });
@@ -928,12 +963,13 @@ export default {
                         formatter: function(items) {
                             if (!Array.isArray(items) || items.length === 0) return "";
                             var thr = items[0].value ? Number(items[0].value[0]).toFixed(2) : "-";
-                            var html = "<div style='font-weight:700;margin-bottom:4px;'>Threshold Probability p_t = " + thr + "</div>";
+                            var hdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_tooltip_header", { value: thr });
+                            var html = "<div style='font-weight:700;margin-bottom:4px;'>" + escapeHtml(hdr) + "</div>";
                             for (var k = 0; k < items.length; k++) {
                                 var it = items[k];
                                 var nbV = it.value ? Number(it.value[1]).toFixed(4) : "-";
                                 var av = it.data && typeof it.data.avoided100 === "number" && it.data.avoided100 > 0
-                                    ? " (+" + Number(it.data.avoided100).toFixed(1) + " avoided/100)"
+                                    ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_tooltip_avoided", { count: Number(it.data.avoided100).toFixed(1) })
                                     : "";
                                 html += "<div>" + escapeHtml(it.seriesName) + ": <b>" + nbV + "</b>" + escapeHtml(av) + "</div>";
                             }
@@ -944,7 +980,7 @@ export default {
                         type: "value",
                         min: 0.01,
                         max: 0.95,
-                        name: "Clinical Threshold Probability (p_t)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_x_axis"),
                         nameLocation: "middle",
                         nameGap: 28,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -954,7 +990,7 @@ export default {
                         type: "value",
                         min: minNb,
                         max: Number(Math.min(1.0, maxNb * 1.18 + 0.02).toFixed(2)),
-                        name: "Net Benefit",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.dca_y_axis"),
                         nameLocation: "middle",
                         nameGap: 42,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -965,6 +1001,7 @@ export default {
             };
         },
         buildCutoffSpec: function() {
+            var self = this;
             var mk = this.activeModel || this.visibleModels[0];
             if (!mk || !this.thresholdRaw || !this.thresholdRaw[this.partition] || !this.thresholdRaw[this.partition][mk]) {
                 return null;
@@ -1003,7 +1040,8 @@ export default {
                         formatter: function(items) {
                             if (!Array.isArray(items) || items.length === 0) return "";
                             var tVal = items[0].value ? Number(items[0].value[0]).toFixed(2) : "-";
-                            var html = "<div style='font-weight:700;margin-bottom:4px;'>Decision Threshold = " + tVal + " (click to apply)</div>";
+                            var hdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_tooltip_header", { value: tVal });
+                            var html = "<div style='font-weight:700;margin-bottom:4px;'>" + escapeHtml(hdr) + "</div>";
                             for (var k = 0; k < items.length; k++) {
                                 html += "<div>" + escapeHtml(items[k].seriesName) + ": <b>" + Number(items[k].value[1]).toFixed(3) + "</b></div>";
                             }
@@ -1014,7 +1052,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1,
-                        name: "Probability Cutoff Threshold",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_x_axis"),
                         nameLocation: "middle",
                         nameGap: 28,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -1024,7 +1062,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1.02,
-                        name: "Metric Value",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_y_axis"),
                         nameLocation: "middle",
                         nameGap: 40,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -1032,7 +1070,7 @@ export default {
                     },
                     series: [
                         {
-                            name: "Sensitivity (TPR)",
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_series_sens"),
                             type: "line",
                             showSymbol: false,
                             lineStyle: { color: "#2563eb", width: 2.5 },
@@ -1042,12 +1080,12 @@ export default {
                                 symbol: "none",
                                 silent: true,
                                 lineStyle: { color: "#dc2626", width: 1.8, type: "dashed" },
-                                label: { formatter: "Active = " + activeThr.toFixed(2), color: "#dc2626", fontWeight: 700, fontSize: 11 },
+                                label: { formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_active_mark", { value: activeThr.toFixed(2) }), color: "#dc2626", fontWeight: 700, fontSize: 11 },
                                 data: [{ xAxis: activeThr }]
                             }
                         },
                         {
-                            name: "Specificity (TNR)",
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_series_spec"),
                             type: "line",
                             showSymbol: false,
                             lineStyle: { color: "#059669", width: 2.5 },
@@ -1055,7 +1093,7 @@ export default {
                             data: specPts
                         },
                         {
-                            name: "Precision (PPV)",
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_series_ppv"),
                             type: "line",
                             showSymbol: false,
                             lineStyle: { color: "#d97706", width: 2.0 },
@@ -1063,7 +1101,7 @@ export default {
                             data: ppvPts
                         },
                         {
-                            name: "F1 Score",
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.cutoff_series_f1"),
                             type: "line",
                             showSymbol: false,
                             lineStyle: { color: "#7c3aed", width: 2.3 },
@@ -1071,7 +1109,7 @@ export default {
                             data: f1Pts
                         },
                         {
-                            name: "Youden's J",
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.cutoff.stat_youden_j"),
                             type: "line",
                             showSymbol: false,
                             lineStyle: { color: "#64748b", width: 1.7, type: "dotted" },
@@ -1083,6 +1121,7 @@ export default {
             };
         },
         buildRegressionSpec: function() {
+            var self = this;
             var parts = this.structured && this.structured.partitions ? this.structured.partitions[this.partition] : null;
             if (!parts) return null;
             var isResid = this.subView === "residuals_pred";
@@ -1122,7 +1161,9 @@ export default {
                 }
                 if (pts.length > 0) {
                     series.push({
-                        name: mk + (mObj.metrics && typeof mObj.metrics.RMSE === "number" ? " (RMSE " + mObj.metrics.RMSE.toFixed(3) + ")" : ""),
+                        name: mObj.metrics && typeof mObj.metrics.RMSE === "number"
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_series_rmse", { name: mk, rmse: mObj.metrics.RMSE.toFixed(3) })
+                            : mk,
                         type: "scatter",
                         itemStyle: { color: col },
                         data: pts
@@ -1133,7 +1174,7 @@ export default {
             if (series.length === 0 || !isFinite(minX)) return null;
             if (isResid) {
                 series.unshift({
-                    name: "Zero Residual",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_zero_residual"),
                     type: "line",
                     symbol: "none",
                     silent: true,
@@ -1144,7 +1185,7 @@ export default {
                 var lo = Math.min(minX, minY);
                 var hi = Math.max(maxX, maxY);
                 series.unshift({
-                    name: "Identity (y = x)",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_identity"),
                     type: "line",
                     symbol: "none",
                     silent: true,
@@ -1164,17 +1205,23 @@ export default {
                         formatter: function(p) {
                             if (!p || !p.data || !p.data.sampleId) return "";
                             var d = p.data;
-                            var clickHint = isTe ? "<div style='margin-top:4px;color:#2563eb;font-weight:600;'>Click to explain sample in Shapley -></div>" : "";
+                            var clickHint = isTe
+                                ? "<div style='margin-top:4px;color:#2563eb;font-weight:600;'>" + escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_tooltip_click_hint")) + "</div>"
+                                : "";
+                            var obsLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_tooltip_observed"));
+                            var predLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_tooltip_predicted"));
+                            var residLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_tooltip_residual"));
+                            var sdTxt = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sd_value", { value: Number(d.stdResidual).toFixed(2) }));
                             return "<div style='font-weight:700;'>" + escapeHtml(d.sampleId) + " (" + escapeHtml(d.model) + ")</div>" +
-                                "Observed: <b>" + Number(d.observed).toFixed(3) + "</b> · Predicted: <b>" + Number(d.predicted).toFixed(3) + "</b><br/>" +
-                                "Residual: <b>" + Number(d.residual).toFixed(3) + "</b> (" + Number(d.stdResidual).toFixed(2) + " SD)" +
+                                obsLbl + " <b>" + Number(d.observed).toFixed(3) + "</b> · " + predLbl + " <b>" + Number(d.predicted).toFixed(3) + "</b><br/>" +
+                                residLbl + " <b>" + Number(d.residual).toFixed(3) + "</b> (" + sdTxt + ")" +
                                 clickHint;
                         }
                     },
                     xAxis: {
                         type: "value",
                         scale: true,
-                        name: "Predicted Value",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_x_axis"),
                         nameLocation: "middle",
                         nameGap: 28,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -1183,7 +1230,9 @@ export default {
                     yAxis: {
                         type: "value",
                         scale: true,
-                        name: isResid ? "Residual (Observed - Predicted)" : "Observed Value",
+                        name: isResid
+                            ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_y_axis_resid")
+                            : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.reg_y_axis_obs"),
                         nameLocation: "middle",
                         nameGap: 44,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -1194,6 +1243,7 @@ export default {
             };
         },
         buildSurvivalSpec: function() {
+            var self = this;
             var models = this.structured && this.structured.models ? this.structured.models : null;
             var mk = this.activeModel || this.visibleModels[0];
             var mObj = models && mk ? models[mk] : null;
@@ -1227,17 +1277,19 @@ export default {
                                 if (!p || !p.data) return "";
                                 var d = p.data;
                                 var ci = typeof d.hrLow === "number" && typeof d.hrHigh === "number"
-                                    ? " (95% CI " + d.hrLow.toFixed(2) + " - " + d.hrHigh.toFixed(2) + ")"
+                                    ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_hr_ci", { low: d.hrLow.toFixed(2), high: d.hrHigh.toFixed(2) })
                                     : "";
+                                var hrLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_tooltip_hr"));
+                                var betaLbl = escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_tooltip_beta"));
                                 return "<div style='font-weight:700;'>" + escapeHtml(d.feature) + "</div>" +
-                                    "Hazard Ratio: <b>" + Number(d.value).toFixed(2) + "</b>" + escapeHtml(ci) +
-                                    "<br/>Cox beta: " + Number(d.beta).toFixed(3);
+                                    hrLbl + " <b>" + Number(d.value).toFixed(2) + "</b>" + escapeHtml(ci) +
+                                    "<br/>" + betaLbl + " " + Number(d.beta).toFixed(3);
                             }
                         },
                         xAxis: {
                             type: "log",
                             logBase: 10,
-                            name: "Hazard Ratio (log10 scale, dashed = 1.0)",
+                            name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_hr_x_axis"),
                             nameLocation: "middle",
                             nameGap: 28,
                             axisLabel: { color: "#475569", fontSize: 11 },
@@ -1250,7 +1302,7 @@ export default {
                         },
                         series: [
                             {
-                                name: "Hazard Ratio",
+                                name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_hr_series"),
                                 type: "scatter",
                                 symbolSize: 10,
                                 data: pts,
@@ -1279,7 +1331,7 @@ export default {
                 if (!st || !Array.isArray(st.points) || st.points.length === 0) continue;
                 var sCol = kmColors[sk] || MODEL_PALETTE[sIdx % MODEL_PALETTE.length];
                 kmSeries.push({
-                    name: sk + " Risk (n=" + (st.nInitial || "-") + ")",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_km_risk_series", { stratum: sk, n: st.nInitial || "-" }),
                     type: "line",
                     step: "end",
                     showSymbol: false,
@@ -1307,11 +1359,14 @@ export default {
                         formatter: function(items) {
                             if (!Array.isArray(items) || items.length === 0) return "";
                             var t = items[0].value ? Number(items[0].value[0]).toFixed(2) : "-";
-                            var html = "<div style='font-weight:700;margin-bottom:4px;'>Follow-up Time = " + t + "</div>";
+                            var hdr = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_km_tooltip_time", { time: t });
+                            var html = "<div style='font-weight:700;margin-bottom:4px;'>" + escapeHtml(hdr) + "</div>";
                             for (var k = 0; k < items.length; k++) {
                                 var it = items[k];
                                 var sv = it.value ? Number(it.value[1]).toFixed(3) : "-";
-                                var nr = it.data && it.data.nRisk != null ? " (at risk: " + it.data.nRisk + ")" : "";
+                                var nr = it.data && it.data.nRisk != null
+                                    ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_km_tooltip_at_risk", { count: it.data.nRisk })
+                                    : "";
                                 html += "<div>" + escapeHtml(it.seriesName) + ": <b>S(t) = " + sv + "</b>" + escapeHtml(nr) + "</div>";
                             }
                             return html;
@@ -1320,7 +1375,7 @@ export default {
                     xAxis: {
                         type: "value",
                         min: 0,
-                        name: "Follow-up Time",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_km_x_axis"),
                         nameLocation: "middle",
                         nameGap: 28,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -1330,7 +1385,7 @@ export default {
                         type: "value",
                         min: 0,
                         max: 1.02,
-                        name: "Survival Probability S(t)",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.surv_km_y_axis"),
                         nameLocation: "middle",
                         nameGap: 40,
                         axisLabel: { color: "#475569", fontSize: 11 },
@@ -1350,7 +1405,7 @@ export default {
         exportSvg: function() {
             var b64 = this.extractSvgBase64();
             if (!b64) {
-                this.$message.warning("SVG export is not ready yet.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.svg_not_ready"));
                 return;
             }
             downloadBase64Svg(b64, "pandora_eval_" + this.mode + "_" + this.subView + "_" + this.partition + ".svg");
@@ -1360,7 +1415,7 @@ export default {
             if (!spec || !spec.option) return;
             var rawSvg = renderEchartsOptionToSvg(echarts, spec.option, 960, 520);
             if (!rawSvg) {
-                this.$message.warning("Chart is not ready to pin yet.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pin_not_ready"));
                 return;
             }
             var self = this;
@@ -1375,7 +1430,7 @@ export default {
                 resampleId: this.resampleId || null
             }).then(function(res) {
                 if (res && res.pinned) {
-                    self.$message.success("Pinned diagnostic chart to Figure Pack.");
+                    self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.chart.pin_success"));
                 }
             });
         }

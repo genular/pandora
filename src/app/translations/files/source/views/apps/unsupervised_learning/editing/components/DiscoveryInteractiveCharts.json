@@ -1,0 +1,120 @@
+{
+  "views": {
+    "apps": {
+      "unsupervised_learning": {
+        "editing": {
+          "components": {
+            "DiscoveryInteractiveCharts": {
+              "toolbar": {
+                "missingness": "Missingness",
+                "distributions": "Distributions",
+                "column_placeholder": "Column",
+                "type_num_short": "num",
+                "type_cat_short": "cat",
+                "boxplot": "Boxplot",
+                "histogram": "Histogram",
+                "show_r_values": "Show r values",
+                "top_pairs_btn": "Top Pairs ({count})",
+                "brushing_on": "Brushing On",
+                "brush_samples": "Brush Samples",
+                "svg_title": "Download interactive figure as vector SVG",
+                "svg": "SVG",
+                "pin_title_remove": "Remove from Publication Figure Pack",
+                "pin_title_add": "Pin vector SVG to Publication Figure Pack",
+                "pin": "+ Pin",
+                "pinned": "Pinned"
+              },
+              "brush": {
+                "selected_summary": "{selected} of {total} samples selected",
+                "drag_hint": "Drag horizontally across heatmap columns to select sample cluster(s).",
+                "save_subset_csv": "Save Subset CSV",
+                "save_annotated_csv": "Save Annotated (Cluster_Selection)",
+                "annotated_disabled_title": "Leave at least 1 sample unselected for annotated export",
+                "annotated_enabled_title": "Export full dataset with Cluster_Selection column"
+              },
+              "states": {
+                "updating_chart": "Updating interactive chart...",
+                "limit_reached": "Interactive canvas limit reached",
+                "truncated_correlation": "Interactive correlation heatmap exceeds the feature limit. Switch to Publication view or lower the column cutoff.",
+                "truncated_clustering": "Interactive clustered heatmap exceeds the size limit. Switch to Publication view, enable grouped mode, or narrow row count.",
+                "no_distributions_title": "No column distributions available",
+                "no_data_title": "No interactive data available",
+                "no_distributions_desc": "Select 2 or more non-constant columns and re-render to inspect grouped boxplots, histograms, or category counts.",
+                "no_data_desc": "Click Plot image or refresh to load interactive data for this figure."
+              },
+              "missingness": {
+                "lt_5": "< 5% missing",
+                "between_5_20": "5% – < 20% missing",
+                "gte_20": "≥ 20% missing",
+                "showing_count": "Showing {count} column sorted by missing % | Showing {count} columns sorted by missing %"
+              },
+              "correlation": {
+                "vs": "vs",
+                "click_hint": "Click any cell to inspect exact correlation statistics.",
+                "top_pairs_heading": "Top {count} Strongest Correlations (|r|)",
+                "col_feature_a": "Feature A",
+                "col_feature_b": "Feature B",
+                "col_r": "r",
+                "col_p_value": "p-value",
+                "col_q_value": "q-value",
+                "methods": {
+                  "pearson": "Pearson",
+                  "spearman": "Spearman",
+                  "kendall": "Kendall"
+                }
+              },
+              "annotations": {
+                "more_count": "+{count} more"
+              },
+              "titles": {
+                "distribution_col": "Distribution: {column}",
+                "distribution_explorer": "Distribution Explorer",
+                "missingness_profile": "Missingness Profile",
+                "correlation_matrix": "Interactive Correlation Matrix",
+                "clustered_heatmap": "Interactive Clustered Heatmap"
+              },
+              "chart": {
+                "track_fallback": "Track {index}",
+                "col_fallback": "Col {index}",
+                "group_fallback": "Group {index}",
+                "bin_fallback": "Bin {index}",
+                "category_fallback": "Category {index}",
+                "missing_label": "Missing:",
+                "complete_label": "Complete:",
+                "unique_values_label": "Unique values:",
+                "type_label": "Type:",
+                "missing_axis": "Missing (%)",
+                "missing_series": "Missing %",
+                "group_with_n": "{group} (n = {n})",
+                "stat_max": "Max:",
+                "stat_q75": "Q75:",
+                "stat_median": "Median:",
+                "stat_q25": "Q25:",
+                "stat_min": "Min:",
+                "stat_mean_sd": "Mean ± SD:",
+                "total_label": "Total:",
+                "count_label": "Count:",
+                "count_axis": "Count",
+                "pair_title": "{row} vs {col}",
+                "significant": "Significant ({metric} < {alpha})",
+                "not_significant": "Not significant",
+                "series_correlation": "Correlation",
+                "series_heatmap": "Heatmap",
+                "series_annotations": "Annotations",
+                "sample_label": "Sample:",
+                "value_with_scale": "Value ({scale}):"
+              },
+              "messages": {
+                "svg_render_error": "Unable to render vector SVG for this chart.",
+                "svg_capture_error": "Unable to capture vector SVG for Figure Pack.",
+                "pinned_success": "Pinned figure to Publication Figure Pack.",
+                "unpinned_info": "Removed figure from Publication Figure Pack.",
+                "figure_pack_error": "Could not update Figure Pack."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

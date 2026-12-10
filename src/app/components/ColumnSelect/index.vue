@@ -11,7 +11,7 @@
         :collapse-tags="collapseTags"
         :disabled="disabled"
         :size="size"
-        :placeholder="placeholder"
+        :placeholder="resolvedPlaceholder"
         :popper-class="'pandora-col-select-popper ' + popperClass"
         @input="handleInput"
         @change="handleChange"
@@ -28,20 +28,20 @@
             <span class="col-opt-row">
                 <span class="col-opt-name" :title="item.original">{{ item.original }}</span>
                 <span v-if="showBadges" class="col-opt-badges">
-                    <span v-if="formatNaBadge(item)" class="col-badge is-na" :title="'Missing values: ' + formatNaBadge(item)">
+                    <span v-if="formatNaBadge(item)" class="col-badge is-na" :title="$t('components.ColumnSelect.missing_values_title', { value: formatNaBadge(item) })">
                         {{ formatNaBadge(item) }}
                     </span>
-                    <span v-if="typeof item.unique_count !== 'undefined'" class="col-badge is-uniq" title="Unique values">
-                        {{ item.unique_count }}u
+                    <span v-if="typeof item.unique_count !== 'undefined'" class="col-badge is-uniq" :title="$t('components.ColumnSelect.unique_values_title')">
+                        {{ $t("components.ColumnSelect.unique_badge", { count: item.unique_count }) }}
                     </span>
-                    <span v-if="item.valid_numeric === 0" class="col-badge is-cat" title="Categorical / non-numeric">
-                        cat
+                    <span v-if="item.valid_numeric === 0" class="col-badge is-cat" :title="$t('components.ColumnSelect.categorical_title')">
+                        {{ $t("components.ColumnSelect.categorical_badge") }}
                     </span>
                 </span>
             </span>
         </el-option>
         <el-option v-if="truncatedCount > 0" :value="'__pandora_hint__'" disabled class="col-opt-hint">
-            <span>Showing {{ displayItems.length }} of {{ totalMatched }} — type to filter</span>
+            <span>{{ $t("components.ColumnSelect.truncated_hint", { shown: displayItems.length, total: totalMatched }) }}</span>
         </el-option>
     </el-select>
 </template>
@@ -67,7 +67,7 @@ export default {
         },
         placeholder: {
             type: String,
-            default: "Type to search columns...",
+            default: "",
         },
         multiple: {
             type: Boolean,
@@ -122,7 +122,10 @@ export default {
         };
     },
     computed: {
-        renderedOptions() {
+        resolvedPlaceholder: function () {
+            return this.placeholder || this.$t("components.ColumnSelect.placeholder");
+        },
+        renderedOptions: function () {
             // Keep currently selected items in option list so Element UI always displays labels cleanly
             var selected = [];
             if (Array.isArray(this.value)) {
@@ -284,9 +287,9 @@ export default {
             // overview/api/index.R returns 0..1 fraction (e.g. 0.25 = 25%)
             var pct = raw <= 1 ? Math.round(raw * 100) : Math.round(raw);
             if (pct === 0 && raw > 0) {
-                return "<1% NA";
+                return this.$t("components.ColumnSelect.na_lt_one");
             }
-            return pct + "% NA";
+            return this.$t("components.ColumnSelect.na_percent", { pct: pct });
         },
         blur() {
             if (this.$refs.innerSelect) {

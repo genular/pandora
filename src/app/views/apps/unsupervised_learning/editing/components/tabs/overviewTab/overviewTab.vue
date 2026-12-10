@@ -3,8 +3,8 @@
         <el-row type="flex" align="top" v-if="tabEnabled === false">
             <el-col :span="24">
                 <el-alert
-                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                    :title="$t('globals.alerts.feature_unavailable_title')"
+                    :description="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.alert.function_disabled.description')"
                     type="warning"
                     style="margin-top: 12px"
                     show-icon
@@ -28,40 +28,41 @@
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
-                        <el-collapse-item title="Column Selection" name="columnSelection">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.sections.column_selection')" name="columnSelection">
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.title") }}</span>
                                     <span class="field-label-actions">
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.description") }}
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
-                                        <el-button
-                                            size="mini"
-                                            type="success"
-                                            plain
-                                            circle
-                                            icon="el-icon-download"
-                                            title="Export column metadata (Excel)"
-                                            v-waves
-                                            @click="downloadTable"
-                                        ></el-button>
-                                        <el-button
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.columns.description')" />
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.export_column_metadata')">
+                                            <el-button
+                                                size="mini"
+                                                type="success"
+                                                plain
+                                                circle
+                                                icon="el-icon-download"
+                                                :aria-label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.export_column_metadata')"
+                                                v-waves
+                                                @click="downloadTable"
+                                            ></el-button>
+                                        </help-tooltip>
+                                        <help-tooltip
                                             v-if="reverseSelectedColumns.length > 0"
-                                            size="mini"
-                                            type="info"
-                                            plain
-                                            round
-                                            :icon="bottomBarOpen ? 'el-icon-arrow-down' : 'el-icon-info'"
-                                            :title="bottomBarOpen ? 'Hide selected column details' : 'Inspect selected column details'"
-                                            v-waves
-                                            @click="toggleBottomBar"
+                                            :content="bottomBarOpen ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.hide_selected_columns') : $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.inspect_selected_columns')"
                                         >
-                                            {{ reverseSelectedColumns.length }}
-                                        </el-button>
+                                            <el-button
+                                                size="mini"
+                                                type="info"
+                                                plain
+                                                round
+                                                :icon="bottomBarOpen ? 'el-icon-arrow-down' : 'el-icon-info'"
+                                                :aria-label="bottomBarOpen ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.hide_selected_columns') : $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.inspect_selected_columns')"
+                                                v-waves
+                                                @click="toggleBottomBar"
+                                            >
+                                                {{ reverseSelectedColumns.length }}
+                                            </el-button>
+                                        </help-tooltip>
                                     </span>
                                 </div>
                                 <column-select
@@ -77,13 +78,8 @@
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Grouping variable</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Optional categorical column (2–15 unique levels) used to color the pairwise distribution matrix. Excluded automatically from preprocessing.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.grouping_variable.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.grouping_variable.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.groupingVariable"
@@ -94,19 +90,14 @@
                                     value-key="remapped"
                                     size="small"
                                     :option-disabled-fn="isGroupingOptionDisabled"
-                                    placeholder="Optional grouping column..."
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.grouping_variable.placeholder')"
                                 />
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.first_n_columns.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.first_n_columns.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.first_n_columns.description')" />
                                 </div>
                                 <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
                             </el-form-item>
@@ -115,12 +106,7 @@
                                 <div class="switch-row">
                                     <span class="field-label-text">
                                         {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.preprocess.title") }}
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.preprocess.description") }}
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.preprocess.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.preProcessedData"></el-switch>
                                 </div>
@@ -130,7 +116,7 @@
 
                     <div class="pandora-action-buttons">
                         <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
+                            {{ $t("globals.buttons.reset_defaults") }}
                         </el-button>
                         <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
                             <div slot="content" v-html="safeHtml($t('views.apps.unsupervised_learning.editing.index.button.download_r_data.description'))"></div>
@@ -140,10 +126,10 @@
                             </el-button>
                         </el-tooltip>
                         <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                         <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.plot_image") }}
                         </el-button>
                     </div>
                 </el-form>
@@ -152,14 +138,14 @@
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="data-overview-container">
                 <discovery-workbench-shell
                     ref="workbenchShell"
-                    title="Dataset Overview Workbench"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.workbench.title')"
                     :kpi-cards="overviewKpiCards"
                     :stage-view.sync="stageView"
                     :show-stage-toggle="activeTab !== 'longitudinal_plot'"
                     :interactive-disabled="!hasOverviewInteractive"
                     :allow-split="true"
-                    style-button-label="R Style"
-                    style-drawer-title="Overview Publication R Style"
+                    :style-button-label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.workbench.style_button')"
+                    :style-drawer-title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.workbench.style_drawer_title')"
                 >
                     <div slot="bar-actions" class="dwb-bar-actions-inline">
                         <el-button
@@ -171,7 +157,7 @@
                             :loading="loadingPlot"
                             @click="handleForceRerender"
                         >
-                            Refresh Interactive
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.refresh_interactive") }}
                         </el-button>
                         <el-button
                             v-if="activeTab !== 'longitudinal_plot'"
@@ -181,13 +167,13 @@
                             icon="el-icon-s-marketing"
                             @click="activeTab = 'longitudinal_plot'"
                         >
-                            Longitudinal &Delta;
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.longitudinal_delta") }}
                         </el-button>
                     </div>
 
                     <el-form slot="style-drawer" :model="settingsForm" size="small" label-position="top" class="dwb-drawer-form">
                         <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.theme.title')">
-                            <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                            <el-select v-model="settingsForm.theme" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.select_placeholder')">
                                 <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
                                     <span style="float: left">{{ item.name }}</span>
                                     <span style="float: right; color: #8492a6; font-size: 13px">
@@ -208,7 +194,7 @@
                             </el-select>
                         </el-form-item>
                         <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.color.title')">
-                            <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                            <el-select v-model="settingsForm.colorPalette" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.select_placeholder')">
                                 <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
                                     <span style="float: left">{{ item.value }}</span>
                                     <span style="float: right; color: #8492a6; font-size: 13px">
@@ -220,7 +206,7 @@
                                                     style="height: 125px"
                                                 />
                                                 <br />
-                                                <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                <span style="max-width: 150px; display: block">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.colorblind", { value: item.colorblind ? $t("globals.common.yes") : $t("globals.common.no") }) }}</span>
                                             </div>
                                             <span class="el-icon-info"></span>
                                         </el-tooltip>
@@ -242,7 +228,7 @@
                         </el-row>
                         <div class="dwb-drawer-footer">
                             <el-button type="primary" size="small" icon="el-icon-refresh" :loading="loadingPlot" @click="applyStyleAndRerender">
-                                Apply &amp; Re-render
+                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.apply_and_rerender") }}
                             </el-button>
                         </div>
                     </el-form>
@@ -261,7 +247,7 @@
                                             mode="overview"
                                             sub-mode="missingness"
                                             :interactive-data="interactiveData"
-                                            title="Missingness Profile"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.charts.missingness_profile')"
                                             :file-name="getBaseFilename()"
                                             :height="isMobile ? 360 : 480"
                                             :loading="loadingPlot"
@@ -275,18 +261,18 @@
                                             :caption="plot_data.table_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description') : ''"
                                             :filename="getBaseFilename() + '_overview_table_plot'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering overview tableplot..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.loading')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
                                             :resolve-svg="makeSvgResolver('table_plot')"
                                             :cached="isPlotCached"
                                             :cached-at="plotCachedAt"
                                             empty-icon="el-icon-s-data"
-                                            empty-title="No tableplot generated yet"
-                                            empty-description="Summarizes sorted variable distributions and missingness across rows simultaneously."
-                                            empty-hint="Select 2 or more columns (or rely on First N columns) and click Plot image."
+                                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.empty_title')"
+                                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.empty_description')"
+                                            :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.empty_hint')"
                                             :show-empty-action="true"
-                                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.plot_image')"
                                             @generate="redrawImage"
                                             @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
@@ -300,7 +286,7 @@
                                         mode="overview"
                                         sub-mode="missingness"
                                         :interactive-data="interactiveData"
-                                        title="Missingness Profile"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.charts.missingness_profile')"
                                         :file-name="getBaseFilename()"
                                         :height="isMobile ? 380 : 500"
                                         :loading="loadingPlot"
@@ -314,18 +300,18 @@
                                         :caption="plot_data.table_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description') : ''"
                                         :filename="getBaseFilename() + '_overview_table_plot'"
                                         :loading="loadingPlot"
-                                        loading-text="Rendering overview tableplot..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.loading')"
                                         :error-message="plotError"
                                         :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
                                         :resolve-svg="makeSvgResolver('table_plot')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
                                         empty-icon="el-icon-s-data"
-                                        empty-title="No tableplot generated yet"
-                                        empty-description="Summarizes sorted variable distributions and missingness across rows simultaneously."
-                                        empty-hint="Select 2 or more columns (or rely on First N columns) and click Plot image."
+                                        :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.empty_title')"
+                                        :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.empty_description')"
+                                        :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.table_plot.empty_hint')"
                                         :show-empty-action="true"
-                                        :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                        :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.plot_image')"
                                         @generate="redrawImage"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
@@ -346,7 +332,7 @@
                                             mode="overview"
                                             sub-mode="distribution"
                                             :interactive-data="interactiveData"
-                                            title="Distribution Explorer"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.charts.distribution_explorer')"
                                             :file-name="getBaseFilename()"
                                             :height="isMobile ? 360 : 480"
                                             :loading="loadingPlot"
@@ -360,18 +346,18 @@
                                             :caption="plot_data.distribution_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description') : ''"
                                             :filename="getBaseFilename() + '_overview_distribution_plot'"
                                             :loading="loadingPlot"
-                                            loading-text="Rendering distribution matrix..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.loading')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
                                             :resolve-svg="makeSvgResolver('distribution_plot')"
                                             :cached="isPlotCached"
                                             :cached-at="plotCachedAt"
                                             empty-icon="el-icon-data-analysis"
-                                            empty-title="No distribution matrix generated yet"
-                                            empty-description="Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable)."
-                                            empty-hint="When more than 5 columns are selected, the last 5 are plotted in the matrix."
+                                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.empty_title')"
+                                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.empty_description')"
+                                            :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.empty_hint')"
                                             :show-empty-action="true"
-                                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.plot_image')"
                                             @generate="redrawImage"
                                             @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
@@ -385,7 +371,7 @@
                                         mode="overview"
                                         sub-mode="distribution"
                                         :interactive-data="interactiveData"
-                                        title="Distribution Explorer"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.charts.distribution_explorer')"
                                         :file-name="getBaseFilename()"
                                         :height="isMobile ? 380 : 500"
                                         :loading="loadingPlot"
@@ -399,18 +385,18 @@
                                         :caption="plot_data.distribution_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description') : ''"
                                         :filename="getBaseFilename() + '_overview_distribution_plot'"
                                         :loading="loadingPlot"
-                                        loading-text="Rendering distribution matrix..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.loading')"
                                         :error-message="plotError"
                                         :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
                                         :resolve-svg="makeSvgResolver('distribution_plot')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
                                         empty-icon="el-icon-data-analysis"
-                                        empty-title="No distribution matrix generated yet"
-                                        empty-description="Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable)."
-                                        empty-hint="When more than 5 columns are selected, the last 5 are plotted in the matrix."
+                                        :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.empty_title')"
+                                        :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.empty_description')"
+                                        :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.viewer.distribution_plot.empty_hint')"
                                         :show-empty-action="true"
-                                        :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                        :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.buttons.plot_image')"
                                         @generate="redrawImage"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
@@ -419,7 +405,7 @@
                                 </div>
                             </el-tab-pane>
                             <el-tab-pane
-                                label="Longitudinal Trajectories"
+                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.longitudinal.title')"
                                 name="longitudinal_plot"
                                 :lazy="true"
                             >
@@ -433,7 +419,7 @@
                                     />
                                 </div>
                                 <div v-else key="ov-longitudinal-empty" class="dwb-empty-note">
-                                    Select a dataset from the Workspace to inspect paired longitudinal trajectories and generate delta features.
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.longitudinal.empty_note") }}
                                 </div>
                             </el-tab-pane>
                         </el-tabs>
@@ -443,7 +429,7 @@
         </el-row>
 
         <el-drawer
-            :title="'Selected Column Details (' + reverseSelectedColumns.length + ')'"
+            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.title', { count: reverseSelectedColumns.length })"
             :visible.sync="bottomBarOpen"
             direction="btt"
             size="65%"
@@ -461,47 +447,28 @@
                         <span>{{ item.original }}</span>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">Total unique/distinct values in this column.</div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Unique values:</span>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_values_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_values_label") }}</span>
                         <div class="box-column-item-details">{{ item.unique_count }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">
-                                Indicates whether the column contains only numeric values. Non-numeric columns will be excluded from PCA and other analyses.
-                            </div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Valid numeric:</span>
-                        <div class="box-column-item-details">{{ item.valid_numeric === 1 ? "Yes" : "No" }}</div>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.valid_numeric_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.valid_numeric_label") }}</span>
+                        <div class="box-column-item-details">{{ item.valid_numeric === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">Indicates if the column has zero variance. Columns with zero variance will be excluded from analyses.</div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Zero variance:</span>
-                        <div class="box-column-item-details">{{ item.valid_zv === 1 ? "No" : "Yes" }}</div>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.zero_variance_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.zero_variance_label") }}</span>
+                        <div class="box-column-item-details">{{ item.valid_zv === 1 ? $t("globals.common.no") : $t("globals.common.yes") }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">
-                                Indicates if the column has fewer unique values than 10% of the total observations. Such columns are suitable as grouping variables in PCA and other analyses.
-                            </div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Unique &lt; 10%:</span>
-                        <div class="box-column-item-details">{{ item.valid_10p === 1 ? "Yes" : "No" }}</div>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_10p_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_10p_label") }}</span>
+                        <div class="box-column-item-details">{{ item.valid_10p === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">Percentage of missing (NA) values in this column.</div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>NA values:</span>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.na_values_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.na_values_label") }}</span>
                         <div class="box-column-item-details">{{ formatNaPercent(item.na_percentage) }}</div>
                     </div>
                 </el-card>
@@ -529,8 +496,6 @@ import plotThemes from "@/assets/plots/themes.json";
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
-const CANCEL_NOTICE =
-    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/overview/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
 const PARENT_TAB_KEY = "overviewTab";
@@ -753,44 +718,50 @@ export default {
             var completeCard;
             var hasComplete = summary && typeof summary.complete_rows !== "undefined" && isFinite(Number(summary.complete_rows));
             var compPct = summary && typeof summary.complete_rows_pct !== "undefined" && isFinite(Number(summary.complete_rows_pct))
-                ? Number(summary.complete_rows_pct).toFixed(1) + "% complete"
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.complete_pct", { pct: Number(summary.complete_rows_pct).toFixed(1) })
                 : "";
             if (summary && summary.is_high_dimensional) {
                 var ratio = isFinite(Number(summary.sample_feature_ratio)) ? Number(summary.sample_feature_ratio).toFixed(2) : "—";
                 completeCard = {
-                    label: "Complete / High-Dim",
-                    value: hasComplete ? Number(summary.complete_rows).toLocaleString() : "High-Dim",
-                    sub: "p > 2n · n/p = " + ratio + (compPct ? " · " + compPct : ""),
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.complete_high_dim_label"),
+                    value: hasComplete ? Number(summary.complete_rows).toLocaleString() : this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.high_dim_value"),
+                    sub: compPct
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.high_dim_sub_with_complete", { ratio: ratio, complete: compPct })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.high_dim_sub", { ratio: ratio }),
                     tone: "amber"
                 };
             } else {
                 completeCard = {
-                    label: "Complete Rows",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.complete_rows_label"),
                     value: hasComplete ? Number(summary.complete_rows).toLocaleString() : "—",
-                    sub: compPct || (isFinite(rawRows) && isFinite(rawCols) && rawCols > 0 ? "n/p = " + (rawRows / rawCols).toFixed(2) : "Summary unavailable"),
+                    sub: compPct || (isFinite(rawRows) && isFinite(rawCols) && rawCols > 0
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.ratio_sub", { ratio: (rawRows / rawCols).toFixed(2) })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.summary_unavailable")),
                     tone: hasComplete ? "emerald" : "slate"
                 };
             }
 
             return [
                 {
-                    label: "Total Rows",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.total_rows_label"),
                     value: isFinite(rawRows) ? rawRows.toLocaleString() : "—",
-                    sub: this.settingsForm.preProcessedData ? "Preprocess enabled" : "Raw values",
+                    sub: this.settingsForm.preProcessedData
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.preprocess_enabled")
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.raw_values"),
                     tone: "blue"
                 },
                 {
-                    label: "Total Columns",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.total_columns_label"),
                     value: isFinite(rawCols) ? rawCols.toLocaleString() : "—",
                     sub: idata && isFinite(Number(idata.shownCols)) && Number(idata.shownCols) > 0
-                        ? Number(idata.shownCols) + " profiled interactively"
-                        : "First " + this.settingsForm.cutOffColumnSize + " cutoff",
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.profiled_interactively", { count: Number(idata.shownCols) })
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.first_n_cutoff", { count: this.settingsForm.cutOffColumnSize }),
                     tone: ""
                 },
                 {
-                    label: "Overall Missing %",
+                    label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.overall_missing_label"),
                     value: isFinite(rawNaPct) ? rawNaPct.toFixed(rawNaPct > 0 && rawNaPct < 0.1 ? 2 : 1) + "%" : "—",
-                    sub: naColCount + " col" + (naColCount === 1 ? "" : "s") + " with missing values",
+                    sub: this.$tc("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.kpi.cols_with_missing", naColCount, { count: naColCount }),
                     tone: naTone
                 },
                 completeCard
@@ -881,7 +852,8 @@ export default {
         onGuideApplyPreset(preset) {
             if (preset && Array.isArray(preset.items)) {
                 this.settingsForm.selectedColumns = removeColumnsByKeys(preset.items.slice(), this.settingsForm.groupingVariable);
-                this.$message.success("Selected " + this.settingsForm.selectedColumns.length + " suggested columns.");
+                var count = this.settingsForm.selectedColumns.length;
+                this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.preset_selected", count, { count: count }));
             }
         },
         onGuideApplyStarter(payload) {
@@ -896,7 +868,7 @@ export default {
             if (typeof s.preProcessedData === "boolean") {
                 this.settingsForm.preProcessedData = s.preProcessedData;
             }
-            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.starter_applied", { summary: s.summary }));
             if (payload.andPlot) {
                 this.$nextTick(() => {
                     this.redrawImage();
@@ -1132,21 +1104,21 @@ export default {
             }
             import("@/vendor/Export2Excel")
                 .then((excel) => {
-                    const tHeader = [
-                        "Feature",
-                        "Remapped",
+                    var tHeader = [
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.export_headers.feature"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.export_headers.remapped"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.unique_count.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_numeric.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_zv.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.valid_10p.title"),
                         this.$t("views.apps.unsupervised_learning.editing.index.validation.na_percentage.title"),
                     ];
-                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    var filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
                     excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
                 })
                 .catch((err) => {
                     console.error("Failed to export column table:", err);
-                    this.$message.error("Unable to export column metadata.");
+                    this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.export_table_failed"));
                 });
         },
         formatJson(filterVal, jsonData) {
@@ -1186,7 +1158,7 @@ export default {
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
-                        message: CANCEL_NOTICE,
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.request_canceled"),
                         type: "info",
                         duration: 5000,
                         showClose: true,
@@ -1255,7 +1227,7 @@ export default {
             }
             var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.export_svg_failed"));
             }
         },
         buildQueryParams(silent) {
@@ -1285,7 +1257,7 @@ export default {
             if (filteredSelected.length > 0 && filteredSelected.length < 2) {
                 if (!silent) {
                     this.$message({
-                        message: "Please select at least two columns for analysis.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.select_min_columns"),
                         type: "error",
                     });
                 }

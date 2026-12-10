@@ -3,6 +3,7 @@
  * and helpers.R:265-272 pipeline ordering.
  * Strictly ES5/Babel-6 compatible (no ?., ??, or object spread).
  */
+import { tKey } from "@/utils/i18n";
 
 export var PREPROCESS_ORDER = [
     "asinh5",
@@ -53,37 +54,75 @@ export var PREPROCESS_RULES = [
     { value: "conditionalX", incompatible: [], disabled: true }
 ];
 
+function defineAssayPreset(key, labelGetter, tooltipGetter, methods) {
+    var preset = {
+        key: key,
+        methods: methods
+    };
+    Object.defineProperty(preset, "label", {
+        enumerable: true,
+        configurable: true,
+        get: labelGetter
+    });
+    Object.defineProperty(preset, "tooltip", {
+        enumerable: true,
+        configurable: true,
+        get: tooltipGetter
+    });
+    return preset;
+}
+
 export var ASSAY_PRESETS = [
-    {
-        key: "cytof",
-        label: "CyTOF",
-        methods: ["asinh5", "zv", "nzv", "pareto"],
-        tooltip: "arcsinh(x/5) + zero/near-zero variance filter + Pareto scaling"
-    },
-    {
-        key: "flow",
-        label: "Flow",
-        methods: ["asinh150", "zv", "nzv", "pareto"],
-        tooltip: "arcsinh(x/150) + zero/near-zero variance filter + Pareto scaling"
-    },
-    {
-        key: "cytokine",
-        label: "Cytokine / Titer",
-        methods: ["log2_lod", "zv", "center", "scale"],
-        tooltip: "Train-learned LOD/2 log2 transform + Z-score centering/scaling"
-    },
-    {
-        key: "compositional",
-        label: "Compositional",
-        methods: ["clr", "zv", "center", "scale"],
-        tooltip: "Centered Log-Ratio (CLR) for cell-frequency simplex features + Z-score"
-    },
-    {
-        key: "standard",
-        label: "Standard",
-        methods: ["center", "scale"],
-        tooltip: "Standard Z-score centering and unit-variance scaling"
-    }
+    defineAssayPreset(
+        "cytof",
+        function () {
+            return tKey("utils.core.preprocessing.presets.cytof.label");
+        },
+        function () {
+            return tKey("utils.core.preprocessing.presets.cytof.tooltip");
+        },
+        ["asinh5", "zv", "nzv", "pareto"]
+    ),
+    defineAssayPreset(
+        "flow",
+        function () {
+            return tKey("utils.core.preprocessing.presets.flow.label");
+        },
+        function () {
+            return tKey("utils.core.preprocessing.presets.flow.tooltip");
+        },
+        ["asinh150", "zv", "nzv", "pareto"]
+    ),
+    defineAssayPreset(
+        "cytokine",
+        function () {
+            return tKey("utils.core.preprocessing.presets.cytokine.label");
+        },
+        function () {
+            return tKey("utils.core.preprocessing.presets.cytokine.tooltip");
+        },
+        ["log2_lod", "zv", "center", "scale"]
+    ),
+    defineAssayPreset(
+        "compositional",
+        function () {
+            return tKey("utils.core.preprocessing.presets.compositional.label");
+        },
+        function () {
+            return tKey("utils.core.preprocessing.presets.compositional.tooltip");
+        },
+        ["clr", "zv", "center", "scale"]
+    ),
+    defineAssayPreset(
+        "standard",
+        function () {
+            return tKey("utils.core.preprocessing.presets.standard.label");
+        },
+        function () {
+            return tKey("utils.core.preprocessing.presets.standard.tooltip");
+        },
+        ["center", "scale"]
+    )
 ];
 
 export var DEFAULT_EDITING_PREPROCESS = ["zv", "nzv", "medianImpute", "center", "scale", "corr"];
@@ -215,7 +254,10 @@ export function computePreProcessOptions(selectedValues, options) {
             incompatible: rule.incompatible,
             disabled: rule.disabled,
             conflictsWith: conflicts,
-            conflictHint: conflicts.length > 0 ? "Incompatible with: " + conflicts.join(", ") : "",
+            conflictHint:
+                conflicts.length > 0
+                    ? tKey("utils.core.preprocessing.incompatible_with", { methods: conflicts.join(", ") })
+                    : "",
             effectiveDisabled: Boolean(rule.disabled || conflicts.length > 0)
         });
     }

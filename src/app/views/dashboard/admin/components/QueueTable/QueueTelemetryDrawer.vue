@@ -1,14 +1,14 @@
 <template>
     <div class="qtd-root">
         <div v-if="loading && !telemetry" class="qtd-loading">
-            <i class="el-icon-loading"></i>
-            <span>Loading live queue telemetry...</span>
+            <i class="el-icon-loading" aria-hidden="true"></i>
+            <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.loading") }}</span>
         </div>
 
         <div v-else-if="errorMessage && !telemetry" class="qtd-error-banner">
-            <i class="el-icon-warning-outline"></i>
+            <i class="el-icon-warning-outline" aria-hidden="true"></i>
             <span>{{ errorMessage }}</span>
-            <el-button size="mini" type="text" @click="$emit('refresh')">Retry</el-button>
+            <el-button size="mini" type="text" @click="$emit('refresh')">{{ $t("globals.common.retry") }}</el-button>
         </div>
 
         <template v-else-if="telemetry">
@@ -18,31 +18,77 @@
                     <span v-if="studyDesign.outcomeMode" class="qtd-chip is-mode">
                         {{ formatMode(studyDesign.outcomeMode) }}
                     </span>
-                    <span v-if="studyDesign.groupColumn" class="qtd-chip is-indigo" title="Donor / subject-disjoint train/test and CV folds">
-                        <i class="el-icon-user"></i> Group: {{ studyDesign.groupColumn }}
+                    <span v-if="studyDesign.groupColumn" class="qtd-chip is-indigo">
+                        <i class="el-icon-user" aria-hidden="true"></i>
+                        <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.chips.group", { column: studyDesign.groupColumn }) }}</span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.chips.group_tooltip')"
+                            placement="top"
+                            :max-width="260"
+                        />
                     </span>
-                    <span v-if="studyDesign.timeColumn" class="qtd-chip is-blue" title="Longitudinal timepoint column (excluded from predictors)">
-                        <i class="el-icon-time"></i> Time: {{ studyDesign.timeColumn }}
+                    <span v-if="studyDesign.timeColumn" class="qtd-chip is-blue">
+                        <i class="el-icon-time" aria-hidden="true"></i>
+                        <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.chips.time", { column: studyDesign.timeColumn }) }}</span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.chips.time_tooltip')"
+                            placement="top"
+                            :max-width="260"
+                        />
                     </span>
-                    <span v-if="studyDesign.batchColumn && studyDesign.batchMethod && studyDesign.batchMethod !== 'none'" class="qtd-chip is-teal" title="Strictly train-only batch / covariate adjustment">
-                        <i class="el-icon-set-up"></i> {{ formatBatchMethod(studyDesign.batchMethod) }} ({{ studyDesign.batchColumn }})
+                    <span v-if="studyDesign.batchColumn && studyDesign.batchMethod && studyDesign.batchMethod !== 'none'" class="qtd-chip is-teal">
+                        <i class="el-icon-set-up" aria-hidden="true"></i>
+                        <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.chips.batch", { method: formatBatchMethod(studyDesign.batchMethod), column: studyDesign.batchColumn }) }}</span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.chips.batch_tooltip')"
+                            placement="top"
+                            :max-width="260"
+                        />
                     </span>
                     <span v-else-if="studyDesign.batchMethod === 'ols_residualize'" class="qtd-chip is-teal">
-                        <i class="el-icon-set-up"></i> OLS Residualize (train-only)
+                        <i class="el-icon-set-up" aria-hidden="true"></i>
+                        <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.chips.ols_train_only", { method: formatBatchMethod(studyDesign.batchMethod) }) }}</span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.chips.batch_tooltip')"
+                            placement="top"
+                            :max-width="260"
+                        />
                     </span>
                     <span v-if="cvSummary" class="qtd-chip is-slate">
-                        CV: {{ cvSummary }}
+                        <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.chips.cv", { summary: cvSummary }) }}</span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.chips.cv_tooltip')"
+                            placement="top"
+                            :max-width="260"
+                        />
                     </span>
                     <span v-if="studyDesign.permuteLabels" class="qtd-chip is-purple">
-                        Permuted Null Twin
+                        <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.chips.permuted_null") }}</span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.chips.permuted_null_tooltip')"
+                            placement="top"
+                            :max-width="260"
+                        />
                     </span>
                 </div>
                 <div class="qtd-meta-right">
                     <span v-if="telemetry.elapsedMs !== null && telemetry.elapsedMs !== undefined" class="qtd-timing tabular-num">
-                        Elapsed: <strong>{{ formatDuration(displayQueueElapsedMs) }}</strong>
+                        {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.meta.elapsed_label") }} <strong>{{ formatDuration(displayQueueElapsedMs) }}</strong>
                     </span>
-                    <span v-if="isQueueActive" class="qtd-timing tabular-num">
-                        ETA: <strong>{{ telemetry.etaMs !== null && telemetry.etaMs !== undefined ? formatDuration(telemetry.etaMs) : "Estimating after 1st model..." }}</strong>
+                    <span v-if="isQueueActive" class="qtd-timing qtd-timing-inline tabular-num">
+                        <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.meta.eta_label") }} <strong>{{ telemetry.etaMs !== null && telemetry.etaMs !== undefined ? formatDuration(telemetry.etaMs) : $t("views.dashboard.admin.components.QueueTelemetryDrawer.meta.eta_estimating") }}</strong></span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.meta.eta_tooltip')"
+                            placement="top"
+                            :max-width="250"
+                        />
                     </span>
                     <el-button
                         size="mini"
@@ -50,7 +96,7 @@
                         icon="el-icon-refresh"
                         :loading="loading"
                         @click="$emit('refresh')"
-                    >Refresh</el-button>
+                    >{{ $t("globals.common.refresh") }}</el-button>
                 </div>
             </div>
 
@@ -58,13 +104,25 @@
             <div v-if="telemetry.active" class="qtd-active-strip">
                 <span class="qtd-pulse-dot" aria-hidden="true"></span>
                 <span class="qtd-active-text">
-                    Running <strong>{{ telemetry.active.label || telemetry.active.internalId }}</strong>
+                    {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.active.running") }}
+                    <strong>{{ telemetry.active.label || telemetry.active.internalId }}</strong>
                     <span v-if="telemetry.active.internalId" class="qtd-mono">({{ telemetry.active.internalId }})</span>
-                    <span v-if="telemetry.active.attempt && Number(telemetry.active.attempt) > 1" class="qtd-attempt-tag">(attempt {{ telemetry.active.attempt }})</span>
-                    &middot; stage: <strong>{{ telemetry.active.stage || "training" }}</strong>
-                    <span v-if="telemetry.active.resampleId"> &middot; split #{{ telemetry.active.resampleId }}</span>
+                    <span v-if="telemetry.active.attempt && Number(telemetry.active.attempt) > 1" class="qtd-attempt-tag">
+                        {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.active.attempt", { count: telemetry.active.attempt }) }}
+                    </span>
+                    &middot; {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.active.stage_label") }}
+                    <strong>{{ formatStage(telemetry.active.stage || "training") }}</strong>
+                    <span v-if="telemetry.active.resampleId">
+                        &middot; {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.active.split", { id: telemetry.active.resampleId }) }}
+                    </span>
                     <span v-if="telemetry.active.rssMb !== null && telemetry.active.rssMb !== undefined && Number(telemetry.active.rssMb) > 0" class="qtd-active-mem tabular-num">
-                        &middot; RAM: <strong>{{ formatMemoryMb(telemetry.active.rssMb) }}</strong><template v-if="telemetry.active.memoryLimitMb && Number(telemetry.active.memoryLimitMb) > 0"> / {{ formatMemoryMb(telemetry.active.memoryLimitMb) }}</template>
+                        &middot; <strong>{{ formatActiveRam(telemetry.active) }}</strong>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.active.ram_tooltip')"
+                            placement="top"
+                            :max-width="260"
+                        />
                     </span>
                 </span>
                 <span class="qtd-active-elapsed tabular-num">{{ formatDuration(displayActiveElapsedMs) }}</span>
@@ -72,36 +130,70 @@
 
             <!-- Stale Heartbeat Advisory -->
             <div v-if="telemetry.staleHeartbeat" class="qtd-stale-banner">
-                <i class="el-icon-warning"></i>
+                <i class="el-icon-warning" aria-hidden="true"></i>
                 <span>
-                    No worker heartbeat received since <strong>{{ telemetry.heartbeatAt || "last update" }}</strong>.
-                    If this queue was interrupted externally, the next cron cycle will automatically mark stranded running slots and resume queued algorithms.
+                    {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.stale_heartbeat.message", { timestamp: telemetry.heartbeatAt || $t("views.dashboard.admin.components.QueueTelemetryDrawer.stale_heartbeat.last_update") }) }}
                 </span>
             </div>
 
             <!-- Segmented Progress Bar + Count Pills -->
             <div class="qtd-progress-wrap">
-                <div class="qtd-progress-bar" role="progressbar" :aria-valuenow="counts.percent" aria-valuemin="0" aria-valuemax="100">
-                    <div v-if="pctSucceeded > 0" class="qtd-seg is-succeeded" :style="{ width: pctSucceeded + '%' }" :title="'Succeeded: ' + counts.succeeded"></div>
-                    <div v-if="pctFailed > 0" class="qtd-seg is-failed" :style="{ width: pctFailed + '%' }" :title="'Failed: ' + counts.failed"></div>
-                    <div v-if="pctSkipped > 0" class="qtd-seg is-skipped" :style="{ width: pctSkipped + '%' }" :title="'Skipped: ' + counts.skipped"></div>
-                    <div v-if="pctRunning > 0" class="qtd-seg is-running" :style="{ width: pctRunning + '%' }" :title="'Running: ' + counts.running"></div>
+                <div
+                    class="qtd-progress-bar"
+                    role="progressbar"
+                    :aria-label="$t('views.dashboard.admin.components.QueueTelemetryDrawer.progress.aria_label')"
+                    :aria-valuenow="counts.percent"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                >
+                    <div
+                        v-if="pctSucceeded > 0"
+                        class="qtd-seg is-succeeded"
+                        :style="{ width: pctSucceeded + '%' }"
+                        :title="$t('views.dashboard.admin.components.QueueTelemetryDrawer.progress.segment_title', { status: formatStatusLabel('succeeded'), count: counts.succeeded })"
+                    ></div>
+                    <div
+                        v-if="pctFailed > 0"
+                        class="qtd-seg is-failed"
+                        :style="{ width: pctFailed + '%' }"
+                        :title="$t('views.dashboard.admin.components.QueueTelemetryDrawer.progress.segment_title', { status: formatStatusLabel('failed'), count: counts.failed })"
+                    ></div>
+                    <div
+                        v-if="pctSkipped > 0"
+                        class="qtd-seg is-skipped"
+                        :style="{ width: pctSkipped + '%' }"
+                        :title="$t('views.dashboard.admin.components.QueueTelemetryDrawer.progress.segment_title', { status: formatStatusLabel('skipped'), count: counts.skipped })"
+                    ></div>
+                    <div
+                        v-if="pctRunning > 0"
+                        class="qtd-seg is-running"
+                        :style="{ width: pctRunning + '%' }"
+                        :title="$t('views.dashboard.admin.components.QueueTelemetryDrawer.progress.segment_title', { status: formatStatusLabel('running'), count: counts.running })"
+                    ></div>
                 </div>
                 <div class="qtd-progress-legend">
                     <span class="qtd-pct tabular-num">{{ counts.percent }}% ({{ counts.completed }}/{{ counts.totalPlanned }})</span>
                     <div class="qtd-pills">
-                        <button
+                        <help-tooltip
                             v-for="pill in statusPills"
                             :key="pill.key"
-                            type="button"
-                            class="qtd-pill"
-                            :class="[pill.cls, { 'is-selected': statusFilter === pill.key }]"
-                            @click="statusFilter = pill.key"
+                            :content="pill.tooltip || ''"
+                            :disabled="!pill.tooltip"
+                            placement="top"
+                            :max-width="240"
                         >
-                            <span class="qtd-pill-dot"></span>
-                            <span>{{ pill.label }}</span>
-                            <span class="tabular-num qtd-pill-count">{{ pill.count }}</span>
-                        </button>
+                            <button
+                                type="button"
+                                class="qtd-pill"
+                                :class="[pill.cls, { 'is-selected': statusFilter === pill.key }]"
+                                @click="statusFilter = pill.key"
+                            >
+                                <span class="qtd-pill-dot" aria-hidden="true"></span>
+                                <span>{{ pill.label }}</span>
+                                <span class="tabular-num qtd-pill-count">{{ pill.count }}</span>
+                                <i v-if="pill.tooltip" class="el-icon-info qtd-pill-info" aria-hidden="true"></i>
+                            </button>
+                        </help-tooltip>
                     </div>
                 </div>
             </div>
@@ -109,13 +201,15 @@
             <!-- Resample selector when > 1 active split -->
             <div v-if="resamples.length > 1" class="qtd-resample-tabs">
                 <el-radio-group v-model="selectedResampleKey" size="mini">
-                    <el-radio-button label="__all__">All Splits ({{ resamples.length }})</el-radio-button>
+                    <el-radio-button :label="allResamplesKey">
+                        {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.resamples.all", { count: resamples.length }) }}
+                    </el-radio-button>
                     <el-radio-button
                         v-for="rs in resamples"
                         :key="'rs-' + rs.resampleId"
                         :label="String(rs.resampleId)"
                     >
-                        #{{ rs.resampleId }} {{ rs.outcomeLabel || "" }}<span v-if="rs.isPermutedNull"> (Null)</span>
+                        #{{ rs.resampleId }} {{ rs.outcomeLabel || "" }}<span v-if="rs.isPermutedNull"> {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.resamples.null_suffix") }}</span>
                     </el-radio-button>
                 </el-radio-group>
             </div>
@@ -125,18 +219,48 @@
                 <table class="qtd-table">
                     <thead>
                         <tr>
-                            <th>Algorithm</th>
-                            <th v-if="resamples.length > 1">Split</th>
-                            <th>Status</th>
-                            <th>Stage</th>
-                            <th class="is-right">Duration</th>
-                            <th class="qtd-diag-col">Diagnostic / Remediation</th>
+                            <th>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.table.algorithm") }}</th>
+                            <th v-if="resamples.length > 1">{{ $t("globals.common.split") }}</th>
+                            <th>{{ $t("globals.common.status") }}</th>
+                            <th>
+                                <span class="qtd-th-inner">
+                                    <span>{{ $t("globals.common.stage") }}</span>
+                                    <help-tooltip
+                                        class="qtd-help-compact"
+                                        :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.table.stage_tooltip')"
+                                        placement="top"
+                                        :max-width="260"
+                                    />
+                                </span>
+                            </th>
+                            <th class="is-right">
+                                <span class="qtd-th-inner is-right">
+                                    <span>{{ $t("globals.common.duration") }}</span>
+                                    <help-tooltip
+                                        class="qtd-help-compact"
+                                        :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.table.duration_tooltip')"
+                                        placement="top"
+                                        :max-width="260"
+                                    />
+                                </span>
+                            </th>
+                            <th class="qtd-diag-col">
+                                <span class="qtd-th-inner">
+                                    <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.table.diagnostic") }}</span>
+                                    <help-tooltip
+                                        class="qtd-help-compact"
+                                        :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.table.diagnostic_tooltip')"
+                                        placement="top"
+                                        :max-width="260"
+                                    />
+                                </span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-if="filteredModels.length === 0">
                             <td :colspan="resamples.length > 1 ? 6 : 5" class="qtd-empty-cell">
-                                No algorithms match the "{{ statusFilter }}" filter.
+                                {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.table.empty_filter", { filter: activeStatusFilterLabel }) }}
                             </td>
                         </tr>
                         <tr
@@ -149,33 +273,35 @@
                                 <span v-if="row.internalId && row.label && row.label !== row.internalId" class="qtd-mono qtd-model-id">{{ row.internalId }}</span>
                             </td>
                             <td v-if="resamples.length > 1" class="tabular-num">
-                                #{{ row.resampleId }}<span v-if="row.isPermutedNull" class="qtd-null-tag">null</span>
+                                #{{ row.resampleId }}<span v-if="row.isPermutedNull" class="qtd-null-tag">{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.table.null_tag") }}</span>
                             </td>
                             <td>
                                 <span class="qtd-badge" :class="'is-' + row.statusLabel">
-                                    <i v-if="row.statusLabel === 'running'" class="el-icon-loading"></i>
+                                    <i v-if="row.statusLabel === 'running'" class="el-icon-loading" aria-hidden="true"></i>
                                     {{ formatStatusLabel(row.statusLabel) }}
                                 </span>
                             </td>
-                            <td class="qtd-stage-cell">{{ row.stage || (row.statusLabel === "queued" ? "queued" : "—") }}</td>
+                            <td class="qtd-stage-cell">{{ formatRowStage(row) }}</td>
                             <td class="is-right tabular-num">
                                 <div>{{ formatModelDuration(row) }}</div>
-                                <div v-if="row.peakRssMb && Number(row.peakRssMb) > 0" class="qtd-row-rss">peak {{ formatMemoryMb(row.peakRssMb) }}</div>
+                                <div v-if="row.peakRssMb && Number(row.peakRssMb) > 0" class="qtd-row-rss">
+                                    {{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.table.peak_mem", { mem: formatMemoryMb(row.peakRssMb) }) }}
+                                </div>
                             </td>
                             <td class="qtd-diag-cell">
                                 <template v-if="row.statusLabel === 'failed' || row.statusLabel === 'skipped'">
                                     <div class="qtd-diag-summary">
                                         <span v-if="row.errorCode" class="qtd-err-code">{{ row.errorCode }}</span>
-                                        <span>{{ row.errorSummary || row.rawError || "Model did not produce a valid fit." }}</span>
+                                        <span>{{ getRowDiagnosticSummary(row) }}</span>
                                     </div>
-                                    <div v-if="row.remediationHint" class="qtd-diag-hint">
-                                        <i class="el-icon-info"></i> {{ row.remediationHint }}
+                                    <div v-if="getRowDiagnosticHint(row)" class="qtd-diag-hint">
+                                        <i class="el-icon-info" aria-hidden="true"></i> {{ getRowDiagnosticHint(row) }}
                                     </div>
-                                    <div v-if="row.rawError && row.rawError !== row.errorSummary" class="qtd-raw-toggle">
-                                        <button type="button" class="qtd-link-btn" @click="toggleRaw(row.resampleId + '_' + (row.packageId || row.mpid || row.internalId))">
-                                            {{ expandedRaw[row.resampleId + '_' + (row.packageId || row.mpid || row.internalId)] ? "Hide detail" : "Show detail" }}
+                                    <div v-if="shouldShowRawToggle(row)" class="qtd-raw-toggle">
+                                        <button type="button" class="qtd-link-btn" @click="toggleRaw(getRawRowKey(row))">
+                                            {{ expandedRaw[getRawRowKey(row)] ? $t("globals.help.hide_detail") : $t("globals.help.show_detail") }}
                                         </button>
-                                        <pre v-if="expandedRaw[row.resampleId + '_' + (row.packageId || row.mpid || row.internalId)]" class="qtd-raw-pre">{{ row.rawError }}</pre>
+                                        <pre v-if="expandedRaw[getRawRowKey(row)]" class="qtd-raw-pre">{{ row.rawError }}</pre>
                                     </div>
                                 </template>
                                 <span v-else class="qtd-muted">—</span>
@@ -189,12 +315,13 @@
 </template>
 
 <script>
-var BATCH_METHOD_LABELS = {
-    eb_combat: "EB ComBat",
-    location_only: "Batch Centering",
-    ols_residualize: "OLS Residualize",
-    combat_plus_ols: "ComBat + OLS"
-};
+import {
+    translateBatchMethod,
+    translateTelemetryError,
+    translateTelemetryStage
+} from "@/utils/i18n";
+
+var ALL_RESAMPLES_KEY = "__all__";
 
 var STATUS_ORDER = {
     running: 0,
@@ -227,8 +354,9 @@ export default {
     },
     data: function() {
         return {
+            allResamplesKey: ALL_RESAMPLES_KEY,
             statusFilter: "all",
-            selectedResampleKey: "__all__",
+            selectedResampleKey: ALL_RESAMPLES_KEY,
             expandedRaw: {},
             nowMs: Date.now()
         };
@@ -244,7 +372,10 @@ export default {
             }
             var folds = Number(cv.folds) || 10;
             var reps = Number(cv.repeats) || 1;
-            return cv.method === "cv" ? (folds + "-fold CV") : (folds + "-fold × " + reps + " repeated CV");
+            if (cv.method === "cv") {
+                return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.cv.k_fold", { folds: folds });
+            }
+            return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.cv.repeated", { folds: folds, repeats: reps });
         },
         counts: function() {
             var c = (this.telemetry && this.telemetry.counts) ? this.telemetry.counts : {};
@@ -301,7 +432,7 @@ export default {
             var out = [];
             for (var i = 0; i < this.resamples.length; i++) {
                 var rs = this.resamples[i];
-                if (this.selectedResampleKey !== "__all__" && String(rs.resampleId) !== this.selectedResampleKey) {
+                if (this.selectedResampleKey !== ALL_RESAMPLES_KEY && String(rs.resampleId) !== this.selectedResampleKey) {
                     continue;
                 }
                 var list = Array.isArray(rs.models) ? rs.models : [];
@@ -331,17 +462,62 @@ export default {
                 return m.statusLabel === flt;
             });
         },
+        activeStatusFilterLabel: function() {
+            return this.formatStatusLabel(this.statusFilter);
+        },
         statusPills: function() {
             var pills = [
-                { key: "all", label: "All", count: this.counts.totalPlanned, cls: "is-all" },
-                { key: "running", label: "Running", count: this.counts.running, cls: "is-running" },
-                { key: "succeeded", label: "Succeeded", count: this.counts.succeeded, cls: "is-succeeded" },
-                { key: "failed", label: "Failed", count: this.counts.failed, cls: "is-failed" },
-                { key: "skipped", label: "Skipped", count: this.counts.skipped, cls: "is-skipped" },
-                { key: "queued", label: "Queued", count: this.counts.queued, cls: "is-queued" }
+                {
+                    key: "all",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.all"),
+                    count: this.counts.totalPlanned,
+                    cls: "is-all",
+                    tooltip: ""
+                },
+                {
+                    key: "running",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.running"),
+                    count: this.counts.running,
+                    cls: "is-running",
+                    tooltip: ""
+                },
+                {
+                    key: "succeeded",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.succeeded"),
+                    count: this.counts.succeeded,
+                    cls: "is-succeeded",
+                    tooltip: ""
+                },
+                {
+                    key: "failed",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.failed"),
+                    count: this.counts.failed,
+                    cls: "is-failed",
+                    tooltip: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status_tooltips.failed")
+                },
+                {
+                    key: "skipped",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.skipped"),
+                    count: this.counts.skipped,
+                    cls: "is-skipped",
+                    tooltip: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status_tooltips.skipped")
+                },
+                {
+                    key: "queued",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.queued"),
+                    count: this.counts.queued,
+                    cls: "is-queued",
+                    tooltip: ""
+                }
             ];
             if (this.counts.notRun > 0) {
-                pills.push({ key: "not_run", label: "Not run", count: this.counts.notRun, cls: "is-not_run" });
+                pills.push({
+                    key: "not_run",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.not_run"),
+                    count: this.counts.notRun,
+                    cls: "is-not_run",
+                    tooltip: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status_tooltips.not_run")
+                });
             }
             return pills;
         }
@@ -361,29 +537,70 @@ export default {
         }
     },
     methods: {
+        getRawRowKey: function(row) {
+            return row.resampleId + "_" + (row.packageId || row.mpid || row.internalId);
+        },
         toggleRaw: function(key) {
             this.$set(this.expandedRaw, key, !this.expandedRaw[key]);
         },
         formatMode: function(mode) {
             if (mode === "regression") {
-                return "Regression";
+                return this.$t("globals.common.regression");
             }
             if (mode === "survival") {
-                return "Survival (Cox)";
+                return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.modes.survival_cox");
             }
-            return "Classification";
+            return this.$t("globals.common.classification");
         },
         formatBatchMethod: function(method) {
-            return BATCH_METHOD_LABELS[method] || method;
+            return translateBatchMethod(method);
+        },
+        formatStage: function(stage) {
+            return translateTelemetryStage(stage);
+        },
+        formatRowStage: function(row) {
+            var token = row.stage || (row.statusLabel === "queued" ? "queued" : "");
+            if (!token) {
+                return "—";
+            }
+            return translateTelemetryStage(token) || token;
+        },
+        formatActiveRam: function(active) {
+            var rss = this.formatMemoryMb(active.rssMb);
+            if (active.memoryLimitMb && Number(active.memoryLimitMb) > 0) {
+                return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.active.ram_with_limit", {
+                    rss: rss,
+                    limit: this.formatMemoryMb(active.memoryLimitMb)
+                });
+            }
+            return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.active.ram", { rss: rss });
+        },
+        getRowDiagnostic: function(row) {
+            return translateTelemetryError(row.errorCode, row.errorSummary, row.remediationHint);
+        },
+        getRowDiagnosticSummary: function(row) {
+            var diag = this.getRowDiagnostic(row);
+            return diag.summary || row.rawError || this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.table.default_error");
+        },
+        getRowDiagnosticHint: function(row) {
+            return this.getRowDiagnostic(row).hint;
+        },
+        shouldShowRawToggle: function(row) {
+            if (!row.rawError) {
+                return false;
+            }
+            var summary = this.getRowDiagnosticSummary(row);
+            return row.rawError !== summary && row.rawError !== row.errorSummary;
         },
         formatStatusLabel: function(st) {
             var map = {
-                running: "Running",
-                succeeded: "Succeeded",
-                failed: "Failed",
-                skipped: "Skipped",
-                queued: "Queued",
-                not_run: "Not run"
+                all: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.all"),
+                running: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.running"),
+                succeeded: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.succeeded"),
+                failed: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.failed"),
+                skipped: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.skipped"),
+                queued: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.queued"),
+                not_run: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.status.not_run")
             };
             return map[st] || st;
         },
@@ -431,6 +648,10 @@ export default {
 
 <style scoped>
 .qtd-root {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 8px;
@@ -443,10 +664,13 @@ export default {
 .qtd-error-banner {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     font-size: 12px;
     color: #475569;
     padding: 6px 2px;
+    min-width: 0;
+    max-width: 100%;
 }
 .qtd-error-banner {
     color: #b91c1c;
@@ -457,6 +681,8 @@ export default {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
 }
 .qtd-chips,
 .qtd-meta-right {
@@ -464,18 +690,23 @@ export default {
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
 }
 .qtd-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     font-size: 11px;
     font-weight: 600;
-    padding: 2px 8px;
+    padding: 2px 7px;
     border-radius: 999px;
     border: 1px solid #cbd5e1;
     background: #ffffff;
     color: #334155;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
 }
 .qtd-chip.is-mode {
     background: #eff6ff;
@@ -502,10 +733,22 @@ export default {
     border-color: #e9d5ff;
     color: #7e22ce;
 }
+.qtd-help-compact /deep/ .pandora-help-trigger {
+    width: 15px;
+    height: 15px;
+    margin-left: 2px;
+    font-size: 11.5px;
+}
 .qtd-timing {
     font-size: 12px;
     color: #475569;
     margin-right: 4px;
+    max-width: 100%;
+}
+.qtd-timing-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
 }
 .qtd-active-strip {
     display: flex;
@@ -517,10 +760,15 @@ export default {
     border-radius: 6px;
     font-size: 12px;
     color: #312e81;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 .qtd-active-text {
     flex: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
 }
 .qtd-active-elapsed {
     font-weight: 700;
@@ -534,6 +782,10 @@ export default {
 }
 .qtd-active-mem {
     color: #3730a3;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
 }
 .qtd-row-rss {
     font-size: 11px;
@@ -562,11 +814,17 @@ export default {
     border-radius: 6px;
     font-size: 12px;
     color: #92400e;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
 }
 .qtd-progress-wrap {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
 }
 .qtd-progress-bar {
     height: 8px;
@@ -593,6 +851,8 @@ export default {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
 }
 .qtd-pct {
     font-size: 12px;
@@ -603,29 +863,37 @@ export default {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+    min-width: 0;
+    max-width: 100%;
 }
 .qtd-pill {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     font-size: 11px;
-    padding: 2px 8px;
+    padding: 2px 7px;
     border-radius: 999px;
     border: 1px solid #cbd5e1;
     background: #ffffff;
     color: #334155;
     cursor: pointer;
+    line-height: 1.35;
 }
 .qtd-pill.is-selected {
     background: #0f172a;
     border-color: #0f172a;
     color: #ffffff;
 }
+.qtd-pill-info {
+    font-size: 10.5px;
+    opacity: 0.65;
+}
 .qtd-pill-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: #64748b;
+    flex-shrink: 0;
 }
 .qtd-pill.is-succeeded .qtd-pill-dot { background: #10b981; }
 .qtd-pill.is-failed .qtd-pill-dot { background: #ef4444; }
@@ -636,16 +904,22 @@ export default {
     font-weight: 700;
 }
 .qtd-resample-tabs {
+    width: 100%;
+    max-width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 .qtd-table-scroll {
     width: 100%;
+    max-width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 6px;
     max-height: 290px;
     overflow-y: auto;
+    box-sizing: border-box;
 }
 .qtd-table {
     width: 100%;
@@ -655,6 +929,7 @@ export default {
 .qtd-table th {
     position: sticky;
     top: 0;
+    z-index: 1;
     background: #f1f5f9;
     color: #334155;
     font-weight: 600;
@@ -662,6 +937,14 @@ export default {
     padding: 7px 10px;
     border-bottom: 1px solid #e2e8f0;
     white-space: nowrap;
+}
+.qtd-th-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+.qtd-th-inner.is-right {
+    justify-content: flex-end;
 }
 .qtd-table td {
     padding: 6px 10px;
@@ -673,12 +956,12 @@ export default {
 .qtd-table td.is-right {
     text-align: right;
     white-space: nowrap;
-    padding-right: 24px;
-    width: 112px;
+    padding-right: 18px;
+    min-width: 96px;
 }
 .qtd-table th.qtd-diag-col,
 .qtd-table td.qtd-diag-cell {
-    padding-left: 16px;
+    padding-left: 14px;
 }
 .qtd-model-name {
     font-weight: 600;
@@ -780,5 +1063,28 @@ export default {
 }
 .tabular-num {
     font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+    .qtd-root {
+        padding: 10px;
+        gap: 8px;
+    }
+    .qtd-active-strip {
+        flex-wrap: wrap;
+        padding: 7px 9px;
+        font-size: 11.5px;
+    }
+    .qtd-timing {
+        font-size: 11.5px;
+        margin-right: 2px;
+    }
+    .qtd-pill {
+        font-size: 10.5px;
+        padding: 2px 6px;
+    }
+    .qtd-diag-cell {
+        min-width: 180px;
+        max-width: 260px;
+    }
 }
 </style>

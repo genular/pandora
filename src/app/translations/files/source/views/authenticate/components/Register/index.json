@@ -1,9 +1,11 @@
 {
-	"views": {
-		"authenticate": {
-			"components": {
-				"Register": {}
-			}
-		}
-	}
+  "views": {
+    "authenticate": {
+      "components": {
+        "Register": {
+          "title": "New user registration"
+        }
+      }
+    }
+  }
 }

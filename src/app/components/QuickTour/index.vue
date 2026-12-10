@@ -4,7 +4,7 @@
         class="pandora-tour-root"
         role="dialog"
         aria-modal="true"
-        :aria-label="currentStep.title || 'Guided Tour'"
+        :aria-label="currentStep.title || $t('components.QuickTour.dialog_aria')"
     >
         <!-- Dimmed backdrop when no target rect (welcome / centered card) -->
         <div
@@ -42,14 +42,14 @@
 
             <div class="tour-card-header">
                 <div class="tour-step-meta">
-                    <span class="tour-step-badge">Step {{ activeIndex + 1 }} of {{ steps.length }}</span>
+                    <span class="tour-step-badge">{{ $t("components.QuickTour.step_counter", { current: activeIndex + 1, total: steps.length }) }}</span>
                     <span v-if="currentStep.badge" class="tour-context-pill">{{ currentStep.badge }}</span>
                 </div>
                 <button
                     type="button"
                     class="tour-close-btn"
-                    title="Close tour (Esc)"
-                    aria-label="Close guided tour"
+                    :title="$t('components.QuickTour.close_title')"
+                    :aria-label="$t('components.QuickTour.close_aria')"
                     @click="closeTour"
                 >
                     <i class="el-icon-close" aria-hidden="true"></i>
@@ -82,14 +82,14 @@
             </div>
 
             <div class="tour-card-footer">
-                <div class="tour-dots" role="tablist" aria-label="Tour steps">
+                <div class="tour-dots" role="tablist" :aria-label="$t('components.QuickTour.steps_aria')">
                     <button
                         v-for="(s, idx) in steps"
                         :key="'dot-' + idx"
                         type="button"
                         class="tour-dot"
                         :class="{ 'is-active': idx === activeIndex, 'is-done': idx < activeIndex }"
-                        :aria-label="'Go to step ' + (idx + 1)"
+                        :aria-label="$t('components.QuickTour.go_to_step', { step: idx + 1 })"
                         :aria-selected="idx === activeIndex ? 'true' : 'false'"
                         @click="goToStep(idx)"
                     ></button>
@@ -103,7 +103,7 @@
                         class="tour-skip-btn"
                         @click="closeTour"
                     >
-                        {{ skipLabel }}
+                        {{ resolvedSkipLabel }}
                     </el-button>
                     <el-button
                         v-else
@@ -112,7 +112,7 @@
                         class="tour-prev-btn"
                         @click="prevStep"
                     >
-                        {{ prevLabel }}
+                        {{ resolvedPrevLabel }}
                     </el-button>
                     <el-button
                         size="small"
@@ -120,7 +120,7 @@
                         class="tour-next-btn"
                         @click="nextStep"
                     >
-                        {{ isLastStep ? doneLabel : nextLabel }}
+                        {{ isLastStep ? resolvedDoneLabel : resolvedNextLabel }}
                     </el-button>
                 </div>
             </div>
@@ -144,22 +144,22 @@ export default {
         },
         nextLabel: {
             type: String,
-            default: "Next",
+            default: "",
         },
         prevLabel: {
             type: String,
-            default: "Back",
+            default: "",
         },
         doneLabel: {
             type: String,
-            default: "Done",
+            default: "",
         },
         skipLabel: {
             type: String,
-            default: "Skip",
+            default: "",
         },
     },
-    data() {
+    data: function () {
         return {
             activeIndex: 0,
             spotlightRect: null,
@@ -169,6 +169,18 @@ export default {
         };
     },
     computed: {
+        resolvedNextLabel: function () {
+            return this.nextLabel || this.$t("globals.common.next");
+        },
+        resolvedPrevLabel: function () {
+            return this.prevLabel || this.$t("globals.common.back");
+        },
+        resolvedDoneLabel: function () {
+            return this.doneLabel || this.$t("globals.common.done");
+        },
+        resolvedSkipLabel: function () {
+            return this.skipLabel || this.$t("globals.common.skip");
+        },
         currentStep() {
             if (!Array.isArray(this.steps) || !this.steps.length) {
                 return null;

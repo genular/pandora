@@ -8,7 +8,7 @@
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_queue" :endVal="statistics.total_queue" :duration="800"></count-to>
-                    <div class="card-panel-sub">Total runs</div>
+                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.subtitle") }}</div>
                 </div>
             </div>
         </el-col>
@@ -20,7 +20,7 @@
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_resamples" :endVal="statistics.total_resamples" :duration="800"></count-to>
-                    <div class="card-panel-sub">Uploaded CSVs</div>
+                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.subtitle") }}</div>
                 </div>
             </div>
         </el-col>
@@ -32,7 +32,7 @@
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.models.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_models" :endVal="statistics.total_models" :duration="800"></count-to>
-                    <div class="card-panel-sub">Trained classifiers</div>
+                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.models.subtitle") }}</div>
                 </div>
             </div>
         </el-col>
@@ -44,7 +44,7 @@
                 <div class="card-panel-description">
                     <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.features.title") }}</div>
                     <count-to class="card-panel-num" :startVal="prevStatistics.total_features" :endVal="statistics.total_features" :duration="800"></count-to>
-                    <div class="card-panel-sub">Analyzed columns</div>
+                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.features.subtitle") }}</div>
                 </div>
             </div>
         </el-col>

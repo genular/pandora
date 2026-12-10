@@ -3,8 +3,8 @@
         <el-row type="flex" align="top" v-if="tabEnabled === false">
             <el-col :span="24">
                 <el-alert
-                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                    :title="$t('globals.alerts.feature_unavailable_title')"
+                    :description="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.alert.function_disabled.description')"
                     type="warning"
                     style="margin-top: 12px"
                     show-icon
@@ -35,40 +35,41 @@
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
                         <!-- Column Selection -->
-                        <el-collapse-item title="Column Selection" name="columnSelection">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.sections.column_selection')" name="columnSelection">
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.columns.title") }}</span>
                                     <span class="field-label-actions">
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.columns.description") }}
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
-                                        <el-button
-                                            size="mini"
-                                            type="success"
-                                            plain
-                                            circle
-                                            icon="el-icon-download"
-                                            title="Export column metadata (Excel)"
-                                            v-waves
-                                            @click="downloadTable"
-                                        ></el-button>
-                                        <el-button
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.columns.description')" />
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.export_column_metadata')">
+                                            <el-button
+                                                size="mini"
+                                                type="success"
+                                                plain
+                                                circle
+                                                icon="el-icon-download"
+                                                :aria-label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.export_column_metadata')"
+                                                v-waves
+                                                @click="downloadTable"
+                                            ></el-button>
+                                        </help-tooltip>
+                                        <help-tooltip
                                             v-if="reverseSelectedColumns.length > 0"
-                                            size="mini"
-                                            type="info"
-                                            plain
-                                            round
-                                            :icon="bottomBarOpen ? 'el-icon-arrow-down' : 'el-icon-info'"
-                                            :title="bottomBarOpen ? 'Hide selected column details' : 'Inspect selected column details'"
-                                            v-waves
-                                            @click="toggleBottomBar"
+                                            :content="bottomBarOpen ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.hide_selected_columns') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.inspect_selected_columns')"
                                         >
-                                            {{ reverseSelectedColumns.length }}
-                                        </el-button>
+                                            <el-button
+                                                size="mini"
+                                                type="info"
+                                                plain
+                                                round
+                                                :icon="bottomBarOpen ? 'el-icon-arrow-down' : 'el-icon-info'"
+                                                :aria-label="bottomBarOpen ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.hide_selected_columns') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.inspect_selected_columns')"
+                                                v-waves
+                                                @click="toggleBottomBar"
+                                            >
+                                                {{ reverseSelectedColumns.length }}
+                                            </el-button>
+                                        </help-tooltip>
                                     </span>
                                 </div>
                                 <column-select
@@ -85,23 +86,15 @@
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.first_n_columns.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.first_n_columns.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.first_n_columns.description')" />
                                 </div>
                                 <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Exclude Columns</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">Select any columns you wish to exclude from analysis.</div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.exclude_columns.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.exclude_columns.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.excludedColumns"
@@ -116,13 +109,8 @@
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Grouping variable</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Categorical column(s) (&lt; 10% unique values, &ge; 2 levels) used only to color the t-SNE plot. Excluded from t-SNE computation.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.grouping_variable.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.grouping_variable.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.groupingVariables"
@@ -138,13 +126,8 @@
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Color variable</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Continuous numeric column(s) used to color the t-SNE plot alongside each grouping view. Included in selected features automatically.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.color_variable.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.color_variable.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.colorVariables"
@@ -160,17 +143,22 @@
                         </el-collapse-item>
 
                         <!-- Clustering Settings -->
-                        <el-collapse-item title="Clustering Settings" name="clusteringSettings">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.sections.clustering_settings')" name="clusteringSettings">
                             <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_algorithm.title')">
                                 <el-select
                                     size="small"
                                     v-model="settingsForm.clusterType"
                                     :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.columns.placeholder')"
                                 >
-                                    <el-option v-for="item in settingsOptions.clusterType" :key="item.value" :label="item.name" :value="item.value">
-                                        <span style="float: left">{{ item.name }}</span>
+                                    <el-option
+                                        v-for="item in settingsOptions.clusterType"
+                                        :key="item.value"
+                                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_algorithm.options.' + item.value + '.name')"
+                                        :value="item.value"
+                                    >
+                                        <span style="float: left">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_algorithm.options." + item.value + ".name") }}</span>
                                         <el-tooltip placement="top" style="float: right; padding-top: 8px">
-                                            <div slot="content">{{ item.description }}</div>
+                                            <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_algorithm.options." + item.value + ".description") }}</div>
                                             <i class="el-icon-question"></i>
                                         </el-tooltip>
                                     </el-option>
@@ -182,12 +170,7 @@
                                     <span class="field-label-text">
                                         {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.title") }}
                                     </span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.index.clustering.cluster_space.description')" />
                                 </div>
                                 <el-radio-group v-model="settingsForm.clusterSpace" size="mini" class="cluster-space-toggle">
                                     <el-radio-button label="embedding_2d">
@@ -224,25 +207,25 @@
                                     <el-col :span="12">
                                         <el-form-item>
                                             <div class="field-label-row">
-                                                <span class="field-label-text">K neighbors</span>
-                                                <el-tooltip placement="top">
-                                                    <div slot="content">
-                                                        Maximum nearest neighbors to search. A common starting point is sqrt(N), where N is sample count.
-                                                    </div>
-                                                    <i class="el-icon-question"></i>
-                                                </el-tooltip>
+                                                <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.knn_clusters.title") }}</span>
+                                                <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.knn_clusters.description')" />
                                             </div>
                                             <el-input-number size="small" v-model="settingsForm.knn_clusters" :step="1" :min="2" :max="2048"></el-input-number>
                                         </el-form-item>
                                     </el-col>
                                     <el-col :span="12">
-                                        <el-form-item label="Best cluster">
-                                            <el-select size="small" v-model="settingsForm.pickBestClusterMethod" placeholder="Select method">
-                                                <el-option v-for="method in settingsOptions.pickBestClusterMethod" :key="method.value" :label="method.name" :value="method.value">
+                                        <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.best_cluster.label')">
+                                            <el-select size="small" v-model="settingsForm.pickBestClusterMethod" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.best_cluster.placeholder')">
+                                                <el-option
+                                                    v-for="method in settingsOptions.pickBestClusterMethod"
+                                                    :key="method.value"
+                                                    :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.best_cluster.options.' + method.value + '.name')"
+                                                    :value="method.value"
+                                                >
                                                     <span style="display: flex; justify-content: space-between; align-items: center;">
-                                                        <span>{{ method.name }}</span>
+                                                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.best_cluster.options." + method.value + ".name") }}</span>
                                                         <el-tooltip placement="right">
-                                                            <div slot="content" style="max-width: 260px">{{ method.description }}</div>
+                                                            <div slot="content" style="max-width: 260px">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.best_cluster.options." + method.value + ".description") }}</div>
                                                             <i class="el-icon-question" style="margin-left: 8px;"></i>
                                                         </el-tooltip>
                                                     </span>
@@ -254,51 +237,38 @@
 
                                 <el-form-item>
                                     <div class="field-label-row">
-                                        <span class="field-label-text">Resolution increments</span>
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                Step sizes tested during Louvain clustering. Smaller values create finer clusters. Typical values: 0.05–0.4.
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.resolution_increments.title") }}</span>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.resolution_increments.description')" />
                                     </div>
-                                    <el-select size="small" v-model="settingsForm.resolution_increments" multiple collapse-tags placeholder="Select increments">
+                                    <el-select size="small" v-model="settingsForm.resolution_increments" multiple collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.resolution_increments.placeholder')">
                                         <el-option v-for="increment in [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]" :key="increment" :label="increment" :value="increment"></el-option>
                                     </el-select>
                                 </el-form-item>
 
                                 <el-form-item>
                                     <div class="field-label-row">
-                                        <span class="field-label-text">Minimum modularity</span>
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                Minimum modularity thresholds tested for accepting community divisions. Higher values require stronger separation.
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.min_modularities.title") }}</span>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.min_modularities.description')" />
                                     </div>
-                                    <el-select size="small" v-model="settingsForm.min_modularities" multiple collapse-tags placeholder="Select modularities">
+                                    <el-select size="small" v-model="settingsForm.min_modularities" multiple collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.min_modularities.placeholder')">
                                         <el-option v-for="modularity in [0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9]" :key="modularity" :label="modularity" :value="modularity"></el-option>
                                     </el-select>
                                 </el-form-item>
 
                                 <el-form-item>
                                     <div class="field-label-row">
-                                        <span class="field-label-text">Target clusters range</span>
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Preferred minimum and maximum number of clusters (e.g., 3 to 6).</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.target_clusters_range.title") }}</span>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.target_clusters_range.description')" />
                                     </div>
                                     <div class="dual-range-inputs">
                                         <el-input-number size="small" v-model="settingsForm.target_clusters_range[0]" :step="1" :min="1" :max="64"></el-input-number>
-                                        <span class="dual-range-separator">to</span>
+                                        <span class="dual-range-separator">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.target_clusters_range.to") }}</span>
                                         <el-input-number size="small" v-model="settingsForm.target_clusters_range[1]" :step="1" :min="1" :max="64"></el-input-number>
                                     </div>
                                 </el-form-item>
 
                                 <template v-if="settingsForm.pickBestClusterMethod === 'SIMON'">
-                                    <el-form-item label="Selected Columns (SIMON)">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.simon_columns_label')">
                                         <column-select
                                             v-model="settingsForm.selectedColumnsSIMON"
                                             :columns="availableColumns"
@@ -313,15 +283,12 @@
                                     <el-form-item>
                                         <div class="field-label-row">
                                             <span class="field-label-text">
-                                                Weights
-                                                <el-tooltip placement="top">
-                                                    <div slot="content">Weights for AUROC, modularity, and silhouette scores when choosing the best cluster (must sum to 1.00).</div>
-                                                    <i class="el-icon-question"></i>
-                                                </el-tooltip>
+                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.weights.title") }}
+                                                <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.weights.description')" />
                                             </span>
                                             <span class="weights-sum-controls">
                                                 <el-tag size="mini" :type="weightsValid ? 'success' : 'warning'">
-                                                    Sum: {{ weightsTotal.toFixed(2) }}
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.weights.sum", { total: weightsTotal.toFixed(2) }) }}
                                                 </el-tag>
                                                 <el-button
                                                     v-if="!weightsValid && weightsTotal > 0"
@@ -330,21 +297,21 @@
                                                     style="padding: 0 2px"
                                                     @click="normalizeWeightsToOne"
                                                 >
-                                                    Balance
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.weights.balance") }}
                                                 </el-button>
                                             </span>
                                         </div>
                                         <div class="weights-grid">
                                             <div class="weight-item">
-                                                <span>AUROC ({{ formatWeight(settingsForm.weights.AUROC) }})</span>
+                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.weights.auroc", { value: formatWeight(settingsForm.weights.AUROC) }) }}</span>
                                                 <el-input-number size="small" v-model="settingsForm.weights.AUROC" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
                                             </div>
                                             <div class="weight-item">
-                                                <span>Modularity ({{ formatWeight(settingsForm.weights.modularity) }})</span>
+                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.weights.modularity", { value: formatWeight(settingsForm.weights.modularity) }) }}</span>
                                                 <el-input-number size="small" v-model="settingsForm.weights.modularity" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
                                             </div>
                                             <div class="weight-item">
-                                                <span>Silhouette ({{ formatWeight(settingsForm.weights.silhouette) }})</span>
+                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.weights.silhouette", { value: formatWeight(settingsForm.weights.silhouette) }) }}</span>
                                                 <el-input-number size="small" v-model="settingsForm.weights.silhouette" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
                                             </div>
                                         </div>
@@ -354,13 +321,8 @@
 
                             <el-form-item v-if="['Hierarchical', 'Mclust', 'Density'].indexOf(settingsForm.clusterType) !== -1">
                                 <div class="field-label-row">
-                                    <span class="field-label-text">epsQuantile</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content" style="max-width: 280px">
-                                            Quantile of k-nearest-neighbor distances used to determine the DBSCAN neighborhood density radius (eps). Lower values classify more sparse points as outliers.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.eps_quantile.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.eps_quantile.description')" :max-width="280" />
                                 </div>
                                 <el-input-number size="small" v-model="settingsForm.epsQuantile" :step="0.05" :min="0" :max="1"></el-input-number>
                             </el-form-item>
@@ -369,50 +331,37 @@
                                 <el-form-item>
                                     <div class="switch-row">
                                         <span class="field-label-text">
-                                            Exclude outliers
-                                            <el-tooltip placement="top">
-                                                <div slot="content">Exclude DBSCAN-detected sparse outliers before clustering.</div>
-                                                <i class="el-icon-question"></i>
-                                            </el-tooltip>
+                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.exclude_outliers.title") }}
+                                            <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.exclude_outliers.description')" />
                                         </span>
                                         <el-switch v-model="settingsForm.excludeOutliers"></el-switch>
                                     </div>
                                 </el-form-item>
-                                <el-form-item label="Cluster groups">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.cluster_groups_label')">
                                     <el-input-number size="small" v-model="settingsForm.clustGroups" :step="1" :min="2" :max="128"></el-input-number>
                                 </el-form-item>
                             </template>
                         </el-collapse-item>
 
                         <!-- t-SNE Settings -->
-                        <el-collapse-item title="t-SNE Settings" name="tSNESettings">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.sections.tsne_settings')" name="tSNESettings">
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Auto-tune parameters
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.explain_auto_compute_tsne.description") }}
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.auto_tune.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.explain_auto_compute_tsne.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.autoTune"></el-switch>
                                 </div>
                             </el-form-item>
                             <div v-if="settingsForm.autoTune" class="autotune-hint">
-                                Perplexity, learning rate (&eta;), and exaggeration are tuned automatically by dataset size. Disable Auto-tune to customize them manually.
+                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.auto_tune.hint") }}
                             </div>
 
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.theta.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Speed/accuracy tradeoff for Barnes-Hut t-SNE (0.0 = exact O(N²), 0.5 = fast default, max 1.0).
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.theta.short_description')" />
                                 </div>
                                 <el-slider v-model="settingsForm.theta" :step="0.05" :min="0" :max="1" show-input></el-slider>
                             </el-form-item>
@@ -420,12 +369,7 @@
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.max_iter.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.max_iter.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.max_iter.description')" />
                                 </div>
                                 <el-slider v-model="settingsForm.max_iter" :step="100" :min="0" :max="10000" show-input></el-slider>
                             </el-form-item>
@@ -433,12 +377,7 @@
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.perplexity.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.perplexity.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.perplexity.description')" />
                                 </div>
                                 <el-slider v-model="settingsForm.perplexity" :disabled="settingsForm.autoTune" :step="1" :min="0" :max="100" show-input></el-slider>
                             </el-form-item>
@@ -446,12 +385,7 @@
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.exaggeration_factor.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.exaggeration_factor.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.exaggeration_factor.description')" />
                                 </div>
                                 <el-slider v-model="settingsForm.exaggeration_factor" :disabled="settingsForm.autoTune" :step="2" :min="0" :max="128" show-input></el-slider>
                             </el-form-item>
@@ -459,52 +393,46 @@
                             <el-form-item>
                                 <div class="field-label-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.eta.title") }}</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.eta.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.eta.description')" />
                                 </div>
                                 <el-slider v-model="settingsForm.eta" :disabled="settingsForm.autoTune" :step="10" :min="0" :max="1000" show-input></el-slider>
                             </el-form-item>
                         </el-collapse-item>
 
                         <!-- Preprocessing & Heatmap Settings -->
-                        <el-collapse-item title="Preprocessing & Heatmap" name="datasetSettings">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.sections.preprocessing_heatmap')" name="datasetSettings">
                             <preprocess-controls
                                 v-model="selectedPreProcess"
                                 :has-na="datasetHasNa"
-                                tooltip-text="Apply assay transforms and caret preprocessing before t-SNE. Mutually exclusive transforms are guarded automatically."
+                                :tooltip-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.preprocess_tooltip')"
                             />
 
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
                                         {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.remove_na.title") }}
-                                        <el-tooltip placement="top">
-                                            <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.remove_na.description") }}</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.remove_na.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.removeNA"></el-switch>
                                 </div>
                             </el-form-item>
 
-                            <el-form-item label="Dataset analysis type">
-                                <el-select size="small" v-model="settingsForm.datasetAnalysisType" placeholder="Select">
-                                    <el-option v-for="item in settingsOptions.datasetAnalysisType" :key="item.id" :label="item.label" :value="item.id"></el-option>
+                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.dataset_analysis_type.label')">
+                                <el-select size="small" v-model="settingsForm.datasetAnalysisType" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.select_placeholder')">
+                                    <el-option
+                                        v-for="item in settingsOptions.datasetAnalysisType"
+                                        :key="item.id"
+                                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.dataset_analysis_type.options.' + item.id)"
+                                        :value="item.id"
+                                    ></el-option>
                                 </el-select>
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Grouped display
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Display mean values per cluster on the heatmap (scaled by row when enabled).</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.grouped_display.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.grouped_display.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.datasetAnalysisGrouped"></el-switch>
                                 </div>
@@ -513,11 +441,8 @@
                             <el-form-item v-if="['Hierarchical', 'Mclust', 'Density'].indexOf(settingsForm.clusterType) !== -1">
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Remove outliers downstream
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Exclude outlier cluster rows from the heatmap display and exported ML dataset.</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.remove_outliers_downstream.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.remove_outliers_downstream.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.datasetAnalysisRemoveOutliersDownstream"></el-switch>
                                 </div>
@@ -525,9 +450,9 @@
 
                             <el-form-item
                                 v-if="settingsForm.datasetAnalysisType === 'heatmap' && datasetAnalysisSortColumnOptions.length > 0"
-                                label="Sort column"
+                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.sort_column_label')"
                             >
-                                <el-select size="small" v-model="settingsForm.datasetAnalysisSortColumn" filterable placeholder="Select">
+                                <el-select size="small" v-model="settingsForm.datasetAnalysisSortColumn" filterable :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.select_placeholder')">
                                     <el-option
                                         v-for="item in datasetAnalysisSortColumnOptions"
                                         :key="item.id"
@@ -539,7 +464,7 @@
 
                             <el-row v-if="settingsForm.datasetAnalysisType === 'cluster'" class="settings-mini-grid">
                                 <el-col :span="12">
-                                    <el-form-item label="Cluster linkage">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.cluster_linkage_label')">
                                         <el-select
                                             size="small"
                                             v-model="settingsForm.datasetAnalysisClustLinkage"
@@ -555,7 +480,7 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Cluster ordering">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.cluster_ordering_label')">
                                         <el-select
                                             size="small"
                                             v-model="settingsForm.datasetAnalysisClustOrdering"
@@ -576,7 +501,7 @@
 
                     <div class="pandora-action-buttons">
                         <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
+                            {{ $t("globals.buttons.reset_defaults") }}
                         </el-button>
                         <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
                             <div slot="content">
@@ -594,10 +519,10 @@
                             </el-button>
                         </el-tooltip>
                         <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                         <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image") }}
                         </el-button>
                     </div>
                 </el-form>
@@ -605,16 +530,16 @@
 
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
                 <discovery-workbench-shell
-                    title="t-SNE Embedding Workbench"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.workbench.title')"
                     :kpi-cards="workbenchKpiCards"
                     :stage-view.sync="workbenchStageView"
                     :interactive-disabled="!hasInteractiveScatter"
-                    style-button-label="R Style"
-                    style-drawer-title="Publication R Plot Style"
+                    :style-button-label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.workbench.style_button')"
+                    :style-drawer-title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.workbench.style_drawer_title')"
                 >
                     <div slot="bar-actions" class="dwb-bar-actions-inline">
                         <span v-if="isPlotCached" class="scatter-cache-chip">
-                            <i class="el-icon-time"></i> Cached
+                            <i class="el-icon-time"></i> {{ $t("globals.common.cached") }}
                         </span>
                         <el-button
                             v-if="hasTsnePlots || hasInteractiveScatter"
@@ -624,7 +549,7 @@
                             :disabled="loadingPlot"
                             @click="handleForceRerender"
                         >
-                            Re-render
+                            {{ $t("globals.common.re_render") }}
                         </el-button>
                     </div>
 
@@ -632,8 +557,8 @@
                         <el-form :model="settingsForm" size="small" class="pandora-settings-form dwb-drawer-form">
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
-                                    <el-form-item label="Theme">
-                                        <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.theme')">
+                                        <el-select v-model="settingsForm.theme" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.select_placeholder')">
                                             <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
                                                 <span style="float: left">{{ item.name }}</span>
                                                 <span style="float: right; color: #8492a6; font-size: 13px">
@@ -655,8 +580,8 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Color">
-                                        <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.color')">
+                                        <el-select v-model="settingsForm.colorPalette" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.select_placeholder')">
                                             <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
                                                 <span style="float: left">{{ item.value }}</span>
                                                 <span style="float: right; color: #8492a6; font-size: 13px">
@@ -668,7 +593,7 @@
                                                                 style="height: 125px"
                                                             />
                                                             <br />
-                                                            <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                            <span style="max-width: 150px; display: block">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.colorblind", { value: item.colorblind ? $t("globals.common.yes") : $t("globals.common.no") }) }}</span>
                                                         </div>
                                                         <span class="el-icon-info"></span>
                                                     </el-tooltip>
@@ -678,29 +603,34 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="24">
-                                    <el-form-item label="Legend position">
-                                        <el-select v-model="settingsForm.legendPosition" size="small" placeholder="Select">
-                                            <el-option v-for="item in settingsOptions.legendPosition" :key="item.id" :label="item.label" :value="item.id"></el-option>
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.legend_position.label')">
+                                        <el-select v-model="settingsForm.legendPosition" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.select_placeholder')">
+                                            <el-option
+                                                v-for="item in settingsOptions.legendPosition"
+                                                :key="item.id"
+                                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.legend_position.options.' + item.id)"
+                                                :value="item.id"
+                                            ></el-option>
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Font size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.font_size')">
                                         <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="4" :max="48"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Point size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.point_size')">
                                         <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.1" :max="25"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Ratio">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.ratio')">
                                         <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Plot size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.plot_size')">
                                         <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
@@ -708,7 +638,7 @@
 
                             <div class="dwb-drawer-footer">
                                 <el-button type="primary" size="small" round icon="el-icon-refresh" :disabled="loadingPlot" @click="redrawImage">
-                                    Apply &amp; Re-render
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.apply_and_rerender") }}
                                 </el-button>
                             </div>
                         </el-form>
@@ -717,7 +647,7 @@
                     <template slot-scope="stage">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
                     <!-- Main / Grouped / Color-by t-SNE Tab -->
-                    <el-tab-pane label="t-SNE plot(s)" name="tsne_plot" :disabled="activeTab !== 'tsne_plot' && !hasTsnePlots">
+                    <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.tsne_plots')" name="tsne_plot" :disabled="activeTab !== 'tsne_plot' && !hasTsnePlots">
                         <el-tabs
                             v-if="hasTsnePlots"
                             v-model="activeTsneGroupTab"
@@ -765,11 +695,11 @@
                                                 <plot-viewer
                                                     :key="'tsne-split-pub-color-' + plotIndex + '-' + colorIdx"
                                                     :src="plotDataColor.pngUrl"
-                                                    :title="'Colored by: ' + plotDataColor.name"
-                                                    :caption="'t-SNE individuals colored by continuous feature &quot;' + plotDataColor.name + '&quot;'"
+                                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.colored_by_title', { name: plotDataColor.name })"
+                                                    :caption="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.colored_by_caption', { name: plotDataColor.name })"
                                                     :filename="getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name"
                                                     :loading="loadingPlot"
-                                                    loading-text="Computing t-SNE embedding..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
                                                     :show-svg-download="Boolean(plotDataColor.hasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotDataColor.svgKey)"
                                                     :cached="isPlotCached"
@@ -784,11 +714,11 @@
                                             v-else
                                             :key="'tsne-split-pub-main-' + plotIndex"
                                             :src="plotData.pngUrl"
-                                            :title="plotData.name === 'Main plot' ? 'Main t-SNE Embedding' : ('Grouped by: ' + plotData.name)"
-                                            :caption="plotData.name === 'Main plot' ? 'Barnes-Hut t-Distributed Stochastic Neighbor Embedding (2D)' : ('Individuals grouped by &quot;' + plotData.name + '&quot;')"
+                                            :title="isMainTsnePlot(plotData) ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.main_title') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.grouped_by_title', { name: plotData.name })"
+                                            :caption="isMainTsnePlot(plotData) ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.main_caption') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.grouped_by_caption', { name: plotData.name })"
                                             :filename="getBaseFilename() + '_tsne_' + plotData.name"
                                             :loading="loadingPlot"
-                                            loading-text="Computing t-SNE embedding..."
+                                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plotData.hasSvg)"
                                             :resolve-svg="makeSvgResolver(plotData.svgKey)"
@@ -837,11 +767,11 @@
                                                     <plot-viewer
                                                         :key="'tsne-pub-color-left-' + plotIndex + '-' + colorIdx"
                                                         :src="plotDataColor.pngUrl"
-                                                        :title="'Colored by: ' + plotDataColor.name"
-                                                        :caption="'t-SNE individuals colored by continuous feature &quot;' + plotDataColor.name + '&quot;'"
+                                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.colored_by_title', { name: plotDataColor.name })"
+                                                        :caption="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.colored_by_caption', { name: plotDataColor.name })"
                                                         :filename="getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name"
                                                         :loading="loadingPlot"
-                                                        loading-text="Computing t-SNE embedding..."
+                                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
                                                         :show-svg-download="Boolean(plotDataColor.hasSvg)"
                                                         :resolve-svg="makeSvgResolver(plotDataColor.svgKey)"
                                                         :cached="isPlotCached"
@@ -855,11 +785,11 @@
                                                     <plot-viewer
                                                         :key="'tsne-pub-color-right-' + plotIndex + '-' + colorIdx"
                                                         :src="plotData.pngUrl"
-                                                        :title="plotData.name === 'Main plot' ? 'Main t-SNE Embedding' : ('Grouped by: ' + plotData.name)"
-                                                        :caption="plotData.name === 'Main plot' ? 'Barnes-Hut t-Distributed Stochastic Neighbor Embedding (2D)' : ('Individuals grouped by &quot;' + plotData.name + '&quot;')"
+                                                        :title="isMainTsnePlot(plotData) ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.main_title') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.grouped_by_title', { name: plotData.name })"
+                                                        :caption="isMainTsnePlot(plotData) ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.main_caption') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.grouped_by_caption', { name: plotData.name })"
                                                         :filename="getBaseFilename() + '_tsne_' + plotData.name"
                                                         :loading="loadingPlot"
-                                                        loading-text="Computing t-SNE embedding..."
+                                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
                                                         :show-svg-download="Boolean(plotData.hasSvg)"
                                                         :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                                         :cached="isPlotCached"
@@ -878,11 +808,11 @@
                                         v-else
                                         :key="'tsne-pub-main-' + plotIndex"
                                         :src="plotData.pngUrl"
-                                        :title="plotData.name === 'Main plot' ? 'Main t-SNE Embedding' : ('Grouped by: ' + plotData.name)"
-                                        :caption="plotData.name === 'Main plot' ? 'Barnes-Hut t-Distributed Stochastic Neighbor Embedding (2D)' : ('Individuals grouped by &quot;' + plotData.name + '&quot;')"
+                                        :title="isMainTsnePlot(plotData) ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.main_title') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.grouped_by_title', { name: plotData.name })"
+                                        :caption="isMainTsnePlot(plotData) ? $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.main_caption') : $t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.grouped_by_caption', { name: plotData.name })"
                                         :filename="getBaseFilename() + '_tsne_' + plotData.name"
                                         :loading="loadingPlot"
-                                        loading-text="Computing t-SNE embedding..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
                                         :error-message="plotError"
                                         :show-svg-download="Boolean(plotData.hasSvg)"
                                         :resolve-svg="makeSvgResolver(plotData.svgKey)"
@@ -899,18 +829,18 @@
                         <plot-viewer
                             v-else
                             :src="''"
-                            title="t-SNE Embedding"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_main.title')"
                             :loading="loadingPlot"
-                            loading-text="Running Barnes-Hut t-SNE & clustering..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.running_tsne')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-promotion"
-                            empty-title="No t-SNE plot generated yet"
-                            empty-description="Projects high-dimensional numeric features into 2D using Barnes-Hut t-SNE and discovers communities via Louvain, Hierarchical, Mclust, or DBSCAN clustering."
-                            empty-hint="Auto-tune is enabled with fast Barnes-Hut defaults (theta = 0.5, max_iter = 1500)."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_main.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_main.empty_description')"
+                            :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_main.empty_hint')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -919,7 +849,7 @@
 
                     <!-- Clustered t-SNE Tab -->
                     <el-tab-pane
-                        label="Clustered t-SNE analysis"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.clustered')"
                         name="tsne_cluster_plot"
                         :lazy="true"
                         :disabled="activeTab !== 'tsne_cluster_plot' && !plot_data.tsne_cluster_plot_url"
@@ -927,10 +857,10 @@
                         <div v-if="plot_data.tsne_cluster_plot_url">
                             <div class="tab_intro_text_tsne">
                                 <span>
-                                    Clustered t-SNE plot using <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> clustering.
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.intro_prefix") }} <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.intro_suffix") }}
                                 </span>
                                 <el-tag size="small" type="info">
-                                    Space:
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.space_label") }}
                                     <strong>
                                         {{
                                             (plot_data.clusterSpace || settingsForm.clusterSpace) === "high_dim"
@@ -940,13 +870,13 @@
                                     </strong>
                                 </el-tag>
                                 <el-tag v-if="plot_data.num_clusters !== false && plot_data.num_clusters !== null" size="small" type="primary">
-                                    Clusters: <strong>{{ plot_data.num_clusters }}</strong>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.clusters_label") }} <strong>{{ plot_data.num_clusters }}</strong>
                                 </el-tag>
                                 <el-tag v-if="plot_data.avg_silhouette_score !== false && plot_data.avg_silhouette_score !== null" size="small" type="info">
-                                    Avg. silhouette: <strong>{{ plot_data.avg_silhouette_score }}</strong>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.avg_silhouette_label") }} <strong>{{ plot_data.avg_silhouette_score }}</strong>
                                 </el-tag>
                                 <el-tag v-if="plot_data.modularity !== false && plot_data.modularity !== null" size="small" type="success">
-                                    Modularity: <strong>{{ plot_data.modularity }}</strong>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.modularity_label") }} <strong>{{ plot_data.modularity }}</strong>
                                 </el-tag>
                                 <div v-if="plot_data.saveDatasetHash !== false" class="cluster-header-actions">
                                     <el-button
@@ -974,7 +904,7 @@
                                 type="card"
                                 class="tab-container-third-vertical"
                             >
-                                <el-tab-pane v-if="plot_data.tsne_cluster_plot_url" label="Clusters" name="c_tsne_clusters">
+                                <el-tab-pane v-if="plot_data.tsne_cluster_plot_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.clusters')" name="c_tsne_clusters">
                                     <div
                                         v-if="stage.effectiveView === 'split' && interactiveScatterData"
                                         key="tsne-split-cluster"
@@ -996,10 +926,10 @@
                                             <plot-viewer
                                                 key="tsne-split-pub-cluster"
                                                 :src="plot_data.tsne_cluster_plot_url"
-                                                :title="'Clustered t-SNE (' + settingsForm.clusterType + ')'"
+                                                :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.clustered_title', { method: settingsForm.clusterType })"
                                                 :filename="getBaseFilename() + '_tsne_clusters'"
                                                 :loading="loadingPlot"
-                                                loading-text="Computing t-SNE clustering..."
+                                                :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
                                                 :show-svg-download="Boolean(plot_data.tsne_cluster_plot_has_svg)"
                                                 :resolve-svg="makeSvgResolver('tsne_cluster_plot')"
                                                 :cached="isPlotCached"
@@ -1029,10 +959,10 @@
                                         v-else
                                         key="tsne-pub-cluster"
                                         :src="plot_data.tsne_cluster_plot_url"
-                                        :title="'Clustered t-SNE (' + settingsForm.clusterType + ')'"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.clustered_title', { method: settingsForm.clusterType })"
                                         :filename="getBaseFilename() + '_tsne_clusters'"
                                         :loading="loadingPlot"
-                                        loading-text="Computing t-SNE clustering..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
                                         :show-svg-download="Boolean(plot_data.tsne_cluster_plot_has_svg)"
                                         :resolve-svg="makeSvgResolver('tsne_cluster_plot')"
                                         :cached="isPlotCached"
@@ -1042,13 +972,13 @@
                                         @download-svg="downloadSvgKey('tsne_cluster_plot', getBaseFilename() + '_tsne_clusters')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_url" label="Features" name="c_tsne_features" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.features')" name="c_tsne_features" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_url"
-                                        title="Cluster Feature Means"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.feature_means_title')"
                                         :filename="getBaseFilename() + '_tsne_cluster_feature_means'"
                                         :loading="loadingPlot"
-                                        loading-text="Computing t-SNE clustering..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means')"
                                         :cached="isPlotCached"
@@ -1058,13 +988,13 @@
                                         @download-svg="downloadSvgKey('cluster_features_means', getBaseFilename() + '_tsne_cluster_feature_means')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url" label="FoldChange" name="c_tsne_fold_change" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.fold_change')" name="c_tsne_fold_change" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_separated_url"
-                                        title="Cluster Feature Fold Change (Separated)"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.fold_change_title')"
                                         :filename="getBaseFilename() + '_tsne_cluster_fold_change'"
                                         :loading="loadingPlot"
-                                        loading-text="Computing t-SNE clustering..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_separated_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means_separated')"
                                         :cached="isPlotCached"
@@ -1079,16 +1009,16 @@
                         <plot-viewer
                             v-else
                             :src="''"
-                            title="Clustered t-SNE Analysis"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_clustered.title')"
                             :loading="loadingPlot"
-                            loading-text="Running Barnes-Hut t-SNE & clustering..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.running_tsne')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-share"
-                            empty-title="No clustered t-SNE plot yet"
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_clustered.empty_title')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -1125,15 +1055,15 @@
                             :src="''"
                             :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.markers')"
                             :loading="loadingPlot"
-                            loading-text="Computing cluster marker differential statistics..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_markers.loading')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-data"
-                            empty-title="No cluster markers computed yet"
-                            empty-description="Run t-SNE clustering to discover one-vs-rest BH-FDR marker features and top marker heatmaps."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_markers.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_markers.empty_description')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -1142,27 +1072,27 @@
 
                     <!-- Dataset Analysis Heatmap Tab -->
                     <el-tab-pane
-                        label="Dataset Analysis"
+                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.dataset_analysis')"
                         name="tsne_cluster_heatmap_plot_png"
                         :lazy="true"
                         :disabled="activeTab !== 'tsne_cluster_heatmap_plot_png' && !plot_data.tsne_cluster_heatmap_plot_url"
                     >
                         <plot-viewer
                             :src="plot_data.tsne_cluster_heatmap_plot_url"
-                            title="Heatmap of Clustered t-SNE on Main Data"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.heatmap.title')"
                             :filename="getBaseFilename() + '_tsne_cluster_heatmap'"
                             :loading="loadingPlot"
-                            loading-text="Generating cluster heatmap..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.heatmap.loading')"
                             :error-message="plotError"
                             :show-svg-download="Boolean(plot_data.tsne_cluster_heatmap_plot_has_svg)"
                             :resolve-svg="makeSvgResolver('tsne_cluster_heatmap_plot')"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-grid"
-                            empty-title="No cluster heatmap yet"
-                            empty-description="Shows feature expression across discovered t-SNE clusters with options to export or launch supervised SIMON ML."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.heatmap.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.heatmap.empty_description')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -1174,7 +1104,7 @@
                                 @command="downloadRawData"
                             >
                                 <el-button type="primary" size="mini" :loading="mlActionLoading">
-                                    Dataset Actions <i class="el-icon-arrow-down el-icon--right"></i>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.dataset_actions") }} <i class="el-icon-arrow-down el-icon--right"></i>
                                 </el-button>
                                 <el-dropdown-menu slot="dropdown">
                                     <el-dropdown-item
@@ -1185,17 +1115,17 @@
                                     <el-dropdown-item
                                         :command="{ downloadHash: plot_data.saveDatasetHash, filenameAddon: '_tsne_' + settingsForm.clusterType, action: 'sendToSimon' }"
                                     >
-                                        Start ML analysis (Quick)
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.start_ml_quick") }}
                                     </el-dropdown-item>
                                     <el-dropdown-item
                                         :command="{ downloadHash: plot_data.saveDatasetHash, filenameAddon: '_tsne_export', action: 'downloadData' }"
                                     >
-                                        Download CSV
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.download_csv") }}
                                     </el-dropdown-item>
                                     <el-dropdown-item
                                         :command="{ downloadHash: plot_data.saveDatasetHash, filenameAddon: '_tsne_clustered', action: 'sendToWorkspace' }"
                                     >
-                                        Save to workspace
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.save_to_workspace") }}
                                     </el-dropdown-item>
                                 </el-dropdown-menu>
                             </el-dropdown>
@@ -1204,18 +1134,18 @@
                 </el-tabs>
 
                 <div v-if="plot_data.tsne_perplexity !== false && plot_data.tsne_perplexity !== null" class="tsne-stats-bar">
-                    <el-tag size="small" type="info" class="tsne-tag">Perplexity: {{ plot_data.tsne_perplexity }}</el-tag>
+                    <el-tag size="small" type="info" class="tsne-tag">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.stats.perplexity", { value: plot_data.tsne_perplexity }) }}</el-tag>
                     <el-tag v-if="plot_data.tsne_exaggeration_factor !== false && plot_data.tsne_exaggeration_factor !== null" size="small" type="success" class="tsne-tag">
-                        Exaggeration: {{ plot_data.tsne_exaggeration_factor }}
+                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.stats.exaggeration", { value: plot_data.tsne_exaggeration_factor }) }}
                     </el-tag>
                     <el-tag v-if="plot_data.tsne_max_iter !== false && plot_data.tsne_max_iter !== null" size="small" type="warning" class="tsne-tag">
-                        Max iterations: {{ plot_data.tsne_max_iter }}
+                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.stats.max_iter", { value: plot_data.tsne_max_iter }) }}
                     </el-tag>
                     <el-tag v-if="plot_data.tsne_theta !== false && plot_data.tsne_theta !== null" size="small" type="danger" class="tsne-tag">
-                        Theta: {{ plot_data.tsne_theta }}
+                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.stats.theta", { value: plot_data.tsne_theta }) }}
                     </el-tag>
                     <el-tag v-if="plot_data.tsne_eta !== false && plot_data.tsne_eta !== null" size="small" class="tsne-tag">
-                        Eta: {{ plot_data.tsne_eta }}
+                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.stats.eta", { value: plot_data.tsne_eta }) }}
                     </el-tag>
                 </div>
                     </template>
@@ -1225,13 +1155,13 @@
 
         <!-- Machine Learning Export Dialog (searches the EXPORTED dataset's columns, not the original file's!) -->
         <el-dialog
-            title="Select columns for machine learning"
+            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.ml_dialog.title')"
             :visible.sync="machineLearningDialogVisible"
             width="560px"
             :append-to-body="true"
         >
             <el-form ref="machineLearningSettingsForm" :model="mlSettingsForm" size="small" class="pandora-settings-form">
-                <el-form-item label="Include Columns (selecting none includes all except excluded ones)">
+                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.ml_dialog.include_columns_label')">
                     <column-select
                         v-model="mlSettingsForm.selectedColumns"
                         :columns="mlDatasetColumns"
@@ -1242,7 +1172,7 @@
                         :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.columns.placeholder')"
                     />
                 </el-form-item>
-                <el-form-item label="Exclude Columns">
+                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.ml_dialog.exclude_columns_label')">
                     <column-select
                         v-model="mlSettingsForm.excludedColumns"
                         :columns="mlDatasetColumns"
@@ -1255,17 +1185,17 @@
                 </el-form-item>
             </el-form>
             <div class="ml-dialog-note">
-                ML prediction outcome is the <code>pandora_cluster</code> column (handled automatically; do not exclude it here).
+                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.ml_dialog.outcome_note_prefix") }} <code>pandora_cluster</code> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.ml_dialog.outcome_note_suffix") }}
             </div>
             <span slot="footer" class="dialog-footer">
-                <el-button size="small" @click="machineLearningDialogVisible = false">Cancel</el-button>
-                <el-button size="small" type="primary" :loading="mlActionLoading" @click="startSIMONAnalysis">Confirm</el-button>
+                <el-button size="small" @click="machineLearningDialogVisible = false">{{ $t("globals.buttons.cancel") }}</el-button>
+                <el-button size="small" type="primary" :loading="mlActionLoading" @click="startSIMONAnalysis">{{ $t("globals.common.confirm") }}</el-button>
             </span>
         </el-dialog>
 
         <!-- Column Details Bottom Drawer -->
         <el-drawer
-            :title="'Selected Column Details (' + reverseSelectedColumns.length + ')'"
+            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.title', { count: reverseSelectedColumns.length })"
             :visible.sync="bottomBarOpen"
             direction="btt"
             size="65%"
@@ -1283,47 +1213,28 @@
                         <span>{{ item.original }}</span>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">Total unique/distinct values in this column.</div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Unique values:</span>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.unique_values_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.unique_values_label") }}</span>
                         <div class="box-column-item-details">{{ item.unique_count }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">
-                                Indicates whether the column contains only numeric values. Non-numeric columns are excluded from t-SNE calculation.
-                            </div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Valid numeric:</span>
-                        <div class="box-column-item-details">{{ item.valid_numeric === 1 ? "Yes" : "No" }}</div>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.valid_numeric_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.valid_numeric_label") }}</span>
+                        <div class="box-column-item-details">{{ item.valid_numeric === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">Indicates if the column has zero variance. Columns with zero variance are excluded from analyses.</div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Zero variance:</span>
-                        <div class="box-column-item-details">{{ item.valid_zv === 1 ? "No" : "Yes" }}</div>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.zero_variance_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.zero_variance_label") }}</span>
+                        <div class="box-column-item-details">{{ item.valid_zv === 1 ? $t("globals.common.no") : $t("globals.common.yes") }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">
-                                Indicates if the column has fewer unique values than 10% of the total observations. Such columns are suitable as grouping variables.
-                            </div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>Unique &lt; 10%:</span>
-                        <div class="box-column-item-details">{{ item.valid_10p === 1 ? "Yes" : "No" }}</div>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.unique_10p_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.unique_10p_label") }}</span>
+                        <div class="box-column-item-details">{{ item.valid_10p === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</div>
                     </div>
                     <div class="box-column-item-text">
-                        <el-tooltip placement="top">
-                            <div slot="content">Percentage of missing (NA) values in this column.</div>
-                            <i class="el-icon-question"></i>
-                        </el-tooltip>
-                        <span>NA values:</span>
+                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.na_values_tooltip')" />
+                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.drawer.na_values_label") }}</span>
                         <div class="box-column-item-details">{{ formatNaPercent(item.na_percentage) }}</div>
                     </div>
                 </el-card>
@@ -1354,8 +1265,6 @@ import plotThemes from "@/assets/plots/themes.json";
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
-const CANCEL_NOTICE =
-    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/tsne/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
 const PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
@@ -1745,14 +1654,10 @@ export default {
                 theme: plotThemes,
                 colorPalette: plotColorPalettes,
                 clusterType: [
-                    { value: "Louvain", name: "KNN graph and Louvain", description: "KNN graph and Louvain community detection" },
-                    { value: "Hierarchical", name: "Hierarchical clustering", description: "Higher memory usage and computation time when > 30K samples." },
-                    { value: "Mclust", name: "Mclust", description: "Model-based clustering that estimates K automatically (slower on large datasets)." },
-                    {
-                        value: "Density",
-                        name: "Density-based clustering",
-                        description: "DBSCAN density reachability and connectivity clustering (Ester et al., 1996).",
-                    },
+                    { value: "Louvain" },
+                    { value: "Hierarchical" },
+                    { value: "Mclust" },
+                    { value: "Density" },
                 ],
                 clustLinkage: [
                     { id: "single" },
@@ -1765,38 +1670,21 @@ export default {
                     { id: "ward.D" },
                 ],
                 pickBestClusterMethod: [
-                    {
-                        value: "SIMON",
-                        name: "SIMON",
-                        description:
-                            "Runs SIMON analysis across 6 algorithms (rf, ranger, rpart, glmnet, naive_bayes, lda) and selects the best clustering by weighted AUROC, modularity, and silhouette scores.",
-                    },
-                    {
-                        value: "Modularity",
-                        name: "Modularity",
-                        description: "Optimizes clustering based on the modularity score measuring strength of cluster separation.",
-                    },
-                    {
-                        value: "Silhouette",
-                        name: "Silhouette",
-                        description: "Evaluates clustering by average silhouette score indicating intra-cluster cohesion.",
-                    },
-                    {
-                        value: "Overall",
-                        name: "Overall",
-                        description: "Combines modularity, silhouette, Davies-Bouldin, and Calinski-Harabasz metrics for balanced scoring.",
-                    },
+                    { value: "SIMON" },
+                    { value: "Modularity" },
+                    { value: "Silhouette" },
+                    { value: "Overall" },
                 ],
                 // Canonical 1-based tree ordering options matching heatmap.R header contract & i18n keys 1..6
                 clustOrdering: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }],
                 datasetAnalysisType: [
-                    { id: "heatmap", label: "Heatmap" },
-                    { id: "cluster", label: "Clustered Hierarchical Analysis" },
+                    { id: "heatmap" },
+                    { id: "cluster" },
                 ],
                 legendPosition: [
-                    { id: "left", label: "Left" },
-                    { id: "right", label: "Right" },
-                    { id: "none", label: "None" },
+                    { id: "left" },
+                    { id: "right" },
+                    { id: "none" },
                 ],
             },
             plot_data: createEmptyPlotData(),
@@ -1823,46 +1711,56 @@ export default {
             var pd = this.plot_data || {};
             var method = pd.clusteringMethod || (this.settingsForm && this.settingsForm.clusterType) || "Louvain";
             var rawSpace = pd.clusterSpace || (this.settingsForm && this.settingsForm.clusterSpace) || "high_dim";
-            var spaceLabel = rawSpace === "high_dim" ? "High-Dim" : "2D";
-            var methodSub = pd.clusteringMethod ? "Active clustering run" : "Configured clustering";
+            var spaceLabel = rawSpace === "high_dim"
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.space_high_dim")
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.space_2d");
+            var methodSub = pd.clusteringMethod
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.active_clustering_run")
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.configured_clustering");
 
             var nClusters = toFiniteNumber(pd.num_clusters);
             var nSamples = this.interactiveScatterData && Array.isArray(this.interactiveScatterData.x)
                 ? this.interactiveScatterData.x.length
                 : null;
             var clustersVal = nClusters !== null ? String(Math.round(nClusters)) : "—";
-            var clustersSub = nSamples !== null ? nSamples + " embedded samples" : "Run t-SNE to discover";
+            var clustersSub = nSamples !== null
+                ? this.$tc("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.embedded_samples", nSamples, { count: nSamples })
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.run_to_discover");
 
             var sil = toFiniteNumber(pd.avg_silhouette_score);
             var silVal = sil !== null ? sil.toFixed(3) : "—";
             var silSub = sil !== null
-                ? (sil >= 0.5 ? "Strong cohesion" : (sil >= 0.25 ? "Moderate cohesion" : "Weak separation"))
-                : "Cluster cohesion (-1 to 1)";
+                ? (sil >= 0.5
+                    ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.strong_cohesion")
+                    : (sil >= 0.25
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.moderate_cohesion")
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.weak_separation")))
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.cohesion_range");
 
             var mod = toFiniteNumber(pd.modularity);
             var perp = toFiniteNumber(pd.tsne_perplexity);
             var fourthVal = "—";
-            var fourthSub = "Modularity / perplexity";
+            var fourthSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.modularity_perplexity_sub");
             if (mod !== null && perp !== null) {
                 fourthVal = mod.toFixed(3);
-                fourthSub = "Perplexity: " + perp;
+                fourthSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.perplexity_sub", { value: perp });
             } else if (mod !== null) {
                 fourthVal = mod.toFixed(3);
-                fourthSub = "Community modularity";
+                fourthSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.community_modularity");
             } else if (perp !== null) {
                 fourthVal = String(perp);
-                fourthSub = "Active perplexity";
+                fourthSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.active_perplexity");
             } else {
                 var autoTune = Boolean(this.settingsForm && this.settingsForm.autoTune);
-                fourthVal = autoTune ? "Auto" : String(this.settingsForm ? this.settingsForm.perplexity : 0);
-                fourthSub = "Configured perplexity";
+                fourthVal = autoTune ? this.$t("globals.common.auto") : String(this.settingsForm ? this.settingsForm.perplexity : 0);
+                fourthSub = this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.configured_perplexity");
             }
 
             return [
-                { label: "Method & Space", value: method + " · " + spaceLabel, sub: methodSub, tone: "blue" },
-                { label: "Clusters Found", value: clustersVal, sub: clustersSub, tone: "emerald" },
-                { label: "Mean Silhouette", value: silVal, sub: silSub, tone: "amber" },
-                { label: "Modularity / Perplexity", value: fourthVal, sub: fourthSub, tone: "slate" }
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.method_space_label"), value: method + " · " + spaceLabel, sub: methodSub, tone: "blue" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.clusters_found_label"), value: clustersVal, sub: clustersSub, tone: "emerald" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.mean_silhouette_label"), value: silVal, sub: silSub, tone: "amber" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.kpi.modularity_perplexity_label"), value: fourthVal, sub: fourthSub, tone: "slate" }
             ];
         },
         selectedFiles: {
@@ -1949,7 +1847,7 @@ export default {
         },
         datasetAnalysisSortColumnOptions() {
             var seen = Object.create(null);
-            var out = [{ id: "pandora_cluster", label: "pandora_cluster (Cluster)" }];
+            var out = [{ id: "pandora_cluster", label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.sort_column_cluster_label") }];
             seen.pandora_cluster = true;
             var sources = [this.settingsForm.groupingVariables, this.settingsForm.colorVariables, this.selectedColumns];
             for (var s = 0; s < sources.length; s++) {
@@ -2071,18 +1969,19 @@ export default {
             if (preset && Array.isArray(preset.items)) {
                 var filtered = removeColumnsByKeys(preset.items.slice(), this.settingsForm.groupingVariables);
                 this.selectedColumns = removeColumnsByKeys(filtered, this.settingsForm.excludedColumns);
-                this.$message.success("Selected " + this.selectedColumns.length + " clean numeric t-SNE columns.");
+                var count = this.selectedColumns.length;
+                this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.preset_selected", count, { count: count }));
             }
         },
         onGuideExcludeColumns(cols) {
             var toDrop = removeColumnsByKeys(cols, this.settingsForm.groupingVariables);
             this.settingsForm.excludedColumns = mergeUniqueColumns(this.settingsForm.excludedColumns, toDrop);
             this.selectedColumns = removeColumnsByKeys(this.selectedColumns, toDrop);
-            this.$message.success("Excluded " + toDrop.length + " ID / constant column(s) from t-SNE.");
+            this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.columns_excluded", toDrop.length, { count: toDrop.length }));
         },
         onGuideApplyPreProcess(methods) {
             this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
-            this.$message.success("Applied preprocessing: " + this.selectedPreProcess.join(", ") + ".");
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.preprocess_applied", { methods: this.selectedPreProcess.join(", ") }));
         },
         onGuideApplyStarter(payload) {
             var s = payload && payload.starter ? payload.starter : null;
@@ -2103,7 +2002,7 @@ export default {
             if (!this.settingsForm.autoTune && typeof s.perplexity === "number" && s.perplexity >= 5) {
                 this.settingsForm.perplexity = s.perplexity;
             }
-            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.starter_applied", { summary: s.summary }));
             if (payload.andPlot) {
                 this.$nextTick(() => {
                     this.redrawImage();
@@ -2428,13 +2327,21 @@ export default {
             }
             import("@/vendor/Export2Excel")
                 .then((excel) => {
-                    const tHeader = ["Feature", "Remapped", "Unique values", "Numeric", "Zero variance", "10% Unique", "NA percentage"];
-                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    var tHeader = [
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.export_headers.feature"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.export_headers.remapped"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.export_headers.unique_values"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.export_headers.numeric"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.export_headers.zero_variance"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.export_headers.unique_10p"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.export_headers.na_percentage")
+                    ];
+                    var filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
                     excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
                 })
                 .catch((err) => {
                     console.error("Failed to export column table:", err);
-                    this.$message.error("Unable to export column metadata.");
+                    this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.export_table_failed"));
                 });
         },
         formatJson(filterVal, jsonData) {
@@ -2454,7 +2361,7 @@ export default {
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
-                        message: CANCEL_NOTICE,
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.request_canceled"),
                         type: "info",
                         duration: 5000,
                         showClose: true,
@@ -2476,6 +2383,9 @@ export default {
                     this.plot_data.cluster_marker_heatmap_url ||
                     (Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0))
             );
+        },
+        isMainTsnePlot(plotData) {
+            return Boolean(plotData && (plotData.name === "Main plot" || plotData.name === "Main Plot"));
         },
         getTsneDefaultColorBy(plotData, plotIndex) {
             if (!plotData) {
@@ -2538,7 +2448,7 @@ export default {
                 return;
             }
             if (this.$config && this.$config.isDemoServer) {
-                this.$message.warning("Workspace export is disabled in demo mode.");
+                this.$message.warning(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.demo_export_disabled"));
                 return;
             }
             var excludedSet = Object.create(null);
@@ -2583,23 +2493,23 @@ export default {
             getDatasetTempPath({ objectHash: saveHash })
                 .then(function(response) {
                     if (!response || !response.data || response.data.success !== true) {
-                        throw new Error("Invalid temporary artifact response");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.invalid_artifact_response"));
                     }
                     var artifactHash = resolveTempArtifactToken(response.data.message, saveHash);
                     if (!artifactHash) {
-                        throw new Error("Missing artifact object hash");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.missing_artifact_hash"));
                     }
                     return uploadTempToWorkspace(artifactHash, newFileName);
                 })
                 .then(function(uploadResp) {
                     self.mlActionLoading = false;
                     if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true || !uploadResp.data.message) {
-                        throw new Error("Could not upload clustered dataset to Workspace.");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.upload_clustered_failed"));
                     }
                     var newFile = uploadResp.data.message;
                     var fileRecord = buildWorkspaceFileRecord(newFile);
                     if (!fileRecord) {
-                        throw new Error("Invalid file metadata returned from Workspace.");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.invalid_file_metadata"));
                     }
                     var formatted = newFile.details && newFile.details.header && newFile.details.header.formatted;
                     var entries = Array.isArray(formatted)
@@ -2646,7 +2556,7 @@ export default {
                     } catch (e) {
                         // Ignore storage errors
                     }
-                    self.$message.success('Created "' + fileRecord.basename + '" with target column pandora_cluster.');
+                    self.$message.success(self.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.created_clustered_dataset", { filename: fileRecord.basename }));
                     self.$router.push(
                         {
                             path: "/apps/supervised-learning/start-analysis",
@@ -2690,13 +2600,13 @@ export default {
             }
             var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.export_svg_failed"));
             }
         },
         startSIMONAnalysis() {
             const datasetDetails = this.mlSettingsForm.dataset;
             if (!datasetDetails || !datasetDetails.details || !datasetDetails.details.header || !datasetDetails.details.header.formatted) {
-                this.$message.error("Exported dataset metadata is missing.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.exported_metadata_missing"));
                 return;
             }
 
@@ -2747,7 +2657,7 @@ export default {
                     if (response && response.data && response.data.success === true) {
                         this.machineLearningDialogVisible = false;
                         this.$message({
-                            message: "Analysis started",
+                            message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.analysis_started"),
                             type: "success",
                         });
                     } else {
@@ -2790,7 +2700,7 @@ export default {
                         this.mlActionLoading = false;
                         if (response && response.data && response.data.success === true && response.data.message) {
                             this.$message({
-                                message: "Data saved to workspace: " + response.data.message.display_filename,
+                                message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.data_saved_to_workspace", { filename: response.data.message.display_filename }),
                                 type: "success",
                             });
                             this.mlSettingsForm = {
@@ -2814,21 +2724,25 @@ export default {
                         });
                     });
             } else {
-                this.$prompt("Please enter new file name", "Dataset name", {
-                    confirmButtonText: "OK",
-                    cancelButtonText: "Cancel",
-                    inputValue: exportedFilename + ".csv",
-                })
+                this.$prompt(
+                    this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.prompt_file_name_message"),
+                    this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.prompt_file_name_title"),
+                    {
+                        confirmButtonText: this.$t("globals.buttons.ok"),
+                        cancelButtonText: this.$t("globals.buttons.cancel"),
+                        inputValue: exportedFilename + ".csv",
+                    }
+                )
                     .then(({ value }) => {
                         this.mlActionLoading = true;
                         return getDatasetTempPath({ objectHash: command.downloadHash })
                             .then((response) => {
                                 if (!response || !response.data || response.data.success !== true) {
-                                    throw new Error("Invalid temporary artifact response");
+                                    throw new Error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.invalid_artifact_response"));
                                 }
                                 const artifactHash = resolveTempArtifactToken(response.data.message, command.downloadHash);
                                 if (!artifactHash) {
-                                    throw new Error("Missing artifact object hash");
+                                    throw new Error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.missing_artifact_hash"));
                                 }
                                 return uploadTempToWorkspace(artifactHash, value);
                             })
@@ -2836,7 +2750,7 @@ export default {
                                 this.mlActionLoading = false;
                                 if (resp && resp.data && resp.data.success === true) {
                                     this.$message({
-                                        message: "Dataset saved to Workspace",
+                                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.dataset_saved_to_workspace"),
                                         type: "success",
                                     });
                                 } else {
@@ -2857,7 +2771,7 @@ export default {
                     .catch(() => {
                         this.$message({
                             type: "info",
-                            message: "Dataset export canceled",
+                            message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.dataset_export_canceled"),
                         });
                     });
             }
@@ -2913,7 +2827,7 @@ export default {
                                 settingsForm.selectedColumns.push(colorVar);
                                 if (!silent) {
                                     this.$message({
-                                        message: 'Color variable "' + item.original + '" added to selected columns',
+                                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.color_var_added", { name: item.original }),
                                         type: "info",
                                     });
                                 }
@@ -2946,7 +2860,7 @@ export default {
             if (hasGroupNA && settingsForm.removeNA === false) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.grouping_na_error"),
                         type: "error",
                     });
                 }
@@ -3001,7 +2915,7 @@ export default {
             if (hasFeatureNA && settingsForm.removeNA === false && !hasImputationMethod(preProcessList)) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.feature_na_error"),
                         type: "error",
                     });
                 }
@@ -3016,7 +2930,7 @@ export default {
                 if (settingsForm.selectedColumnsSIMON.length === 0) {
                     if (!silent) {
                         this.$message({
-                            message: "Please select columns for SIMON cluster analysis.",
+                            message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.simon_columns_required"),
                             type: "error",
                         });
                     }
@@ -3033,7 +2947,7 @@ export default {
                 if (!this.weightsValid) {
                     if (!silent) {
                         this.$message({
-                            message: "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize).",
+                            message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.simon_weights_invalid"),
                             type: "error",
                         });
                     }

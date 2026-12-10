@@ -3,8 +3,8 @@
         <el-row type="flex" align="top" v-if="tabEnabled === false">
             <el-col :span="24">
                 <el-alert
-                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to refresh or choose another file from Workspace."
+                    :title="$t('globals.alerts.feature_unavailable_title')"
+                    :description="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.alert.function_disabled.description')"
                     type="warning"
                     style="margin-top: 12px"
                     show-icon
@@ -34,27 +34,24 @@
             <el-col :xs="24" :sm="24" :md="8" :lg="6" :xl="5">
                 <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
                     <el-collapse v-model="activeSections" :accordion="false" class="settings-tabpanel-content">
-                        <el-collapse-item title="Column Selection" name="columnSelection">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.sections.column_selection')" name="columnSelection">
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Columns</span>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.title") }}</span>
                                     <span class="field-label-actions">
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                Please select columns you wish to analyze and plot. Leaving this empty will take all columns except excluded ones.
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
-                                        <el-button
-                                            size="mini"
-                                            type="success"
-                                            plain
-                                            circle
-                                            icon="el-icon-download"
-                                            title="Export column metadata (Excel)"
-                                            v-waves
-                                            @click="downloadTable"
-                                        ></el-button>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.description')" />
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.export_column_metadata')">
+                                            <el-button
+                                                size="mini"
+                                                type="success"
+                                                plain
+                                                circle
+                                                icon="el-icon-download"
+                                                :aria-label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.export_column_metadata')"
+                                                v-waves
+                                                @click="downloadTable"
+                                            ></el-button>
+                                        </help-tooltip>
                                     </span>
                                 </div>
                                 <column-select
@@ -64,15 +61,15 @@
                                     :emit-object="true"
                                     value-key="remapped"
                                     size="small"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
 
-                            <el-form-item label="First (n) columns">
+                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.first_n_columns')">
                                 <el-input-number size="small" v-model="settingsForm.cutOffColumnSize" :step="10" :min="2" :max="50000"></el-input-number>
                             </el-form-item>
 
-                            <el-form-item label="Exclude Columns">
+                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.exclude_columns')">
                                 <column-select
                                     v-model="settingsForm.excludedColumns"
                                     :columns="availableColumns"
@@ -80,19 +77,14 @@
                                     :emit-object="true"
                                     value-key="remapped"
                                     size="small"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Grouping variable</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Optional categorical column(s) (&lt; 10% unique values, &ge; 2 levels) for supervised metric-learning UMAP tabs and optional train/test partition projection.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.grouping_variable.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.grouping_variable.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.groupingVariables"
@@ -102,19 +94,14 @@
                                     value-key="remapped"
                                     size="small"
                                     :option-disabled-fn="isGroupingOptionDisabled"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Color variable</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Optional continuous numeric column(s) used to color interactive scatter plots. Included in selected features automatically.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.color_variable.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.color_variable.description')" />
                                 </div>
                                 <column-select
                                     v-model="settingsForm.colorVariables"
@@ -124,22 +111,27 @@
                                     value-key="remapped"
                                     size="small"
                                     :option-disabled-fn="isColorOptionDisabled"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.placeholder')"
                                 />
                             </el-form-item>
                         </el-collapse-item>
 
-                        <el-collapse-item title="Clustering Settings" name="clusteringSettings">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.sections.clustering_settings')" name="clusteringSettings">
                             <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.clust_algorithm.title')">
                                 <el-select
                                     size="small"
                                     v-model="settingsForm.clusterType"
-                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.placeholder')"
                                 >
-                                    <el-option v-for="item in settingsOptions.clusterType" :key="item.value" :label="item.name" :value="item.value">
-                                        <span style="float: left">{{ item.name }}</span>
+                                    <el-option
+                                        v-for="item in settingsOptions.clusterType"
+                                        :key="item.value"
+                                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.clust_algorithm.options.' + item.value + '.name')"
+                                        :value="item.value"
+                                    >
+                                        <span style="float: left">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.clust_algorithm.options." + item.value + ".name") }}</span>
                                         <el-tooltip placement="top" style="float: right; padding-top: 8px">
-                                            <div slot="content">{{ item.description }}</div>
+                                            <div slot="content">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.clust_algorithm.options." + item.value + ".description") }}</div>
                                             <i class="el-icon-question"></i>
                                         </el-tooltip>
                                     </el-option>
@@ -151,12 +143,7 @@
                                     <span class="field-label-text">
                                         {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.title") }}
                                     </span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            {{ $t("views.apps.unsupervised_learning.editing.index.clustering.cluster_space.description") }}
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.index.clustering.cluster_space.description')" />
                                 </div>
                                 <el-radio-group v-model="settingsForm.clusterSpace" size="mini" class="cluster-space-toggle" @change="onClusterSpaceManualChange">
                                     <el-radio-button label="high_dim">
@@ -191,25 +178,25 @@
                                     <el-col :span="12">
                                         <el-form-item>
                                             <div class="field-label-row">
-                                                <span class="field-label-text">K neighbors</span>
-                                                <el-tooltip placement="top">
-                                                    <div slot="content">
-                                                        Nearest neighbors used for the KNN graph (default 30 for UMAP Louvain).
-                                                    </div>
-                                                    <i class="el-icon-question"></i>
-                                                </el-tooltip>
+                                                <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.knn_clusters.title") }}</span>
+                                                <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.knn_clusters.description')" />
                                             </div>
                                             <el-input-number size="small" v-model="settingsForm.knn_clusters" :step="1" :min="2" :max="2048"></el-input-number>
                                         </el-form-item>
                                     </el-col>
                                     <el-col :span="12">
-                                        <el-form-item label="Best cluster">
-                                            <el-select size="small" v-model="settingsForm.pickBestClusterMethod" placeholder="Select method">
-                                                <el-option v-for="method in settingsOptions.pickBestClusterMethod" :key="method.value" :label="method.name" :value="method.value">
+                                        <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.best_cluster.label')">
+                                            <el-select size="small" v-model="settingsForm.pickBestClusterMethod" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.best_cluster.placeholder')">
+                                                <el-option
+                                                    v-for="method in settingsOptions.pickBestClusterMethod"
+                                                    :key="method.value"
+                                                    :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.best_cluster.options.' + method.value + '.name')"
+                                                    :value="method.value"
+                                                >
                                                     <span style="display: flex; justify-content: space-between; align-items: center;">
-                                                        <span>{{ method.name }}</span>
+                                                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.best_cluster.options." + method.value + ".name") }}</span>
                                                         <el-tooltip placement="right">
-                                                            <div slot="content" style="max-width: 260px">{{ method.description }}</div>
+                                                            <div slot="content" style="max-width: 260px">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.best_cluster.options." + method.value + ".description") }}</div>
                                                             <i class="el-icon-question" style="margin-left: 8px;"></i>
                                                         </el-tooltip>
                                                     </span>
@@ -221,51 +208,38 @@
 
                                 <el-form-item>
                                     <div class="field-label-row">
-                                        <span class="field-label-text">Resolution increments</span>
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                Step sizes tested during Louvain community detection (typical: 0.05–0.4).
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.resolution_increments.title") }}</span>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.resolution_increments.description')" />
                                     </div>
-                                    <el-select size="small" v-model="settingsForm.resolution_increments" multiple collapse-tags placeholder="Select increments">
+                                    <el-select size="small" v-model="settingsForm.resolution_increments" multiple collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.resolution_increments.placeholder')">
                                         <el-option v-for="increment in [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]" :key="increment" :label="increment" :value="increment"></el-option>
                                     </el-select>
                                 </el-form-item>
 
                                 <el-form-item>
                                     <div class="field-label-row">
-                                        <span class="field-label-text">Minimum modularity</span>
-                                        <el-tooltip placement="top">
-                                            <div slot="content">
-                                                Minimum modularity thresholds tested for accepting community divisions.
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.min_modularities.title") }}</span>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.min_modularities.description')" />
                                     </div>
-                                    <el-select size="small" v-model="settingsForm.min_modularities" multiple collapse-tags placeholder="Select modularities">
+                                    <el-select size="small" v-model="settingsForm.min_modularities" multiple collapse-tags :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.min_modularities.placeholder')">
                                         <el-option v-for="modularity in [0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9]" :key="modularity" :label="modularity" :value="modularity"></el-option>
                                     </el-select>
                                 </el-form-item>
 
                                 <el-form-item>
                                     <div class="field-label-row">
-                                        <span class="field-label-text">Target clusters range</span>
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Preferred minimum and maximum number of clusters (e.g., 3 to 6).</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.target_clusters_range.title") }}</span>
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.target_clusters_range.description')" />
                                     </div>
                                     <div class="dual-range-inputs">
                                         <el-input-number size="small" v-model="settingsForm.target_clusters_range[0]" :step="1" :min="1" :max="64"></el-input-number>
-                                        <span class="dual-range-separator">to</span>
+                                        <span class="dual-range-separator">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.target_clusters_range.to") }}</span>
                                         <el-input-number size="small" v-model="settingsForm.target_clusters_range[1]" :step="1" :min="1" :max="64"></el-input-number>
                                     </div>
                                 </el-form-item>
 
                                 <template v-if="settingsForm.pickBestClusterMethod === 'SIMON'">
-                                    <el-form-item label="Selected Columns (SIMON)">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.simon_columns_label')">
                                         <column-select
                                             v-model="settingsForm.selectedColumnsSIMON"
                                             :columns="availableColumns"
@@ -273,22 +247,19 @@
                                             :emit-object="true"
                                             value-key="remapped"
                                             size="small"
-                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.columns.placeholder')"
+                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.columns.placeholder')"
                                         />
                                     </el-form-item>
 
                                     <el-form-item>
                                         <div class="field-label-row">
                                             <span class="field-label-text">
-                                                Weights
-                                                <el-tooltip placement="top">
-                                                    <div slot="content">Weights for AUROC, modularity, and silhouette scores (must sum to 1.00).</div>
-                                                    <i class="el-icon-question"></i>
-                                                </el-tooltip>
+                                                {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.weights.title") }}
+                                                <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.weights.description')" />
                                             </span>
                                             <span class="weights-sum-controls">
                                                 <el-tag size="mini" :type="weightsValid ? 'success' : 'warning'">
-                                                    Sum: {{ weightsTotal.toFixed(2) }}
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.weights.sum", { total: weightsTotal.toFixed(2) }) }}
                                                 </el-tag>
                                                 <el-button
                                                     v-if="!weightsValid && weightsTotal > 0"
@@ -297,21 +268,21 @@
                                                     style="padding: 0 2px"
                                                     @click="normalizeWeightsToOne"
                                                 >
-                                                    Balance
+                                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.weights.balance") }}
                                                 </el-button>
                                             </span>
                                         </div>
                                         <div class="weights-grid">
                                             <div class="weight-item">
-                                                <span>AUROC ({{ formatWeight(settingsForm.weights.AUROC) }})</span>
+                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.weights.auroc", { value: formatWeight(settingsForm.weights.AUROC) }) }}</span>
                                                 <el-input-number size="small" v-model="settingsForm.weights.AUROC" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
                                             </div>
                                             <div class="weight-item">
-                                                <span>Modularity ({{ formatWeight(settingsForm.weights.modularity) }})</span>
+                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.weights.modularity", { value: formatWeight(settingsForm.weights.modularity) }) }}</span>
                                                 <el-input-number size="small" v-model="settingsForm.weights.modularity" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
                                             </div>
                                             <div class="weight-item">
-                                                <span>Silhouette ({{ formatWeight(settingsForm.weights.silhouette) }})</span>
+                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.weights.silhouette", { value: formatWeight(settingsForm.weights.silhouette) }) }}</span>
                                                 <el-input-number size="small" v-model="settingsForm.weights.silhouette" :step="0.05" :min="0" :max="1" :precision="2" @change="onWeightInput"></el-input-number>
                                             </div>
                                         </div>
@@ -321,13 +292,8 @@
 
                             <el-form-item v-if="['Hierarchical', 'Mclust', 'Density'].indexOf(settingsForm.clusterType) !== -1">
                                 <div class="field-label-row">
-                                    <span class="field-label-text">epsQuantile</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content" style="max-width: 280px">
-                                            Quantile of k-nearest-neighbor distances used to determine the DBSCAN neighborhood density radius (eps).
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.eps_quantile.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.eps_quantile.description')" :max-width="280" />
                                 </div>
                                 <el-input-number size="small" v-model="settingsForm.epsQuantile" :step="0.05" :min="0" :max="1"></el-input-number>
                             </el-form-item>
@@ -336,36 +302,30 @@
                                 <el-form-item>
                                     <div class="switch-row">
                                         <span class="field-label-text">
-                                            Exclude outliers
-                                            <el-tooltip placement="top">
-                                                <div slot="content">Exclude DBSCAN-detected sparse outliers before clustering.</div>
-                                                <i class="el-icon-question"></i>
-                                            </el-tooltip>
+                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.exclude_outliers.title") }}
+                                            <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.exclude_outliers.description')" />
                                         </span>
                                         <el-switch v-model="settingsForm.excludeOutliers"></el-switch>
                                     </div>
                                 </el-form-item>
-                                <el-form-item label="Cluster groups">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.cluster_groups_label')">
                                     <el-input-number size="small" v-model="settingsForm.clustGroups" :step="1" :min="2" :max="128"></el-input-number>
                                 </el-form-item>
                             </template>
                         </el-collapse-item>
 
-                        <el-collapse-item title="Preprocessing & Split" name="preprocessingOptions">
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.sections.preprocessing_split')" name="preprocessingOptions">
                             <preprocess-controls
                                 v-model="selectedPreProcess"
                                 :has-na="datasetHasNa"
-                                tooltip-text="Apply assay transforms and caret preprocessing before UMAP. When Partition split < 100%, preprocessing is fit strictly on Training rows to prevent data leakage."
+                                :tooltip-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.preprocess_tooltip')"
                             />
 
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Remove NA
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Drop rows with missing (NA) values before calculating UMAP.</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.remove_na.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.remove_na.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.removeNA"></el-switch>
                                 </div>
@@ -373,13 +333,8 @@
 
                             <el-form-item>
                                 <div class="field-label-row">
-                                    <span class="field-label-text">Partition split (%)</span>
-                                    <el-tooltip placement="top">
-                                        <div slot="content">
-                                            Used when a grouping variable is selected to fit supervised UMAP on the Training split and project Testing samples.
-                                        </div>
-                                        <i class="el-icon-question"></i>
-                                    </el-tooltip>
+                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.partition_split.title") }}</span>
+                                    <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.partition_split.description')" />
                                 </div>
                                 <el-slider
                                     v-model="settingsForm.selectedPartitionSplit"
@@ -394,21 +349,23 @@
                             </el-form-item>
                         </el-collapse-item>
 
-                        <el-collapse-item title="Dataset Analysis" name="datasetAnalysisSettings">
-                            <el-form-item label="Dataset analysis type">
-                                <el-select size="small" v-model="settingsForm.datasetAnalysisType" placeholder="Select">
-                                    <el-option v-for="item in settingsOptions.datasetAnalysisType" :key="item.id" :label="item.label" :value="item.id"></el-option>
+                        <el-collapse-item :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.sections.dataset_analysis')" name="datasetAnalysisSettings">
+                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.dataset_analysis_type.label')">
+                                <el-select size="small" v-model="settingsForm.datasetAnalysisType" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.select_placeholder')">
+                                    <el-option
+                                        v-for="item in settingsOptions.datasetAnalysisType"
+                                        :key="item.id"
+                                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.dataset_analysis_type.options.' + item.id)"
+                                        :value="item.id"
+                                    ></el-option>
                                 </el-select>
                             </el-form-item>
 
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Grouped display
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Display mean values per cluster on the heatmap (scaled by row when enabled).</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.grouped_display.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.grouped_display.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.datasetAnalysisGrouped"></el-switch>
                                 </div>
@@ -417,11 +374,8 @@
                             <el-form-item v-if="['Hierarchical', 'Mclust', 'Density'].indexOf(settingsForm.clusterType) !== -1">
                                 <div class="switch-row">
                                     <span class="field-label-text">
-                                        Remove outliers downstream
-                                        <el-tooltip placement="top">
-                                            <div slot="content">Exclude outlier cluster rows from the heatmap display and exported ML dataset.</div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
+                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.remove_outliers_downstream.title") }}
+                                        <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.remove_outliers_downstream.description')" />
                                     </span>
                                     <el-switch v-model="settingsForm.datasetAnalysisRemoveOutliersDownstream"></el-switch>
                                 </div>
@@ -429,9 +383,9 @@
 
                             <el-form-item
                                 v-if="settingsForm.datasetAnalysisType === 'heatmap' && datasetAnalysisSortColumnOptions.length > 0"
-                                label="Sort column"
+                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.sort_column_label')"
                             >
-                                <el-select size="small" v-model="settingsForm.datasetAnalysisSortColumn" filterable placeholder="Select">
+                                <el-select size="small" v-model="settingsForm.datasetAnalysisSortColumn" filterable :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.select_placeholder')">
                                     <el-option
                                         v-for="item in datasetAnalysisSortColumnOptions"
                                         :key="item.id"
@@ -443,7 +397,7 @@
 
                             <el-row v-if="settingsForm.datasetAnalysisType === 'cluster'" class="settings-mini-grid">
                                 <el-col :span="12">
-                                    <el-form-item label="Cluster linkage">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.cluster_linkage_label')">
                                         <el-select
                                             size="small"
                                             v-model="settingsForm.datasetAnalysisClustLinkage"
@@ -459,7 +413,7 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Cluster ordering">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.cluster_ordering_label')">
                                         <el-select
                                             size="small"
                                             v-model="settingsForm.datasetAnalysisClustOrdering"
@@ -480,7 +434,7 @@
 
                     <div class="pandora-action-buttons">
                         <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
+                            {{ $t("globals.buttons.reset_defaults") }}
                         </el-button>
                         <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
                             <div slot="content">
@@ -492,10 +446,10 @@
                             </el-button>
                         </el-tooltip>
                         <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
+                            {{ $t("globals.buttons.cancel") }}
                         </el-button>
                         <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image") }}
                         </el-button>
                     </div>
                 </el-form>
@@ -503,16 +457,16 @@
 
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
                 <discovery-workbench-shell
-                    title="UMAP Embedding Workbench"
+                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.workbench.title')"
                     :kpi-cards="workbenchKpiCards"
                     :stage-view.sync="workbenchStageView"
                     :interactive-disabled="!hasInteractiveScatter"
-                    style-button-label="R Style"
-                    style-drawer-title="Publication R Plot Style"
+                    :style-button-label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.workbench.style_button')"
+                    :style-drawer-title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.workbench.style_drawer_title')"
                 >
                     <div slot="bar-actions" class="dwb-bar-actions-inline">
                         <span v-if="isPlotCached" class="scatter-cache-chip">
-                            <i class="el-icon-time"></i> Cached
+                            <i class="el-icon-time"></i> {{ $t("globals.common.cached") }}
                         </span>
                         <el-button
                             v-if="hasUmapPlots || hasInteractiveScatter"
@@ -522,7 +476,7 @@
                             :disabled="loadingPlot"
                             @click="handleForceRerender"
                         >
-                            Re-render
+                            {{ $t("globals.common.re_render") }}
                         </el-button>
                     </div>
 
@@ -530,8 +484,8 @@
                         <el-form :model="settingsForm" size="small" class="pandora-settings-form dwb-drawer-form">
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
-                                    <el-form-item label="Theme">
-                                        <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.theme')">
+                                        <el-select v-model="settingsForm.theme" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.select_placeholder')">
                                             <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
                                                 <span style="float: left">{{ item.name }}</span>
                                                 <span style="float: right; color: #8492a6; font-size: 13px">
@@ -553,8 +507,8 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Color">
-                                        <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.color')">
+                                        <el-select v-model="settingsForm.colorPalette" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.select_placeholder')">
                                             <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
                                                 <span style="float: left">{{ item.value }}</span>
                                                 <span style="float: right; color: #8492a6; font-size: 13px">
@@ -566,7 +520,7 @@
                                                                 style="height: 125px"
                                                             />
                                                             <br />
-                                                            <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                                            <span style="max-width: 150px; display: block">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.colorblind", { value: item.colorblind ? $t("globals.common.yes") : $t("globals.common.no") }) }}</span>
                                                         </div>
                                                         <span class="el-icon-info"></span>
                                                     </el-tooltip>
@@ -576,29 +530,34 @@
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="24">
-                                    <el-form-item label="Legend position">
-                                        <el-select v-model="settingsForm.legendPosition" size="small" placeholder="Select">
-                                            <el-option v-for="item in settingsOptions.legendPosition" :key="item.id" :label="item.label" :value="item.id"></el-option>
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.legend_position.label')">
+                                        <el-select v-model="settingsForm.legendPosition" size="small" :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.select_placeholder')">
+                                            <el-option
+                                                v-for="item in settingsOptions.legendPosition"
+                                                :key="item.id"
+                                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.legend_position.options.' + item.id)"
+                                                :value="item.id"
+                                            ></el-option>
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Font size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.font_size')">
                                         <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Point size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.point_size')">
                                         <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.5" :max="10"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Ratio">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.ratio')">
                                         <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
-                                    <el-form-item label="Plot size">
+                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.plot_size')">
                                         <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
                                     </el-form-item>
                                 </el-col>
@@ -606,7 +565,7 @@
 
                             <div class="dwb-drawer-footer">
                                 <el-button type="primary" size="small" round icon="el-icon-refresh" :disabled="loadingPlot" @click="redrawImage">
-                                    Apply &amp; Re-render
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.apply_and_rerender") }}
                                 </el-button>
                             </div>
                         </el-form>
@@ -636,10 +595,10 @@
                                 <el-row :gutter="12">
                                     <el-col :span="24" style="margin-bottom: 10px; text-align: left;">
                                         <span class="tab_intro_text" v-if="plotData.isMain">
-                                            Unsupervised UMAP embedding — numeric features are projected into 2D so that similar samples appear closer together.
+                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.unsupervised_intro") }}
                                         </span>
                                         <span class="tab_intro_text" v-else>
-                                            Supervised UMAP embedding (metric learning) grouped by "{{ plotData.name }}" — class labels and numeric features guide the projection so similar samples cluster together.
+                                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.supervised_intro", { name: plotData.name }) }}
                                             <div v-if="plotData.text" class="umap-split-meta">{{ plotData.text }}</div>
                                         </span>
                                     </el-col>
@@ -666,11 +625,11 @@
                                                 <plot-viewer
                                                     :key="'umap-split-pub-train-' + plotIndex"
                                                     :src="plotData.trainUrl"
-                                                    :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
-                                                    :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
+                                                    :title="plotData.testUrl ? $t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.training_title', { name: plotData.name }) : plotData.name"
+                                                    :caption="plotData.isMain ? $t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.unsupervised_caption') : $t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.supervised_train_caption')"
                                                     :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
                                                     :loading="loadingPlot"
-                                                    loading-text="Computing UMAP embedding..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                                                     :error-message="plotError"
                                                     :show-svg-download="Boolean(plotData.trainHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.trainSvgKey)"
@@ -686,11 +645,11 @@
                                                     :key="'umap-split-pub-test-' + plotIndex"
                                                     class="dwb-split-stack-gap"
                                                     :src="plotData.testUrl"
-                                                    :title="plotData.name + ' — Testing'"
-                                                    caption="Supervised UMAP embedding (Testing projection)"
+                                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.testing_title', { name: plotData.name })"
+                                                    :caption="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.supervised_test_caption')"
                                                     :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
                                                     :loading="loadingPlot"
-                                                    loading-text="Computing UMAP embedding..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                                                     :show-svg-download="Boolean(plotData.testHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.testSvgKey)"
                                                     :cached="isPlotCached"
@@ -728,11 +687,11 @@
                                                 <plot-viewer
                                                     :key="'umap-pub-train-' + plotIndex"
                                                     :src="plotData.trainUrl"
-                                                    :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
-                                                    :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
+                                                    :title="plotData.testUrl ? $t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.training_title', { name: plotData.name }) : plotData.name"
+                                                    :caption="plotData.isMain ? $t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.unsupervised_caption') : $t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.supervised_train_caption')"
                                                     :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
                                                     :loading="loadingPlot"
-                                                    loading-text="Computing UMAP embedding..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                                                     :error-message="plotError"
                                                     :show-svg-download="Boolean(plotData.trainHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.trainSvgKey)"
@@ -749,11 +708,11 @@
                                                 <plot-viewer
                                                     :key="'umap-pub-test-' + plotIndex"
                                                     :src="plotData.testUrl"
-                                                    :title="plotData.name + ' — Testing'"
-                                                    caption="Supervised UMAP embedding (Testing projection)"
+                                                    :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.testing_title', { name: plotData.name })"
+                                                    :caption="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.supervised_test_caption')"
                                                     :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
                                                     :loading="loadingPlot"
-                                                    loading-text="Computing UMAP embedding..."
+                                                    :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                                                     :show-svg-download="Boolean(plotData.testHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.testSvgKey)"
                                                     :cached="isPlotCached"
@@ -773,18 +732,18 @@
                         <plot-viewer
                             v-else
                             :src="''"
-                            title="UMAP Embedding"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_main.title')"
                             :loading="loadingPlot"
-                            loading-text="Computing UMAP embedding..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-flag"
-                            empty-title="No UMAP embedding generated yet"
-                            empty-description="Computes a fast 2D Uniform Manifold Approximation and Projection (unsupervised by default, plus supervised metric learning tabs when grouping variables are selected)."
-                            empty-hint="Optional: pick a grouping variable and lower Partition split below 100% to project held-out test samples without data leakage."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_main.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_main.empty_description')"
+                            :empty-hint="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_main.empty_hint')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -801,10 +760,10 @@
                         <div v-if="plot_data.umap_cluster_plot_url">
                             <div class="tab_intro_text_umap">
                                 <span>
-                                    Clustered UMAP plot using <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> clustering.
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.intro_prefix") }} <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.intro_suffix") }}
                                 </span>
                                 <el-tag size="small" type="info">
-                                    Space:
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.space_label") }}
                                     <strong>
                                         {{
                                             (plot_data.clusterSpace || settingsForm.clusterSpace) === "high_dim"
@@ -814,13 +773,13 @@
                                     </strong>
                                 </el-tag>
                                 <el-tag v-if="plot_data.num_clusters !== false && plot_data.num_clusters !== null" size="small" type="primary">
-                                    Clusters: <strong>{{ plot_data.num_clusters }}</strong>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.clusters_label") }} <strong>{{ plot_data.num_clusters }}</strong>
                                 </el-tag>
                                 <el-tag v-if="plot_data.avg_silhouette_score !== false && plot_data.avg_silhouette_score !== null" size="small" type="info">
-                                    Avg. silhouette: <strong>{{ plot_data.avg_silhouette_score }}</strong>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.avg_silhouette_label") }} <strong>{{ plot_data.avg_silhouette_score }}</strong>
                                 </el-tag>
                                 <el-tag v-if="plot_data.modularity !== false && plot_data.modularity !== null" size="small" type="success">
-                                    Modularity: <strong>{{ plot_data.modularity }}</strong>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.modularity_label") }} <strong>{{ plot_data.modularity }}</strong>
                                 </el-tag>
                                 <div v-if="plot_data.saveDatasetHash !== false" class="cluster-header-actions">
                                     <el-button
@@ -849,7 +808,7 @@
                                 type="card"
                                 class="tab-container-third-vertical"
                             >
-                                <el-tab-pane v-if="plot_data.umap_cluster_plot_url" label="Clusters" name="c_umap_clusters">
+                                <el-tab-pane v-if="plot_data.umap_cluster_plot_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.clusters')" name="c_umap_clusters">
                                     <div
                                         v-if="stage.effectiveView === 'split' && getClusteredInteractiveData()"
                                         key="umap-split-cluster"
@@ -871,10 +830,10 @@
                                             <plot-viewer
                                                 key="umap-split-pub-cluster"
                                                 :src="plot_data.umap_cluster_plot_url"
-                                                :title="'Clustered UMAP (' + (plot_data.clusteringMethod || settingsForm.clusterType) + ')'"
+                                                :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.clustered_title', { method: plot_data.clusteringMethod || settingsForm.clusterType })"
                                                 :filename="getBaseFilename() + '_umap_clusters'"
                                                 :loading="loadingPlot"
-                                                loading-text="Computing UMAP clustering..."
+                                                :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
                                                 :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
                                                 :resolve-svg="makeSvgResolver('umap_cluster_plot')"
                                                 :cached="isPlotCached"
@@ -904,10 +863,10 @@
                                         v-else
                                         key="umap-pub-cluster"
                                         :src="plot_data.umap_cluster_plot_url"
-                                        :title="'Clustered UMAP (' + (plot_data.clusteringMethod || settingsForm.clusterType) + ')'"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.clustered_title', { method: plot_data.clusteringMethod || settingsForm.clusterType })"
                                         :filename="getBaseFilename() + '_umap_clusters'"
                                         :loading="loadingPlot"
-                                        loading-text="Computing UMAP clustering..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
                                         :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
                                         :resolve-svg="makeSvgResolver('umap_cluster_plot')"
                                         :cached="isPlotCached"
@@ -917,13 +876,13 @@
                                         @download-svg="downloadSvgKey('umap_cluster_plot', getBaseFilename() + '_umap_clusters')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_url" label="Features" name="c_umap_features" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.features')" name="c_umap_features" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_url"
-                                        title="Cluster Feature Means"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.feature_means_title')"
                                         :filename="getBaseFilename() + '_umap_cluster_feature_means'"
                                         :loading="loadingPlot"
-                                        loading-text="Computing UMAP clustering..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means')"
                                         :cached="isPlotCached"
@@ -933,13 +892,13 @@
                                         @download-svg="downloadSvgKey('cluster_features_means', getBaseFilename() + '_umap_cluster_feature_means')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url" label="FoldChange" name="c_umap_fold_change" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.fold_change')" name="c_umap_fold_change" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_separated_url"
-                                        title="Cluster Feature Fold Change (Separated)"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.fold_change_title')"
                                         :filename="getBaseFilename() + '_umap_cluster_fold_change'"
                                         :loading="loadingPlot"
-                                        loading-text="Computing UMAP clustering..."
+                                        :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_separated_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means_separated')"
                                         :cached="isPlotCached"
@@ -954,16 +913,16 @@
                         <plot-viewer
                             v-else
                             :src="''"
-                            title="Clustered UMAP Analysis"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_clustered.title')"
                             :loading="loadingPlot"
-                            loading-text="Running UMAP & clustering..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.running_umap')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-share"
-                            empty-title="No clustered UMAP plot yet"
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_clustered.empty_title')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -1000,15 +959,15 @@
                             :src="''"
                             :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.markers')"
                             :loading="loadingPlot"
-                            loading-text="Computing cluster marker differential statistics..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_markers.loading')"
                             :error-message="plotError"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-data"
-                            empty-title="No cluster markers computed yet"
-                            empty-description="Run UMAP clustering to discover one-vs-rest BH-FDR marker features and top marker heatmaps."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_markers.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_markers.empty_description')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -1024,20 +983,20 @@
                     >
                         <plot-viewer
                             :src="plot_data.umap_cluster_heatmap_plot_url"
-                            title="Heatmap of Clustered UMAP on Main Data"
+                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.heatmap.title')"
                             :filename="getBaseFilename() + '_umap_cluster_heatmap'"
                             :loading="loadingPlot"
-                            loading-text="Generating cluster heatmap..."
+                            :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.heatmap.loading')"
                             :error-message="plotError"
                             :show-svg-download="Boolean(plot_data.umap_cluster_heatmap_plot_has_svg)"
                             :resolve-svg="makeSvgResolver('umap_cluster_heatmap_plot')"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-grid"
-                            empty-title="No cluster heatmap yet"
-                            empty-description="Shows feature expression across discovered UMAP clusters with options to export or launch supervised SIMON ML."
+                            :empty-title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.heatmap.empty_title')"
+                            :empty-description="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.heatmap.empty_description')"
                             :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
@@ -1049,7 +1008,7 @@
                                 @command="handleDatasetAction"
                             >
                                 <el-button type="primary" size="mini" :loading="mlActionLoading">
-                                    Dataset Actions <i class="el-icon-arrow-down el-icon--right"></i>
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.dataset_actions") }} <i class="el-icon-arrow-down el-icon--right"></i>
                                 </el-button>
                                 <el-dropdown-menu slot="dropdown">
                                     <el-dropdown-item command="analyzeSimon">
@@ -1094,8 +1053,6 @@ import plotThemes from "@/assets/plots/themes.json";
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
 
-const CANCEL_NOTICE =
-    "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/umap/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
 const PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
@@ -1351,10 +1308,10 @@ export default {
                 theme: plotThemes,
                 colorPalette: plotColorPalettes,
                 clusterType: [
-                    { value: "Louvain", name: "KNN graph and Louvain", description: "KNN graph and Louvain community detection" },
-                    { value: "Hierarchical", name: "Hierarchical clustering", description: "Ward/linkage agglomerative clustering on 2D or high-dim space." },
-                    { value: "Mclust", name: "Mclust", description: "Gaussian finite mixture model-based clustering." },
-                    { value: "Density", name: "Density-based clustering", description: "DBSCAN density reachability and connectivity clustering." }
+                    { value: "Louvain" },
+                    { value: "Hierarchical" },
+                    { value: "Mclust" },
+                    { value: "Density" }
                 ],
                 clustLinkage: [
                     { id: "single" },
@@ -1367,36 +1324,20 @@ export default {
                     { id: "ward.D" }
                 ],
                 pickBestClusterMethod: [
-                    {
-                        value: "SIMON",
-                        name: "SIMON",
-                        description: "Runs SIMON analysis and selects the best clustering by weighted AUROC, modularity, and silhouette scores."
-                    },
-                    {
-                        value: "Modularity",
-                        name: "Modularity",
-                        description: "Optimizes clustering based on the modularity score measuring strength of cluster separation."
-                    },
-                    {
-                        value: "Silhouette",
-                        name: "Silhouette",
-                        description: "Evaluates clustering by average silhouette score indicating intra-cluster cohesion."
-                    },
-                    {
-                        value: "Overall",
-                        name: "Overall",
-                        description: "Combines modularity, silhouette, Davies-Bouldin, and Calinski-Harabasz metrics."
-                    }
+                    { value: "SIMON" },
+                    { value: "Modularity" },
+                    { value: "Silhouette" },
+                    { value: "Overall" }
                 ],
                 clustOrdering: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }],
                 datasetAnalysisType: [
-                    { id: "heatmap", label: "Heatmap" },
-                    { id: "cluster", label: "Clustered Hierarchical Analysis" }
+                    { id: "heatmap" },
+                    { id: "cluster" }
                 ],
                 legendPosition: [
-                    { id: "left", label: "Left" },
-                    { id: "right", label: "Right" },
-                    { id: "none", label: "None" }
+                    { id: "left" },
+                    { id: "right" },
+                    { id: "none" }
                 ]
             },
 
@@ -1425,20 +1366,30 @@ export default {
             var pd = this.plot_data || {};
             var method = pd.clusteringMethod || (this.settingsForm && this.settingsForm.clusterType) || "Louvain";
             var rawSpace = pd.clusterSpace || (this.settingsForm && this.settingsForm.clusterSpace) || "high_dim";
-            var spaceLabel = rawSpace === "high_dim" ? "High-Dim" : "2D";
-            var methodSub = pd.clusteringMethod ? "Active clustering run" : "Configured clustering";
+            var spaceLabel = rawSpace === "high_dim"
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.space_high_dim")
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.space_2d");
+            var methodSub = pd.clusteringMethod
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.active_clustering_run")
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.configured_clustering");
 
             var nClusters = toFiniteNumber(pd.num_clusters);
             var mainInteractive = this.interactiveData && this.interactiveData.main_plot ? this.interactiveData.main_plot : null;
             var nSamples = mainInteractive && Array.isArray(mainInteractive.x) ? mainInteractive.x.length : null;
             var clustersVal = nClusters !== null ? String(Math.round(nClusters)) : "—";
-            var clustersSub = nSamples !== null ? nSamples + " embedded samples" : "Run UMAP to discover";
+            var clustersSub = nSamples !== null
+                ? this.$tc("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.embedded_samples", nSamples, { count: nSamples })
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.run_to_discover");
 
             var sil = toFiniteNumber(pd.avg_silhouette_score);
             var silVal = sil !== null ? sil.toFixed(3) : "—";
             var silSub = sil !== null
-                ? (sil >= 0.5 ? "Strong cohesion" : (sil >= 0.25 ? "Moderate cohesion" : "Weak separation"))
-                : "Cluster cohesion (-1 to 1)";
+                ? (sil >= 0.5
+                    ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.strong_cohesion")
+                    : (sil >= 0.25
+                        ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.moderate_cohesion")
+                        : this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.weak_separation")))
+                : this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.cohesion_range");
 
             var mod = toFiniteNumber(pd.modularity);
             var knn = toFiniteNumber(this.settingsForm ? this.settingsForm.knn_clusters : null);
@@ -1446,14 +1397,16 @@ export default {
             var pickMethod = this.settingsForm && this.settingsForm.pickBestClusterMethod ? this.settingsForm.pickBestClusterMethod : "Modularity";
             var fourthVal = mod !== null ? mod.toFixed(3) : ("k = " + knnText);
             var fourthSub = mod !== null
-                ? "kNN: " + knnText + " · " + pickMethod
-                : (method === "Louvain" ? "Louvain graph neighbors" : "Configured neighbors");
+                ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.knn_method_sub", { knn: knnText, method: pickMethod })
+                : (method === "Louvain"
+                    ? this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.louvain_neighbors")
+                    : this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.configured_neighbors"));
 
             return [
-                { label: "Method & Space", value: method + " · " + spaceLabel, sub: methodSub, tone: "blue" },
-                { label: "Clusters Found", value: clustersVal, sub: clustersSub, tone: "emerald" },
-                { label: "Mean Silhouette", value: silVal, sub: silSub, tone: "amber" },
-                { label: "Modularity / kNN", value: fourthVal, sub: fourthSub, tone: "slate" }
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.method_space_label"), value: method + " · " + spaceLabel, sub: methodSub, tone: "blue" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.clusters_found_label"), value: clustersVal, sub: clustersSub, tone: "emerald" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.mean_silhouette_label"), value: silVal, sub: silSub, tone: "amber" },
+                { label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.kpi.modularity_knn_label"), value: fourthVal, sub: fourthSub, tone: "slate" }
             ];
         },
         selectedFiles: {
@@ -1528,7 +1481,7 @@ export default {
         },
         datasetAnalysisSortColumnOptions() {
             var seen = Object.create(null);
-            var out = [{ id: "pandora_cluster", label: "pandora_cluster (Cluster)" }];
+            var out = [{ id: "pandora_cluster", label: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.form.sort_column_cluster_label") }];
             seen.pandora_cluster = true;
             var sources = [
                 this.settingsForm.groupingVariables,
@@ -1633,18 +1586,19 @@ export default {
             if (preset && Array.isArray(preset.items)) {
                 var filtered = removeColumnsByKeys(preset.items.slice(), this.settingsForm.groupingVariables);
                 this.settingsForm.selectedColumns = removeColumnsByKeys(filtered, this.settingsForm.excludedColumns);
-                this.$message.success("Selected " + this.settingsForm.selectedColumns.length + " clean numeric UMAP columns.");
+                var count = this.settingsForm.selectedColumns.length;
+                this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.preset_selected", count, { count: count }));
             }
         },
         onGuideExcludeColumns(cols) {
             var toDrop = removeColumnsByKeys(cols, this.settingsForm.groupingVariables);
             this.settingsForm.excludedColumns = mergeUniqueColumns(this.settingsForm.excludedColumns, toDrop);
             this.settingsForm.selectedColumns = removeColumnsByKeys(this.settingsForm.selectedColumns, toDrop);
-            this.$message.success("Excluded " + toDrop.length + " ID / constant column(s) from UMAP.");
+            this.$message.success(this.$tc("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.columns_excluded", toDrop.length, { count: toDrop.length }));
         },
         onGuideApplyPreProcess(methods) {
             this.selectedPreProcess = Array.isArray(methods) ? methods.slice() : [];
-            this.$message.success("Applied preprocessing: " + this.selectedPreProcess.join(", ") + ".");
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.preprocess_applied", { methods: this.selectedPreProcess.join(", ") }));
         },
         onGuideApplyStarter(payload) {
             var s = payload && payload.starter ? payload.starter : null;
@@ -1662,7 +1616,7 @@ export default {
             if (Array.isArray(s.preProcess)) {
                 this.selectedPreProcess = s.preProcess.slice();
             }
-            this.$message.success("Applied Smart Guide starter: " + s.summary);
+            this.$message.success(this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.starter_applied", { summary: s.summary }));
             if (payload.andPlot) {
                 this.$nextTick(() => {
                     this.redrawImage();
@@ -1995,13 +1949,21 @@ export default {
             }
             import("@/vendor/Export2Excel")
                 .then((excel) => {
-                    const tHeader = ["Feature", "Remapped", "Unique values", "Numeric", "Zero variance", "10% Unique", "NA percentage"];
-                    const filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
+                    var tHeader = [
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.export_headers.feature"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.export_headers.remapped"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.export_headers.unique_values"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.export_headers.numeric"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.export_headers.zero_variance"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.export_headers.unique_10p"),
+                        this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.export_headers.na_percentage")
+                    ];
+                    var filterVal = ["original", "remapped", "unique_count", "valid_numeric", "valid_zv", "valid_10p", "na_percentage"];
                     excel.export_json_to_excel(tHeader, this.formatJson(filterVal, exportData), this.getBaseFilename() + "_column_info");
                 })
                 .catch((err) => {
                     console.error("Failed to export column table:", err);
-                    this.$message.error("Unable to export column metadata.");
+                    this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.export_table_failed"));
                 });
         },
         formatJson(filterVal, jsonData) {
@@ -2021,7 +1983,7 @@ export default {
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
-                        message: CANCEL_NOTICE,
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.request_canceled"),
                         type: "info",
                         duration: 5000,
                         showClose: true
@@ -2139,35 +2101,39 @@ export default {
                 return;
             }
             if (this.$config && this.$config.isDemoServer) {
-                this.$message.warning("Workspace export is disabled in demo mode.");
+                this.$message.warning(this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.demo_export_disabled"));
                 return;
             }
             var defaultName = this.getBaseFilename().toLowerCase() + "_umap_clustered.csv";
             var self = this;
             var saveHash = this.plot_data.saveDatasetHash;
-            this.$prompt("Please enter new file name", "Dataset name", {
-                confirmButtonText: "OK",
-                cancelButtonText: "Cancel",
-                inputValue: defaultName
-            })
+            this.$prompt(
+                this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.prompt_file_name_message"),
+                this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.prompt_file_name_title"),
+                {
+                    confirmButtonText: this.$t("globals.buttons.ok"),
+                    cancelButtonText: this.$t("globals.buttons.cancel"),
+                    inputValue: defaultName
+                }
+            )
                 .then(function(promptResult) {
                     var value = promptResult && promptResult.value ? promptResult.value : defaultName;
                     self.mlActionLoading = true;
                     return getDatasetTempPath({ objectHash: saveHash })
                         .then(function(response) {
                             if (!response || !response.data || response.data.success !== true) {
-                                throw new Error("Invalid temporary artifact response");
+                                throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.invalid_artifact_response"));
                             }
                             var artifactHash = resolveTempArtifactToken(response.data.message, saveHash);
                             if (!artifactHash) {
-                                throw new Error("Missing artifact object hash");
+                                throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.missing_artifact_hash"));
                             }
                             return uploadTempToWorkspace(artifactHash, value);
                         })
                         .then(function(resp) {
                             self.mlActionLoading = false;
                             if (resp && resp.data && resp.data.success === true) {
-                                self.$message.success("Dataset saved to Workspace");
+                                self.$message.success(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.dataset_saved_to_workspace"));
                             } else {
                                 self.$message.error(self.$t("globals.errors.request_general"));
                             }
@@ -2178,7 +2144,7 @@ export default {
                         });
                 })
                 .catch(function() {
-                    self.$message.info("Dataset export canceled");
+                    self.$message.info(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.dataset_export_canceled"));
                 });
         },
         handleDatasetAction(command) {
@@ -2195,7 +2161,7 @@ export default {
                 return;
             }
             if (this.$config && this.$config.isDemoServer) {
-                this.$message.warning("Workspace export is disabled in demo mode.");
+                this.$message.warning(this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.demo_export_disabled"));
                 return;
             }
             var excludedSet = Object.create(null);
@@ -2240,23 +2206,23 @@ export default {
             getDatasetTempPath({ objectHash: saveHash })
                 .then(function(response) {
                     if (!response || !response.data || response.data.success !== true) {
-                        throw new Error("Invalid temporary artifact response");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.invalid_artifact_response"));
                     }
                     var artifactHash = resolveTempArtifactToken(response.data.message, saveHash);
                     if (!artifactHash) {
-                        throw new Error("Missing artifact object hash");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.missing_artifact_hash"));
                     }
                     return uploadTempToWorkspace(artifactHash, newFileName);
                 })
                 .then(function(uploadResp) {
                     self.mlActionLoading = false;
                     if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true || !uploadResp.data.message) {
-                        throw new Error("Could not upload clustered dataset to Workspace.");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.upload_clustered_failed"));
                     }
                     var newFile = uploadResp.data.message;
                     var fileRecord = buildWorkspaceFileRecord(newFile);
                     if (!fileRecord) {
-                        throw new Error("Invalid file metadata returned from Workspace.");
+                        throw new Error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.invalid_file_metadata"));
                     }
                     var formatted = newFile.details && newFile.details.header && newFile.details.header.formatted;
                     var entries = Array.isArray(formatted)
@@ -2303,7 +2269,7 @@ export default {
                     } catch (e) {
                         // Ignore storage errors
                     }
-                    self.$message.success('Created "' + fileRecord.basename + '" with target column pandora_cluster.');
+                    self.$message.success(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.created_clustered_dataset", { filename: fileRecord.basename }));
                     self.$router.push(
                         {
                             path: "/apps/supervised-learning/start-analysis",
@@ -2332,7 +2298,7 @@ export default {
             }
             var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
             if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.export_svg_failed"));
             }
         },
         buildQueryParams(silent) {
@@ -2413,7 +2379,7 @@ export default {
             if (hasGroupNA && settingsForm.removeNA === false) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.grouping_na_error"),
                         type: "error"
                     });
                 }
@@ -2470,7 +2436,7 @@ export default {
             if (hasFeatureNA && settingsForm.removeNA === false && !hasImputationMethod(preProcessList)) {
                 if (!silent) {
                     this.$message({
-                        message: "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
+                        message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.feature_na_error"),
                         type: "error"
                     });
                 }
@@ -2485,7 +2451,7 @@ export default {
                 if (!settingsForm.selectedColumnsSIMON || settingsForm.selectedColumnsSIMON.length === 0) {
                     if (!silent) {
                         this.$message({
-                            message: "Please select at least one column for SIMON cluster analysis.",
+                            message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.simon_columns_required"),
                             type: "warning"
                         });
                     }
@@ -2495,7 +2461,7 @@ export default {
                 if (!this.weightsValid) {
                     if (!silent) {
                         this.$message({
-                            message: "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize).",
+                            message: this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.simon_weights_invalid"),
                             type: "error"
                         });
                     }

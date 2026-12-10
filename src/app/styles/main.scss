@@ -1289,4 +1289,92 @@ div:focus {
     }
 }
 
+/* Shared contextual help labels, collapsible guides, and tooltip popper bounds */
+.pandora-field-label-row,
+.pandora-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.pandora-field-label-row {
+    margin-bottom: 3px;
+}
+
+.pandora-field-label-text {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #303133;
+    line-height: 1.35;
+}
+
+.pandora-help-collapse {
+    border: 1px solid #e6e8f0 !important;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    background: #f8f9fc;
+
+    .el-collapse-item__header {
+        height: 34px;
+        line-height: 34px;
+        padding: 0 12px;
+        background: #f8f9fc;
+        color: #4b5563;
+        font-size: 12.5px;
+        font-weight: 600;
+        border-bottom-color: #e6e8f0;
+
+        i.pandora-help-collapse-icon {
+            margin-right: 6px;
+            color: #2563eb;
+            font-size: 13px;
+        }
+    }
+
+    .el-collapse-item__wrap {
+        background: #ffffff;
+        border-bottom: none;
+    }
+
+    .el-collapse-item__content {
+        padding: 10px 14px 12px;
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: #374151;
+
+        p {
+            margin: 0 0 6px;
+
+            &:last-child {
+                margin-bottom: 0;
+            }
+        }
+
+        ul {
+            margin: 4px 0 0;
+            padding-left: 18px;
+
+            li {
+                margin-bottom: 3px;
+            }
+        }
+    }
+}
+
+.el-tooltip__popper.pandora-tooltip-popper {
+    max-width: 320px;
+    line-height: 1.48;
+    font-size: 12px;
+    padding: 8px 10px;
+}
+
+.el-popover.pandora-popover-popper {
+    line-height: 1.5;
+    font-size: 12.5px;
+    color: #334155;
+    word-break: break-word;
+}
+
 @import "./responsive.scss";

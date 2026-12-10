@@ -1,0 +1,18 @@
+{
+  "components": {
+    "AuthCaptcha": {
+      "label": "Security verification",
+      "image_alt": "Security verification code",
+      "loading_code": "Loading code...",
+      "refresh_aria": "Refresh security code",
+      "refresh_title": "Get a new code",
+      "placeholder": "Enter {length}-character code",
+      "hint": "Letters are not case-sensitive.",
+      "expires_default": "Expires in ~5 min",
+      "expired": "Code expired — refresh",
+      "expires_in": "Expires in {time}",
+      "refresh_failed": "Unable to refresh the security code. Please try again.",
+      "rate_limited": "Too many code requests. Please pause a moment."
+    }
+  }
+}

@@ -9,8 +9,8 @@
 
             <div class="stage-layer-controls">
                 <template v-if="activeView === 'folds' && effectiveOutcomeMode !== 'survival'">
-                    <el-checkbox v-model="showFoldDots" size="mini">Fold Dots</el-checkbox>
-                    <el-checkbox v-model="showHoldoutOverlay" size="mini">Holdout Marker</el-checkbox>
+                    <el-checkbox v-model="showFoldDots" size="mini">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.fold_dots") }}</el-checkbox>
+                    <el-checkbox v-model="showHoldoutOverlay" size="mini">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.holdout_marker") }}</el-checkbox>
                 </template>
 
                 <template v-if="activeView === 'tuning' && tuningModels.length > 1">
@@ -18,12 +18,12 @@
                         v-model="selectedTuningModel"
                         size="mini"
                         class="tuning-model-select"
-                        placeholder="Select model"
+                        :placeholder="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.select_model')"
                     >
                         <el-option
                             v-for="tp in tuningModels"
                             :key="tp.model"
-                            :label="tp.model + ' (' + tp.nGridPoints + ' pts)'"
+                            :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.tuning_option', { model: tp.model, count: tp.nGridPoints })"
                             :value="tp.model"
                         ></el-option>
                     </el-select>
@@ -33,11 +33,11 @@
                     size="mini"
                     plain
                     icon="el-icon-download"
-                    title="Download vector SVG of interactive benchmark chart"
+                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.svg_title')"
                     :disabled="!hasChartData"
                     @click="handleExportInteractiveSvg"
                 >
-                    SVG
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.svg") }}
                 </el-button>
 
                 <el-button
@@ -45,32 +45,32 @@
                     plain
                     :type="isPinned ? 'success' : ''"
                     :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
-                    :title="isPinned ? 'Remove interactive figure from Publication Pack' : 'Pin interactive figure to Publication Pack'"
+                    :title="isPinned ? $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.unpin_title') : $t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.pin_title')"
                     :disabled="!hasChartData"
                     @click="handleTogglePin"
                 >
-                    {{ isPinned ? "Pinned" : "+ Pin" }}
+                    {{ isPinned ? $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.pinned") : $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.pin") }}
                 </el-button>
             </div>
         </div>
 
         <div v-if="activeView === 'pairwise'" key="summary-stage-pairwise" class="pairwise-stage-wrap">
             <div v-if="modelsList.length < 2" class="pairwise-empty-box">
-                Select at least 2 trained models in Step 2 to compute paired fold-by-fold significance tests and Holm-adjusted p-values.
+                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.pairwise_empty") }}
             </div>
             <template v-else>
                 <div class="mini-panel-caption">
                     <span>
-                        Signed Mean Fold Difference (Row Model A &minus; Column Model B) on
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.pairwise_caption_prefix") }}
                         <strong>{{ metricDisplayLabel }}</strong>
-                        &middot; Stars indicate Holm-adjusted paired t-test significance (* p&lt;0.05, ** p&lt;0.01, *** p&lt;0.001)
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.pairwise_caption_suffix") }}
                     </span>
                 </div>
                 <div ref="primaryCanvas" class="echarts-canvas is-pairwise-heatmap"></div>
 
                 <div v-if="activePairwiseRows.length > 0" class="pairwise-table-wrap">
                     <div class="pairwise-table-heading">
-                        Paired Resample Hypothesis Tests ({{ metricDisplayLabel }})
+                        {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.pairwise_table_heading", { metric: metricDisplayLabel }) }}
                     </div>
                     <el-table
                         :data="activePairwiseRows"
@@ -80,15 +80,15 @@
                         :default-sort="{ prop: 'holmPVal', order: 'ascending' }"
                         style="width: 100%"
                     >
-                        <el-table-column label="Model Pair (A vs. B)" min-width="175">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.columns.model_pair')" min-width="175">
                             <template slot-scope="scope">
                                 <strong>{{ scope.row.modelA }}</strong>
-                                <span class="vs-muted"> vs. </span>
+                                <span class="vs-muted"> {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.vs") }} </span>
                                 <strong>{{ scope.row.modelB }}</strong>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="nFolds" label="Folds" width="72" align="center" sortable></el-table-column>
-                        <el-table-column prop="meanDiff" label="Mean Diff (A - B)" min-width="132" align="center" sortable>
+                        <el-table-column prop="nFolds" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.columns.folds')" width="72" align="center" sortable></el-table-column>
+                        <el-table-column prop="meanDiff" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.columns.mean_diff')" min-width="132" align="center" sortable>
                             <template slot-scope="scope">
                                 <span
                                     class="diff-pill"
@@ -98,22 +98,22 @@
                                 </span>
                             </template>
                         </el-table-column>
-                        <el-table-column label="95% Paired CI" min-width="150" align="center">
+                        <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.columns.ci_95')" min-width="150" align="center">
                             <template slot-scope="scope">
                                 [{{ formatFixed(scope.row.ciLower, 4) }}, {{ formatFixed(scope.row.ciUpper, 4) }}]
                             </template>
                         </el-table-column>
-                        <el-table-column prop="pairedTPVal" label="Paired t p" width="108" align="center" sortable>
+                        <el-table-column prop="pairedTPVal" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.columns.paired_t_p')" width="108" align="center" sortable>
                             <template slot-scope="scope">
                                 {{ formatPValue(scope.row.pairedTPVal) }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="wilcoxPVal" label="Wilcoxon p" width="108" align="center" sortable>
+                        <el-table-column prop="wilcoxPVal" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.columns.wilcoxon_p')" width="108" align="center" sortable>
                             <template slot-scope="scope">
                                 {{ formatPValue(scope.row.wilcoxPVal) }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="holmPVal" label="Holm-Adj p" width="126" align="center" sortable>
+                        <el-table-column prop="holmPVal" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.columns.holm_adj_p')" width="126" align="center" sortable>
                             <template slot-scope="scope">
                                 <el-tag
                                     size="mini"
@@ -146,29 +146,29 @@ import {
     renderEchartsOptionToSvg
 } from "@/utils/figurePack";
 
-var METRIC_LABELS = {
-    ROC: "AUROC",
-    AUC: "AUROC",
-    Sens: "Sensitivity",
+var METRIC_FULL_LABEL_KEYS = {
+    ROC: "ROC",
+    AUC: "AUC",
+    Sens: "Sens",
     Sensitivity: "Sensitivity",
-    Mean_Sensitivity: "Macro Sensitivity",
-    Spec: "Specificity",
+    Mean_Sensitivity: "Mean_Sensitivity",
+    Spec: "Spec",
     Specificity: "Specificity",
-    Mean_Specificity: "Macro Specificity",
+    Mean_Specificity: "Mean_Specificity",
     Accuracy: "Accuracy",
-    Balanced_Accuracy: "Balanced Accuracy",
-    Mean_Balanced_Accuracy: "Balanced Accuracy",
-    Kappa: "Cohen's Kappa",
-    F: "F1 Score",
-    F1: "F1 Score",
-    Mean_F1: "Macro F1",
-    logLoss: "Log Loss",
-    LogLoss: "Log Loss",
+    Balanced_Accuracy: "Balanced_Accuracy",
+    Mean_Balanced_Accuracy: "Mean_Balanced_Accuracy",
+    Kappa: "Kappa",
+    F: "F",
+    F1: "F1",
+    Mean_F1: "Mean_F1",
+    logLoss: "logLoss",
+    LogLoss: "LogLoss",
     RMSE: "RMSE",
-    Rsquared: "R-Squared",
+    Rsquared: "Rsquared",
     MAE: "MAE",
-    CIndex: "Harrell's C-Index",
-    HazardRatio: "Hazard Ratio"
+    CIndex: "CIndex",
+    HazardRatio: "HazardRatio"
 };
 
 var LOWER_BETTER_MAP = {
@@ -302,7 +302,8 @@ export default {
         },
         metricDisplayLabel: function() {
             var m = this.resolvedMetric;
-            return METRIC_LABELS[m] ? METRIC_LABELS[m] + " (" + m + ")" : m;
+            var full = this.getMetricFullLabel(m);
+            return full !== m || Object.prototype.hasOwnProperty.call(METRIC_FULL_LABEL_KEYS, m) ? full + " (" + m + ")" : m;
         },
         isLowerBetter: function() {
             return Boolean(LOWER_BETTER_MAP[this.resolvedMetric]);
@@ -337,41 +338,46 @@ export default {
             });
         },
         chartTitle: function() {
-            var mLabel = METRIC_LABELS[this.resolvedMetric] || this.resolvedMetric;
+            var mLabel = this.getMetricFullLabel(this.resolvedMetric);
             if (this.activeView === "folds") {
                 if (this.effectiveOutcomeMode === "survival") {
-                    return "Survival Concordance Benchmark (Training vs. Testing C-Index)";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.titles.survival");
                 }
-                return "Cross-Validation Fold Distributions · " + mLabel;
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.titles.folds", { metric: mLabel });
             }
             if (this.activeView === "gap") {
-                return "Training CV Mean vs. Holdout Test Generalization · " + mLabel;
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.titles.gap", { metric: mLabel });
             }
             if (this.activeView === "pairwise") {
-                return "Pairwise Resample Difference Matrix · " + mLabel;
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.titles.pairwise", { metric: mLabel });
             }
             if (this.activeView === "tuning") {
                 var tp = this.activeTuningProfile;
-                return (tp ? tp.model : "Model") + " · Hyperparameter Tuning Profile (" + mLabel + ")";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.titles.tuning", {
+                    model: tp ? tp.model : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.titles.model_fallback"),
+                    metric: mLabel
+                });
             }
-            return "Model Benchmark & CV Diagnostics";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.titles.default");
         },
         chartSubtitle: function() {
             if (this.activeView === "folds") {
                 if (this.effectiveOutcomeMode === "survival") {
-                    return "Dashed line marks 0.50 non-informative concordance";
+                    return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.subtitles.survival");
                 }
-                return "Boxplot median & IQR with individual CV fold evaluations";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.subtitles.folds");
             }
             if (this.activeView === "gap") {
-                return "Dumbbell gap highlights holdout calibration vs. potential overfitting";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.subtitles.gap");
             }
             if (this.activeView === "pairwise") {
-                return "Holm-Bonferroni adjusted paired t-test & Wilcoxon signed-rank p-values";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.subtitles.pairwise");
             }
             if (this.activeView === "tuning") {
                 var tp = this.activeTuningProfile;
-                return tp && tp.bestTuneLabel ? "Winning bestTune: " + tp.bestTuneLabel : "Grid CV score +/- 1 SD";
+                return tp && tp.bestTuneLabel
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.subtitles.tuning_best", { label: tp.bestTuneLabel })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.subtitles.tuning_default");
             }
             return "";
         },
@@ -422,6 +428,9 @@ export default {
         },
         selectedTuningModel: function() {
             this.scheduleRender();
+        },
+        "$i18n.locale": function() {
+            this.scheduleRender();
         }
     },
     mounted: function() {
@@ -463,6 +472,12 @@ export default {
         this.disposeCharts();
     },
     methods: {
+        getMetricFullLabel: function(metricKey) {
+            if (Object.prototype.hasOwnProperty.call(METRIC_FULL_LABEL_KEYS, metricKey)) {
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.metrics_full." + METRIC_FULL_LABEL_KEYS[metricKey]);
+            }
+            return metricKey;
+        },
         formatFixed: function(v, d) {
             return fmtNum(v, d);
         },
@@ -630,12 +645,16 @@ export default {
                 });
             }
 
+            var trainCIndexLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.train_cindex");
+            var holdoutCIndexLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holdout_cindex");
+            var hrLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.hazard_ratio");
+            var logRankLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.log_rank_p");
             var opt = {
                 animationDuration: 260,
                 grid: { left: 120, right: 34, top: 36, bottom: 44, containLabel: false },
                 legend: {
                     top: 4,
-                    data: ["Training C-Index", "Holdout Test C-Index"],
+                    data: [trainCIndexLabel, holdoutCIndexLabel],
                     textStyle: { color: "#334155", fontSize: 12 }
                 },
                 tooltip: {
@@ -652,10 +671,10 @@ export default {
                             lines.push(escapeHtml(params[p].seriesName) + ": <strong>" + escapeHtml(fmtNum(params[p].value, 4)) + "</strong>");
                         }
                         if (first.hr !== null && first.hr !== undefined) {
-                            lines.push("Hazard Ratio: <strong>" + escapeHtml(fmtNum(first.hr, 3)) + "</strong>");
+                            lines.push(escapeHtml(hrLabel) + " <strong>" + escapeHtml(fmtNum(first.hr, 3)) + "</strong>");
                         }
                         if (first.lrP !== null && first.lrP !== undefined) {
-                            lines.push("Log-Rank p: <strong>" + escapeHtml(fmtPVal(first.lrP)) + "</strong>");
+                            lines.push(escapeHtml(logRankLabel) + " <strong>" + escapeHtml(fmtPVal(first.lrP)) + "</strong>");
                         }
                         return lines.join("<br/>");
                     }
@@ -664,7 +683,7 @@ export default {
                     type: "value",
                     min: 0,
                     max: 1,
-                    name: "Harrell's C-Index",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.harrells_cindex"),
                     nameLocation: "middle",
                     nameGap: 28,
                     nameTextStyle: { fontWeight: "bold", color: "#334155" },
@@ -677,7 +696,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Training C-Index",
+                        name: trainCIndexLabel,
                         type: "bar",
                         barMaxWidth: 22,
                         itemStyle: { color: "#2563eb", borderRadius: [0, 4, 4, 0] },
@@ -689,13 +708,13 @@ export default {
                                 {
                                     xAxis: 0.5,
                                     lineStyle: { color: "#64748b", type: "dashed", width: 1.5 },
-                                    label: { formatter: "Chance 0.50", color: "#475569", fontSize: 10.5 }
+                                    label: { formatter: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.chance_050"), color: "#475569", fontSize: 10.5 }
                                 }
                             ]
                         }
                     },
                     {
-                        name: "Holdout Test C-Index",
+                        name: holdoutCIndexLabel,
                         type: "bar",
                         barMaxWidth: 22,
                         itemStyle: { color: "#059669", borderRadius: [0, 4, 4, 0] },
@@ -763,7 +782,7 @@ export default {
                         scatterData.push({
                             value: [fv, i],
                             symbolOffset: [0, jitterPx],
-                            foldName: fNames[fi] || "Fold " + (fi + 1),
+                            foldName: fNames[fi] || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.fold_fallback", { index: fi + 1 }),
                             model: m.model,
                             modelLabel: m.modelLabel || m.model,
                             cvMean: entry.mean,
@@ -802,9 +821,19 @@ export default {
             var span = maxX - minX;
             var pad = span > 1e-6 ? span * 0.1 : Math.max(0.02, Math.abs(minX) * 0.05);
 
+            var self = this;
+            var cvMeanSdLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.cv_mean_sd");
+            var medianIqrLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.median_iqr");
+            var minMaxLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.min_max");
+            var holdoutTestLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holdout_test_label");
+            var foldScoreLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.fold_score");
+            var modelCvMeanLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.model_cv_mean");
+            var holdoutTestTitle = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holdout_test");
+            var holdoutScoreLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holdout_score");
+
             var series = [
                 {
-                    name: "CV Fold Boxplot",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.cv_fold_boxplot"),
                     type: "boxplot",
                     boxWidth: [14, 34],
                     data: boxData,
@@ -813,14 +842,15 @@ export default {
                             var d = param.data || {};
                             var v = Array.isArray(d.value) ? d.value : [];
                             var offset = v.length === 6 ? 1 : 0;
+                            var foldCount = Number(d.nFolds || 0);
                             var lines = [
-                                "<strong>" + escapeHtml(d.modelLabel || d.model || param.name) + "</strong> (" + escapeHtml(String(d.nFolds || 0)) + " folds)",
-                                "CV Mean +/- SD: <strong>" + escapeHtml(fmtNum(d.mean, 4)) + " +/- " + escapeHtml(fmtNum(d.sd, 4)) + "</strong>",
-                                "Median [IQR]: <strong>" + escapeHtml(fmtNum(v[2 + offset], 4)) + "</strong> [" + escapeHtml(fmtNum(v[1 + offset], 4)) + " - " + escapeHtml(fmtNum(v[3 + offset], 4)) + "]",
-                                "Min / Max: " + escapeHtml(fmtNum(v[0 + offset], 4)) + " / " + escapeHtml(fmtNum(v[4 + offset], 4))
+                                "<strong>" + escapeHtml(d.modelLabel || d.model || param.name) + "</strong> " + escapeHtml(self.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.folds_paren", foldCount, { count: foldCount })),
+                                escapeHtml(cvMeanSdLabel) + " <strong>" + escapeHtml(fmtNum(d.mean, 4)) + " +/- " + escapeHtml(fmtNum(d.sd, 4)) + "</strong>",
+                                escapeHtml(medianIqrLabel) + " <strong>" + escapeHtml(fmtNum(v[2 + offset], 4)) + "</strong> [" + escapeHtml(fmtNum(v[1 + offset], 4)) + " - " + escapeHtml(fmtNum(v[3 + offset], 4)) + "]",
+                                escapeHtml(minMaxLabel) + " " + escapeHtml(fmtNum(v[0 + offset], 4)) + " / " + escapeHtml(fmtNum(v[4 + offset], 4))
                             ];
                             if (d.holdout !== null && d.holdout !== undefined) {
-                                lines.push("Holdout Test: <strong>" + escapeHtml(fmtNum(d.holdout, 4)) + "</strong>");
+                                lines.push(escapeHtml(holdoutTestLabel) + " <strong>" + escapeHtml(fmtNum(d.holdout, 4)) + "</strong>");
                             }
                             return lines.join("<br/>");
                         }
@@ -830,7 +860,7 @@ export default {
 
             if (this.showFoldDots && scatterData.length > 0) {
                 series.push({
-                    name: "Individual CV Folds",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.individual_cv_folds"),
                     type: "scatter",
                     symbolSize: 7.5,
                     z: 4,
@@ -841,8 +871,8 @@ export default {
                             var score = Array.isArray(d.value) ? d.value[0] : null;
                             return [
                                 "<strong>" + escapeHtml(d.modelLabel || d.model) + "</strong> &middot; " + escapeHtml(d.foldName),
-                                "Fold Score: <strong>" + escapeHtml(fmtNum(score, 4)) + "</strong>",
-                                "Model CV Mean: " + escapeHtml(fmtNum(d.cvMean, 4))
+                                escapeHtml(foldScoreLabel) + " <strong>" + escapeHtml(fmtNum(score, 4)) + "</strong>",
+                                escapeHtml(modelCvMeanLabel) + " " + escapeHtml(fmtNum(d.cvMean, 4))
                             ].join("<br/>");
                         }
                     }
@@ -851,7 +881,7 @@ export default {
 
             if (this.showHoldoutOverlay && holdoutData.length > 0) {
                 series.push({
-                    name: "Holdout Test Score",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holdout_test_score"),
                     type: "scatter",
                     symbol: "diamond",
                     symbolSize: 12,
@@ -867,9 +897,9 @@ export default {
                             var d = param.data || {};
                             var score = Array.isArray(d.value) ? d.value[0] : null;
                             return [
-                                "<strong>" + escapeHtml(d.modelLabel || d.model) + "</strong> &middot; Holdout Test",
-                                "Holdout Score: <strong>" + escapeHtml(fmtNum(score, 4)) + "</strong>",
-                                "CV Mean: " + escapeHtml(fmtNum(d.cvMean, 4)) + " (Gap: " + escapeHtml(fmtSigned(d.gap, 4)) + ")"
+                                "<strong>" + escapeHtml(d.modelLabel || d.model) + "</strong> &middot; " + escapeHtml(holdoutTestTitle),
+                                escapeHtml(holdoutScoreLabel) + " <strong>" + escapeHtml(fmtNum(score, 4)) + "</strong>",
+                                escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.cv_mean_gap", { mean: fmtNum(d.cvMean, 4), gap: fmtSigned(d.gap, 4) }))
                             ].join("<br/>");
                         }
                     }
@@ -893,7 +923,9 @@ export default {
                     type: "value",
                     min: Number((minX - pad).toFixed(4)),
                     max: Number((maxX + pad).toFixed(4)),
-                    name: this.metricDisplayLabel + (this.isLowerBetter ? " (Lower is better)" : " (Higher is better)"),
+                    name: this.isLowerBetter
+                        ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.axis_lower_better", { metric: this.metricDisplayLabel })
+                        : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.axis_higher_better", { metric: this.metricDisplayLabel }),
                     nameLocation: "middle",
                     nameGap: 28,
                     nameTextStyle: { fontWeight: "bold", color: "#334155", fontSize: 12 },
@@ -982,24 +1014,30 @@ export default {
             var maxV = Math.max.apply(null, allVals);
             var pad = (maxV - minV) > 1e-6 ? (maxV - minV) * 0.12 : Math.max(0.03, Math.abs(minV) * 0.05);
 
+            var self = this;
+            var trainCvSeriesLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.train_cv_mean_sd_series");
+            var holdoutSeriesLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holdout_test_score");
+            var trainCvMeanSdLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.train_cv_mean_sd_label");
+            var holdoutScoreTitleLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holdout_test_score_label");
+            var genGapLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.generalization_gap_label");
             var formatTooltip = function(param) {
                 var d = param.data || {};
                 var gapNum = Number(d.gap);
                 var statusTxt = !isFinite(gapNum)
-                    ? "Holdout metric unavailable"
+                    ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.status_unavailable")
                     : gapNum > 0.12
-                        ? "Overfit Warning (CV exceeds Holdout by > 0.12)"
+                        ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.status_overfit")
                         : Math.abs(gapNum) <= 0.05
-                            ? "Well-Calibrated Generalization"
+                            ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.status_calibrated")
                             : gapNum < 0
-                                ? "Holdout Outperforms Training CV"
-                                : "Moderate Generalization Drift";
+                                ? self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.status_outperforms")
+                                : self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.status_moderate");
                 return [
                     "<strong>" + escapeHtml(d.modelLabel || d.model) + "</strong>",
-                    "Training CV Mean +/- SD: <strong>" + escapeHtml(fmtNum(d.cvMean, 4)) + " +/- " + escapeHtml(fmtNum(d.cvSD, 4)) + "</strong>",
-                    "Holdout Test Score: <strong>" + escapeHtml(fmtNum(d.holdout, 4)) + "</strong>",
-                    "Generalization Gap: <strong>" + escapeHtml(fmtSigned(d.gap, 4)) + "</strong>",
-                    "Status: " + escapeHtml(statusTxt)
+                    escapeHtml(trainCvMeanSdLabel) + " <strong>" + escapeHtml(fmtNum(d.cvMean, 4)) + " +/- " + escapeHtml(fmtNum(d.cvSD, 4)) + "</strong>",
+                    escapeHtml(holdoutScoreTitleLabel) + " <strong>" + escapeHtml(fmtNum(d.holdout, 4)) + "</strong>",
+                    escapeHtml(genGapLabel) + " <strong>" + escapeHtml(fmtSigned(d.gap, 4)) + "</strong>",
+                    escapeHtml(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.status_label", { status: statusTxt }))
                 ].join("<br/>");
             };
 
@@ -1008,7 +1046,7 @@ export default {
                 grid: { left: 122, right: 34, top: 38, bottom: 46, containLabel: false },
                 legend: {
                     top: 4,
-                    data: ["Training CV Mean (+/-1 SD)", "Holdout Test Score"],
+                    data: [trainCvSeriesLabel, holdoutSeriesLabel],
                     textStyle: { color: "#334155", fontSize: 12 }
                 },
                 tooltip: {
@@ -1034,7 +1072,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Gap & CV SD",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.gap_cv_sd_series"),
                         type: "custom",
                         silent: true,
                         z: 2,
@@ -1075,7 +1113,7 @@ export default {
                         data: customConnectors
                     },
                     {
-                        name: "Training CV Mean (+/-1 SD)",
+                        name: trainCvSeriesLabel,
                         type: "scatter",
                         symbol: "circle",
                         symbolSize: 11,
@@ -1085,7 +1123,7 @@ export default {
                         data: cvDots
                     },
                     {
-                        name: "Holdout Test Score",
+                        name: holdoutSeriesLabel,
                         type: "scatter",
                         symbol: "diamond",
                         symbolSize: 13,
@@ -1170,6 +1208,14 @@ export default {
                 }
             }
 
+            var self = this;
+            var selfRefLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.self_reference");
+            var meanFoldDiffLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.mean_fold_diff_label");
+            var pairedCiLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.paired_ci_95_label");
+            var pairedTLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.paired_t_p_label");
+            var wilcoxonLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.wilcoxon_p_label");
+            var holmAdjLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.holm_adj_p_label");
+
             var opt = {
                 animationDuration: 240,
                 grid: { left: 112, right: 78, top: 24, bottom: 54, containLabel: false },
@@ -1181,23 +1227,24 @@ export default {
                     formatter: function(param) {
                         var d = param.data || {};
                         if (d.isDiag) {
-                            return "<strong>" + escapeHtml(d.rowModel) + "</strong> (Self Reference = 0.000)";
+                            return "<strong>" + escapeHtml(d.rowModel) + "</strong> " + escapeHtml(selfRefLabel);
                         }
                         var meta = d.meta || {};
+                        var foldCount = Number(meta.nFolds || 0);
                         return [
-                            "<strong>" + escapeHtml(d.rowModel) + " &minus; " + escapeHtml(d.colModel) + "</strong> (" + escapeHtml(String(meta.nFolds || 0)) + " paired folds)",
-                            "Mean Fold Diff: <strong>" + escapeHtml(fmtSigned(meta.meanDiff, 4)) + "</strong>",
-                            "95% Paired CI: [" + escapeHtml(fmtNum(meta.ciLower, 4)) + ", " + escapeHtml(fmtNum(meta.ciUpper, 4)) + "]",
-                            "Paired t-test p: " + escapeHtml(fmtPVal(meta.pairedTPVal)),
-                            "Wilcoxon p: " + escapeHtml(fmtPVal(meta.wilcoxPVal)),
-                            "Holm-Adjusted p: <strong>" + escapeHtml(fmtPVal(meta.holmPVal)) + escapeHtml(sigStars(meta.holmPVal)) + "</strong>"
+                            "<strong>" + escapeHtml(d.rowModel) + " &minus; " + escapeHtml(d.colModel) + "</strong> " + escapeHtml(self.$tc("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.paired_folds_paren", foldCount, { count: foldCount })),
+                            escapeHtml(meanFoldDiffLabel) + " <strong>" + escapeHtml(fmtSigned(meta.meanDiff, 4)) + "</strong>",
+                            escapeHtml(pairedCiLabel) + " [" + escapeHtml(fmtNum(meta.ciLower, 4)) + ", " + escapeHtml(fmtNum(meta.ciUpper, 4)) + "]",
+                            escapeHtml(pairedTLabel) + " " + escapeHtml(fmtPVal(meta.pairedTPVal)),
+                            escapeHtml(wilcoxonLabel) + " " + escapeHtml(fmtPVal(meta.wilcoxPVal)),
+                            escapeHtml(holmAdjLabel) + " <strong>" + escapeHtml(fmtPVal(meta.holmPVal)) + escapeHtml(sigStars(meta.holmPVal)) + "</strong>"
                         ].join("<br/>");
                     }
                 },
                 xAxis: {
                     type: "category",
                     data: names,
-                    name: "Column Model B",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.col_model_b"),
                     nameLocation: "middle",
                     nameGap: 32,
                     nameTextStyle: { fontWeight: "bold", color: "#475569" },
@@ -1208,7 +1255,7 @@ export default {
                     type: "category",
                     data: names,
                     inverse: true,
-                    name: "Row Model A",
+                    name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.row_model_a"),
                     axisLabel: { color: "#0f172a", fontWeight: 700, fontSize: 11.5 },
                     splitArea: { show: true }
                 },
@@ -1232,7 +1279,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "Mean Fold Diff",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.mean_fold_diff_series"),
                         type: "heatmap",
                         data: heatData,
                         label: {
@@ -1294,7 +1341,7 @@ export default {
                 lineData.push({
                     value: mv,
                     sd: sv,
-                    gridLabel: labels[i] || "Grid #" + (i + 1),
+                    gridLabel: labels[i] || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.grid_fallback", { index: i + 1 }),
                     isBest: isBest
                 });
                 errorWhiskers.push([i, mv - sv, mv + sv]);
@@ -1302,7 +1349,7 @@ export default {
                     bestPoints.push({
                         value: [i, mv],
                         sd: sv,
-                        gridLabel: labels[i] || "Grid #" + (i + 1)
+                        gridLabel: labels[i] || this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.grid_fallback", { index: i + 1 })
                     });
                 }
             }
@@ -1316,14 +1363,18 @@ export default {
             var minY = Math.min.apply(null, allY);
             var maxY = Math.max.apply(null, allY);
             var padY = (maxY - minY) > 1e-6 ? (maxY - minY) * 0.14 : Math.max(0.02, Math.abs(minY) * 0.05);
-            var mLabel = METRIC_LABELS[metricKey] ? METRIC_LABELS[metricKey] + " (" + metricKey + ")" : metricKey;
+            var fullM = this.getMetricFullLabel(metricKey);
+            var mLabel = fullM !== metricKey || Object.prototype.hasOwnProperty.call(METRIC_FULL_LABEL_KEYS, metricKey) ? fullM + " (" + metricKey + ")" : metricKey;
+            var gridCvMeanLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.grid_cv_mean");
+            var winningBestTuneLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.winning_best_tune");
+            var gridConfigLabel = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.grid_config_label");
 
             var opt = {
                 animationDuration: 260,
                 grid: { left: 68, right: 28, top: 38, bottom: labels.length > 8 ? 78 : 54, containLabel: false },
                 legend: {
                     top: 4,
-                    data: ["Grid CV Mean", "Winning bestTune"],
+                    data: [gridCvMeanLabel, winningBestTuneLabel],
                     textStyle: { color: "#334155", fontSize: 12 }
                 },
                 tooltip: {
@@ -1335,7 +1386,7 @@ export default {
                         if (!Array.isArray(params) || params.length === 0) return "";
                         var p0 = null;
                         for (var k = 0; k < params.length; k++) {
-                            if (params[k].seriesName === "Grid CV Mean") {
+                            if (params[k].seriesName === gridCvMeanLabel) {
                                 p0 = params[k];
                                 break;
                             }
@@ -1343,8 +1394,8 @@ export default {
                         if (!p0) p0 = params[0];
                         var d = p0.data || {};
                         return [
-                            "<strong>" + escapeHtml(tp.model) + "</strong>" + (d.isBest ? " &middot; <span style=\"color:#fde047\">Winning bestTune</span>" : ""),
-                            "Grid Config: <strong>" + escapeHtml(d.gridLabel || p0.axisValue) + "</strong>",
+                            "<strong>" + escapeHtml(tp.model) + "</strong>" + (d.isBest ? " &middot; <span style=\"color:#fde047\">" + escapeHtml(winningBestTuneLabel) + "</span>" : ""),
+                            escapeHtml(gridConfigLabel) + " <strong>" + escapeHtml(d.gridLabel || p0.axisValue) + "</strong>",
                             escapeHtml(mLabel) + ": <strong>" + escapeHtml(fmtNum(d.value, 4)) + " +/- " + escapeHtml(fmtNum(d.sd, 4)) + "</strong>"
                         ].join("<br/>");
                     }
@@ -1369,7 +1420,7 @@ export default {
                 },
                 series: [
                     {
-                        name: "CV +/-1 SD",
+                        name: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.charts.cv_sd_series"),
                         type: "custom",
                         silent: true,
                         z: 2,
@@ -1401,7 +1452,7 @@ export default {
                         data: errorWhiskers
                     },
                     {
-                        name: "Grid CV Mean",
+                        name: gridCvMeanLabel,
                         type: "line",
                         smooth: false,
                         symbol: "circle",
@@ -1412,7 +1463,7 @@ export default {
                         data: lineData
                     },
                     {
-                        name: "Winning bestTune",
+                        name: winningBestTuneLabel,
                         type: "scatter",
                         symbol: "diamond",
                         symbolSize: 15,
@@ -1437,7 +1488,7 @@ export default {
         handleExportInteractiveSvg: function() {
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("Unable to export interactive SVG right now.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.messages.export_svg_warning"));
                 return;
             }
             var slug = (this.chartTitle || "model_benchmark")
@@ -1450,13 +1501,13 @@ export default {
             var self = this;
             if (this.isPinned) {
                 unpinFigure(this.pinSignature).then(function() {
-                    self.$message.info("Removed figure from Publication Pack.");
+                    self.$message.info(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.messages.unpinned_info"));
                 });
                 return;
             }
             var svgXml = this.buildStandaloneSvg();
             if (!svgXml) {
-                this.$message.warning("No rendered chart available to pin.");
+                this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.messages.no_chart_to_pin"));
                 return;
             }
             pinFigure({
@@ -1468,10 +1519,10 @@ export default {
                 caption: this.chartTitle + (this.chartSubtitle ? " - " + this.chartSubtitle : "")
             })
                 .then(function() {
-                    self.$message.success("Pinned interactive benchmark figure to Publication Pack.");
+                    self.$message.success(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.messages.pinned_success"));
                 })
                 .catch(function(err) {
-                    self.$message.warning((err && err.message) || "Could not pin figure.");
+                    self.$message.warning((err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.interactive.messages.pin_failed"));
                 });
         }
     }

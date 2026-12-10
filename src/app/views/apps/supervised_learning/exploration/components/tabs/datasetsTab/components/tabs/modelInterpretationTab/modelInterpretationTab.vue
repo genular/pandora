@@ -3,8 +3,8 @@
         <!-- Disabled Guard -->
         <el-alert
             v-if="isTabDisabled"
-            :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
-            description="Select at least one trained model in Step 2 above to unlock the Model Interpretation Workbench."
+            :title="$t('globals.alerts.feature_unavailable_title')"
+            :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.disabled_alert.description')"
             type="warning"
             show-icon
             :closable="false"
@@ -23,7 +23,7 @@
                     size="mini"
                     icon="el-icon-close"
                     class="iml-explain-banner-close"
-                    aria-label="Dismiss explanation notice"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.dismiss_notice_aria')"
                     @click="explainBannerText = ''"
                 ></el-button>
             </div>
@@ -37,12 +37,11 @@
                 <div class="flat-warn-copy">
                     <i class="el-icon-warning" aria-hidden="true"></i>
                     <div>
-                        <strong>Constant / Zero-Variance Model Detected ({{ activeModelMeta.method }})</strong>
+                        <strong>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.flat_model_title", { model: activeModelMeta.method }) }}</strong>
                         <div class="flat-warn-desc">
                             {{
                                 activeModelMeta.diagnosticNote ||
-                                activeModelMeta.method +
-                                    " predicts an identical constant score across all evaluation samples, producing flat horizontal interpretation profiles."
+                                $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.flat_model_default_desc", { model: activeModelMeta.method })
                             }}
                         </div>
                     </div>
@@ -54,7 +53,7 @@
                     round
                     @click="activeModel = bestNonFlatModel.method"
                 >
-                    Switch to {{ bestNonFlatModel.method }}
+                    {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.switch_to_model", { model: bestNonFlatModel.method }) }}
                 </el-button>
             </div>
 
@@ -65,7 +64,7 @@
                 type="info"
                 show-icon
                 :closable="false"
-                title="Selected models changed in Step 2 — click Refresh to synchronize all interpretation profiles."
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.stale_selection')"
             ></el-alert>
 
             <!-- Unified Top Workbench Toolbar (Ranked Model Pills + 4 Modes + Contextual Sub-Bar) -->
@@ -100,6 +99,22 @@
                 @download-csv="handleDownloadCsv"
                 @refresh="fetchActiveMode(true)"
             ></interpretation-toolbar>
+
+            <!-- Per-Mode Collapsible "How to read" Interpretation Guide -->
+            <el-collapse v-model="helpCollapseOpen" class="pandora-help-collapse">
+                <el-collapse-item name="guide">
+                    <template slot="title">
+                        <i class="el-icon-info pandora-help-collapse-icon" aria-hidden="true"></i>
+                        <span>{{ activeHelpGuide.header }}</span>
+                    </template>
+                    <p>{{ activeHelpGuide.intro }}</p>
+                    <ul>
+                        <li v-for="(item, idx) in activeHelpGuide.items" :key="activeMode + '-help-' + idx">
+                            {{ item }}
+                        </li>
+                    </ul>
+                </el-collapse-item>
+            </el-collapse>
 
             <!-- Mode 4 Searchable Holdout Sample Picker Bar -->
             <sample-picker-bar
@@ -150,7 +165,7 @@
                 class="workbench-stage-grid"
                 :class="{ 'is-split': stageView === 'split' }"
                 v-loading="loadingPlot && stageView === 'interactive'"
-                element-loading-text="Computing model interpretation profiles..."
+                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.loading_profiles')"
             >
                 <!-- Interactive ECharts Panel -->
                 <div v-if="stageView === 'interactive' || stageView === 'split'" class="stage-col">
@@ -182,13 +197,13 @@
                         src=""
                         :title="activePublicationTitle"
                         :loading="loadingPlot"
-                        loading-text="Computing interactive model profiles..."
+                        :loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.loading_interactive')"
                         :error-message="plotErrorMessage"
-                        empty-title="Ready to compute Model Interpretation"
-                        empty-description="Click Compute Profiles to evaluate holdout feature effects, interactions, global rules, or sample waterfalls."
+                        :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_interactive_title')"
+                        :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_interactive_desc')"
                         empty-icon="el-icon-discover"
                         :show-empty-action="true"
-                        empty-action-text="Compute Profiles"
+                        :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_interactive_action')"
                         @cancel="cancelPlotRequest"
                         @generate="fetchActiveMode(false)"
                     ></plot-viewer>
@@ -202,7 +217,7 @@
                         :caption="activePublicationCaption"
                         :filename="activePublicationFilename"
                         :loading="loadingPlot"
-                        loading-text="Rendering publication ggplot2 figure..."
+                        :loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.loading_publication')"
                         :error-message="plotErrorMessage"
                         :cached="isActiveModeCached"
                         :cached-at="activeModeCachedAt"
@@ -211,11 +226,11 @@
                         :resolve-svg="resolveActivePublicationSvg"
                         :show-svg-download="Boolean(activePublicationSvgB64)"
                         :has-svg-listener="true"
-                        empty-title="Publication figure not rendered yet"
-                        empty-description="Click Render Publication Figure to generate a high-DPI ggplot2 vector SVG & PNG."
+                        :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_publication_title')"
+                        :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_publication_desc')"
                         empty-icon="el-icon-picture-outline"
                         :show-empty-action="true"
-                        empty-action-text="Render Publication Figure"
+                        :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_publication_action')"
                         @download-svg="downloadActivePublicationSvg"
                         @rerender="fetchActiveMode(true)"
                         @cancel="cancelPlotRequest"
@@ -362,6 +377,7 @@ export default {
             plotErrorMessage: "",
             explainBannerText: "",
             plotsStale: false,
+            helpCollapseOpen: [],
 
             // Core 4-Mode Workbench State
             activeMode: "effects",
@@ -433,17 +449,89 @@ export default {
             }
             return this.outcomeMode || "classification";
         },
+        activeHelpGuide: function() {
+            var prefix = this.$t("globals.help.how_to_read");
+            if (this.activeMode === "interactions") {
+                return {
+                    header: this.$t(
+                        "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.header_format",
+                        {
+                            prefix: prefix,
+                            topic: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.interactions.topic")
+                        }
+                    ),
+                    intro: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.interactions.intro"),
+                    items: [
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.interactions.item_h_stat"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.interactions.item_ale_2d"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.interactions.item_pdp_2d"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.interactions.item_hull")
+                    ]
+                };
+            }
+            if (this.activeMode === "global") {
+                return {
+                    header: this.$t(
+                        "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.header_format",
+                        {
+                            prefix: prefix,
+                            topic: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.global.topic")
+                        }
+                    ),
+                    intro: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.global.intro"),
+                    items: [
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.global.item_perm"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.global.item_surrogate"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.global.item_depth"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.global.item_rules")
+                    ]
+                };
+            }
+            if (this.activeMode === "local") {
+                return {
+                    header: this.$t(
+                        "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.header_format",
+                        {
+                            prefix: prefix,
+                            topic: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.local.topic")
+                        }
+                    ),
+                    intro: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.local.intro"),
+                    items: [
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.local.item_shapley"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.local.item_lime"),
+                        this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.local.item_contrast")
+                    ]
+                };
+            }
+            return {
+                header: this.$t(
+                    "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.header_format",
+                    {
+                        prefix: prefix,
+                        topic: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.effects.topic")
+                    }
+                ),
+                intro: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.effects.intro"),
+                items: [
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.effects.item_pdp_ice"),
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.effects.item_c_ice"),
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.effects.item_ale"),
+                    this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.help_guide.effects.item_layers")
+                ]
+            };
+        },
         effectiveYAxisLabel: function() {
             if (this.overview && this.overview.yAxisLabel) {
                 return this.overview.yAxisLabel;
             }
             if (this.effectiveOutcomeMode === "survival") {
-                return "Predicted Log-Hazard Risk";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.y_axis.survival");
             }
             if (this.effectiveOutcomeMode === "regression") {
-                return "Predicted Value";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.y_axis.regression");
             }
-            return "Predicted Probability";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.y_axis.classification");
         },
         targetClasses: function() {
             return this.overview && Array.isArray(this.overview.targetClasses) ? this.overview.targetClasses : [];
@@ -613,12 +701,17 @@ export default {
         activePublicationTitle: function() {
             var d = this.activePublicationDescriptor;
             if (!d) {
-                return "Publication Model Interpretation Figure";
+                return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.publication.default_title");
             }
-            return d.method + " · " + d.item.replace(/_/g, " ");
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.publication.title_format", {
+                method: d.method,
+                item: d.item.replace(/_/g, " ")
+            });
         },
         activePublicationCaption: function() {
-            return "High-resolution publication ggplot2 vector figure (" + this.effectiveYAxisLabel + ")";
+            return this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.publication.caption", {
+                yAxisLabel: this.effectiveYAxisLabel
+            });
         },
         activePublicationFilename: function() {
             var d = this.activePublicationDescriptor;
@@ -1060,13 +1153,13 @@ export default {
                     if (reqSeq !== self._reqSeq) return;
                     self._cancelSource = null;
                     self.loadingPlot = false;
-                    self.plotErrorMessage = "Failed to compute model interpretation profiles. Please try again.";
+                    self.plotErrorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.errors.compute_failed");
                 });
         },
         applyModeResponse: function(modeKey, response, wasCached, cachedAt) {
             var msg = response && response.data ? response.data.message : null;
             if (!msg || typeof msg !== "object") {
-                this.plotErrorMessage = "Empty interpretation response returned from server.";
+                this.plotErrorMessage = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.errors.empty_response");
                 return;
             }
 
@@ -1499,13 +1592,13 @@ export default {
             }
 
             var srcMap = {
-                varImp: "Variable Importance",
-                variableImportanceTab: "Variable Importance",
-                consensus: "Consensus Biomarkers",
-                samr: "SAM Analysis",
-                samrAnalysisTab: "SAM Analysis",
-                rocAnalysisTab: "ROC & Diagnostic Evaluation",
-                PredictCohortDialog: "External Validation"
+                varImp: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sources.var_imp"),
+                variableImportanceTab: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sources.var_imp"),
+                consensus: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sources.consensus"),
+                samr: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sources.samr"),
+                samrAnalysisTab: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sources.samr"),
+                rocAnalysisTab: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sources.roc"),
+                PredictCohortDialog: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.sources.external_validation")
             };
             var srcLabel = srcMap[req.source] || (req.source && req.source !== "manual" ? req.source : "");
 
@@ -1528,11 +1621,15 @@ export default {
                 if (targetSample) {
                     this.activeSampleId = targetSample;
                 }
-                this.explainBannerText =
-                    "Explaining holdout sample " +
-                    (targetSample || this.activeSampleId || "1") +
-                    (srcLabel ? " from " + srcLabel : "") +
-                    " (Shapley & LIME attribution).";
+                var resolvedSampleId = targetSample || this.activeSampleId || "1";
+                this.explainBannerText = srcLabel
+                    ? this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.explain_sample_from_source", {
+                          sampleId: resolvedSampleId,
+                          source: srcLabel
+                      })
+                    : this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.explain_sample", {
+                          sampleId: resolvedSampleId
+                      });
                 if (!this.cohortSamples || this.cohortSamples.length === 0) {
                     this.fetchSamplesDirectory(false);
                 }
@@ -1547,19 +1644,30 @@ export default {
             this.activeMode = "effects";
             this.compareModels = false;
 
-            var noun = matched.length === 1 ? "biomarker" : "biomarkers";
             if (rawFeats.length > 0 && usedFallback) {
-                this.explainBannerText =
-                    "Requested " +
-                    (srcLabel ? srcLabel + " " : "") +
-                    "features were not in the active model subset — showing top " +
-                    matched.length +
-                    " consensus " +
-                    noun +
-                    ".";
+                this.explainBannerText = srcLabel
+                    ? this.$tc(
+                          "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.explain_features_fallback_from_source",
+                          matched.length,
+                          { source: srcLabel, count: matched.length }
+                      )
+                    : this.$tc(
+                          "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.explain_features_fallback",
+                          matched.length,
+                          { count: matched.length }
+                      );
             } else {
-                this.explainBannerText =
-                    "Explaining " + matched.length + " " + noun + (srcLabel ? " from " + srcLabel : "") + " (1D PDP + ICE).";
+                this.explainBannerText = srcLabel
+                    ? this.$tc(
+                          "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.explain_features_from_source",
+                          matched.length,
+                          { count: matched.length, source: srcLabel }
+                      )
+                    : this.$tc(
+                          "views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.banners.explain_features",
+                          matched.length,
+                          { count: matched.length }
+                      );
             }
 
             this.fetchActiveMode(false);
