@@ -60,8 +60,12 @@
                 <span class="qtd-active-text">
                     Running <strong>{{ telemetry.active.label || telemetry.active.internalId }}</strong>
                     <span v-if="telemetry.active.internalId" class="qtd-mono">({{ telemetry.active.internalId }})</span>
+                    <span v-if="telemetry.active.attempt && Number(telemetry.active.attempt) > 1" class="qtd-attempt-tag">(attempt {{ telemetry.active.attempt }})</span>
                     &middot; stage: <strong>{{ telemetry.active.stage || "training" }}</strong>
                     <span v-if="telemetry.active.resampleId"> &middot; split #{{ telemetry.active.resampleId }}</span>
+                    <span v-if="telemetry.active.rssMb !== null && telemetry.active.rssMb !== undefined && Number(telemetry.active.rssMb) > 0" class="qtd-active-mem tabular-num">
+                        &middot; RAM: <strong>{{ formatMemoryMb(telemetry.active.rssMb) }}</strong><template v-if="telemetry.active.memoryLimitMb && Number(telemetry.active.memoryLimitMb) > 0"> / {{ formatMemoryMb(telemetry.active.memoryLimitMb) }}</template>
+                    </span>
                 </span>
                 <span class="qtd-active-elapsed tabular-num">{{ formatDuration(displayActiveElapsedMs) }}</span>
             </div>
@@ -155,7 +159,8 @@
                             </td>
                             <td class="qtd-stage-cell">{{ row.stage || (row.statusLabel === "queued" ? "queued" : "—") }}</td>
                             <td class="is-right tabular-num">
-                                {{ formatModelDuration(row) }}
+                                <div>{{ formatModelDuration(row) }}</div>
+                                <div v-if="row.peakRssMb && Number(row.peakRssMb) > 0" class="qtd-row-rss">peak {{ formatMemoryMb(row.peakRssMb) }}</div>
                             </td>
                             <td class="qtd-diag-cell">
                                 <template v-if="row.statusLabel === 'failed' || row.statusLabel === 'skipped'">
@@ -402,6 +407,16 @@ export default {
             }
             return s + "s";
         },
+        formatMemoryMb: function(mb) {
+            var n = Number(mb);
+            if (!isFinite(n) || n <= 0) {
+                return "—";
+            }
+            if (n < 1024) {
+                return Math.round(n) + " MB";
+            }
+            return (n / 1024).toFixed(1) + " GB";
+        },
         formatModelDuration: function(row) {
             if (row.statusLabel === "running") {
                 var base = Number(row.elapsedMs) || 0;
@@ -510,6 +525,20 @@ export default {
 .qtd-active-elapsed {
     font-weight: 700;
     color: #4338ca;
+    white-space: nowrap;
+}
+.qtd-attempt-tag {
+    font-weight: 600;
+    color: #92400e;
+    margin-left: 2px;
+}
+.qtd-active-mem {
+    color: #3730a3;
+}
+.qtd-row-rss {
+    font-size: 11px;
+    color: #64748b;
+    line-height: 1.25;
 }
 .qtd-pulse-dot {
     width: 8px;
