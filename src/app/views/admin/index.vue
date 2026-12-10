@@ -134,7 +134,14 @@ export default {
             return (this.overview && this.overview.workers && this.overview.workers.online_count) || 0;
         },
         workersTotalCount: function () {
-            return (this.overview && this.overview.workers && this.overview.workers.total_count) || 6;
+            var workers = this.overview && this.overview.workers;
+            if (!workers) {
+                return 0;
+            }
+            if (workers.total_count !== undefined && workers.total_count !== null) {
+                return Number(workers.total_count) || 0;
+            }
+            return Array.isArray(workers.nodes) ? workers.nodes.length : 0;
         },
         workersHealthy: function () {
             return this.workersOnlineCount > 0 && this.workersOnlineCount === this.workersTotalCount;

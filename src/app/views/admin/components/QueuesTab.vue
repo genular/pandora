@@ -73,7 +73,7 @@
                             <span class="status-pill" :class="'is-' + queueStatusMeta(scope.row.status).tone">
                                 {{ queueStatusMeta(scope.row.status).label }}
                             </span>
-                            <div v-if="scope.row.hasStopFlag" class="lock-flag" title="/tmp/stop_cron_analysis flag file exists">
+                            <div v-if="scope.row.hasStopFlag" class="lock-flag" title="Stop flag exists in runtime locks directory (stop_cron_analysis_<id>)">
                                 <i class="el-icon-lock" aria-hidden="true"></i> stop-lock
                             </div>
                         </template>
@@ -131,7 +131,7 @@
                                     v-if="scope.row.hasStopFlag"
                                     size="mini"
                                     plain
-                                    title="Remove stale /tmp/stop_cron_analysis lock"
+                                    title="Remove stale lock in runtime locks directory (stop_cron_analysis_<id>)"
                                     @click="runAction(scope.row, 'clear_locks')"
                                 >
                                     Unlock

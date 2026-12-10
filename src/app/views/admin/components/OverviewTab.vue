@@ -58,14 +58,14 @@
             </div>
         </div>
 
-        <!-- Live 6-Worker R Plumber Pool Strip -->
+        <!-- Live Dynamic R Plumber Pool Strip -->
         <div class="panel-card worker-strip-card">
             <div class="panel-card__header">
                 <div class="panel-card__title">
                     <i class="el-icon-Connection" aria-hidden="true"></i>
                     <span>R Compute &amp; Visualization Worker Pool</span>
                     <span class="worker-summary-pill" :class="workersOnlineAll ? 'is-ok' : 'is-warn'">
-                        {{ workers.online_count || 0 }} / {{ workers.total_count || 6 }} Online
+                        {{ workers.online_count || 0 }} / {{ workersTotalCount }} Online
                     </span>
                 </div>
                 <el-button size="mini" plain icon="el-icon-setting" @click="$emit('navigate-tab', 'system')">
@@ -73,12 +73,18 @@
                 </el-button>
             </div>
             <div class="worker-grid">
-                <div v-for="node in workerNodes" :key="node.name" class="worker-chip" :class="node.online ? 'is-online' : 'is-offline'">
+                <div
+                    v-for="node in workerNodes"
+                    :key="node.name"
+                    class="worker-chip"
+                    :class="node.online ? 'is-online' : 'is-offline'"
+                    :title="node.max_cores ? node.name + ' (' + node.max_cores + ' cores max)' : node.name"
+                >
                     <span class="worker-chip__dot" aria-hidden="true"></span>
                     <div class="worker-chip__body">
                         <div class="worker-chip__name">{{ node.name }}</div>
                         <div class="worker-chip__sub">
-                            :{{ node.port }} &middot; {{ node.service }}
+                            :{{ node.port }} &middot; {{ node.service }}<span v-if="node.tier && node.tier !== node.service"> &middot; {{ node.tier }}</span>
                             <span v-if="node.online && node.latency_ms !== null">&middot; {{ node.latency_ms }} ms</span>
                             <span v-else-if="!node.online">&middot; unreachable</span>
                         </div>
@@ -197,8 +203,14 @@ export default {
         workerNodes: function () {
             return Array.isArray(this.workers.nodes) ? this.workers.nodes : [];
         },
+        workersTotalCount: function () {
+            if (this.workers.total_count !== undefined && this.workers.total_count !== null) {
+                return Number(this.workers.total_count) || 0;
+            }
+            return this.workerNodes.length;
+        },
         workersOnlineAll: function () {
-            var total = Number(this.workers.total_count) || 0;
+            var total = this.workersTotalCount;
             return total > 0 && Number(this.workers.online_count) === total;
         },
         perUserStorage: function () {
@@ -438,7 +450,7 @@ export default {
 
 .worker-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
     gap: 8px;
 }
 
