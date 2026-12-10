@@ -1,11 +1,48 @@
 <template>
-    <div :class="className" :style="{ height: height, width: width }"></div>
+    <div class="dist-echarts-card" :style="{ width: width }">
+        <div v-if="chartReady" class="dist-echarts-toolbar">
+            <el-button
+                size="mini"
+                plain
+                icon="el-icon-picture-outline"
+                title="Download PNG image (2x)"
+                @click="exportChartPng"
+            >PNG</el-button>
+            <el-button
+                size="mini"
+                type="success"
+                plain
+                icon="el-icon-download"
+                title="Download vector SVG"
+                @click="exportChartSvg"
+            >SVG</el-button>
+            <el-button
+                size="mini"
+                plain
+                class="dist-echarts-pin-btn"
+                :class="{ 'is-pinned': isPinned }"
+                :loading="pinBusy"
+                :icon="isPinned ? 'el-icon-check' : 'el-icon-collection-tag'"
+                :title="isPinned ? 'Remove figure from Publication Pack' : 'Pin figure to Publication Pack (.zip)'"
+                @click="handleTogglePin"
+            >{{ isPinned ? "Pinned" : "+ Pin" }}</el-button>
+        </div>
+        <div ref="chartEl" :class="className" :style="{ height: height, width: '100%' }"></div>
+    </div>
 </template>
 
 <script>
 import echarts from "@/utils/echartsCore";
 
 import { debounce } from "@/utils/helpers";
+import { downloadBase64Png, downloadTextBlob, stripBase64Prefix } from "@/utils/plotMedia";
+import {
+    initFigurePack,
+    isFigurePinned,
+    subscribeFigurePack,
+    togglePinFigure,
+    renderEchartsOptionToSvg
+} from "@/utils/figurePack";
 
 const animationDuration = 6000;
 
@@ -28,26 +65,67 @@ export default {
     data() {
         return {
             chart: null,
+            chartReady: false,
             barGaps: ["30%", "-100%"],
-            loopIndex: 0
+            loopIndex: 0,
+            figurePackTick: 0,
+            pinBusy: false
         };
     },
+    computed: {
+        exportTitle() {
+            return "Feature Distribution Bar Chart";
+        },
+        exportFilename() {
+            var parts = ["exploration"];
+            var resampleId = this.$store && this.$store.getters ? this.$store.getters.pandoraExplorationSelectedFeatureSetId : null;
+            if (resampleId !== null && typeof resampleId !== "undefined" && String(resampleId).trim() !== "") {
+                parts.push("resampleID_" + String(resampleId).trim());
+            }
+            parts.push("other_distribution_bar");
+            return parts.join("_");
+        },
+        pinSignature() {
+            return this.exportFilename + "|" + (this.className || "chart");
+        },
+        isPinned() {
+            void this.figurePackTick;
+            return isFigurePinned(this.pinSignature);
+        }
+    },
+    created() {
+        this._lastChartOption = null;
+        this._unsubFigurePack = null;
+    },
     mounted() {
-        this.$nextTick(() => {
-            this.initChart();
+        var self = this;
+        this._unsubFigurePack = subscribeFigurePack(function() {
+            self.figurePackTick += 1;
         });
-        this.__resizeHanlder = debounce(() => {
-            if (this.chart) {
-                this.chart.resize();
+        initFigurePack().then(function() {
+            self.figurePackTick += 1;
+        });
+        this.$nextTick(function() {
+            self.initChart();
+        });
+        this.__resizeHanlder = debounce(function() {
+            if (self.chart) {
+                self.chart.resize();
             }
         }, 100);
         window.addEventListener("resize", this.__resizeHanlder);
     },
     beforeDestroy() {
+        if (this._unsubFigurePack) {
+            this._unsubFigurePack();
+            this._unsubFigurePack = null;
+        }
         if (this.__resizeHanlder) {
             window.removeEventListener("resize", this.__resizeHanlder);
             this.__resizeHanlder = null;
         }
+        this._lastChartOption = null;
+        this.chartReady = false;
         if (!this.chart) {
             return;
         }
@@ -55,7 +133,111 @@ export default {
         this.chart = null;
     },
     methods: {
+        getExportDimensions() {
+            var el = this.$refs.chartEl;
+            var w = el && el.clientWidth > 0 ? Math.round(el.clientWidth) : 640;
+            var h = el && el.clientHeight > 0 ? Math.round(el.clientHeight) : 320;
+            return {
+                width: Math.max(320, w),
+                height: Math.max(240, h)
+            };
+        },
+        exportChartPng() {
+            if (!this.chart) {
+                return;
+            }
+            try {
+                var dataUrl = this.chart.getDataURL({
+                    type: "png",
+                    pixelRatio: 2,
+                    backgroundColor: "#ffffff"
+                });
+                var ok = downloadBase64Png(dataUrl, this.exportFilename);
+                if (!ok && this.$message) {
+                    this.$message.error("Unable to export PNG file.");
+                }
+            } catch (e) {
+                if (this.$message) {
+                    this.$message.error("Unable to export PNG file.");
+                }
+            }
+        },
+        exportChartSvg() {
+            if (!this._lastChartOption) {
+                return;
+            }
+            var dims = this.getExportDimensions();
+            var svgText = renderEchartsOptionToSvg(echarts, this._lastChartOption, dims.width, dims.height);
+            if (!svgText) {
+                if (this.$message) {
+                    this.$message.warning("Unable to export SVG right now.");
+                }
+                return;
+            }
+            downloadTextBlob(svgText, this.exportFilename + ".svg", "image/svg+xml;charset=utf-8");
+        },
+        handleTogglePin() {
+            if (this.pinBusy || !this.chart || !this._lastChartOption) {
+                return;
+            }
+            var self = this;
+            var sig = this.pinSignature;
+            var alreadyPinned = isFigurePinned(sig);
+            var svgText = "";
+            var pngBase64 = "";
+            if (!alreadyPinned) {
+                var dims = this.getExportDimensions();
+                svgText = renderEchartsOptionToSvg(echarts, this._lastChartOption, dims.width, dims.height);
+                try {
+                    var dataUrl = this.chart.getDataURL({
+                        type: "png",
+                        pixelRatio: 2,
+                        backgroundColor: "#ffffff"
+                    });
+                    if (typeof dataUrl === "string" && dataUrl.indexOf("data:image/png") === 0) {
+                        pngBase64 = stripBase64Prefix(dataUrl);
+                    }
+                } catch (e) {
+                    pngBase64 = "";
+                }
+                if (!svgText && !pngBase64) {
+                    if (this.$message) {
+                        this.$message.warning("No rendered chart available to pin.");
+                    }
+                    return;
+                }
+            }
+            this.pinBusy = true;
+            togglePinFigure({
+                signature: sig,
+                stage: "exploration",
+                title: this.exportTitle,
+                slug: this.exportFilename,
+                svgText: svgText,
+                pngBase64: pngBase64
+            })
+                .then(function(res) {
+                    self.pinBusy = false;
+                    self.figurePackTick += 1;
+                    if (self.$message) {
+                        if (res && res.pinned) {
+                            self.$message.success("Pinned figure to Publication Pack.");
+                        } else {
+                            self.$message.info("Removed figure from Publication Pack.");
+                        }
+                    }
+                })
+                .catch(function(err) {
+                    self.pinBusy = false;
+                    if (self.$message) {
+                        self.$message.warning((err && err.message) || "Could not update Publication Pack.");
+                    }
+                });
+        },
         toggleBarChartData() {
+            if (!this.chart) {
+                return;
+            }
             var barGap = this.barGaps[this.loopIndex];
 
             this.chart.setOption({
@@ -65,12 +247,18 @@ export default {
                     }
                 ]
             });
+            if (this._lastChartOption && Array.isArray(this._lastChartOption.series) && this._lastChartOption.series[0]) {
+                this._lastChartOption.series[0].barGap = barGap;
+            }
             this.loopIndex = (this.loopIndex + 1) % this.barGaps.length;
         },
         initChart() {
-            this.chart = echarts.init(this.$el, "macarons");
+            if (!this.$refs.chartEl) {
+                return;
+            }
+            this.chart = echarts.init(this.$refs.chartEl, "macarons");
             const self = this;
-            this.chart.setOption({
+            var chartOptions = {
                 tooltip: {
                     trigger: "axis",
                     axisPointer: {
@@ -136,7 +324,7 @@ export default {
                         barWidth: "25%",
                         barGap: "-100%", // Make series be overlap
                         data: [79, 52],
-                        animationDuration
+                        animationDuration: animationDuration
                     },
                     {
                         name: "Female",
@@ -144,11 +332,51 @@ export default {
                         barWidth: "25%",
                         z: 10,
                         data: [45, 60],
-                        animationDuration
+                        animationDuration: animationDuration
                     }
                 ]
-            });
+            };
+            this._lastChartOption = chartOptions;
+            this.chart.setOption(chartOptions);
+            this.chartReady = true;
         }
     }
 };
 </script>
+<style rel="stylesheet/scss" lang="scss" scoped>
+.dist-echarts-card {
+    position: relative;
+}
+
+.dist-echarts-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-bottom: 6px;
+
+    .el-button + .el-button {
+        margin-left: 0;
+    }
+
+    .dist-echarts-pin-btn {
+        color: #4338ca;
+        border-color: #c7d2fe;
+        background-color: #ffffff;
+
+        &:hover,
+        &:focus {
+            color: #3730a3;
+            border-color: #818cf8;
+            background-color: #eef2ff;
+        }
+
+        &.is-pinned {
+            color: #ffffff;
+            border-color: #4338ca;
+            background-color: #4f46e5;
+        }
+    }
+}
+</style>

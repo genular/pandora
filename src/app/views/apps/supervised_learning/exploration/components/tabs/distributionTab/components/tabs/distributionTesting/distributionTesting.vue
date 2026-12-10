@@ -4,10 +4,19 @@
             <el-row :gutter="16">
                 <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
                     <div v-if="plot_data.histogram_png !== false" class="plot-image-wrapper">
-                        <div class="plot-action-bar">
-                            <el-button type="success" size="mini" icon="el-icon-download" round :disabled="!plot_data.histogram || isFallbackImage(plot_data.histogram)" @click="downloadPlotImage('histogram')">Download (.svg)</el-button>
-                        </div>
-                        <img class="animated fadeIn distribution_images" :src="getPlotSrc(plot_data.histogram_png)">
+                        <plot-viewer
+                            :compact="true"
+                            stage="exploration"
+                            :src="getPlotSrc(plot_data.histogram_png)"
+                            :png-base64="typeof plot_data.histogram_png === 'string' && !isFallbackImage(plot_data.histogram_png) ? plot_data.histogram_png : ''"
+                            :svg-base64="typeof plot_data.histogram === 'string' && !isFallbackImage(plot_data.histogram) ? plot_data.histogram : ''"
+                            :show-svg-download="Boolean(plot_data.histogram && !isFallbackImage(plot_data.histogram))"
+                            :show-png-download="Boolean(plot_data.histogram_png && !isFallbackImage(plot_data.histogram_png))"
+                            :show-pin-action="Boolean((plot_data.histogram_png && !isFallbackImage(plot_data.histogram_png)) || (plot_data.histogram && !isFallbackImage(plot_data.histogram)))"
+                            title="Histogram"
+                            :filename="getPlotFilename('histogram')"
+                            @download-svg="downloadPlotImage('histogram')"
+                        />
                     </div>
                     <div class="plot-placeholder" v-else>
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -15,10 +24,19 @@
                 </el-col>
                 <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
                     <div v-if="plot_data.density_png !== false" class="plot-image-wrapper">
-                        <div class="plot-action-bar">
-                            <el-button type="success" size="mini" icon="el-icon-download" round :disabled="!plot_data.density || isFallbackImage(plot_data.density)" @click="downloadPlotImage('density')">Download (.svg)</el-button>
-                        </div>
-                        <img class="animated fadeIn distribution_images" :src="getPlotSrc(plot_data.density_png)">
+                        <plot-viewer
+                            :compact="true"
+                            stage="exploration"
+                            :src="getPlotSrc(plot_data.density_png)"
+                            :png-base64="typeof plot_data.density_png === 'string' && !isFallbackImage(plot_data.density_png) ? plot_data.density_png : ''"
+                            :svg-base64="typeof plot_data.density === 'string' && !isFallbackImage(plot_data.density) ? plot_data.density : ''"
+                            :show-svg-download="Boolean(plot_data.density && !isFallbackImage(plot_data.density))"
+                            :show-png-download="Boolean(plot_data.density_png && !isFallbackImage(plot_data.density_png))"
+                            :show-pin-action="Boolean((plot_data.density_png && !isFallbackImage(plot_data.density_png)) || (plot_data.density && !isFallbackImage(plot_data.density)))"
+                            title="Density"
+                            :filename="getPlotFilename('density')"
+                            @download-svg="downloadPlotImage('density')"
+                        />
                     </div>
                     <div class="plot-placeholder" v-else>
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -26,10 +44,19 @@
                 </el-col>
                 <el-col :xs="24" :md="8" class="distribution-col" v-loading="listLoading" element-loading-text="Processing...">
                     <div v-if="plot_data.boxplot_png !== false" class="plot-image-wrapper">
-                        <div class="plot-action-bar">
-                            <el-button type="success" size="mini" icon="el-icon-download" round :disabled="!plot_data.boxplot || isFallbackImage(plot_data.boxplot)" @click="downloadPlotImage('boxplot')">Download (.svg)</el-button>
-                        </div>
-                        <img class="animated fadeIn distribution_images" :src="getPlotSrc(plot_data.boxplot_png)">
+                        <plot-viewer
+                            :compact="true"
+                            stage="exploration"
+                            :src="getPlotSrc(plot_data.boxplot_png)"
+                            :png-base64="typeof plot_data.boxplot_png === 'string' && !isFallbackImage(plot_data.boxplot_png) ? plot_data.boxplot_png : ''"
+                            :svg-base64="typeof plot_data.boxplot === 'string' && !isFallbackImage(plot_data.boxplot) ? plot_data.boxplot : ''"
+                            :show-svg-download="Boolean(plot_data.boxplot && !isFallbackImage(plot_data.boxplot))"
+                            :show-png-download="Boolean(plot_data.boxplot_png && !isFallbackImage(plot_data.boxplot_png))"
+                            :show-pin-action="Boolean((plot_data.boxplot_png && !isFallbackImage(plot_data.boxplot_png)) || (plot_data.boxplot && !isFallbackImage(plot_data.boxplot)))"
+                            title="Boxplot"
+                            :filename="getPlotFilename('boxplot')"
+                            @download-svg="downloadPlotImage('boxplot')"
+                        />
                     </div>
                     <div class="plot-placeholder" v-else>
                         <i class="fa fa-line-chart animated flipInX" aria-hidden="true"></i>
@@ -46,10 +73,15 @@
 <script>
 
 import { fetchGraphDistribution } from "@/api/plots";
+import PlotViewer from "@/components/PlotViewer";
+import { downloadBase64Svg } from "@/utils/plotMedia";
 import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
 
 export default {
     name: "distributionTesting",
+    components: {
+        PlotViewer: PlotViewer
+    },
 
     props: {
         columnName: {
@@ -115,25 +147,26 @@ export default {
             }
             return "data:image/png;base64," + val;
         },
+        getPlotFilename(imageType) {
+            var parts = [];
+            if (this.selectedFeatureSetId !== null && typeof this.selectedFeatureSetId !== "undefined" && String(this.selectedFeatureSetId).trim() !== "") {
+                parts.push("resampleID_" + String(this.selectedFeatureSetId).trim());
+            }
+            parts.push(this.$options.name);
+            if (this.columnName && String(this.columnName).trim() !== "") {
+                parts.push(String(this.columnName).trim().replace(/[^a-zA-Z0-9_-]+/g, "_"));
+            }
+            parts.push(imageType);
+            return parts.join("_");
+        },
         downloadPlotImage(imageType) {
             if (!this.plot_data[imageType] || this.isFallbackImage(this.plot_data[imageType])) {
                 return;
             }
-
-            const svgImage = "data:image/svg+xml;base64," + this.plot_data[imageType];
-
-            const svgBlob = new Blob([window.atob(decodeURIComponent(svgImage.substring(26))) + "<!-- created by PANDORA: https://atomic-lab.org -->"], {
-                type: "image/svg+xml;charset=utf-8"
-            });
-
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement("a");
-            downloadLink.href = svgUrl;
-            downloadLink.download = this.$options.name + "_"+ imageType +".svg";
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
+            var ok = downloadBase64Svg(this.plot_data[imageType], this.getPlotFilename(imageType));
+            if (!ok && this.$message) {
+                this.$message.error("Unable to export SVG file.");
+            }
         },
         handleFetchDistributionPlot() {
             this.listLoading = true;

@@ -278,6 +278,7 @@
                                             loading-text="Rendering overview tableplot..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
+                                            :resolve-svg="makeSvgResolver('table_plot')"
                                             :cached="isPlotCached"
                                             :cached-at="plotCachedAt"
                                             empty-icon="el-icon-s-data"
@@ -316,6 +317,7 @@
                                         loading-text="Rendering overview tableplot..."
                                         :error-message="plotError"
                                         :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
+                                        :resolve-svg="makeSvgResolver('table_plot')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
                                         empty-icon="el-icon-s-data"
@@ -361,6 +363,7 @@
                                             loading-text="Rendering distribution matrix..."
                                             :error-message="plotError"
                                             :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
+                                            :resolve-svg="makeSvgResolver('distribution_plot')"
                                             :cached="isPlotCached"
                                             :cached-at="plotCachedAt"
                                             empty-icon="el-icon-data-analysis"
@@ -399,6 +402,7 @@
                                         loading-text="Rendering distribution matrix..."
                                         :error-message="plotError"
                                         :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
+                                        :resolve-svg="makeSvgResolver('distribution_plot')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
                                         empty-icon="el-icon-data-analysis"
@@ -1234,6 +1238,15 @@ export default {
             }
             const downloadFilename = this.getBaseFilename() + "_overview";
             downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
+        },
+        getSvgKey(key) {
+            return (this._svgStore && this._svgStore[key]) || "";
+        },
+        makeSvgResolver(key) {
+            var self = this;
+            return function () {
+                return self.getSvgKey(key);
+            };
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];

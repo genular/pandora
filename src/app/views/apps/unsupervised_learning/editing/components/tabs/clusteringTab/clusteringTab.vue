@@ -422,6 +422,7 @@
                                     :show-svg-download="Boolean(plot_data.clustering_plot_has_svg)"
                                     :cached="isPlotCached"
                                     :cached-at="plotCachedAt"
+                                    :resolve-svg="makeSvgResolver('clustering_plot')"
                                     empty-icon="el-icon-share"
                                     empty-title="No clustering heatmap generated yet"
                                     empty-description="Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations."
@@ -461,6 +462,7 @@
                                 :show-svg-download="Boolean(plot_data.clustering_plot_has_svg)"
                                 :cached="isPlotCached"
                                 :cached-at="plotCachedAt"
+                                :resolve-svg="makeSvgResolver('clustering_plot')"
                                 empty-icon="el-icon-share"
                                 empty-title="No clustering heatmap generated yet"
                                 empty-description="Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations."
@@ -1336,6 +1338,15 @@ export default {
             }
             const downloadFilename = this.getBaseFilename() + "_clustering";
             downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
+        },
+        getSvgKey(key) {
+            return (this._svgStore && this._svgStore[key]) || "";
+        },
+        makeSvgResolver(key) {
+            var self = this;
+            return function () {
+                return self.getSvgKey(key);
+            };
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];

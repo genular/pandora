@@ -200,26 +200,58 @@ function totalMemoryBytes(excludeId) {
     return sum;
 }
 
+function isRawSvgXml(str) {
+    if (typeof str !== "string") {
+        return false;
+    }
+    var lowerHead = str.trim().substring(0, 16).toLowerCase();
+    return lowerHead.indexOf("<svg") === 0 || lowerHead.indexOf("<?xml") === 0;
+}
+
+function decodeSvgDataUri(raw) {
+    if (typeof raw !== "string") {
+        return "";
+    }
+    var trimmed = raw.trim();
+    var lowerHead = trimmed.substring(0, 64).toLowerCase();
+    if (lowerHead.indexOf("data:image/svg+xml") === 0 && lowerHead.indexOf(";base64,") === -1) {
+        var commaIdx = trimmed.indexOf(",");
+        if (commaIdx !== -1) {
+            var body = trimmed.substring(commaIdx + 1);
+            try {
+                body = decodeURIComponent(body);
+            } catch (e) {
+                // Keep literal body if not URI-encoded
+            }
+            if (body.indexOf("<svg") !== -1) {
+                return body.trim();
+            }
+        }
+    }
+    return "";
+}
+
 function resolveSvgXml(svgText, svgBase64) {
     if (typeof svgText === "string" && svgText.trim()) {
-        return { svgText: svgText.trim(), svgBase64: "" };
+        var trimmedText = svgText.trim();
+        if (isRawSvgXml(trimmedText)) {
+            return { svgText: trimmedText, svgBase64: "" };
+        }
+        var decodedTextUri = decodeSvgDataUri(trimmedText);
+        if (decodedTextUri) {
+            return { svgText: decodedTextUri, svgBase64: "" };
+        }
+        return { svgText: trimmedText, svgBase64: "" };
     }
     if (typeof svgBase64 === "string" && svgBase64.trim()) {
         var raw = svgBase64.trim();
-        // Handle data:image/svg+xml;utf8,... or data:image/svg+xml;charset=utf-8,...
-        if (raw.indexOf("data:image/svg+xml") === 0 && raw.indexOf(";base64,") === -1) {
-            var commaIdx = raw.indexOf(",");
-            if (commaIdx !== -1) {
-                var body = raw.substring(commaIdx + 1);
-                try {
-                    body = decodeURIComponent(body);
-                } catch (e) {
-                    // Keep literal body if not URI-encoded
-                }
-                if (body.indexOf("<svg") !== -1) {
-                    return { svgText: body.trim(), svgBase64: "" };
-                }
-            }
+        if (isRawSvgXml(raw)) {
+            return { svgText: raw, svgBase64: "" };
+        }
+        // Handle data:image/svg+xml,..., data:image/svg+xml;utf8,..., or data:image/svg+xml;charset=utf-8,...
+        var decodedUri = decodeSvgDataUri(raw);
+        if (decodedUri) {
+            return { svgText: decodedUri, svgBase64: "" };
         }
         var decoded = decodeBase64Utf8(raw);
         if (decoded && decoded.indexOf("<svg") !== -1) {

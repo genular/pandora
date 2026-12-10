@@ -529,6 +529,7 @@
                                         :filename="'pareto_panel_r' + selectedFeatureSetId"
                                         :loading="consensusLoading"
                                         :show-svg-download="Boolean(paretoSvgRaw)"
+                                        :resolve-svg="resolveParetoSvg"
                                         :cached="consensusCached"
                                         :cached-at="consensusCachedAt"
                                         compact
@@ -593,6 +594,7 @@
                                             :filename="'btm_enrichment_r' + selectedFeatureSetId"
                                             :loading="consensusLoading"
                                             :show-svg-download="Boolean(btmSvgRaw)"
+                                            :resolve-svg="resolveBtmSvg"
                                             :cached="consensusCached"
                                             :cached-at="consensusCachedAt"
                                             compact
@@ -2293,6 +2295,12 @@ export default {
                 this.consensusResult.leaderboardCsvHash,
                 "pandora_r" + String(this.selectedFeatureSetId) + "_consensus_leaderboard.csv"
             );
+        },
+        resolveParetoSvg() {
+            return this.paretoSvgRaw || "";
+        },
+        resolveBtmSvg() {
+            return this.btmSvgRaw || "";
         },
         downloadSvgRaw(svgRaw, filename) {
             if (!svgRaw) {

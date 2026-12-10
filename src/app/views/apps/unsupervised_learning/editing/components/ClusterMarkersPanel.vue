@@ -173,6 +173,7 @@
                 :filename="filenameBase + '_' + modeLabel + '_marker_heatmap'"
                 :loading="loading"
                 :show-svg-download="heatmapHasSvg"
+                :resolve-svg="effectiveResolveSvg"
                 :cached="cached"
                 :cached-at="cachedAt"
                 :show-empty-action="false"
@@ -238,6 +239,14 @@ export default {
         heatmapTitle: {
             type: String,
             default: ""
+        },
+        resolveSvg: {
+            type: Function,
+            default: null
+        },
+        resolveHeatmapSvg: {
+            type: Function,
+            default: null
         }
     },
     data() {
@@ -253,6 +262,9 @@ export default {
         };
     },
     computed: {
+        effectiveResolveSvg() {
+            return this.resolveSvg || this.resolveHeatmapSvg || null;
+        },
         resolvedHeatmapTitle() {
             if (this.heatmapTitle) {
                 return this.heatmapTitle;

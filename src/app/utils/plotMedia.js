@@ -9,6 +9,45 @@
 
 var PANDORA_SVG_COMMENT = "<!-- created by PANDORA: https://atomic-lab.org -->";
 var DEFAULT_REVOKE_MS = 5000;
+var MAX_RASTER_EDGE = 4096;
+var _registeredBlobs = Object.create(null);
+
+function computeFastBase64Hash(cleanStr) {
+    if (typeof cleanStr !== "string" || !cleanStr) {
+        return "";
+    }
+    var len = cleanStr.length;
+    var sample = len <= 220 ? cleanStr : len + ":" + cleanStr.substring(0, 140) + ":" + cleanStr.substring(len - 64);
+    var h = 0x811c9dc5;
+    for (var i = 0; i < sample.length; i++) {
+        h ^= sample.charCodeAt(i) & 0xff;
+        h = (h + (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24)) >>> 0;
+    }
+    return (h >>> 0).toString(16);
+}
+
+function ensureExtensionForMime(name, mimeType) {
+    var out = String(name || "pandora_plot");
+    var mime = String(mimeType || "").toLowerCase();
+    if (mime.indexOf("svg") !== -1) {
+        if (!/\.svg$/i.test(out)) {
+            out += ".svg";
+        }
+    } else if (mime.indexOf("png") !== -1) {
+        if (!/\.png$/i.test(out)) {
+            out += ".png";
+        }
+    } else if (mime.indexOf("jpeg") !== -1 || mime.indexOf("jpg") !== -1) {
+        if (!/\.jpe?g$/i.test(out)) {
+            out += ".jpg";
+        }
+    } else if (mime.indexOf("webp") !== -1) {
+        if (!/\.webp$/i.test(out)) {
+            out += ".webp";
+        }
+    }
+    return out;
+}
 
 export function stripBase64Prefix(raw) {
     if (typeof raw !== "string") {
@@ -86,6 +125,90 @@ export function isValidPlotPayload(item) {
     return Boolean(item);
 }
 
+export function getRegisteredBlobEntry(url) {
+    if (typeof url !== "string" || !url) {
+        return null;
+    }
+    return _registeredBlobs[url] || null;
+}
+
+export function getRegisteredBlobHash(url) {
+    if (typeof url !== "string" || !url) {
+        return "";
+    }
+    return _registeredBlobs[url] ? _registeredBlobs[url].hash : "";
+}
+
+export function readBlobToBase64(blob) {
+    if (!blob || typeof FileReader === "undefined") {
+        return Promise.resolve("");
+    }
+    return new Promise(function (resolve) {
+        var settled = false;
+        var finish = function (val) {
+            if (!settled) {
+                settled = true;
+                resolve(val);
+            }
+        };
+        try {
+            var reader = new FileReader();
+            reader.onloadend = function () {
+                var res = typeof reader.result === "string" ? reader.result : "";
+                finish(res ? stripBase64Prefix(res) : "");
+            };
+            reader.onerror = function () {
+                finish("");
+            };
+            reader.onabort = function () {
+                finish("");
+            };
+            reader.readAsDataURL(blob);
+        } catch (e) {
+            finish("");
+        }
+    });
+}
+
+export function readRegisteredBlobAsBase64(url) {
+    var entry = getRegisteredBlobEntry(url);
+    return entry && entry.blob ? readBlobToBase64(entry.blob) : Promise.resolve("");
+}
+
+export function rasterizeImgElementToBase64(imgEl, mimeType) {
+    if (!imgEl || !imgEl.complete || !(imgEl.naturalWidth > 0) || !(imgEl.naturalHeight > 0)) {
+        return "";
+    }
+    try {
+        var w = imgEl.naturalWidth;
+        var h = imgEl.naturalHeight;
+        if (w > MAX_RASTER_EDGE || h > MAX_RASTER_EDGE) {
+            var scale = Math.min(MAX_RASTER_EDGE / w, MAX_RASTER_EDGE / h);
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        if (!ctx) {
+            return "";
+        }
+        var targetMime = mimeType || "image/png";
+        if (targetMime === "image/jpeg") {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+        }
+        ctx.drawImage(imgEl, 0, 0, w, h);
+        var dataUrl = canvas.toDataURL(targetMime);
+        canvas.width = 0;
+        canvas.height = 0;
+        return dataUrl ? stripBase64Prefix(dataUrl) : "";
+    } catch (e) {
+        return "";
+    }
+}
+
 export function createBlobRegistry() {
     var urls = [];
     return {
@@ -93,25 +216,35 @@ export function createBlobRegistry() {
             if (!rawB64 || typeof rawB64 !== "string") {
                 return "";
             }
+            var resolvedMime = mimeType || "image/png";
+            var clean = stripBase64Prefix(rawB64);
+            if (!clean) {
+                return "";
+            }
             try {
-                var bytes = base64ToUint8Array(rawB64);
+                var bytes = base64ToUint8Array(clean);
                 if (!bytes.length) {
                     return "";
                 }
-                var blob = new Blob([bytes], { type: mimeType || "image/png" });
+                var blob = new Blob([bytes], { type: resolvedMime });
                 var url = URL.createObjectURL(blob);
                 urls.push(url);
+                _registeredBlobs[url] = {
+                    blob: blob,
+                    mimeType: resolvedMime,
+                    hash: computeFastBase64Hash(clean),
+                };
                 return url;
             } catch (e) {
                 // Fallback to direct data URI if Blob construction fails
-                var clean = stripBase64Prefix(rawB64);
-                return clean ? "data:" + (mimeType || "image/png") + ";base64," + clean : "";
+                return clean ? "data:" + resolvedMime + ";base64," + clean : "";
             }
         },
         revoke: function (url) {
             if (!url || typeof url !== "string" || url.indexOf("blob:") !== 0) {
                 return;
             }
+            delete _registeredBlobs[url];
             var idx = urls.indexOf(url);
             if (idx !== -1) {
                 urls.splice(idx, 1);
@@ -124,6 +257,7 @@ export function createBlobRegistry() {
         },
         revokeAll: function () {
             for (var i = 0; i < urls.length; i++) {
+                delete _registeredBlobs[urls[i]];
                 try {
                     URL.revokeObjectURL(urls[i]);
                 } catch (e) {
@@ -163,7 +297,38 @@ export function downloadBase64Svg(rawB64, filename) {
         return false;
     }
     try {
-        var bytes = base64ToUint8Array(rawB64);
+        var outName = String(filename || "pandora_plot");
+        if (!/\.svg$/i.test(outName)) {
+            outName += ".svg";
+        }
+        var trimmed = rawB64.trim();
+        if (!trimmed) {
+            return false;
+        }
+        var lowerHead = trimmed.substring(0, 64).toLowerCase();
+        if (lowerHead.indexOf("<svg") === 0 || lowerHead.indexOf("<?xml") === 0) {
+            var rawXmlParts = trimmed.indexOf(PANDORA_SVG_COMMENT) === -1 ? [rawB64, "\n" + PANDORA_SVG_COMMENT] : [rawB64];
+            var rawXmlBlob = new Blob(rawXmlParts, { type: "image/svg+xml;charset=utf-8" });
+            return triggerBlobDownload(rawXmlBlob, outName);
+        }
+        if (lowerHead.indexOf("data:image/svg+xml") === 0 && lowerHead.indexOf(";base64,") === -1) {
+            var commaIdx = trimmed.indexOf(",");
+            if (commaIdx !== -1) {
+                var body = trimmed.substring(commaIdx + 1);
+                try {
+                    body = decodeURIComponent(body);
+                } catch (decodeErr) {
+                    // Keep literal body if not valid URI-encoded
+                }
+                if (!body.trim()) {
+                    return false;
+                }
+                var uriXmlParts = body.indexOf(PANDORA_SVG_COMMENT) === -1 ? [body, "\n" + PANDORA_SVG_COMMENT] : [body];
+                var uriXmlBlob = new Blob(uriXmlParts, { type: "image/svg+xml;charset=utf-8" });
+                return triggerBlobDownload(uriXmlBlob, outName);
+            }
+        }
+        var bytes = base64ToUint8Array(trimmed);
         if (!bytes.length) {
             return false;
         }
@@ -171,10 +336,6 @@ export function downloadBase64Svg(rawB64, filename) {
         commentBytes[0] = 10; // newline
         for (var i = 0; i < PANDORA_SVG_COMMENT.length; i++) {
             commentBytes[i + 1] = PANDORA_SVG_COMMENT.charCodeAt(i);
-        }
-        var outName = String(filename || "pandora_plot");
-        if (!/\.svg$/i.test(outName)) {
-            outName += ".svg";
         }
         var blob = new Blob([bytes, commentBytes], { type: "image/svg+xml;charset=utf-8" });
         return triggerBlobDownload(blob, outName);
@@ -208,6 +369,12 @@ export function downloadBase64Png(rawB64, filename) {
 export function downloadUrlAsFile(url, filename) {
     if (!url || typeof url !== "string") {
         return false;
+    }
+    var regEntry = getRegisteredBlobEntry(url);
+    if (regEntry && regEntry.blob) {
+        var entryMime = regEntry.mimeType || regEntry.blob.type || "";
+        var entryName = ensureExtensionForMime(filename || "pandora_plot", entryMime).replace(/[\\/:*?"<>|]+/g, "_");
+        return triggerBlobDownload(regEntry.blob, entryName);
     }
     if (url.indexOf("data:image/png") === 0) {
         return downloadBase64Png(url, filename);

@@ -113,6 +113,7 @@
             :loading="loadingPlot"
             loading-text="Rendering feature boxplot..."
             :show-svg-download="hasSvg"
+            :resolve-svg="resolvePlotSvg"
             :cached="isPlotCached"
             :cached-at="plotCachedAt"
             :error-message="errorMessage"
@@ -249,6 +250,9 @@ export default {
                 message: "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
                 duration: 5000,
             });
+        },
+        resolvePlotSvg() {
+            return this._svgStore || "";
         },
         downloadPlotImage() {
             if (!this._svgStore) {

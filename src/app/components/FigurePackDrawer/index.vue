@@ -155,6 +155,15 @@
                                 @click="handleDownloadSingle(fig)"
                             ></el-button>
                             <el-button
+                                v-if="(fig.svgText || fig.svgBase64) && fig.pngBase64"
+                                size="mini"
+                                plain
+                                circle
+                                icon="el-icon-picture-outline"
+                                title="Download PNG"
+                                @click="handleDownloadSinglePng(fig)"
+                            ></el-button>
+                            <el-button
                                 size="mini"
                                 type="danger"
                                 plain
@@ -642,6 +651,14 @@ export default {
             } else if (fig.pngBase64) {
                 downloadBase64Png(fig.pngBase64, lbl + "_" + slug + ".png");
             }
+        },
+        handleDownloadSinglePng: function (fig) {
+            if (!fig || !fig.pngBase64) {
+                return;
+            }
+            var lbl = (fig.panelLabel || "Fig1A").replace(/[^a-zA-Z0-9_-]+/g, "_");
+            var slug = fig.slug || "figure";
+            downloadBase64Png(fig.pngBase64, lbl + "_" + slug + ".png");
         },
         handleDownloadArtifact: function (art) {
             if (!art || typeof art.content !== "string") {

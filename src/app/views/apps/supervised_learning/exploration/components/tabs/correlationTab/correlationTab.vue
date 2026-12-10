@@ -1,17 +1,6 @@
 <template>
-    <div class="correlationTab-container" v-loading.fullscreen.lock="loadingPlot" :element-loading-text="$t('globals.page_loading')">
+    <div class="correlationTab-container">
         <el-row v-if="tabEnabled">
-            <el-row type="flex" align="top">
-                <el-col :span="24" style="text-align: right">
-                    <el-button
-                        :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.buttons.download')"
-                        type="success"
-                        icon="el-icon-download"
-                        :disabled="renderedImage === '' || loadingPlot"
-                        @click="downloadPlotImage"
-                    ></el-button>
-                </el-col>
-            </el-row>
             <el-row :gutter="16" class="editing-split-row">
                 <el-col :xs="24" :md="9">
                     <el-form class="corrolation-form pandora-settings-form" ref="settingsForm" :model="settingsForm" :label-position="isCompact ? 'top' : 'left'" label-width="200px">
@@ -244,8 +233,27 @@
                         </el-form-item>
                     </el-form>
                 </el-col>
-                <el-col :xs="24" :md="15" class="correlation-svg-container plot-image-wrapper" style="text-align: center">
-                    <object id="correlation-svg" style="max-width: 100%; margin: 0 auto" :data="renderedImage" type="image/svg+xml"></object>
+                <el-col :xs="24" :md="15" class="correlation-svg-container plot-image-wrapper">
+                    <plot-viewer
+                        stage="exploration"
+                        :src="renderedImage"
+                        :png-base64="hasValidPlot ? renderedPngBase64 : ''"
+                        :svg-base64="hasValidPlot ? renderedSvgBase64 : ''"
+                        :show-svg-download="Boolean(hasValidPlot && renderedSvgBase64)"
+                        :show-png-download="Boolean(hasValidPlot)"
+                        :show-pin-action="Boolean(hasValidPlot)"
+                        :filename="plotFilename"
+                        title="Correlation Matrix"
+                        :loading="loadingPlot"
+                        :loading-text="$t('globals.page_loading')"
+                        :cancelable="false"
+                        empty-icon="el-icon-s-operation"
+                        :show-empty-action="true"
+                        :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.buttons.plot_image')"
+                        @generate="redrawImage"
+                        @download-svg="downloadPlotImage"
+                        @download-png="downloadPngImage"
+                    />
                 </el-col>
             </el-row>
         </el-row>
@@ -267,13 +275,119 @@
 <script>
 import { fetchCorrPlotImage } from "@/api/plots";
 import { md5String } from "@/utils";
+import PlotViewer from "@/components/PlotViewer";
+import { decodeBase64Utf8, downloadBase64Png, downloadBase64Svg, downloadTextBlob, stripBase64Prefix } from "@/utils/plotMedia";
 import responsiveMixin from "@/utils/responsiveMixin";
 
 import line_chart_404 from "@/assets/404_images/charts/line_chart.svg";
 
+function rasterizeSvgToPngBase64(svgText, callback) {
+    if (typeof callback !== "function") {
+        return;
+    }
+    if (typeof svgText !== "string" || !svgText.trim() || typeof document === "undefined" || typeof Image === "undefined") {
+        callback("");
+        return;
+    }
+    var markup = svgText.trim();
+    var svgTagMatch = markup.match(/<svg\b[^>]*>/i);
+    var fallbackW = 1000;
+    var fallbackH = 800;
+    if (svgTagMatch) {
+        var tag = svgTagMatch[0];
+        var vbMatch = tag.match(/\bviewBox\s*=\s*["']\s*[-+0-9.eE]+[,\s]+[-+0-9.eE]+[,\s]+([0-9.eE]+)[,\s]+([0-9.eE]+)\s*["']/i);
+        var wMatch = tag.match(/\bwidth\s*=\s*["']\s*([0-9.]+)(px|pt|in|cm|mm)?\s*["']/i);
+        var hMatch = tag.match(/\bheight\s*=\s*["']\s*([0-9.]+)(px|pt|in|cm|mm)?\s*["']/i);
+        var unitScale = function (unit) {
+            var u = (unit || "px").toLowerCase();
+            if (u === "pt") {
+                return 96 / 72;
+            }
+            if (u === "in") {
+                return 96;
+            }
+            if (u === "cm") {
+                return 96 / 2.54;
+            }
+            if (u === "mm") {
+                return 96 / 25.4;
+            }
+            return 1;
+        };
+        if (wMatch && Number(wMatch[1]) > 0) {
+            fallbackW = Math.round(Number(wMatch[1]) * unitScale(wMatch[2]));
+        } else if (vbMatch && Number(vbMatch[1]) > 0) {
+            fallbackW = Math.round(Number(vbMatch[1]));
+        }
+        if (hMatch && Number(hMatch[1]) > 0) {
+            fallbackH = Math.round(Number(hMatch[1]) * unitScale(hMatch[2]));
+        } else if (vbMatch && Number(vbMatch[2]) > 0) {
+            fallbackH = Math.round(Number(vbMatch[2]));
+        }
+        if (!/\bxmlns\s*=/.test(tag)) {
+            markup = markup.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+        }
+    }
+    var blobUrl = "";
+    var settled = false;
+    var finish = function (result) {
+        if (settled) {
+            return;
+        }
+        settled = true;
+        if (blobUrl) {
+            try {
+                URL.revokeObjectURL(blobUrl);
+            } catch (e) {
+                // Ignore revoke errors
+            }
+        }
+        callback(result || "");
+    };
+    try {
+        var blob = new Blob([markup], { type: "image/svg+xml;charset=utf-8" });
+        blobUrl = URL.createObjectURL(blob);
+        var img = new Image();
+        img.onload = function () {
+            try {
+                var baseW = img.naturalWidth > 0 ? img.naturalWidth : fallbackW;
+                var baseH = img.naturalHeight > 0 ? img.naturalHeight : fallbackH;
+                var maxDim = 4096;
+                var scale = Math.min(2, maxDim / Math.max(baseW, baseH, 1));
+                if (!isFinite(scale) || scale <= 0) {
+                    scale = 1;
+                }
+                var canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(baseW * scale));
+                canvas.height = Math.max(1, Math.round(baseH * scale));
+                var ctx = canvas.getContext("2d");
+                if (!ctx) {
+                    finish("");
+                    return;
+                }
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                finish(canvas.toDataURL("image/png"));
+            } catch (err) {
+                finish("");
+            }
+        };
+        img.onerror = function () {
+            finish("");
+        };
+        img.src = blobUrl;
+    } catch (e) {
+        finish("");
+    }
+}
+
 export default {
     name: "correlationTab",
     mixins: [responsiveMixin],
+    components: {
+        PlotViewer: PlotViewer,
+    },
     props: {
         jobDetailsData: {
             type: Object,
@@ -288,6 +402,8 @@ export default {
             loadingPlot: true,
             renderedImage: "",
             renderedImageData: "",
+            renderedSvgBase64: "",
+            renderedPngBase64: "",
             settingOptions: {
                 correlation_method: [{ id: "pearson" }, { id: "kendall" }, { id: "spearman" }],
                 na_action: [{ id: "everything" }, { id: "all.obs" }, { id: "complete.obs" }, { id: "na.or.complete" }, { id: "pairwise.complete.obs" }],
@@ -397,6 +513,16 @@ export default {
                 this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
             },
         },
+        hasValidPlot() {
+            return Boolean(this.renderedImage && this.renderedImage !== line_chart_404 && (this.renderedSvgBase64 || this.renderedPngBase64));
+        },
+        plotFilename() {
+            return "resampleID_" + this.selectedFeatureSetId + "_correlation_plot";
+        },
+    },
+    created() {
+        this._renderSeq = 0;
+        this._isDestroyed = false;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
@@ -408,6 +534,10 @@ export default {
         this.isTabEnabled();
         this.redrawImage();
     },
+    beforeDestroy() {
+        this._isDestroyed = true;
+        this._renderSeq += 1;
+    },
     methods: {
         redrawImage() {
             console.log(this.tabEnabled);
@@ -416,37 +546,94 @@ export default {
             }
         },
         downloadPlotImage() {
-            const svgBlob = new Blob([this.renderedImageData], { type: "image/svg+xml;charset=utf-8" });
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement("a");
-            downloadLink.href = svgUrl;
-            downloadLink.download = "resampleID_" + this.selectedFeatureSetId + "_correlation_plot.svg";
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            setTimeout(() => URL.revokeObjectURL(svgUrl), 100);
+            if (!this.hasValidPlot) {
+                return;
+            }
+            var ok = false;
+            if (this.renderedSvgBase64) {
+                ok = downloadBase64Svg(this.renderedSvgBase64, this.plotFilename);
+            } else if (this.renderedImageData) {
+                ok = downloadTextBlob(this.renderedImageData, this.plotFilename + ".svg", "image/svg+xml;charset=utf-8");
+            }
+            if (!ok && this.$message) {
+                this.$message.error("Unable to export SVG file.");
+            }
+        },
+        downloadPngImage() {
+            if (!this.hasValidPlot) {
+                return;
+            }
+            var outName = this.plotFilename + ".png";
+            if (this.renderedPngBase64) {
+                downloadBase64Png(this.renderedPngBase64, outName);
+                return;
+            }
+            if (this.renderedImageData) {
+                var self = this;
+                rasterizeSvgToPngBase64(this.renderedImageData, function (pngDataUrl) {
+                    if (pngDataUrl) {
+                        if (!self._isDestroyed) {
+                            self.renderedPngBase64 = stripBase64Prefix(pngDataUrl);
+                        }
+                        downloadBase64Png(pngDataUrl, outName);
+                    } else if (self.$message) {
+                        self.$message.error("Unable to export PNG file.");
+                    }
+                });
+            }
         },
         handleFetchCorrPlotImage() {
+            var self = this;
+            var seq = (this._renderSeq || 0) + 1;
+            this._renderSeq = seq;
             this.loadingPlot = true;
             this.renderedImageData = "";
+            this.renderedSvgBase64 = "";
+            this.renderedPngBase64 = "";
 
             fetchCorrPlotImage({ resampleID: this.selectedFeatureSetId, settings: this.settingsForm })
-                .then((response) => {
-                    if (response.data.status === true) {
+                .then(function (response) {
+                    if (self._isDestroyed || seq !== self._renderSeq) {
+                        return;
+                    }
+                    var data = response && response.data ? response.data : null;
+                    var rawImage = data && data.status === true && typeof data.image === "string" ? data.image : "";
+                    var cleanB64 = stripBase64Prefix(rawImage);
+                    if (cleanB64 && (rawImage.indexOf("data:image/png") === 0 || cleanB64.indexOf("iVBORw0KGgo") === 0)) {
+                        self.renderedPngBase64 = cleanB64;
+                        self.renderedImage = "data:image/png;base64," + cleanB64;
+                        if (typeof data.svg === "string" && data.svg) {
+                            var cleanSvg = stripBase64Prefix(data.svg);
+                            self.renderedSvgBase64 = cleanSvg;
+                            self.renderedImageData = decodeBase64Utf8(cleanSvg);
+                        }
+                    } else if (cleanB64) {
                         // Decode base64 encoded results
-                        this.renderedImageData = window.atob(response.data.image);
-                    }
-                    if (this.renderedImageData.length < 15) {
-                        this.renderedImage = line_chart_404;
+                        var decoded = decodeBase64Utf8(cleanB64);
+                        if (decoded.length < 15) {
+                            self.renderedImage = line_chart_404;
+                        } else {
+                            self.renderedImageData = decoded;
+                            self.renderedSvgBase64 = cleanB64;
+                            self.renderedImage = "data:image/svg+xml;base64," + cleanB64;
+                            rasterizeSvgToPngBase64(decoded, function (pngDataUrl) {
+                                if (!self._isDestroyed && seq === self._renderSeq && pngDataUrl) {
+                                    self.renderedPngBase64 = stripBase64Prefix(pngDataUrl);
+                                }
+                            });
+                        }
                     } else {
-                        this.renderedImage = "data:image/svg+xml;base64," + encodeURIComponent(response.data.image);
+                        self.renderedImage = line_chart_404;
                     }
-                    this.loadingPlot = false;
+                    self.loadingPlot = false;
                 })
-                .catch((error) => {
-                    console.log("Server error:");
-                    this.renderedImage = line_chart_404;
-                    this.loadingPlot = false;
+                .catch(function (error) {
+                    if (self._isDestroyed || seq !== self._renderSeq) {
+                        return;
+                    }
+                    console.log("Server error:", error);
+                    self.renderedImage = line_chart_404;
+                    self.loadingPlot = false;
                 });
         },
         isTabEnabled() {

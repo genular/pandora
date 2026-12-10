@@ -122,6 +122,7 @@
                 @keyup.enter="openLightbox"
             >
                 <img
+                    ref="plotImage"
                     :src="resolvedSrc"
                     :alt="alt || title || 'Rendered plot'"
                     :style="inlineImageStyle"
@@ -200,6 +201,7 @@
             >
                 <img
                     v-if="lightboxVisible && resolvedSrc"
+                    ref="lightboxImage"
                     :src="resolvedSrc"
                     :alt="alt || title || 'Plot fullscreen view'"
                     class="lightbox-img"
@@ -216,7 +218,17 @@
 </template>
 
 <script>
-import { downloadBase64Png, downloadBase64Svg, downloadUrlAsFile, stripBase64Prefix } from "@/utils/plotMedia";
+import {
+    getRegisteredBlobEntry,
+    getRegisteredBlobHash,
+    readBlobToBase64,
+    readRegisteredBlobAsBase64,
+    rasterizeImgElementToBase64,
+    downloadBase64Png,
+    downloadBase64Svg,
+    downloadUrlAsFile,
+    stripBase64Prefix,
+} from "@/utils/plotMedia";
 import {
     initFigurePack,
     isFigurePinned,
@@ -244,32 +256,12 @@ function fetchBlobUrlToBase64(blobUrl) {
     if (typeof blobUrl !== "string" || blobUrl.indexOf("blob:") !== 0) {
         return Promise.resolve("");
     }
-    var readBlob = function (blob) {
-        if (!blob || typeof FileReader === "undefined") {
-            return Promise.resolve("");
-        }
-        return new Promise(function (resolve) {
-            try {
-                var reader = new FileReader();
-                reader.onloadend = function () {
-                    var res = typeof reader.result === "string" ? reader.result : "";
-                    resolve(res ? stripBase64Prefix(res) : "");
-                };
-                reader.onerror = function () {
-                    resolve("");
-                };
-                reader.readAsDataURL(blob);
-            } catch (e) {
-                resolve("");
-            }
-        });
-    };
     if (typeof fetch === "function") {
         return fetch(blobUrl)
             .then(function (resp) {
                 return resp && resp.ok ? resp.blob() : null;
             })
-            .then(readBlob)
+            .then(readBlobToBase64)
             .catch(function () {
                 return "";
             });
@@ -281,7 +273,7 @@ function fetchBlobUrlToBase64(blobUrl) {
             xhr.responseType = "blob";
             xhr.onload = function () {
                 if (xhr.status >= 200 && xhr.status < 300) {
-                    readBlob(xhr.response).then(resolve);
+                    readBlobToBase64(xhr.response).then(resolve);
                 } else {
                     resolve("");
                 }
@@ -302,6 +294,10 @@ function normalizeResolvedSvgResult(val) {
     }
     if (typeof val === "string") {
         var trimmed = val.trim();
+        var lowerHead = trimmed.substring(0, 64).toLowerCase();
+        if (lowerHead.indexOf("data:image/svg+xml") === 0) {
+            return { svgText: "", svgBase64: trimmed };
+        }
         if (trimmed.indexOf("<svg") !== -1 || trimmed.indexOf("<?xml") === 0) {
             return { svgText: trimmed, svgBase64: "" };
         }
@@ -460,8 +456,25 @@ export default {
         hasImage() {
             return Boolean(this.resolvedSrc);
         },
+        isSvgResolvedSrc() {
+            if (!this.resolvedSrc) {
+                return false;
+            }
+            if (this.resolvedSrc.indexOf("data:image/svg+xml") === 0) {
+                return true;
+            }
+            var entry = getRegisteredBlobEntry(this.resolvedSrc);
+            return Boolean(entry && typeof entry.mimeType === "string" && entry.mimeType.toLowerCase().indexOf("svg") !== -1);
+        },
         canDownloadSvg() {
-            return this.showSvgDownload && (Boolean(this.svgBase64) || this.hasSvgListener || Boolean(this.$listeners["download-svg"]));
+            return (
+                this.showSvgDownload &&
+                (Boolean(this.svgBase64) ||
+                    typeof this.resolveSvg === "function" ||
+                    this.isSvgResolvedSrc ||
+                    this.hasSvgListener ||
+                    Boolean(this.$listeners["download-svg"]))
+            );
         },
         canDownloadPng() {
             return this.showPngDownload && (Boolean(this.pngBase64) || Boolean(this.src) || Boolean(this.$listeners["download-png"]));
@@ -470,7 +483,7 @@ export default {
             if (this.pinSignature && String(this.pinSignature).trim()) {
                 return String(this.pinSignature).trim();
             }
-            var hashSource = this.svgBase64 || this.pngBase64 || this.src || "";
+            var hashSource = this.svgBase64 || this.pngBase64 || getRegisteredBlobHash(this.src) || this.src || "";
             return (this.filename || "pandora_plot") + "|" + (this.title || "") + "|" + computePayloadHashPrefix(hashSource);
         },
         isPinnedInPack() {
@@ -714,15 +727,61 @@ export default {
                 this.lightboxVisible = false;
             }
         },
+        getActiveImageElement() {
+            var inlineImg = this.$refs && this.$refs.plotImage;
+            if (inlineImg && inlineImg.complete && inlineImg.naturalWidth > 0) {
+                return inlineImg;
+            }
+            var lightboxImg = this.$refs && this.$refs.lightboxImage;
+            if (lightboxImg && lightboxImg.complete && lightboxImg.naturalWidth > 0) {
+                return lightboxImg;
+            }
+            return inlineImg || lightboxImg || null;
+        },
         handleDownloadSvg() {
             if (this.$listeners["download-svg"]) {
                 this.$emit("download-svg");
                 return;
             }
+            var self = this;
+            var notifyError = function () {
+                if (self.$message) {
+                    self.$message.error("Unable to export SVG file.");
+                }
+            };
             if (this.svgBase64) {
-                var ok = downloadBase64Svg(this.svgBase64, this.filename);
-                if (!ok && this.$message) {
-                    this.$message.error("Unable to export SVG file.");
+                if (!downloadBase64Svg(this.svgBase64, this.filename)) {
+                    notifyError();
+                }
+                return;
+            }
+            if (typeof this.resolveSvg === "function") {
+                Promise.resolve()
+                    .then(function () {
+                        return self.resolveSvg();
+                    })
+                    .then(normalizeResolvedSvgResult)
+                    .then(function (res) {
+                        var payload = res.svgText || res.svgBase64;
+                        if (!payload || !downloadBase64Svg(payload, self.filename)) {
+                            notifyError();
+                        }
+                    })
+                    .catch(function () {
+                        notifyError();
+                    });
+                return;
+            }
+            if (this.resolvedSrc && this.resolvedSrc.indexOf("data:image/svg+xml") === 0) {
+                if (!downloadBase64Svg(this.resolvedSrc, this.filename)) {
+                    notifyError();
+                }
+                return;
+            }
+            if (this.isSvgResolvedSrc) {
+                var outSvgName = /\.svg$/i.test(this.filename) ? this.filename : this.filename + ".svg";
+                if (!downloadUrlAsFile(this.resolvedSrc, outSvgName)) {
+                    notifyError();
                 }
             }
         },
@@ -732,10 +791,28 @@ export default {
                 return;
             }
             var outName = /\.png$/i.test(this.filename) ? this.filename : this.filename + ".png";
+            var ok = false;
             if (this.pngBase64) {
-                downloadBase64Png(this.pngBase64, outName);
-            } else if (this.src) {
-                downloadUrlAsFile(this.src, outName);
+                ok = downloadBase64Png(this.pngBase64, outName);
+            } else if (this.resolvedSrc) {
+                var regEntry = getRegisteredBlobEntry(this.resolvedSrc);
+                var regMime = regEntry && typeof regEntry.mimeType === "string" ? regEntry.mimeType.toLowerCase() : "";
+                if (regEntry && regMime.indexOf("png") !== -1) {
+                    ok = downloadUrlAsFile(this.resolvedSrc, outName);
+                } else if (this.resolvedSrc.indexOf("data:image/png") === 0) {
+                    ok = downloadBase64Png(this.resolvedSrc, outName);
+                } else {
+                    var imgEl = this.getActiveImageElement();
+                    var rasterB64 = rasterizeImgElementToBase64(imgEl, "image/png");
+                    if (rasterB64) {
+                        ok = downloadBase64Png(rasterB64, outName);
+                    } else {
+                        ok = downloadUrlAsFile(this.resolvedSrc, outName);
+                    }
+                }
+            }
+            if (!ok && this.$message) {
+                this.$message.error("Unable to export PNG file.");
             }
         },
         handleTogglePin() {
@@ -755,6 +832,9 @@ export default {
             }
 
             this.pinBusy = true;
+            var resolvedSrc = this.resolvedSrc || "";
+            var regEntry = getRegisteredBlobEntry(resolvedSrc);
+            var regIsSvg = Boolean(regEntry && typeof regEntry.mimeType === "string" && regEntry.mimeType.toLowerCase().indexOf("svg") !== -1);
             var svgPromise;
             if (this.svgBase64) {
                 svgPromise = Promise.resolve(normalizeResolvedSvgResult(this.svgBase64));
@@ -764,11 +844,33 @@ export default {
                         return self.resolveSvg();
                     })
                     .then(normalizeResolvedSvgResult)
+                    .then(function (res) {
+                        if (res.svgText || res.svgBase64) {
+                            return res;
+                        }
+                        if (resolvedSrc.indexOf("data:image/svg+xml") === 0) {
+                            return { svgText: "", svgBase64: resolvedSrc };
+                        }
+                        if (regIsSvg) {
+                            return readRegisteredBlobAsBase64(resolvedSrc).then(function (b64) {
+                                return { svgText: "", svgBase64: b64 || "" };
+                            });
+                        }
+                        return res;
+                    })
                     .catch(function () {
                         return { svgText: "", svgBase64: "" };
                     });
-            } else if (this.resolvedSrc && this.resolvedSrc.indexOf("data:image/svg+xml") === 0) {
-                svgPromise = Promise.resolve({ svgText: "", svgBase64: this.resolvedSrc });
+            } else if (resolvedSrc.indexOf("data:image/svg+xml") === 0) {
+                svgPromise = Promise.resolve({ svgText: "", svgBase64: resolvedSrc });
+            } else if (regIsSvg) {
+                svgPromise = readRegisteredBlobAsBase64(resolvedSrc)
+                    .then(function (b64) {
+                        return { svgText: "", svgBase64: b64 || "" };
+                    })
+                    .catch(function () {
+                        return { svgText: "", svgBase64: "" };
+                    });
             } else {
                 svgPromise = Promise.resolve({ svgText: "", svgBase64: "" });
             }
@@ -776,13 +878,34 @@ export default {
             var pngPromise;
             if (this.pngBase64) {
                 pngPromise = Promise.resolve(stripBase64Prefix(this.pngBase64));
-            } else if (this.resolvedSrc && this.resolvedSrc.indexOf("data:image/png;base64,") === 0) {
-                pngPromise = Promise.resolve(stripBase64Prefix(this.resolvedSrc));
-            } else if (this.resolvedSrc && this.resolvedSrc.indexOf("blob:") === 0) {
-                pngPromise = fetchBlobUrlToBase64(this.resolvedSrc);
+            } else if (resolvedSrc.indexOf("data:image/png;base64,") === 0) {
+                pngPromise = Promise.resolve(stripBase64Prefix(resolvedSrc));
+            } else if (resolvedSrc.indexOf("blob:") === 0 && regEntry && !regIsSvg) {
+                pngPromise = readRegisteredBlobAsBase64(resolvedSrc).catch(function () {
+                    return "";
+                });
             } else {
                 pngPromise = Promise.resolve("");
             }
+            pngPromise = pngPromise
+                .then(function (b64) {
+                    if (b64) {
+                        return b64;
+                    }
+                    return rasterizeImgElementToBase64(self.getActiveImageElement(), "image/png");
+                })
+                .then(function (b64) {
+                    if (b64) {
+                        return b64;
+                    }
+                    if (resolvedSrc.indexOf("blob:") === 0) {
+                        return fetchBlobUrlToBase64(resolvedSrc);
+                    }
+                    return "";
+                })
+                .catch(function () {
+                    return "";
+                });
 
             var routePath = this.$route && typeof this.$route.path === "string" ? this.$route.path : "";
             Promise.all([svgPromise, pngPromise])
@@ -874,7 +997,9 @@ export default {
     justify-content: flex-end;
     gap: 6px;
     margin-left: auto;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    max-width: 100%;
+    min-width: 0;
 
     .pv-cache-pill {
         display: inline-flex;

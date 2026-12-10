@@ -673,6 +673,7 @@
                                                     loading-text="Computing UMAP embedding..."
                                                     :error-message="plotError"
                                                     :show-svg-download="Boolean(plotData.trainHasSvg)"
+                                                    :resolve-svg="makeSvgResolver(plotData.trainSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
@@ -691,6 +692,7 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Computing UMAP embedding..."
                                                     :show-svg-download="Boolean(plotData.testHasSvg)"
+                                                    :resolve-svg="makeSvgResolver(plotData.testSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
@@ -733,6 +735,7 @@
                                                     loading-text="Computing UMAP embedding..."
                                                     :error-message="plotError"
                                                     :show-svg-download="Boolean(plotData.trainHasSvg)"
+                                                    :resolve-svg="makeSvgResolver(plotData.trainSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
@@ -752,6 +755,7 @@
                                                     :loading="loadingPlot"
                                                     loading-text="Computing UMAP embedding..."
                                                     :show-svg-download="Boolean(plotData.testHasSvg)"
+                                                    :resolve-svg="makeSvgResolver(plotData.testSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
@@ -872,6 +876,7 @@
                                                 :loading="loadingPlot"
                                                 loading-text="Computing UMAP clustering..."
                                                 :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
+                                                :resolve-svg="makeSvgResolver('umap_cluster_plot')"
                                                 :cached="isPlotCached"
                                                 :cached-at="plotCachedAt"
                                                 @rerender="handleForceRerender"
@@ -904,6 +909,7 @@
                                         :loading="loadingPlot"
                                         loading-text="Computing UMAP clustering..."
                                         :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
+                                        :resolve-svg="makeSvgResolver('umap_cluster_plot')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
                                         @rerender="handleForceRerender"
@@ -919,6 +925,7 @@
                                         :loading="loadingPlot"
                                         loading-text="Computing UMAP clustering..."
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_has_svg)"
+                                        :resolve-svg="makeSvgResolver('cluster_features_means')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
                                         @rerender="handleForceRerender"
@@ -934,6 +941,7 @@
                                         :loading="loadingPlot"
                                         loading-text="Computing UMAP clustering..."
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_separated_has_svg)"
+                                        :resolve-svg="makeSvgResolver('cluster_features_means_separated')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
                                         @rerender="handleForceRerender"
@@ -976,6 +984,7 @@
                             :save-marker-table-hash="plot_data.saveMarkerTableHash"
                             :heatmap-url="plot_data.cluster_marker_heatmap_url"
                             :heatmap-has-svg="Boolean(plot_data.cluster_marker_heatmap_has_svg)"
+                            :resolve-svg="makeSvgResolver('cluster_marker_heatmap')"
                             :loading="loadingPlot"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
@@ -1021,6 +1030,7 @@
                             loading-text="Generating cluster heatmap..."
                             :error-message="plotError"
                             :show-svg-download="Boolean(plot_data.umap_cluster_heatmap_plot_has_svg)"
+                            :resolve-svg="makeSvgResolver('umap_cluster_heatmap_plot')"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-grid"
@@ -2308,6 +2318,12 @@ export default {
                     self.mlActionLoading = false;
                     self.$message.error(error && error.message ? error.message : self.$t("globals.errors.request_general"));
                 });
+        },
+        makeSvgResolver(key) {
+            var self = this;
+            return function () {
+                return (self._svgStore && key && self._svgStore[key]) || "";
+            };
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];

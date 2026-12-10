@@ -465,6 +465,7 @@
                                     :show-svg-download="Boolean(plot_data.correlation_plot_has_svg)"
                                     :cached="isPlotCached"
                                     :cached-at="plotCachedAt"
+                                    :resolve-svg="makeSvgResolver('correlation_plot')"
                                     empty-icon="el-icon-s-operation"
                                     empty-title="No correlation matrix generated yet"
                                     empty-description="Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing."
@@ -502,6 +503,7 @@
                                 :show-svg-download="Boolean(plot_data.correlation_plot_has_svg)"
                                 :cached="isPlotCached"
                                 :cached-at="plotCachedAt"
+                                :resolve-svg="makeSvgResolver('correlation_plot')"
                                 empty-icon="el-icon-s-operation"
                                 empty-title="No correlation matrix generated yet"
                                 empty-description="Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing."
@@ -1278,6 +1280,15 @@ export default {
             }
             const downloadFilename = this.getBaseFilename() + "_correlation";
             downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
+        },
+        getSvgKey(key) {
+            return (this._svgStore && this._svgStore[key]) || "";
+        },
+        makeSvgResolver(key) {
+            var self = this;
+            return function () {
+                return self.getSvgKey(key);
+            };
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];
