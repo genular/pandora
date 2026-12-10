@@ -561,6 +561,16 @@ export default {
                     actionType: "open-figure-pack",
                 },
                 {
+                    id: "action:open-assistant",
+                    group: "actions",
+                    icon: "el-icon-chat-dot-round",
+                    title: "Open AI Assistant",
+                    subtitle: "Ask context-aware questions about datasets, plots, QC, or models",
+                    keywords: "ai assistant chat llm copilot agy-api help ask explain prompt",
+                    tag: "Ctrl+Shift+A",
+                    actionType: "open-assistant",
+                },
+                {
                     id: "action:terminal",
                     group: "actions",
                     icon: "el-icon-monitor",
@@ -569,6 +579,39 @@ export default {
                     keywords: "terminal logs console server drawer debug toggle",
                     tag: this.terminalIsOpen ? "Open" : "Closed",
                     actionType: "toggle-terminal",
+                },
+                {
+                    id: "action:terminal-dock-right",
+                    group: "actions",
+                    icon: "el-icon-s-unfold",
+                    title: "Dock Terminal & AI to Right",
+                    subtitle: "Pin the console and AI assistant as a right split co-pilot rail",
+                    keywords: "terminal ai assistant dock right rail side split panel layout",
+                    tag: "Right",
+                    actionType: "dock-terminal",
+                    dockPosition: "right",
+                },
+                {
+                    id: "action:terminal-dock-bottom",
+                    group: "actions",
+                    icon: "el-icon-bottom",
+                    title: "Dock Terminal & AI to Bottom",
+                    subtitle: "Pin the console and AI assistant as a bottom split drawer",
+                    keywords: "terminal ai assistant dock bottom drawer horizontal split panel layout",
+                    tag: "Bottom",
+                    actionType: "dock-terminal",
+                    dockPosition: "bottom",
+                },
+                {
+                    id: "action:terminal-dock-float",
+                    group: "actions",
+                    icon: "el-icon-copy-document",
+                    title: "Float Terminal & AI Window",
+                    subtitle: "Detach the console and AI assistant into a draggable floating window",
+                    keywords: "terminal ai assistant float window detach popout overlay panel layout",
+                    tag: "Float",
+                    actionType: "dock-terminal",
+                    dockPosition: "float",
                 },
                 {
                     id: "action:guide",
@@ -1116,9 +1159,27 @@ export default {
                 return;
             }
 
+            if (type === "open-assistant") {
+                this.close();
+                var isCompactViewport = typeof window !== "undefined" ? window.innerWidth < 1024 : false;
+                this.$store.dispatch("openAssistantPanel", { toggle: false, isCompact: isCompactViewport });
+                return;
+            }
+
             if (type === "toggle-terminal") {
                 this.close();
                 this.$store.commit("SET_TERMINAL_OPEN", !this.terminalIsOpen);
+                return;
+            }
+
+            if (type === "dock-terminal") {
+                var targetPosition = item.dockPosition || "bottom";
+                this.close();
+                this.$store.dispatch("setTerminalMaximized", false);
+                this.$store.commit("SET_TERMINAL_DOCK_POSITION", { position: targetPosition, markCustomized: true });
+                if (!this.terminalIsOpen) {
+                    this.$store.commit("SET_TERMINAL_OPEN", true);
+                }
                 return;
             }
 

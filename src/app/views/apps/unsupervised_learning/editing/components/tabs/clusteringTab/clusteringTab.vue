@@ -209,8 +209,8 @@
                             </el-row>
                         </el-collapse-item>
 
-                        <!-- Display & Layout -->
-                        <el-collapse-item title="Display & Layout" name="displayOptions">
+                        <!-- Grouping -->
+                        <el-collapse-item title="Grouping" name="displayOptions">
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">
@@ -238,88 +238,6 @@
                                     :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.form.columns.placeholder')"
                                 />
                             </el-form-item>
-
-                            <!-- ["numbers", "legend", "colnames", "rownames"] -->
-                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.label')">
-                                <el-checkbox-group class="checkbox_group" v-model="settingsForm.displayOptions" size="small">
-                                    <el-checkbox v-for="item in settingOptions.displayOptions" :key="item.id" :label="item.id">
-                                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.options." + item.id) }}
-                                    </el-checkbox>
-                                </el-checkbox-group>
-                            </el-form-item>
-
-                            <el-row class="settings-mini-grid">
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.plot_width')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.plotWidth"
-                                            :min="settingOptions.plotWidth.min"
-                                            :max="settingOptions.plotWidth.max"
-                                            :step="settingOptions.plotWidth.step"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.plot_ratio')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.plotRatio"
-                                            :min="settingOptions.plotRatio.min"
-                                            :max="settingOptions.plotRatio.max"
-                                            :step="settingOptions.plotRatio.step"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.font_size')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.fontSizeGeneral"
-                                            :min="settingOptions.fontSizeGeneral.min"
-                                            :max="settingOptions.fontSizeGeneral.max"
-                                            :step="settingOptions.fontSizeGeneral.step"
-                                            @change="markManualFontSizes"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12" v-if="settingsForm.displayOptions.indexOf('numbers') !== -1">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.numbers_size')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.fontSizeNumbers"
-                                            :min="settingOptions.fontSizeNumbers.min"
-                                            :max="settingOptions.fontSizeNumbers.max"
-                                            :step="settingOptions.fontSizeNumbers.step"
-                                            @change="markManualFontSizes"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12" v-if="settingsForm.displayOptions.indexOf('colnames') !== -1">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.colnames_size')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.fontSizeCol"
-                                            :min="settingOptions.fontSizeCol.min"
-                                            :max="settingOptions.fontSizeCol.max"
-                                            :step="settingOptions.fontSizeCol.step"
-                                            @change="markManualFontSizes"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12" v-if="settingsForm.displayOptions.indexOf('rownames') !== -1">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.rownames_size')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.fontSizeRow"
-                                            :min="settingOptions.fontSizeRow.min"
-                                            :max="settingOptions.fontSizeRow.max"
-                                            :step="settingOptions.fontSizeRow.step"
-                                            @change="markManualFontSizes"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
                         </el-collapse-item>
                     </el-collapse>
 
@@ -347,39 +265,236 @@
             </el-col>
 
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
-                <plot-viewer
-                    :src="plot_data.clustering_plot_url"
-                    title="Hierarchical Clustering Heatmap"
-                    :caption="plot_data.clustering_plot_url ? ('Distance: ' + settingsForm.clustDistance + ' · Linkage: ' + settingsForm.clustLinkage + ' · Scale: ' + settingsForm.scale) : ''"
-                    :filename="getBaseFilename() + '_clustering_heatmap'"
-                    :loading="loadingPlot"
-                    loading-text="Computing hierarchical clustering heatmap..."
-                    :error-message="plotError"
-                    :show-svg-download="Boolean(plot_data.clustering_plot_has_svg)"
-                    :cached="isPlotCached"
-                    :cached-at="plotCachedAt"
-                    empty-icon="el-icon-share"
-                    empty-title="No clustering heatmap generated yet"
-                    empty-description="Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations."
-                    empty-hint="Click Plot image to auto-select low-NA categorical annotations and numeric rows, or pick exact columns on the left."
-                    :show-empty-action="true"
-                    :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
-                    @generate="redrawImage"
-                    @rerender="handleForceRerender"
-                    @cancel="cancelActiveRequest(false)"
-                    @download-svg="downloadSvgKey('clustering_plot', getBaseFilename() + '_clustering_heatmap')"
-                />
+                <discovery-workbench-shell
+                    ref="workbenchShell"
+                    title="Clustered Heatmap Workbench"
+                    :kpi-cards="clusteringKpiCards"
+                    :stage-view.sync="stageView"
+                    :show-stage-toggle="true"
+                    :interactive-disabled="!hasClusteringInteractive"
+                    :allow-split="true"
+                    style-button-label="R Style"
+                    style-drawer-title="pheatmap Publication R Style"
+                >
+                    <div v-if="hasRenderedPlots() && !hasClusteringInteractive && !isClusteringTruncated" slot="bar-actions" class="dwb-bar-actions-inline">
+                        <el-button
+                            size="mini"
+                            type="warning"
+                            plain
+                            icon="el-icon-refresh"
+                            :loading="loadingPlot"
+                            @click="handleForceRerender"
+                        >
+                            Refresh Interactive
+                        </el-button>
+                    </div>
+
+                    <el-alert
+                        v-if="isClusteringTruncated"
+                        slot="notice"
+                        type="info"
+                        show-icon
+                        :closable="false"
+                        title="Interactive clustered heatmap limit reached"
+                        :description="interactiveData.interactiveLimitReason || 'Interactive clustered heatmap is capped at 120 features x 400 samples. Narrow row count, enable grouped aggregation, or switch to Publication view.'"
+                    ></el-alert>
+
+                    <el-form slot="style-drawer" :model="settingsForm" size="small" label-position="top" class="dwb-drawer-form">
+                        <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.label')">
+                            <el-checkbox-group class="dwb-checkbox-group" v-model="settingsForm.displayOptions" size="small">
+                                <el-checkbox v-for="item in settingOptions.displayOptions" :key="item.id" :label="item.id">
+                                    {{ $t("views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.display.options." + item.id) }}
+                                </el-checkbox>
+                            </el-checkbox-group>
+                        </el-form-item>
+
+                        <el-row :gutter="12">
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.plot_width')">
+                                    <el-input-number
+                                        size="small"
+                                        style="width: 100%"
+                                        v-model="settingsForm.plotWidth"
+                                        :min="settingOptions.plotWidth.min"
+                                        :max="settingOptions.plotWidth.max"
+                                        :step="settingOptions.plotWidth.step"
+                                    ></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.plot_ratio')">
+                                    <el-input-number
+                                        size="small"
+                                        style="width: 100%"
+                                        v-model="settingsForm.plotRatio"
+                                        :min="settingOptions.plotRatio.min"
+                                        :max="settingOptions.plotRatio.max"
+                                        :step="settingOptions.plotRatio.step"
+                                    ></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.font_size')">
+                                    <el-input-number
+                                        size="small"
+                                        style="width: 100%"
+                                        v-model="settingsForm.fontSizeGeneral"
+                                        :min="settingOptions.fontSizeGeneral.min"
+                                        :max="settingOptions.fontSizeGeneral.max"
+                                        :step="settingOptions.fontSizeGeneral.step"
+                                        @change="markManualFontSizes"
+                                    ></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12" v-if="settingsForm.displayOptions.indexOf('numbers') !== -1">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.numbers_size')">
+                                    <el-input-number
+                                        size="small"
+                                        style="width: 100%"
+                                        v-model="settingsForm.fontSizeNumbers"
+                                        :min="settingOptions.fontSizeNumbers.min"
+                                        :max="settingOptions.fontSizeNumbers.max"
+                                        :step="settingOptions.fontSizeNumbers.step"
+                                        @change="markManualFontSizes"
+                                    ></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12" v-if="settingsForm.displayOptions.indexOf('colnames') !== -1">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.colnames_size')">
+                                    <el-input-number
+                                        size="small"
+                                        style="width: 100%"
+                                        v-model="settingsForm.fontSizeCol"
+                                        :min="settingOptions.fontSizeCol.min"
+                                        :max="settingOptions.fontSizeCol.max"
+                                        :step="settingOptions.fontSizeCol.step"
+                                        @change="markManualFontSizes"
+                                    ></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12" v-if="settingsForm.displayOptions.indexOf('rownames') !== -1">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.clusteringTab.form.rownames_size')">
+                                    <el-input-number
+                                        size="small"
+                                        style="width: 100%"
+                                        v-model="settingsForm.fontSizeRow"
+                                        :min="settingOptions.fontSizeRow.min"
+                                        :max="settingOptions.fontSizeRow.max"
+                                        :step="settingOptions.fontSizeRow.step"
+                                        @change="markManualFontSizes"
+                                    ></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+
+                        <div class="dwb-drawer-footer">
+                            <el-button type="primary" size="small" icon="el-icon-refresh" :loading="loadingPlot" @click="applyStyleAndRerender">
+                                Apply &amp; Re-render
+                            </el-button>
+                        </div>
+                    </el-form>
+
+                    <template slot-scope="stage">
+                        <div v-if="stage.effectiveView === 'split' && hasClusteringInteractive" key="clust-split-grid" class="dwb-split-grid">
+                            <div key="clust-split-int-pane" class="dwb-split-pane">
+                                <discovery-interactive-charts
+                                    key="clust-chart-split"
+                                    mode="clustering"
+                                    :interactive-data="interactiveData"
+                                    title="Interactive Clustered Heatmap"
+                                    :file-name="getBaseFilename()"
+                                    :height="isMobile ? 380 : 520"
+                                    :loading="loadingPlot"
+                                    :exporting="exportingBrushed"
+                                    @export-brushed="handleExportBrushedSamples"
+                                />
+                            </div>
+                            <div key="clust-split-pub-pane" class="dwb-split-pane">
+                                <plot-viewer
+                                    key="clust-pub-split"
+                                    :src="plot_data.clustering_plot_url"
+                                    title="Hierarchical Clustering Heatmap"
+                                    :caption="plot_data.clustering_plot_url ? ('Distance: ' + settingsForm.clustDistance + ' · Linkage: ' + settingsForm.clustLinkage + ' · Scale: ' + settingsForm.scale) : ''"
+                                    :filename="getBaseFilename() + '_clustering_heatmap'"
+                                    :loading="loadingPlot"
+                                    loading-text="Computing hierarchical clustering heatmap..."
+                                    :error-message="plotError"
+                                    :show-svg-download="Boolean(plot_data.clustering_plot_has_svg)"
+                                    :cached="isPlotCached"
+                                    :cached-at="plotCachedAt"
+                                    empty-icon="el-icon-share"
+                                    empty-title="No clustering heatmap generated yet"
+                                    empty-description="Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations."
+                                    empty-hint="Click Plot image to auto-select low-NA categorical annotations and numeric rows, or pick exact columns on the left."
+                                    :show-empty-action="true"
+                                    :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                    @generate="redrawImage"
+                                    @rerender="handleForceRerender"
+                                    @cancel="cancelActiveRequest(false)"
+                                    @download-svg="downloadSvgKey('clustering_plot', getBaseFilename() + '_clustering_heatmap')"
+                                />
+                            </div>
+                        </div>
+                        <div v-else-if="stage.effectiveView === 'interactive' && hasClusteringInteractive" key="clust-int-wrap">
+                            <discovery-interactive-charts
+                                key="clust-chart-int"
+                                mode="clustering"
+                                :interactive-data="interactiveData"
+                                title="Interactive Clustered Heatmap"
+                                :file-name="getBaseFilename()"
+                                :height="isMobile ? 400 : 560"
+                                :loading="loadingPlot"
+                                :exporting="exportingBrushed"
+                                @export-brushed="handleExportBrushedSamples"
+                            />
+                        </div>
+                        <div v-else key="clust-pub-wrap">
+                            <plot-viewer
+                                key="clust-pub-only"
+                                :src="plot_data.clustering_plot_url"
+                                title="Hierarchical Clustering Heatmap"
+                                :caption="plot_data.clustering_plot_url ? ('Distance: ' + settingsForm.clustDistance + ' · Linkage: ' + settingsForm.clustLinkage + ' · Scale: ' + settingsForm.scale) : ''"
+                                :filename="getBaseFilename() + '_clustering_heatmap'"
+                                :loading="loadingPlot"
+                                loading-text="Computing hierarchical clustering heatmap..."
+                                :error-message="plotError"
+                                :show-svg-download="Boolean(plot_data.clustering_plot_has_svg)"
+                                :cached="isPlotCached"
+                                :cached-at="plotCachedAt"
+                                empty-icon="el-icon-share"
+                                empty-title="No clustering heatmap generated yet"
+                                empty-description="Groups samples and numeric features into dendrograms using pheatmap with categorical column annotations."
+                                empty-hint="Click Plot image to auto-select low-NA categorical annotations and numeric rows, or pick exact columns on the left."
+                                :show-empty-action="true"
+                                :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                @generate="redrawImage"
+                                @rerender="handleForceRerender"
+                                @cancel="cancelActiveRequest(false)"
+                                @download-svg="downloadSvgKey('clustering_plot', getBaseFilename() + '_clustering_heatmap')"
+                            />
+                        </div>
+                    </template>
+                </discovery-workbench-shell>
             </el-col>
         </el-row>
     </div>
 </template>
 <script>
 import axios from "axios";
-import { fetchEditingClusteringPlotImage } from "@/api/plots";
+import {
+    fetchEditingClusteringPlotImage,
+    downloadSavedObject,
+    exportCohortCsv,
+    getDatasetTempPath,
+    resolveTempArtifactToken
+} from "@/api/plots";
+import { uploadTempToWorkspace } from "@/api/backend";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
+import DiscoveryInteractiveCharts from "../../DiscoveryInteractiveCharts.vue";
 import { toggleColumnItem, removeColumnsByKeys } from "../../discoverySuggestions";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
@@ -393,6 +508,45 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/heatmap/render-plot";
 const TAB_STATE_KEY = "clustering";
+
+function isValidStageView(mode) {
+    return mode === "interactive" || mode === "publication" || mode === "split";
+}
+
+function formatTimestampTag() {
+    var d = new Date();
+    var pad = function(n) {
+        return n < 10 ? "0" + n : String(n);
+    };
+    return (
+        d.getFullYear() +
+        pad(d.getMonth() + 1) +
+        pad(d.getDate()) +
+        "_" +
+        pad(d.getHours()) +
+        pad(d.getMinutes()) +
+        pad(d.getSeconds())
+    );
+}
+
+function buildWorkspaceFileRecord(raw) {
+    if (!raw || typeof raw !== "object") {
+        return null;
+    }
+    var id = parseInt(raw.id, 10);
+    if (!isFinite(id) || id <= 0) {
+        return null;
+    }
+    var rawExt = String(raw.extension || "csv").replace(/^\./, "");
+    var disp = String(raw.display_filename || ("cohort_" + id));
+    var fullName = /\.csv$/i.test(disp) ? disp : disp + (rawExt ? "." + rawExt : ".csv");
+    return {
+        id: id,
+        basename: fullName,
+        extension: rawExt || "csv",
+        item_type: parseInt(raw.item_type, 10) || 1
+    };
+}
 
 function extractColumnKeys(list, maxLen) {
     if (!Array.isArray(list)) {
@@ -504,12 +658,14 @@ export default {
         waves,
     },
     components: {
-        PlotViewer,
-        ColumnSelect,
-        PreprocessControls,
-        DiscoverySmartGuide
+        PlotViewer: PlotViewer,
+        ColumnSelect: ColumnSelect,
+        PreprocessControls: PreprocessControls,
+        DiscoverySmartGuide: DiscoverySmartGuide,
+        DiscoveryWorkbenchShell: DiscoveryWorkbenchShell,
+        DiscoveryInteractiveCharts: DiscoveryInteractiveCharts
     },
-    data() {
+    data: function() {
         return {
             activeSections: ["columnSelection"],
             tabEnabled: false,
@@ -517,6 +673,9 @@ export default {
             isPlotCached: false,
             plotCachedAt: 0,
             plotError: "",
+            stageView: "interactive",
+            interactiveData: null,
+            exportingBrushed: false,
             plot_data: createEmptyPlotData(),
 
             settingOptions: {
@@ -575,12 +734,12 @@ export default {
     },
     computed: {
         activeTabName: {
-            get() {
-                return this.$store.getters.pandoraExplorationActiveTabName;
+            get: function() {
+                return this.$store.getters.pandoraEditingActiveTabName;
             },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationnActiveTabName", value);
-            },
+            set: function(value) {
+                this.$store.dispatch("setSimonEditingActiveTabName", value);
+            }
         },
         selectedFiles: {
             get() {
@@ -629,6 +788,74 @@ export default {
                 return c && Number(c.na_percentage) > 0;
             });
         },
+        isClusteringTruncated: function() {
+            return Boolean(this.interactiveData && this.interactiveData.interactiveTruncated === true);
+        },
+        hasClusteringInteractive: function() {
+            var d = this.interactiveData;
+            if (!d || typeof d !== "object" || d.interactiveTruncated === true) {
+                return false;
+            }
+            return (
+                Array.isArray(d.featureLabels) &&
+                d.featureLabels.length > 0 &&
+                Array.isArray(d.sampleLabels) &&
+                d.sampleLabels.length > 0 &&
+                Array.isArray(d.values) &&
+                d.values.length > 0
+            );
+        },
+        clusteringKpiCards: function() {
+            var idata = this.interactiveData;
+            var summary = this.selectedFileDetails && this.selectedFileDetails.summary ? this.selectedFileDetails.summary : null;
+            var hasFeat = idata && typeof idata.nFeatures !== "undefined" && isFinite(Number(idata.nFeatures));
+            var featVal = hasFeat
+                ? Number(idata.nFeatures).toLocaleString()
+                : (this.settingsForm.selectedRows.length > 0 ? String(this.settingsForm.selectedRows.length) : "\u2264 " + this.settingsForm.cutOffRowSize);
+
+            var hasSamp = idata && typeof idata.nSamples !== "undefined" && isFinite(Number(idata.nSamples));
+            var isGrouped = idata ? Boolean(idata.grouped) : Boolean(this.settingsForm.datasetAnalysisGrouped);
+            var annCount = idata && Array.isArray(idata.annotations)
+                ? idata.annotations.length
+                : this.settingsForm.selectedColumns.length;
+            var sampVal = hasSamp
+                ? Number(idata.nSamples).toLocaleString() + (isGrouped ? " groups" : "")
+                : (summary && isFinite(Number(summary.total_rows)) ? Number(summary.total_rows).toLocaleString() : "—");
+            var sampSub = isGrouped
+                ? "Aggregated by group mean"
+                : (annCount + " annotation track" + (annCount === 1 ? "" : "s"));
+
+            var rawScale = idata && idata.scale ? String(idata.scale) : String(this.settingsForm.scale || "none");
+            var scaleLabel = rawScale.charAt(0).toUpperCase() + rawScale.slice(1);
+            var preCount = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.length : 0;
+
+            return [
+                {
+                    label: "Features (Rows)",
+                    value: featVal,
+                    sub: this.settingsForm.selectedRows.length > 0 ? "Manually selected numeric rows" : "Auto-selected lowest-NA rows",
+                    tone: "blue"
+                },
+                {
+                    label: "Samples / Groups",
+                    value: sampVal,
+                    sub: sampSub,
+                    tone: "emerald"
+                },
+                {
+                    label: "Scaling",
+                    value: scaleLabel,
+                    sub: preCount > 0 ? "Preprocess: " + this.selectedPreProcess.join(", ") : "No extra preprocessing",
+                    tone: ""
+                },
+                {
+                    label: "Distance \u00b7 Linkage",
+                    value: this.settingsForm.clustDistance + " \u00b7 " + this.settingsForm.clustLinkage,
+                    sub: "Tree order #" + this.settingsForm.clustOrdering,
+                    tone: "slate"
+                }
+            ];
+        }
     },
     created() {
         this._blobRegistry = createBlobRegistry();
@@ -746,6 +973,7 @@ export default {
         },
         buildSessionSnapshot() {
             return {
+                stageView: isValidStageView(this.stageView) ? this.stageView : "interactive",
                 settings: sanitizeScalarObject(this.settingsForm, 80),
                 selectedColumnKeys: extractColumnKeys(this.settingsForm.selectedColumns, 80),
                 selectedRowKeys: extractColumnKeys(this.settingsForm.selectedRows, 80),
@@ -829,6 +1057,7 @@ export default {
             this._suppressSave = true;
             this._fontSizesManual = Boolean(saved.fontSizesManual);
             this.settingsForm = nextSettings;
+            this.stageView = isValidStageView(saved.stageView) ? saved.stageView : "interactive";
             this.$nextTick(() => {
                 this._suppressSave = false;
             });
@@ -947,9 +1176,149 @@ export default {
             }
             this._svgStore = Object.create(null);
             this.plot_data = createEmptyPlotData();
+            this.interactiveData = null;
             this.isPlotCached = false;
             this.plotCachedAt = 0;
             this._activePlotKey = "";
+        },
+        applyStyleAndRerender: function() {
+            if (this.$refs.workbenchShell) {
+                this.$refs.workbenchShell.styleDrawerOpen = false;
+            }
+            this.redrawImage(false);
+        },
+        openSavedCohortInSimon: function(fileRecord) {
+            if (!fileRecord) {
+                return;
+            }
+            this.$store.dispatch("setSelectedFiles", [fileRecord]);
+            if (this.$router) {
+                this.$router.push({ path: "/apps/supervised-learning/start-analysis" }).catch(function() {});
+            }
+        },
+        handleExportBrushedSamples: function(payload) {
+            if (this.exportingBrushed) {
+                return;
+            }
+            if (this.$config && this.$config.isDemoServer) {
+                var demoMsg = this.$te && this.$te("globals.demo_server.function_disabled")
+                    ? this.$t("globals.demo_server.function_disabled")
+                    : "This action is disabled on the demo server.";
+                this.$message.warning(demoMsg);
+                return;
+            }
+            var fileId = this.primaryFileId !== null ? this.primaryFileId : this.selectedFileId;
+            if (fileId === null || typeof fileId === "undefined" || fileId === "") {
+                this.$message.warning("Dataset ID is missing; cannot export brushed samples.");
+                return;
+            }
+            var rawIndices = payload && Array.isArray(payload.rowIndices) ? payload.rowIndices : [];
+            var seen = Object.create(null);
+            var cleanIndices = [];
+            for (var i = 0; i < rawIndices.length; i++) {
+                var idx = parseInt(rawIndices[i], 10);
+                if (isFinite(idx) && idx > 0 && !seen[idx]) {
+                    seen[idx] = true;
+                    cleanIndices.push(idx);
+                }
+            }
+            if (cleanIndices.length === 0) {
+                this.$message.warning("Brush at least 1 sample column before exporting.");
+                return;
+            }
+            var exportMode = payload && payload.exportMode === "annotated" ? "annotated" : "subset";
+            var baseName = this.getBaseFilename().replace(/[^a-zA-Z0-9_-]+/g, "_") || "dataset";
+            var targetFilename =
+                baseName +
+                (exportMode === "annotated" ? "_cluster_annotated_" : "_cluster_subset_") +
+                cleanIndices.length +
+                "_" +
+                formatTimestampTag() +
+                ".csv";
+
+            var reqPayload = {
+                selectedFileID: Number(fileId),
+                rowIndices: cleanIndices,
+                exportMode: exportMode,
+                annotationColumn: "Cluster_Selection",
+                selectedLabel: "Brushed",
+                otherLabel: "Rest"
+            };
+
+            this.exportingBrushed = true;
+            var self = this;
+            exportCohortCsv(reqPayload)
+                .then(function(response) {
+                    var msg = response && response.data && response.data.success === true ? response.data.message : null;
+                    var hash = msg && (msg.objectHash || msg.artifactToken || msg.saveObjectHash || msg.saveDatasetHash);
+                    if (!hash) {
+                        var errText = (msg && typeof msg === "string" ? msg : (msg && msg.error)) ||
+                            (response && response.data && typeof response.data.message === "string" ? response.data.message : "Failed to export brushed cohort CSV.");
+                        throw new Error(String(errText));
+                    }
+                    return getDatasetTempPath({ objectHash: hash }).then(function(tmpResp) {
+                        if (tmpResp && tmpResp.data && tmpResp.data.success === true) {
+                            var token = resolveTempArtifactToken(tmpResp.data.message, hash);
+                            if (token) {
+                                return token;
+                            }
+                        }
+                        throw new Error("Could not resolve temporary CSV artifact token.");
+                    });
+                })
+                .then(function(artifactToken) {
+                    return uploadTempToWorkspace(artifactToken, targetFilename);
+                })
+                .then(function(uploadResp) {
+                    if (self._isDestroyed) {
+                        return;
+                    }
+                    self.exportingBrushed = false;
+                    if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true) {
+                        throw new Error("Failed to save cohort CSV to Workspace.");
+                    }
+                    var fileRecord = buildWorkspaceFileRecord(uploadResp.data.message);
+                    var savedLabel = fileRecord ? fileRecord.basename : targetFilename;
+                    var modeLabel = exportMode === "annotated" ? "Annotated cluster cohort" : "Brushed sample subset";
+                    if (self.$notify && self.$createElement) {
+                        var h = self.$createElement;
+                        var nodes = [
+                            h("div", { style: "margin-bottom:4px;" }, savedLabel + " (" + cleanIndices.length + " brushed samples)")
+                        ];
+                        if (fileRecord) {
+                            nodes.push(
+                                h(
+                                    "a",
+                                    {
+                                        style: "color:#4f46e5;font-weight:600;cursor:pointer;text-decoration:underline;",
+                                        on: {
+                                            click: function() {
+                                                self.openSavedCohortInSimon(fileRecord);
+                                            }
+                                        }
+                                    },
+                                    "Open in SIMON \u2192"
+                                )
+                            );
+                        }
+                        self.$notify({
+                            title: modeLabel + " saved to Workspace",
+                            type: "success",
+                            duration: 7000,
+                            message: h("div", null, nodes)
+                        });
+                    } else {
+                        self.$message.success("Saved " + savedLabel + " to Workspace.");
+                    }
+                })
+                .catch(function(err) {
+                    if (self._isDestroyed) {
+                        return;
+                    }
+                    self.exportingBrushed = false;
+                    var message = err && err.message ? err.message : "Could not save brushed cohort CSV to Workspace.";
+                    self.$message.error(message);
+                });
         },
         redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
@@ -966,13 +1335,7 @@ export default {
                 return;
             }
             const downloadFilename = this.getBaseFilename() + "_clustering";
-            const downloadLink =
-                this.$store.getters.user_settings_server_address_plots +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(this.plot_data.saveObjectHash) +
-                "&downloadFilename=" +
-                encodeURIComponent(downloadFilename);
-            window.open(downloadLink, "_blank", "noopener,noreferrer");
+            downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];
@@ -1167,16 +1530,21 @@ export default {
                 ? respData.saveObjectHash
                 : false;
 
+            var rawInteractive = respData.interactiveData && typeof respData.interactiveData === "object"
+                ? respData.interactiveData
+                : null;
+            this.interactiveData = rawInteractive ? Object.freeze(rawInteractive) : null;
             this.plot_data = Object.freeze({
                 clustering_plot_url: pngUrl,
                 clustering_plot_has_svg: hasSvg,
-                saveObjectHash: saveHash,
+                saveObjectHash: saveHash
             });
             this.isPlotCached = Boolean(cached);
             this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
             this._activePlotKey = signature || "";
 
             if (!pngUrl) {
+                this.interactiveData = null;
                 this.isPlotCached = false;
                 this.plotCachedAt = 0;
                 this._activePlotKey = "";
@@ -1315,12 +1683,16 @@ export default {
         },
         resetVariables() {
             this._fontSizesManual = false;
+            this.stageView = "interactive";
             this.plotError = "";
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
         },
     },
     watch: {
+        stageView: function() {
+            this.scheduleSaveTabState();
+        },
         settingsForm: {
             handler() {
                 this.scheduleSaveTabState();
@@ -1424,6 +1796,65 @@ export default {
         text-overflow: ellipsis;
         white-space: nowrap;
         text-align: right;
+    }
+}
+
+.dwb-split-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+.dwb-split-pane {
+    min-width: 0;
+    width: 100%;
+}
+
+.dwb-bar-actions-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dwb-drawer-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media only screen and (max-width: 959px) {
+    .dwb-split-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+</style>
+<style rel="stylesheet/scss" lang="scss">
+.dwb-style-drawer {
+    .dwb-drawer-form {
+        .el-select,
+        .el-input-number {
+            width: 100%;
+        }
+
+        .dwb-checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 12px;
+            width: 100%;
+
+            .el-checkbox {
+                margin-right: 0;
+                margin-left: 0;
+                flex: 1 1 45%;
+                min-width: 110px;
+            }
+        }
     }
 }
 </style>

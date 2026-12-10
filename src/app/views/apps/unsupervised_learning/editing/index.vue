@@ -224,7 +224,7 @@ export default {
                 overviewTab: "Inspect dataset completeness, missing values, pairwise correlations, and feature distributions at a glance.",
                 correlationTab: "Visualize pairwise feature correlations with significance testing and clustered ordering.",
                 clusteringTab: "Group samples and features using hierarchical clustering and scaled expression heatmaps.",
-                pcaAnalysisTab: "Reduce dimensionality via PCA/MCA/FAMD to explore variance drivers, loadings, and sample clusters.",
+                pcaAnalysisTab: "Reduce dimensionality via PCA/MCA to explore variance drivers, loadings, and sample clusters.",
                 tSNETab: "Reveal nonlinear local clusters using auto-tuned Barnes-Hut t-SNE with Louvain/DBSCAN/k-means.",
                 umapTab: "Project high-dimensional features into a topology-preserving 2D UMAP embedding.",
             };

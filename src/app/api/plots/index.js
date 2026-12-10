@@ -4,10 +4,43 @@
  * @Last Modified by:   LogIN-
  * @Last Modified time: 2021-02-01 11:02:53
  */
+import axios from "axios";
+import { Notification } from "element-ui";
 import request from "@/utils/request";
 import { store } from "@/store";
-import { downloadUrlAsFile } from "@/utils/plotMedia";
+import {
+    extractBlobErrorMessage,
+    getHeaderValue,
+    resolveDownloadFilename,
+    sanitizeServerUrl,
+    triggerBlobDownload,
+} from "@/utils/sanitize";
 const baseUrlPath = "/plots";
+
+/**
+ * Extract an artifact object hash / token returned by plots export or get-temp-file-path endpoints,
+ * ignoring raw server filesystem paths.
+ * @param  {object|string} message
+ * @param  {string} [fallbackHash]
+ * @return {string}
+ */
+export function resolveTempArtifactToken(message, fallbackHash) {
+    var fallback = typeof fallbackHash === "string" ? fallbackHash.trim() : "";
+    if (message && typeof message === "object") {
+        var candidate = message.objectHash || message.artifactToken || message.saveObjectHash || message.saveDatasetHash || "";
+        if (typeof candidate === "string" && candidate.trim() !== "") {
+            return candidate.trim();
+        }
+        return fallback;
+    }
+    if (typeof message === "string") {
+        var trimmed = message.trim();
+        if (trimmed !== "" && trimmed.indexOf("/") === -1 && trimmed.indexOf("\\") === -1) {
+            return trimmed;
+        }
+    }
+    return fallback;
+}
 
 /**
  * [fetchCorrPlotImage description]
@@ -332,6 +365,19 @@ export function fetchGraphModelSummaryMultiClass(query, extraConfig) {
     );
 }
 
+export function fetchModelInterpretationSamples(query, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/model-interpretation/samples",
+                method: "GET",
+                params: query,
+            },
+            extraConfig
+        )
+    );
+}
+
 export function fetchModelInterpretationPlot(query, extraConfig) {
     return request(
         Object.assign(
@@ -460,6 +506,106 @@ export function fetchPermutationChance(data, extraConfig) {
 }
 
 /**
+ * Forecast learning-curve performance and minimum sample size N* for 80%/90% power
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function fetchLearningCurve(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/exploration/learning-curve",
+                method: "POST",
+                data: data,
+                timeout: 120000
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Audit model score independence against clinical covariates and confounders
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function fetchConfounderAudit(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/exploration/confounder-audit",
+                method: "POST",
+                data: data,
+                timeout: 90000
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Preview paired longitudinal delta statistics and donor trajectories
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function previewLongitudinalDelta(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/longitudinal/preview",
+                method: "POST",
+                data: data,
+                timeout: 90000
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Generate a derived longitudinal delta / fold-rise / slope CSV artifact for Workspace import
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function generateLongitudinalDeltaCsv(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/longitudinal/generate-csv",
+                method: "POST",
+                data: data,
+                timeout: 90000
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
+ * Compute PVCA-lite variance partitioning, marginal PERMANOVA, confounding matrix, and batch preview
+ * @param  {object} data
+ * @param  {object} [extraConfig]
+ * @return {Promise}
+ */
+export function fetchBatchVarianceAudit(data, extraConfig) {
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/editing/batch/variance-audit",
+                method: "POST",
+                data: data,
+                timeout: 90000
+            },
+            extraConfig
+        )
+    );
+}
+
+/**
  * Fetch signed consensus biomarker leaderboard, Pareto k-marker curve, and BTM immune module enrichment
  * @param  {object} data
  * @param  {object} [extraConfig]
@@ -498,37 +644,80 @@ export function fetchManuscriptReport(data, extraConfig) {
 }
 
 /**
- * Build direct download URL for a cached plots server artifact (/plots/general/download-saved-object)
- * @param  {string} objectHash
- * @param  {string} [downloadFilename]
+ * @deprecated Unauthenticated direct URL downloads for cached plots artifacts are disabled (SEC-09).
+ * Use downloadSavedObject(objectHash, downloadFilename) instead so X-Token is sent via request header.
  * @return {string}
  */
-export function buildSavedObjectDownloadUrl(objectHash, downloadFilename) {
-    if (!objectHash) {
-        return "";
+export function buildSavedObjectDownloadUrl() {
+    if (typeof console !== "undefined" && typeof console.warn === "function") {
+        console.warn("buildSavedObjectDownloadUrl() is deprecated; use downloadSavedObject(objectHash, downloadFilename).");
     }
-    var plotsBase = "";
-    if (store && store.getters && store.getters.user_settings_server_address_plots) {
-        plotsBase = String(store.getters.user_settings_server_address_plots).replace(/\/+$/, "");
-    }
-    var url = plotsBase + baseUrlPath + "/general/download-saved-object?objectHash=" + encodeURIComponent(String(objectHash));
-    if (downloadFilename) {
-        url += "&downloadFilename=" + encodeURIComponent(String(downloadFilename));
-    }
-    return url;
+    return "";
 }
 
 /**
- * Trigger browser file download for a cached plots server artifact
+ * Download a cached plots server artifact via authenticated Axios Blob request (sends X-Token header).
  * @param  {string} objectHash
  * @param  {string} [downloadFilename]
- * @return {boolean}
+ * @param  {object} [extraConfig]
+ * @return {Promise<{filename: string, size: number}>}
  */
-export function downloadSavedObject(objectHash, downloadFilename) {
-    var url = buildSavedObjectDownloadUrl(objectHash, downloadFilename);
-    if (!url) {
-        return false;
+export function downloadSavedObject(objectHash, downloadFilename, extraConfig) {
+    if (!objectHash) {
+        return Promise.reject(new Error("Missing object hash."));
     }
-    return downloadUrlAsFile(url, downloadFilename || String(objectHash));
+    var plotsBase = "";
+    if (store && store.getters && store.getters.user_settings_server_address_plots) {
+        plotsBase = sanitizeServerUrl(store.getters.user_settings_server_address_plots).replace(/\/+$/, "");
+    }
+    var params = {
+        objectHash: String(objectHash),
+        downloadFilename: downloadFilename ? String(downloadFilename) : undefined,
+    };
+    var reqConfig = Object.assign(
+        {
+            url: baseUrlPath + "/general/download-saved-object",
+            method: "get",
+            params: params,
+            responseType: "blob",
+        },
+        extraConfig
+    );
+    if (plotsBase && !reqConfig.baseURL) {
+        reqConfig.baseURL = plotsBase;
+    }
+    var silent = Boolean(extraConfig && extraConfig.silentError === true);
+    return request(reqConfig)
+        .then(function (response) {
+            var headers = response && response.headers ? response.headers : {};
+            var contentType = getHeaderValue(headers, "content-type");
+            var blob =
+                typeof Blob !== "undefined" && response.data instanceof Blob
+                    ? response.data
+                    : new Blob([response.data], { type: contentType || "application/octet-stream" });
+            var finalName = resolveDownloadFilename(downloadFilename, headers, String(objectHash));
+            if (!triggerBlobDownload(blob, finalName)) {
+                throw new Error("Browser failed to initiate file download.");
+            }
+            return { filename: finalName, size: blob.size };
+        })
+        .catch(function (error) {
+            if (axios.isCancel(error)) {
+                return Promise.reject(error);
+            }
+            var status = error && error.response ? error.response.status : 0;
+            return extractBlobErrorMessage(error, "Could not download the requested file. Please try again.").then(function (msg) {
+                if (!silent && status !== 401) {
+                    Notification.error({
+                        title: "Download failed",
+                        message: msg,
+                        duration: 5000,
+                    });
+                }
+                var outErr = new Error(msg);
+                outErr.originalError = error;
+                return Promise.reject(outErr);
+            });
+        });
 }
 

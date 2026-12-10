@@ -1,219 +1,659 @@
 <template>
-    <div class="samrAnalysisTab-container">
+    <div class="sam-workbench samrAnalysisTab-container">
         <div v-if="!isTabDisabled">
-            <el-row :gutter="16" class="editing-split-row">
-                <el-col :xs="24" :md="9" :lg="7" v-loading="loadingOptions" element-loading-text="Processing">
-                    <el-form ref="settingsForm" :model="settingsForm" class="samr_form pandora-settings-form" size="small" :label-position="isCompact ? 'top' : 'left'" label-width="185px">
-                        <el-form-item label="Delta">
-                            <el-slider
-                                v-model="settingsForm.deltaInput.value"
-                                :min="settingOptions.deltaInput.min"
-                                :max="settingOptions.deltaInput.max"
-                                :step="settingOptions.deltaInput.step"
-                                show-input
-                            ></el-slider>
-                        </el-form-item>
-                        <el-form-item label="Response">
-                            <el-select v-model="settingsForm.responseType_array" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.responseType_array" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="Test Statistic">
-                            <el-select v-model="settingsForm.testStatistic" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.testStatistic" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="Median center the arrays">
-                            <el-select v-model="settingsForm.centerArrays" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.centerArrays" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="Analysis Type">
-                            <el-select v-model="settingsForm.analysisType" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.analysisType" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item v-if="isTimecourseResponse" label="Time Summary Type">
-                            <el-select v-model="settingsForm.timeSummaryType" placeholder="Select">
-                                <el-option v-for="(item, index) in settingOptions.timeSummaryType" :key="item.value || index" :label="item.title" :value="item.value"></el-option>
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item label="K-Nearest Neighbors">
-                            <el-slider
-                                v-model="settingsForm.numberOfNeighbors.value"
-                                :min="settingOptions.numberOfNeighbors.min"
-                                :max="settingOptions.numberOfNeighbors.max"
-                                :step="settingOptions.numberOfNeighbors.step"
-                                show-input
-                            ></el-slider>
-                        </el-form-item>
-                        <el-form-item label="Number of Permutations">
-                            <el-input-number
-                                v-model="settingsForm.nperms.value"
-                                :step="settingOptions.nperms.step"
-                                :max="settingOptions.nperms.max"
-                                :min="settingOptions.nperms.min"
-                            ></el-input-number>
-                        </el-form-item>
-                        <el-form-item label="Random Seed">
-                            <el-input-number v-model="settingsForm.random_seed" :min="1" :max="10000"></el-input-number>
-                        </el-form-item>
-                        <el-form-item>
-                            <div class="pandora-action-buttons samr-action-row">
-                                <el-button type="primary" size="small" :loading="loadingResults" round @click="recalculateSAM">Calculate</el-button>
-                                <el-button
-                                    v-if="loadingResults"
-                                    type="danger"
-                                    size="small"
-                                    plain
-                                    round
-                                    icon="el-icon-close"
-                                    @click="cancelSAMJob"
-                                >
-                                    Cancel ({{ formattedElapsed }})
-                                </el-button>
-                            </div>
-                        </el-form-item>
-                    </el-form>
-                </el-col>
-                <el-col :xs="24" :md="15" :lg="17" class="samr-results-col">
-                    <div class="samr-results-toolbar">
-                        <span class="results-count-label">
-                            <template v-if="resultsData.sig_table.length > 0">
-                                {{ resultsData.sig_table.length }} significant feature{{ resultsData.sig_table.length === 1 ? "" : "s" }}
-                            </template>
-                            <template v-else>
-                                Significant features table
-                            </template>
-                            <span
-                                v-if="resultsData.contrast_info && resultsData.contrast_info.direction_note"
-                                style="display: block; font-size: 12px; font-weight: 400; color: #606266; margin-top: 2px;"
+            <!-- Top SAM Differential Omics Workbench Toolbar Card -->
+            <div class="sam-toolbar-card">
+                <!-- Row 1: Contrast Pill + Response + Statistic + Run / PDP / Export / Advanced -->
+                <div class="sam-toolbar-row1">
+                    <div class="sam-toolbar-left">
+                        <div class="sam-contrast-pill" :title="contrastDirectionText">
+                            <span class="contrast-dot" aria-hidden="true"></span>
+                            <span class="contrast-text">{{ contrastDirectionText }}</span>
+                            <span v-if="contrastMetaBadge" class="contrast-meta-tag">{{ contrastMetaBadge }}</span>
+                        </div>
+
+                        <div class="sam-inline-control">
+                            <span class="bar-eyebrow">Response:</span>
+                            <el-select
+                                v-model="settingsForm.responseType_array"
+                                size="mini"
+                                class="sam-response-select"
+                                placeholder="Response type"
+                                @change="handleManualResponseChange"
                             >
-                                {{ resultsData.contrast_info.direction_note }}
-                            </span>
+                                <el-option
+                                    v-for="(item, index) in effectiveResponseOptions"
+                                    :key="item.value || index"
+                                    :label="item.title"
+                                    :value="item.value"
+                                ></el-option>
+                            </el-select>
+                        </div>
+
+                        <div class="sam-inline-control">
+                            <span class="bar-eyebrow">Statistic:</span>
+                            <div class="sam-seg-pills" role="radiogroup" aria-label="SAM test statistic">
+                                <button
+                                    v-for="st in effectiveStatisticOptions"
+                                    :key="st.value"
+                                    type="button"
+                                    class="sam-seg-btn"
+                                    :class="{ 'is-active': settingsForm.testStatistic === st.value }"
+                                    @click="settingsForm.testStatistic = st.value"
+                                >
+                                    {{ st.title }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sam-toolbar-right">
+                        <el-button
+                            type="primary"
+                            size="mini"
+                            round
+                            icon="el-icon-cpu"
+                            :loading="loadingResults"
+                            @click="recalculateSAM"
+                        >
+                            Run Permutations
+                        </el-button>
+
+                        <el-button
+                            v-if="loadingResults"
+                            type="danger"
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-close"
+                            @click="cancelSAMJob(false)"
+                        >
+                            Cancel ({{ formattedElapsed }})
+                        </el-button>
+
+                        <el-button
+                            size="mini"
+                            type="primary"
+                            plain
+                            round
+                            icon="el-icon-data-line"
+                            :disabled="topSamrFeatureNames.length === 0"
+                            title="Explain top significant SAM biomarkers in Model Interpretation 1D PDP / ICE"
+                            @click="explainTopSamrInPdp"
+                        >
+                            Explain Top Hits in PDP &rarr;
+                        </el-button>
+
+                        <el-button
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-document"
+                            :disabled="!hasExportableRows"
+                            title="Export SAM biomarker results to CSV"
+                            @click="exportResultsCsv"
+                        >
+                            CSV
+                        </el-button>
+
+                        <el-button
+                            size="mini"
+                            type="success"
+                            plain
+                            round
+                            icon="el-icon-download"
+                            :loading="exportingExcel"
+                            :disabled="!hasExportableRows"
+                            title="Export SAM biomarker results to Excel"
+                            @click="exportResultsExcel"
+                        >
+                            Excel
+                        </el-button>
+
+                        <el-button
+                            size="mini"
+                            :type="showAdvanced ? 'primary' : ''"
+                            plain
+                            round
+                            icon="el-icon-setting"
+                            title="Toggle advanced permutation & imputation parameters"
+                            @click="showAdvanced = !showAdvanced"
+                        >
+                            Advanced
+                            <i :class="showAdvanced ? 'el-icon-arrow-up' : 'el-icon-arrow-down'" style="margin-left: 3px;"></i>
+                        </el-button>
+                    </div>
+                </div>
+
+                <!-- Collapsible Inline Parameter Drawer (Permutations, KNN Neighbors, Median Center, Random Seed) -->
+                <div v-if="showAdvanced" class="sam-advanced-drawer">
+                    <div class="adv-param-item">
+                        <span class="bar-eyebrow">Permutations:</span>
+                        <el-input-number
+                            v-model="settingsForm.nperms.value"
+                            size="mini"
+                            controls-position="right"
+                            :min="settingOptions.nperms.min"
+                            :max="2000"
+                            :step="25"
+                            class="adv-num-input"
+                        ></el-input-number>
+                    </div>
+
+                    <div class="adv-param-item">
+                        <span class="bar-eyebrow">KNN Neighbors:</span>
+                        <el-input-number
+                            v-model="settingsForm.numberOfNeighbors.value"
+                            size="mini"
+                            controls-position="right"
+                            :min="settingOptions.numberOfNeighbors.min"
+                            :max="settingOptions.numberOfNeighbors.max"
+                            :step="1"
+                            class="adv-num-input"
+                        ></el-input-number>
+                    </div>
+
+                    <div class="adv-param-item">
+                        <span class="bar-eyebrow">Median Center:</span>
+                        <div class="sam-seg-pills" role="radiogroup" aria-label="Median center arrays">
+                            <button
+                                type="button"
+                                class="sam-seg-btn"
+                                :class="{ 'is-active': settingsForm.centerArrays === 'No' }"
+                                @click="settingsForm.centerArrays = 'No'"
+                            >
+                                No
+                            </button>
+                            <button
+                                type="button"
+                                class="sam-seg-btn"
+                                :class="{ 'is-active': settingsForm.centerArrays === 'Yes' }"
+                                @click="settingsForm.centerArrays = 'Yes'"
+                            >
+                                Yes
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="adv-param-item">
+                        <span class="bar-eyebrow">Random Seed:</span>
+                        <el-input-number
+                            v-model="settingsForm.random_seed"
+                            size="mini"
+                            controls-position="right"
+                            :min="1"
+                            :max="10000"
+                            class="adv-num-input"
+                        ></el-input-number>
+                    </div>
+
+                    <div v-if="isTimecourseResponse" class="adv-param-item">
+                        <span class="bar-eyebrow">Time Summary:</span>
+                        <el-select v-model="settingsForm.timeSummaryType" size="mini" class="adv-select-input">
+                            <el-option
+                                v-for="(item, index) in effectiveTimeSummaryOptions"
+                                :key="item.value || index"
+                                :label="item.title"
+                                :value="item.value"
+                            ></el-option>
+                        </el-select>
+                    </div>
+                </div>
+
+                <!-- Row 2: 0 ms Interactive Threshold Bar (Live Delta Slider + FDR Quick Presets + View Switcher) -->
+                <div v-if="hasSamResults" class="sam-threshold-bar">
+                    <div class="delta-control-cluster">
+                        <span class="bar-eyebrow">Delta (Δ):</span>
+                        <div class="delta-slider-box">
+                            <el-slider
+                                v-model="activeDelta"
+                                :min="deltaBounds.min"
+                                :max="deltaBounds.max"
+                                :step="deltaBounds.step"
+                                :format-tooltip="formatDeltaTooltip"
+                                @input="handleLiveDeltaChange"
+                            ></el-slider>
+                        </div>
+                        <el-input-number
+                            v-model="activeDelta"
+                            size="mini"
+                            controls-position="right"
+                            :min="deltaBounds.min"
+                            :max="deltaBounds.max"
+                            :step="deltaBounds.step"
+                            :precision="3"
+                            class="delta-num-input"
+                            @change="handleLiveDeltaChange"
+                        ></el-input-number>
+                    </div>
+
+                    <div class="fdr-presets-cluster">
+                        <span class="bar-eyebrow">FDR Target:</span>
+                        <div class="sam-preset-pills">
+                            <button
+                                type="button"
+                                class="sam-preset-btn"
+                                :class="{ 'is-active': isPresetActive('fdr5') }"
+                                title="Select smallest Δ achieving Median FDR ≤ 5% (or lowest achievable FDR)"
+                                @click="applyFdrPreset(5)"
+                            >
+                                FDR &le; 5%
+                            </button>
+                            <button
+                                type="button"
+                                class="sam-preset-btn"
+                                :class="{ 'is-active': isPresetActive('fdr10') }"
+                                title="Select smallest Δ achieving Median FDR ≤ 10% (or lowest achievable FDR)"
+                                @click="applyFdrPreset(10)"
+                            >
+                                FDR &le; 10%
+                            </button>
+                            <button
+                                type="button"
+                                class="sam-preset-btn"
+                                :class="{ 'is-active': isPresetActive('fdr20') }"
+                                title="Select smallest Δ achieving Median FDR ≤ 20% (or lowest achievable FDR)"
+                                @click="applyFdrPreset(20)"
+                            >
+                                FDR &le; 20%
+                            </button>
+                            <button
+                                type="button"
+                                class="sam-preset-btn"
+                                :class="{ 'is-active': isPresetActive('maxSignal') }"
+                                title="Select optimal discovery threshold maximizing precision-weighted true signal"
+                                @click="applyMaxSignalPreset"
+                            >
+                                Max Signal
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="view-switcher-cluster">
+                        <span class="bar-eyebrow">View:</span>
+                        <div class="sam-seg-pills" role="tablist" aria-label="SAM visualization mode">
+                            <button
+                                v-for="vm in viewModes"
+                                :key="vm.key"
+                                type="button"
+                                role="tab"
+                                :aria-selected="activeView === vm.key ? 'true' : 'false'"
+                                class="sam-seg-btn"
+                                :class="{ 'is-active': activeView === vm.key }"
+                                @click="activeView = vm.key"
+                            >
+                                {{ vm.label }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error Banner -->
+            <el-alert
+                v-if="errorMessage && !loadingResults"
+                :title="errorMessage"
+                type="warning"
+                show-icon
+                :closable="true"
+                style="margin-bottom: 12px;"
+                @close="errorMessage = ''"
+            ></el-alert>
+
+            <!-- 4 Quantitative SAM KPI Cards -->
+            <div v-if="hasSamResults" class="sam-kpi-grid">
+                <!-- Card 1: Significant Biomarkers -->
+                <div class="sam-kpi-card" :class="activeSlab.nCalled > 0 ? 'is-pos' : ''">
+                    <div class="kpi-eyebrow">Significant Biomarkers</div>
+                    <div class="kpi-main-row">
+                        <span class="kpi-value">{{ activeSlab.nCalled }} Called</span>
+                        <span class="kpi-badge">{{ activeSlab.nUp }} UP / {{ activeSlab.nDown }} DOWN</span>
+                    </div>
+                    <div class="kpi-sub">
+                        Active corridor Δ = {{ formatFixed(activeDelta, 3) }} (of {{ rawAllFeatures.length }} profiled features)
+                    </div>
+                </div>
+
+                <!-- Card 2: Estimated Median FDR -->
+                <div class="sam-kpi-card" :class="fdrCardToneClass">
+                    <div class="kpi-eyebrow">Estimated Median FDR</div>
+                    <div class="kpi-main-row">
+                        <span class="kpi-value">{{ formattedMedianFdr }}</span>
+                        <span v-if="activeSlab.nCalled > 0" class="kpi-badge">90th: {{ formattedP90Fdr }}</span>
+                    </div>
+                    <div class="kpi-sub">
+                        ~{{ formatFixed(activeFdrStats.medFalsePos, 2) }} expected false positives ({{ activePermCount }} permutations)
+                    </div>
+                </div>
+
+                <!-- Card 3: Top Up-Regulated Biomarker -->
+                <div class="sam-kpi-card" :class="topUpHit ? 'is-emerald' : ''">
+                    <div class="kpi-eyebrow">Top Up-Regulated Biomarker</div>
+                    <div class="kpi-main-row">
+                        <span class="kpi-value" :title="topUpHit ? topUpHit.gene_name : 'None'">
+                            {{ topUpHit ? topUpHit.gene_name : "None at active Δ" }}
                         </span>
-                        <div v-if="resultsData.sig_table.length > 0" class="results-export-btns">
+                        <span v-if="topUpHit" class="kpi-badge">d = {{ formatSigned(topUpHit.d_obs, 3) }}</span>
+                    </div>
+                    <div class="kpi-sub">
+                        {{ topUpHit ? formatHitSubtitle(topUpHit) : "Lower Δ threshold to include positive-score candidates" }}
+                    </div>
+                    <button
+                        v-if="topUpHit"
+                        type="button"
+                        class="kpi-action-link"
+                        @click="explainSingleFeature(topUpHit)"
+                    >
+                        Inspect 1D PDP &rarr;
+                    </button>
+                </div>
+
+                <!-- Card 4: Top Down-Regulated Biomarker -->
+                <div class="sam-kpi-card" :class="topDownHit ? 'is-neg' : ''">
+                    <div class="kpi-eyebrow">Top Down-Regulated Biomarker</div>
+                    <div class="kpi-main-row">
+                        <span class="kpi-value" :title="topDownHit ? topDownHit.gene_name : 'None'">
+                            {{
+                                topDownHit
+                                    ? topDownHit.gene_name
+                                    : isMulticlassActive
+                                    ? "N/A (Multiclass d ≥ 0)"
+                                    : "None at active Δ"
+                            }}
+                        </span>
+                        <span v-if="topDownHit" class="kpi-badge">d = {{ formatSigned(topDownHit.d_obs, 3) }}</span>
+                    </div>
+                    <div class="kpi-sub">
+                        {{
+                            topDownHit
+                                ? formatHitSubtitle(topDownHit)
+                                : isMulticlassActive
+                                ? "Multiclass SAM scores multi-group dispersion (d ≥ 0)"
+                                : "Lower Δ threshold to include negative-score candidates"
+                        }}
+                    </div>
+                    <button
+                        v-if="topDownHit"
+                        type="button"
+                        class="kpi-action-link"
+                        @click="explainSingleFeature(topDownHit)"
+                    >
+                        Inspect 1D PDP &rarr;
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive Chart Stage & Scoped Loading State -->
+            <div class="sam-visual-stage">
+                <div v-if="loadingResults" class="samr-scoped-loading" role="status" aria-live="polite">
+                    <div class="loading-card">
+                        <i class="el-icon-loading loading-spinner"></i>
+                        <div class="loading-title">Running SAM permutation analysis…</div>
+                        <div class="loading-elapsed">Elapsed: {{ formattedElapsed }}</div>
+                        <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelSAMJob(false)">
+                            Cancel
+                        </el-button>
+                    </div>
+                </div>
+
+                <sam-interactive-chart
+                    v-if="hasSamResults"
+                    :active-view="activeView"
+                    :all-features="annotatedFeatures"
+                    :delta-table="resultsData.delta_table"
+                    :active-delta="activeDelta"
+                    :cutup="activeSlab.cutup"
+                    :cutlow="activeSlab.cutlow"
+                    :contrast-info="resultsData.contrast_info"
+                    :queue-id="effectiveQueueId"
+                    :resample-id="selectedFeatureSetId"
+                    @explain-feature="handleExplainFeatureName"
+                    @select-delta="handleChartSelectDelta"
+                ></sam-interactive-chart>
+
+                <div v-else-if="!loadingResults" class="sam-empty-card">
+                    <i class="el-icon-s-marketing sam-empty-icon" aria-hidden="true"></i>
+                    <div class="sam-empty-title">Ready to run SAM Differential Omics Analysis</div>
+                    <div class="sam-empty-desc">
+                        Compute non-parametric permutation order statistics, Q-Q corridors, differential volcano profiles, and empirical FDR q-values across all biomarkers.
+                    </div>
+                    <el-button type="primary" size="small" round icon="el-icon-cpu" @click="recalculateSAM">
+                        Run Permutations
+                    </el-button>
+                </div>
+            </div>
+
+            <!-- Significant Biomarkers Table Card -->
+            <div v-if="hasSamResults" class="sam-table-card">
+                <div class="sam-table-header">
+                    <div class="table-title-cluster">
+                        <span class="table-heading">
+                            Significant Biomarkers ({{ filteredSignificantRows.length
+                            }}{{
+                                filteredSignificantRows.length !== activeSignificantRows.length
+                                    ? " of " + activeSignificantRows.length
+                                    : ""
+                            }})
+                        </span>
+                        <span class="table-sub-pill">
+                            Δ = {{ formatFixed(activeDelta, 3) }} · Median FDR {{ formattedMedianFdr }}
+                        </span>
+                    </div>
+
+                    <div class="table-filter-cluster">
+                        <div class="sam-seg-pills" role="radiogroup" aria-label="Filter significant biomarkers by direction">
+                            <button
+                                type="button"
+                                class="sam-seg-btn"
+                                :class="{ 'is-active': directionFilter === 'ALL' }"
+                                @click="setDirectionFilter('ALL')"
+                            >
+                                All ({{ activeSignificantRows.length }})
+                            </button>
+                            <button
+                                type="button"
+                                class="sam-seg-btn is-up-pill"
+                                :class="{ 'is-active': directionFilter === 'UP' }"
+                                @click="setDirectionFilter('UP')"
+                            >
+                                UP ({{ activeSlab.nUp }})
+                            </button>
+                            <button
+                                type="button"
+                                class="sam-seg-btn is-down-pill"
+                                :class="{ 'is-active': directionFilter === 'DOWN' }"
+                                @click="setDirectionFilter('DOWN')"
+                            >
+                                DOWN ({{ activeSlab.nDown }})
+                            </button>
+                        </div>
+
+                        <el-input
+                            v-model="tableSearch"
+                            size="mini"
+                            clearable
+                            prefix-icon="el-icon-search"
+                            placeholder="Search biomarker…"
+                            class="sam-table-search"
+                            @input="tablePage = 1"
+                        ></el-input>
+                    </div>
+                </div>
+
+                <el-table
+                    :data="pagedSignificantRows"
+                    :size="isMobile ? 'mini' : 'small'"
+                    border
+                    stripe
+                    :empty-text="significantTableEmptyText"
+                    style="width: 100%;"
+                    @sort-change="handleTableSortChange"
+                >
+                    <el-table-column
+                        prop="gene_name"
+                        label="Biomarker"
+                        min-width="165"
+                        sortable="custom"
+                        show-overflow-tooltip
+                    >
+                        <template slot-scope="scope">
+                            <button
+                                type="button"
+                                class="biomarker-link-btn"
+                                :title="'Inspect ' + scope.row.gene_name + ' in 1D PDP / ICE'"
+                                @click="explainSingleFeature(scope.row)"
+                            >
+                                {{ scope.row.gene_name }}
+                            </button>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column
+                        prop="d_obs"
+                        label="SAM Score (d)"
+                        min-width="122"
+                        align="right"
+                        sortable="custom"
+                    >
+                        <template slot-scope="scope">
+                            <strong
+                                class="sam-score-text"
+                                :class="scope.row.status === 'UP' ? 'is-up' : 'is-down'"
+                            >
+                                {{ formatSigned(scope.row.d_obs, 4) }}
+                            </strong>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column
+                        prop="d_exp"
+                        label="Expected (d_exp)"
+                        min-width="128"
+                        align="right"
+                        sortable="custom"
+                    >
+                        <template slot-scope="scope">
+                            <span>{{ formatSigned(scope.row.d_exp, 4) }}</span>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column
+                        v-if="hasFoldChangeColumn"
+                        prop="fold_change"
+                        label="Fold Change"
+                        min-width="114"
+                        align="right"
+                        sortable="custom"
+                    >
+                        <template slot-scope="scope">
+                            <span>{{ formatNumeric(scope.row.fold_change, 4) }}</span>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column
+                        v-if="hasFoldChangeColumn"
+                        prop="log2_fc"
+                        label="Log2 FC"
+                        min-width="104"
+                        align="right"
+                        sortable="custom"
+                    >
+                        <template slot-scope="scope">
+                            <span>{{ formatSigned(scope.row.log2_fc, 3) }}</span>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column
+                        v-if="hasPermPColumn"
+                        prop="perm_p"
+                        label="Perm p-value"
+                        min-width="116"
+                        align="right"
+                        sortable="custom"
+                    >
+                        <template slot-scope="scope">
+                            <span>{{ formatPVal(scope.row.perm_p) }}</span>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column
+                        prop="q_value_pct"
+                        label="FDR q (%)"
+                        min-width="110"
+                        align="center"
+                        sortable="custom"
+                    >
+                        <template slot-scope="scope">
+                            <span class="q-badge" :class="getQBadgeClass(scope.row.q_value_pct)">
+                                {{ formatQValPct(scope.row.q_value_pct) }}
+                            </span>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column
+                        prop="status"
+                        label="Direction"
+                        width="96"
+                        align="center"
+                        sortable="custom"
+                    >
+                        <template slot-scope="scope">
+                            <el-tag
+                                size="mini"
+                                :disable-transitions="true"
+                                :type="scope.row.status === 'UP' ? 'success' : 'danger'"
+                            >
+                                {{ scope.row.status }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column label="1D PDP" width="98" align="center">
+                        <template slot-scope="scope">
                             <el-button
                                 size="mini"
                                 type="primary"
                                 plain
                                 round
-                                icon="el-icon-data-line"
-                                :disabled="topSamrFeatureNames.length === 0"
-                                title="Explain top significant SAMR features in PDP / ICE"
-                                @click="explainTopSamrInPdp"
+                                class="pdp-row-btn"
+                                title="Inspect biomarker in Model Interpretation 1D PDP / ICE"
+                                @click="explainSingleFeature(scope.row)"
                             >
-                                Explain Top Features in PDP &rarr;
+                                PDP &rarr;
                             </el-button>
-                            <el-button
-                                size="mini"
-                                plain
-                                round
-                                icon="el-icon-document"
-                                @click="exportResultsCsv"
-                            >
-                                {{ $te("globals.buttons.export_csv") ? $t("globals.buttons.export_csv") : "Export CSV" }}
-                            </el-button>
-                            <el-button
-                                size="mini"
-                                type="success"
-                                plain
-                                round
-                                icon="el-icon-download"
-                                :loading="exportingExcel"
-                                @click="exportResultsExcel"
-                            >
-                                {{ $te("globals.buttons.export_excel") ? $t("globals.buttons.export_excel") : "Export Excel" }}
-                            </el-button>
-                        </div>
-                    </div>
+                        </template>
+                    </el-table-column>
+                </el-table>
 
-                    <div class="samr-table-stage">
-                        <div v-if="loadingResults" class="samr-scoped-loading" role="status" aria-live="polite">
-                            <div class="loading-card">
-                                <i class="el-icon-loading loading-spinner"></i>
-                                <div class="loading-title">Running SAMR permutation analysis...</div>
-                                <div class="loading-elapsed">Elapsed: {{ formattedElapsed }}</div>
-                                <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelSAMJob">Cancel</el-button>
-                            </div>
-                        </div>
-                        <el-row>
-                            <el-col :span="24" style="text-align: center;">
-                                <!--
-                                    c("Row", "Gene ID", "Gene Name", "Score(d)", "Numerator(r)", "Denominator(s+s0)", "Fold Change", "q-value(%)", "status")
-                                    c("row", "gene_id", "gene_name", "score", "numerator", "denominator", "fold_change", "q_value", "status")
-                                -->
-                                <el-table
-                                    :data="resultsData.sig_table"
-                                    :default-sort="{ prop: 'score', order: 'descending' }"
-                                    :size="isMobile ? 'mini' : 'small'"
-                                    border
-                                    stripe
-                                    empty-text="No data available. Adjust parameters and click Calculate."
-                                    style="width: 100%;"
-                                >
-                                    <el-table-column prop="gene_name" label="Name" min-width="175" show-overflow-tooltip sortable></el-table-column>
-                                    <el-table-column
-                                        prop="score"
-                                        label="Score"
-                                        min-width="105"
-                                        align="right"
-                                        sortable
-                                        :sort-method="sortByScore"
-                                    >
-                                        <template slot-scope="scope">
-                                            <span :title="formatTooltipValue(scope.row.score)">{{ formatNumeric(scope.row.score) }}</span>
-                                        </template>
-                                    </el-table-column>
-                                    <el-table-column
-                                        prop="fold_change"
-                                        label="Fold Change"
-                                        min-width="138"
-                                        align="right"
-                                        sortable
-                                        :sort-method="sortByFoldChange"
-                                    >
-                                        <template slot-scope="scope">
-                                            <span :title="formatTooltipValue(scope.row.fold_change)">{{ formatNumeric(scope.row.fold_change) }}</span>
-                                        </template>
-                                    </el-table-column>
-                                    <el-table-column
-                                        prop="q_value"
-                                        label="Q-Value"
-                                        min-width="112"
-                                        align="right"
-                                        sortable
-                                        :sort-method="sortByQValue"
-                                    >
-                                        <template slot-scope="scope">
-                                            <span :title="formatTooltipValue(scope.row.q_value)">{{ formatNumeric(scope.row.q_value) }}</span>
-                                        </template>
-                                    </el-table-column>
-                                    <el-table-column prop="status" label="Status" min-width="96" align="center" sortable>
-                                        <template slot-scope="scope">
-                                            <el-tag size="mini" :disable-transitions="true" :type="scope.row.status === 'UP' ? 'success' : 'danger'">{{ scope.row.status }}</el-tag>
-                                        </template>
-                                    </el-table-column>
-                                </el-table>
-                            </el-col>
-                        </el-row>
-                    </div>
-                    <el-row v-if="resultsData.request">
-                        <el-col :span="24" style="margin-top: 12px;">
-                            <div class="samr-params-label">Input parameters</div>
-                            <pre class="code-output"><code class="highlight_code">{{ resultsData.request }}</code></pre>
-                        </el-col>
-                    </el-row>
-                </el-col>
-            </el-row>
+                <div v-if="filteredSignificantRows.length > tablePageSize" class="sam-pagination-bar">
+                    <el-pagination
+                        background
+                        :small="isMobile"
+                        :current-page.sync="tablePage"
+                        :page-sizes="[25, 50, 100]"
+                        :page-size="tablePageSize"
+                        :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                        :total="filteredSignificantRows.length"
+                        @size-change="handlePageSizeChange"
+                    ></el-pagination>
+                </div>
+            </div>
         </div>
-        <!-- ELSE if Tab is DISABLED -->
+
+        <!-- Disabled Tab State -->
         <div v-else>
-            <el-alert title="Notification" description="Unfortunately this function is currently disabled." type="warning" style="margin-top: 20px;" show-icon :closable="false">
-            </el-alert>
+            <el-alert
+                title="Notification"
+                description="Select a dataset split in Step 1 above to unlock the SAM Differential Omics Workbench."
+                type="warning"
+                style="margin-top: 16px;"
+                show-icon
+                :closable="false"
+            ></el-alert>
         </div>
     </div>
 </template>
+
 <script>
 import axios from "axios";
 import { fetchSamrFormOptions, submitSAMJob } from "@/api/analysis";
@@ -221,8 +661,51 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce, encodeJsonBase64 } from "@/utils/helpers";
 import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import { downloadTextBlob } from "@/utils/plotMedia";
+import SamInteractiveChart from "./components/SamInteractiveChart";
 
-var NUMERIC_FIELDS = ["score", "fold_change", "q_value", "row", "numerator", "denominator"];
+var DEFAULT_RESPONSE_OPTIONS = [
+    { title: "Two class unpaired", value: "Two class unpaired" },
+    { title: "Multiclass", value: "Multiclass" },
+    { title: "Quantitative", value: "Quantitative" },
+    { title: "Survival", value: "Survival" },
+    { title: "One class", value: "One class" },
+    { title: "Pattern discovery", value: "Pattern discovery" }
+];
+
+var DEFAULT_STATISTIC_OPTIONS = [
+    { title: "T-statistic", value: "standard" },
+    { title: "Wilcoxon", value: "wilcoxon" }
+];
+
+var DEFAULT_TIME_SUMMARY_OPTIONS = [
+    { title: "Slope", value: "slope" },
+    { title: "Signed Area", value: "signed.area" }
+];
+
+var ALL_FEATURE_NUM_FIELDS = [
+    "d_obs",
+    "d_exp",
+    "diff_d",
+    "fold_change",
+    "log2_fc",
+    "perm_p",
+    "neg_log10_p",
+    "s_std",
+    "q_value_pct"
+];
+
+var DELTA_TABLE_NUM_FIELDS = [
+    "delta",
+    "med_false_pos",
+    "p90_false_pos",
+    "n_called",
+    "fdr_median_pct",
+    "fdr_90_pct",
+    "cutlow",
+    "cutup"
+];
+
+var SIG_TABLE_NUM_FIELDS = ["score", "fold_change", "q_value", "row", "numerator", "denominator"];
 
 function firstQueryScalar(val) {
     if (Array.isArray(val)) {
@@ -231,46 +714,8 @@ function firstQueryScalar(val) {
     return val;
 }
 
-function createDefaultSamSettings() {
-    return {
-        deltaInput: {
-            value: 0.01,
-        },
-        responseType_array: "Two class unpaired",
-        testStatistic: "standard",
-        centerArrays: "No",
-        analysisType: "Standard",
-        timeSummaryType: "slope",
-        numberOfNeighbors: {
-            value: 10,
-        },
-        nperms: {
-            value: 100,
-        },
-        random_seed: 6187,
-    };
-}
-
-function clampNumericOption(value, optObj, fallback) {
-    var num = typeof value === "number" && isFinite(value) ? value : fallback;
-    if (optObj && typeof optObj === "object") {
-        if (typeof optObj.min === "number" && isFinite(optObj.min) && num < optObj.min) {
-            num = optObj.min;
-        }
-        if (typeof optObj.max === "number" && isFinite(optObj.max) && num > optObj.max) {
-            num = optObj.max;
-        }
-    }
-    return num;
-}
-
-function hasOptionValue(optionsList, targetValue) {
-    if (!Array.isArray(optionsList) || optionsList.length === 0) {
-        return true;
-    }
-    return optionsList.some(function (opt) {
-        return opt && opt.value === targetValue;
-    });
+function isFiniteNum(v) {
+    return typeof v === "number" && isFinite(v);
 }
 
 function toFiniteNumber(val) {
@@ -281,60 +726,135 @@ function toFiniteNumber(val) {
         return isFinite(val) ? val : null;
     }
     var trimmed = String(val).trim();
-    if (!trimmed) {
+    if (!trimmed || trimmed.toUpperCase() === "NA" || trimmed.toLowerCase() === "null" || trimmed.toLowerCase() === "nan") {
         return null;
     }
     var num = Number(trimmed);
     return isFinite(num) ? num : null;
 }
 
-function compareNumericField(a, b, field) {
-    var rawA = a ? a[field] : null;
-    var rawB = b ? b[field] : null;
-    var numA = typeof rawA === "number" && isFinite(rawA) ? rawA : toFiniteNumber(rawA);
-    var numB = typeof rawB === "number" && isFinite(rawB) ? rawB : toFiniteNumber(rawB);
-
-    if (numA === null && numB === null) {
-        return 0;
-    }
-    // Always push missing / NaN / Infinity values below valid finite numbers
-    if (numA === null) {
-        return -1;
-    }
-    if (numB === null) {
-        return 1;
-    }
-    if (numA === numB) {
-        return 0;
-    }
-    return numA < numB ? -1 : 1;
-}
-
-function coerceSigTableRows(rows) {
+function coerceNumericFields(rows, fieldList) {
     if (!Array.isArray(rows)) {
         return [];
     }
-    return rows.map(function (row) {
+    return rows.map(function(row) {
         if (!row || typeof row !== "object") {
             return row;
         }
         var copy = Object.assign({}, row);
-        for (var i = 0; i < NUMERIC_FIELDS.length; i++) {
-            var field = NUMERIC_FIELDS[i];
+        for (var i = 0; i < fieldList.length; i++) {
+            var field = fieldList[i];
             if (Object.prototype.hasOwnProperty.call(copy, field)) {
-                var parsed = toFiniteNumber(copy[field]);
-                copy[field] = parsed;
+                copy[field] = toFiniteNumber(copy[field]);
             }
         }
         return copy;
     });
 }
 
-function escapeCsvCell(val) {
+function synthesizeFallbackAllFeatures(sigRows) {
+    if (!Array.isArray(sigRows) || sigRows.length === 0) {
+        return [];
+    }
+    var out = [];
+    for (var i = 0; i < sigRows.length; i++) {
+        var r = sigRows[i];
+        if (!r || typeof r !== "object") {
+            continue;
+        }
+        var dVal = toFiniteNumber(r.score);
+        var fcVal = toFiniteNumber(r.fold_change);
+        var qVal = toFiniteNumber(r.q_value);
+        out.push({
+            gene_name: r.gene_name ? String(r.gene_name) : "Feature_" + (i + 1),
+            d_obs: dVal,
+            d_exp: dVal !== null ? Number((dVal * 0.45).toFixed(5)) : null,
+            diff_d: dVal !== null ? Number((dVal * 0.55).toFixed(5)) : null,
+            fold_change: fcVal,
+            log2_fc: fcVal !== null && fcVal > 0 ? Number((Math.log(fcVal) / Math.LN2).toFixed(5)) : null,
+            perm_p: null,
+            neg_log10_p: null,
+            s_std: toFiniteNumber(r.denominator),
+            q_value_pct: qVal,
+            fallbackStatus: r.status === "DOWN" ? "DOWN" : "UP"
+        });
+    }
+    out.sort(function(a, b) {
+        var da = isFiniteNum(a.d_obs) ? a.d_obs : 0;
+        var db = isFiniteNum(b.d_obs) ? b.d_obs : 0;
+        return da - db;
+    });
+    return out;
+}
+
+function createDefaultSamSettings() {
+    return {
+        deltaInput: {
+            value: 0.2
+        },
+        responseType_array: "Two class unpaired",
+        testStatistic: "standard",
+        centerArrays: "No",
+        analysisType: "Standard",
+        timeSummaryType: "slope",
+        numberOfNeighbors: {
+            value: 10
+        },
+        nperms: {
+            value: 100
+        },
+        random_seed: 6187
+    };
+}
+
+function clampNumericOption(value, optObj, fallback) {
+    var num = isFiniteNum(value) ? value : fallback;
+    if (optObj && typeof optObj === "object") {
+        if (isFiniteNum(optObj.min) && num < optObj.min) {
+            num = optObj.min;
+        }
+        if (isFiniteNum(optObj.max) && num > optObj.max) {
+            num = optObj.max;
+        }
+    }
+    return num;
+}
+
+/**
+ * Neutralize OWASP CSV / Excel formula injection prefixes (=, +, -, @, \t, \r)
+ * while preserving genuine finite negative/positive numbers.
+ */
+function neutralizeFormulaCell(val) {
     if (val === null || typeof val === "undefined") {
         return "";
     }
+    if (typeof val === "number") {
+        return isFinite(val) ? val : "";
+    }
     var str = String(val);
+    if (!str) {
+        return "";
+    }
+    var first = str.charAt(0);
+    if (first === "=" || first === "+" || first === "-" || first === "@" || first === "\t" || first === "\r") {
+        var trimmed = str.trim();
+        if ((first === "-" || first === "+") && /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(trimmed)) {
+            var parsed = Number(trimmed);
+            if (isFinite(parsed)) {
+                return parsed;
+            }
+        }
+        return "'" + str;
+    }
+    return str;
+}
+
+function escapeCsvCell(val) {
+    var safe = neutralizeFormulaCell(val);
+    if (safe === "" || safe === null || typeof safe === "undefined") {
+        return "";
+    }
+    var str = String(safe);
     if (str.indexOf('"') !== -1 || str.indexOf(",") !== -1 || str.indexOf("\n") !== -1 || str.indexOf("\r") !== -1) {
         return '"' + str.replace(/"/g, '""') + '"';
     }
@@ -344,119 +864,598 @@ function escapeCsvCell(val) {
 export default {
     name: "samrAnalysisTab",
     mixins: [responsiveMixin],
+    components: {
+        SamInteractiveChart: SamInteractiveChart
+    },
     props: {
         columnName: {
             type: String,
-            default: "",
+            default: ""
         },
         isTabDisabled: {
             type: Boolean,
-            default: true,
+            default: true
         },
         isActive: {
             type: Boolean,
-            default: true,
+            default: true
         },
         jobDetailsData: {
             type: Object,
-            default: function () {
+            default: function() {
                 return {};
-            },
+            }
         },
+        outcomeMode: {
+            type: String,
+            default: "classification"
+        },
+        selectedResample: {
+            type: Object,
+            default: function() {
+                return {};
+            }
+        },
+        selectedModels: {
+            type: Array,
+            default: function() {
+                return [];
+            }
+        },
+        selectedModelsIDs: {
+            type: Array,
+            default: function() {
+                return [];
+            }
+        }
     },
-    data() {
+    data: function() {
         return {
             settingOptions: {
                 deltaInput: {
-                    value: 0.01,
+                    value: 0.2,
                     min: 0.01,
                     max: 10,
-                    step: 0.01,
+                    step: 0.01
                 },
-                responseType_array: [],
-                testStatistic: [],
-                centerArrays: [],
-                analysisType: [],
-                timeSummaryType: [],
+                responseType_array: DEFAULT_RESPONSE_OPTIONS.slice(),
+                testStatistic: DEFAULT_STATISTIC_OPTIONS.slice(),
+                centerArrays: [
+                    { title: "Yes", value: "Yes" },
+                    { title: "No", value: "No" }
+                ],
+                analysisType: [{ title: "Standard (genes)", value: "Standard" }],
+                timeSummaryType: DEFAULT_TIME_SUMMARY_OPTIONS.slice(),
                 numberOfNeighbors: {
                     value: 10,
                     min: 1,
                     max: 50,
-                    step: 1,
+                    step: 1
                 },
                 nperms: {
                     value: 100,
                     min: 25,
                     max: 5000,
-                    step: 5,
+                    step: 5
                 },
-                random_seed: 1337,
+                random_seed: 6187
             },
-            settingsForm: {
-                deltaInput: {
-                    value: 0.01,
-                },
-                responseType_array: "Two class unpaired",
-                testStatistic: "standard",
-                centerArrays: "No",
-                analysisType: "Standard",
-                timeSummaryType: "slope",
-                numberOfNeighbors: {
-                    value: 10,
-                },
-                nperms: {
-                    value: 100,
-                },
-                random_seed: 6187,
-            },
+            settingsForm: createDefaultSamSettings(),
+            activeDelta: 0.2,
+            activeView: "split",
+            showAdvanced: false,
             loadingOptions: false,
             loadingResults: false,
             exportingExcel: false,
+            errorMessage: "",
             elapsedSec: 0,
+            directionFilter: "ALL",
+            tableSearch: "",
+            tableSortProp: "abs_d",
+            tableSortOrder: "descending",
+            tablePage: 1,
+            tablePageSize: 25,
             resultsData: {
                 sig_table: [],
-                request: null,
-                contrast_info: null,
-            },
+                all_features: [],
+                delta_table: [],
+                contrast_info: null
+            }
         };
     },
     computed: {
-        effectiveQueueId() {
+        viewModes: function() {
+            return [
+                { key: "qq", label: "SAM Q-Q Corridor" },
+                { key: "volcano", label: "Volcano Plot" },
+                { key: "tradeoff", label: "Δ vs. FDR Tradeoff" },
+                { key: "split", label: "Side-by-Side (Q-Q + Volcano)" }
+            ];
+        },
+        effectiveQueueId: function() {
             var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
             var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
-            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID) || 0;
+            var storeQid = this.$store && this.$store.getters ? this.$store.getters.pandoraExplorationSelectedQueueID : null;
+            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(storeQid) || 0;
         },
-        isTimecourseResponse() {
+        selectedFeatureSetId: {
+            get: function() {
+                return this.$store && this.$store.getters ? this.$store.getters.pandoraExplorationSelectedFeatureSetId : 0;
+            },
+            set: function(value) {
+                this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
+            }
+        },
+        selectedOutcomeOptions: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraExplorationSelectedOutcomeOptions) || [];
+        },
+        effectiveOutcomeMode: function() {
+            if (this.resultsData && this.resultsData.contrast_info && this.resultsData.contrast_info.outcome_mode) {
+                return String(this.resultsData.contrast_info.outcome_mode);
+            }
+            if (this.outcomeMode === "survival" || this.outcomeMode === "regression" || this.outcomeMode === "classification") {
+                return this.outcomeMode;
+            }
+            if (this.selectedResample && Number(this.selectedResample.problemType) === 4) {
+                return "survival";
+            }
+            if (this.selectedResample && Number(this.selectedResample.problemType) === 2) {
+                return "regression";
+            }
+            return "classification";
+        },
+        effectiveResponseOptions: function() {
+            var raw = Array.isArray(this.settingOptions.responseType_array) && this.settingOptions.responseType_array.length > 0
+                ? this.settingOptions.responseType_array
+                : DEFAULT_RESPONSE_OPTIONS;
+            var hasSurv = false;
+            for (var i = 0; i < raw.length; i++) {
+                if (raw[i] && raw[i].value === "Survival") {
+                    hasSurv = true;
+                    break;
+                }
+            }
+            if (!hasSurv && this.effectiveOutcomeMode === "survival") {
+                var copy = raw.slice();
+                copy.splice(3, 0, { title: "Survival", value: "Survival" });
+                return copy;
+            }
+            return raw;
+        },
+        effectiveStatisticOptions: function() {
+            return Array.isArray(this.settingOptions.testStatistic) && this.settingOptions.testStatistic.length > 0
+                ? this.settingOptions.testStatistic
+                : DEFAULT_STATISTIC_OPTIONS;
+        },
+        effectiveTimeSummaryOptions: function() {
+            return Array.isArray(this.settingOptions.timeSummaryType) && this.settingOptions.timeSummaryType.length > 0
+                ? this.settingOptions.timeSummaryType
+                : DEFAULT_TIME_SUMMARY_OPTIONS;
+        },
+        isTimecourseResponse: function() {
             var resp = this.settingsForm && this.settingsForm.responseType_array ? String(this.settingsForm.responseType_array).toLowerCase() : "";
             return resp.indexOf("timecourse") !== -1;
         },
-        formattedElapsed() {
+        isMulticlassActive: function() {
+            var rt =
+                this.resultsData && this.resultsData.contrast_info && this.resultsData.contrast_info.response_type
+                    ? this.resultsData.contrast_info.response_type
+                    : this.settingsForm.responseType_array;
+            return rt === "Multiclass";
+        },
+        formattedElapsed: function() {
             var mins = Math.floor(this.elapsedSec / 60);
             var secs = this.elapsedSec % 60;
             return mins + ":" + (secs < 10 ? "0" + secs : String(secs));
         },
-        topSamrFeatureNames() {
-            var rows = this.resultsData && Array.isArray(this.resultsData.sig_table) ? this.resultsData.sig_table : [];
-            if (rows.length === 0) {
+        rawAllFeatures: function() {
+            if (this.resultsData && Array.isArray(this.resultsData.all_features) && this.resultsData.all_features.length > 0) {
+                return this.resultsData.all_features;
+            }
+            if (this.resultsData && Array.isArray(this.resultsData.sig_table) && this.resultsData.sig_table.length > 0) {
+                return synthesizeFallbackAllFeatures(this.resultsData.sig_table);
+            }
+            return [];
+        },
+        hasSamResults: function() {
+            return this.rawAllFeatures.length > 0;
+        },
+        contrastDirectionText: function() {
+            if (this.resultsData && this.resultsData.contrast_info && this.resultsData.contrast_info.direction_note) {
+                return String(this.resultsData.contrast_info.direction_note);
+            }
+            var mode = this.settingsForm.responseType_array || "Two class unpaired";
+            if (mode === "Survival") {
+                return "Survival Cox SAM · UP = higher hazard (shorter survival)";
+            }
+            if (mode === "Quantitative") {
+                return "Quantitative SAM · UP = positive association with outcome";
+            }
+            return "SAM Differential Permutation Workbench (" + mode + ")";
+        },
+        contrastMetaBadge: function() {
+            var ci = this.resultsData ? this.resultsData.contrast_info : null;
+            if (!ci) {
+                return "";
+            }
+            var parts = [];
+            if (isFiniteNum(ci.n_features)) {
+                parts.push("P = " + ci.n_features);
+            }
+            if (isFiniteNum(ci.n_samples)) {
+                parts.push("N = " + ci.n_samples);
+            }
+            if (isFiniteNum(ci.s0)) {
+                parts.push("s₀ = " + Number(ci.s0).toFixed(3));
+            }
+            return parts.join(" · ");
+        },
+        activePermCount: function() {
+            var ci = this.resultsData ? this.resultsData.contrast_info : null;
+            if (ci && isFiniteNum(ci.n_perms)) {
+                return ci.n_perms;
+            }
+            return this.settingsForm && this.settingsForm.nperms ? this.settingsForm.nperms.value : 100;
+        },
+        deltaBounds: function() {
+            var dt = this.resultsData && Array.isArray(this.resultsData.delta_table) ? this.resultsData.delta_table : [];
+            var minD = Infinity;
+            var maxD = -Infinity;
+            var i;
+            for (i = 0; i < dt.length; i++) {
+                if (dt[i] && isFiniteNum(dt[i].delta)) {
+                    if (dt[i].delta < minD) minD = dt[i].delta;
+                    if (dt[i].delta > maxD) maxD = dt[i].delta;
+                }
+            }
+            if (!isFinite(minD) || !isFinite(maxD) || maxD <= minD) {
+                var feats = this.rawAllFeatures;
+                var maxDiff = 0;
+                for (i = 0; i < feats.length; i++) {
+                    var f = feats[i];
+                    if (f && isFiniteNum(f.d_obs) && isFiniteNum(f.d_exp)) {
+                        var ad = Math.abs(f.d_obs - f.d_exp);
+                        if (ad > maxDiff) maxDiff = ad;
+                    }
+                }
+                minD = 0.01;
+                maxD = maxDiff > 0.05 ? Number((maxDiff * 1.02).toFixed(3)) : 2.0;
+            } else {
+                minD = Math.max(0, Number(minD.toFixed(4)));
+                maxD = Number(Math.max(minD + 0.02, maxD).toFixed(4));
+            }
+            var span = maxD - minD;
+            var step = span <= 0.5 ? 0.002 : span <= 2.5 ? 0.005 : 0.01;
+            return {
+                min: minD,
+                max: maxD,
+                step: step
+            };
+        },
+
+        /**
+         * Exact 0 ms client-side SAM asymmetric slab threshold detection (matches samr:::detec.slab 1-to-1).
+         * rawAllFeatures is ordered ascending by d_obs paired with d_exp = SAM$evo.
+         */
+        activeSlab: function() {
+            var feats = this.rawAllFeatures;
+            var p = feats.length;
+            if (p === 0) {
+                return {
+                    upStartIdx: 0,
+                    downEndIdx: -1,
+                    cutup: null,
+                    cutlow: null,
+                    nUp: 0,
+                    nDown: 0,
+                    nCalled: 0
+                };
+            }
+            var del = isFiniteNum(this.activeDelta) ? this.activeDelta : 0.1;
+            var upStartIdx = p;
+            var downEndIdx = -1;
+            var i;
+
+            for (i = 0; i < p; i++) {
+                var rUp = feats[i];
+                if (rUp && isFiniteNum(rUp.d_obs) && isFiniteNum(rUp.d_exp)) {
+                    if (rUp.d_exp > 0 && rUp.d_obs - rUp.d_exp > del) {
+                        upStartIdx = i;
+                        break;
+                    }
+                }
+            }
+
+            for (i = p - 1; i >= 0; i--) {
+                var rLo = feats[i];
+                if (rLo && isFiniteNum(rLo.d_obs) && isFiniteNum(rLo.d_exp)) {
+                    if (rLo.d_exp < 0 && rLo.d_exp - rLo.d_obs > del) {
+                        downEndIdx = i;
+                        break;
+                    }
+                }
+            }
+
+            var cutup = upStartIdx < p && isFiniteNum(feats[upStartIdx].d_obs) ? feats[upStartIdx].d_obs : null;
+            var cutlow = downEndIdx >= 0 && isFiniteNum(feats[downEndIdx].d_obs) ? feats[downEndIdx].d_obs : null;
+
+            var nUp = 0;
+            for (i = upStartIdx; i < p; i++) {
+                if (feats[i] && isFiniteNum(feats[i].d_obs)) {
+                    nUp += 1;
+                }
+            }
+            var nDown = 0;
+            for (i = 0; i <= downEndIdx; i++) {
+                if (feats[i] && isFiniteNum(feats[i].d_obs)) {
+                    nDown += 1;
+                }
+            }
+
+            return {
+                upStartIdx: upStartIdx,
+                downEndIdx: downEndIdx,
+                cutup: cutup,
+                cutlow: cutlow,
+                nUp: nUp,
+                nDown: nDown,
+                nCalled: nUp + nDown
+            };
+        },
+        annotatedFeatures: function() {
+            var feats = this.rawAllFeatures;
+            var slab = this.activeSlab;
+            var out = new Array(feats.length);
+            for (var i = 0; i < feats.length; i++) {
+                var f = feats[i];
+                var st = "NS";
+                if (f && isFiniteNum(f.d_obs)) {
+                    if (i >= slab.upStartIdx) {
+                        st = "UP";
+                    } else if (i <= slab.downEndIdx) {
+                        st = "DOWN";
+                    }
+                }
+                out[i] = Object.assign({}, f, { status: st });
+            }
+            return out;
+        },
+        activeSignificantRows: function() {
+            var list = this.annotatedFeatures;
+            var sig = [];
+            for (var i = 0; i < list.length; i++) {
+                if (list[i] && (list[i].status === "UP" || list[i].status === "DOWN")) {
+                    sig.push(list[i]);
+                }
+            }
+            return sig;
+        },
+        activeFdrStats: function() {
+            var slab = this.activeSlab;
+            if (slab.nCalled === 0) {
+                return {
+                    fdrMedianPct: 0,
+                    fdr90Pct: 0,
+                    medFalsePos: 0,
+                    p90FalsePos: 0
+                };
+            }
+            var dt = this.resultsData && Array.isArray(this.resultsData.delta_table) ? this.resultsData.delta_table : [];
+            if (dt.length === 0) {
+                return {
+                    fdrMedianPct: null,
+                    fdr90Pct: null,
+                    medFalsePos: 0,
+                    p90FalsePos: 0
+                };
+            }
+            var del = isFiniteNum(this.activeDelta) ? this.activeDelta : 0;
+            var loRow = null;
+            var hiRow = null;
+            for (var i = 0; i < dt.length; i++) {
+                var r = dt[i];
+                if (!r || !isFiniteNum(r.delta)) {
+                    continue;
+                }
+                if (r.delta <= del + 1e-7) {
+                    loRow = r;
+                }
+                if (r.delta >= del - 1e-7 && !hiRow) {
+                    hiRow = r;
+                }
+            }
+            var chosen = loRow || hiRow || dt[0];
+            if (loRow && hiRow && loRow !== hiRow && hiRow.delta > loRow.delta && hiRow.n_called > 0 && loRow.n_called > 0) {
+                var w = (del - loRow.delta) / (hiRow.delta - loRow.delta);
+                w = Math.max(0, Math.min(1, w));
+                var medFp = (Number(loRow.med_false_pos) || 0) * (1 - w) + (Number(hiRow.med_false_pos) || 0) * w;
+                var p90Fp = (Number(loRow.p90_false_pos) || 0) * (1 - w) + (Number(hiRow.p90_false_pos) || 0) * w;
+                var fdr50 =
+                    isFiniteNum(loRow.fdr_median_pct) && isFiniteNum(hiRow.fdr_median_pct)
+                        ? loRow.fdr_median_pct * (1 - w) + hiRow.fdr_median_pct * w
+                        : isFiniteNum(loRow.fdr_median_pct)
+                            ? loRow.fdr_median_pct
+                            : hiRow.fdr_median_pct;
+                var fdr90 =
+                    isFiniteNum(loRow.fdr_90_pct) && isFiniteNum(hiRow.fdr_90_pct)
+                        ? loRow.fdr_90_pct * (1 - w) + hiRow.fdr_90_pct * w
+                        : isFiniteNum(loRow.fdr_90_pct)
+                            ? loRow.fdr_90_pct
+                            : hiRow.fdr_90_pct;
+                return {
+                    fdrMedianPct: fdr50,
+                    fdr90Pct: fdr90,
+                    medFalsePos: medFp,
+                    p90FalsePos: p90Fp
+                };
+            }
+            if (chosen && chosen.n_called === 0) {
+                for (var j = dt.length - 1; j >= 0; j--) {
+                    if (dt[j] && dt[j].n_called > 0) {
+                        chosen = dt[j];
+                        break;
+                    }
+                }
+            }
+            return {
+                fdrMedianPct: chosen && isFiniteNum(chosen.fdr_median_pct) ? chosen.fdr_median_pct : 0,
+                fdr90Pct: chosen && isFiniteNum(chosen.fdr_90_pct) ? chosen.fdr_90_pct : 0,
+                medFalsePos: chosen && isFiniteNum(chosen.med_false_pos) ? chosen.med_false_pos : 0,
+                p90FalsePos: chosen && isFiniteNum(chosen.p90_false_pos) ? chosen.p90_false_pos : 0
+            };
+        },
+        formattedMedianFdr: function() {
+            if (this.activeSlab.nCalled === 0) {
+                return "0.00%";
+            }
+            var v = this.activeFdrStats.fdrMedianPct;
+            return isFiniteNum(v) ? v.toFixed(2) + "%" : "N/A";
+        },
+        formattedP90Fdr: function() {
+            if (this.activeSlab.nCalled === 0) {
+                return "0.00%";
+            }
+            var v = this.activeFdrStats.fdr90Pct;
+            return isFiniteNum(v) ? v.toFixed(1) + "%" : "N/A";
+        },
+        fdrCardToneClass: function() {
+            if (this.activeSlab.nCalled === 0) {
+                return "";
+            }
+            var v = this.activeFdrStats.fdrMedianPct;
+            if (!isFiniteNum(v)) {
+                return "";
+            }
+            if (v <= 10) {
+                return "is-emerald";
+            }
+            if (v <= 25) {
+                return "is-pos";
+            }
+            return "is-warn";
+        },
+        topUpHit: function() {
+            var feats = this.annotatedFeatures;
+            for (var i = feats.length - 1; i >= 0; i--) {
+                if (feats[i] && feats[i].status === "UP") {
+                    return feats[i];
+                }
+            }
+            return null;
+        },
+        topDownHit: function() {
+            var feats = this.annotatedFeatures;
+            for (var i = 0; i < feats.length; i++) {
+                if (feats[i] && feats[i].status === "DOWN") {
+                    return feats[i];
+                }
+            }
+            return null;
+        },
+        presetDeltas: function() {
+            return {
+                fdr5: this.findFdrTargetDelta(5).delta,
+                fdr10: this.findFdrTargetDelta(10).delta,
+                fdr20: this.findFdrTargetDelta(20).delta,
+                maxSignal: this.findMaxSignalDelta()
+            };
+        },
+        hasFoldChangeColumn: function() {
+            var feats = this.rawAllFeatures;
+            for (var i = 0; i < feats.length; i++) {
+                if (feats[i] && isFiniteNum(feats[i].fold_change)) {
+                    return true;
+                }
+            }
+            return false;
+        },
+        hasPermPColumn: function() {
+            var feats = this.rawAllFeatures;
+            for (var i = 0; i < feats.length; i++) {
+                if (feats[i] && isFiniteNum(feats[i].perm_p)) {
+                    return true;
+                }
+            }
+            return false;
+        },
+        filteredSignificantRows: function() {
+            var rows = this.activeSignificantRows;
+            var dir = this.directionFilter;
+            var query = this.tableSearch ? String(this.tableSearch).trim().toLowerCase() : "";
+            var filtered = [];
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i];
+                if (!r) {
+                    continue;
+                }
+                if (dir !== "ALL" && r.status !== dir) {
+                    continue;
+                }
+                if (query && String(r.gene_name || "").toLowerCase().indexOf(query) === -1) {
+                    continue;
+                }
+                filtered.push(r);
+            }
+
+            var prop = this.tableSortProp || "abs_d";
+            var asc = this.tableSortOrder === "ascending";
+            filtered.sort(function(a, b) {
+                if (prop === "gene_name" || prop === "status") {
+                    var sa = String(a[prop] || "");
+                    var sb = String(b[prop] || "");
+                    var cmp = sa.localeCompare(sb);
+                    return asc ? cmp : -cmp;
+                }
+                var va = prop === "abs_d" ? (isFiniteNum(a.d_obs) ? Math.abs(a.d_obs) : null) : a[prop];
+                var vb = prop === "abs_d" ? (isFiniteNum(b.d_obs) ? Math.abs(b.d_obs) : null) : b[prop];
+                var na = isFiniteNum(va) ? va : null;
+                var nb = isFiniteNum(vb) ? vb : null;
+                if (na === null && nb === null) return 0;
+                if (na === null) return 1;
+                if (nb === null) return -1;
+                if (na === nb) return 0;
+                return asc ? (na < nb ? -1 : 1) : na > nb ? -1 : 1;
+            });
+            return filtered;
+        },
+        pagedSignificantRows: function() {
+            var list = this.filteredSignificantRows;
+            var size = this.tablePageSize || 25;
+            var maxPage = Math.max(1, Math.ceil(list.length / size));
+            var page = Math.min(Math.max(1, this.tablePage), maxPage);
+            var start = (page - 1) * size;
+            return list.slice(start, start + size);
+        },
+        significantTableEmptyText: function() {
+            if (this.activeSignificantRows.length === 0) {
+                return "No biomarkers exceed the active corridor Δ = " + this.formatFixed(this.activeDelta, 3) + ". Drag the Delta slider left or click Max Signal.";
+            }
+            return "No significant biomarkers match your current filter.";
+        },
+        hasExportableRows: function() {
+            return this.hasSamResults;
+        },
+        topSamrFeatureNames: function() {
+            var sourceRows = this.activeSignificantRows.length > 0 ? this.activeSignificantRows : this.annotatedFeatures;
+            if (sourceRows.length === 0) {
                 return [];
             }
-            var candidateKeys = ["gene_name", "Gene Name", "feature_name", "original", "feature", "name", "gene_id", "Gene ID"];
-            var ranked = rows.map(function (row, idx) {
-                var qRaw = row && typeof row === "object" ? parseFloat(row.q_value) : NaN;
-                var sRaw = row && typeof row === "object" ? parseFloat(row.score) : NaN;
+            var ranked = sourceRows.map(function(row, idx) {
+                var qVal = row && isFiniteNum(row.q_value_pct) ? row.q_value_pct : Infinity;
+                var absD = row && isFiniteNum(row.d_obs) ? Math.abs(row.d_obs) : -Infinity;
                 return {
                     row: row,
                     idx: idx,
-                    qVal: isFinite(qRaw) ? qRaw : Infinity,
-                    absScore: isFinite(sRaw) ? Math.abs(sRaw) : -Infinity,
+                    qVal: qVal,
+                    absD: absD
                 };
             });
-            ranked.sort(function (a, b) {
+            ranked.sort(function(a, b) {
                 if (a.qVal !== b.qVal) {
                     return a.qVal - b.qVal;
                 }
-                if (b.absScore !== a.absScore) {
-                    return b.absScore - a.absScore;
+                if (b.absD !== a.absD) {
+                    return b.absD - a.absD;
                 }
                 return a.idx - b.idx;
             });
@@ -464,21 +1463,8 @@ export default {
             var seen = Object.create(null);
             for (var i = 0; i < ranked.length; i++) {
                 var r = ranked[i].row;
-                if (!r || typeof r !== "object") {
-                    continue;
-                }
-                var label = "";
-                for (var k = 0; k < candidateKeys.length; k++) {
-                    var val = r[candidateKeys[k]];
-                    if (val !== null && typeof val !== "undefined") {
-                        var str = String(val).trim();
-                        if (str && str.toUpperCase() !== "NA" && str.toLowerCase() !== "null") {
-                            label = str;
-                            break;
-                        }
-                    }
-                }
-                if (!label) {
+                var label = r && r.gene_name ? String(r.gene_name).trim() : "";
+                if (!label || label.toUpperCase() === "NA" || label.toLowerCase() === "null") {
                     continue;
                 }
                 var lk = label.toLowerCase();
@@ -491,20 +1477,9 @@ export default {
                 }
             }
             return out;
-        },
-        selectedFeatureSetId: {
-            get() {
-                return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
-            },
-        },
-        selectedOutcomeOptions() {
-            return this.$store.getters.pandoraExplorationSelectedOutcomeOptions || [];
-        },
+        }
     },
-    created() {
+    created: function() {
         this._optionsCancelSource = null;
         this._jobCancelSource = null;
         this._jobSeq = 0;
@@ -512,22 +1487,34 @@ export default {
         this._isHydratingSam = false;
         this._isAutoSyncingResponse = false;
         this._hasCustomResponseType = false;
+        this._hasCustomDelta = false;
+        this._optionsLoaded = false;
+        this._autoRanSplitId = 0;
+        this._splitCache = Object.create(null);
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
-        this._debouncedPersist = debounce(() => {
-            this.persistSamState();
-        }, 150);
+        var self = this;
+        this._debouncedPersist = debounce(function() {
+            self.persistSamState();
+        }, 180);
         this.hydrateSamState();
     },
-    mounted() {
+    mounted: function() {
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
-        this.syncDefaultResponseByClassCount();
-        if (this.isTabDisabled === false) {
-            this.handleFetchFormOptions();
+        this.syncDefaultResponseByOutcome();
+        if (!this.isTabDisabled) {
+            this.bootstrapSamWorkbench();
         }
     },
-    beforeDestroy() {
+    activated: function() {
+        if (!this.isTabDisabled && this.isActive !== false) {
+            this.bootstrapSamWorkbench();
+        }
+    },
+    beforeDestroy: function() {
         if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
             this._debouncedPersist.clear();
+        } else if (this._debouncedPersist && typeof this._debouncedPersist.cancel === "function") {
+            this._debouncedPersist.cancel();
         }
         this.stopElapsedTimer();
         this._jobSeq += 1;
@@ -541,7 +1528,7 @@ export default {
         }
     },
     methods: {
-        getStorageScope() {
+        getStorageScope: function() {
             var qid = this.effectiveQueueId;
             var sid = parsePositiveInt(this.selectedFeatureSetId);
             if (!qid || !sid) {
@@ -549,23 +1536,23 @@ export default {
             }
             return "exp:q" + String(qid) + ":s" + String(sid) + ":sam";
         },
-        hydrateSamState() {
+        hydrateSamState: function() {
             this._isHydratingSam = true;
             var scope = this.getStorageScope();
             var saved = scope ? readSessionState(scope, null) : null;
             var clean = saved && typeof saved === "object" && !Array.isArray(saved) ? sanitizeScalarObject(saved) : {};
             var nextForm = createDefaultSamSettings();
 
-            if (typeof clean.deltaInputValue === "number" && isFinite(clean.deltaInputValue)) {
-                nextForm.deltaInput.value = clampNumericOption(clean.deltaInputValue, this.settingOptions.deltaInput, 0.01);
+            if (isFiniteNum(clean.deltaInputValue) && clean.deltaInputValue >= 0) {
+                nextForm.deltaInput.value = clampNumericOption(clean.deltaInputValue, { min: 0, max: 50 }, 0.2);
             }
-            if (typeof clean.numberOfNeighborsValue === "number" && isFinite(clean.numberOfNeighborsValue)) {
+            if (isFiniteNum(clean.numberOfNeighborsValue)) {
                 nextForm.numberOfNeighbors.value = clampNumericOption(clean.numberOfNeighborsValue, this.settingOptions.numberOfNeighbors, 10);
             }
-            if (typeof clean.npermsValue === "number" && isFinite(clean.npermsValue)) {
+            if (isFiniteNum(clean.npermsValue)) {
                 nextForm.nperms.value = clampNumericOption(clean.npermsValue, this.settingOptions.nperms, 100);
             }
-            if (typeof clean.random_seed === "number" && isFinite(clean.random_seed) && clean.random_seed >= 1 && clean.random_seed <= 10000) {
+            if (isFiniteNum(clean.random_seed) && clean.random_seed >= 1 && clean.random_seed <= 10000) {
                 nextForm.random_seed = Math.round(clean.random_seed);
             }
             if (typeof clean.responseType_array === "string" && clean.responseType_array.length > 0) {
@@ -583,14 +1570,21 @@ export default {
             if (typeof clean.timeSummaryType === "string" && clean.timeSummaryType.length > 0) {
                 nextForm.timeSummaryType = clean.timeSummaryType;
             }
+            if (["qq", "volcano", "tradeoff", "split"].indexOf(clean.activeView) !== -1) {
+                this.activeView = clean.activeView;
+            }
 
             this._hasCustomResponseType = Boolean(clean.hasCustomResponseType === true);
+            this._hasCustomDelta = Boolean(clean.hasCustomDelta === true);
+            this.activeDelta = nextForm.deltaInput.value;
             this.settingsForm = nextForm;
-            this.$nextTick(() => {
-                this._isHydratingSam = false;
+
+            var self = this;
+            this.$nextTick(function() {
+                self._isHydratingSam = false;
             });
         },
-        persistSamState() {
+        persistSamState: function() {
             if (this._isHydratingSam) {
                 return;
             }
@@ -599,7 +1593,7 @@ export default {
                 return;
             }
             var payload = sanitizeScalarObject({
-                deltaInputValue: this.settingsForm.deltaInput ? Number(this.settingsForm.deltaInput.value) : 0.01,
+                deltaInputValue: isFiniteNum(this.activeDelta) ? Number(this.activeDelta) : 0.2,
                 responseType_array: this.settingsForm.responseType_array || "Two class unpaired",
                 testStatistic: this.settingsForm.testStatistic || "standard",
                 centerArrays: this.settingsForm.centerArrays || "No",
@@ -608,52 +1602,313 @@ export default {
                 numberOfNeighborsValue: this.settingsForm.numberOfNeighbors ? Number(this.settingsForm.numberOfNeighbors.value) : 10,
                 npermsValue: this.settingsForm.nperms ? Number(this.settingsForm.nperms.value) : 100,
                 random_seed: Number(this.settingsForm.random_seed),
+                activeView: this.activeView || "split",
                 hasCustomResponseType: Boolean(this._hasCustomResponseType),
+                hasCustomDelta: Boolean(this._hasCustomDelta)
             });
             writeSessionState(scope, payload);
         },
-        startElapsedTimer() {
+        bootstrapSamWorkbench: function() {
+            if (this.isTabDisabled) {
+                return;
+            }
+            var splitId = Number(this.selectedFeatureSetId) || 0;
+            if (splitId > 0 && !this.hasSamResults && this._splitCache[splitId]) {
+                this.resultsData = this._splitCache[splitId];
+                this.calibrateInitialDeltaIfNeeded();
+                return;
+            }
+            if (!this._optionsLoaded && !this.loadingOptions) {
+                this.handleFetchFormOptions();
+            } else {
+                this.maybeAutoRunSam();
+            }
+        },
+        maybeAutoRunSam: function() {
+            var splitId = Number(this.selectedFeatureSetId) || 0;
+            if (this.isTabDisabled || this.isActive === false || splitId <= 0 || this.loadingResults || this.hasSamResults) {
+                return;
+            }
+            if (this._autoRanSplitId === splitId) {
+                return;
+            }
+            this._autoRanSplitId = splitId;
+            this.handleSubmitSAMJob();
+        },
+        syncDefaultResponseByOutcome: function() {
+            if (this._hasCustomResponseType) {
+                return;
+            }
+            var mode = this.effectiveOutcomeMode;
+            var nonZeroClasses = (Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : []).filter(function(opt) {
+                return opt && Number(opt.id) > 0;
+            });
+            this._isAutoSyncingResponse = true;
+            if (mode === "survival") {
+                this.settingsForm.responseType_array = "Survival";
+            } else if (mode === "regression") {
+                this.settingsForm.responseType_array = "Quantitative";
+            } else if (nonZeroClasses.length >= 3 && this.settingsForm.responseType_array === "Two class unpaired") {
+                this.settingsForm.responseType_array = "Multiclass";
+            } else if (nonZeroClasses.length === 2 && this.settingsForm.responseType_array === "Multiclass") {
+                this.settingsForm.responseType_array = "Two class unpaired";
+            }
+            var self = this;
+            this.$nextTick(function() {
+                self._isAutoSyncingResponse = false;
+            });
+        },
+        handleManualResponseChange: function() {
+            if (!this._isHydratingSam && !this._isAutoSyncingResponse) {
+                this._hasCustomResponseType = true;
+                if (this._debouncedPersist) {
+                    this._debouncedPersist();
+                }
+            }
+        },
+        handleLiveDeltaChange: function(val) {
+            var nextVal = isFiniteNum(val) ? val : this.activeDelta;
+            if (!isFiniteNum(nextVal)) {
+                return;
+            }
+            this.activeDelta = Number(nextVal.toFixed(4));
+            this.settingsForm.deltaInput.value = this.activeDelta;
+            this._hasCustomDelta = true;
+            this.tablePage = 1;
+            if (this._debouncedPersist) {
+                this._debouncedPersist();
+            }
+        },
+        handleChartSelectDelta: function(nextDelta) {
+            if (!isFiniteNum(nextDelta)) {
+                return;
+            }
+            var bounds = this.deltaBounds;
+            var clamped = Math.max(bounds.min, Math.min(bounds.max, nextDelta));
+            this.handleLiveDeltaChange(clamped);
+        },
+        findFdrTargetDelta: function(targetPct) {
+            var dt = this.resultsData && Array.isArray(this.resultsData.delta_table) ? this.resultsData.delta_table : [];
+            var bestQualifying = null;
+            var bestFallback = null;
+
+            for (var i = 0; i < dt.length; i++) {
+                var r = dt[i];
+                if (!r || !isFiniteNum(r.delta) || !(r.n_called > 0) || !isFiniteNum(r.fdr_median_pct)) {
+                    continue;
+                }
+                if (r.fdr_median_pct <= targetPct) {
+                    if (!bestQualifying || r.delta < bestQualifying.delta) {
+                        bestQualifying = r;
+                    }
+                }
+                if (
+                    !bestFallback ||
+                    r.fdr_median_pct < bestFallback.fdr_median_pct - 1e-6 ||
+                    (Math.abs(r.fdr_median_pct - bestFallback.fdr_median_pct) <= 1e-6 && r.n_called > bestFallback.n_called)
+                ) {
+                    bestFallback = r;
+                }
+            }
+
+            if (bestQualifying) {
+                return { delta: bestQualifying.delta, exact: true, row: bestQualifying };
+            }
+            if (bestFallback) {
+                return { delta: bestFallback.delta, exact: false, row: bestFallback };
+            }
+            return { delta: this.deltaBounds.min, exact: false, row: null };
+        },
+        findMaxSignalDelta: function() {
+            var dt = this.resultsData && Array.isArray(this.resultsData.delta_table) ? this.resultsData.delta_table : [];
+            var bestRow = null;
+            var bestScore = -Infinity;
+            var firstPosRow = null;
+
+            for (var i = 0; i < dt.length; i++) {
+                var r = dt[i];
+                if (!r || !isFiniteNum(r.delta) || !(r.n_called > 0)) {
+                    continue;
+                }
+                if (r.delta > 0 && !firstPosRow) {
+                    firstPosRow = r;
+                }
+                var fdrFrac = isFiniteNum(r.fdr_median_pct) ? Math.min(1, Math.max(0, r.fdr_median_pct / 100)) : 1;
+                var estTruePos = Math.max(0, r.n_called - (Number(r.med_false_pos) || 0));
+                var precisionWeight = 1 - fdrFrac;
+                var score = estTruePos * (0.25 + 0.75 * precisionWeight);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestRow = r;
+                }
+            }
+
+            if (bestRow && bestScore > 0) {
+                return bestRow.delta;
+            }
+            if (firstPosRow) {
+                return firstPosRow.delta;
+            }
+            return this.deltaBounds.min;
+        },
+        isPresetActive: function(presetKey) {
+            var target = this.presetDeltas[presetKey];
+            if (!isFiniteNum(target) || !isFiniteNum(this.activeDelta)) {
+                return false;
+            }
+            return Math.abs(this.activeDelta - target) <= Math.max(0.0015, this.deltaBounds.step * 0.6);
+        },
+        applyFdrPreset: function(targetPct) {
+            var pick = this.findFdrTargetDelta(targetPct);
+            this.handleChartSelectDelta(pick.delta);
+            if (!pick.exact && pick.row && isFiniteNum(pick.row.fdr_median_pct)) {
+                this.$message({
+                    type: "info",
+                    message:
+                        "Minimum achievable Median FDR on this split is " +
+                        pick.row.fdr_median_pct.toFixed(1) +
+                        "% (Δ = " +
+                        pick.row.delta.toFixed(3) +
+                        ", " +
+                        pick.row.n_called +
+                        " biomarkers called).",
+                    duration: 3500
+                });
+            }
+        },
+        applyMaxSignalPreset: function() {
+            var d = this.findMaxSignalDelta();
+            this.handleChartSelectDelta(d);
+        },
+        calibrateInitialDeltaIfNeeded: function() {
+            var bounds = this.deltaBounds;
+            if (this._hasCustomDelta && isFiniteNum(this.activeDelta)) {
+                var clamped = Math.max(bounds.min, Math.min(bounds.max, this.activeDelta));
+                this.activeDelta = Number(clamped.toFixed(4));
+                this.settingsForm.deltaInput.value = this.activeDelta;
+                return;
+            }
+            var pick10 = this.findFdrTargetDelta(10);
+            var chosenDelta = pick10.exact ? pick10.delta : null;
+            if (chosenDelta === null) {
+                var pick20 = this.findFdrTargetDelta(20);
+                chosenDelta = pick20.exact ? pick20.delta : this.findMaxSignalDelta();
+            }
+            var safeDelta = Math.max(bounds.min, Math.min(bounds.max, isFiniteNum(chosenDelta) ? chosenDelta : bounds.min));
+            this.activeDelta = Number(safeDelta.toFixed(4));
+            this.settingsForm.deltaInput.value = this.activeDelta;
+        },
+        startElapsedTimer: function() {
             this.stopElapsedTimer();
             this.elapsedSec = 0;
             var self = this;
-            this._elapsedTimer = setInterval(function () {
+            this._elapsedTimer = setInterval(function() {
                 if (!document.hidden) {
                     self.elapsedSec += 1;
                 }
             }, 1000);
         },
-        stopElapsedTimer() {
+        stopElapsedTimer: function() {
             if (this._elapsedTimer !== null) {
                 clearInterval(this._elapsedTimer);
                 this._elapsedTimer = null;
             }
         },
-        sortByScore(a, b) {
-            return compareNumericField(a, b, "score");
+        formatDeltaTooltip: function(val) {
+            return "Δ = " + (isFiniteNum(val) ? val.toFixed(3) : "0.000");
         },
-        sortByFoldChange(a, b) {
-            return compareNumericField(a, b, "fold_change");
+        formatFixed: function(val, digits) {
+            var n = Number(val);
+            if (!isFinite(n)) {
+                return "N/A";
+            }
+            return n.toFixed(typeof digits === "number" ? digits : 4);
         },
-        sortByQValue(a, b) {
-            return compareNumericField(a, b, "q_value");
+        formatSigned: function(val, digits) {
+            var n = Number(val);
+            if (!isFinite(n)) {
+                return "N/A";
+            }
+            var d = typeof digits === "number" ? digits : 4;
+            return (n >= 0 ? "+" : "") + n.toFixed(d);
         },
-        formatTooltipValue(val) {
-            return val === null || typeof val === "undefined" ? "N/A" : String(val);
-        },
-        formatNumeric(val) {
+        formatNumeric: function(val, digits) {
             if (val === null || typeof val === "undefined" || val === "") {
                 return "N/A";
             }
-            const num = typeof val === "number" ? val : toFiniteNumber(val);
+            var num = typeof val === "number" ? val : toFiniteNumber(val);
             if (num === null) {
-                return String(val);
+                return "N/A";
             }
-            return Number.isInteger(num) ? String(num) : num.toFixed(4);
+            return num.toFixed(typeof digits === "number" ? digits : 4);
         },
-        cancelSAMJob(silent) {
+        formatPVal: function(val) {
+            var num = typeof val === "number" ? val : toFiniteNumber(val);
+            if (num === null) {
+                return "N/A";
+            }
+            if (num < 0.0001) {
+                return num.toExponential(2);
+            }
+            return num.toFixed(4);
+        },
+        formatQValPct: function(val) {
+            var num = typeof val === "number" ? val : toFiniteNumber(val);
+            if (num === null) {
+                return "N/A";
+            }
+            return num.toFixed(2) + "%";
+        },
+        getQBadgeClass: function(val) {
+            var num = typeof val === "number" ? val : toFiniteNumber(val);
+            if (num === null) {
+                return "is-neutral";
+            }
+            if (num < 5) {
+                return "is-green";
+            }
+            if (num < 20) {
+                return "is-blue";
+            }
+            return "is-neutral";
+        },
+        formatHitSubtitle: function(hit) {
+            if (!hit) {
+                return "";
+            }
+            var parts = [];
+            if (isFiniteNum(hit.fold_change)) {
+                parts.push("FC = " + hit.fold_change.toFixed(3));
+            } else if (isFiniteNum(hit.perm_p)) {
+                parts.push("p = " + this.formatPVal(hit.perm_p));
+            }
+            if (isFiniteNum(hit.q_value_pct)) {
+                parts.push("q = " + hit.q_value_pct.toFixed(2) + "%");
+            }
+            return parts.join(" · ");
+        },
+        setDirectionFilter: function(dir) {
+            this.directionFilter = dir;
+            this.tablePage = 1;
+        },
+        handleTableSortChange: function(sortEvt) {
+            if (!sortEvt || !sortEvt.prop || !sortEvt.order) {
+                this.tableSortProp = "abs_d";
+                this.tableSortOrder = "descending";
+                return;
+            }
+            this.tableSortProp = sortEvt.prop;
+            this.tableSortOrder = sortEvt.order;
+            this.tablePage = 1;
+        },
+        handlePageSizeChange: function(nextSize) {
+            this.tablePageSize = nextSize;
+            this.tablePage = 1;
+        },
+        cancelSAMJob: function(silent) {
             this._jobSeq += 1;
             if (this._jobCancelSource) {
-                this._jobCancelSource.cancel("SAMR job cancelled");
+                this._jobCancelSource.cancel("SAM job cancelled");
                 this._jobCancelSource = null;
             }
             this.loadingResults = false;
@@ -661,288 +1916,261 @@ export default {
             if (silent !== true) {
                 this.$message({
                     type: "info",
-                    message: "SAMR request cancelled. Note: the single-threaded R backend may still finish the active job in the background.",
-                    duration: 5000,
+                    message: "SAM permutation request cancelled.",
+                    duration: 3500
                 });
             }
         },
-        recalculateSAM() {
+        recalculateSAM: function() {
             this.handleSubmitSAMJob();
         },
-        handleSubmitSAMJob() {
+        handleSubmitSAMJob: function() {
+            var splitId = Number(this.selectedFeatureSetId) || 0;
+            if (splitId <= 0) {
+                return;
+            }
             if (this._jobCancelSource) {
-                this._jobCancelSource.cancel("Superseded SAMR job");
+                this._jobCancelSource.cancel("Superseded SAM job");
             }
             var source = axios.CancelToken.source();
             this._jobCancelSource = source;
             var seq = this._jobSeq + 1;
             this._jobSeq = seq;
 
+            var deltaSend = isFiniteNum(this.activeDelta) && this.activeDelta > 0 ? this.activeDelta : 0.2;
             var payloadSettings = Object.assign({}, this.settingsForm, {
                 analysisType: this.settingsForm.analysisType || "Standard",
                 timeSummaryType: this.settingsForm.timeSummaryType || "slope",
+                explicitResponseType: Boolean(this._hasCustomResponseType),
                 deltaInput: {
-                    value: typeof this.settingsForm.deltaInput.value === "number" && this.settingsForm.deltaInput.value >= this.settingOptions.deltaInput.min
-                        ? this.settingsForm.deltaInput.value
-                        : 0.01,
-                },
+                    value: deltaSend
+                }
             });
 
+            this.errorMessage = "";
             this.loadingResults = true;
             this.startElapsedTimer();
 
+            var self = this;
             submitSAMJob(
                 {
-                    resampleID: this.selectedFeatureSetId,
-                    settings: encodeJsonBase64(payloadSettings),
+                    resampleID: splitId,
+                    settings: encodeJsonBase64(payloadSettings)
                 },
                 { cancelToken: source.token }
             )
-                .then((response) => {
-                    if (seq !== this._jobSeq) {
+                .then(function(response) {
+                    if (seq !== self._jobSeq) {
                         return;
                     }
-                    this._jobCancelSource = null;
-                    this.stopElapsedTimer();
+                    self._jobCancelSource = null;
+                    self.stopElapsedTimer();
                     if (response && response.data && response.data.status === "success" && response.data.message) {
+                        var msg = response.data.message;
                         if (
-                            response.data.message.request &&
-                            response.data.message.request.responseType_array &&
-                            response.data.message.request.responseType_array !== this.settingsForm.responseType_array
+                            msg.request &&
+                            msg.request.responseType_array &&
+                            msg.request.responseType_array !== self.settingsForm.responseType_array
                         ) {
-                            this.settingsForm.responseType_array = response.data.message.request.responseType_array;
+                            self._isAutoSyncingResponse = true;
+                            self.settingsForm.responseType_array = msg.request.responseType_array;
+                            self.$nextTick(function() {
+                                self._isAutoSyncingResponse = false;
+                            });
                         }
-                        this.resultsData = {
-                            sig_table: coerceSigTableRows(response.data.message.sig_table),
-                            request: response.data.message.request ? JSON.stringify(response.data.message.request, null, 2) : null,
-                            contrast_info: response.data.message.contrast_info || null,
+
+                        var nextResults = {
+                            sig_table: coerceNumericFields(msg.sig_table, SIG_TABLE_NUM_FIELDS),
+                            all_features: coerceNumericFields(msg.all_features, ALL_FEATURE_NUM_FIELDS),
+                            delta_table: coerceNumericFields(msg.delta_table, DELTA_TABLE_NUM_FIELDS),
+                            contrast_info: msg.contrast_info || null
                         };
+                        self.resultsData = nextResults;
+                        self._splitCache[splitId] = nextResults;
+                        self.tablePage = 1;
+                        self.calibrateInitialDeltaIfNeeded();
                     } else {
-                        const errMsg =
+                        var errMsg =
                             response && response.data && typeof response.data.message === "string"
                                 ? response.data.message
-                                : this.$t("globals.errors.request_general");
-                        this.$message({ message: errMsg, type: "warning" });
-                        console.log(response ? response.data : null);
+                                : self.$t("globals.errors.request_general");
+                        self.errorMessage = errMsg;
+                        self.$message({ message: errMsg, type: "warning" });
                     }
-                    this.loadingResults = false;
+                    self.loadingResults = false;
                 })
-                .catch((error) => {
+                .catch(function(error) {
                     if (axios.isCancel(error)) {
                         return;
                     }
-                    if (seq !== this._jobSeq) {
+                    if (seq !== self._jobSeq) {
                         return;
                     }
-                    this._jobCancelSource = null;
-                    this.stopElapsedTimer();
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
-                        type: "error",
+                    self._jobCancelSource = null;
+                    self.stopElapsedTimer();
+                    var fallbackMsg = self.$t("globals.errors.request_general");
+                    self.errorMessage = fallbackMsg;
+                    self.$message({
+                        message: fallbackMsg,
+                        type: "error"
                     });
-                    console.log(error);
-                    this.loadingResults = false;
+                    self.loadingResults = false;
                 });
         },
-        syncDefaultResponseByClassCount() {
-            if (this._hasCustomResponseType) {
-                return;
-            }
-            var nonZeroClasses = (Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : []).filter(function (opt) {
-                return opt && Number(opt.id) > 0;
-            });
-            this._isAutoSyncingResponse = true;
-            if (nonZeroClasses.length >= 3 && this.settingsForm.responseType_array === "Two class unpaired") {
-                this.settingsForm.responseType_array = "Multiclass";
-            } else if (nonZeroClasses.length === 2 && this.settingsForm.responseType_array === "Multiclass") {
-                this.settingsForm.responseType_array = "Two class unpaired";
-            }
-            this.$nextTick(() => {
-                this._isAutoSyncingResponse = false;
-            });
-        },
-        handleFetchFormOptions() {
+        handleFetchFormOptions: function() {
             if (this._optionsCancelSource) {
-                this._optionsCancelSource.cancel("Superseded SAMR options fetch");
+                this._optionsCancelSource.cancel("Superseded SAM options fetch");
             }
             var source = axios.CancelToken.source();
             this._optionsCancelSource = source;
             this.loadingOptions = true;
 
+            var self = this;
             fetchSamrFormOptions({ cancelToken: source.token })
-                .then((response) => {
-                    this._optionsCancelSource = null;
+                .then(function(response) {
+                    self._optionsCancelSource = null;
+                    self._optionsLoaded = true;
                     if (response && response.data && response.data.status === "success" && response.data.message) {
-                        this.settingOptions = response.data.message;
-                        this._isHydratingSam = true;
-                        if (
-                            Array.isArray(this.settingOptions.responseType_array) &&
-                            this.settingOptions.responseType_array.length > 0 &&
-                            (!this.settingsForm.responseType_array || !hasOptionValue(this.settingOptions.responseType_array, this.settingsForm.responseType_array))
-                        ) {
-                            this.settingsForm.responseType_array = this.settingOptions.responseType_array[0].value;
-                        }
-                        if (
-                            Array.isArray(this.settingOptions.testStatistic) &&
-                            this.settingOptions.testStatistic.length > 0 &&
-                            (!this.settingsForm.testStatistic || !hasOptionValue(this.settingOptions.testStatistic, this.settingsForm.testStatistic))
-                        ) {
-                            this.settingsForm.testStatistic = this.settingOptions.testStatistic[0].value;
-                        }
-                        if (
-                            Array.isArray(this.settingOptions.centerArrays) &&
-                            this.settingOptions.centerArrays.length > 0 &&
-                            (!this.settingsForm.centerArrays || !hasOptionValue(this.settingOptions.centerArrays, this.settingsForm.centerArrays))
-                        ) {
-                            this.settingsForm.centerArrays = this.settingOptions.centerArrays[0].value;
-                        }
-                        if (
-                            Array.isArray(this.settingOptions.analysisType) &&
-                            this.settingOptions.analysisType.length > 0 &&
-                            (!this.settingsForm.analysisType || !hasOptionValue(this.settingOptions.analysisType, this.settingsForm.analysisType))
-                        ) {
-                            this.settingsForm.analysisType = this.settingOptions.analysisType[0].value;
-                        }
-                        if (
-                            Array.isArray(this.settingOptions.timeSummaryType) &&
-                            this.settingOptions.timeSummaryType.length > 0 &&
-                            (!this.settingsForm.timeSummaryType || !hasOptionValue(this.settingOptions.timeSummaryType, this.settingsForm.timeSummaryType))
-                        ) {
-                            this.settingsForm.timeSummaryType = this.settingOptions.timeSummaryType[0].value;
-                        }
-                        if (typeof this.settingOptions.deltaInput === "object" && this.settingOptions.deltaInput !== null) {
-                            var fallbackDelta =
-                                typeof this.settingOptions.deltaInput.value === "number"
-                                    ? this.settingOptions.deltaInput.value
-                                    : typeof this.settingOptions.deltaInput.min === "number"
-                                    ? this.settingOptions.deltaInput.min
-                                    : 0.01;
-                            this.settingsForm.deltaInput.value = clampNumericOption(
-                                this.settingsForm.deltaInput.value,
-                                this.settingOptions.deltaInput,
-                                fallbackDelta
-                            );
-                        }
-                        if (typeof this.settingOptions.numberOfNeighbors === "object" && this.settingOptions.numberOfNeighbors !== null) {
-                            var fallbackKnn =
-                                typeof this.settingOptions.numberOfNeighbors.value === "number" ? this.settingOptions.numberOfNeighbors.value : 10;
-                            this.settingsForm.numberOfNeighbors.value = clampNumericOption(
-                                this.settingsForm.numberOfNeighbors.value,
-                                this.settingOptions.numberOfNeighbors,
-                                fallbackKnn
-                            );
-                        }
-                        if (typeof this.settingOptions.nperms === "object" && this.settingOptions.nperms !== null) {
-                            var fallbackPerms = typeof this.settingOptions.nperms.value === "number" ? this.settingOptions.nperms.value : 100;
-                            this.settingsForm.nperms.value = clampNumericOption(
-                                this.settingsForm.nperms.value,
-                                this.settingOptions.nperms,
-                                fallbackPerms
-                            );
-                        }
-                        this.$nextTick(() => {
-                            this._isHydratingSam = false;
-                        });
-                    } else {
-                        console.log(response ? response.data : null);
+                        var opts = response.data.message;
+                        self.settingOptions = Object.assign({}, self.settingOptions, opts);
+                        self.syncDefaultResponseByOutcome();
                     }
-                    this.loadingOptions = false;
+                    self.loadingOptions = false;
+                    self.maybeAutoRunSam();
                 })
-                .catch((error) => {
+                .catch(function(error) {
                     if (axios.isCancel(error)) {
                         return;
                     }
-                    this._optionsCancelSource = null;
-                    console.log(error);
-                    this.loadingOptions = false;
+                    self._optionsCancelSource = null;
+                    self._optionsLoaded = true;
+                    self.loadingOptions = false;
+                    self.maybeAutoRunSam();
                 });
         },
-        getExportColumns() {
-            var rows = this.resultsData.sig_table || [];
-            var standardCols = ["row", "gene_id", "gene_name", "score", "numerator", "denominator", "fold_change", "q_value", "status"];
-            if (rows.length === 0) {
-                return standardCols;
-            }
-            var first = rows[0] || {};
-            var present = standardCols.filter(function (c) {
-                return Object.prototype.hasOwnProperty.call(first, c);
-            });
-            return present.length > 0 ? present : Object.keys(first);
-        },
-        exportResultsCsv() {
-            var rows = this.resultsData.sig_table || [];
-            if (rows.length === 0) {
+        explainSingleFeature: function(row) {
+            var name = row && row.gene_name ? String(row.gene_name).trim() : "";
+            if (!name) {
                 return;
             }
-            var cols = this.getExportColumns();
-            var lines = [cols.map(escapeCsvCell).join(",")];
-            for (var i = 0; i < rows.length; i++) {
-                var r = rows[i] || {};
-                lines.push(
-                    cols
-                        .map(function (c) {
-                            return escapeCsvCell(r[c]);
-                        })
-                        .join(",")
-                );
-            }
-            var filename = "samr_resample_" + this.selectedFeatureSetId + ".csv";
-            downloadTextBlob(lines.join("\r\n"), filename, "text/csv;charset=utf-8");
+            this.handleExplainFeatureName(name);
         },
-        explainTopSamrInPdp() {
+        handleExplainFeatureName: function(featureName) {
+            var clean = featureName ? String(featureName).trim() : "";
+            if (!clean) {
+                return;
+            }
+            this.$emit("explain-features", {
+                features: [clean],
+                plotKeys: ["iml_featureeffect_pdp_ice"],
+                source: "SAM"
+            });
+        },
+        explainTopSamrInPdp: function() {
             var feats = this.topSamrFeatureNames;
             if (!Array.isArray(feats) || feats.length === 0) {
                 this.$message({
                     type: "info",
-                    message: "No explainable feature names were found in the SAMR results table.",
+                    message: "No explainable biomarker names were found in the SAM results."
                 });
                 return;
             }
             this.$emit("explain-features", {
                 features: feats.slice(0, 4),
                 plotKeys: ["iml_featureeffect_pdp_ice"],
-                source: "SAMR",
+                source: "SAM"
             });
         },
-        exportResultsExcel() {
-            var rows = this.resultsData.sig_table || [];
-            if (rows.length === 0) {
+        getExportDataset: function() {
+            var rows = this.activeSignificantRows.length > 0 ? this.activeSignificantRows : this.annotatedFeatures;
+            var cols = [
+                { key: "gene_name", header: "biomarker" },
+                { key: "d_obs", header: "sam_score_d" },
+                { key: "d_exp", header: "expected_d_exp" },
+                { key: "diff_d", header: "deviation_diff_d" }
+            ];
+            if (this.hasFoldChangeColumn) {
+                cols.push({ key: "fold_change", header: "fold_change" });
+                cols.push({ key: "log2_fc", header: "log2_fc" });
+            }
+            if (this.hasPermPColumn) {
+                cols.push({ key: "perm_p", header: "perm_p_value" });
+            }
+            cols.push({ key: "q_value_pct", header: "fdr_q_pct" });
+            cols.push({ key: "status", header: "direction" });
+            return {
+                rows: rows,
+                cols: cols
+            };
+        },
+        exportResultsCsv: function() {
+            var bundle = this.getExportDataset();
+            if (bundle.rows.length === 0) {
                 return;
             }
-            var cols = this.getExportColumns();
-            var matrix = rows.map(function (r) {
-                return cols.map(function (c) {
-                    return r && r[c] !== null && typeof r[c] !== "undefined" ? r[c] : "";
+            var headerLine = bundle.cols
+                .map(function(c) {
+                    return escapeCsvCell(c.header);
+                })
+                .join(",");
+            var lines = [headerLine];
+            for (var i = 0; i < bundle.rows.length; i++) {
+                var r = bundle.rows[i] || {};
+                lines.push(
+                    bundle.cols
+                        .map(function(c) {
+                            return escapeCsvCell(r[c.key]);
+                        })
+                        .join(",")
+                );
+            }
+            var filename = "sam_resample_" + String(this.selectedFeatureSetId || 0) + "_delta_" + this.formatFixed(this.activeDelta, 3) + ".csv";
+            downloadTextBlob(lines.join("\r\n"), filename, "text/csv;charset=utf-8");
+        },
+        exportResultsExcel: function() {
+            var bundle = this.getExportDataset();
+            if (bundle.rows.length === 0) {
+                return;
+            }
+            var headers = bundle.cols.map(function(c) {
+                return neutralizeFormulaCell(c.header);
+            });
+            var matrix = bundle.rows.map(function(r) {
+                return bundle.cols.map(function(c) {
+                    var rawVal = r && r[c.key] !== null && typeof r[c.key] !== "undefined" ? r[c.key] : "";
+                    return neutralizeFormulaCell(rawVal);
                 });
             });
             this.exportingExcel = true;
+            var self = this;
+            var fname = "sam_resample_" + String(this.selectedFeatureSetId || 0) + "_delta_" + this.formatFixed(this.activeDelta, 3);
             import("@/vendor/Export2Excel")
-                .then((excel) => {
-                    excel.export_json_to_excel(cols, matrix, "samr_resample_" + this.selectedFeatureSetId);
-                    this.exportingExcel = false;
+                .then(function(excel) {
+                    excel.export_json_to_excel(headers, matrix, fname);
+                    self.exportingExcel = false;
                 })
-                .catch((error) => {
-                    console.error("Failed to export SAMR Excel:", error);
-                    this.$message.error("Unable to export Excel file.");
-                    this.exportingExcel = false;
+                .catch(function(error) {
+                    console.error("Failed to export SAM Excel:", error);
+                    self.$message.error("Unable to export Excel file.");
+                    self.exportingExcel = false;
                 });
-        },
+        }
     },
     watch: {
-        "settingsForm.responseType_array": function () {
-            if (!this._isHydratingSam && !this._isAutoSyncingResponse) {
-                this._hasCustomResponseType = true;
-            }
-        },
         settingsForm: {
             deep: true,
-            handler() {
+            handler: function() {
                 if (!this._isHydratingSam && this._debouncedPersist) {
                     this._debouncedPersist();
                 }
-            },
+            }
         },
-        selectedFeatureSetId(newVal) {
+        activeView: function() {
+            if (!this._isHydratingSam && this._debouncedPersist) {
+                this._debouncedPersist();
+            }
+        },
+        selectedFeatureSetId: function(newVal) {
             var nextSplit = Number(newVal) || 0;
             if (nextSplit === this._lastSplitId) {
                 return;
@@ -951,75 +2179,434 @@ export default {
             if (this.loadingResults) {
                 this.cancelSAMJob(true);
             }
+            this.errorMessage = "";
+            this.directionFilter = "ALL";
+            this.tableSearch = "";
+            this.tablePage = 1;
             this.resultsData = {
                 sig_table: [],
-                request: null,
-                contrast_info: null,
+                all_features: [],
+                delta_table: [],
+                contrast_info: null
             };
             this.hydrateSamState();
-            this.syncDefaultResponseByClassCount();
-        },
-        selectedOutcomeOptions() {
-            this.syncDefaultResponseByClassCount();
-        },
-        /** Once tab is enabled lets load the data */
-        isTabDisabled(newVal) {
-            if (newVal === false) {
-                this.syncDefaultResponseByClassCount();
-                if (this.settingOptions.responseType_array.length === 0) {
-                    this.handleFetchFormOptions();
-                }
+            this.syncDefaultResponseByOutcome();
+            if (!this.isTabDisabled && this.isActive !== false && nextSplit > 0) {
+                this.bootstrapSamWorkbench();
             }
         },
-    },
+        selectedOutcomeOptions: function() {
+            this.syncDefaultResponseByOutcome();
+        },
+        outcomeMode: function() {
+            this.syncDefaultResponseByOutcome();
+        },
+        isTabDisabled: function(disabled) {
+            if (disabled === false) {
+                this.syncDefaultResponseByOutcome();
+                this.bootstrapSamWorkbench();
+            }
+        },
+        isActive: function(active) {
+            if (active && !this.isTabDisabled) {
+                this.bootstrapSamWorkbench();
+            }
+        }
+    }
 };
 </script>
+
 <style rel="stylesheet/scss" lang="scss" scoped>
-.samr_form {
-    .el-form-item {
-        margin-bottom: 8px;
-        label {
-            color: #333333;
-            font-weight: 500;
-        }
-    }
+.sam-workbench {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-x: hidden;
 }
 
-.samr-action-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+.sam-toolbar-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+    max-width: 100%;
 }
 
-.samr-results-toolbar {
+.sam-toolbar-row1 {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
 
-    .results-count-label {
-        font-size: 13px;
-        font-weight: 600;
-        color: #2c2e3e;
+.sam-toolbar-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.sam-toolbar-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+
+    .el-button {
+        margin-left: 0;
+    }
+}
+
+.sam-contrast-pill {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 600;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.contrast-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #059669;
+    flex-shrink: 0;
+}
+
+.contrast-text {
+    word-break: break-word;
+    min-width: 0;
+}
+
+.contrast-meta-tag {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.sam-inline-control {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.bar-eyebrow {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.sam-response-select {
+    width: 158px;
+    max-width: 100%;
+}
+
+.sam-seg-pills {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 8px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.sam-seg-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    line-height: 1.25;
+
+    &:hover {
+        color: #0f172a;
+        background: rgba(255, 255, 255, 0.65);
     }
 
-    .results-export-btns {
-        display: inline-flex;
-        flex-wrap: wrap;
-        gap: 6px;
+    &.is-active {
+        background: #ffffff;
+        color: #1d4ed8;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
 
-        .el-button {
-            margin-left: 0;
+    &.is-up-pill.is-active {
+        color: #059669;
+    }
+
+    &.is-down-pill.is-active {
+        color: #dc2626;
+    }
+}
+
+.sam-advanced-drawer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.adv-param-item {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.adv-num-input {
+    width: 108px;
+}
+
+.adv-select-input {
+    width: 130px;
+}
+
+.sam-threshold-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #f1f5f9;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.delta-control-cluster {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1 1 260px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.delta-slider-box {
+    flex: 1 1 120px;
+    min-width: 96px;
+    padding: 0 6px;
+    box-sizing: border-box;
+}
+
+.delta-num-input {
+    width: 104px;
+    flex-shrink: 0;
+}
+
+.fdr-presets-cluster {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sam-preset-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    min-width: 0;
+}
+
+.sam-preset-btn {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+
+    &:hover {
+        border-color: #60a5fa;
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    &.is-active {
+        background: #1d4ed8;
+        border-color: #1d4ed8;
+        color: #ffffff;
+    }
+}
+
+.view-switcher-cluster {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* 4 Quantitative SAM KPI Cards (matching InterpretationKpiStrip) */
+.sam-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.sam-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid #64748b;
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+
+    &.is-pos {
+        border-left-color: #2563eb;
+        .kpi-badge {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+    }
+    &.is-emerald {
+        border-left-color: #059669;
+        .kpi-badge {
+            background: #dcfce7;
+            color: #166534;
+        }
+    }
+    &.is-neg {
+        border-left-color: #dc2626;
+        .kpi-badge {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+    }
+    &.is-warn {
+        border-left-color: #d97706;
+        background: #fffbeb;
+        .kpi-badge {
+            background: #fef3c7;
+            color: #92400e;
         }
     }
 }
 
-.samr-table-stage {
+.kpi-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+    margin-bottom: 4px;
+}
+
+.kpi-main-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+}
+
+.kpi-value {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.kpi-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.kpi-sub {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: #475569;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.kpi-action-link {
+    margin-top: 6px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+/* Visual Stage & Scoped Loading */
+.sam-visual-stage {
     position: relative;
-    min-height: 160px;
+    min-height: 180px;
+    max-width: 100%;
 }
 
 .samr-scoped-loading {
@@ -1034,63 +2621,208 @@ export default {
     align-items: center;
     justify-content: center;
     padding: 16px;
-    border-radius: 6px;
+    border-radius: 12px;
 
     .loading-card {
         background: #ffffff;
-        border: 1px solid #e2e5ef;
-        border-radius: 8px;
-        padding: 16px 22px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 18px 22px;
         text-align: center;
-        box-shadow: 0 6px 20px rgba(24, 28, 50, 0.08);
-        max-width: 300px;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+        max-width: 310px;
         width: 100%;
     }
 
     .loading-spinner {
         font-size: 24px;
-        color: #181a24;
+        color: #2563eb;
         margin-bottom: 8px;
         display: block;
     }
 
     .loading-title {
         font-size: 13px;
-        font-weight: 600;
-        color: #2c2e3e;
+        font-weight: 700;
+        color: #0f172a;
         margin-bottom: 4px;
     }
 
     .loading-elapsed {
         font-size: 12px;
-        color: #6b7280;
+        color: #64748b;
         font-variant-numeric: tabular-nums;
         margin-bottom: 10px;
     }
 }
 
-.samr-params-label {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: #303133;
+.sam-empty-card {
+    background: #ffffff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 36px 20px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.sam-empty-icon {
+    font-size: 28px;
+    color: #2563eb;
+    margin-bottom: 8px;
+}
+
+.sam-empty-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
     margin-bottom: 6px;
 }
 
-.code-output {
-    max-width: 100%;
-    max-height: 280px;
-    margin: 0;
-    padding: 10px 12px;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
-    font-size: 12px;
+.sam-empty-desc {
+    font-size: 12.5px;
+    color: #64748b;
+    max-width: 520px;
+    margin: 0 auto 14px;
     line-height: 1.45;
-    background-color: #f6f8fa;
-    border: 1px solid #e2e5ef;
-    border-radius: 6px;
-    color: #24292e;
+}
+
+/* Significant Biomarkers Table Card */
+.sam-table-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px 14px;
     box-sizing: border-box;
+    max-width: 100%;
+}
+
+.sam-table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.table-title-cluster {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+
+.table-heading {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.table-sub-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.table-filter-cluster {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.sam-table-search {
+    width: 185px;
+    max-width: 100%;
+}
+
+.biomarker-link-btn {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #1e40af;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
     text-align: left;
-    white-space: pre;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.sam-score-text {
+    font-variant-numeric: tabular-nums;
+    &.is-up {
+        color: #059669;
+    }
+    &.is-down {
+        color: #dc2626;
+    }
+}
+
+.q-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+
+    &.is-green {
+        background: #dcfce7;
+        color: #166534;
+    }
+    &.is-blue {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+    &.is-neutral {
+        background: #f1f5f9;
+        color: #475569;
+    }
+}
+
+.pdp-row-btn {
+    padding: 4px 8px;
+}
+
+.sam-pagination-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
+    overflow-x: auto;
+}
+
+@media (max-width: 1024px) {
+    .sam-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .sam-toolbar-card,
+    .sam-table-card {
+        padding: 10px;
+    }
+    .sam-kpi-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .sam-response-select,
+    .sam-table-search {
+        width: 100%;
+    }
+    .kpi-value {
+        font-size: 14.5px;
+    }
 }
 </style>

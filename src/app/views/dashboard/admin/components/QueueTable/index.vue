@@ -166,6 +166,11 @@
                 <div v-if="isActiveRunningStatus(row.status)" class="mqc-progress-track" aria-hidden="true">
                     <div class="mqc-progress-fill" :style="{ width: computeProgressPercent(row) + '%' }"></div>
                 </div>
+                <div
+                    v-if="row.progressSummary && row.progressSummary.activeModelLabel && isActiveRunningStatus(row.status)"
+                    class="queue-active-sub mqc-active-sub"
+                    :title="formatActiveProgressSubtitle(row.progressSummary)"
+                >{{ formatActiveProgressSubtitle(row.progressSummary) }}</div>
 
                 <!-- Row 2: Compact muted metadata chips -->
                 <div class="mqc-meta">
@@ -256,6 +261,26 @@
                         @click.stop="handleOperations('delete', row)"
                     >Delete</el-button>
                 </div>
+
+                <!-- Row 4: Expandable Live Telemetry toggle and drawer -->
+                <div class="mqc-telemetry-bar" @click.stop>
+                    <el-button
+                        size="mini"
+                        type="text"
+                        class="mqc-telemetry-toggle"
+                        :icon="isQueueExpanded(row.queueID) ? 'el-icon-arrow-up' : 'el-icon-arrow-down'"
+                        @click.stop="toggleMobileTelemetry(row.queueID)"
+                    >{{ isQueueExpanded(row.queueID) ? "Hide Telemetry" : "Live Telemetry" }}</el-button>
+                </div>
+                <div v-if="isQueueExpanded(row.queueID)" class="mqc-telemetry-wrap" @click.stop>
+                    <queue-telemetry-drawer
+                        :telemetry="getTelemetryEntry(row.queueID).data"
+                        :loading="getTelemetryEntry(row.queueID).loading"
+                        :error-message="getTelemetryEntry(row.queueID).error"
+                        :fetched-at-ms="getTelemetryEntry(row.queueID).fetchedAtMs"
+                        @refresh="loadQueueTelemetry(row.queueID, { silent: false })"
+                    />
+                </div>
             </article>
         </div>
         <!-- Desktop / Tablet Queue Table (>= 768px) -->
@@ -273,9 +298,23 @@
             highlight-current-row
             @current-change="selectWorkingQueueID"
             @selection-change="selectQueueSelection"
+            @expand-change="handleQueueExpandChange"
             :row-class-name="queueTableRowClassName"
             style="width: 100%"
         >
+            <el-table-column type="expand" width="38">
+                <template slot-scope="scope">
+                    <div class="queue-telemetry-expand-wrap">
+                        <queue-telemetry-drawer
+                            :telemetry="getTelemetryEntry(scope.row.queueID).data"
+                            :loading="getTelemetryEntry(scope.row.queueID).loading"
+                            :error-message="getTelemetryEntry(scope.row.queueID).error"
+                            :fetched-at-ms="getTelemetryEntry(scope.row.queueID).fetchedAtMs"
+                            @refresh="loadQueueTelemetry(scope.row.queueID, { silent: false })"
+                        />
+                    </div>
+                </template>
+            </el-table-column>
             <el-table-column type="selection" reserve-selection width="36" align="center" :fixed="isCompact ? false : true"></el-table-column>
             <el-table-column align="center" :label="$t('views.dashboard.admin.components.QueueTable.table.header.queue_id')" :show-overflow-tooltip="true" width="44">
                 <template slot-scope="scope">
@@ -392,11 +431,18 @@
                 "
             >
                 <template slot-scope="scope">
-                    <el-tag size="mini" :type="statusFilter(scope.row.status, 'class')" class="queue-status-tag">
-                        <span v-if="isActiveRunningStatus(scope.row.status)" class="status-pulse-dot" aria-hidden="true"></span>
-                        <span>{{ statusFilter(scope.row.status, "value") }}</span>
-                        <small v-if="shouldShowProgress(scope.row)"> ({{ computeProgressPercent(scope.row) }}%)</small>
-                    </el-tag>
+                    <div class="queue-status-cell">
+                        <el-tag size="mini" :type="statusFilter(scope.row.status, 'class')" class="queue-status-tag">
+                            <span v-if="isActiveRunningStatus(scope.row.status)" class="status-pulse-dot" aria-hidden="true"></span>
+                            <span>{{ statusFilter(scope.row.status, "value") }}</span>
+                            <small v-if="shouldShowProgress(scope.row)"> ({{ computeProgressPercent(scope.row) }}%)</small>
+                        </el-tag>
+                        <div
+                            v-if="scope.row.progressSummary && scope.row.progressSummary.activeModelLabel && isActiveRunningStatus(scope.row.status)"
+                            class="queue-active-sub"
+                            :title="formatActiveProgressSubtitle(scope.row.progressSummary)"
+                        >{{ formatActiveProgressSubtitle(scope.row.progressSummary) }}</div>
+                    </div>
                 </template>
             </el-table-column>
             <el-table-column
@@ -1015,10 +1061,23 @@
                                 </div>
                             </div>
 
-                            <!-- Touch-accessible inline error box when a model failed -->
-                            <div v-if="Number(mRow.status) <= 0" class="qdd-model-error-box">
+                            <!-- Touch-accessible inline error box when a model failed or was skipped -->
+                            <div
+                                v-if="Number(mRow.status) <= 0 || Number(mRow.status) === 3 || mRow.errorSummary || mRow.remediationHint"
+                                class="qdd-model-error-box"
+                                :class="{ 'is-skipped': Number(mRow.status) === 3 }"
+                            >
                                 <i class="el-icon-warning-outline" aria-hidden="true"></i>
-                                <span>{{ mRow.error || "Model training did not complete." }}</span>
+                                <div class="qdd-model-error-box__body">
+                                    <div class="qdd-model-error-box__summary">
+                                        <span v-if="mRow.errorCode && (mRow.errorSummary || mRow.remediationHint)" class="qdd-err-code is-inline-start">{{ mRow.errorCode }}</span>
+                                        <span>{{ mRow.errorSummary || mRow.error || (Number(mRow.status) === 3 ? "Model training was skipped." : "Model training did not complete.") }}</span>
+                                    </div>
+                                    <div v-if="mRow.remediationHint" class="qdd-remediation-hint">
+                                        <i class="el-icon-info" aria-hidden="true"></i>
+                                        <span>{{ mRow.remediationHint }}</span>
+                                    </div>
+                                </div>
                             </div>
                         </article>
                     </div>
@@ -1045,11 +1104,13 @@
                     >
                         <el-table-column align="center" width="68" label="Rank">
                             <template slot-scope="scope">
-                                <div v-if="Number(scope.row.status) <= 0">
+                                <div v-if="Number(scope.row.status) <= 0 || Number(scope.row.status) === 3">
                                     <el-tooltip effect="dark" placement="top-start">
                                         <div slot="content">
-                                            {{ $t("views.dashboard.admin.components.QueueTable.dialog.models_table.header.status.options.error") }}:
-                                            {{ scope.row.error || "Failed" }}
+                                            <span v-if="scope.row.errorCode && (scope.row.errorSummary || scope.row.remediationHint)">[{{ scope.row.errorCode }}] </span>
+                                            <span v-else>{{ $t("views.dashboard.admin.components.QueueTable.dialog.models_table.header.status.options.error") }}: </span>
+                                            <span>{{ scope.row.errorSummary || scope.row.error || (Number(scope.row.status) === 3 ? "Skipped" : "Failed") }}</span>
+                                            <div v-if="scope.row.remediationHint" class="qdd-tooltip-hint">{{ scope.row.remediationHint }}</div>
                                         </div>
                                         <span class="qdd-rank-badge is-failed"><i class="el-icon-warning"></i></span>
                                     </el-tooltip>
@@ -1077,9 +1138,24 @@
                                     </div>
                                     <div class="qdd-algo-cell__sub">
                                         <span>Model #{{ scope.row.modelID }}</span>
-                                        <span v-if="Number(scope.row.status) <= 0 && scope.row.error" class="qdd-algo-cell__err" :title="scope.row.error">
-                                            · {{ scope.row.error }}
-                                        </span>
+                                        <template v-if="Number(scope.row.status) <= 0 || Number(scope.row.status) === 3 || scope.row.errorSummary || scope.row.remediationHint">
+                                            <span v-if="scope.row.errorCode && (scope.row.errorSummary || scope.row.remediationHint)" class="qdd-err-code">{{ scope.row.errorCode }}</span>
+                                            <span
+                                                v-if="scope.row.errorSummary || scope.row.error"
+                                                class="qdd-algo-cell__err"
+                                                :title="scope.row.errorSummary || scope.row.error"
+                                            >
+                                                · {{ scope.row.errorSummary || scope.row.error }}
+                                            </span>
+                                        </template>
+                                    </div>
+                                    <div
+                                        v-if="(Number(scope.row.status) <= 0 || Number(scope.row.status) === 3 || scope.row.errorSummary || scope.row.remediationHint) && scope.row.remediationHint"
+                                        class="qdd-remediation-hint"
+                                        :title="scope.row.remediationHint"
+                                    >
+                                        <i class="el-icon-info" aria-hidden="true"></i>
+                                        <span>{{ scope.row.remediationHint }}</span>
                                     </div>
                                 </div>
                             </template>
@@ -1195,6 +1271,7 @@
 import axios from "axios";
 import {
     fetchQueueList as apiFetchQueueList,
+    fetchQueueTelemetry,
     updateQueueName as apiUpdateQueueName,
     fetchQueueResamples as ApiFetchQueueResamples,
     fetchResampleModels as ApiFetchResampleModels,
@@ -1215,6 +1292,15 @@ import handleClipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 import queueWatcherBus from "@/utils/queueWatcherBus";
+import QueueTelemetryDrawer from "./QueueTelemetryDrawer.vue";
+
+var TERMINAL_TELEMETRY_STATUSES = [2, 5, 6, 7];
+var EMPTY_TELEMETRY_ENTRY = Object.freeze({
+    data: null,
+    loading: false,
+    error: "",
+    fetchedAtMs: 0
+});
 
 const ACTIVE_POLL_STATUSES = [0, 1, 3, 4, 8];
 const ACTIVE_RUNNING_STATUSES = [3, 4, 8];
@@ -1243,6 +1329,9 @@ function parseNumericMetric(val) {
 
 export default {
     name: "QueueTable",
+    components: {
+        QueueTelemetryDrawer: QueueTelemetryDrawer
+    },
     mixins: [responsiveMixin],
     directives: {
         waves,
@@ -1251,6 +1340,8 @@ export default {
         return {
             queueList: [],
             queueListHash: "",
+            expandedQueueIds: [],
+            telemetryByQueueId: {},
             dialogQueueDetails: false,
             queueListLoading: true,
             manualRefreshing: false,
@@ -1319,6 +1410,26 @@ export default {
             return this.queueList.some(function (row) {
                 return row && ACTIVE_POLL_STATUSES.indexOf(Number(row.status)) !== -1;
             });
+        },
+        hasActiveTelemetryTargets: function() {
+            var i;
+            var row;
+            for (i = 0; i < this.expandedQueueIds.length; i++) {
+                row = this.findQueueRowById(this.expandedQueueIds[i]);
+                if (row && ACTIVE_POLL_STATUSES.indexOf(Number(row.status)) !== -1) {
+                    return true;
+                }
+            }
+            if (this.dialogQueueDetails) {
+                var detailsRow = this.activeQueueRow;
+                if (!detailsRow && this._activeDetailsQueueID !== null) {
+                    detailsRow = this.findQueueRowById(this._activeDetailsQueueID);
+                }
+                if (detailsRow && ACTIVE_POLL_STATUSES.indexOf(Number(detailsRow.status)) !== -1) {
+                    return true;
+                }
+            }
+            return false;
         },
         isAnyRowEditing() {
             return this.queueList.some(function (row) {
@@ -1778,6 +1889,10 @@ export default {
         this._modelsCancelSource = null;
         this._pendingDetailsQueueID = null;
         this._activeDetailsQueueID = null;
+        this._telemetryCancelTokens = {};
+        this._telemetryReqSeqByQueueId = {};
+        this._telemetryPoller = null;
+        this._silentInspectorSync = false;
         this.hydrateDashboardState();
     },
     mounted() {
@@ -1809,6 +1924,19 @@ export default {
             interval: 10000,
             immediate: false,
         });
+
+        // Live 2.5s telemetry polling while an active queue row is expanded or open in the Inspector modal
+        var self = this;
+        this._telemetryPoller = createVisibilityPoller({
+            fn: function() {
+                return self.pollActiveTelemetry();
+            },
+            interval: 2500,
+            shouldRun: function() {
+                return self.hasActiveTelemetryTargets;
+            },
+            immediate: false
+        });
     },
     beforeDestroy: function () {
         if (this._queuePoller) {
@@ -1819,6 +1947,11 @@ export default {
             this._labelTicker.stop();
             this._labelTicker = null;
         }
+        if (this._telemetryPoller) {
+            this._telemetryPoller.stop();
+            this._telemetryPoller = null;
+        }
+        this.cancelAllTelemetryRequests();
         this.cancelRequestSource("_queueListCancelSource");
         this.cancelRequestSource("_resamplesCancelSource");
         this.cancelRequestSource("_modelsCancelSource");
@@ -1934,6 +2067,344 @@ export default {
         },
         isActiveRunningStatus(status) {
             return ACTIVE_RUNNING_STATUSES.indexOf(Number(status)) !== -1;
+        },
+        formatActiveProgressSubtitle: function(summary) {
+            if (!summary || !summary.activeModelLabel) {
+                return "";
+            }
+            return "Running " + summary.activeModelLabel + (summary.activeStage ? " \u00B7 " + summary.activeStage : "");
+        },
+        findQueueRowById: function(queueId) {
+            if (!this.hasMetricValue(queueId) || !Array.isArray(this.queueList)) {
+                return null;
+            }
+            var target = String(queueId);
+            for (var i = 0; i < this.queueList.length; i++) {
+                var row = this.queueList[i];
+                if (row && String(this.getRowQueueID(row)) === target) {
+                    return row;
+                }
+            }
+            return null;
+        },
+        getTelemetryEntry: function(queueId) {
+            var key = String(queueId);
+            return this.telemetryByQueueId[key] || EMPTY_TELEMETRY_ENTRY;
+        },
+        isQueueExpanded: function(queueId) {
+            return this.expandedQueueIds.indexOf(Number(queueId)) !== -1;
+        },
+        cancelTelemetryRequest: function(queueId) {
+            var key = String(queueId);
+            if (
+                this._telemetryCancelTokens &&
+                this._telemetryCancelTokens[key] &&
+                typeof this._telemetryCancelTokens[key].cancel === "function"
+            ) {
+                this._telemetryCancelTokens[key].cancel("Telemetry request cancelled");
+                delete this._telemetryCancelTokens[key];
+            }
+        },
+        cancelAllTelemetryRequests: function() {
+            if (!this._telemetryCancelTokens) {
+                return;
+            }
+            var keys = Object.keys(this._telemetryCancelTokens);
+            for (var i = 0; i < keys.length; i++) {
+                this.cancelTelemetryRequest(keys[i]);
+            }
+            this._telemetryCancelTokens = {};
+        },
+        handleQueueExpandChange: function(row, expandedRows) {
+            var list = Array.isArray(expandedRows) ? expandedRows : [];
+            var prevIds = Array.isArray(this.expandedQueueIds) ? this.expandedQueueIds : [];
+            var nextIds = [];
+            var i;
+            var id;
+            for (i = 0; i < list.length; i++) {
+                id = Number(this.getRowQueueID(list[i]));
+                if (isFinite(id) && nextIds.indexOf(id) === -1) {
+                    nextIds.push(id);
+                }
+            }
+            for (i = 0; i < prevIds.length; i++) {
+                if (nextIds.indexOf(prevIds[i]) === -1) {
+                    this.cancelTelemetryRequest(prevIds[i]);
+                }
+            }
+            this.expandedQueueIds = nextIds;
+            for (i = 0; i < nextIds.length; i++) {
+                if (prevIds.indexOf(nextIds[i]) === -1) {
+                    this.loadQueueTelemetry(nextIds[i], { silent: false });
+                }
+            }
+            if (this._telemetryPoller) {
+                this._telemetryPoller.reschedule();
+            }
+        },
+        toggleMobileTelemetry: function(queueId) {
+            var numId = Number(queueId);
+            if (!isFinite(numId)) {
+                return;
+            }
+            var idx = this.expandedQueueIds.indexOf(numId);
+            if (idx === -1) {
+                this.expandedQueueIds = this.expandedQueueIds.concat([numId]);
+                this.loadQueueTelemetry(numId, { silent: false });
+            } else {
+                var nextIds = this.expandedQueueIds.slice();
+                nextIds.splice(idx, 1);
+                this.expandedQueueIds = nextIds;
+                this.cancelTelemetryRequest(numId);
+            }
+            if (this._telemetryPoller) {
+                this._telemetryPoller.reschedule();
+            }
+        },
+        loadQueueTelemetry: function(queueId, opts) {
+            var options = opts || {};
+            var isSilent = Boolean(options.silent);
+            var key = String(queueId);
+            var self = this;
+
+            if (!this._telemetryCancelTokens) {
+                this._telemetryCancelTokens = {};
+            }
+            if (!this._telemetryReqSeqByQueueId) {
+                this._telemetryReqSeqByQueueId = {};
+            }
+
+            this.cancelTelemetryRequest(key);
+            var source = axios.CancelToken.source();
+            this._telemetryCancelTokens[key] = source;
+            var reqSeq = (this._telemetryReqSeqByQueueId[key] || 0) + 1;
+            this._telemetryReqSeqByQueueId[key] = reqSeq;
+
+            var prev = this.getTelemetryEntry(queueId);
+            if (!isSilent || !prev.data) {
+                this.$set(this.telemetryByQueueId, key, {
+                    data: prev.data,
+                    loading: true,
+                    error: isSilent ? prev.error : "",
+                    fetchedAtMs: prev.fetchedAtMs
+                });
+            }
+
+            var extraConfig = {
+                cancelToken: source.token
+            };
+            if (isSilent) {
+                extraConfig.silentError = true;
+            }
+
+            return fetchQueueTelemetry(queueId, extraConfig)
+                .then(function(response) {
+                    if (!self._telemetryReqSeqByQueueId || self._telemetryReqSeqByQueueId[key] !== reqSeq) {
+                        return;
+                    }
+                    if (self._telemetryCancelTokens && self._telemetryCancelTokens[key] === source) {
+                        delete self._telemetryCancelTokens[key];
+                    }
+                    var payload = response && response.data ? response.data : null;
+                    if (payload && payload.success === true && payload.message && typeof payload.message === "object") {
+                        self.$set(self.telemetryByQueueId, key, {
+                            data: payload.message,
+                            loading: false,
+                            error: "",
+                            fetchedAtMs: Date.now()
+                        });
+                        return;
+                    }
+                    var current = self.getTelemetryEntry(queueId);
+                    var errMsg =
+                        payload && typeof payload.message === "string" && payload.message
+                            ? payload.message
+                            : "Failed to load queue telemetry.";
+                    self.$set(self.telemetryByQueueId, key, {
+                        data: current.data,
+                        loading: false,
+                        error: isSilent && current.data ? current.error : errMsg,
+                        fetchedAtMs: current.fetchedAtMs
+                    });
+                })
+                .catch(function(err) {
+                    if (axios.isCancel(err)) {
+                        return;
+                    }
+                    if (!self._telemetryReqSeqByQueueId || self._telemetryReqSeqByQueueId[key] !== reqSeq) {
+                        return;
+                    }
+                    if (self._telemetryCancelTokens && self._telemetryCancelTokens[key] === source) {
+                        delete self._telemetryCancelTokens[key];
+                    }
+                    var current = self.getTelemetryEntry(queueId);
+                    var errMsg = err && err.message ? err.message : "Unable to load queue telemetry.";
+                    self.$set(self.telemetryByQueueId, key, {
+                        data: current.data,
+                        loading: false,
+                        error: isSilent && current.data ? current.error : errMsg,
+                        fetchedAtMs: current.fetchedAtMs
+                    });
+                });
+        },
+        refreshActiveInspectorSilently: function(queueId) {
+            var self = this;
+            if (!this.dialogQueueDetails || !this.hasMetricValue(queueId) || String(this.selectedQueueID) !== String(queueId)) {
+                return Promise.resolve();
+            }
+            var preservedIds = Array.isArray(this.selectedResampleIDs) ? this.selectedResampleIDs.slice() : [];
+            this.cancelRequestSource("_resamplesCancelSource");
+            var source = axios.CancelToken.source();
+            this._resamplesCancelSource = source;
+            var reqSeq = ++this._resamplesReqSeq;
+
+            return ApiFetchQueueResamples(
+                { queueIDs: [queueId] },
+                { cancelToken: source.token, silentError: true }
+            )
+                .then(function(response) {
+                    if (reqSeq !== self._resamplesReqSeq || !self.dialogQueueDetails || String(self.selectedQueueID) !== String(queueId)) {
+                        return null;
+                    }
+                    if (response && response.data && response.data.success === true) {
+                        if (response.data.queueSummary && typeof response.data.queueSummary === "object") {
+                            var prevSummary = self.queueSummaries[queueId];
+                            if (!prevSummary || JSON.stringify(prevSummary) !== JSON.stringify(response.data.queueSummary)) {
+                                self.$set(self.queueSummaries, queueId, Object.freeze(response.data.queueSummary));
+                            }
+                        }
+                        var rows = Array.isArray(response.data.message)
+                            ? response.data.message.map(function(r) {
+                                return r && typeof r === "object" ? Object.freeze(r) : r;
+                            })
+                            : [];
+                        var prevRows = self.resamplesList[queueId];
+                        if (!prevRows || JSON.stringify(prevRows) !== JSON.stringify(rows)) {
+                            self._silentInspectorSync = true;
+                            self.$set(self.resamplesList, queueId, Object.freeze(rows));
+                            self.$nextTick(function() {
+                                self._silentInspectorSync = false;
+                            });
+                        }
+                        var currentIds = Array.isArray(self.selectedResampleIDs) && self.selectedResampleIDs.length > 0
+                            ? self.selectedResampleIDs.slice()
+                            : preservedIds;
+                        if (currentIds.length > 0) {
+                            return self.refreshResampleModelsSilently(currentIds);
+                        }
+                        if (rows.length > 0) {
+                            self.selectFirstResampleRow(queueId);
+                        }
+                    }
+                    return null;
+                })
+                .catch(function(err) {
+                    if (axios.isCancel(err) || reqSeq !== self._resamplesReqSeq) {
+                        return;
+                    }
+                });
+        },
+        refreshResampleModelsSilently: function(resampleIds) {
+            var self = this;
+            if (!this.dialogQueueDetails || !Array.isArray(resampleIds) || resampleIds.length === 0) {
+                return Promise.resolve();
+            }
+            var targetIds = resampleIds.slice();
+            var resamplesIDsHash = md5String(JSON.stringify(targetIds));
+            this.cancelRequestSource("_modelsCancelSource");
+            var reqSeq = ++this._modelsReqSeq;
+            var source = axios.CancelToken.source();
+            this._modelsCancelSource = source;
+
+            return ApiFetchResampleModels(
+                { resampleIDs: targetIds, measurements: [] },
+                { cancelToken: source.token, silentError: true }
+            )
+                .then(function(response) {
+                    if (reqSeq !== self._modelsReqSeq || !self.dialogQueueDetails) {
+                        return;
+                    }
+                    if (md5String(JSON.stringify(self.selectedResampleIDs)) !== resamplesIDsHash) {
+                        return;
+                    }
+                    if (response && response.data && response.data.success === true && response.data.data) {
+                        var respData = response.data.data;
+                        var prevVars = self.performaceVariables[resamplesIDsHash];
+                        var nextVars = Array.isArray(respData.performaceVariables)
+                            ? respData.performaceVariables.slice()
+                            : [];
+                        if (typeof prevVars === "undefined" || (prevVars.length === 0 && nextVars.length > 0)) {
+                            self.$set(self.performaceVariables, resamplesIDsHash, Object.freeze(nextVars));
+                        }
+                        if (self.selectedPerformace.length < 1) {
+                            var availableVars = self.performaceVariables[resamplesIDsHash] || [];
+                            if (availableVars.indexOf("Accuracy") !== -1) {
+                                if (availableVars.indexOf("PredictAUC") !== -1) {
+                                    self.selectedPerformace = ["Accuracy", "PredictAUC"];
+                                } else if (availableVars.indexOf("BalancedAccuracy") !== -1) {
+                                    self.selectedPerformace = ["Accuracy", "BalancedAccuracy"];
+                                } else {
+                                    self.selectedPerformace = ["Accuracy"];
+                                }
+                            } else if (availableVars.indexOf("CIndex") !== -1) {
+                                self.selectedPerformace =
+                                    availableVars.indexOf("LogRankPValue") !== -1
+                                        ? ["CIndex", "LogRankPValue"]
+                                        : ["CIndex"];
+                            } else if (availableVars.indexOf("RMSE") !== -1) {
+                                self.selectedPerformace =
+                                    availableVars.indexOf("Rsquared") !== -1
+                                        ? ["RMSE", "Rsquared"]
+                                        : ["RMSE"];
+                            } else if (availableVars.length > 0) {
+                                self.selectedPerformace = [availableVars[0]];
+                            }
+                        }
+                        var rawModels = Array.isArray(respData.modelsList) ? respData.modelsList : [];
+                        if (self.selectedResampleIDsHash !== resamplesIDsHash || JSON.stringify(self.modelsList) !== JSON.stringify(rawModels)) {
+                            var frozenModels = Object.freeze(
+                                rawModels.map(function(m) {
+                                    return m && typeof m === "object" ? Object.freeze(m) : m;
+                                })
+                            );
+                            self.selectedResampleIDsHash = resamplesIDsHash;
+                            self.modelsList = frozenModels;
+                            self.$nextTick(function() {
+                                if (self.$refs.modelDetailsTable) {
+                                    self.$refs.modelDetailsTable.doLayout();
+                                }
+                            });
+                        }
+                    }
+                })
+                .catch(function(err) {
+                    if (axios.isCancel(err) || reqSeq !== self._modelsReqSeq) {
+                        return;
+                    }
+                });
+        },
+        pollActiveTelemetry: function() {
+            var promises = [];
+            var i;
+            var qid;
+            var row;
+            for (i = 0; i < this.expandedQueueIds.length; i++) {
+                qid = this.expandedQueueIds[i];
+                row = this.findQueueRowById(qid);
+                if (row && ACTIVE_POLL_STATUSES.indexOf(Number(row.status)) !== -1) {
+                    promises.push(this.loadQueueTelemetry(qid, { silent: true }));
+                }
+            }
+            if (this.dialogQueueDetails) {
+                var detailsRow = this.activeQueueRow;
+                if (!detailsRow && this._activeDetailsQueueID !== null) {
+                    detailsRow = this.findQueueRowById(this._activeDetailsQueueID);
+                }
+                if (detailsRow && ACTIVE_POLL_STATUSES.indexOf(Number(detailsRow.status)) !== -1) {
+                    promises.push(this.refreshActiveInspectorSilently(this.getRowQueueID(detailsRow)));
+                }
+            }
+            return Promise.all(promises);
         },
         canPauseRow(row) {
             return row && ACTIVE_RUNNING_STATUSES.indexOf(Number(row.status)) !== -1;
@@ -3000,6 +3471,14 @@ export default {
                         Array.isArray(queueData.queueList) &&
                         queueData.queueList.length > 0;
 
+                    var prevStatusById = {};
+                    for (var pi = 0; pi < this.queueList.length; pi++) {
+                        var prevRow = this.queueList[pi];
+                        if (prevRow) {
+                            prevStatusById[String(this.getRowQueueID(prevRow))] = Number(prevRow.status);
+                        }
+                    }
+
                     if (!hasRows) {
                         // If we just deleted the last row on a later page, step back to page 1 once
                         if (fallbackToFirstPage && this.queueFilterQuery.page > 1) {
@@ -3017,6 +3496,39 @@ export default {
                             this.queueListHash = queueListHash;
                             this.queueList = queueData.queueList;
                             this.queueTotalItems = Number(queueData.queueTotalItems) || queueData.queueList.length;
+                        }
+                    }
+
+                    if (this.queueList.length > 0 && (this.expandedQueueIds.length > 0 || this.dialogQueueDetails)) {
+                        var nextStatusById = {};
+                        for (var ni = 0; ni < this.queueList.length; ni++) {
+                            var nextRow = this.queueList[ni];
+                            if (nextRow) {
+                                nextStatusById[String(this.getRowQueueID(nextRow))] = Number(nextRow.status);
+                            }
+                        }
+                        for (var ei = 0; ei < this.expandedQueueIds.length; ei++) {
+                            var expId = this.expandedQueueIds[ei];
+                            var expKey = String(expId);
+                            if (
+                                Object.prototype.hasOwnProperty.call(prevStatusById, expKey) &&
+                                Object.prototype.hasOwnProperty.call(nextStatusById, expKey) &&
+                                ACTIVE_POLL_STATUSES.indexOf(prevStatusById[expKey]) !== -1 &&
+                                TERMINAL_TELEMETRY_STATUSES.indexOf(nextStatusById[expKey]) !== -1
+                            ) {
+                                this.loadQueueTelemetry(expId, { silent: true });
+                            }
+                        }
+                        if (this.dialogQueueDetails && this.hasMetricValue(this.selectedQueueID)) {
+                            var detKey = String(this.selectedQueueID);
+                            if (
+                                Object.prototype.hasOwnProperty.call(prevStatusById, detKey) &&
+                                Object.prototype.hasOwnProperty.call(nextStatusById, detKey) &&
+                                ACTIVE_POLL_STATUSES.indexOf(prevStatusById[detKey]) !== -1 &&
+                                TERMINAL_TELEMETRY_STATUSES.indexOf(nextStatusById[detKey]) !== -1
+                            ) {
+                                this.refreshActiveInspectorSilently(this.selectedQueueID);
+                            }
                         }
                     }
 
@@ -3194,7 +3706,7 @@ export default {
             const resamplesIDsHash = md5String(JSON.stringify(nextIds));
             if (
                 resamplesIDsHash === this.selectedResampleIDsHash &&
-                (this.modelsList.length > 0 || this.modelsListLoading)
+                (this._silentInspectorSync || this.modelsList.length > 0 || this.modelsListLoading)
             ) {
                 this.selectedResampleIDs = nextIds;
                 return;
@@ -3461,6 +3973,12 @@ export default {
         selectedQueueID: function (newVal) {
             if (newVal === "" && this.$refs.queueTable) {
                 this.$refs.queueTable.setCurrentRow();
+            }
+        },
+
+        hasActiveTelemetryTargets: function() {
+            if (this._telemetryPoller) {
+                this._telemetryPoller.reschedule();
             }
         },
 
@@ -3779,6 +4297,9 @@ export default {
         display: flex;
         flex-direction: column;
         gap: 8px;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
         transition: border-color 0.18s ease, box-shadow 0.18s ease;
 
         &.is-completed {
@@ -4084,6 +4605,55 @@ export default {
                 background-color: #f8fafc;
             }
         }
+    }
+
+    .queue-telemetry-expand-wrap {
+        padding: 8px 12px;
+    }
+
+    .queue-status-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .queue-active-sub {
+        display: block;
+        max-width: 100%;
+        margin-top: 2px;
+        font-size: 11px;
+        line-height: 1.3;
+        color: #64748b;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .mqc-active-sub {
+        margin-top: -2px;
+    }
+
+    .mqc-telemetry-bar {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        padding-top: 2px;
+    }
+
+    .mqc-telemetry-toggle {
+        padding: 2px 0;
+        font-size: 11.5px;
+        font-weight: 600;
+    }
+
+    .mqc-telemetry-wrap {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: auto;
+        box-sizing: border-box;
     }
 
     .el-dialog__body {
@@ -5069,6 +5639,61 @@ export default {
             margin-top: 2px;
             flex: 0 0 auto;
         }
+
+        &.is-skipped {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+    }
+
+    .qdd-model-error-box__body {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .qdd-model-error-box__summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 5px;
+    }
+
+    .qdd-err-code {
+        display: inline-block;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.35;
+        padding: 0 5px;
+        margin-left: 4px;
+        border-radius: 4px;
+        background: #fee2e2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+        vertical-align: middle;
+
+        &.is-inline-start {
+            margin-left: 0;
+        }
+    }
+
+    .qdd-remediation-hint {
+        display: flex;
+        align-items: flex-start;
+        gap: 4px;
+        margin-top: 2px;
+        font-size: 11px;
+        line-height: 1.35;
+        color: #1d4ed8;
+        white-space: normal;
+        word-break: break-word;
+
+        i {
+            margin-top: 2px;
+            flex: 0 0 auto;
+            color: #2563eb;
+        }
     }
 
     /* Desktop Leaderboard Table */
@@ -5220,6 +5845,12 @@ export default {
 .queue-list-container .el-icon-error,
 .queue-details-dialog .el-icon-error {
     color: #ef4444;
+}
+
+.qdd-tooltip-hint {
+    margin-top: 4px;
+    max-width: 320px;
+    opacity: 0.9;
 }
 
 .queue-ops-group {

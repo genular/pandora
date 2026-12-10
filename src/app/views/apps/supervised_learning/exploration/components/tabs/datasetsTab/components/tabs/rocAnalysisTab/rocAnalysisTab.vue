@@ -1,317 +1,523 @@
 <template>
     <div class="rocAnalysisTab-container">
-        <el-row type="flex" align="top" v-if="isTabDisabled === true">
-            <el-col :span="24">
-                <el-alert
-                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to select another models to get overview."
-                    type="warning"
-                    style="margin-top: 20px"
-                    show-icon
-                    :closable="false"
-                ></el-alert>
-            </el-col>
-        </el-row>
-        <el-row v-else :gutter="16" class="editing-split-row">
-            <el-col :xs="24" :md="8" :lg="6" :xl="5">
-                <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
-                    <el-form-item v-if="resolvedPlotMode === 'classification'" label="Class">
-                        <el-select v-model="settingsForm.selectedOutcomeOptionsIDs" collapse-tags multiple placeholder="Outcome class">
-                            <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="'Outcome: ' + item.class_original" :value="item.id">
-                            </el-option>
-                        </el-select>
-                    </el-form-item>
-                    <el-row class="settings-mini-grid">
-                        <el-col :span="12">
-                            <el-form-item label="Theme">
-                                <el-select v-model="settingsForm.theme" placeholder="Select">
-                                    <el-option v-for="item in selectedOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                        <span style="float: left">{{ item.name }}</span>
-                                        <span style="float: right; color: #8492a6; font-size: 13px">
-                                            <el-tooltip placement="top">
-                                                <div slot="content" style="text-align: center">
-                                                    <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
-                                                    <br />
-                                                    <span style="max-width: 150px; display: block">{{ item.description }}</span>
-                                                </div>
-                                                <span class="el-icon-info"></span>
-                                            </el-tooltip>
-                                        </span>
-                                    </el-option>
-                                </el-select>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Color">
-                                <el-select v-model="settingsForm.colorPalette" placeholder="Select">
-                                    <el-option v-for="item in selectedOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                        <span style="float: left">{{ item.value }}</span>
-                                        <span style="float: right; color: #8492a6; font-size: 13px">
-                                            <el-tooltip placement="top">
-                                                <div slot="content" style="text-align: center">
-                                                    <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
-                                                    <br />
-                                                    <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
-                                                </div>
-                                                <span class="el-icon-info"></span>
-                                            </el-tooltip>
-                                        </span>
-                                    </el-option>
-                                </el-select>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Font size">
-                                <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="124"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Point size">
-                                <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.1" :max="12"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Label size">
-                                <el-input-number size="small" v-model="settingsForm.labelSize" :step="1" :min="0.1" :max="124"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Ratio">
-                                <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Plot size">
-                                <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col v-if="resolvedPlotMode === 'classification'" :span="12">
-                            <el-form-item label="95% CI Ribbon">
-                                <el-switch v-model="settingsForm.showCiRibbon"></el-switch>
-                            </el-form-item>
-                        </el-col>
-                    </el-row>
-                    <div class="pandora-action-buttons">
-                        <el-tooltip v-if="saveObjectHash" placement="top">
-                            <div slot="content">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
-                            </div>
-                            <el-button type="danger" size="small" round @click="downloadRawData">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                <i class="el-icon-download el-icon-right"></i>
-                            </el-button>
-                        </el-tooltip>
-                        <el-button type="primary" size="small" round :loading="loadingPlot" @click="redrawImage">
-                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.correlationTab.buttons.plot_image") }}
+        <div v-if="isTabDisabled === true">
+            <el-alert
+                :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
+                description="Select one or more trained models in Step 2 above to open the Diagnostic & Clinical Evaluation Workbench."
+                type="warning"
+                style="margin-top: 16px"
+                show-icon
+                :closable="false"
+            ></el-alert>
+        </div>
+
+        <div v-else class="roc-workbench">
+            <!-- Unified Top Evaluation Workbench Toolbar (replaces permanent 8-input left sidebar wall) -->
+            <div class="roc-toolbar-card">
+                <div class="roc-toolbar-row roc-toolbar-top">
+                    <!-- Best-First Ranked Model Pills + Overlay Toggle -->
+                    <div class="roc-model-pills" role="tablist" aria-label="Evaluated models">
+                        <button
+                            v-if="canOverlayModels"
+                            type="button"
+                            class="roc-model-pill is-overlay-pill"
+                            :class="{ 'is-active': overlayModels }"
+                            @click="toggleOverlayModels(true)"
+                        >
+                            <i class="el-icon-data-analysis" aria-hidden="true"></i>
+                            <span>Overlay All ({{ rankedModelPills.length }})</span>
+                        </button>
+                        <button
+                            v-for="(mPill, mIdx) in rankedModelPills"
+                            :key="'rmp-' + mPill.id"
+                            type="button"
+                            class="roc-model-pill"
+                            :class="{
+                                'is-active': !overlayModels && activeModelKey === mPill.id,
+                                'is-flat': mPill.isFlat
+                            }"
+                            @click="selectSingleModel(mPill.id)"
+                        >
+                            <span class="rmp-rank">#{{ mIdx + 1 }}</span>
+                            <span class="rmp-name">{{ mPill.id }}</span>
+                            <span v-if="mPill.badge" class="rmp-metric">{{ mPill.badge }}</span>
+                        </button>
+                    </div>
+
+                    <!-- Right Actions: Class Picker, Publication Styling Drawer, RData, Describe, Help -->
+                    <div class="roc-top-actions">
+                        <div v-if="resolvedPlotMode === 'classification' && availableClassNames.length > 1" class="roc-inline-field">
+                            <span class="rif-lbl">Target Class:</span>
+                            <el-select v-model="activeTargetClass" size="mini" style="width: 138px;" @change="handleTargetClassSelect">
+                                <el-option
+                                    v-for="clsName in availableClassNames"
+                                    :key="'tc-' + clsName"
+                                    :label="clsName"
+                                    :value="clsName"
+                                ></el-option>
+                            </el-select>
+                        </div>
+
+                        <el-button
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-brush"
+                            :type="styleDrawerOpen ? 'primary' : 'default'"
+                            @click="styleDrawerOpen = !styleDrawerOpen"
+                        >
+                            Publication Style
+                        </el-button>
+
+                        <el-button
+                            size="mini"
+                            type="primary"
+                            plain
+                            round
+                            icon="el-icon-refresh"
+                            :loading="loadingPlot"
+                            title="Recompute evaluation diagnostics"
+                            @click="redrawImage(true)"
+                        ></el-button>
+
+                        <el-button
+                            v-if="saveObjectHash"
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-download"
+                            title="Download cached R evaluation workspace (.RData)"
+                            @click="downloadRawData"
+                        >
+                            RData
+                        </el-button>
+
+                        <el-button
+                            size="mini"
+                            type="primary"
+                            plain
+                            round
+                            icon="el-icon-document"
+                            :disabled="!hasAnyRenderedPlot || loadingPlot"
+                            @click="openDescribeDialog"
+                        >
+                            Describe
+                        </el-button>
+
+                        <el-button
+                            size="mini"
+                            plain
+                            round
+                            icon="el-icon-question"
+                            @click="showHelpDialog = true"
+                        >
+                            Help
                         </el-button>
                     </div>
-                </el-form>
-            </el-col>
+                </div>
 
-            <el-col :xs="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
-                <div class="roc-toolbar">
-                    <div class="roc-view-switcher">
-                        <span class="toolbar-label">{{ $te("views.apps.supervised_learning.exploration.roc.view_mode") ? $t("views.apps.supervised_learning.exploration.roc.view_mode") : "Evaluation view" }}:</span>
-                        <el-radio-group v-model="evalViewMode" size="mini">
-                            <el-radio-button label="training">Training</el-radio-button>
+                <!-- Collapsible Publication R Plot Styling Drawer -->
+                <div v-if="styleDrawerOpen" class="roc-style-drawer">
+                    <div class="rsd-grid">
+                        <div v-if="resolvedPlotMode === 'classification'" class="rsd-item">
+                            <label>Outcome Filter</label>
+                            <el-select v-model="settingsForm.selectedOutcomeOptionsIDs" collapse-tags multiple size="mini" placeholder="All classes">
+                                <el-option v-for="item in selectedOutcomeOptions" :key="item.id" :label="item.class_original" :value="item.id"></el-option>
+                            </el-select>
+                        </div>
+                        <div class="rsd-item">
+                            <label>ggplot2 Theme</label>
+                            <el-select v-model="settingsForm.theme" size="mini">
+                                <el-option v-for="item in selectedOptions.theme" :key="item.id" :label="item.name" :value="item.id"></el-option>
+                            </el-select>
+                        </div>
+                        <div class="rsd-item">
+                            <label>Color Palette</label>
+                            <el-select v-model="settingsForm.colorPalette" size="mini">
+                                <el-option v-for="item in selectedOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id"></el-option>
+                            </el-select>
+                        </div>
+                        <div class="rsd-item">
+                            <label>Font Size</label>
+                            <el-input-number v-model="settingsForm.fontSize" size="mini" :min="8" :max="36" :step="1" controls-position="right"></el-input-number>
+                        </div>
+                        <div class="rsd-item">
+                            <label>Point Size</label>
+                            <el-input-number v-model="settingsForm.pointSize" size="mini" :min="0.2" :max="8" :step="0.5" controls-position="right"></el-input-number>
+                        </div>
+                        <div class="rsd-item">
+                            <label>Aspect Ratio</label>
+                            <el-input-number v-model="settingsForm.aspect_ratio" size="mini" :min="0.8" :max="2.5" :step="0.1" controls-position="right"></el-input-number>
+                        </div>
+                        <div class="rsd-item">
+                            <label>Plot Size (in)</label>
+                            <el-input-number v-model="settingsForm.plot_size" size="mini" :min="5" :max="24" :step="1" controls-position="right"></el-input-number>
+                        </div>
+                        <div v-if="resolvedPlotMode === 'classification'" class="rsd-item rsd-switch">
+                            <label>95% Bootstrap CI Ribbon</label>
+                            <el-switch v-model="settingsForm.showCiRibbon"></el-switch>
+                        </div>
+                    </div>
+                    <div class="rsd-footer">
+                        <el-button size="mini" plain @click="resetStyleSettings">Reset Defaults</el-button>
+                        <el-button size="mini" type="primary" :loading="loadingPlot" @click="applyPublicationStyling">
+                            Apply &amp; Re-render Publication SVG
+                        </el-button>
+                    </div>
+                </div>
+
+                <!-- Row 2: Diagnostic Mode Switcher + Partition Switcher + Interactive/Publication Stage Switcher -->
+                <div class="roc-toolbar-row roc-toolbar-bottom">
+                    <div class="roc-diag-pills" role="tablist" aria-label="Diagnostic mode">
+                        <button
+                            v-for="dOpt in diagnosticModeOptions"
+                            :key="'dm-' + dOpt.key"
+                            type="button"
+                            class="roc-diag-pill"
+                            :class="{ 'is-active': activeDiagnosticView === dOpt.key }"
+                            @click="setDiagnosticView(dOpt.key)"
+                        >
+                            <i :class="dOpt.icon" aria-hidden="true"></i>
+                            <span>{{ dOpt.label }}</span>
+                        </button>
+                    </div>
+
+                    <div class="roc-stage-controls">
+                        <el-radio-group v-if="activeDiagnosticView !== 'confounderAudit'" v-model="evalViewMode" size="mini">
                             <el-radio-button label="testing">Testing</el-radio-button>
+                            <el-radio-button label="training">Training</el-radio-button>
                             <el-radio-button label="side-by-side">Side-by-Side</el-radio-button>
                         </el-radio-group>
-                        <el-radio-group
-                            v-if="resolvedPlotMode === 'classification'"
-                            v-model="classificationDisplayMode"
-                            size="mini"
-                            style="margin-left: 8px;"
-                        >
-                            <el-radio-button label="roc">ROC Curves</el-radio-button>
-                            <el-radio-button label="pr">PR Curves</el-radio-button>
-                            <el-radio-button label="cutoff">Cutoff Explorer</el-radio-button>
+
+                        <el-radio-group v-if="hasPublicationCounterpart" v-model="stageMode" size="mini">
+                            <el-radio-button label="interactive">Interactive</el-radio-button>
+                            <el-radio-button label="publication">Publication</el-radio-button>
+                            <el-radio-button label="split">Split</el-radio-button>
                         </el-radio-group>
                     </div>
-                    <div class="roc-toolbar-actions">
-                        <el-button size="mini" plain round icon="el-icon-question" @click="showHelpDialog = true">Help</el-button>
-                        <el-tooltip
-                            :disabled="hasAnyRenderedPlot && !loadingPlot"
-                            content="Generate evaluation plots first to request an AI description for the active model."
-                            placement="top"
-                        >
-                            <span>
-                                <el-button
-                                    size="mini"
-                                    type="primary"
-                                    plain
-                                    round
-                                    icon="el-icon-document"
-                                    :disabled="!hasAnyRenderedPlot || loadingPlot"
-                                    @click="openDescribeDialog"
-                                >
-                                    Describe
-                                </el-button>
-                            </span>
-                        </el-tooltip>
+                </div>
+            </div>
+
+            <!-- Flat Stump Guardrail Banner -->
+            <div v-if="!overlayModels && activeModelIsFlat" class="roc-flat-banner">
+                <div class="rfb-copy">
+                    <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                    <span>
+                        <strong>{{ activeModelKey }}</strong> produced constant predictions (0-split stump / zero variance) on the holdout partition, yielding chance-level discrimination.
+                    </span>
+                </div>
+                <el-button
+                    v-if="bestNonFlatModelId && bestNonFlatModelId !== activeModelKey"
+                    size="mini"
+                    type="warning"
+                    plain
+                    round
+                    @click="selectSingleModel(bestNonFlatModelId)"
+                >
+                    Switch to #1 {{ bestNonFlatModelId }} &rarr;
+                </el-button>
+            </div>
+
+            <!-- 4-Card Mode-Aware Clinical & Diagnostic KPI Strip -->
+            <div v-if="activeDiagnosticView !== 'confounderAudit' && evalKpiCards.length > 0" class="roc-kpi-strip">
+                <div
+                    v-for="(card, idx) in evalKpiCards"
+                    :key="'rkpi-' + idx"
+                    class="roc-kpi-card"
+                    :class="card.tone ? 'is-' + card.tone : ''"
+                >
+                    <div class="rkpi-eyebrow">{{ card.eyebrow }}</div>
+                    <div class="rkpi-main">
+                        <span class="rkpi-val">{{ card.value }}</span>
+                        <span v-if="card.badge" class="rkpi-badge">{{ card.badge }}</span>
+                    </div>
+                    <div class="rkpi-sub">{{ card.subtitle }}</div>
+                </div>
+            </div>
+
+            <!-- Confounder Independence Auditor Stage -->
+            <div v-if="activeDiagnosticView === 'confounderAudit'" key="roc-confounder-audit-stage">
+                <confounder-audit-panel
+                    key="roc-confounder-audit-panel"
+                    source="holdout"
+                    :resample-id="Number(selectedFeatureSetId) || 0"
+                    :model-id="primarySelectedModelId"
+                    :ranked-models="availableRankedModels"
+                    :outcome-mode="resolvedPlotMode"
+                ></confounder-audit-panel>
+            </div>
+
+            <!-- Loading / Initial Empty State -->
+            <div v-else-if="!hasAnyRenderedPlot && !structuredData" key="roc-empty-stage">
+                <plot-viewer
+                    src=""
+                    :title="workbenchTitle"
+                    :loading="loadingPlot"
+                    loading-text="Computing ROC, Calibration, Decision Curves & DeLong confidence intervals..."
+                    :error-message="plotErrorMessage"
+                    empty-title="No evaluation diagnostics generated yet"
+                    empty-description="Select one or more trained models to compute interactive ROC, PR, Calibration, and Decision Curve diagnostics."
+                    :show-empty-action="true"
+                    empty-action-text="Compute Diagnostics"
+                    @cancel="cancelPlotRequest"
+                    @generate="redrawImage(false)"
+                ></plot-viewer>
+            </div>
+
+            <!-- Main Visual Diagnostic Stage -->
+            <div v-else key="roc-main-stage" v-loading="loadingPlot" element-loading-text="Updating evaluation diagnostics...">
+                <!-- Interactive Stage (Single Partition or Side-by-Side Testing vs Training) -->
+                <div v-if="effectiveStageMode !== 'publication'" key="roc-stage-interactive" class="roc-interactive-grid" :class="{ 'is-dual': evalViewMode === 'side-by-side' }">
+                    <div v-for="partKey in visiblePartitions" :key="'ic-part-' + partKey" class="roc-stage-col">
+                        <roc-interactive-chart
+                            :mode="resolvedPlotMode"
+                            :sub-view="activeDiagnosticView"
+                            :partition="partKey"
+                            :structured="structuredData"
+                            :pr-curves-raw="rawResponseData ? rawResponseData.prCurves : null"
+                            :threshold-raw="rawResponseData ? rawResponseData.thresholdExplorer : null"
+                            :delong-raw="rawResponseData ? rawResponseData.delongCI : null"
+                            :active-model="activeModelKey"
+                            :overlay-models="overlayModels && activeDiagnosticView !== 'cutoff'"
+                            :target-class="activeTargetClass"
+                            :cutoff-threshold="cutoffThreshold"
+                            :queue-id="effectiveQueueId"
+                            :resample-id="Number(selectedFeatureSetId) || 0"
+                            @select-threshold="handleInteractiveThresholdSelect"
+                            @explain-sample="handleExplainSampleInShapley"
+                            @explain-feature="handleExplainFeatureInPdp"
+                        ></roc-interactive-chart>
                     </div>
                 </div>
 
-                <!-- Initial / Empty / Loading full-width PlotViewer when no plots are loaded yet -->
-                <div v-if="!hasAnyRenderedPlot">
-                    <plot-viewer
-                        src=""
-                        :title="resolvedPlotMode === 'survival' ? 'Survival Analysis' : (resolvedPlotMode === 'regression' ? 'Regression Diagnostics' : 'ROC Curve Analysis')"
-                        :loading="loadingPlot"
-                        loading-text="Rendering evaluation curves..."
-                        :error-message="plotErrorMessage"
-                        empty-title="No evaluation plots generated yet"
-                        empty-description="Select one or more models and click Plot image to render Training & Testing evaluation charts."
-                        :show-empty-action="true"
-                        empty-action-text="Plot image"
-                        @cancel="cancelPlotRequest"
-                        @generate="redrawImage"
-                    ></plot-viewer>
+                <!-- Publication R SVG/PNG Stage (Shown in 'publication' or 'split' modes) -->
+                <div v-if="effectiveStageMode !== 'interactive' && hasPublicationCounterpart" key="roc-stage-pub" class="roc-pub-grid" :class="{ 'is-dual': evalViewMode === 'side-by-side' }">
+                    <div v-for="partKey in visiblePartitions" :key="'pub-part-' + partKey" class="roc-stage-col">
+                        <div class="roc-pub-header">
+                            <span class="rph-title">Publication R Figure ({{ partKey === 'testing' ? 'Testing Holdout' : 'Training CV' }})</span>
+                            <el-radio-group
+                                v-if="resolvedPlotMode === 'classification' && activeDiagnosticView === 'roc' && !overlayModels && hasMulticlassOvo(partKey)"
+                                v-model="ovoToggle[partKey]"
+                                size="mini"
+                            >
+                                <el-radio-button label="ova">One-vs-All</el-radio-button>
+                                <el-radio-button label="ovo">One-vs-One</el-radio-button>
+                            </el-radio-group>
+                        </div>
+                        <plot-viewer
+                            :src="resolvePublicationUrl(partKey)"
+                            :title="(partKey === 'testing' ? 'Testing' : 'Training') + ' · ' + (overlayModels ? 'Model Comparison' : activeModelKey)"
+                            :filename="'eval_' + resolvedPlotMode + '_' + partKey + '_' + (overlayModels ? 'comparison' : activeModelKey)"
+                            :loading="loadingPlot"
+                            :show-svg-download="Boolean(resolvePublicationSvg(partKey))"
+                            :resolve-svg="buildPublicationSvgGetter(partKey)"
+                            stage="exploration"
+                            :cached="isPlotCached"
+                            :cached-at="plotCachedAt"
+                            compact
+                            @cancel="cancelPlotRequest"
+                            @rerender="redrawImage(true)"
+                            @download-svg="downloadPublicationSvg(partKey)"
+                        ></plot-viewer>
+                    </div>
                 </div>
 
-                <!-- SURVIVAL MODE -->
-                <template v-else-if="resolvedPlotMode === 'survival'">
-                    <el-card v-if="survivalMetricsRows.length > 0" shadow="never" class="mode-metrics-card">
-                        <div slot="header" class="mode-metrics-header">Survival Concordance &amp; Cox Summary</div>
-                        <el-table :data="survivalMetricsRows" size="mini" border stripe style="width: 100%;">
-                            <el-table-column prop="model" label="Model" min-width="110"></el-table-column>
-                            <el-table-column prop="engine" label="Engine" width="110"></el-table-column>
-                            <el-table-column label="Train C-Index" width="110" align="center">
-                                <template slot-scope="scope">{{ formatEvalNum(scope.row.trainCIndex, 3) }}</template>
+                <!-- CLASSIFICATION: Interactive Cutoff Operating Bar & Per-Sample Holdout Explorer -->
+                <div
+                    v-if="resolvedPlotMode === 'classification' && activeCutoffConfig"
+                    class="roc-cutoff-workbench-card"
+                >
+                    <div class="rcw-header">
+                        <div class="rcw-title-wrap">
+                            <span class="rcw-title">Decision Cutoff &amp; Holdout Sample Explorer</span>
+                            <span class="rcw-sub">
+                                Model: <strong>{{ activeModelKey }}</strong> &middot;
+                                Positive Class: <strong>{{ activeTargetClass }}</strong> &middot;
+                                Partition: <strong>{{ primaryEvalPartition === 'testing' ? 'Testing Holdout' : 'Training CV' }}</strong>
+                                ({{ activeCutoffConfig.nPos }} pos / {{ activeCutoffConfig.nNeg }} neg)
+                            </span>
+                        </div>
+                        <div class="rcw-presets">
+                            <el-button size="mini" :type="Math.abs(cutoffThreshold - 0.5) < 0.005 ? 'primary' : 'default'" plain round @click="applyCutoffPreset('default_050')">0.50 Default</el-button>
+                            <el-button size="mini" plain round @click="applyCutoffPreset('youden')">Max Youden's J</el-button>
+                            <el-button size="mini" plain round @click="applyCutoffPreset('f1')">Max F1</el-button>
+                            <el-button size="mini" plain round @click="applyCutoffPreset('sens90')">Sens &ge; 90%</el-button>
+                            <el-button size="mini" plain round @click="applyCutoffPreset('spec90')">Spec &ge; 90%</el-button>
+                        </div>
+                    </div>
+
+                    <div class="rcw-slider-row">
+                        <span class="rcw-slider-lbl">Probability Cutoff: <strong>{{ cutoffThreshold.toFixed(2) }}</strong></span>
+                        <div class="rcw-slider-track">
+                            <el-slider v-model="cutoffThreshold" :min="0.01" :max="0.99" :step="0.01" :show-tooltip="true"></el-slider>
+                        </div>
+                        <el-input-number v-model="cutoffThreshold" :min="0.01" :max="0.99" :step="0.01" :precision="2" size="mini" controls-position="right"></el-input-number>
+                    </div>
+
+                    <div v-if="activeCutoffPoint" class="rcw-metrics-layout">
+                        <div class="rcw-cm-grid">
+                            <div class="cm-box cm-tp">
+                                <span class="cm-tag">True Pos (TP)</span>
+                                <strong>{{ activeCutoffPoint.tp }}</strong>
+                            </div>
+                            <div class="cm-box cm-fp">
+                                <span class="cm-tag">False Pos (FP)</span>
+                                <strong>{{ activeCutoffPoint.fp }}</strong>
+                            </div>
+                            <div class="cm-box cm-fn">
+                                <span class="cm-tag">False Neg (FN)</span>
+                                <strong>{{ activeCutoffPoint.fn }}</strong>
+                            </div>
+                            <div class="cm-box cm-tn">
+                                <span class="cm-tag">True Neg (TN)</span>
+                                <strong>{{ activeCutoffPoint.tn }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="rcw-op-stats">
+                            <div class="op-chip"><span>Sensitivity</span><strong>{{ formatEvalPct(activeCutoffPoint.sensitivity) }}</strong></div>
+                            <div class="op-chip"><span>Specificity</span><strong>{{ formatEvalPct(activeCutoffPoint.specificity) }}</strong></div>
+                            <div class="op-chip"><span>Precision (PPV)</span><strong>{{ formatEvalPct(activeCutoffPoint.ppv) }}</strong></div>
+                            <div class="op-chip"><span>NPV</span><strong>{{ formatEvalPct(activeCutoffPoint.npv) }}</strong></div>
+                            <div class="op-chip"><span>F1 Score</span><strong>{{ formatEvalNum(activeCutoffPoint.f1, 3) }}</strong></div>
+                            <div class="op-chip"><span>Balanced Acc</span><strong>{{ formatEvalPct(activeCutoffPoint.balancedAccuracy) }}</strong></div>
+                            <div class="op-chip"><span>Youden's J</span><strong>{{ formatEvalNum(activeCutoffPoint.youdenJ, 3) }}</strong></div>
+                        </div>
+                    </div>
+
+                    <!-- Per-Sample Holdout Table with 1-Click Shapley Handoff -->
+                    <div v-if="holdoutSampleRows.length > 0" class="rcw-samples-section">
+                        <div class="rcw-samples-bar">
+                            <div class="rcw-samples-title">
+                                Holdout Sample Predictions at Cutoff {{ cutoffThreshold.toFixed(2) }}
+                                <el-tag size="mini" :type="misclassifiedHoldoutCount > 0 ? 'danger' : 'success'" effect="plain" style="margin-left: 6px;">
+                                    {{ misclassifiedHoldoutCount }} misclassified / {{ holdoutSampleRows.length }} holdout samples
+                                </el-tag>
+                            </div>
+                            <el-radio-group v-model="sampleFilterMode" size="mini">
+                                <el-radio-button label="all">All ({{ holdoutSampleRows.length }})</el-radio-button>
+                                <el-radio-button label="errors">Errors ({{ misclassifiedHoldoutCount }})</el-radio-button>
+                                <el-radio-button label="borderline">Borderline ({{ borderlineHoldoutCount }})</el-radio-button>
+                            </el-radio-group>
+                        </div>
+
+                        <el-table :data="filteredHoldoutSampleRows" size="mini" border stripe max-height="260" style="width: 100%;">
+                            <el-table-column prop="sampleId" label="Sample ID" width="120" sortable></el-table-column>
+                            <el-table-column prop="trueClass" label="Observed Class" min-width="115" sortable></el-table-column>
+                            <el-table-column prop="predProb" label="P(Positive)" width="115" align="center" sortable>
+                                <template slot-scope="scope">
+                                    <strong>{{ formatEvalNum(scope.row.predProb, 3) }}</strong>
+                                </template>
                             </el-table-column>
-                            <el-table-column label="Test C-Index" width="110" align="center">
-                                <template slot-scope="scope">{{ formatEvalNum(scope.row.testCIndex, 3) }}</template>
+                            <el-table-column prop="predAtCutoff" label="Call @ Cutoff" min-width="115"></el-table-column>
+                            <el-table-column label="Outcome" width="132" align="center">
+                                <template slot-scope="scope">
+                                    <el-tag size="mini" :type="scope.row.isError ? 'danger' : 'success'" effect="plain">
+                                        {{ scope.row.outcomeTag }}
+                                    </el-tag>
+                                </template>
                             </el-table-column>
-                            <el-table-column label="Log-rank p" width="105" align="center">
-                                <template slot-scope="scope">{{ formatEvalP(scope.row.logRankPValue) }}</template>
+                            <el-table-column label="Local Attribution" width="156" align="center">
+                                <template slot-scope="scope">
+                                    <el-button
+                                        type="text"
+                                        size="mini"
+                                        icon="el-icon-aim"
+                                        class="explain-sample-link"
+                                        @click="handleExplainSampleInShapley({ sampleId: scope.row.sampleId, model: activeModelKey })"
+                                    >
+                                        Explain in Shapley &rarr;
+                                    </el-button>
+                                </template>
                             </el-table-column>
-                            <el-table-column label="Hazard Ratio (95% CI)" min-width="160" align="center">
-                                <template slot-scope="scope">{{ formatHrCi(scope.row) }}</template>
+                        </el-table>
+                    </div>
+                </div>
+
+                <!-- CLASSIFICATION: Pairwise DeLong Model Comparison + Deduplicated DeLong 95% CI Tables -->
+                <div v-if="resolvedPlotMode === 'classification' && (pairwiseDeLongRows.length > 0 || deduplicatedDelongRows.length > 0)" class="roc-tables-grid">
+                    <el-card v-if="pairwiseDeLongRows.length > 0" shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">
+                            <span>Pairwise DeLong AUROC Significance Test ({{ primaryEvalPartition === 'testing' ? 'Testing Holdout' : 'Training CV' }})</span>
+                            <el-tag size="mini" type="info" effect="plain">Positive: {{ activeTargetClass }}</el-tag>
+                        </div>
+                        <el-table :data="pairwiseDeLongRows" size="mini" border stripe max-height="240" style="width: 100%;">
+                            <el-table-column label="Model Comparison" min-width="165">
+                                <template slot-scope="scope">
+                                    <strong>{{ scope.row.modelA }}</strong> vs. <span>{{ scope.row.modelB }}</span>
+                                </template>
                             </el-table-column>
-                            <el-table-column label="Risk Median (Train)" width="130" align="center">
-                                <template slot-scope="scope">{{ formatEvalNum(scope.row.riskMedianTrain, 3) }}</template>
+                            <el-table-column label="AUROC A / B" width="132" align="center">
+                                <template slot-scope="scope">
+                                    {{ formatEvalNum(scope.row.aucA, 3) }} / {{ formatEvalNum(scope.row.aucB, 3) }}
+                                </template>
                             </el-table-column>
-                            <el-table-column prop="nActiveFeatures" label="Features" width="85" align="center"></el-table-column>
+                            <el-table-column label="Delta AUROC" width="108" align="center">
+                                <template slot-scope="scope">
+                                    <span :class="scope.row.deltaAuc > 0 ? 'pos-delta' : ''">{{ scope.row.deltaAuc >= 0 ? '+' : '' }}{{ formatEvalNum(scope.row.deltaAuc, 3) }}</span>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="DeLong Z" width="90" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.zStat, 2) }}</template>
+                            </el-table-column>
+                            <el-table-column label="p-value" width="98" align="center">
+                                <template slot-scope="scope">{{ formatEvalP(scope.row.pValue) }}</template>
+                            </el-table-column>
+                            <el-table-column label="BH FDR q" width="102" align="center">
+                                <template slot-scope="scope">
+                                    <el-tag size="mini" :type="scope.row.bhAdjP !== null && Number(scope.row.bhAdjP) < 0.05 ? 'success' : 'info'" effect="plain">
+                                        {{ formatEvalP(scope.row.bhAdjP) }}
+                                    </el-tag>
+                                </template>
+                            </el-table-column>
                         </el-table>
                     </el-card>
 
-                    <el-row :gutter="16" class="roc-eval-row">
-                        <el-col v-if="showTrainingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Training Evaluation: Survival Curves</div>
-                                <template v-if="trainingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'surv_tr_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <plot-viewer
-                                                v-if="getPlotUrl('training', 'km_curve', modelKey)"
-                                                :src="getPlotUrl('training', 'km_curve', modelKey)"
-                                                :title="'Training KM · ' + modelKey"
-                                                :filename="'surv_training_km_' + modelKey"
-                                                :loading="loadingPlot"
-                                                :show-svg-download="hasSvgAsset('training', 'km_curve', modelKey)"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                compact
-                                                @rerender="redrawImage(true)"
-                                                @download-svg="downloadPlotImage('training', 'km_curve', modelKey)"
-                                            ></plot-viewer>
-                                            <plot-viewer
-                                                v-if="getPlotUrl('training', 'comparison', 'comparison')"
-                                                :src="getPlotUrl('training', 'comparison', 'comparison')"
-                                                title="Training · Survival Model Comparison"
-                                                filename="surv_training_comparison"
-                                                :loading="loadingPlot"
-                                                :show-svg-download="hasSvgAsset('training', 'comparison', 'comparison')"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                compact
-                                                style="margin-top: 10px;"
-                                                @rerender="redrawImage(true)"
-                                                @download-svg="downloadPlotImage('training', 'comparison', 'comparison')"
-                                            ></plot-viewer>
-                                        </el-tab-pane>
-                                    </el-tabs>
+                    <el-card v-if="deduplicatedDelongRows.length > 0" shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">
+                            <span>AUROC, DeLong 95% CI, Calibration &amp; PR Summary</span>
+                        </div>
+                        <el-table :data="deduplicatedDelongRows" size="mini" border stripe max-height="240" style="width: 100%;">
+                            <el-table-column prop="split" label="Partition" width="92"></el-table-column>
+                            <el-table-column prop="model" label="Model" min-width="110">
+                                <template slot-scope="scope">
+                                    <strong>{{ scope.row.model }}</strong>
                                 </template>
-                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No training survival plot available" compact></plot-viewer>
-                            </div>
-                        </el-col>
-                        <el-col v-if="showTestingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Testing Evaluation: KM &amp; Hazard Ratios</div>
-                                <template v-if="testingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'surv_te_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <el-tabs v-model="survivalInnerTab" tab-position="top" class="roc-inner-tabs">
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'km_curve', modelKey)" label="Kaplan-Meier" name="km_curve">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'km_curve', modelKey)"
-                                                        :title="'Testing KM · ' + modelKey"
-                                                        :filename="'surv_testing_km_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('testing', 'km_curve', modelKey)"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'km_curve', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'hr_forest', modelKey)" label="HR Forest Plot" name="hr_forest">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'hr_forest', modelKey)"
-                                                        :title="'Testing HR Forest · ' + modelKey"
-                                                        :filename="'surv_testing_hr_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('testing', 'hr_forest', modelKey)"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'hr_forest', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison') && !getPlotUrl('testing', 'comparison', 'km_curve')" label="Comparison" name="comparison">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'comparison', 'km_curve') || getPlotUrl('testing', 'comparison', 'comparison')"
-                                                        title="Testing · Survival Model Comparison"
-                                                        filename="surv_testing_comparison"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('testing', 'comparison', 'km_curve') || hasSvgAsset('testing', 'comparison', 'comparison')"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'comparison', getPlotUrl('testing', 'comparison', 'km_curve') ? 'km_curve' : 'comparison')"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                            </el-tabs>
-                                        </el-tab-pane>
-                                    </el-tabs>
-                                </template>
-                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No testing survival plot available" compact></plot-viewer>
-                            </div>
-                        </el-col>
-                    </el-row>
-                </template>
-
-                <!-- REGRESSION MODE -->
-                <template v-else-if="resolvedPlotMode === 'regression'">
-                    <el-card v-if="regressionMetricsRows.length > 0" shadow="never" class="mode-metrics-card">
-                        <div slot="header" class="mode-metrics-header">Continuous Regression Evaluation Summary</div>
-                        <el-table :data="regressionMetricsRows" size="mini" border stripe style="width: 100%;">
-                            <el-table-column prop="split" label="Split" width="95"></el-table-column>
-                            <el-table-column prop="model" label="Model" min-width="110"></el-table-column>
-                            <el-table-column prop="n" label="N" width="75" align="center"></el-table-column>
-                            <el-table-column label="RMSE" width="95" align="center">
-                                <template slot-scope="scope">{{ formatEvalNum(scope.row.RMSE, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="MAE" width="95" align="center">
+                            <el-table-column prop="classLabel" label="Class" min-width="105" show-overflow-tooltip></el-table-column>
+                            <el-table-column label="AUROC" width="84" align="center">
+                                <template slot-scope="scope"><strong>{{ formatEvalNum(scope.row.auc, 3) }}</strong></template>
+                            </el-table-column>
+                            <el-table-column prop="ciRange" label="95% DeLong CI" width="142" align="center"></el-table-column>
+                            <el-table-column label="PR-AUC" width="84" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.prAuc, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Brier / ECE" width="124" align="center">
+                                <template slot-scope="scope">{{ scope.row.brierEceLabel }}</template>
+                            </el-table-column>
+                            <el-table-column prop="countsLabel" label="Pos / Neg" width="92" align="center"></el-table-column>
+                        </el-table>
+                    </el-card>
+                </div>
+
+                <!-- REGRESSION: Metrics Summary + Holdout Outlier Table with Shapley Handoff -->
+                <div v-if="resolvedPlotMode === 'regression'" class="roc-tables-grid">
+                    <el-card v-if="regressionMetricsRows.length > 0" shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">Regression Performance Summary</div>
+                        <el-table :data="regressionMetricsRows" size="mini" border stripe style="width: 100%;">
+                            <el-table-column prop="split" label="Partition" width="95"></el-table-column>
+                            <el-table-column prop="model" label="Model" min-width="115"></el-table-column>
+                            <el-table-column prop="n" label="N" width="66" align="center"></el-table-column>
+                            <el-table-column label="RMSE" width="90" align="center">
+                                <template slot-scope="scope"><strong>{{ formatEvalNum(scope.row.RMSE, 3) }}</strong></template>
+                            </el-table-column>
+                            <el-table-column label="MAE" width="90" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.MAE, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="R-squared" width="100" align="center">
+                            <el-table-column label="R^2" width="86" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.Rsquared, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="Pearson r" width="100" align="center">
+                            <el-table-column label="Pearson r" width="95" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.PearsonR, 3) }}</template>
                             </el-table-column>
                             <el-table-column label="Spearman rho" width="110" align="center">
@@ -320,554 +526,169 @@
                         </el-table>
                     </el-card>
 
-                    <el-row :gutter="16" class="roc-eval-row">
-                        <el-col v-if="showTrainingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Training Evaluation: Observed vs. Predicted &amp; Residuals</div>
-                                <template v-if="trainingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'reg_tr_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <el-tabs v-model="regressionInnerTab" tab-position="top" class="roc-inner-tabs">
-                                                <el-tab-pane :disabled="!getPlotUrl('training', 'obs_pred', modelKey)" label="Obs vs. Pred" name="obs_pred">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('training', 'obs_pred', modelKey)"
-                                                        :title="'Training Obs vs Pred · ' + modelKey"
-                                                        :filename="'reg_training_obspred_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('training', 'obs_pred', modelKey)"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('training', 'obs_pred', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('training', 'residuals_pred', modelKey)" label="Residuals" name="residuals_pred">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('training', 'residuals_pred', modelKey)"
-                                                        :title="'Training Residuals · ' + modelKey"
-                                                        :filename="'reg_training_residuals_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('training', 'residuals_pred', modelKey)"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('training', 'residuals_pred', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('training', 'comparison', 'comparison') && !getPlotUrl('training', 'comparison', 'obs_pred')" label="Comparison" name="comparison">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('training', 'comparison', 'obs_pred') || getPlotUrl('training', 'comparison', 'comparison')"
-                                                        title="Training · Regression Model Comparison"
-                                                        filename="reg_training_comparison"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('training', 'comparison', 'obs_pred') || hasSvgAsset('training', 'comparison', 'comparison')"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('training', 'comparison', getPlotUrl('training', 'comparison', 'obs_pred') ? 'obs_pred' : 'comparison')"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                            </el-tabs>
-                                        </el-tab-pane>
-                                    </el-tabs>
-                                </template>
-                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No training regression plot available" compact></plot-viewer>
-                            </div>
-                        </el-col>
-                        <el-col v-if="showTestingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Testing Evaluation: Observed vs. Predicted &amp; Residuals</div>
-                                <template v-if="testingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'reg_te_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <el-tabs v-model="regressionInnerTab" tab-position="top" class="roc-inner-tabs">
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'obs_pred', modelKey)" label="Obs vs. Pred" name="obs_pred">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'obs_pred', modelKey)"
-                                                        :title="'Testing Obs vs Pred · ' + modelKey"
-                                                        :filename="'reg_testing_obspred_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('testing', 'obs_pred', modelKey)"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'obs_pred', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'residuals_pred', modelKey)" label="Residuals" name="residuals_pred">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'residuals_pred', modelKey)"
-                                                        :title="'Testing Residuals · ' + modelKey"
-                                                        :filename="'reg_testing_residuals_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('testing', 'residuals_pred', modelKey)"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'residuals_pred', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison') && !getPlotUrl('testing', 'comparison', 'obs_pred')" label="Comparison" name="comparison">
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'comparison', 'obs_pred') || getPlotUrl('testing', 'comparison', 'comparison')"
-                                                        title="Testing · Regression Model Comparison"
-                                                        filename="reg_testing_comparison"
-                                                        :loading="loadingPlot"
-                                                        :show-svg-download="hasSvgAsset('testing', 'comparison', 'obs_pred') || hasSvgAsset('testing', 'comparison', 'comparison')"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'comparison', getPlotUrl('testing', 'comparison', 'obs_pred') ? 'obs_pred' : 'comparison')"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                            </el-tabs>
-                                        </el-tab-pane>
-                                    </el-tabs>
-                                </template>
-                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No testing regression plot available" compact></plot-viewer>
-                            </div>
-                        </el-col>
-                    </el-row>
-                </template>
-
-                <!-- CLASSIFICATION: INTERACTIVE CUTOFF EXPLORER -->
-                <template v-else-if="classificationDisplayMode === 'cutoff'">
-                    <el-card shadow="never" class="mode-metrics-card">
-                        <div slot="header" class="mode-metrics-header">Interactive Probability Cutoff Explorer</div>
-                        <div v-if="cutoffModelOptions.length === 0">
-                            <el-empty description="No threshold grid returned by backend for the selected models."></el-empty>
+                    <el-card v-if="regressionHoldoutSampleRows.length > 0" shadow="never" class="mode-metrics-card">
+                        <div slot="header" class="mode-metrics-header">
+                            <span>Holdout Sample Residuals ({{ activeModelKey }})</span>
+                            <el-tag size="mini" type="info" effect="plain">Sorted by |Std. Residual|</el-tag>
                         </div>
-                        <template v-else>
-                            <div class="cutoff-controls-row">
-                                <el-select v-model="cutoffSplit" size="mini" style="width: 110px;">
-                                    <el-option label="Testing" value="testing"></el-option>
-                                    <el-option label="Training" value="training"></el-option>
-                                </el-select>
-                                <el-select v-model="cutoffModel" size="mini" style="width: 160px;">
-                                    <el-option v-for="mk in cutoffModelOptions" :key="'cm-' + mk" :label="mk" :value="mk"></el-option>
-                                </el-select>
-                                <el-select v-if="cutoffClassOptions.length > 0" v-model="cutoffClass" size="mini" style="width: 150px;">
-                                    <el-option v-for="ck in cutoffClassOptions" :key="'cc-' + ck" :label="ck" :value="ck"></el-option>
-                                </el-select>
-                                <div class="cutoff-preset-btns">
-                                    <el-button size="mini" plain @click="applyCutoffPreset('default_050')">0.50 Default</el-button>
-                                    <el-button size="mini" plain @click="applyCutoffPreset('youden')">Youden J</el-button>
-                                    <el-button size="mini" plain @click="applyCutoffPreset('f1')">Max F1</el-button>
-                                    <el-button size="mini" plain @click="applyCutoffPreset('sens90')">Sens &gt;= 90%</el-button>
-                                    <el-button size="mini" plain @click="applyCutoffPreset('spec90')">Spec &gt;= 90%</el-button>
-                                </div>
-                            </div>
-
-                            <div class="cutoff-slider-row">
-                                <span class="slider-lbl">Decision Threshold: <strong>{{ Number(cutoffThreshold).toFixed(2) }}</strong></span>
-                                <el-slider
-                                    v-model="cutoffThreshold"
-                                    :min="0.01"
-                                    :max="0.99"
-                                    :step="0.01"
-                                    show-input
-                                    input-size="mini"
-                                    style="flex: 1;"
-                                ></el-slider>
-                            </div>
-
-                            <div v-if="activeCutoffPoint" class="cutoff-result-layout">
-                                <div class="confusion-matrix-2x2">
-                                    <div class="cm-cell cm-hdr"></div>
-                                    <div class="cm-cell cm-hdr">Actual Pos</div>
-                                    <div class="cm-cell cm-hdr">Actual Neg</div>
-                                    <div class="cm-cell cm-hdr">Pred Pos</div>
-                                    <div class="cm-cell cm-tp">TP: {{ activeCutoffPoint.tp }}</div>
-                                    <div class="cm-cell cm-fp">FP: {{ activeCutoffPoint.fp }}</div>
-                                    <div class="cm-cell cm-hdr">Pred Neg</div>
-                                    <div class="cm-cell cm-fn">FN: {{ activeCutoffPoint.fn }}</div>
-                                    <div class="cm-cell cm-tn">TN: {{ activeCutoffPoint.tn }}</div>
-                                </div>
-                                <div class="cutoff-metric-grid">
-                                    <div class="cm-metric-pill"><span>Sensitivity</span><strong>{{ formatEvalPct(activeCutoffPoint.sensitivity) }}</strong></div>
-                                    <div class="cm-metric-pill"><span>Specificity</span><strong>{{ formatEvalPct(activeCutoffPoint.specificity) }}</strong></div>
-                                    <div class="cm-metric-pill"><span>PPV</span><strong>{{ formatEvalPct(activeCutoffPoint.ppv) }}</strong></div>
-                                    <div class="cm-metric-pill"><span>NPV</span><strong>{{ formatEvalPct(activeCutoffPoint.npv) }}</strong></div>
-                                    <div class="cm-metric-pill"><span>F1 Score</span><strong>{{ formatEvalNum(activeCutoffPoint.f1, 3) }}</strong></div>
-                                    <div class="cm-metric-pill"><span>Accuracy</span><strong>{{ formatEvalPct(activeCutoffPoint.accuracy) }}</strong></div>
-                                    <div class="cm-metric-pill"><span>Balanced Acc</span><strong>{{ formatEvalPct(activeCutoffPoint.balancedAccuracy) }}</strong></div>
-                                    <div class="cm-metric-pill"><span>Youden's J</span><strong>{{ formatEvalNum(activeCutoffPoint.youdenJ, 3) }}</strong></div>
-                                </div>
-                            </div>
-                        </template>
-                    </el-card>
-                </template>
-
-                <!-- CLASSIFICATION: PR CURVES MODE -->
-                <template v-else-if="classificationDisplayMode === 'pr'">
-                    <el-row :gutter="16" class="roc-eval-row">
-                        <el-col v-if="showTrainingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Training Evaluation: Precision-Recall Curves</div>
-                                <template v-if="trainingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'pr_tr_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <plot-viewer
-                                                v-if="getPlotUrl('training', 'pr_curves', modelKey)"
-                                                :src="getPlotUrl('training', 'pr_curves', modelKey)"
-                                                :title="'Training PR · ' + modelKey"
-                                                :filename="'pr_training_' + modelKey"
-                                                :loading="loadingPlot"
-                                                :show-svg-download="hasSvgAsset('training', 'pr_curves', modelKey)"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                compact
-                                                @rerender="redrawImage(true)"
-                                                @download-svg="downloadPlotImage('training', 'pr_curves', modelKey)"
-                                            ></plot-viewer>
-                                            <plot-viewer
-                                                v-if="getPlotUrl('training', 'pr_comparison', 'comparison')"
-                                                :src="getPlotUrl('training', 'pr_comparison', 'comparison')"
-                                                title="Training · PR Comparison"
-                                                filename="pr_training_comparison"
-                                                :loading="loadingPlot"
-                                                :show-svg-download="hasSvgAsset('training', 'pr_comparison', 'comparison')"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                compact
-                                                style="margin-top: 10px;"
-                                                @rerender="redrawImage(true)"
-                                                @download-svg="downloadPlotImage('training', 'pr_comparison', 'comparison')"
-                                            ></plot-viewer>
-                                            <el-empty v-if="!getPlotUrl('training', 'pr_curves', modelKey) && !getPlotUrl('training', 'pr_comparison', 'comparison')" description="No training PR curve available for this model."></el-empty>
-                                        </el-tab-pane>
-                                    </el-tabs>
-                                </template>
-                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No training PR plots available" compact></plot-viewer>
-                            </div>
-                        </el-col>
-                        <el-col v-if="showTestingPanel" :xs="24" :lg="evalViewMode === 'side-by-side' ? 12 : 24">
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Testing Evaluation: Precision-Recall Curves</div>
-                                <template v-if="testingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'pr_te_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <plot-viewer
-                                                v-if="getPlotUrl('testing', 'pr_curves', modelKey)"
-                                                :src="getPlotUrl('testing', 'pr_curves', modelKey)"
-                                                :title="'Testing PR · ' + modelKey"
-                                                :filename="'pr_testing_' + modelKey"
-                                                :loading="loadingPlot"
-                                                :show-svg-download="hasSvgAsset('testing', 'pr_curves', modelKey)"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                compact
-                                                @rerender="redrawImage(true)"
-                                                @download-svg="downloadPlotImage('testing', 'pr_curves', modelKey)"
-                                            ></plot-viewer>
-                                            <plot-viewer
-                                                v-if="getPlotUrl('testing', 'pr_comparison', 'comparison')"
-                                                :src="getPlotUrl('testing', 'pr_comparison', 'comparison')"
-                                                title="Testing · PR Comparison"
-                                                filename="pr_testing_comparison"
-                                                :loading="loadingPlot"
-                                                :show-svg-download="hasSvgAsset('testing', 'pr_comparison', 'comparison')"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                compact
-                                                style="margin-top: 10px;"
-                                                @rerender="redrawImage(true)"
-                                                @download-svg="downloadPlotImage('testing', 'pr_comparison', 'comparison')"
-                                            ></plot-viewer>
-                                            <el-empty v-if="!getPlotUrl('testing', 'pr_curves', modelKey) && !getPlotUrl('testing', 'pr_comparison', 'comparison')" description="No testing PR curve available for this model."></el-empty>
-                                        </el-tab-pane>
-                                    </el-tabs>
-                                </template>
-                                <plot-viewer v-else src="" :loading="loadingPlot" empty-title="No testing PR plots available" compact></plot-viewer>
-                            </div>
-                        </el-col>
-                    </el-row>
-                </template>
-
-                <!-- CLASSIFICATION: ROC CURVES MODE (+ DELONG 95% CI TABLE) -->
-                <template v-else>
-                    <el-card v-if="delongRows.length > 0" shadow="never" class="mode-metrics-card">
-                        <div slot="header" class="mode-metrics-header">DeLong 95% AUC Confidence Intervals</div>
-                        <el-table :data="delongRows" size="mini" border stripe max-height="220" style="width: 100%;">
-                            <el-table-column prop="split" label="Split" width="90"></el-table-column>
-                            <el-table-column prop="model" label="Model" min-width="110"></el-table-column>
-                            <el-table-column prop="classLabel" label="Class" min-width="100"></el-table-column>
-                            <el-table-column label="AUC" width="85" align="center">
-                                <template slot-scope="scope">{{ formatEvalNum(scope.row.auc, 3) }}</template>
+                        <el-table :data="regressionHoldoutSampleRows" size="mini" border stripe max-height="240" style="width: 100%;">
+                            <el-table-column prop="sampleId" label="Sample ID" width="118"></el-table-column>
+                            <el-table-column label="Observed" width="96" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.observed, 3) }}</template>
                             </el-table-column>
-                            <el-table-column label="95% DeLong CI" min-width="150" align="center">
-                                <template slot-scope="scope">{{ scope.row.ciRange }}</template>
+                            <el-table-column label="Predicted" width="96" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.predicted, 3) }}</template>
                             </el-table-column>
-                            <el-table-column prop="countsLabel" label="Pos / Neg" width="110" align="center"></el-table-column>
+                            <el-table-column label="Residual" width="96" align="center">
+                                <template slot-scope="scope">{{ formatEvalNum(scope.row.residual, 3) }}</template>
+                            </el-table-column>
+                            <el-table-column label="Std. Resid" width="96" align="center">
+                                <template slot-scope="scope">
+                                    <el-tag size="mini" :type="scope.row.isOutlier ? 'danger' : 'info'" effect="plain">
+                                        {{ formatEvalNum(scope.row.stdResidual, 2) }} SD
+                                    </el-tag>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="Local Attribution" min-width="145" align="center">
+                                <template slot-scope="scope">
+                                    <el-button
+                                        type="text"
+                                        size="mini"
+                                        icon="el-icon-aim"
+                                        class="explain-sample-link"
+                                        @click="handleExplainSampleInShapley({ sampleId: scope.row.sampleId, model: activeModelKey })"
+                                    >
+                                        Explain in Shapley &rarr;
+                                    </el-button>
+                                </template>
+                            </el-table-column>
                         </el-table>
                     </el-card>
+                </div>
 
-                    <el-row :gutter="16" class="roc-eval-row">
-                        <!-- Training Panel -->
-                        <el-col
-                            v-if="showTrainingPanel"
-                            :xs="24"
-                            :lg="evalViewMode === 'side-by-side' ? 12 : 24"
-                        >
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Training Evaluation: ROC Curve Analysis</div>
-                                <template v-if="trainingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTraining" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in trainingModelKeys" :key="'tr_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <el-tabs v-model="trainingTabsInner" tab-position="top" class="roc-inner-tabs">
-                                                <el-tab-pane :disabled="!getPlotUrl('training', 'auc_roc', modelKey)" name="single">
-                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('training', 'auc_roc', modelKey)"
-                                                        :title="'Training · ' + modelKey + ' (One-vs-All)'"
-                                                        :filename="'roc_training_auc_roc_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        loading-text="Updating ROC curves..."
-                                                        :show-svg-download="hasSvgAsset('training', 'auc_roc', modelKey)"
-                                                        :resolve-svg="getSvgResolver('training', 'auc_roc', modelKey)"
-                                                        stage="exploration"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @cancel="cancelPlotRequest"
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('training', 'auc_roc', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="isOneVsOneDisabled('training', modelKey)" name="multi">
-                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('training', 'auc_roc_multiclass', modelKey)"
-                                                        :title="'Training · ' + modelKey + ' (One-vs-One)'"
-                                                        :filename="'roc_training_auc_roc_multiclass_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        loading-text="Updating ROC curves..."
-                                                        :show-svg-download="hasSvgAsset('training', 'auc_roc_multiclass', modelKey)"
-                                                        :resolve-svg="getSvgResolver('training', 'auc_roc_multiclass', modelKey)"
-                                                        stage="exploration"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        empty-title="One-vs-One unavailable"
-                                                        empty-description="Available for multiclass outcomes with 3 or more classes."
-                                                        compact
-                                                        @cancel="cancelPlotRequest"
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('training', 'auc_roc_multiclass', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('training', 'comparison', 'comparison')" name="comparison">
-                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('training', 'comparison', 'comparison')"
-                                                        title="Training · Model Comparison"
-                                                        filename="roc_training_comparison"
-                                                        :loading="loadingPlot"
-                                                        loading-text="Updating ROC curves..."
-                                                        :show-svg-download="hasSvgAsset('training', 'comparison', 'comparison')"
-                                                        :resolve-svg="getSvgResolver('training', 'comparison', 'comparison')"
-                                                        stage="exploration"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @cancel="cancelPlotRequest"
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('training', 'comparison', 'comparison')"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                            </el-tabs>
-                                        </el-tab-pane>
-                                    </el-tabs>
-                                </template>
-                                <plot-viewer
-                                    v-else
-                                    src=""
-                                    :loading="loadingPlot"
-                                    loading-text="Rendering training ROC..."
-                                    empty-title="No training ROC plot available"
-                                    empty-description="Training ROC curve could not be generated for the current selection."
-                                    compact
-                                    @cancel="cancelPlotRequest"
-                                ></plot-viewer>
-                            </div>
-                        </el-col>
+                <!-- SURVIVAL: Concordance & Cox Summary Table -->
+                <el-card v-if="resolvedPlotMode === 'survival' && survivalMetricsRows.length > 0" shadow="never" class="mode-metrics-card" style="margin-top: 12px;">
+                    <div slot="header" class="mode-metrics-header">Survival Concordance &amp; Cox Risk Stratification Summary</div>
+                    <el-table :data="survivalMetricsRows" size="mini" border stripe style="width: 100%;">
+                        <el-table-column prop="model" label="Model" min-width="115"></el-table-column>
+                        <el-table-column prop="engine" label="Engine" width="115"></el-table-column>
+                        <el-table-column label="Test C-Index" width="115" align="center">
+                            <template slot-scope="scope"><strong>{{ formatEvalNum(scope.row.testCIndex, 3) }}</strong></template>
+                        </el-table-column>
+                        <el-table-column label="Train C-Index" width="115" align="center">
+                            <template slot-scope="scope">{{ formatEvalNum(scope.row.trainCIndex, 3) }}</template>
+                        </el-table-column>
+                        <el-table-column label="Log-Rank p" width="115" align="center">
+                            <template slot-scope="scope">{{ formatEvalP(scope.row.logRankPValue) }}</template>
+                        </el-table-column>
+                        <el-table-column label="Hazard Ratio (95% CI)" min-width="175" align="center">
+                            <template slot-scope="scope">{{ formatHrCi(scope.row) }}</template>
+                        </el-table-column>
+                        <el-table-column prop="nActiveFeatures" label="Active Features" width="125" align="center"></el-table-column>
+                    </el-table>
+                </el-card>
+            </div>
 
-                        <!-- Testing Panel -->
-                        <el-col
-                            v-if="showTestingPanel"
-                            :xs="24"
-                            :lg="evalViewMode === 'side-by-side' ? 12 : 24"
-                        >
-                            <div class="roc-panel-card">
-                                <div class="roc-section-title">Testing Evaluation: ROC Curve Analysis</div>
-                                <template v-if="testingModelKeys.length > 0">
-                                    <el-tabs v-model="activeTabTesting" class="roc-model-tabs">
-                                        <el-tab-pane v-for="modelKey in testingModelKeys" :key="'te_' + modelKey" :label="modelKey" :name="modelKey">
-                                            <el-tabs v-model="testingTabsInner" tab-position="top" class="roc-inner-tabs">
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'auc_roc', modelKey)" name="single">
-                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-data-line"></i> One-vs-All</span>
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'auc_roc', modelKey)"
-                                                        :title="'Testing · ' + modelKey + ' (One-vs-All)'"
-                                                        :filename="'roc_testing_auc_roc_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        loading-text="Updating ROC curves..."
-                                                        :show-svg-download="hasSvgAsset('testing', 'auc_roc', modelKey)"
-                                                        :resolve-svg="getSvgResolver('testing', 'auc_roc', modelKey)"
-                                                        stage="exploration"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @cancel="cancelPlotRequest"
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'auc_roc', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="isOneVsOneDisabled('testing', modelKey)" name="multi">
-                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-share"></i> One-vs-One</span>
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'auc_roc_multiclass', modelKey)"
-                                                        :title="'Testing · ' + modelKey + ' (One-vs-One)'"
-                                                        :filename="'roc_testing_auc_roc_multiclass_' + modelKey"
-                                                        :loading="loadingPlot"
-                                                        loading-text="Updating ROC curves..."
-                                                        :show-svg-download="hasSvgAsset('testing', 'auc_roc_multiclass', modelKey)"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        empty-title="One-vs-One unavailable"
-                                                        empty-description="Available for multiclass outcomes with 3 or more classes."
-                                                        compact
-                                                        @cancel="cancelPlotRequest"
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'auc_roc_multiclass', modelKey)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                                <el-tab-pane :disabled="!getPlotUrl('testing', 'comparison', 'comparison')" name="comparison">
-                                                    <span slot="label" class="tab-label-inline"><i class="el-icon-s-data"></i> Comparison</span>
-                                                    <plot-viewer
-                                                        :src="getPlotUrl('testing', 'comparison', 'comparison')"
-                                                        title="Testing · Model Comparison"
-                                                        filename="roc_testing_comparison"
-                                                        :loading="loadingPlot"
-                                                        loading-text="Updating ROC curves..."
-                                                        :show-svg-download="hasSvgAsset('testing', 'comparison', 'comparison')"
-                                                        :resolve-svg="getSvgResolver('testing', 'comparison', 'comparison')"
-                                                        stage="exploration"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        compact
-                                                        @cancel="cancelPlotRequest"
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage('testing', 'comparison', 'comparison')"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                            </el-tabs>
-                                        </el-tab-pane>
-                                    </el-tabs>
-                                </template>
-                                <plot-viewer
-                                    v-else
-                                    src=""
-                                    :loading="loadingPlot"
-                                    loading-text="Rendering testing ROC..."
-                                    empty-title="No testing ROC plot available"
-                                    empty-description="Testing ROC curve could not be generated for the current selection."
-                                    compact
-                                    @cancel="cancelPlotRequest"
-                                ></plot-viewer>
-                            </div>
-                        </el-col>
-                    </el-row>
+            <!-- Help Dialog -->
+            <el-dialog title="Diagnostic & Clinical Evaluation Guide" :visible.sync="showHelpDialog" width="640px">
+                <div class="help-dialog-content">
+                    <p>
+                        <strong>ROC &amp; Pairwise DeLong Tests:</strong> Receiver Operating Characteristic (ROC) curves quantify rank discrimination across all probability thresholds, paired with exact DeLong 95% confidence intervals and pairwise DeLong hypothesis tests between competing models.
+                    </p>
+                    <p>
+                        <strong>Precision-Recall (PR-AUC):</strong> Evaluates positive predictive value (PPV) vs. sensitivity relative to the cohort prevalence baseline, providing sharper insight under class imbalance.
+                    </p>
+                    <p>
+                        <strong>Probability Calibration (Brier &amp; ECE):</strong> Assesses whether predicted probabilities match empirical event rates (e.g., whether a 70% predicted risk corresponds to a 70% observed incidence), summarized by the Brier Score, Expected Calibration Error (ECE), and logistic calibration slope.
+                    </p>
+                    <p>
+                        <strong>Decision Curve Analysis (DCA):</strong> Quantifies clinical Net Benefit across threshold probabilities relative to default <em>Treat-All</em> and <em>Treat-None</em> strategies (Vickers &amp; Elkin, 2006).
+                    </p>
+                    <p>
+                        <strong>Closed-Loop Sample Attribution:</strong> Click <em>Explain in Shapley &rarr;</em> on any misclassified or borderline holdout sample (or regression residual outlier) to jump directly to patient-level Shapley &amp; LIME attributions in Model Interpretation.
+                    </p>
+                </div>
+                <span slot="footer" class="dialog-footer">
+                    <el-button size="small" @click="showHelpDialog = false">Close</el-button>
+                </span>
+            </el-dialog>
+
+            <!-- Safe Plain-Text Structured Describe Dialog -->
+            <el-dialog
+                :visible.sync="showDescribeDialog"
+                fullscreen
+                modal-append-to-body
+                lock-scroll
+                custom-class="full-dialog roc-full-dialog"
+                @close="cancelDescribeRequest"
+            >
+                <template slot="title">
+                    <span>Detailed Evaluation Description (LLM Generated / Verify Quantitative Claims)</span>
                 </template>
-
-                <el-dialog title="ROC Curve Analysis" :visible.sync="showHelpDialog" width="600px">
-                    <div class="help-dialog-content">
-                        <p>
-                            Receiver Operating Characteristic (ROC) curves are pivotal in evaluating the performance of binary classification models. By graphically representing the trade-off between the true positive rate (TPR) and the false positive rate (FPR) across various thresholds, ROC curves provide a nuanced understanding of a model's diagnostic ability. This analysis is split into two critical phases: Training and Testing.
-                        </p>
-                        <p>
-                            <strong>Training Phase:</strong> The ROC curve for the training phase highlights the model's ability to correctly classify outcomes within the dataset it was trained on. It's a reflection of how well the model has learned from the training data. A curve closer to the top-left corner indicates a model with a good balance of sensitivity and specificity, suggesting effective learning.
-                        </p>
-                        <p>
-                            <strong>Testing Phase:</strong> Conversely, the ROC curve for the testing phase assesses the model's performance on unseen data. This phase is crucial for understanding the model's generalization capability. An ROC curve maintaining proximity to the top-left corner in this phase confirms that the model not only learned well but also can effectively predict outcomes on new data.
-                        </p>
-                        <p>
-                            <strong>How to Use ROC Curves:</strong> To effectively utilize ROC curves, consider both the Area Under the Curve (AUC) metric and the shape of the curve. The AUC provides a single value summarizing the overall performance of the model, with values closer to 1 indicating higher model accuracy. When comparing models, those with higher AUC values are generally preferred. However, depending on the specific application, you might prioritize sensitivity (TPR) over specificity (1 - FPR), or vice versa, and choose the model whose ROC curve better aligns with your operational requirements.
-                        </p>
-                        <p>
-                            In summary, ROC curve analysis in both training and testing phases offers comprehensive insights into the model's capabilities, guiding the selection of the most suitable model for your needs. By examining these curves, data scientists and analysts can make informed decisions about model adjustments, improvements, and selections for predictive tasks.
-                        </p>
-                    </div>
-                    <span slot="footer" class="dialog-footer">
-                        <el-button @click="showHelpDialog = false">Close</el-button>
-                    </span>
-                </el-dialog>
-
-                <el-dialog
-                    :visible.sync="showDescribeDialog"
-                    fullscreen
-                    modal-append-to-body
-                    lock-scroll
-                    custom-class="full-dialog roc-full-dialog"
-                    @close="cancelDescribeRequest"
+                <div
+                    class="describe-dialog-body"
+                    v-loading="describeLoading"
+                    element-loading-text="Generating AI clinical & diagnostic summary for the active model..."
                 >
-                    <template slot="title">
-                        <span>Detailed Description (LLM Generated / Can hallucinate)</span>
-                    </template>
-                    <div
-                        class="describe-dialog-body"
-                        v-loading="describeLoading"
-                        element-loading-text="Generating AI description for the active model..."
-                    >
-                        <div v-if="describeResult" class="description-content" v-html="renderedDescribeResult"></div>
-                        <div v-else-if="describeError" class="loading-message">
-                            <el-alert :title="describeError" type="error" show-icon :closable="false"></el-alert>
-                        </div>
-                        <div v-else class="loading-message">
-                            <p>Analyzing active model ROC curves...</p>
-                        </div>
+                    <div v-if="describeBlocks.length > 0" class="description-content">
+                        <template v-for="(blk, bIdx) in describeBlocks">
+                            <h3 v-if="blk.type === 'heading'" :key="'db-' + bIdx" class="desc-heading">{{ blk.text }}</h3>
+                            <p v-else :key="'db-' + bIdx" class="desc-para">{{ blk.text }}</p>
+                        </template>
                     </div>
-                    <span slot="footer" class="dialog-footer">
-                        <el-button :disabled="!describeResult" @click="copyToClipboard($event)">Copy</el-button>
-                        <el-button @click="showDescribeDialog = false">Close</el-button>
-                    </span>
-                </el-dialog>
-            </el-col>
-        </el-row>
+                    <div v-else-if="describeError" class="loading-message">
+                        <el-alert :title="describeError" type="error" show-icon :closable="false"></el-alert>
+                    </div>
+                    <div v-else class="loading-message">
+                        <p>Analyzing active model diagnostic curves...</p>
+                    </div>
+                </div>
+                <span slot="footer" class="dialog-footer">
+                    <el-button :disabled="!describeResult" @click="copyToClipboard($event)">Copy</el-button>
+                    <el-button @click="showDescribeDialog = false">Close</el-button>
+                </span>
+            </el-dialog>
+        </div>
     </div>
 </template>
+
 <script>
 import axios from "axios";
-import { fetchGraphModelSummaryMultiClass } from "@/api/plots";
+import { fetchGraphModelSummaryMultiClass, downloadSavedObject } from "@/api/plots";
 import { openaiApi } from "@/api/backend";
 
 import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
-import { debounce, normalizeArray } from "@/utils/helpers";
+import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
+import RocInteractiveChart from "./components/RocInteractiveChart";
+import ConfounderAuditPanel from "@/views/apps/supervised_learning/exploration/components/ConfounderAuditPanel.vue";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload, stripBase64Prefix } from "@/utils/plotMedia";
 import { withPlotCache } from "@/utils/plotCache";
 
+import plotColorPalettes from "@/assets/plots/color_palettes.json";
+import plotThemes from "@/assets/plots/themes.json";
+
 var EXPLORATION_ROUTE_PATH = "/apps/supervised-learning/start-exploration";
-var VALID_VIEW_MODES = ["training", "testing", "side-by-side"];
-var VALID_INNER_TABS = ["single", "multi", "comparison"];
+var VALID_VIEW_MODES = ["testing", "training", "side-by-side"];
+var VALID_STAGE_MODES = ["interactive", "publication", "split"];
 var DEFAULT_ROC_SETTINGS = {
     theme: "theme_bw",
     colorPalette: "Set1",
     aspect_ratio: 1,
     plot_size: 8,
-    fontSize: 15,
-    pointSize: 0.5,
+    fontSize: 14,
+    pointSize: 0.8,
     labelSize: 3.88,
     showCiRibbon: true,
     selectedOutcomeOptionsIDs: []
 };
+
+var EMPTY_PLOT_URLS = Object.freeze({
+    training: {},
+    testing: {}
+});
 
 function firstQueryScalar(val) {
     if (Array.isArray(val)) {
@@ -881,7 +702,7 @@ function arraySig(arr) {
         return "";
     }
     return arr
-        .map(function (v) {
+        .map(function(v) {
             return String(v);
         })
         .join(",");
@@ -891,34 +712,10 @@ function clampFinite(val, min, max, fallback) {
     if (typeof val !== "number" || !isFinite(val)) {
         return fallback;
     }
-    if (val < min) {
-        return min;
-    }
-    if (val > max) {
-        return max;
-    }
+    if (val < min) return min;
+    if (val > max) return max;
     return val;
 }
-
-import plotColorPalettes from "@/assets/plots/color_palettes.json";
-import plotThemes from "@/assets/plots/themes.json";
-
-import MarkdownIt from "markdown-it";
-import markdownItAnchor from "markdown-it-anchor";
-
-// Module-scope Markdown parser with html: false to prevent XSS injection from LLM output
-var MD_PARSER = new MarkdownIt({
-    html: false,
-    linkify: true,
-    typographer: true
-}).use(markdownItAnchor, {
-    permalink: markdownItAnchor.permalink.headerLink()
-});
-
-var EMPTY_PLOT_URLS = Object.freeze({
-    training: {},
-    testing: {}
-});
 
 function buildAssetKey(section, kind, modelKey) {
     return section + "|" + kind + "|" + modelKey;
@@ -928,7 +725,9 @@ export default {
     name: "rocAnalysisTab",
     mixins: [responsiveMixin],
     components: {
-        PlotViewer
+        PlotViewer,
+        RocInteractiveChart,
+        ConfounderAuditPanel
     },
     props: {
         columnName: {
@@ -945,7 +744,7 @@ export default {
         },
         jobDetailsData: {
             type: Object,
-            default: function () {
+            default: function() {
                 return {};
             }
         },
@@ -954,22 +753,31 @@ export default {
             default: "classification"
         }
     },
-    data() {
+    data: function() {
         return {
             loadingPlot: false,
             plotErrorMessage: "",
             isPlotCached: false,
             plotCachedAt: 0,
-            evalViewMode: "side-by-side",
-            classificationDisplayMode: "roc",
-            regressionInnerTab: "obs_pred",
-            survivalInnerTab: "km_curve",
 
-            activeTabTraining: "",
-            activeTabTesting: "",
+            evalViewMode: "testing",
+            stageMode: "interactive",
+            styleDrawerOpen: false,
 
-            testingTabsInner: "single",
-            trainingTabsInner: "single",
+            classificationView: "roc",
+            regressionView: "obs_pred",
+            survivalView: "km_curve",
+
+            activeModelKey: "",
+            overlayModels: false,
+            activeTargetClass: "",
+            ovoToggle: {
+                testing: "ova",
+                training: "ova"
+            },
+
+            cutoffThreshold: 0.5,
+            sampleFilterMode: "all",
 
             plotUrls: EMPTY_PLOT_URLS,
             svgAvailability: Object.freeze({}),
@@ -978,26 +786,12 @@ export default {
             saveObjectHash: "",
             rawResponseData: null,
 
-            cutoffSplit: "testing",
-            cutoffModel: "",
-            cutoffClass: "",
-            cutoffThreshold: 0.5,
-
             selectedOptions: {
                 theme: plotThemes,
                 colorPalette: plotColorPalettes
             },
-            settingsForm: {
-                theme: "theme_bw",
-                colorPalette: "Set1",
-                aspect_ratio: 1,
-                plot_size: 8,
-                fontSize: 15,
-                pointSize: 0.5,
-                labelSize: 3.88,
-                showCiRibbon: true,
-                selectedOutcomeOptionsIDs: []
-            },
+            settingsForm: Object.assign({}, DEFAULT_ROC_SETTINGS),
+
             showHelpDialog: false,
             showDescribeDialog: false,
             describeLoading: false,
@@ -1006,7 +800,30 @@ export default {
         };
     },
     computed: {
-        resolvedPlotMode() {
+        effectiveQueueId: function() {
+            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
+            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
+            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.selectedQueueID) || 0;
+        },
+        selectedQueueID: function() {
+            return this.$store.getters.pandoraExplorationSelectedQueueID;
+        },
+        selectedFeatureSetId: function() {
+            return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
+        },
+        selectedModelsIDs: function() {
+            return this.$store.getters.pandoraExplorationSelectedModelId || [];
+        },
+        selectedOutcomeOptions: function() {
+            return this.$store.getters.pandoraExplorationSelectedOutcomeOptions || [];
+        },
+        selectedOutcomeOptionsIDs: function() {
+            return this.$store.getters.pandoraExplorationSelectedOutcomeOptionsIDs || [];
+        },
+        displayVariableImportance: function() {
+            return this.$store.getters.pandoraExplorationDisplayVariableImportance || [];
+        },
+        resolvedPlotMode: function() {
             if (this.rawResponseData && this.rawResponseData.outcomeMode) {
                 return String(this.rawResponseData.outcomeMode);
             }
@@ -1015,331 +832,698 @@ export default {
             }
             return "classification";
         },
-        delongRows() {
-            if (!this.rawResponseData || !this.rawResponseData.delongCI || typeof this.rawResponseData.delongCI !== "object") {
-                return [];
+        workbenchTitle: function() {
+            if (this.resolvedPlotMode === "survival") {
+                return "Survival Concordance & Kaplan-Meier Diagnostics";
             }
-            var rows = [];
-            var ciObj = this.rawResponseData.delongCI;
-            var splits = ["testing", "training"];
-            for (var s = 0; s < splits.length; s++) {
-                var splitName = splits[s];
-                var sec = ciObj[splitName];
-                if (!sec || typeof sec !== "object") {
-                    continue;
-                }
-                var models = Object.keys(sec);
-                for (var m = 0; m < models.length; m++) {
-                    var mk = models[m];
-                    var entry = sec[mk];
-                    if (!entry || typeof entry !== "object") {
-                        continue;
+            if (this.resolvedPlotMode === "regression") {
+                return "Regression Residual & Fit Diagnostics";
+            }
+            return "ROC, Calibration & Decision Curve Workbench";
+        },
+        structuredData: function() {
+            return this.rawResponseData && this.rawResponseData.structured ? this.rawResponseData.structured : null;
+        },
+        rankedModelPills: function() {
+            var struct = this.structuredData;
+            if (struct && Array.isArray(struct.rankedModels) && struct.rankedModels.length > 0) {
+                return struct.rankedModels.map(function(rm) {
+                    var badge = "";
+                    if (rm.isFlat) {
+                        badge = "flat stump";
+                    } else if (typeof rm.primaryMetricValue === "number" && isFinite(rm.primaryMetricValue)) {
+                        badge = (rm.primaryMetricName || "") + " " + rm.primaryMetricValue.toFixed(3);
                     }
-                    if (typeof entry.auc !== "undefined" && entry.auc !== null) {
-                        rows.push({
-                            split: splitName === "testing" ? "Testing" : "Training",
-                            model: mk,
-                            classLabel: "Overall",
-                            auc: entry.auc,
-                            ciRange: this.formatCiBracket(entry.lower95, entry.upper95),
-                            countsLabel: entry.nPos != null && entry.nNeg != null ? String(entry.nPos) + " / " + String(entry.nNeg) : "-"
+                    return {
+                        id: String(rm.id),
+                        modelID: rm.modelID,
+                        isFlat: Boolean(rm.isFlat),
+                        badge: badge
+                    };
+                });
+            }
+            var fallbackKeys = this.testingModelKeys.length > 0 ? this.testingModelKeys : this.trainingModelKeys;
+            return fallbackKeys
+                .filter(function(k) {
+                    return k !== "comparison";
+                })
+                .map(function(k) {
+                    return { id: String(k), modelID: null, isFlat: false, badge: "" };
+                });
+        },
+        bestNonFlatModelId: function() {
+            for (var i = 0; i < this.rankedModelPills.length; i++) {
+                if (!this.rankedModelPills[i].isFlat) {
+                    return this.rankedModelPills[i].id;
+                }
+            }
+            return this.rankedModelPills.length > 0 ? this.rankedModelPills[0].id : "";
+        },
+        activeModelIsFlat: function() {
+            for (var i = 0; i < this.rankedModelPills.length; i++) {
+                if (this.rankedModelPills[i].id === this.activeModelKey) {
+                    return Boolean(this.rankedModelPills[i].isFlat);
+                }
+            }
+            return false;
+        },
+        canOverlayModels: function() {
+            return this.resolvedPlotMode !== "survival" && this.rankedModelPills.length > 1;
+        },
+        availableClassNames: function() {
+            var struct = this.structuredData;
+            if (struct && Array.isArray(struct.classes) && struct.classes.length > 0) {
+                return struct.classes.slice();
+            }
+            var opts = Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : [];
+            var out = [];
+            for (var i = 0; i < opts.length; i++) {
+                if (opts[i] && opts[i].class_original && out.indexOf(opts[i].class_original) === -1) {
+                    out.push(opts[i].class_original);
+                }
+            }
+            return out;
+        },
+        availableRankedModels: function() {
+            var out = [];
+            for (var i = 0; i < this.rankedModelPills.length; i++) {
+                var p = this.rankedModelPills[i];
+                if (p && p.modelID !== null && p.modelID !== undefined && isFinite(Number(p.modelID)) && Number(p.modelID) > 0) {
+                    out.push({
+                        modelID: Number(p.modelID),
+                        id: p.id,
+                        label: p.id + (p.badge ? " (" + p.badge + ")" : "")
+                    });
+                }
+            }
+            if (out.length === 0 && Array.isArray(this.selectedModelsIDs)) {
+                for (var j = 0; j < this.selectedModelsIDs.length; j++) {
+                    var mid = Number(this.selectedModelsIDs[j]);
+                    if (isFinite(mid) && mid > 0) {
+                        out.push({
+                            modelID: mid,
+                            label: "Model #" + String(mid)
                         });
-                    } else {
-                        var subKeys = Object.keys(entry);
-                        for (var k = 0; k < subKeys.length; k++) {
-                            var sub = entry[subKeys[k]];
-                            if (sub && typeof sub === "object" && typeof sub.auc !== "undefined") {
-                                rows.push({
-                                    split: splitName === "testing" ? "Testing" : "Training",
-                                    model: mk,
-                                    classLabel: subKeys[k],
-                                    auc: sub.auc,
-                                    ciRange: this.formatCiBracket(sub.lower95, sub.upper95),
-                                    countsLabel: sub.nPos != null && sub.nNeg != null ? String(sub.nPos) + " / " + String(sub.nNeg) : "-"
-                                });
-                            }
-                        }
                     }
                 }
             }
-            return rows;
+            return out;
         },
-        regressionMetricsRows() {
-            if (!this.rawResponseData || !this.rawResponseData.regressionMetrics || typeof this.rawResponseData.regressionMetrics !== "object") {
-                return [];
-            }
-            var rm = this.rawResponseData.regressionMetrics;
-            var rows = [];
-            var splits = ["testing", "training"];
-            for (var s = 0; s < splits.length; s++) {
-                var sp = splits[s];
-                var sec = rm[sp];
-                if (!sec || typeof sec !== "object") {
-                    continue;
-                }
-                var mKeys = Object.keys(sec);
-                for (var i = 0; i < mKeys.length; i++) {
-                    var mk = mKeys[i];
-                    var entry = sec[mk];
-                    if (entry && typeof entry === "object") {
-                        rows.push(
-                            Object.assign(
-                                {
-                                    split: sp === "testing" ? "Testing" : "Training",
-                                    model: mk
-                                },
-                                entry
-                            )
-                        );
-                    }
+        primarySelectedModelId: function() {
+            for (var i = 0; i < this.rankedModelPills.length; i++) {
+                var p = this.rankedModelPills[i];
+                if (p && p.id === this.activeModelKey && p.modelID !== null && p.modelID !== undefined && isFinite(Number(p.modelID))) {
+                    return Number(p.modelID);
                 }
             }
-            return rows;
-        },
-        survivalMetricsRows() {
-            if (!this.rawResponseData || !this.rawResponseData.survivalMetrics || typeof this.rawResponseData.survivalMetrics !== "object") {
-                return [];
+            if (this.availableRankedModels.length > 0) {
+                return this.availableRankedModels[0].modelID;
             }
-            var sm = this.rawResponseData.survivalMetrics;
-            var rows = [];
-            var mKeys = Object.keys(sm);
-            for (var i = 0; i < mKeys.length; i++) {
-                var mk = mKeys[i];
-                var entry = sm[mk];
-                if (entry && typeof entry === "object") {
-                    rows.push(
-                        Object.assign(
-                            {
-                                model: mk
-                            },
-                            entry
-                        )
-                    );
-                }
+            return 0;
+        },
+        diagnosticModeOptions: function() {
+            if (this.resolvedPlotMode === "regression") {
+                return [
+                    { key: "obs_pred", label: "Observed vs. Predicted", icon: "el-icon-data-line" },
+                    { key: "residuals_pred", label: "Residuals & Outliers", icon: "el-icon-aim" },
+                    { key: "confounderAudit", label: "Confounder Audit", icon: "el-icon-s-check" }
+                ];
             }
-            return rows;
-        },
-        cutoffModelOptions() {
-            var te = this.rawResponseData && this.rawResponseData.thresholdExplorer ? this.rawResponseData.thresholdExplorer : null;
-            var sec = te && te[this.cutoffSplit] ? te[this.cutoffSplit] : null;
-            return sec && typeof sec === "object" ? Object.keys(sec) : [];
-        },
-        cutoffClassOptions() {
-            var te = this.rawResponseData && this.rawResponseData.thresholdExplorer ? this.rawResponseData.thresholdExplorer : null;
-            var sec = te && te[this.cutoffSplit] ? te[this.cutoffSplit] : null;
-            var modelObj = sec && this.cutoffModel && sec[this.cutoffModel] ? sec[this.cutoffModel] : null;
-            if (!modelObj || typeof modelObj !== "object" || modelObj.grid || modelObj.presets) {
-                return [];
+            if (this.resolvedPlotMode === "survival") {
+                return [
+                    { key: "km_curve", label: "Kaplan-Meier Curves", icon: "el-icon-data-line" },
+                    { key: "hr_forest", label: "Cox HR Forest", icon: "el-icon-s-operation" },
+                    { key: "confounderAudit", label: "Confounder Audit", icon: "el-icon-s-check" }
+                ];
             }
-            return normalizeArray(Object.keys(modelObj));
+            return [
+                { key: "roc", label: "ROC & DeLong", icon: "el-icon-data-line" },
+                { key: "pr", label: "Precision-Recall", icon: "el-icon-s-marketing" },
+                { key: "calibration", label: "Calibration (Brier/ECE)", icon: "el-icon-odometer" },
+                { key: "dca", label: "Decision Curve (DCA)", icon: "el-icon-first-aid-kit" },
+                { key: "cutoff", label: "Cutoff & Samples", icon: "el-icon-aim" },
+                { key: "confounderAudit", label: "Confounder Audit", icon: "el-icon-s-check" }
+            ];
         },
-        activeCutoffConfig() {
-            var te = this.rawResponseData && this.rawResponseData.thresholdExplorer ? this.rawResponseData.thresholdExplorer : null;
-            var sec = te && te[this.cutoffSplit] ? te[this.cutoffSplit] : null;
-            var modelObj = sec && this.cutoffModel && sec[this.cutoffModel] ? sec[this.cutoffModel] : null;
-            if (!modelObj) {
+        activeDiagnosticView: function() {
+            if (this.resolvedPlotMode === "regression") {
+                return this.regressionView;
+            }
+            if (this.resolvedPlotMode === "survival") {
+                return this.survivalView;
+            }
+            return this.classificationView;
+        },
+        hasPublicationCounterpart: function() {
+            if (this.activeDiagnosticView === "confounderAudit") {
+                return false;
+            }
+            if (this.resolvedPlotMode === "classification") {
+                return this.classificationView === "roc" || this.classificationView === "pr";
+            }
+            return true;
+        },
+        effectiveStageMode: function() {
+            if (!this.hasPublicationCounterpart) {
+                return "interactive";
+            }
+            return this.stageMode;
+        },
+        visiblePartitions: function() {
+            if (this.resolvedPlotMode === "survival" && this.survivalView === "hr_forest") {
+                return ["testing"];
+            }
+            if (this.evalViewMode === "side-by-side") {
+                return ["testing", "training"];
+            }
+            return [this.evalViewMode === "training" ? "training" : "testing"];
+        },
+        primaryEvalPartition: function() {
+            return this.evalViewMode === "training" ? "training" : "testing";
+        },
+        hasAnyRenderedPlot: function() {
+            return this.trainingModelKeys.length > 0 || this.testingModelKeys.length > 0 || Boolean(this.structuredData);
+        },
+        activeCutoffConfig: function() {
+            if (!this.rawResponseData || !this.rawResponseData.thresholdExplorer) {
                 return null;
             }
-            if (normalizeArray(modelObj.grid).length > 0) {
-                return modelObj;
+            var partObj = this.rawResponseData.thresholdExplorer[this.primaryEvalPartition];
+            if (!partObj || !this.activeModelKey || !partObj[this.activeModelKey]) {
+                return null;
             }
-            var classOpts = normalizeArray(this.cutoffClassOptions);
-            var cls = this.cutoffClass && modelObj[this.cutoffClass] ? this.cutoffClass : (classOpts[0] || "");
-            return cls ? modelObj[cls] : null;
+            var byCls = partObj[this.activeModelKey];
+            if (this.activeTargetClass && byCls[this.activeTargetClass]) {
+                return byCls[this.activeTargetClass];
+            }
+            var keys = Object.keys(byCls);
+            return keys.length > 0 ? byCls[keys[0]] : null;
         },
-        activeCutoffPoint() {
+        activeCutoffPoint: function() {
             var cfg = this.activeCutoffConfig;
-            var grid = cfg ? normalizeArray(cfg.grid) : [];
-            if (!cfg || grid.length === 0) {
+            if (!cfg || !Array.isArray(cfg.grid) || cfg.grid.length === 0) {
                 return null;
             }
             var target = Number(this.cutoffThreshold || 0.5);
-            var best = grid[0];
+            var best = cfg.grid[0];
             var bestDiff = Math.abs(Number(best.threshold) - target);
-            for (var i = 1; i < grid.length; i++) {
-                var diff = Math.abs(Number(grid[i].threshold) - target);
+            for (var i = 1; i < cfg.grid.length; i++) {
+                var diff = Math.abs(Number(cfg.grid[i].threshold) - target);
                 if (diff < bestDiff) {
-                    best = grid[i];
                     bestDiff = diff;
+                    best = cfg.grid[i];
                 }
             }
             return best;
         },
-        showTrainingPanel() {
-            return this.evalViewMode === "training" || this.evalViewMode === "side-by-side";
+        evalKpiCards: function() {
+            var mk = this.activeModelKey;
+            if (!mk && this.rankedModelPills.length > 0) {
+                mk = this.rankedModelPills[0].id;
+            }
+            if (!mk || !this.rawResponseData) {
+                return [];
+            }
+
+            var part = this.primaryEvalPartition;
+            var partLbl = part === "testing" ? "Holdout" : "Train CV";
+
+            if (this.resolvedPlotMode === "regression") {
+                var regM = this.rawResponseData.regressionMetrics && this.rawResponseData.regressionMetrics[part]
+                    ? this.rawResponseData.regressionMetrics[part][mk]
+                    : null;
+                var regTr = this.rawResponseData.regressionMetrics && this.rawResponseData.regressionMetrics.training
+                    ? this.rawResponseData.regressionMetrics.training[mk]
+                    : null;
+                if (!regM) return [];
+                return [
+                    {
+                        eyebrow: partLbl + " Root Mean Sq. Error",
+                        value: "RMSE " + this.formatEvalNum(regM.RMSE, 3),
+                        badge: mk,
+                        subtitle: regTr && part === "testing" ? "Train CV RMSE " + this.formatEvalNum(regTr.RMSE, 3) + " (n = " + (regM.n || "-") + ")" : "n = " + (regM.n || "-") + " observations",
+                        tone: "primary"
+                    },
+                    {
+                        eyebrow: partLbl + " Mean Absolute Error",
+                        value: "MAE " + this.formatEvalNum(regM.MAE, 3),
+                        badge: this.regressionOutlierCount > 0 ? this.regressionOutlierCount + " outliers" : "0 outliers",
+                        subtitle: "|Std. Residual| >= 1.96 flagged in red",
+                        tone: "emerald"
+                    },
+                    {
+                        eyebrow: "Explained Variance (R^2)",
+                        value: this.formatEvalNum(regM.Rsquared, 3),
+                        badge: regTr && part === "testing" ? "Train " + this.formatEvalNum(regTr.Rsquared, 3) : "",
+                        subtitle: "Squared linear correlation on " + partLbl.toLowerCase(),
+                        tone: "indigo"
+                    },
+                    {
+                        eyebrow: "Rank & Linear Concordance",
+                        value: "r = " + this.formatEvalNum(regM.PearsonR, 3),
+                        badge: "rho = " + this.formatEvalNum(regM.SpearmanRho, 3),
+                        subtitle: "Pearson r and monotonic Spearman rho",
+                        tone: "amber"
+                    }
+                ];
+            }
+
+            if (this.resolvedPlotMode === "survival") {
+                var sm = this.rawResponseData.survivalMetrics ? this.rawResponseData.survivalMetrics[mk] : null;
+                if (!sm) return [];
+                return [
+                    {
+                        eyebrow: "Holdout Harrell's C-Index",
+                        value: this.formatEvalNum(sm.testCIndex, 3),
+                        badge: mk,
+                        subtitle: "Train CV C-Index: " + this.formatEvalNum(sm.trainCIndex, 3),
+                        tone: "primary"
+                    },
+                    {
+                        eyebrow: "Risk Group Log-Rank Test",
+                        value: "p = " + this.formatEvalP(sm.logRankPValue),
+                        badge: sm.logRankPValue != null && Number(sm.logRankPValue) < 0.05 ? "Significant" : "Stratified",
+                        subtitle: "Train-median risk cutoff: " + this.formatEvalNum(sm.riskMedianTrain, 3),
+                        tone: sm.logRankPValue != null && Number(sm.logRankPValue) < 0.05 ? "emerald" : "neutral"
+                    },
+                    {
+                        eyebrow: "High vs. Low Hazard Ratio",
+                        value: "HR " + this.formatEvalNum(sm.hazardRatio, 2),
+                        badge: sm.hrLower95 != null && sm.hrUpper95 != null ? "[" + Number(sm.hrLower95).toFixed(2) + ", " + Number(sm.hrUpper95).toFixed(2) + "]" : "",
+                        subtitle: "95% Wald confidence interval",
+                        tone: "indigo"
+                    },
+                    {
+                        eyebrow: "Active Cox Predictors",
+                        value: String(sm.nActiveFeatures != null ? sm.nActiveFeatures : "-") + " features",
+                        badge: sm.engine || mk,
+                        subtitle: "Non-zero hazard coefficients in model",
+                        tone: "amber"
+                    }
+                ];
+            }
+
+            // Classification KPI Cards
+            var cls = this.activeTargetClass;
+            var ciSec = this.rawResponseData.delongCI && this.rawResponseData.delongCI[part] ? this.rawResponseData.delongCI[part][mk] : null;
+            var ciTrSec = this.rawResponseData.delongCI && this.rawResponseData.delongCI.training ? this.rawResponseData.delongCI.training[mk] : null;
+            var ciEntry = ciSec && cls && ciSec[cls] ? ciSec[cls] : (ciSec ? ciSec[Object.keys(ciSec)[0]] : null);
+            var ciTrEntry = ciTrSec && cls && ciTrSec[cls] ? ciTrSec[cls] : (ciTrSec ? ciTrSec[Object.keys(ciTrSec)[0]] : null);
+
+            var prSec = this.rawResponseData.prCurves && this.rawResponseData.prCurves[part] && this.rawResponseData.prCurves[part][mk]
+                ? this.rawResponseData.prCurves[part][mk]
+                : null;
+            var prEntry = prSec && cls && prSec[cls] ? prSec[cls] : (prSec ? prSec[Object.keys(prSec)[0]] : null);
+
+            var structPart = this.structuredData && this.structuredData.partitions && this.structuredData.partitions[part]
+                ? this.structuredData.partitions[part][mk]
+                : null;
+            var calEntry = structPart && structPart.calibration
+                ? ((cls && structPart.calibration[cls]) || structPart.calibration[Object.keys(structPart.calibration)[0]])
+                : null;
+            var dcaEntry = structPart && structPart.dca
+                ? ((cls && structPart.dca[cls]) || structPart.dca[Object.keys(structPart.dca)[0]])
+                : null;
+
+            var cards = [];
+            cards.push({
+                eyebrow: partLbl + " Discrimination (" + mk + ")",
+                value: ciEntry && ciEntry.auc != null ? "AUROC " + this.formatEvalNum(ciEntry.auc, 3) : "AUROC -",
+                badge: ciEntry ? this.formatCiBracket(ciEntry.lower95, ciEntry.upper95) : "",
+                subtitle: (ciTrEntry && part === "testing" && ciTrEntry.auc != null ? "Train CV " + this.formatEvalNum(ciTrEntry.auc, 3) + " | " : "") +
+                    "Target: " + (cls || "Primary"),
+                tone: "primary"
+            });
+
+            var prRatio = prEntry && prEntry.prAucIntegral != null && prEntry.prevalenceBaseline > 0
+                ? (Number(prEntry.prAucIntegral) / Number(prEntry.prevalenceBaseline)).toFixed(2) + "x prev"
+                : "";
+            cards.push({
+                eyebrow: "Precision-Recall (PR-AUC)",
+                value: prEntry && prEntry.prAucIntegral != null ? this.formatEvalNum(prEntry.prAucIntegral, 3) : "-",
+                badge: prRatio,
+                subtitle: prEntry && prEntry.prevalenceBaseline != null
+                    ? "Prevalence baseline " + this.formatEvalNum(prEntry.prevalenceBaseline, 3) + " (" + prEntry.nPos + "+ / " + prEntry.nNeg + "-)"
+                    : "Integral area under precision-recall curve",
+                tone: "emerald"
+            });
+
+            var bssTxt = calEntry && typeof calEntry.brierSkillScore === "number" && isFinite(calEntry.brierSkillScore)
+                ? "Skill " + (calEntry.brierSkillScore >= 0 ? "+" : "") + (calEntry.brierSkillScore * 100).toFixed(1) + "%"
+                : "";
+            cards.push({
+                eyebrow: "Probability Calibration",
+                value: calEntry && calEntry.brierScore != null ? "Brier " + this.formatEvalNum(calEntry.brierScore, 3) : "Pending",
+                badge: calEntry && calEntry.ece != null ? "ECE " + this.formatEvalNum(calEntry.ece, 3) : "",
+                subtitle: calEntry
+                    ? (bssTxt ? bssTxt + " vs null | " : "") + "Slope " + this.formatEvalNum(calEntry.calibrationSlope, 2)
+                    : "Reliability diagram & calibration error",
+                tone: "indigo"
+            });
+
+            var youdenPreset = this.activeCutoffConfig && this.activeCutoffConfig.presets ? this.activeCutoffConfig.presets.youden : null;
+            var dcaWindow = dcaEntry && typeof dcaEntry.usefulRangeMin === "number" && typeof dcaEntry.usefulRangeMax === "number"
+                ? "DCA Net Benefit > defaults: " + dcaEntry.usefulRangeMin.toFixed(2) + " - " + dcaEntry.usefulRangeMax.toFixed(2)
+                : "Adjust threshold slider to inspect TP/FP/FN/TN";
+            cards.push({
+                eyebrow: "Optimal Cutoff & Clinical DCA",
+                value: youdenPreset && youdenPreset.threshold != null ? "Thr* = " + Number(youdenPreset.threshold).toFixed(2) : "Thr = " + this.cutoffThreshold.toFixed(2),
+                badge: youdenPreset
+                    ? "Sens " + this.formatEvalPct(youdenPreset.sensitivity) + " / Spec " + this.formatEvalPct(youdenPreset.specificity)
+                    : "",
+                subtitle: dcaWindow,
+                tone: "amber"
+            });
+
+            return cards;
         },
-        showTestingPanel() {
-            return this.evalViewMode === "testing" || this.evalViewMode === "side-by-side";
+        pairwiseDeLongRows: function() {
+            if (!this.structuredData || !this.structuredData.pairwiseDeLong) {
+                return [];
+            }
+            var sec = this.structuredData.pairwiseDeLong[this.primaryEvalPartition];
+            if (!sec || !Array.isArray(sec.pairs)) {
+                return [];
+            }
+            return sec.pairs;
         },
-        hasAnyRenderedPlot() {
-            return this.trainingModelKeys.length > 0 || this.testingModelKeys.length > 0;
+        deduplicatedDelongRows: function() {
+            if (!this.rawResponseData || !this.rawResponseData.delongCI) {
+                return [];
+            }
+            var isBin = Boolean(this.structuredData && this.structuredData.isBinary);
+            var primaryCls = this.activeTargetClass || (this.structuredData && this.structuredData.primaryClass) || "";
+            var ciObj = this.rawResponseData.delongCI;
+            var prAll = this.rawResponseData.prCurves || {};
+            var structParts = (this.structuredData && this.structuredData.partitions) || {};
+            var rows = [];
+            var splits = ["testing", "training"];
+
+            for (var s = 0; s < splits.length; s++) {
+                var sp = splits[s];
+                var sec = ciObj[sp];
+                if (!sec || typeof sec !== "object") continue;
+
+                var orderedModels = this.rankedModelPills.map(function(p) {
+                    return p.id;
+                });
+                var rawModels = Object.keys(sec);
+                for (var rm = 0; rm < rawModels.length; rm++) {
+                    if (rawModels[rm] !== "comparison" && rawModels[rm].indexOf("_multiclass") === -1 && orderedModels.indexOf(rawModels[rm]) === -1) {
+                        orderedModels.push(rawModels[rm]);
+                    }
+                }
+
+                for (var m = 0; m < orderedModels.length; m++) {
+                    var mk = orderedModels[m];
+                    var entry = sec[mk];
+                    if (!entry || typeof entry !== "object") continue;
+
+                    var subKeys = Object.keys(entry);
+                    if (isBin && primaryCls && entry[primaryCls]) {
+                        subKeys = [primaryCls];
+                    } else if (isBin && subKeys.length > 1) {
+                        subKeys = [subKeys[0]];
+                    }
+
+                    for (var k = 0; k < subKeys.length; k++) {
+                        var ck = subKeys[k];
+                        var sub = entry[ck];
+                        if (!sub || typeof sub !== "object" || typeof sub.auc === "undefined") continue;
+
+                        var prM = prAll[sp] && prAll[sp][mk] && prAll[sp][mk][ck] ? prAll[sp][mk][ck] : null;
+                        var calM = structParts[sp] && structParts[sp][mk] && structParts[sp][mk].calibration && structParts[sp][mk].calibration[ck]
+                            ? structParts[sp][mk].calibration[ck]
+                            : null;
+                        var brierEce = calM && calM.brierScore != null && calM.ece != null
+                            ? Number(calM.brierScore).toFixed(3) + " / " + Number(calM.ece).toFixed(3)
+                            : "-";
+
+                        rows.push({
+                            split: sp === "testing" ? "Testing" : "Training",
+                            model: mk,
+                            classLabel: ck,
+                            auc: sub.auc,
+                            ciRange: this.formatCiBracket(sub.lower95, sub.upper95),
+                            prAuc: prM ? prM.prAucIntegral : null,
+                            brierEceLabel: brierEce,
+                            countsLabel: sub.nPos != null && sub.nNeg != null ? String(sub.nPos) + " / " + String(sub.nNeg) : "-"
+                        });
+                    }
+                }
+            }
+            return rows;
         },
-        renderedDescribeResult() {
-            return this.describeResult ? MD_PARSER.render(String(this.describeResult)) : "";
+        holdoutSampleRows: function() {
+            if (!this.structuredData || !this.structuredData.partitions || !this.structuredData.partitions.testing) {
+                return [];
+            }
+            var mObj = this.structuredData.partitions.testing[this.activeModelKey];
+            if (!mObj || !Array.isArray(mObj.holdoutSamples) || mObj.holdoutSamples.length === 0) {
+                return [];
+            }
+            var thr = Number(this.cutoffThreshold || 0.5);
+            var posCls = (this.structuredData && this.structuredData.primaryClass) || this.activeTargetClass || "Positive";
+            var allCls = this.availableClassNames;
+            var negCls = "Negative";
+            for (var c = 0; c < allCls.length; c++) {
+                if (allCls[c] !== posCls) {
+                    negCls = allCls[c];
+                    break;
+                }
+            }
+            var isBin = Boolean(this.structuredData && this.structuredData.isBinary);
+
+            return mObj.holdoutSamples.map(function(s) {
+                var prob = Number(s.predProb);
+                var callPos = isFinite(prob) && prob >= thr;
+                var predLbl = isBin ? (callPos ? posCls : negCls) : (callPos ? posCls : ("Not " + posCls));
+                var truePos = Boolean(s.isPositive);
+                var isErr = callPos !== truePos;
+                var tag = "Correct";
+                if (callPos && truePos) tag = "True Positive";
+                else if (!callPos && !truePos) tag = "True Negative";
+                else if (callPos && !truePos) tag = "False Positive";
+                else tag = "False Negative";
+
+                return {
+                    sampleId: s.sampleId,
+                    trueClass: s.trueClass,
+                    predProb: s.predProb,
+                    predAtCutoff: predLbl,
+                    isError: isErr,
+                    isBorderline: isFinite(prob) && Math.abs(prob - thr) <= 0.15,
+                    outcomeTag: tag
+                };
+            });
         },
-        effectiveQueueId() {
-            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
-            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
-            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID) || 0;
+        misclassifiedHoldoutCount: function() {
+            var c = 0;
+            for (var i = 0; i < this.holdoutSampleRows.length; i++) {
+                if (this.holdoutSampleRows[i].isError) c += 1;
+            }
+            return c;
         },
-        selectedFeatureSetId: {
-            get() {
-                return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
-            },
+        borderlineHoldoutCount: function() {
+            var c = 0;
+            for (var i = 0; i < this.holdoutSampleRows.length; i++) {
+                if (this.holdoutSampleRows[i].isBorderline) c += 1;
+            }
+            return c;
         },
-        selectedModelsIDs: {
-            get() {
-                return this.$store.getters.pandoraExplorationSelectedModelId;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationSelectedModelId", value);
-            },
+        filteredHoldoutSampleRows: function() {
+            if (this.sampleFilterMode === "errors") {
+                return this.holdoutSampleRows.filter(function(r) {
+                    return r.isError;
+                });
+            }
+            if (this.sampleFilterMode === "borderline") {
+                return this.holdoutSampleRows.filter(function(r) {
+                    return r.isBorderline;
+                });
+            }
+            return this.holdoutSampleRows;
         },
-        selectedOutcomeOptions: {
-            get() {
-                return this.$store.getters.pandoraExplorationSelectedOutcomeOptions;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationSelectedOutcomeOptions", value);
-            },
+        regressionMetricsRows: function() {
+            if (!this.rawResponseData || !this.rawResponseData.regressionMetrics) {
+                return [];
+            }
+            var rows = [];
+            var reg = this.rawResponseData.regressionMetrics;
+            var splits = ["testing", "training"];
+            for (var s = 0; s < splits.length; s++) {
+                var sp = splits[s];
+                var sec = reg[sp];
+                if (!sec || typeof sec !== "object") continue;
+                var mks = Object.keys(sec);
+                for (var m = 0; m < mks.length; m++) {
+                    var mk = mks[m];
+                    var val = sec[mk];
+                    if (val && typeof val === "object") {
+                        rows.push({
+                            split: sp === "testing" ? "Testing" : "Training",
+                            model: mk,
+                            n: val.n,
+                            RMSE: val.RMSE,
+                            MAE: val.MAE,
+                            Rsquared: val.Rsquared,
+                            PearsonR: val.PearsonR,
+                            SpearmanRho: val.SpearmanRho
+                        });
+                    }
+                }
+            }
+            return rows;
         },
-        selectedOutcomeOptionsIDs: {
-            get() {
-                return this.$store.getters.pandoraExplorationSelectedOutcomeOptionsIDs;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationSelectedOutcomeOptionsIDs", value);
-            },
+        regressionHoldoutSampleRows: function() {
+            if (!this.structuredData || !this.structuredData.partitions || !this.structuredData.partitions.testing) {
+                return [];
+            }
+            var mObj = this.structuredData.partitions.testing[this.activeModelKey];
+            if (!mObj || !Array.isArray(mObj.points)) {
+                return [];
+            }
+            return mObj.points.slice().sort(function(a, b) {
+                return Math.abs(Number(b.stdResidual || 0)) - Math.abs(Number(a.stdResidual || 0));
+            });
         },
-        displayVariableImportance: {
-            get() {
-                return this.$store.getters.pandoraExplorationDisplayVariableImportance;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationDisplayVariableImportance", value);
-            },
+        regressionOutlierCount: function() {
+            var c = 0;
+            for (var i = 0; i < this.regressionHoldoutSampleRows.length; i++) {
+                if (this.regressionHoldoutSampleRows[i].isOutlier) c += 1;
+            }
+            return c;
         },
+        survivalMetricsRows: function() {
+            if (!this.rawResponseData || !this.rawResponseData.survivalMetrics) {
+                return [];
+            }
+            var surv = this.rawResponseData.survivalMetrics;
+            var keys = Object.keys(surv);
+            var out = [];
+            for (var i = 0; i < keys.length; i++) {
+                var k = keys[i];
+                if (surv[k] && typeof surv[k] === "object") {
+                    out.push(Object.assign({ model: k }, surv[k]));
+                }
+            }
+            return out;
+        },
+        describeBlocks: function() {
+            if (!this.describeResult || typeof this.describeResult !== "string") {
+                return [];
+            }
+            var lines = this.describeResult.split(/\r?\n/);
+            var blocks = [];
+            var buf = [];
+            var flushBuf = function() {
+                if (buf.length > 0) {
+                    blocks.push({ type: "para", text: buf.join(" ").replace(/\*\*/g, "") });
+                    buf = [];
+                }
+            };
+            for (var i = 0; i < lines.length; i++) {
+                var raw = lines[i].trim();
+                if (!raw) {
+                    flushBuf();
+                    continue;
+                }
+                if (/^#{1,4}\s+/.test(raw)) {
+                    flushBuf();
+                    blocks.push({ type: "heading", text: raw.replace(/^#{1,4}\s+/, "").replace(/\*\*/g, "") });
+                } else {
+                    buf.push(raw);
+                }
+            }
+            flushBuf();
+            return blocks;
+        }
     },
-    created() {
-        this._blobRegistry = createBlobRegistry();
-        this._svgStore = Object.create(null);
-        this._pngStore = Object.create(null);
+    created: function() {
+        this._isViewActive = Boolean(this.isActive);
+        this._isDirty = false;
         this._cancelSource = null;
         this._describeCancelSource = null;
         this._reqSeq = 0;
-        this._isViewActive = Boolean(this.isActive);
-        this._isDirty = false;
+        this._blobRegistry = createBlobRegistry();
+        this._svgStore = Object.create(null);
+        this._pngStore = Object.create(null);
+        this._svgResolvers = Object.create(null);
         this._isHydratingRoc = false;
-        this._savedActiveTabTraining = "";
-        this._savedActiveTabTesting = "";
-        this._savedTrainingTabsInner = "single";
-        this._savedTestingTabsInner = "single";
         this._lastModelsSig = arraySig(this.selectedModelsIDs);
-        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
-        this.evalViewMode = this.isNarrowDesktop ? "testing" : "side-by-side";
+        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
 
-        this._debouncedPersist = debounce(() => {
-            this.persistRocState();
-        }, 150);
-
-        this._debouncedFetch = debounce(() => {
-            if (!this._isViewActive || this.isTabDisabled || this.selectedModelsIDs.length === 0) {
-                this._isDirty = true;
+        var self = this;
+        this._debouncedFetch = debounce(function() {
+            if (!self._isViewActive || self.isTabDisabled || self.selectedModelsIDs.length === 0) {
+                self._isDirty = true;
                 return;
             }
-            this._isDirty = false;
-            this.handleFetchSummaryPlots();
+            self._isDirty = false;
+            self.handleFetchSummaryPlots(false);
+        }, 220);
+        this._debouncedPersist = debounce(function() {
+            self.persistRocState();
         }, 250);
 
         this.hydrateRocState(true);
     },
-    mounted() {
+    mounted: function() {
         this._isViewActive = Boolean(this.isActive);
-        this._lastModelsSig = arraySig(this.selectedModelsIDs);
-        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
-        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
-        if (this.settingsForm.selectedOutcomeOptionsIDs.length === 0 && this.selectedOutcomeOptionsIDs.length > 0) {
-            this._isHydratingRoc = true;
-            this.settingsForm.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs.slice();
-            this.$nextTick(() => {
-                this._isHydratingRoc = false;
-            });
-        }
-        if (this.isTabDisabled === false && this._isViewActive) {
-            this.syncViewRouteQuery();
+        if (this.settingsForm.selectedOutcomeOptionsIDs.length === 0) {
+            this.settingsForm.selectedOutcomeOptionsIDs = this.selectedOutcomeOptionsIDs.length > 0 ? this.selectedOutcomeOptionsIDs.slice() : [0];
         }
         if (this.isTabDisabled === false && this.selectedModelsIDs.length > 0) {
             if (this._isViewActive) {
-                this.handleFetchSummaryPlots();
+                this.syncViewRouteQuery();
+                this.handleFetchSummaryPlots(false);
             } else {
                 this._isDirty = true;
             }
         }
     },
-    activated() {
+    activated: function() {
         this._isViewActive = true;
         this.syncViewRouteQuery();
         if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
             this._isDirty = false;
-            this.handleFetchSummaryPlots();
+            this.handleFetchSummaryPlots(false);
         }
     },
-    deactivated() {
+    deactivated: function() {
         this._isViewActive = false;
     },
-    beforeDestroy() {
-        if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
-            this._debouncedPersist.clear();
-        }
+    beforeDestroy: function() {
         if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
             this._debouncedFetch.clear();
         }
-        this._reqSeq += 1;
-        if (this._cancelSource) {
-            this._cancelSource.cancel("Component destroyed");
-            this._cancelSource = null;
+        if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
+            this._debouncedPersist.clear();
         }
+        this.cancelPlotRequest();
         this.cancelDescribeRequest();
-        if (this._blobRegistry) {
-            this._blobRegistry.revokeAll();
-            this._blobRegistry = null;
-        }
-        this._svgStore = null;
-        this._pngStore = null;
+        this.clearPlotAssets();
     },
     methods: {
-        getStorageScope() {
+        getStorageScope: function() {
             var qid = this.effectiveQueueId;
             var sid = parsePositiveInt(this.selectedFeatureSetId);
-            if (!qid || !sid) {
-                return "";
-            }
-            return "exp:q" + String(qid) + ":s" + String(sid) + ":roc";
+            if (!qid || !sid) return "";
+            return "exp:q" + String(qid) + ":s" + String(sid) + ":roc_v2";
         },
-        syncViewRouteQuery() {
-            if (!this._isViewActive || this.isTabDisabled) {
-                return;
-            }
+        syncViewRouteQuery: function() {
+            if (!this._isViewActive || this.isTabDisabled) return;
             var p = this.$route && typeof this.$route.path === "string" ? this.$route.path.replace(/\/+$/, "") : "";
-            if (p !== EXPLORATION_ROUTE_PATH) {
-                return;
-            }
+            if (p !== EXPLORATION_ROUTE_PATH) return;
             replaceRouteQuery(
                 this.$router,
                 this.$route,
-                {
-                    view: this.evalViewMode || "side-by-side",
-                },
-                {
-                    view: "side-by-side",
-                }
+                { view: this.evalViewMode || "testing" },
+                { view: "testing" }
             );
         },
-        hydrateRocState(includeUrlQuery) {
+        hydrateRocState: function(includeUrlQuery) {
             this._isHydratingRoc = true;
             var scope = this.getStorageScope();
             var saved = scope ? readSessionState(scope, null) : null;
@@ -1351,97 +1535,56 @@ export default {
             } else if (hasSaved && typeof saved.evalViewMode === "string" && VALID_VIEW_MODES.indexOf(saved.evalViewMode) !== -1) {
                 this.evalViewMode = saved.evalViewMode;
             } else {
-                this.evalViewMode = this.isNarrowDesktop ? "testing" : "side-by-side";
+                this.evalViewMode = "testing";
             }
 
-            var savedTr = hasSaved && typeof saved.activeTabTraining === "string" ? saved.activeTabTraining : "";
-            var savedTe = hasSaved && typeof saved.activeTabTesting === "string" ? saved.activeTabTesting : "";
-            var savedTrInner =
-                hasSaved && typeof saved.trainingTabsInner === "string" && VALID_INNER_TABS.indexOf(saved.trainingTabsInner) !== -1
-                    ? saved.trainingTabsInner
-                    : "single";
-            var savedTeInner =
-                hasSaved && typeof saved.testingTabsInner === "string" && VALID_INNER_TABS.indexOf(saved.testingTabsInner) !== -1
-                    ? saved.testingTabsInner
-                    : "single";
-
-            this._savedActiveTabTraining = savedTr;
-            this._savedActiveTabTesting = savedTe;
-            this._savedTrainingTabsInner = savedTrInner;
-            this._savedTestingTabsInner = savedTeInner;
-            this.activeTabTraining = savedTr;
-            this.activeTabTesting = savedTe;
-            this.trainingTabsInner = savedTrInner;
-            this.testingTabsInner = savedTeInner;
-
-            var fallbackOutcomes =
-                Array.isArray(this.selectedOutcomeOptionsIDs) && this.selectedOutcomeOptionsIDs.length > 0
-                    ? this.selectedOutcomeOptionsIDs.slice()
-                    : [];
-            var savedForm =
-                hasSaved && saved.settingsForm && typeof saved.settingsForm === "object"
-                    ? sanitizeScalarObject(saved.settingsForm, 60)
-                    : {};
-            var nextForm = Object.assign({}, DEFAULT_ROC_SETTINGS, {
-                selectedOutcomeOptionsIDs: fallbackOutcomes,
-            });
-            if (typeof savedForm.theme === "string" && savedForm.theme.length > 0) {
-                nextForm.theme = savedForm.theme;
+            if (hasSaved && typeof saved.stageMode === "string" && VALID_STAGE_MODES.indexOf(saved.stageMode) !== -1) {
+                this.stageMode = saved.stageMode;
+            } else {
+                this.stageMode = "interactive";
             }
-            if (typeof savedForm.colorPalette === "string" && savedForm.colorPalette.length > 0) {
-                nextForm.colorPalette = savedForm.colorPalette;
-            }
-            nextForm.aspect_ratio = clampFinite(savedForm.aspect_ratio, 1, 4, DEFAULT_ROC_SETTINGS.aspect_ratio);
-            nextForm.plot_size = clampFinite(savedForm.plot_size, 1, 48, DEFAULT_ROC_SETTINGS.plot_size);
-            nextForm.fontSize = clampFinite(savedForm.fontSize, 8, 124, DEFAULT_ROC_SETTINGS.fontSize);
-            nextForm.pointSize = clampFinite(savedForm.pointSize, 0.1, 12, DEFAULT_ROC_SETTINGS.pointSize);
-            nextForm.labelSize = clampFinite(savedForm.labelSize, 0.1, 124, DEFAULT_ROC_SETTINGS.labelSize);
-            nextForm.showCiRibbon = typeof savedForm.showCiRibbon === "boolean" ? savedForm.showCiRibbon : DEFAULT_ROC_SETTINGS.showCiRibbon;
 
-            if (Array.isArray(savedForm.selectedOutcomeOptionsIDs) && savedForm.selectedOutcomeOptionsIDs.length > 0) {
-                var validOptMap = Object.create(null);
-                var opts = Array.isArray(this.selectedOutcomeOptions) ? this.selectedOutcomeOptions : [];
-                for (var o = 0; o < opts.length; o++) {
-                    if (opts[o] && typeof opts[o].id !== "undefined") {
-                        validOptMap[String(Number(opts[o].id))] = opts[o].id;
-                    }
-                }
-                var hasOpts = Object.keys(validOptMap).length > 0;
-                var restoredOut = [];
-                var seenOut = Object.create(null);
-                for (var i = 0; i < savedForm.selectedOutcomeOptionsIDs.length; i++) {
-                    var numId = Number(savedForm.selectedOutcomeOptionsIDs[i]);
-                    if (!isFinite(numId) || numId < 0 || Math.floor(numId) !== numId) {
-                        continue;
-                    }
-                    var k = String(numId);
-                    if (seenOut[k]) {
-                        continue;
-                    }
-                    if (!hasOpts || Object.prototype.hasOwnProperty.call(validOptMap, k)) {
-                        seenOut[k] = true;
-                        restoredOut.push(hasOpts ? validOptMap[k] : numId);
-                    }
-                }
-                if (restoredOut.length > 0) {
-                    nextForm.selectedOutcomeOptionsIDs = restoredOut;
-                }
+            if (hasSaved && typeof saved.classificationView === "string") {
+                this.classificationView = saved.classificationView;
             }
-            this.settingsForm = nextForm;
-            this.$nextTick(() => {
-                this._isHydratingRoc = false;
-            });
+            if (hasSaved && typeof saved.overlayModels === "boolean") {
+                this.overlayModels = saved.overlayModels;
+            }
+            if (hasSaved && typeof saved.activeModelKey === "string") {
+                this.activeModelKey = saved.activeModelKey;
+            }
+
+            var cleanSettings = sanitizeScalarObject(
+                hasSaved && saved.settingsForm ? saved.settingsForm : null,
+                DEFAULT_ROC_SETTINGS
+            );
+            this.settingsForm.theme = cleanSettings.theme;
+            this.settingsForm.colorPalette = cleanSettings.colorPalette;
+            this.settingsForm.aspect_ratio = clampFinite(Number(cleanSettings.aspect_ratio), 0.8, 4, DEFAULT_ROC_SETTINGS.aspect_ratio);
+            this.settingsForm.plot_size = clampFinite(Number(cleanSettings.plot_size), 4, 48, DEFAULT_ROC_SETTINGS.plot_size);
+            this.settingsForm.fontSize = clampFinite(Number(cleanSettings.fontSize), 8, 64, DEFAULT_ROC_SETTINGS.fontSize);
+            this.settingsForm.pointSize = clampFinite(Number(cleanSettings.pointSize), 0.1, 12, DEFAULT_ROC_SETTINGS.pointSize);
+            this.settingsForm.labelSize = clampFinite(Number(cleanSettings.labelSize), 0.1, 64, DEFAULT_ROC_SETTINGS.labelSize);
+            this.settingsForm.showCiRibbon = hasSaved && saved.settingsForm && typeof saved.settingsForm.showCiRibbon === "boolean"
+                ? saved.settingsForm.showCiRibbon
+                : DEFAULT_ROC_SETTINGS.showCiRibbon;
+            this.settingsForm.selectedOutcomeOptionsIDs = Array.isArray(this.selectedOutcomeOptionsIDs) && this.selectedOutcomeOptionsIDs.length > 0
+                ? this.selectedOutcomeOptionsIDs.slice()
+                : [0];
+
+            this._isHydratingRoc = false;
         },
-        persistRocState() {
-            if (this._isHydratingRoc) {
-                return;
-            }
+        persistRocState: function() {
+            if (this._isHydratingRoc) return;
             var scope = this.getStorageScope();
-            if (!scope) {
-                return;
-            }
-            var cleanForm = sanitizeScalarObject(
-                {
+            if (!scope) return;
+            writeSessionState(scope, {
+                evalViewMode: this.evalViewMode,
+                stageMode: this.stageMode,
+                classificationView: this.classificationView,
+                overlayModels: Boolean(this.overlayModels),
+                activeModelKey: this.activeModelKey || "",
+                settingsForm: {
                     theme: this.settingsForm.theme,
                     colorPalette: this.settingsForm.colorPalette,
                     aspect_ratio: this.settingsForm.aspect_ratio,
@@ -1449,60 +1592,155 @@ export default {
                     fontSize: this.settingsForm.fontSize,
                     pointSize: this.settingsForm.pointSize,
                     labelSize: this.settingsForm.labelSize,
-                    showCiRibbon: Boolean(this.settingsForm.showCiRibbon),
-                    selectedOutcomeOptionsIDs: Array.isArray(this.settingsForm.selectedOutcomeOptionsIDs)
-                        ? this.settingsForm.selectedOutcomeOptionsIDs.slice()
-                        : []
-                },
-                60
-            );
-            writeSessionState(scope, {
-                evalViewMode: this.evalViewMode || "side-by-side",
-                activeTabTraining: this._savedActiveTabTraining || "",
-                activeTabTesting: this._savedActiveTabTesting || "",
-                trainingTabsInner: this._savedTrainingTabsInner || "single",
-                testingTabsInner: this._savedTestingTabsInner || "single",
-                settingsForm: cleanForm
+                    showCiRibbon: Boolean(this.settingsForm.showCiRibbon)
+                }
             });
         },
-        resolveValidInnerTab(section, modelKey, desiredInner) {
-            var candidate = VALID_INNER_TABS.indexOf(desiredInner) !== -1 ? desiredInner : "single";
-            if (!modelKey) {
-                return "single";
-            }
-            if (candidate === "multi" && this.isOneVsOneDisabled(section, modelKey)) {
-                candidate = "single";
-            } else if (candidate === "comparison" && !this.getPlotUrl(section, "comparison", "comparison")) {
-                candidate = "single";
-            }
-            if (candidate === "single" && !this.getPlotUrl(section, "auc_roc", modelKey)) {
-                if (this.getPlotUrl(section, "comparison", "comparison")) {
-                    candidate = "comparison";
-                } else if (!this.isOneVsOneDisabled(section, modelKey)) {
-                    candidate = "multi";
+        selectSingleModel: function(modelId) {
+            if (!modelId) return;
+            this.overlayModels = false;
+            this.activeModelKey = String(modelId);
+            this.persistRocState();
+        },
+        toggleOverlayModels: function(val) {
+            this.overlayModels = Boolean(val);
+            this.persistRocState();
+        },
+        setDiagnosticView: function(viewKey) {
+            if (this.resolvedPlotMode === "regression") {
+                this.regressionView = viewKey;
+            } else if (this.resolvedPlotMode === "survival") {
+                this.survivalView = viewKey;
+            } else {
+                this.classificationView = viewKey;
+                if (viewKey === "cutoff") {
+                    this.overlayModels = false;
                 }
             }
-            return candidate;
+            this.persistRocState();
         },
-        getPlotUrl(section, kind, modelKey) {
-            var secObj = this.plotUrls && this.plotUrls[section];
-            var kindObj = secObj && secObj[kind];
-            return kindObj && kindObj[modelKey] ? kindObj[modelKey] : "";
+        handleTargetClassSelect: function() {
+            this.persistRocState();
         },
-        hasSvgAsset(section, kind, modelKey) {
-            return Boolean(this.svgAvailability && this.svgAvailability[buildAssetKey(section, kind, modelKey)]);
+        handleInteractiveThresholdSelect: function(thr) {
+            if (typeof thr === "number" && isFinite(thr)) {
+                this.cutoffThreshold = Math.max(0.01, Math.min(0.99, Number(thr.toFixed(2))));
+            }
         },
-        /** Aligned One-vs-One disable rule across both Training and Testing panels */
-        isOneVsOneDisabled(section, modelKey) {
-            // selectedOutcomeOptions includes "Overall" + class entries -> length <= 3 means binary outcome
-            return this.selectedOutcomeOptions.length <= 3 || !this.getPlotUrl(section, "auc_roc_multiclass", modelKey);
+        handleExplainSampleInShapley: function(payload) {
+            if (!payload || !payload.sampleId) return;
+            this.$emit("explain-features", {
+                sampleId: String(payload.sampleId),
+                model: String(payload.model || this.activeModelKey || ""),
+                mode: "local",
+                plotKeys: ["iml_shapley", "lime"],
+                source: "rocAnalysisTab"
+            });
         },
-        clearPlotAssets() {
+        handleExplainFeatureInPdp: function(featName) {
+            if (!featName) return;
+            this.$emit("explain-features", {
+                features: [String(featName)],
+                plotKeys: ["iml_featureeffect_pdp_ice"],
+                source: "rocAnalysisTab"
+            });
+        },
+        resetStyleSettings: function() {
+            var keepOut = this.settingsForm.selectedOutcomeOptionsIDs.slice();
+            this.settingsForm = Object.assign({}, DEFAULT_ROC_SETTINGS, {
+                selectedOutcomeOptionsIDs: keepOut
+            });
+            this.persistRocState();
+        },
+        applyPublicationStyling: function() {
+            if (this.stageMode === "interactive" && this.hasPublicationCounterpart) {
+                this.stageMode = "split";
+            }
+            this.styleDrawerOpen = false;
+            this.redrawImage(true);
+        },
+        hasMulticlassOvo: function(partKey) {
+            return Boolean(
+                this.plotUrls &&
+                this.plotUrls[partKey] &&
+                this.plotUrls[partKey].auc_roc_multiclass &&
+                this.plotUrls[partKey].auc_roc_multiclass[this.activeModelKey]
+            );
+        },
+        resolvePublicationSlot: function(partKey) {
+            if (this.resolvedPlotMode === "regression") {
+                var rKind = this.regressionView === "residuals_pred" ? "residuals_pred" : "obs_pred";
+                if (this.overlayModels) {
+                    return { kind: "comparison", key: rKind };
+                }
+                return { kind: rKind, key: this.activeModelKey };
+            }
+            if (this.resolvedPlotMode === "survival") {
+                var sKind = this.survivalView === "hr_forest" ? "hr_forest" : "km_curve";
+                return { kind: sKind, key: this.activeModelKey };
+            }
+            if (this.classificationView === "pr") {
+                if (this.overlayModels) {
+                    return { kind: "pr_comparison", key: "comparison" };
+                }
+                return { kind: "pr_curves", key: this.activeModelKey };
+            }
+            if (this.overlayModels) {
+                return { kind: "comparison", key: "comparison" };
+            }
+            if (this.ovoToggle[partKey] === "ovo" && this.hasMulticlassOvo(partKey)) {
+                return { kind: "auc_roc_multiclass", key: this.activeModelKey };
+            }
+            return { kind: "auc_roc", key: this.activeModelKey };
+        },
+        resolvePublicationUrl: function(partKey) {
+            var slot = this.resolvePublicationSlot(partKey);
+            var sec = this.plotUrls[partKey];
+            if (!sec || !sec[slot.kind]) return "";
+            return sec[slot.kind][slot.key] || "";
+        },
+        resolvePublicationSvg: function(partKey) {
+            var slot = this.resolvePublicationSlot(partKey);
+            var aKey = buildAssetKey(partKey, slot.kind, slot.key);
+            return this._svgStore ? (this._svgStore[aKey] || "") : "";
+        },
+        buildPublicationSvgGetter: function(partKey) {
+            var self = this;
+            return function() {
+                return self.resolvePublicationSvg(partKey);
+            };
+        },
+        downloadPublicationSvg: function(partKey) {
+            var svgB64 = this.resolvePublicationSvg(partKey);
+            if (!svgB64) {
+                this.$message.warning("SVG asset is not available for this figure.");
+                return;
+            }
+            var slot = this.resolvePublicationSlot(partKey);
+            downloadBase64Svg(svgB64, "pandora_" + partKey + "_" + slot.kind + "_" + slot.key + ".svg");
+        },
+        cancelPlotRequest: function() {
+            this._reqSeq += 1;
+            if (this._cancelSource) {
+                this._cancelSource.cancel("Evaluation plot request cancelled");
+                this._cancelSource = null;
+            }
+            this.loadingPlot = false;
+        },
+        cancelDescribeRequest: function() {
+            if (this._describeCancelSource) {
+                this._describeCancelSource.cancel("Describe request cancelled");
+                this._describeCancelSource = null;
+            }
+            this.describeLoading = false;
+        },
+        clearPlotAssets: function() {
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
             this._pngStore = Object.create(null);
+            this._svgResolvers = Object.create(null);
             this.plotUrls = EMPTY_PLOT_URLS;
             this.svgAvailability = Object.freeze({});
             this.trainingModelKeys = [];
@@ -1512,229 +1750,21 @@ export default {
             this.isPlotCached = false;
             this.plotCachedAt = 0;
         },
-        cancelPlotRequest() {
-            this._reqSeq += 1;
-            if (this._cancelSource) {
-                this._cancelSource.cancel("Cancelled by user");
-                this._cancelSource = null;
-            }
-            this.loadingPlot = false;
-            this.$message({
-                type: "info",
-                message: "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
-                duration: 5000,
-            });
-        },
-        cancelDescribeRequest() {
-            if (this._describeCancelSource) {
-                this._describeCancelSource.cancel("Describe dialog closed");
-                this._describeCancelSource = null;
-            }
-            this.describeLoading = false;
-        },
-        scheduleDirtyOrRefresh() {
-            if (this.isTabDisabled || this.selectedModelsIDs.length === 0) {
-                this._isDirty = false;
+        scheduleDirtyOrRefresh: function() {
+            this.plotErrorMessage = "";
+            if (this.isTabDisabled || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
+                this.cancelPlotRequest();
                 this.clearPlotAssets();
                 return;
             }
             if (!this._isViewActive) {
                 this._isDirty = true;
-                this._reqSeq += 1;
-                if (this._cancelSource) {
-                    this._cancelSource.cancel("Tab inactive");
-                    this._cancelSource = null;
-                }
-                this.loadingPlot = false;
+                this.cancelPlotRequest();
                 return;
             }
             this._debouncedFetch();
         },
-        copyToClipboard(event) {
-            const textToCopy = this.describeResult || "";
-            if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard
-                    .writeText(textToCopy)
-                    .then(() => {
-                        this.$message({
-                            message: "Description copied to clipboard!",
-                            type: "success",
-                        });
-                    })
-                    .catch((error) => {
-                        console.error("Copy failed, falling back:", error);
-                        clipboard(textToCopy, event);
-                    });
-            } else {
-                clipboard(textToCopy, event);
-            }
-        },
-        openDescribeDialog() {
-            if (!this.hasAnyRenderedPlot || this.loadingPlot) {
-                return;
-            }
-            this.describeResult = null;
-            this.describeError = "";
-            this.showDescribeDialog = true;
-            this.describeOpenAI();
-        },
-        /** Collect ONLY the currently active model's PNG images from off-reactive _pngStore */
-        collectActiveModelImages() {
-            var images = [];
-            var seen = Object.create(null);
-            var addIfPresent = (section, kind, modelKey) => {
-                if (!modelKey || !this._pngStore) {
-                    return;
-                }
-                var k = buildAssetKey(section, kind, modelKey);
-                var raw = this._pngStore[k];
-                if (typeof raw === "string" && raw.length > 0 && !seen[k]) {
-                    var clean = stripBase64Prefix(raw);
-                    if (clean) {
-                        seen[k] = true;
-                        images.push(clean);
-                    }
-                }
-            };
-
-            var trKey = this.activeTabTraining;
-            var teKey = this.activeTabTesting;
-
-            if (trKey) {
-                var trKind = this.trainingTabsInner === "multi" ? "auc_roc_multiclass" : this.trainingTabsInner === "comparison" ? "comparison" : "auc_roc";
-                addIfPresent("training", trKind, trKind === "comparison" ? "comparison" : trKey);
-                if (trKind !== "auc_roc") {
-                    addIfPresent("training", "auc_roc", trKey);
-                }
-            }
-            if (teKey) {
-                var teKind = this.testingTabsInner === "multi" ? "auc_roc_multiclass" : this.testingTabsInner === "comparison" ? "comparison" : "auc_roc";
-                addIfPresent("testing", teKind, teKind === "comparison" ? "comparison" : teKey);
-                if (teKind !== "auc_roc") {
-                    addIfPresent("testing", "auc_roc", teKey);
-                }
-            }
-            return images;
-        },
-        describeOpenAI() {
-            this.cancelDescribeRequest();
-            var images = this.collectActiveModelImages();
-            if (images.length === 0) {
-                this.describeError = "No active ROC plot images are available to describe.";
-                return;
-            }
-
-            var modelsList = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
-            var activeModelName = this.activeTabTesting || this.activeTabTraining || "";
-            var selectedModels = modelsList.filter((item) => this.selectedModelsIDs.indexOf(item.modelID) !== -1);
-            var activeOnly = selectedModels.filter(function (item) {
-                return item && item.modelName === activeModelName;
-            });
-            var targetModels = activeOnly.length > 0 ? activeOnly : selectedModels;
-
-            var selOpts =
-                this.jobDetailsData && this.jobDetailsData.queueDetails && this.jobDetailsData.queueDetails.selectedOptions
-                    ? this.jobDetailsData.queueDetails.selectedOptions
-                    : {};
-
-            var selectedModelsText = "Model Building Details:\n";
-            var preProcess = Array.isArray(selOpts.preProcess) ? selOpts.preProcess.join(", ") : selOpts.preProcess || "N/A";
-            selectedModelsText += "- Preprocessing: " + preProcess + "\n";
-
-            var partitionSplit = selOpts.partitionSplit || "N/A";
-            selectedModelsText += "- Partition Split (Training/Testing): " + partitionSplit + "%\n";
-
-            var outcome = Array.isArray(selOpts.outcome)
-                ? selOpts.outcome
-                      .map(function (item) {
-                          return item.original;
-                      })
-                      .join(", ")
-                : selOpts.outcome || "N/A";
-            selectedModelsText += "- Outcome Column: " + outcome + "\n";
-            if (activeModelName) {
-                selectedModelsText += "- Active ROC Model Tab: " + activeModelName + "\n";
-            }
-            selectedModelsText += "\n---\n";
-
-            var varImpList = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
-            targetModels.forEach(function (model) {
-                selectedModelsText += "Model ID: " + model.modelName + "\n";
-                selectedModelsText += "Processing Time: " + (model.processing_time || "N/A") + " ms\n";
-                selectedModelsText += "Training Time: " + (model.training_time || "N/A") + " ms\n";
-
-                if (model.packageDetails && model.packageDetails.citations) {
-                    selectedModelsText += "Citations:\n- " + model.packageDetails.citations + "\n";
-                }
-
-                if (model.performance && Object.keys(model.performance).length > 0) {
-                    selectedModelsText += "Performance Metrics:\n";
-                    Object.keys(model.performance).forEach(function (metricKey) {
-                        selectedModelsText += "- " + metricKey + ": " + model.performance[metricKey] + "\n";
-                    });
-                }
-
-                var topVariables = varImpList
-                    .filter(function (variable) {
-                        return variable.model_id === model.modelID;
-                    })
-                    .slice()
-                    .sort(function (a, b) {
-                        return a.rank - b.rank;
-                    })
-                    .slice(0, 10);
-
-                if (topVariables.length > 0) {
-                    selectedModelsText += "Top 10 Variable Importance for " + model.modelName + ":\n";
-                    topVariables.forEach(function (variable) {
-                        selectedModelsText += "- Feature: " + variable.original + ", Rank: " + variable.rank + ", Score: " + variable.score_perc + "%\n";
-                    });
-                }
-
-                selectedModelsText += "\n---\n";
-            });
-
-            var source = axios.CancelToken.source();
-            this._describeCancelSource = source;
-            this.describeLoading = true;
-            this.describeError = "";
-
-            openaiApi({ type: "AUCROC", value: selectedModelsText, images: images }, { cancelToken: source.token })
-                .then((response) => {
-                    this._describeCancelSource = null;
-                    this.describeLoading = false;
-                    this.describeResult = response && response.data ? response.data.message : "";
-                })
-                .catch((error) => {
-                    if (axios.isCancel(error)) {
-                        return;
-                    }
-                    this._describeCancelSource = null;
-                    this.describeLoading = false;
-                    this.describeError = this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
-                        type: "error",
-                    });
-                    console.error(error);
-                });
-        },
-        redrawImage(forceRefresh) {
-            if (this.isTabDisabled === false) {
-                this.handleFetchSummaryPlots(forceRefresh === true);
-            }
-        },
-        downloadRawData() {
-            if (!this.saveObjectHash) {
-                return;
-            }
-            const downloadLink =
-                this.$store.getters.user_settings_server_address_plots +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(this.saveObjectHash);
-            window.open(downloadLink, "_blank");
-        },
-        parseSectionPlots(sectionName, sectionObj, svgAvailMap) {
+        parseSectionPlots: function(sectionName, sectionObj, svgAvailMap) {
             var kindUrls = {
                 auc_roc: {},
                 auc_roc_multiclass: {},
@@ -1749,7 +1779,6 @@ export default {
             if (!sectionObj || typeof sectionObj !== "object") {
                 return { urls: kindUrls, modelKeys: [] };
             }
-
             var kindNames = [
                 "auc_roc",
                 "auc_roc_multiclass",
@@ -1778,7 +1807,6 @@ export default {
                         }
                     }
                 }
-
                 if (pngGroup && typeof pngGroup === "object") {
                     var pngKeys = Object.keys(pngGroup);
                     for (var p = 0; p < pngKeys.length; p++) {
@@ -1791,8 +1819,6 @@ export default {
                         }
                     }
                 }
-
-                // Fallback to SVG Blob URL if PNG is absent but SVG is valid
                 if (svgGroup && typeof svgGroup === "object") {
                     var fallbackKeys = Object.keys(svgGroup);
                     for (var f = 0; f < fallbackKeys.length; f++) {
@@ -1806,13 +1832,11 @@ export default {
 
             var modelKeySet = Object.create(null);
             var modelKeys = [];
-            var pushKeys = function (obj) {
-                if (!obj || typeof obj !== "object") {
-                    return;
-                }
+            var pushKeys = function(obj) {
+                if (!obj || typeof obj !== "object") return;
                 var ks = Object.keys(obj);
                 for (var i = 0; i < ks.length; i++) {
-                    if (!modelKeySet[ks[i]]) {
+                    if (ks[i] !== "comparison" && !modelKeySet[ks[i]]) {
                         modelKeySet[ks[i]] = true;
                         modelKeys.push(ks[i]);
                     }
@@ -1825,18 +1849,15 @@ export default {
             pushKeys(kindUrls.residuals_pred);
             pushKeys(kindUrls.km_curve);
             pushKeys(kindUrls.hr_forest);
-            if (modelKeys.length === 0 && (kindUrls.comparison.comparison || kindUrls.comparison.obs_pred || kindUrls.comparison.km_curve || kindUrls.pr_comparison.comparison)) {
-                modelKeys.push("comparison");
-            }
 
             return { urls: kindUrls, modelKeys: modelKeys };
         },
-        handleFetchSummaryPlots(forceRefresh) {
+        handleFetchSummaryPlots: function(forceRefresh) {
             if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
                 return;
             }
             if (this._cancelSource) {
-                this._cancelSource.cancel("Superseded ROC plot request");
+                this._cancelSource.cancel("Superseded evaluation plot request");
             }
             var source = axios.CancelToken.source();
             this._cancelSource = source;
@@ -1864,6 +1885,7 @@ export default {
                 })
                 : query;
             var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+            var self = this;
 
             withPlotCache(
                 "/plots/model-summary/render-plot/multi-class",
@@ -1873,142 +1895,81 @@ export default {
                 },
                 { forceRefresh: shouldForce, userId: userId }
             )
-                .then((result) => {
-                    if (reqSeq !== this._reqSeq) {
-                        return;
-                    }
-                    this._cancelSource = null;
+                .then(function(result) {
+                    if (reqSeq !== self._reqSeq) return;
+                    self._cancelSource = null;
                     var response = result && result.response ? result.response : result;
                     var wasCached = Boolean(result && result.cached);
                     var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
                     var respData = response && response.data ? response.data.message : null;
 
-                    // Snapshot preferred model & inner sub-tabs BEFORE clearing plot assets
-                    var desiredTr = this.activeTabTraining || this._savedActiveTabTraining || "";
-                    var desiredTe = this.activeTabTesting || this._savedActiveTabTesting || "";
-                    var desiredTrInner = this.trainingTabsInner || this._savedTrainingTabsInner || "single";
-                    var desiredTeInner = this.testingTabsInner || this._savedTestingTabsInner || "single";
-
-                    // Clear stale model keys & revoke old Blob URLs before populating new response
-                    this.clearPlotAssets();
+                    var prevModel = self.activeModelKey;
+                    var prevClass = self.activeTargetClass;
+                    self.clearPlotAssets();
 
                     var svgAvailMap = {};
                     if (respData && typeof respData === "object") {
-                        this.rawResponseData = respData;
-                        var trParsed = this.parseSectionPlots("training", respData.training, svgAvailMap);
-                        var teParsed = this.parseSectionPlots("testing", respData.testing, svgAvailMap);
+                        self.rawResponseData = respData;
+                        var trParsed = self.parseSectionPlots("training", respData.training, svgAvailMap);
+                        var teParsed = self.parseSectionPlots("testing", respData.testing, svgAvailMap);
 
-                        this.plotUrls = Object.freeze({
+                        self.plotUrls = Object.freeze({
                             training: Object.freeze(trParsed.urls),
                             testing: Object.freeze(teParsed.urls)
                         });
-                        this.svgAvailability = Object.freeze(svgAvailMap);
-                        this.trainingModelKeys = trParsed.modelKeys;
-                        this.testingModelKeys = teParsed.modelKeys;
-                        this.saveObjectHash =
-                            typeof respData.saveObjectHash === "string" && respData.saveObjectHash.length > 0 ? respData.saveObjectHash : "";
-                        this.isPlotCached = wasCached && (trParsed.modelKeys.length > 0 || teParsed.modelKeys.length > 0);
-                        this.plotCachedAt = this.isPlotCached ? cachedAt : 0;
+                        self.svgAvailability = Object.freeze(svgAvailMap);
+                        self.trainingModelKeys = trParsed.modelKeys;
+                        self.testingModelKeys = teParsed.modelKeys;
+                        self.saveObjectHash = typeof respData.saveObjectHash === "string" ? respData.saveObjectHash : "";
+                        self.isPlotCached = wasCached && (trParsed.modelKeys.length > 0 || teParsed.modelKeys.length > 0);
+                        self.plotCachedAt = self.isPlotCached ? cachedAt : 0;
 
-                        this.activeTabTraining =
-                            desiredTr && trParsed.modelKeys.indexOf(desiredTr) !== -1
-                                ? desiredTr
-                                : trParsed.modelKeys[0] || "";
-                        this.activeTabTesting =
-                            desiredTe && teParsed.modelKeys.indexOf(desiredTe) !== -1
-                                ? desiredTe
-                                : teParsed.modelKeys[0] || "";
-
-                        // Restore active inner sub-tab when valid and never leave it stuck on a disabled pane
-                        this.trainingTabsInner = this.resolveValidInnerTab("training", this.activeTabTraining, desiredTrInner);
-                        this.testingTabsInner = this.resolveValidInnerTab("testing", this.activeTabTesting, desiredTeInner);
-                        if (this.activeTabTraining) {
-                            this._savedActiveTabTraining = this.activeTabTraining;
+                        // Ensure best non-flat model is selected first (NEVER default to flat rpart stump!)
+                        var validPills = self.rankedModelPills;
+                        var validIds = validPills.map(function(p) {
+                            return p.id;
+                        });
+                        if (prevModel && validIds.indexOf(prevModel) !== -1) {
+                            // If previously selected model was a flat stump and a non-flat model exists, upgrade only if not explicitly chosen
+                            self.activeModelKey = prevModel;
+                        } else {
+                            self.activeModelKey = self.bestNonFlatModelId || (validIds[0] || "");
                         }
-                        if (this.activeTabTesting) {
-                            this._savedActiveTabTesting = this.activeTabTesting;
+                        if (validIds.length <= 1) {
+                            self.overlayModels = false;
                         }
-                        this._savedTrainingTabsInner = this.trainingTabsInner;
-                        this._savedTestingTabsInner = this.testingTabsInner;
-                        this.persistRocState();
 
-                        // Initialize interactive cutoff explorer defaults when present
-                        this.syncCutoffDefaults();
+                        var clsNames = self.availableClassNames;
+                        var primCls = respData.structured && respData.structured.primaryClass ? String(respData.structured.primaryClass) : "";
+                        if (prevClass && clsNames.indexOf(prevClass) !== -1) {
+                            self.activeTargetClass = prevClass;
+                        } else if (primCls && clsNames.indexOf(primCls) !== -1) {
+                            self.activeTargetClass = primCls;
+                        } else {
+                            self.activeTargetClass = clsNames[0] || "";
+                        }
 
-                        if (trParsed.modelKeys.length === 0 && teParsed.modelKeys.length === 0) {
-                            this.plotErrorMessage = "No evaluation plots could be generated for the selected models.";
+                        self.persistRocState();
+                        if (validIds.length === 0 && !respData.structured) {
+                            self.plotErrorMessage = "No evaluation diagnostics could be generated for the selected models.";
                         }
                     } else {
-                        this.plotErrorMessage = "No evaluation plot data returned by the server.";
+                        self.plotErrorMessage = "No evaluation diagnostic data returned by the server.";
                     }
-
-                    this.loadingPlot = false;
+                    self.loadingPlot = false;
                 })
-                .catch((error) => {
-                    if (axios.isCancel(error)) {
-                        return;
-                    }
-                    if (reqSeq !== this._reqSeq) {
-                        return;
-                    }
-                    this._cancelSource = null;
-                    this.plotErrorMessage = this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
-                        type: "error"
-                    });
-                    console.log(error);
-                    this.loadingPlot = false;
+                .catch(function(error) {
+                    if (axios.isCancel(error)) return;
+                    if (reqSeq !== self._reqSeq) return;
+                    self._cancelSource = null;
+                    self.plotErrorMessage = self.$t("globals.errors.request_general");
+                    self.loadingPlot = false;
                 });
         },
-        getSvgResolver(section, kind, modelKey) {
-            var self = this;
-            var key = buildAssetKey(section, kind, modelKey);
-            if (!this._svgResolvers) {
-                this._svgResolvers = Object.create(null);
-            }
-            if (!this._svgResolvers[key]) {
-                this._svgResolvers[key] = function () {
-                    return self._svgStore ? self._svgStore[key] || "" : "";
-                };
-            }
-            return this._svgResolvers[key];
-        },
-        downloadPlotImage(section, kind, modelKey) {
-            if (!this._svgStore) {
-                return;
-            }
-            var svgB64 = this._svgStore[buildAssetKey(section, kind, modelKey)];
-            if (!svgB64) {
-                return;
-            }
-            var fileName = this.$options.name + "_" + section + "_" + kind + "_" + modelKey + ".svg";
-            var ok = downloadBase64Svg(svgB64, fileName);
-            if (!ok) {
-                this.$message.error("Unable to export SVG file.");
-            }
-        },
-        syncCutoffDefaults() {
-            var models = this.cutoffModelOptions;
-            if (models.length === 0 && this.cutoffSplit === "testing") {
-                this.cutoffSplit = "training";
-                models = this.cutoffModelOptions;
-            }
-            if (models.length > 0 && models.indexOf(this.cutoffModel) === -1) {
-                this.cutoffModel = models[0];
-            }
-            var classes = this.cutoffClassOptions;
-            if (classes.length > 0 && classes.indexOf(this.cutoffClass) === -1) {
-                this.cutoffClass = classes[0];
-            }
-        },
-        applyCutoffPreset(presetKey) {
+        applyCutoffPreset: function(presetKey) {
             var cfg = this.activeCutoffConfig;
-            if (!cfg) {
-                return;
-            }
-            var presets = cfg.presets || {};
-            var target = presets[presetKey];
+            if (!cfg || !cfg.presets) return;
+            var target = cfg.presets[presetKey];
             if (typeof target === "number" && !isNaN(target)) {
                 this.cutoffThreshold = Number(target.toFixed(2));
             } else if (target && typeof target === "object" && typeof target.threshold === "number") {
@@ -2017,7 +1978,119 @@ export default {
                 this.cutoffThreshold = 0.5;
             }
         },
-        formatCiBracket(lo, hi) {
+        downloadRawData: function() {
+            if (!this.saveObjectHash) return;
+            downloadSavedObject(this.saveObjectHash).catch(function() {});
+        },
+        copyToClipboard: function(event) {
+            var textToCopy = this.describeResult || "";
+            var self = this;
+            if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard
+                    .writeText(textToCopy)
+                    .then(function() {
+                        self.$message({ message: "Description copied to clipboard!", type: "success" });
+                    })
+                    .catch(function() {
+                        clipboard(textToCopy, event);
+                    });
+            } else {
+                clipboard(textToCopy, event);
+            }
+        },
+        collectActiveModelImages: function() {
+            var images = [];
+            var seen = Object.create(null);
+            var self = this;
+            var addPart = function(partKey) {
+                var slot = self.resolvePublicationSlot(partKey);
+                var k = buildAssetKey(partKey, slot.kind, slot.key);
+                var raw = self._pngStore ? self._pngStore[k] : "";
+                if (typeof raw === "string" && raw.length > 0 && !seen[k]) {
+                    var clean = stripBase64Prefix(raw);
+                    if (clean) {
+                        seen[k] = true;
+                        images.push(clean);
+                    }
+                }
+            };
+            addPart("testing");
+            addPart("training");
+            return images;
+        },
+        openDescribeDialog: function() {
+            if (!this.hasAnyRenderedPlot || this.loadingPlot) return;
+            this.describeResult = null;
+            this.describeError = "";
+            this.showDescribeDialog = true;
+            this.describeOpenAI();
+        },
+        describeOpenAI: function() {
+            this.cancelDescribeRequest();
+            var images = this.collectActiveModelImages();
+            if (images.length === 0) {
+                this.describeError = "No publication PNG image is available for AI description.";
+                return;
+            }
+            var modelsList = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
+            var activeModelName = this.activeModelKey || "";
+            var selectedIds = this.selectedModelsIDs;
+            var selectedModels = modelsList.filter(function(item) {
+                return selectedIds.indexOf(item.modelID) !== -1;
+            });
+            var activeOnly = selectedModels.filter(function(item) {
+                return item && item.modelName === activeModelName;
+            });
+            var targetModels = activeOnly.length > 0 ? activeOnly : selectedModels;
+
+            var selectedModelsText = "Diagnostic Evaluation Context:\n- Active Model: " + (activeModelName || "Comparison") + "\n---\n";
+            var varImpList = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
+            targetModels.forEach(function(model) {
+                selectedModelsText += "Model: " + model.modelName + "\n";
+                if (model.performance) {
+                    Object.keys(model.performance).forEach(function(mk) {
+                        selectedModelsText += "- " + mk + ": " + model.performance[mk] + "\n";
+                    });
+                }
+                var topVars = varImpList
+                    .filter(function(v) {
+                        return v.model_id === model.modelID;
+                    })
+                    .slice(0, 8);
+                if (topVars.length > 0) {
+                    selectedModelsText += "Top Variables:\n";
+                    topVars.forEach(function(v) {
+                        selectedModelsText += "- " + v.original + " (" + v.score_perc + "%)\n";
+                    });
+                }
+                selectedModelsText += "\n---\n";
+            });
+
+            var source = axios.CancelToken.source();
+            this._describeCancelSource = source;
+            this.describeLoading = true;
+            this.describeError = "";
+            var self = this;
+
+            openaiApi({ type: "AUCROC", value: selectedModelsText, images: images }, { cancelToken: source.token })
+                .then(function(response) {
+                    self._describeCancelSource = null;
+                    self.describeLoading = false;
+                    self.describeResult = response && response.data ? response.data.message : "";
+                })
+                .catch(function(error) {
+                    if (axios.isCancel(error)) return;
+                    self._describeCancelSource = null;
+                    self.describeLoading = false;
+                    self.describeError = self.$t("globals.errors.request_general");
+                });
+        },
+        redrawImage: function(forceRefresh) {
+            if (!this.isTabDisabled) {
+                this.handleFetchSummaryPlots(forceRefresh === true);
+            }
+        },
+        formatCiBracket: function(lo, hi) {
             if (lo === null || typeof lo === "undefined" || hi === null || typeof hi === "undefined") {
                 return "-";
             }
@@ -2026,30 +2099,28 @@ export default {
             }
             return "[" + Number(lo).toFixed(3) + ", " + Number(hi).toFixed(3) + "]";
         },
-        formatEvalNum(val, decimals) {
+        formatEvalNum: function(val, decimals) {
             if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
                 return "-";
             }
             return Number(val).toFixed(decimals || 3);
         },
-        formatEvalPct(val) {
+        formatEvalPct: function(val) {
             if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
                 return "-";
             }
             var n = Number(val);
             return (n <= 1 ? n * 100 : n).toFixed(1) + "%";
         },
-        formatEvalP(val) {
+        formatEvalP: function(val) {
             if (val === null || typeof val === "undefined" || val === "" || isNaN(Number(val))) {
                 return "-";
             }
             var n = Number(val);
-            if (n < 0.0001) {
-                return n.toExponential(2);
-            }
+            if (n < 0.0001) return n.toExponential(2);
             return n.toFixed(4);
         },
-        formatHrCi(row) {
+        formatHrCi: function(row) {
             if (!row || typeof row.hazardRatio !== "number" || isNaN(row.hazardRatio)) {
                 return "-";
             }
@@ -2061,301 +2132,617 @@ export default {
         }
     },
     watch: {
-        isActive(active) {
+        isActive: function(active) {
             this._isViewActive = Boolean(active);
             if (active) {
                 this.syncViewRouteQuery();
             }
             if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
                 this._isDirty = false;
-                this.handleFetchSummaryPlots();
+                this.handleFetchSummaryPlots(false);
             }
         },
-        evalViewMode() {
+        evalViewMode: function() {
             if (!this._isHydratingRoc) {
                 this.persistRocState();
                 this.syncViewRouteQuery();
             }
         },
-        activeTabTraining(val) {
-            if (this._isHydratingRoc) {
-                return;
-            }
-            if (typeof val === "string" && val && this.trainingModelKeys.indexOf(val) !== -1) {
-                this._savedActiveTabTraining = val;
-                this.persistRocState();
-            }
-        },
-        activeTabTesting(val) {
-            if (this._isHydratingRoc) {
-                return;
-            }
-            if (typeof val === "string" && val && this.testingModelKeys.indexOf(val) !== -1) {
-                this._savedActiveTabTesting = val;
-                this.persistRocState();
-            }
-        },
-        trainingTabsInner(val) {
-            if (this._isHydratingRoc) {
-                return;
-            }
-            if (typeof val === "string" && VALID_INNER_TABS.indexOf(val) !== -1) {
-                this._savedTrainingTabsInner = val;
-                this.persistRocState();
-            }
-        },
-        testingTabsInner(val) {
-            if (this._isHydratingRoc) {
-                return;
-            }
-            if (typeof val === "string" && VALID_INNER_TABS.indexOf(val) !== -1) {
-                this._savedTestingTabsInner = val;
+        stageMode: function() {
+            if (!this._isHydratingRoc) {
                 this.persistRocState();
             }
         },
         settingsForm: {
             deep: true,
-            handler() {
+            handler: function() {
                 if (!this._isHydratingRoc && this._debouncedPersist) {
                     this._debouncedPersist();
                 }
             }
         },
-        cutoffSplit() {
-            this.syncCutoffDefaults();
-        },
-        cutoffModel() {
-            this.syncCutoffDefaults();
-        },
-        /** Watch for model selection change (gated by active-tab dirty flag + 250ms debounce) */
-        selectedModelsIDs(newVal) {
+        selectedModelsIDs: function(newVal) {
             var nextSig = arraySig(newVal);
-            if (nextSig === this._lastModelsSig) {
-                return;
-            }
+            if (nextSig === this._lastModelsSig) return;
             this._lastModelsSig = nextSig;
             this.scheduleDirtyOrRefresh();
         },
-        selectedFeatureSetId(newVal) {
+        selectedFeatureSetId: function(newVal) {
             var nextSplit = Number(newVal) || 0;
-            if (nextSplit === this._lastSplitId) {
-                return;
-            }
+            if (nextSplit === this._lastSplitId) return;
             this._lastSplitId = nextSplit;
             this.hydrateRocState(false);
             this.syncViewRouteQuery();
             this.scheduleDirtyOrRefresh();
         },
-        selectedOutcomeOptionsIDs(newVal) {
+        selectedOutcomeOptionsIDs: function(newVal) {
             var nextSig = arraySig(newVal);
-            if (nextSig === this._lastOutcomeSig) {
-                return;
-            }
+            if (nextSig === this._lastOutcomeSig) return;
             this._lastOutcomeSig = nextSig;
             this.settingsForm.selectedOutcomeOptionsIDs = Array.isArray(newVal) && newVal.length > 0 ? newVal.slice() : [0];
             this.persistRocState();
             this.scheduleDirtyOrRefresh();
         },
-        /** Once tab is enabled lets load the data */
-        isTabDisabled(newVal) {
+        isTabDisabled: function(newVal) {
             if (newVal === false) {
                 this.syncViewRouteQuery();
                 this.scheduleDirtyOrRefresh();
             }
-        },
-    },
+        }
+    }
 };
 </script>
+
 <style rel="stylesheet/scss" lang="scss" scoped>
-.roc-toolbar {
+.roc-workbench {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.roc-toolbar-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.roc-toolbar-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px 12px;
-    margin-bottom: 12px;
-    padding: 8px 10px;
-    background-color: #f8fafc;
-    border: 1px solid #e6e8f0;
-    border-radius: 6px;
+}
 
-    .roc-view-switcher {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
+.roc-toolbar-bottom {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.roc-model-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.roc-model-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    .rmp-rank {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #64748b;
     }
 
-    .toolbar-label {
-        font-size: 12px;
+    .rmp-metric {
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        color: #1e293b;
+        font-size: 10.5px;
+        font-weight: 600;
+    }
+
+    &:hover {
+        border-color: #94a3b8;
+        background: #ffffff;
+    }
+
+    &.is-flat {
+        border-style: dashed;
+        opacity: 0.85;
+
+        .rmp-metric {
+            background: #fef3c7;
+            color: #92400e;
+        }
+    }
+
+    &.is-active {
+        background: #1e40af;
+        border-color: #1d4ed8;
+        color: #ffffff;
+
+        .rmp-rank {
+            color: #bfdbfe;
+        }
+
+        .rmp-metric {
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+        }
+    }
+
+    &.is-overlay-pill.is-active {
+        background: #0f766e;
+        border-color: #0d9488;
+    }
+}
+
+.roc-top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.roc-inline-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    .rif-lbl {
+        font-size: 11.5px;
         font-weight: 600;
         color: #475569;
     }
+}
 
-    .roc-toolbar-actions {
-        display: inline-flex;
-        flex-wrap: wrap;
+.roc-style-drawer {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+
+    .rsd-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 8px 12px;
+    }
+
+    .rsd-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+
+        label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        &.rsd-switch {
+            justify-content: center;
+        }
+    }
+
+    .rsd-footer {
+        margin-top: 10px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+}
+
+.roc-diag-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.roc-diag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+
+    &.is-active {
+        background: #2563eb;
+        border-color: #1d4ed8;
+        color: #ffffff;
+    }
+}
+
+.roc-stage-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.roc-flat-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    color: #92400e;
+    font-size: 12.5px;
+
+    .rfb-copy {
+        display: flex;
         align-items: center;
+        gap: 8px;
+    }
+}
+
+.roc-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.roc-kpi-card {
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid #94a3b8;
+    border-radius: 10px;
+    min-width: 0;
+
+    &.is-primary {
+        border-left-color: #2563eb;
+        background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+    }
+    &.is-emerald {
+        border-left-color: #10b981;
+    }
+    &.is-indigo {
+        border-left-color: #6366f1;
+    }
+    &.is-amber {
+        border-left-color: #f59e0b;
+    }
+
+    .rkpi-eyebrow {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+        margin-bottom: 4px;
+    }
+
+    .rkpi-main {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px;
+    }
+
+    .rkpi-val {
+        font-size: 15.5px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .rkpi-badge {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .rkpi-sub {
+        margin-top: 4px;
+        font-size: 11.5px;
+        color: #64748b;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.roc-interactive-grid,
+.roc-pub-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+
+    &.is-dual {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.roc-pub-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+
+    .rph-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+    }
+}
+
+.roc-cutoff-workbench-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+}
+
+.rcw-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+
+    .rcw-title {
+        display: block;
+        font-size: 13.5px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .rcw-sub {
+        font-size: 11.5px;
+        color: #64748b;
+    }
+
+    .rcw-presets {
+        display: flex;
+        flex-wrap: wrap;
         gap: 6px;
     }
 }
 
-.roc-eval-row {
-    > .el-col {
-        margin-bottom: 16px;
-    }
-}
-
-.roc-panel-card {
-    background-color: #ffffff;
-    border: 1px solid #e6e8f0;
-    border-radius: 6px;
-    padding: 10px 12px 12px;
-    text-align: left;
-}
-
-.roc-section-title {
-    padding-bottom: 6px;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: #2c2e3e;
-    border-bottom: 1px solid #eef0f6;
-    margin-bottom: 6px;
-}
-
-.roc-model-tabs {
-    /deep/ > .el-tabs__header {
-        margin-bottom: 8px;
-    }
-}
-
-.roc-inner-tabs {
-    /deep/ > .el-tabs__header {
-        margin-bottom: 10px;
-    }
-}
-
-.tab-label-inline {
-    display: inline-flex;
+.rcw-slider-row {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    font-size: 12.5px;
+    gap: 12px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 10px;
+
+    .rcw-slider-lbl {
+        font-size: 12px;
+        color: #334155;
+        min-width: 148px;
+    }
+
+    .rcw-slider-track {
+        flex: 1 1 200px;
+        padding: 0 8px;
+    }
 }
 
-.help-dialog-content {
-    text-align: left;
-    font-size: 15px;
-    line-height: 1.55;
-    word-break: break-word;
+.rcw-metrics-layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 12px;
 }
 
-.describe-dialog-body {
-    min-height: 260px;
+.rcw-cm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(105px, 1fr));
+    gap: 6px;
+    flex: 0 0 240px;
+
+    .cm-box {
+        padding: 7px 10px;
+        border-radius: 8px;
+        border: 1px solid #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        .cm-tag {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        strong {
+            font-size: 16px;
+            color: #0f172a;
+        }
+    }
+
+    .cm-tp,
+    .cm-tn {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+
+    .cm-fp,
+    .cm-fn {
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
 }
 
-.loading-message {
-    text-align: center;
-    padding: 32px 16px;
-    font-size: 14px;
-    color: #6b7280;
+.rcw-op-stats {
+    flex: 1 1 320px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
+
+    .op-chip {
+        padding: 7px 10px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+
+        span {
+            font-size: 10.5px;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        strong {
+            margin-top: 2px;
+            font-size: 14px;
+            color: #0f172a;
+        }
+    }
+}
+
+.rcw-samples-section {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.rcw-samples-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+
+    .rcw-samples-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #1e293b;
+    }
+}
+
+.explain-sample-link {
+    padding: 0;
+    font-weight: 600;
+    color: #2563eb;
+}
+
+.roc-tables-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
 }
 
 .mode-metrics-card {
-    margin-bottom: 14px;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    border-color: #e2e8f0;
+
+    /deep/ .el-card__header {
+        padding: 10px 14px;
+        background: #f8fafc;
+    }
+
+    /deep/ .el-card__body {
+        padding: 10px 12px;
+    }
 }
 
 .mode-metrics-header {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: #1e293b;
-}
-
-.cutoff-controls-row,
-.cutoff-preset-btns,
-.cutoff-slider-row {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
 }
 
-.slider-lbl {
-    font-size: 12.5px;
+.pos-delta {
+    color: #059669;
+    font-weight: 700;
+}
+
+.help-dialog-content {
+    font-size: 13px;
+    line-height: 1.55;
     color: #334155;
-    min-width: 175px;
-}
 
-.cutoff-result-layout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 16px;
-}
-
-.cutoff-metric-grid {
-    flex: 1 1 280px;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-    gap: 8px;
-}
-
-.cm-metric-pill {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 8px 10px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-
-    span {
-        font-size: 11px;
-        color: #64748b;
+    p {
+        margin: 0 0 10px;
     }
+}
 
-    strong {
-        font-size: 14px;
+.description-content {
+    max-width: 860px;
+    margin: 0 auto;
+    font-size: 14px;
+    line-height: 1.65;
+    color: #1e293b;
+
+    .desc-heading {
+        margin: 16px 0 6px;
+        font-size: 16px;
         color: #0f172a;
     }
-}
-</style>
-<style rel="stylesheet/scss" lang="scss">
-.roc-full-dialog {
-    color: #000;
-    background-color: #fff;
-    padding: 16px;
 
-    .description-content {
-        text-align: left;
-        font-size: 1.05em;
-        line-height: 1.6;
-        max-height: 78vh;
-        overflow-y: auto;
-        overflow-x: auto;
-        word-break: break-word;
-        padding: 12px;
-        color: #333;
-
-        pre,
-        code,
-        table {
-            max-width: 100%;
-            overflow-x: auto;
-        }
+    .desc-para {
+        margin: 0 0 10px;
     }
 }
 
-@media only screen and (max-width: 767px) {
-    .roc-full-dialog {
-        padding: 8px;
+@media only screen and (max-width: 1199px) {
+    .roc-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .roc-interactive-grid.is-dual,
+    .roc-pub-grid.is-dual {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 
-        .description-content {
-            font-size: 0.95em;
-            padding: 8px;
-        }
+@media only screen and (max-width: 639px) {
+    .roc-kpi-strip {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .rcw-cm-grid {
+        flex: 1 1 100%;
     }
 }
 </style>

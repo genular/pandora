@@ -46,26 +46,187 @@
                                 <el-form-item :label="$t('views.settings.profile_information.phone')">
                                     <el-input name="phone" type="text" prop="phone" v-model="settingsForm.phone"></el-input>
                                 </el-form-item>
-                                <el-form-item :label="$t('views.settings.profile_information.llm_api_key.title')">
-                                    <el-input name="llm_api_key" type="text" prop="llm_api_key" v-model="settingsForm.llm_api_key"></el-input>
+                            </div>
+                            <!-- AI Assistant & Interpretation Section -->
+                            <div class="settings-form-group settings-form-divider ai-provider-section">
+                                <div class="ai-provider-header">
+                                    <div class="ai-provider-title">
+                                        <i class="el-icon-cpu ai-provider-title-icon" aria-hidden="true"></i>
+                                        <span>AI Assistant &amp; Interpretation</span>
+                                    </div>
+                                    <el-button
+                                        v-if="showAgyApiOption"
+                                        type="text"
+                                        size="mini"
+                                        icon="el-icon-refresh"
+                                        class="ai-provider-refresh-btn"
+                                        :loading="assistantStatusLoading"
+                                        title="Refresh local agy-api status"
+                                        aria-label="Refresh local agy-api status"
+                                        @click="loadAssistantStatus(true)"
+                                    >
+                                        Refresh
+                                    </el-button>
+                                </div>
+                                <div
+                                    v-if="showAgyApiOption"
+                                    class="ai-provider-cards"
+                                    role="radiogroup"
+                                    aria-label="AI Assistant Backend"
+                                >
+                                    <button
+                                        ref="providerCardAgy"
+                                        type="button"
+                                        role="radio"
+                                        class="ai-provider-card"
+                                        :class="{ 'is-selected': isAgyApiSelected }"
+                                        :aria-checked="isAgyApiSelected ? 'true' : 'false'"
+                                        :tabindex="isAgyApiSelected ? 0 : -1"
+                                        @click="selectLlmProvider('agy_api')"
+                                        @keydown="onProviderKeydown($event, 'agy_api')"
+                                    >
+                                        <span class="ai-provider-card-top">
+                                            <span class="ai-provider-card-name">Local agy-api (Host)</span>
+                                            <span class="ai-provider-radio-dot" aria-hidden="true"></span>
+                                        </span>
+                                        <span class="ai-provider-badges">
+                                            <span
+                                                class="ai-status-pill"
+                                                :class="agyApiInfo && agyApiInfo.running ? 'is-online' : 'is-offline'"
+                                            >
+                                                <span class="ai-status-dot" aria-hidden="true"></span>
+                                                <span>{{ agyApiOnlineLabel }}</span>
+                                            </span>
+                                            <span
+                                                v-if="agyApiInfo && agyApiInfo.read_only"
+                                                class="ai-meta-tag"
+                                            >
+                                                Read-only sandbox
+                                            </span>
+                                        </span>
+                                    </button>
+                                    <button
+                                        ref="providerCardApi"
+                                        type="button"
+                                        role="radio"
+                                        class="ai-provider-card"
+                                        :class="{ 'is-selected': !isAgyApiSelected }"
+                                        :aria-checked="!isAgyApiSelected ? 'true' : 'false'"
+                                        :tabindex="!isAgyApiSelected ? 0 : -1"
+                                        @click="selectLlmProvider('api')"
+                                        @keydown="onProviderKeydown($event, 'api')"
+                                    >
+                                        <span class="ai-provider-card-top">
+                                            <span class="ai-provider-card-name">External API</span>
+                                            <span class="ai-provider-radio-dot" aria-hidden="true"></span>
+                                        </span>
+                                        <span class="ai-provider-card-desc">
+                                            OpenAI-compatible HTTPS endpoint &amp; personal key
+                                        </span>
+                                    </button>
+                                </div>
+                                <p v-if="showAgyApiOption && agyApiInfo && !agyApiInfo.running" class="ai-provider-offline-hint">
+                                    Start host service: <code>sudo systemctl start agy-api</code>
+                                </p>
+                                <div v-if="agyApiUnavailableWarning" class="ai-provider-warning" role="alert">
+                                    <div class="ai-provider-warning-text">
+                                        <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                                        <span>Local <code>agy-api</code> is currently unavailable on this host or not enabled for your account. Switch back to External API to continue using AI features.</span>
+                                    </div>
+                                    <el-button size="mini" plain class="ai-provider-warning-btn" @click="selectLlmProvider('api')">
+                                        Switch to External API
+                                    </el-button>
+                                </div>
+                                <el-form-item label="Model" class="ai-model-form-item">
+                                    <el-select
+                                        v-if="isAgyApiSelected && showAgyApiOption"
+                                        key="agy-model-select"
+                                        v-model="settingsForm.llm_model"
+                                        filterable
+                                        clearable
+                                        :placeholder="agyModelPlaceholder"
+                                        style="width: 100%;"
+                                    >
+                                        <el-option
+                                            v-for="item in agyApiModels"
+                                            :key="item.id"
+                                            :label="item.label || item.id"
+                                            :value="item.id"
+                                        ></el-option>
+                                    </el-select>
+                                    <el-select
+                                        v-else
+                                        key="api-model-select"
+                                        v-model="settingsForm.llm_model"
+                                        filterable
+                                        allow-create
+                                        default-first-option
+                                        clearable
+                                        :placeholder="'Default (' + defaultApiModel + ')'"
+                                        style="width: 100%;"
+                                    >
+                                        <el-option
+                                            v-for="preset in apiModelPresets"
+                                            :key="preset"
+                                            :label="preset"
+                                            :value="preset"
+                                        ></el-option>
+                                    </el-select>
                                 </el-form-item>
-                                <el-form-item :label="$t('views.settings.profile_information.llm_api_endpoint.title')">
-                                    <el-input name="llm_api_endpoint" type="text" prop="llm_api_endpoint" v-model="settingsForm.llm_api_endpoint"></el-input>
-                                </el-form-item>
+                                <div v-if="isAgyApiSelected" class="ai-local-credentials-note">
+                                    <i class="el-icon-lock ai-local-note-icon" aria-hidden="true"></i>
+                                    <span>
+                                        No external API key or endpoint is needed while using local <code>agy-api</code>.
+                                        <template v-if="hasLlmKey">
+                                            Your saved encrypted key<template v-if="llmApiKeyHint"> ({{ llmApiKeyHint }})</template> remains securely stored untouched.
+                                        </template>
+                                    </span>
+                                </div>
+                                <template v-else>
+                                    <el-form-item :label="$t('views.settings.profile_information.llm_api_key.title')">
+                                        <el-input
+                                            name="llm_api_key"
+                                            type="password"
+                                            show-password
+                                            autocomplete="new-password"
+                                            prop="llm_api_key"
+                                            v-model="settingsForm.llm_api_key"
+                                            :disabled="clearLlmKey"
+                                            :placeholder="llmApiKeyPlaceholder"
+                                        ></el-input>
+                                        <el-checkbox v-if="hasLlmKey" v-model="clearLlmKey" class="llm-key-clear-toggle" @change="onClearLlmKeyChange">
+                                            Remove saved API key
+                                        </el-checkbox>
+                                    </el-form-item>
+                                    <el-form-item :label="$t('views.settings.profile_information.llm_api_endpoint.title')">
+                                        <el-input name="llm_api_endpoint" type="text" prop="llm_api_endpoint" v-model="settingsForm.llm_api_endpoint"></el-input>
+                                    </el-form-item>
+                                </template>
+                            </div>
+                            <!-- Recovery Key Section -->
+                            <div class="settings-form-group settings-form-divider">
                                 <el-form-item :label="$t('views.settings.profile_information.registration_key.title')">
                                     <div class="recovery-key-row">
-                                        <el-input :maxlength="32" name="registration_key" type="text" prop="registration_key" v-model="settingsForm.registration_key"></el-input>
-                                        <el-button size="small" plain icon="el-icon-document-copy" title="Copy recovery key" @click="copyRecoveryKey">Copy</el-button>
+                                        <el-input
+                                            name="registration_key"
+                                            type="text"
+                                            readonly
+                                            :value="recoveryKeyDisplay"
+                                            placeholder="No personal recovery key configured"
+                                        ></el-input>
                                         <el-button size="small" plain icon="el-icon-refresh-right" title="Generate new unique 32-char recovery key" :loading="rotatingKey" @click="handleRotateRecoveryKey">Rotate</el-button>
                                     </div>
-                                    <p v-if="isSharedRecoveryKey" class="recovery-key-warn">
-                                        Shared registration codes cannot reset passwords. Click <strong>Rotate</strong> to generate a unique 32-character personal recovery key.
+                                    <p v-if="showMissingRecoveryKeyWarn" class="recovery-key-warn">
+                                        No personal recovery key is configured. Click <strong>Rotate</strong> to generate a unique 32-character recovery key for password recovery.
                                     </p>
                                 </el-form-item>
                             </div>
                         </el-form>
                         <!-- Action Buttons -->
-                        <div class="settings-card-actions">
+                        <div class="settings-card-actions settings-profile-actions">
+                            <el-button size="medium" plain icon="el-icon-chat-dot-round" class="settings-open-ai-btn" @click="openAiAssistant">
+                                Open AI Assistant
+                            </el-button>
                             <el-button size="medium" type="primary" class="settings-save-btn" :disabled="$config.name == 'production' && $config.isDemoServer == true" @click="updateProfile">
                                 {{ $t("views.settings.profile_information.save_button") }}
                             </el-button>
@@ -141,6 +302,33 @@
                 </el-card>
             </el-col>
         </el-row>
+        <el-dialog
+            title="Save Your New Recovery Key"
+            :visible.sync="recoveryKeyDialogVisible"
+            width="480px"
+            :close-on-click-modal="false"
+            @close="clearOneTimeRecoveryKey"
+        >
+            <el-alert
+                title="This recovery key is shown only once. Copy and store it in a secure location before closing this dialog."
+                type="warning"
+                :closable="false"
+                show-icon
+                style="margin-bottom: 14px;"
+            ></el-alert>
+            <div class="recovery-key-row">
+                <el-input
+                    type="text"
+                    readonly
+                    :value="oneTimeRecoveryKey"
+                    class="recovery-key-once-input"
+                ></el-input>
+                <el-button size="small" type="primary" icon="el-icon-document-copy" @click="copyRecoveryKey">Copy</el-button>
+            </div>
+            <span slot="footer" class="dialog-footer">
+                <el-button type="primary" size="small" @click="recoveryKeyDialogVisible = false">I have saved this key</el-button>
+            </span>
+        </el-dialog>
         <footer class="settings-version-footer">
             <span>PANDORA {{ packageVersion }} ({{ packageEnviroment }})</span>
             <span class="footer-sep" aria-hidden="true">&middot;</span>
@@ -155,7 +343,8 @@ import {
     systemUpdate as ApiSystemUpdate,
     generateSystemLogFileDownloadLink as ApiGenerateSystemLogFileDownloadLink,
     updateUserProfile,
-    rotatePersonalRecoveryKey
+    rotatePersonalRecoveryKey,
+    fetchAssistantStatus
 } from "@/api/backend";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 import { safeSerializeForLog } from "@/utils/helpers";
@@ -177,6 +366,21 @@ export default {
             requestLoading: false,
             rotatingKey: false,
             highlightedSection: null,
+            hasRecoveryKey: false,
+            hasLlmKey: false,
+            llmApiKeyHint: "",
+            clearLlmKey: false,
+            assistantStatusLoading: false,
+            assistantStatus: null,
+            defaultApiModel: "gpt-4o-mini-2024-07-18",
+            apiModelPresets: ["gpt-4o-mini-2024-07-18", "gpt-4o", "gpt-4.1-mini"],
+            draftModelsByProvider: {
+                api: "",
+                agy_api: "",
+            },
+            originalEmail: "",
+            oneTimeRecoveryKey: "",
+            recoveryKeyDialogVisible: false,
             settingsForm: {
                 username: null,
                 email_status: null,
@@ -185,9 +389,10 @@ export default {
                 last_name: null,
                 email: null,
                 phone: null,
-                llm_api_key: null,
+                llm_provider: "api",
+                llm_model: "",
+                llm_api_key: "",
                 llm_api_endpoint: null,
-                registration_key: null,
                 profile_picture: null,
                 account_type: null,
                 oid: null,
@@ -200,6 +405,7 @@ export default {
         if (this.settingsForm.username === null) {
             this.getUserDetails();
         }
+        this.loadAssistantStatus(false);
         this.applyStartIndex();
     },
     beforeDestroy() {
@@ -225,9 +431,52 @@ export default {
         isGlobalAdmin() {
             return parseInt(this.user_role, 10) === 1;
         },
-        isSharedRecoveryKey() {
-            var rk = this.settingsForm && this.settingsForm.registration_key ? String(this.settingsForm.registration_key).trim() : "";
-            return !rk || rk.toLowerCase() === "atomiclab" || rk.length < 16;
+        recoveryKeyDisplay() {
+            return this.hasRecoveryKey ? "Configured (hidden for security)" : "";
+        },
+        showMissingRecoveryKeyWarn() {
+            return this.settingsForm && this.settingsForm.username !== null && !this.hasRecoveryKey;
+        },
+        llmApiKeyPlaceholder() {
+            if (this.clearLlmKey) {
+                return "Will be removed when you save";
+            }
+            if (this.hasLlmKey) {
+                return this.llmApiKeyHint
+                    ? "Saved (" + this.llmApiKeyHint + ") — leave blank to keep"
+                    : "Saved (hidden) — leave blank to keep";
+            }
+            return "Enter API key";
+        },
+        agyApiInfo() {
+            return this.assistantStatus && this.assistantStatus.agy_api ? this.assistantStatus.agy_api : null;
+        },
+        showAgyApiOption() {
+            return Boolean(this.agyApiInfo && this.agyApiInfo.available && this.agyApiInfo.allowed_for_user);
+        },
+        isAgyApiSelected() {
+            return this.settingsForm.llm_provider === "agy_api";
+        },
+        agyApiUnavailableWarning() {
+            return this.isAgyApiSelected && this.assistantStatus !== null && !this.showAgyApiOption;
+        },
+        agyApiModels() {
+            return this.agyApiInfo && Array.isArray(this.agyApiInfo.models) ? this.agyApiInfo.models : [];
+        },
+        agyApiOnlineLabel() {
+            if (!this.agyApiInfo || !this.agyApiInfo.running) {
+                return "Installed — service offline";
+            }
+            var workers = typeof this.agyApiInfo.healthy_workers === "number" ? this.agyApiInfo.healthy_workers : 0;
+            var modelCount = this.agyApiModels.length;
+            return "Online \u00b7 " + workers + "w \u00b7 " + modelCount + " models";
+        },
+        agyModelPlaceholder() {
+            var serverDefault =
+                this.agyApiInfo && typeof this.agyApiInfo.default_model === "string" && this.agyApiInfo.default_model.trim() !== ""
+                    ? this.agyApiInfo.default_model.trim()
+                    : "";
+            return serverDefault ? "Server default (" + serverDefault + ")" : "Server default";
         },
         systemUpdate: {
             get() {
@@ -274,12 +523,102 @@ export default {
         downloadText(filename, text, type = "text/plain;charset=utf-8") {
             downloadTextBlob(text, filename, type);
         },
+        loadAssistantStatus(forceRefresh) {
+            var isRefresh = forceRefresh === true;
+            var params = isRefresh ? { refresh: 1 } : {};
+            this.assistantStatusLoading = true;
+            return fetchAssistantStatus(params, { silentError: true })
+                .then((response) => {
+                    if (response && response.data && response.data.success === true && response.data.message) {
+                        var msg = response.data.message;
+                        this.assistantStatus = msg;
+                        if (typeof msg.default_api_model === "string" && msg.default_api_model.trim() !== "") {
+                            this.defaultApiModel = msg.default_api_model.trim();
+                        }
+                    } else if (isRefresh) {
+                        this.$message.warning("Could not refresh AI assistant status.");
+                    }
+                })
+                .catch(() => {
+                    if (isRefresh) {
+                        this.$message.warning("Could not refresh AI assistant status.");
+                    }
+                })
+                .then(() => {
+                    this.assistantStatusLoading = false;
+                });
+        },
+        selectLlmProvider(provider) {
+            var next = provider === "agy_api" ? "agy_api" : "api";
+            var current = this.settingsForm.llm_provider === "agy_api" ? "agy_api" : "api";
+            if (next === current) {
+                return;
+            }
+            this.draftModelsByProvider[current] =
+                typeof this.settingsForm.llm_model === "string" ? this.settingsForm.llm_model.trim() : "";
+            this.settingsForm.llm_provider = next;
+            this.settingsForm.llm_model = this.draftModelsByProvider[next] || "";
+        },
+        onProviderKeydown(event, currentProvider) {
+            if (!event) {
+                return;
+            }
+            var key = event.key;
+            if (key === "ArrowRight" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowUp") {
+                event.preventDefault();
+                var next = currentProvider === "agy_api" ? "api" : "agy_api";
+                this.selectLlmProvider(next);
+                var targetRef = next === "agy_api" ? this.$refs.providerCardAgy : this.$refs.providerCardApi;
+                if (targetRef && typeof targetRef.focus === "function") {
+                    targetRef.focus();
+                }
+            } else if (key === "Enter" || key === " " || key === "Spacebar") {
+                event.preventDefault();
+                this.selectLlmProvider(currentProvider);
+            }
+        },
+        openAiAssistant() {
+            var isCompact = typeof window !== "undefined" ? window.innerWidth < 1024 : false;
+            this.$store.dispatch("openAssistantPanel", { isCompact: isCompact });
+        },
         getUserDetails() {
             this.requestLoading = true;
             ApiBackendUserDetails()
                 .then((response) => {
-                    if (response && response.data && response.data.success === true) {
-                        this.settingsForm = response.data.message;
+                    if (response && response.data && response.data.success === true && response.data.message) {
+                        var msg = response.data.message;
+                        var normalizedProvider = msg.llm_provider === "agy_api" ? "agy_api" : "api";
+                        var normalizedModel = typeof msg.llm_model === "string" ? msg.llm_model.trim() : "";
+                        this.settingsForm = Object.assign({}, this.settingsForm, {
+                            username: typeof msg.username !== "undefined" ? msg.username : null,
+                            email_status: typeof msg.email_status !== "undefined" ? msg.email_status : null,
+                            created: typeof msg.created !== "undefined" ? msg.created : null,
+                            first_name: typeof msg.first_name !== "undefined" ? msg.first_name : null,
+                            last_name: typeof msg.last_name !== "undefined" ? msg.last_name : null,
+                            email: typeof msg.email !== "undefined" ? msg.email : null,
+                            phone: typeof msg.phone !== "undefined" ? msg.phone : null,
+                            llm_provider: normalizedProvider,
+                            llm_model: normalizedModel,
+                            llm_api_key: "",
+                            llm_api_endpoint: typeof msg.llm_api_endpoint !== "undefined" ? msg.llm_api_endpoint : null,
+                            profile_picture: typeof msg.profile_picture !== "undefined" ? msg.profile_picture : null,
+                            account_type: typeof msg.account_type !== "undefined" ? msg.account_type : null,
+                            oid: typeof msg.oid !== "undefined" ? msg.oid : null,
+                        });
+                        this.draftModelsByProvider = {
+                            api: normalizedProvider === "api" ? normalizedModel : "",
+                            agy_api: normalizedProvider === "agy_api" ? normalizedModel : "",
+                        };
+                        this.originalEmail = msg.email ? String(msg.email).trim() : "";
+                        this.hasRecoveryKey = Boolean(msg.has_recovery_key);
+                        this.hasLlmKey = Boolean(msg.has_llm_key);
+                        this.llmApiKeyHint = typeof msg.llm_api_key_hint === "string" ? msg.llm_api_key_hint : "";
+                        this.clearLlmKey = false;
+                        this.$store.commit("SET_HAS_RECOVERY_KEY", this.hasRecoveryKey);
+                        this.$store.commit("SET_HAS_LLM_KEY", this.hasLlmKey);
+                        this.$store.commit("SET_LLM_API_KEY_HINT", this.llmApiKeyHint);
+                        this.$store.commit("SET_LLM_PROVIDER", normalizedProvider);
+                        this.$store.commit("SET_LLM_MODEL", normalizedModel !== "" ? normalizedModel : null);
                     } else {
                         console.log("Could not get user details. Please try again later.");
                     }
@@ -290,6 +629,14 @@ export default {
                     this.requestLoading = false;
                 });
         },
+        onClearLlmKeyChange(checked) {
+            if (checked) {
+                this.settingsForm.llm_api_key = "";
+            }
+        },
+        clearOneTimeRecoveryKey() {
+            this.oneTimeRecoveryKey = "";
+        },
         deleteAccount() {
             this.$message({
                 type: "info",
@@ -297,7 +644,7 @@ export default {
             });
         },
         copyRecoveryKey() {
-            var rk = this.settingsForm && this.settingsForm.registration_key ? String(this.settingsForm.registration_key) : "";
+            var rk = this.oneTimeRecoveryKey ? String(this.oneTimeRecoveryKey) : "";
             if (!rk) {
                 return;
             }
@@ -316,54 +663,115 @@ export default {
             }
         },
         handleRotateRecoveryKey() {
-            this.$confirm(
-                "Generate a new unique 32-character personal recovery key? Your previous recovery key will stop working for password recovery.",
+            this.$prompt(
+                "Generate a new unique 32-character personal recovery key? Your previous recovery key will stop working for password recovery. Enter your current password to confirm.",
                 "Rotate Personal Recovery Key",
                 {
                     confirmButtonText: "Generate Key",
                     cancelButtonText: "Cancel",
+                    inputType: "password",
+                    inputPlaceholder: "Current password",
+                    inputValidator: function (val) {
+                        return val && String(val).length > 0 ? true : "Current password is required.";
+                    },
                     type: "warning",
                 }
             )
-                .then(() => {
+                .then((promptResult) => {
+                    var currentPassword = promptResult && typeof promptResult.value === "string" ? promptResult.value : "";
                     this.rotatingKey = true;
-                    rotatePersonalRecoveryKey()
+                    rotatePersonalRecoveryKey({ current_password: currentPassword })
                         .then((response) => {
                             this.rotatingKey = false;
                             if (response && response.data && response.data.success && response.data.recovery_key) {
-                                this.settingsForm.registration_key = response.data.recovery_key;
-                                this.$message.success("New personal recovery key generated. Please copy and save it in a safe place.");
+                                this.hasRecoveryKey = true;
+                                this.$store.commit("SET_HAS_RECOVERY_KEY", true);
+                                this.oneTimeRecoveryKey = String(response.data.recovery_key);
+                                this.recoveryKeyDialogVisible = true;
                             } else {
-                                this.$message.error("Could not rotate recovery key.");
+                                var failMsg =
+                                    response && response.data && typeof response.data.message === "string" && response.data.message
+                                        ? response.data.message
+                                        : "Could not rotate recovery key.";
+                                this.$message.error(failMsg);
                             }
                         })
-                        .catch(() => {
+                        .catch((error) => {
                             this.rotatingKey = false;
-                            this.$message.error("Could not rotate recovery key.");
+                            var errMsg =
+                                error && error.response && error.response.data && typeof error.response.data.message === "string" && error.response.data.message
+                                    ? error.response.data.message
+                                    : "Could not rotate recovery key.";
+                            this.$message.error(errMsg);
                         });
                 })
                 .catch(() => {});
         },
         async updateProfile() {
+            var selectedProvider = this.settingsForm.llm_provider === "agy_api" ? "agy_api" : "api";
+            var selectedModel = typeof this.settingsForm.llm_model === "string" ? this.settingsForm.llm_model.trim() : "";
+            var payload = {
+                first_name: this.settingsForm.first_name,
+                last_name: this.settingsForm.last_name,
+                phone: this.settingsForm.phone,
+                llm_api_endpoint: this.settingsForm.llm_api_endpoint,
+                llm_provider: selectedProvider,
+                llm_model: selectedModel,
+            };
+            var newLlmKey =
+                !this.isAgyApiSelected && typeof this.settingsForm.llm_api_key === "string"
+                    ? this.settingsForm.llm_api_key.trim()
+                    : "";
+            var currentEmail = typeof this.settingsForm.email === "string" ? this.settingsForm.email.trim() : "";
+            var emailChanged = this.originalEmail !== "" && currentEmail !== "" && currentEmail !== this.originalEmail;
+            if (emailChanged) {
+                payload.email = currentEmail;
+            }
+            if (!this.isAgyApiSelected && this.clearLlmKey) {
+                payload.clear_llm_key = true;
+            } else if (newLlmKey !== "") {
+                payload.llm_api_key = newLlmKey;
+            }
+
+            var needsPassword = emailChanged || payload.clear_llm_key === true || typeof payload.llm_api_key === "string";
+            if (needsPassword) {
+                try {
+                    var promptResult = await this.$prompt(
+                        "Enter your current password to confirm updating sensitive account credentials.",
+                        "Confirm Current Password",
+                        {
+                            confirmButtonText: "Confirm & Save",
+                            cancelButtonText: "Cancel",
+                            inputType: "password",
+                            inputPlaceholder: "Current password",
+                            inputValidator: function (val) {
+                                return val && String(val).length > 0 ? true : "Current password is required.";
+                            },
+                            type: "warning",
+                        }
+                    );
+                    payload.current_password = promptResult && typeof promptResult.value === "string" ? promptResult.value : "";
+                } catch (cancelErr) {
+                    return;
+                }
+            }
+
             try {
                 this.requestLoading = true;
+                const response = await updateUserProfile(payload);
 
-                // Call updateUserProfile API function with form data
-                const response = await updateUserProfile({
-                    first_name: this.settingsForm.first_name,
-                    last_name: this.settingsForm.last_name,
-                    phone: this.settingsForm.phone,
-                    llm_api_key: this.settingsForm.llm_api_key,
-                    llm_api_endpoint: this.settingsForm.llm_api_endpoint,
-                    registration_key: this.settingsForm.registration_key
-                });
-
-                // Handle response
                 if (response && response.data && response.data.success) {
+                    this.$store.commit("SET_LLM_PROVIDER", selectedProvider);
+                    this.$store.commit("SET_LLM_MODEL", selectedModel !== "" ? selectedModel : null);
+                    this.$store.commit("BUMP_ASSISTANT_STATUS_VERSION");
+                    this.settingsForm.llm_api_key = "";
+                    this.clearLlmKey = false;
                     this.$message({
                         type: "success",
                         message: "Profile updated successfully!",
                     });
+                    this.getUserDetails();
+                    this.loadAssistantStatus(false);
                 } else {
                     this.$message({
                         type: "error",
@@ -372,9 +780,13 @@ export default {
                 }
             } catch (error) {
                 console.error("Error updating profile:", error);
+                var errMsg =
+                    error && error.response && error.response.data && typeof error.response.data.message === "string" && error.response.data.message
+                        ? error.response.data.message
+                        : "An error occurred while updating your profile.";
                 this.$message({
                     type: "error",
-                    message: "An error occurred while updating your profile.",
+                    message: errMsg,
                 });
             } finally {
                 this.requestLoading = false;
@@ -579,6 +991,315 @@ export default {
         border-top: 1px solid #f1f5f9;
     }
 
+    .ai-provider-section {
+        min-width: 0;
+        max-width: 100%;
+
+        .ai-provider-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .ai-provider-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.005em;
+            min-width: 0;
+            word-break: normal;
+        }
+
+        .ai-provider-title-icon {
+            font-size: 14px;
+            color: #475569;
+            flex: 0 0 auto;
+        }
+
+        .ai-provider-refresh-btn {
+            padding: 3px 7px;
+            font-size: 11.5px;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            background: #ffffff;
+            flex: 0 0 auto;
+
+            &:hover,
+            &:focus {
+                color: #0f172a;
+                border-color: #cbd5e1;
+                background: #f8fafc;
+            }
+        }
+
+        .ai-provider-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .ai-provider-card {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: flex-start;
+            gap: 7px;
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            margin: 0;
+            font-family: inherit;
+            text-align: left;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            cursor: pointer;
+            word-break: normal;
+            overflow-wrap: break-word;
+            transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+
+            &:hover {
+                border-color: #94a3b8;
+                background: #f8fafc;
+            }
+
+            &:focus {
+                outline: none;
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+            }
+
+            &.is-selected {
+                border-color: #0f172a;
+                background: #f8fafc;
+                box-shadow: 0 0 0 1px #0f172a;
+
+                &:focus {
+                    box-shadow: 0 0 0 1px #0f172a, 0 0 0 3px rgba(59, 130, 246, 0.22);
+                }
+
+                .ai-provider-radio-dot {
+                    border-color: #0f172a;
+                    background: #0f172a;
+                    box-shadow: inset 0 0 0 3px #ffffff;
+                }
+            }
+        }
+
+        .ai-provider-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .ai-provider-card-name {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.3;
+            word-break: normal;
+        }
+
+        .ai-provider-radio-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            flex: 0 0 auto;
+            box-sizing: border-box;
+        }
+
+        .ai-provider-badges {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            max-width: 100%;
+        }
+
+        .ai-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            max-width: 100%;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1.35;
+            white-space: normal;
+            word-break: normal;
+
+            &.is-online {
+                color: #065f46;
+                background: #ecfdf5;
+                border: 1px solid #a7f3d0;
+
+                .ai-status-dot {
+                    background: #10b981;
+                }
+            }
+
+            &.is-offline {
+                color: #92400e;
+                background: #fffbeb;
+                border: 1px solid #fde68a;
+
+                .ai-status-dot {
+                    background: #f59e0b;
+                }
+            }
+        }
+
+        .ai-status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex: 0 0 auto;
+        }
+
+        .ai-meta-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 10.5px;
+            font-weight: 500;
+            line-height: 1.35;
+            color: #475569;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .ai-provider-card-desc {
+            font-size: 11.5px;
+            line-height: 1.4;
+            color: #64748b;
+            word-break: normal;
+        }
+
+        .ai-provider-offline-hint {
+            margin: -4px 0 12px;
+            font-size: 11.5px;
+            line-height: 1.45;
+            color: #64748b;
+            word-break: normal;
+
+            code {
+                padding: 1px 5px;
+                font-size: 11px;
+                color: #334155;
+                background: #f1f5f9;
+                border: 1px solid #e2e8f0;
+                border-radius: 4px;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                word-break: break-word;
+                overflow-wrap: anywhere;
+            }
+        }
+
+        .ai-provider-warning {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding: 8px 10px;
+            font-size: 11.5px;
+            line-height: 1.45;
+            color: #92400e;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 8px;
+            word-break: normal;
+
+            code {
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                font-size: 11px;
+            }
+        }
+
+        .ai-provider-warning-text {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            flex: 1 1 200px;
+            min-width: 0;
+
+            i {
+                margin-top: 2px;
+                font-size: 13px;
+                flex: 0 0 auto;
+            }
+        }
+
+        .ai-provider-warning-btn {
+            flex: 0 0 auto;
+        }
+
+        .ai-model-form-item {
+            margin-bottom: 14px;
+        }
+
+        .ai-local-credentials-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 9px 11px;
+            font-size: 12px;
+            line-height: 1.45;
+            color: #475569;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            word-break: normal;
+            overflow-wrap: break-word;
+
+            code {
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                font-size: 11px;
+                color: #334155;
+            }
+        }
+
+        .ai-local-note-icon {
+            margin-top: 2px;
+            font-size: 13px;
+            color: #64748b;
+            flex: 0 0 auto;
+        }
+    }
+
+    .llm-key-clear-toggle {
+        margin-top: 6px;
+        display: inline-block;
+    }
+
+    .recovery-key-once-input {
+        /deep/ input {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 13px;
+            letter-spacing: 0.03em;
+        }
+    }
+
     .recovery-key-row {
         display: flex;
         align-items: center;
@@ -689,6 +1410,31 @@ export default {
         margin-top: 12px;
     }
 
+    .settings-profile-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        .el-button {
+            margin-left: 0 !important;
+        }
+    }
+
+    .settings-open-ai-btn {
+        color: #0f172a;
+        border-color: #cbd5e1;
+        font-weight: 500;
+
+        &:hover,
+        &:focus {
+            color: #0f172a;
+            border-color: #94a3b8;
+            background-color: #f8fafc;
+        }
+    }
+
     .debug-actions {
         display: flex;
         flex-wrap: wrap;
@@ -777,6 +1523,16 @@ export default {
             width: 100%;
         }
 
+        .ai-provider-section {
+            .ai-provider-cards {
+                grid-template-columns: 1fr;
+            }
+
+            .ai-provider-warning-btn {
+                width: 100%;
+            }
+        }
+
         .debug-actions {
             flex-direction: column;
             align-items: stretch;
@@ -793,7 +1549,8 @@ export default {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .settings-container .box-card {
+    .settings-container .box-card,
+    .settings-container .ai-provider-section .ai-provider-card {
         transition: none !important;
     }
 }

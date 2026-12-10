@@ -1122,8 +1122,8 @@ export default {
                 for (var j = 0; j < REQUIRED_FIELDS.length; j++) {
                     var f = REQUIRED_FIELDS[j];
                     var st = self.validation.userForm[f];
-                    // Allow "rate_limited" remote lookup checks to defer to authoritative POST /backend/user/register
-                    if (st !== "valid" && st !== "rate_limited") {
+                    // Allow "rate_limited" or disabled remote lookup checks to defer to authoritative POST /backend/user/register
+                    if (st !== "valid" && st !== "rate_limited" && st !== "probe_disabled") {
                         firstInvalid = f;
                         break;
                     }
@@ -1351,8 +1351,8 @@ export default {
                 if (currentState === "valid") {
                     return Promise.resolve("valid");
                 }
-                if (isSubmitFlush && currentState === "rate_limited") {
-                    return Promise.resolve("rate_limited");
+                if (isSubmitFlush && (currentState === "rate_limited" || currentState === "probe_disabled")) {
+                    return Promise.resolve(currentState);
                 }
                 if (currentState === "validating" && this._fieldPromises[validationField]) {
                     return this._fieldPromises[validationField];
@@ -1411,6 +1411,10 @@ export default {
                     }
                     delete self._fieldPromises[validationField];
                     var status = error && error.response ? error.response.status : 0;
+                    if (status === 403) {
+                        self.setFieldState(formName, validationField, "probe_disabled", "", "");
+                        return "probe_disabled";
+                    }
                     if (status === 429) {
                         self.setFieldState(
                             formName,

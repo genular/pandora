@@ -145,115 +145,22 @@
                                 </el-select>
                             </el-form-item>
 
-                            <el-row class="settings-mini-grid">
-                                <el-col :span="settingsForm.plot_method !== 'mixed' ? 12 : 24" v-if="settingsForm.confidence.enable === false">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.label')">
-                                        <el-select
-                                            size="small"
-                                            v-model="settingsForm.plot_method"
-                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.placeholder')"
-                                        >
-                                            <el-option
-                                                v-for="item in settingOptions.plot_method"
-                                                :key="item.id"
-                                                :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.options.', item.id].join(''))"
-                                                :value="item.id"
-                                            >
-                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.options." + item.id) }}</span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="settingsForm.confidence.enable === false ? 12 : 24" v-if="settingsForm.plot_method !== 'mixed'">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.label')">
-                                        <el-select
-                                            size="small"
-                                            v-model="settingsForm.plot_type"
-                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.placeholder')"
-                                        >
-                                            <el-option
-                                                v-for="item in settingOptions.plot_type"
-                                                :key="item.id"
-                                                :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.options.', item.id].join(''))"
-                                                :value="item.id"
-                                            >
-                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.options." + item.id) }}</span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
-
-                            <el-row v-if="settingsForm.plot_method === 'mixed' && settingsForm.confidence.enable === false" class="settings-mini-grid">
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.label')">
-                                        <el-select
-                                            size="small"
-                                            v-model="settingsForm.plot_method_mixed.lower_method"
-                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.placeholder')"
-                                        >
-                                            <el-option
-                                                v-for="item in settingOptions.plot_method_mixed.lower_method"
-                                                :key="item.id"
-                                                :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.options.', item.id].join(''))"
-                                                :value="item.id"
-                                            >
-                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.options." + item.id) }}</span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.label')">
-                                        <el-select
-                                            size="small"
-                                            v-model="settingsForm.plot_method_mixed.upper_method"
-                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.placeholder')"
-                                        >
-                                            <el-option
-                                                v-for="item in settingOptions.plot_method_mixed.upper_method"
-                                                :key="item.id"
-                                                :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.options.', item.id].join(''))"
-                                                :value="item.id"
-                                            >
-                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.options." + item.id) }}</span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
-
-                            <el-row class="settings-mini-grid">
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.label')">
-                                        <el-select
-                                            size="small"
-                                            v-model="settingsForm.reorder_correlation"
-                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.placeholder')"
-                                        >
-                                            <el-option
-                                                v-for="item in settingOptions.reorder_correlation"
-                                                :key="item.id"
-                                                :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.options.', item.id].join(''))"
-                                                :value="item.id"
-                                            >
-                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.options." + item.id) }}</span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.text_size')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.text_size.value"
-                                            :min="settingOptions.text_size.min"
-                                            :max="settingOptions.text_size.max"
-                                            :step="settingOptions.text_size.step"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
+                            <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.label')">
+                                <el-select
+                                    size="small"
+                                    v-model="settingsForm.reorder_correlation"
+                                    :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.placeholder')"
+                                >
+                                    <el-option
+                                        v-for="item in settingOptions.reorder_correlation"
+                                        :key="item.id"
+                                        :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.options.', item.id].join(''))"
+                                        :value="item.id"
+                                    >
+                                        <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.reorder_correlation.options." + item.id) }}</span>
+                                    </el-option>
+                                </el-select>
+                            </el-form-item>
 
                             <el-row v-if="settingsForm.reorder_correlation === 'hclust'" class="settings-mini-grid">
                                 <el-col :span="12">
@@ -286,8 +193,8 @@
                             </el-row>
                         </el-collapse-item>
 
-                        <!-- Significance and Confidence Section -->
-                        <el-collapse-item title="Significance & CI" name="significanceConfidence">
+                        <!-- Significance Section -->
+                        <el-collapse-item title="Significance" name="significanceConfidence">
                             <el-form-item>
                                 <div class="switch-row">
                                     <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.significance.enable") }}</span>
@@ -335,45 +242,6 @@
                                     </div>
                                 </el-form-item>
                             </template>
-
-                            <el-form-item>
-                                <div class="switch-row">
-                                    <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.enable") }}</span>
-                                    <el-checkbox v-model="settingsForm.confidence.enable"></el-checkbox>
-                                </div>
-                            </el-form-item>
-
-                            <el-row v-if="settingsForm.confidence.enable === true" class="settings-mini-grid">
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.level')">
-                                        <el-input-number
-                                            size="small"
-                                            v-model="settingsForm.confidence.level.value"
-                                            :min="settingOptions.confidence.level.min"
-                                            :max="settingOptions.confidence.level.max"
-                                            :step="settingOptions.confidence.level.step"
-                                        ></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.label')">
-                                        <el-select
-                                            size="small"
-                                            v-model="settingsForm.confidence.ploting_method"
-                                            :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.placeholder')"
-                                        >
-                                            <el-option
-                                                v-for="item in settingOptions.confidence.ploting_method"
-                                                :key="item.id"
-                                                :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.options.', item.id].join(''))"
-                                                :value="item.id"
-                                            >
-                                                <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.options." + item.id) }}</span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
                         </el-collapse-item>
                     </el-collapse>
 
@@ -401,39 +269,266 @@
             </el-col>
 
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
-                <plot-viewer
-                    :src="plot_data.correlation_plot_url"
-                    title="Correlation Matrix"
-                    :caption="plot_data.correlation_plot_url ? ('Method: ' + settingsForm.correlation_method + ' · NA action: ' + settingsForm.na_action + ' · Order: ' + settingsForm.reorder_correlation) : ''"
-                    :filename="getBaseFilename() + '_correlation_plot'"
-                    :loading="loadingPlot"
-                    loading-text="Computing correlation matrix..."
-                    :error-message="plotError"
-                    :show-svg-download="Boolean(plot_data.correlation_plot_has_svg)"
-                    :cached="isPlotCached"
-                    :cached-at="plotCachedAt"
-                    empty-icon="el-icon-s-operation"
-                    empty-title="No correlation matrix generated yet"
-                    empty-description="Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing."
-                    empty-hint="Leave Columns empty to automatically evaluate up to First (n) columns using pairwise complete observations."
-                    :show-empty-action="true"
-                    :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
-                    @generate="redrawImage"
-                    @rerender="handleForceRerender"
-                    @cancel="cancelActiveRequest(false)"
-                    @download-svg="downloadSvgKey('correlation_plot', getBaseFilename() + '_correlation_plot')"
-                />
+                <discovery-workbench-shell
+                    ref="workbenchShell"
+                    title="Correlation Matrix Workbench"
+                    :kpi-cards="correlationKpiCards"
+                    :stage-view.sync="stageView"
+                    :show-stage-toggle="true"
+                    :interactive-disabled="!hasCorrelationInteractive"
+                    :allow-split="true"
+                    style-button-label="R Style"
+                    style-drawer-title="Corrplot Publication R Style"
+                >
+                    <div v-if="hasRenderedPlots() && !hasCorrelationInteractive && !isCorrelationTruncated" slot="bar-actions" class="dwb-bar-actions-inline">
+                        <el-button
+                            size="mini"
+                            type="warning"
+                            plain
+                            icon="el-icon-refresh"
+                            :loading="loadingPlot"
+                            @click="handleForceRerender"
+                        >
+                            Refresh Interactive
+                        </el-button>
+                    </div>
+
+                    <el-alert
+                        v-if="isCorrelationTruncated"
+                        slot="notice"
+                        type="info"
+                        show-icon
+                        :closable="false"
+                        title="Interactive correlation matrix limit reached"
+                        :description="interactiveData.interactiveLimitReason || 'Interactive correlation heatmap is capped at 120 features. Lower the column cutoff or switch to Publication view.'"
+                    ></el-alert>
+
+                    <el-form slot="style-drawer" :model="settingsForm" size="small" label-position="top" class="dwb-drawer-form">
+                        <el-form-item
+                            v-if="settingsForm.confidence.enable === false"
+                            :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.label')"
+                        >
+                            <el-select
+                                size="small"
+                                v-model="settingsForm.plot_method"
+                                :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.placeholder')"
+                            >
+                                <el-option
+                                    v-for="item in settingOptions.plot_method"
+                                    :key="item.id"
+                                    :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.options.', item.id].join(''))"
+                                    :value="item.id"
+                                >
+                                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method.options." + item.id) }}</span>
+                                </el-option>
+                            </el-select>
+                        </el-form-item>
+
+                        <el-form-item
+                            v-if="settingsForm.plot_method !== 'mixed'"
+                            :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.label')"
+                        >
+                            <el-select
+                                size="small"
+                                v-model="settingsForm.plot_type"
+                                :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.placeholder')"
+                            >
+                                <el-option
+                                    v-for="item in settingOptions.plot_type"
+                                    :key="item.id"
+                                    :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.options.', item.id].join(''))"
+                                    :value="item.id"
+                                >
+                                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_type.options." + item.id) }}</span>
+                                </el-option>
+                            </el-select>
+                        </el-form-item>
+
+                        <el-row v-if="settingsForm.plot_method === 'mixed' && settingsForm.confidence.enable === false" :gutter="12">
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.label')">
+                                    <el-select
+                                        size="small"
+                                        v-model="settingsForm.plot_method_mixed.lower_method"
+                                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.placeholder')"
+                                    >
+                                        <el-option
+                                            v-for="item in settingOptions.plot_method_mixed.lower_method"
+                                            :key="item.id"
+                                            :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.options.', item.id].join(''))"
+                                            :value="item.id"
+                                        >
+                                            <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.lower_method.options." + item.id) }}</span>
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.label')">
+                                    <el-select
+                                        size="small"
+                                        v-model="settingsForm.plot_method_mixed.upper_method"
+                                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.placeholder')"
+                                    >
+                                        <el-option
+                                            v-for="item in settingOptions.plot_method_mixed.upper_method"
+                                            :key="item.id"
+                                            :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.options.', item.id].join(''))"
+                                            :value="item.id"
+                                        >
+                                            <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.plot_method_mixed.upper_method.options." + item.id) }}</span>
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+
+                        <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.text_size')">
+                            <el-input-number
+                                size="small"
+                                v-model="settingsForm.text_size.value"
+                                :min="settingOptions.text_size.min"
+                                :max="settingOptions.text_size.max"
+                                :step="settingOptions.text_size.step"
+                            ></el-input-number>
+                        </el-form-item>
+
+                        <el-form-item>
+                            <div class="switch-row">
+                                <span class="field-label-text">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.enable") }}</span>
+                                <el-checkbox v-model="settingsForm.confidence.enable"></el-checkbox>
+                            </div>
+                        </el-form-item>
+
+                        <el-row v-if="settingsForm.confidence.enable === true" :gutter="12">
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.level')">
+                                    <el-input-number
+                                        size="small"
+                                        v-model="settingsForm.confidence.level.value"
+                                        :min="settingOptions.confidence.level.min"
+                                        :max="settingOptions.confidence.level.max"
+                                        :step="settingOptions.confidence.level.step"
+                                    ></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.label')">
+                                    <el-select
+                                        size="small"
+                                        v-model="settingsForm.confidence.ploting_method"
+                                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.placeholder')"
+                                    >
+                                        <el-option
+                                            v-for="item in settingOptions.confidence.ploting_method"
+                                            :key="item.id"
+                                            :label="$t(['views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.options.', item.id].join(''))"
+                                            :value="item.id"
+                                        >
+                                            <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.form.confidence.ploting_method.options." + item.id) }}</span>
+                                        </el-option>
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+
+                        <div class="dwb-drawer-footer">
+                            <el-button type="primary" size="small" icon="el-icon-refresh" :loading="loadingPlot" @click="applyStyleAndRerender">
+                                Apply &amp; Re-render
+                            </el-button>
+                        </div>
+                    </el-form>
+
+                    <template slot-scope="stage">
+                        <div v-if="stage.effectiveView === 'split' && hasCorrelationInteractive" key="corr-split-grid" class="dwb-split-grid">
+                            <div key="corr-split-int-pane" class="dwb-split-pane">
+                                <discovery-interactive-charts
+                                    key="corr-chart-split"
+                                    mode="correlation"
+                                    :interactive-data="interactiveData"
+                                    title="Interactive Correlation Heatmap"
+                                    :file-name="getBaseFilename()"
+                                    :height="isMobile ? 380 : 520"
+                                    :loading="loadingPlot"
+                                />
+                            </div>
+                            <div key="corr-split-pub-pane" class="dwb-split-pane">
+                                <plot-viewer
+                                    key="corr-pub-split"
+                                    :src="plot_data.correlation_plot_url"
+                                    title="Correlation Matrix"
+                                    :caption="plot_data.correlation_plot_url ? ('Method: ' + settingsForm.correlation_method + ' · NA action: ' + settingsForm.na_action + ' · Order: ' + settingsForm.reorder_correlation) : ''"
+                                    :filename="getBaseFilename() + '_correlation_plot'"
+                                    :loading="loadingPlot"
+                                    loading-text="Computing correlation matrix..."
+                                    :error-message="plotError"
+                                    :show-svg-download="Boolean(plot_data.correlation_plot_has_svg)"
+                                    :cached="isPlotCached"
+                                    :cached-at="plotCachedAt"
+                                    empty-icon="el-icon-s-operation"
+                                    empty-title="No correlation matrix generated yet"
+                                    empty-description="Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing."
+                                    empty-hint="Leave Columns empty to automatically evaluate up to First (n) columns using pairwise complete observations."
+                                    :show-empty-action="true"
+                                    :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                    @generate="redrawImage"
+                                    @rerender="handleForceRerender"
+                                    @cancel="cancelActiveRequest(false)"
+                                    @download-svg="downloadSvgKey('correlation_plot', getBaseFilename() + '_correlation_plot')"
+                                />
+                            </div>
+                        </div>
+                        <div v-else-if="stage.effectiveView === 'interactive' && hasCorrelationInteractive" key="corr-int-wrap">
+                            <discovery-interactive-charts
+                                key="corr-chart-int"
+                                mode="correlation"
+                                :interactive-data="interactiveData"
+                                title="Interactive Correlation Heatmap"
+                                :file-name="getBaseFilename()"
+                                :height="isMobile ? 400 : 560"
+                                :loading="loadingPlot"
+                            />
+                        </div>
+                        <div v-else key="corr-pub-wrap">
+                            <plot-viewer
+                                key="corr-pub-only"
+                                :src="plot_data.correlation_plot_url"
+                                title="Correlation Matrix"
+                                :caption="plot_data.correlation_plot_url ? ('Method: ' + settingsForm.correlation_method + ' · NA action: ' + settingsForm.na_action + ' · Order: ' + settingsForm.reorder_correlation) : ''"
+                                :filename="getBaseFilename() + '_correlation_plot'"
+                                :loading="loadingPlot"
+                                loading-text="Computing correlation matrix..."
+                                :error-message="plotError"
+                                :show-svg-download="Boolean(plot_data.correlation_plot_has_svg)"
+                                :cached="isPlotCached"
+                                :cached-at="plotCachedAt"
+                                empty-icon="el-icon-s-operation"
+                                empty-title="No correlation matrix generated yet"
+                                empty-description="Visualizes pairwise Pearson, Spearman, or Kendall correlation coefficients across numeric features with optional significance testing."
+                                empty-hint="Leave Columns empty to automatically evaluate up to First (n) columns using pairwise complete observations."
+                                :show-empty-action="true"
+                                :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                @generate="redrawImage"
+                                @rerender="handleForceRerender"
+                                @cancel="cancelActiveRequest(false)"
+                                @download-svg="downloadSvgKey('correlation_plot', getBaseFilename() + '_correlation_plot')"
+                            />
+                        </div>
+                    </template>
+                </discovery-workbench-shell>
             </el-col>
         </el-row>
     </div>
 </template>
 <script>
 import axios from "axios";
-import { fetchEditingCorrPlotImage } from "@/api/plots";
+import { fetchEditingCorrPlotImage, downloadSavedObject } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
+import DiscoveryInteractiveCharts from "../../DiscoveryInteractiveCharts.vue";
 import { toggleColumnItem } from "../../discoverySuggestions";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
@@ -447,6 +542,10 @@ const CANCEL_NOTICE =
     "Plot request canceled. Note: the R plot server finishes its current background computation before starting the next request.";
 const PLOT_CACHE_ENDPOINT = "/plots/editing/correlation/render-plot";
 const TAB_STATE_KEY = "correlation";
+
+function isValidStageView(mode) {
+    return mode === "interactive" || mode === "publication" || mode === "split";
+}
 
 function extractColumnKeys(list, maxLen) {
     if (!Array.isArray(list)) {
@@ -540,15 +639,17 @@ export default {
     name: "correlationTab",
     mixins: [responsiveMixin],
     components: {
-        PlotViewer,
-        ColumnSelect,
-        PreprocessControls,
-        DiscoverySmartGuide
+        PlotViewer: PlotViewer,
+        ColumnSelect: ColumnSelect,
+        PreprocessControls: PreprocessControls,
+        DiscoverySmartGuide: DiscoverySmartGuide,
+        DiscoveryWorkbenchShell: DiscoveryWorkbenchShell,
+        DiscoveryInteractiveCharts: DiscoveryInteractiveCharts
     },
     directives: {
-        waves,
+        waves
     },
-    data() {
+    data: function() {
         return {
             activeSections: ["columnSelection"],
             tabEnabled: false,
@@ -556,6 +657,8 @@ export default {
             isPlotCached: false,
             plotCachedAt: 0,
             plotError: "",
+            stageView: "interactive",
+            interactiveData: null,
             plot_data: createEmptyPlotData(),
 
             settingOptions: {
@@ -609,12 +712,12 @@ export default {
     },
     computed: {
         activeTabName: {
-            get() {
-                return this.$store.getters.pandoraExplorationActiveTabName;
+            get: function() {
+                return this.$store.getters.pandoraEditingActiveTabName;
             },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationnActiveTabName", value);
-            },
+            set: function(value) {
+                this.$store.dispatch("setSimonEditingActiveTabName", value);
+            }
         },
         selectedFiles: {
             get() {
@@ -698,6 +801,72 @@ export default {
             }
             return count;
         },
+        isCorrelationTruncated: function() {
+            return Boolean(this.interactiveData && this.interactiveData.interactiveTruncated === true);
+        },
+        hasCorrelationInteractive: function() {
+            var d = this.interactiveData;
+            if (!d || typeof d !== "object" || d.interactiveTruncated === true) {
+                return false;
+            }
+            return Array.isArray(d.labels) && d.labels.length > 0 && Array.isArray(d.cells) && d.cells.length > 0;
+        },
+        correlationKpiCards: function() {
+            var idata = this.interactiveData;
+            var featCount = idata && typeof idata.featureCount !== "undefined" && isFinite(Number(idata.featureCount))
+                ? Number(idata.featureCount)
+                : this.effectiveColumns.length;
+            var rawMethod = idata && idata.method ? String(idata.method) : String(this.settingsForm.correlation_method || "pearson");
+            var methodLabel = rawMethod.charAt(0).toUpperCase() + rawMethod.slice(1);
+            var naAction = idata && idata.naAction ? String(idata.naAction) : String(this.settingsForm.na_action || "pairwise.complete.obs");
+
+            var topPairVal = "—";
+            var topPairSub = "Render matrix to inspect pairs";
+            var topPairTone = "slate";
+            if (idata && Array.isArray(idata.topPairs) && idata.topPairs.length > 0 && idata.topPairs[0]) {
+                var tp = idata.topPairs[0];
+                var rNum = Number(tp.r);
+                if (isFinite(rNum)) {
+                    topPairVal = (rNum > 0 ? "+" : "") + rNum.toFixed(3);
+                    topPairSub = String(tp.featureA || "") + " vs " + String(tp.featureB || "");
+                    topPairTone = Math.abs(rNum) >= 0.7 ? "rose" : (Math.abs(rNum) >= 0.4 ? "amber" : "emerald");
+                }
+            }
+
+            var naSub = this.hasImputation
+                ? "Imputation enabled"
+                : (this.naWarningCount > 0 ? this.naWarningCount + " cols contain NA" : "No NAs in selection");
+            var naTone = this.naWarningCount > 0 && !this.hasImputation ? "amber" : "emerald";
+
+            return [
+                {
+                    label: "Features Analyzed",
+                    value: isFinite(featCount) ? featCount.toLocaleString() : "—",
+                    sub: this.settingsForm.selectedColumns.length > 0
+                        ? "Manually selected"
+                        : "First " + this.settingsForm.cutOffColumnSize + " numeric cutoff",
+                    tone: "blue"
+                },
+                {
+                    label: "Method",
+                    value: methodLabel,
+                    sub: "Order: " + this.settingsForm.reorder_correlation,
+                    tone: ""
+                },
+                {
+                    label: "Top |r| Pair",
+                    value: topPairVal,
+                    sub: topPairSub,
+                    tone: topPairTone
+                },
+                {
+                    label: "Missing Handling",
+                    value: naAction,
+                    sub: naSub,
+                    tone: naTone
+                }
+            ];
+        }
     },
     created() {
         this._blobRegistry = createBlobRegistry();
@@ -841,6 +1010,7 @@ export default {
                     ? Number(form.confidence.level.value)
                     : 0.95;
             return {
+                stageView: isValidStageView(this.stageView) ? this.stageView : "interactive",
                 settings: sanitizeScalarObject(form, 80),
                 plot_method_mixed: sanitizeScalarObject(form.plot_method_mixed, 10),
                 reorder_correlation_hclust: sanitizeScalarObject(form.reorder_correlation_hclust, 10),
@@ -968,6 +1138,7 @@ export default {
 
             this._suppressSave = true;
             this.settingsForm = nextSettings;
+            this.stageView = isValidStageView(saved.stageView) ? saved.stageView : "interactive";
             this.$nextTick(() => {
                 this._suppressSave = false;
             });
@@ -1080,9 +1251,16 @@ export default {
             }
             this._svgStore = Object.create(null);
             this.plot_data = createEmptyPlotData();
+            this.interactiveData = null;
             this.isPlotCached = false;
             this.plotCachedAt = 0;
             this._activePlotKey = "";
+        },
+        applyStyleAndRerender: function() {
+            if (this.$refs.workbenchShell) {
+                this.$refs.workbenchShell.styleDrawerOpen = false;
+            }
+            this.redrawImage(false);
         },
         redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
@@ -1099,13 +1277,7 @@ export default {
                 return;
             }
             const downloadFilename = this.getBaseFilename() + "_correlation";
-            const downloadLink =
-                this.$store.getters.user_settings_server_address_plots +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(this.plot_data.saveObjectHash) +
-                "&downloadFilename=" +
-                encodeURIComponent(downloadFilename);
-            window.open(downloadLink, "_blank", "noopener,noreferrer");
+            downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];
@@ -1233,16 +1405,21 @@ export default {
                 ? respData.saveObjectHash
                 : false;
 
+            var rawInteractive = respData.interactiveData && typeof respData.interactiveData === "object"
+                ? respData.interactiveData
+                : null;
+            this.interactiveData = rawInteractive ? Object.freeze(rawInteractive) : null;
             this.plot_data = Object.freeze({
                 correlation_plot_url: pngUrl,
                 correlation_plot_has_svg: hasSvg,
-                saveObjectHash: saveHash,
+                saveObjectHash: saveHash
             });
             this.isPlotCached = Boolean(cached);
             this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
             this._activePlotKey = signature || "";
 
             if (!pngUrl) {
+                this.interactiveData = null;
                 this.isPlotCached = false;
                 this.plotCachedAt = 0;
                 this._activePlotKey = "";
@@ -1379,12 +1556,16 @@ export default {
             });
         },
         resetVariables() {
+            this.stageView = "interactive";
             this.plotError = "";
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
         },
     },
     watch: {
+        stageView: function() {
+            this.scheduleSaveTabState();
+        },
         settingsForm: {
             handler() {
                 this.scheduleSaveTabState();
@@ -1500,6 +1681,48 @@ export default {
         text-overflow: ellipsis;
         white-space: nowrap;
         text-align: right;
+    }
+}
+
+.dwb-split-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+.dwb-split-pane {
+    min-width: 0;
+    width: 100%;
+}
+
+.dwb-bar-actions-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dwb-drawer-form {
+    /deep/ .el-select,
+    /deep/ .el-input-number {
+        width: 100%;
+    }
+}
+
+.dwb-drawer-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media only screen and (max-width: 959px) {
+    .dwb-split-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 </style>

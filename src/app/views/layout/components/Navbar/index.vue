@@ -29,6 +29,29 @@
                 <kbd v-if="!isMobile" class="cmd-search-kbd">{{ shortcutLabel }}</kbd>
             </button>
 
+            <button
+                v-if="isAuthenticated"
+                type="button"
+                class="right-menu-item ai-assistant-trigger"
+                :class="{ 'is-active': isAssistantActive }"
+                :title="'AI Assistant (' + aiShortcutLabel + ')'"
+                aria-label="AI Assistant"
+                :aria-pressed="String(isAssistantActive)"
+                @click="toggleAssistantPanel"
+            >
+                <svg
+                    class="ai-trigger-icon"
+                    viewBox="0 0 16 16"
+                    width="13"
+                    height="13"
+                    fill="currentColor"
+                    aria-hidden="true"
+                >
+                    <path d="M8 1.2l1.35 3.65L13 6.2l-3.65 1.35L8 11.2 6.65 7.55 3 6.2l3.65-1.35L8 1.2zm4.2 8.1l.68 1.82 1.82.68-1.82.68-.68 1.82-.68-1.82-1.82-.68 1.82-.68.68-1.82zM3.4 10.1l.52 1.38 1.38.52-1.38.52-.52 1.38-.52-1.38-1.38-.52 1.38-.52.52-1.38z" />
+                </svg>
+                <span class="ai-trigger-text">AI</span>
+            </button>
+
             <error-log v-if="errorLogs.length > 0" class="right-menu-item error-logs"></error-log>
             <lang-select class="right-menu-item international"></lang-select>
             <el-dropdown class="avatar-container right-menu-item" trigger="click">
@@ -91,7 +114,24 @@ export default {
         UpdateWatcher: () => import("@/components/UpdateWatcher"),
     },
     computed: {
-        ...mapGetters(["sidebar", "errorLogs", "user_id", "user_role", "user_settings_server_address_backend", "selectedFiles", "pandoraExplorationSelectedQueueID"]),
+        ...mapGetters([
+            "sidebar",
+            "errorLogs",
+            "auth_token",
+            "user_id",
+            "user_role",
+            "user_settings_server_address_backend",
+            "selectedFiles",
+            "pandoraExplorationSelectedQueueID",
+            "terminalIsOpen",
+            "terminalMainTab",
+        ]),
+        isAuthenticated() {
+            return Boolean(this.auth_token);
+        },
+        isAssistantActive() {
+            return Boolean(this.terminalIsOpen && this.terminalMainTab === "assistant");
+        },
         isGlobalAdmin() {
             return parseInt(this.user_role, 10) === 1;
         },
@@ -107,11 +147,23 @@ export default {
             }
             return "Ctrl K";
         },
+        aiShortcutLabel() {
+            if (typeof navigator !== "undefined") {
+                var ua = String(navigator.platform || navigator.userAgent || "");
+                if (/Mac|iPhone|iPad|iPod/i.test(ua)) {
+                    return "⇧⌘A";
+                }
+            }
+            return "Ctrl+Shift+A";
+        },
     },
     methods: {
         generateRouteTitle,
         toggleSideBar() {
             this.$store.dispatch("toggleSideBar");
+        },
+        toggleAssistantPanel() {
+            this.$store.dispatch("openAssistantPanel", { toggle: true, isCompact: this.isCompact });
         },
         logoutUser() {
             this.$store
@@ -297,6 +349,57 @@ export default {
             }
         }
 
+        .ai-assistant-trigger {
+            height: 30px;
+            padding: 0 9px 0 8px;
+            gap: 5px;
+            border-radius: 8px;
+            border: 1px solid rgba(99, 102, 241, 0.45);
+            background-color: rgba(99, 102, 241, 0.16);
+            color: #e0e7ff;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            margin-right: 2px;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+
+            &:hover,
+            &:focus-visible {
+                background-color: rgba(99, 102, 241, 0.28);
+                border-color: rgba(129, 140, 248, 0.8);
+                color: #ffffff;
+                outline: none;
+            }
+
+            &.is-active {
+                background-color: rgba(59, 130, 246, 0.32);
+                border-color: rgba(96, 165, 250, 0.9);
+                color: #ffffff;
+                box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.28);
+
+                .ai-trigger-icon {
+                    color: #93c5fd;
+                }
+            }
+
+            .ai-trigger-icon {
+                flex: 0 0 auto;
+                color: #c7d2fe;
+                transition: color 0.15s ease;
+            }
+
+            &:hover .ai-trigger-icon {
+                color: #ffffff;
+            }
+
+            .ai-trigger-text {
+                line-height: 1;
+                letter-spacing: 0.02em;
+            }
+        }
+
         .international {
             font-size: 17px;
             cursor: pointer;
@@ -401,6 +504,23 @@ export default {
                 .cmd-search-icon {
                     font-size: 15px;
                     color: #f1f5f9;
+                }
+            }
+
+            .ai-assistant-trigger {
+                width: 32px;
+                height: 32px;
+                padding: 0;
+                gap: 0;
+                margin-right: 0;
+
+                .ai-trigger-icon {
+                    width: 14px;
+                    height: 14px;
+                }
+
+                .ai-trigger-text {
+                    display: none;
                 }
             }
 

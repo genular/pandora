@@ -5,12 +5,22 @@
             <sidebar class="sidebar-container"></sidebar>
             <div class="main-container">
                 <navbar @open-command-palette="openCommandPalette"></navbar>
-                <div v-if="isMobile && hasActiveSelections" class="mobile-selection-bar">
-                    <selected-files></selected-files>
+                <div class="main-workspace-split" :class="workspaceSplitClass">
+                    <div class="main-content-column">
+                        <div v-if="isMobile && hasActiveSelections" class="mobile-selection-bar">
+                            <selected-files></selected-files>
+                        </div>
+                        <tags-view></tags-view>
+                        <closed-loop-bar v-if="isAuthenticated"></closed-loop-bar>
+                        <app-main></app-main>
+                    </div>
+                    <TerminalComponent
+                        v-if="terminalIsOpen"
+                        :isTerminalOpen="terminalIsOpen"
+                        :isCompact="isCompact"
+                        @close="closeTerminal"
+                    ></TerminalComponent>
                 </div>
-                <tags-view></tags-view>
-                <closed-loop-bar v-if="isAuthenticated"></closed-loop-bar>
-                <app-main></app-main>
             </div>
         </div>
         <!-- System update overlay and notification -->
@@ -20,13 +30,6 @@
                 <span>System update in progress. Please wait!</span>
             </div>
         </div>
-        <transition name="slide-up">
-            <TerminalComponent
-                v-if="terminalIsOpen"
-                @close="closeTerminal"
-                :isTerminalOpen="terminalIsOpen"
-            ></TerminalComponent>
-        </transition>
         <command-palette
             v-if="commandPaletteLoaded"
             :visible.sync="commandPaletteVisible"
@@ -47,6 +50,7 @@ import SelectedFiles from "@/components/SelectedFiles";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { loadAsyncChunk } from "@/utils/chunkRecovery";
 import { subscribeFigurePackUI } from "@/utils/closedLoopSession";
+import { subscribeAskAssistant } from "@/utils/assistantScreenContext";
 
 export default {
     name: "layout",
@@ -76,7 +80,16 @@ export default {
         };
     },
     computed: {
-        ...mapGetters(["sidebar", "systemUpdate", "selectedFiles", "pandoraExplorationSelectedQueueID", "terminalIsOpen", "auth_token"]),
+        ...mapGetters([
+            "sidebar",
+            "systemUpdate",
+            "selectedFiles",
+            "pandoraExplorationSelectedQueueID",
+            "terminalIsOpen",
+            "terminalDockPosition",
+            "terminalIsMaximized",
+            "auth_token",
+        ]),
         isAuthenticated() {
             return Boolean(this.auth_token);
         },
@@ -87,6 +100,12 @@ export default {
                 withoutAnimation: this.sidebar.withoutAnimation,
                 mobile: this.isCompact,
             };
+        },
+        workspaceSplitClass() {
+            if (!this.isCompact && this.terminalIsOpen && !this.terminalIsMaximized && this.terminalDockPosition === "right") {
+                return "is-dock-right";
+            }
+            return "is-dock-bottom";
         },
         hasActiveSelections() {
             return (this.selectedFiles && this.selectedFiles.length > 0) || !!this.pandoraExplorationSelectedQueueID;
@@ -104,6 +123,22 @@ export default {
                 window.location.reload();
             }
         },
+        terminalIsOpen() {
+            this.scheduleWorkspaceResize();
+        },
+        terminalDockPosition() {
+            this.scheduleWorkspaceResize();
+        },
+        terminalIsMaximized() {
+            this.scheduleWorkspaceResize();
+        },
+    },
+    created() {
+        this._workspaceResizeRaf = null;
+        this._workspaceResizeTimer = null;
+        this._unsubFigurePackUI = null;
+        this._unsubAskAssistant = null;
+        this._destroyed = false;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
@@ -119,6 +154,12 @@ export default {
                 self.closeFigurePack();
             }
         });
+        this._unsubAskAssistant = subscribeAskAssistant(function () {
+            if (self._destroyed || !self.isAuthenticated) {
+                return;
+            }
+            self.$store.dispatch("openAssistantPanel", { toggle: false, isCompact: self.isCompact });
+        });
     },
     methods: {
         ...mapMutations({
@@ -126,6 +167,46 @@ export default {
         }),
         closeTerminal() {
             this.SET_TERMINAL_OPEN(false);
+        },
+        cancelWorkspaceResize() {
+            if (this._workspaceResizeRaf !== null) {
+                if (typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+                    window.cancelAnimationFrame(this._workspaceResizeRaf);
+                }
+                this._workspaceResizeRaf = null;
+            }
+            if (this._workspaceResizeTimer !== null) {
+                clearTimeout(this._workspaceResizeTimer);
+                this._workspaceResizeTimer = null;
+            }
+        },
+        scheduleWorkspaceResize() {
+            var self = this;
+            this.cancelWorkspaceResize();
+            this.$nextTick(function () {
+                if (self._destroyed || typeof window === "undefined") {
+                    return;
+                }
+                var emit = function () {
+                    self._workspaceResizeRaf = null;
+                    self._workspaceResizeTimer = null;
+                    if (self._destroyed || typeof window === "undefined") {
+                        return;
+                    }
+                    try {
+                        window.dispatchEvent(new Event("resize"));
+                    } catch (e) {
+                        var evt = document.createEvent("UIEvents");
+                        evt.initUIEvent("resize", true, false, window, 0);
+                        window.dispatchEvent(evt);
+                    }
+                };
+                if (typeof window.requestAnimationFrame === "function") {
+                    self._workspaceResizeRaf = window.requestAnimationFrame(emit);
+                } else {
+                    self._workspaceResizeTimer = setTimeout(emit, 16);
+                }
+            });
         },
         openFigurePack() {
             this.figurePackLoaded = true;
@@ -180,18 +261,36 @@ export default {
                     return;
                 }
             }
+            if (
+                this.isAuthenticated &&
+                event &&
+                (event.ctrlKey || event.metaKey) &&
+                event.shiftKey &&
+                !event.altKey &&
+                String(event.key || "").toLowerCase() === "a"
+            ) {
+                event.preventDefault();
+                this.$store.dispatch("openAssistantPanel", { toggle: true, isCompact: this.isCompact });
+                return;
+            }
             if (event.key === "Escape" && this.isCompact && this.sidebar.opened) {
                 this.$store.dispatch("closeSideBar", { withoutAnimation: false });
             }
         },
     },
     beforeDestroy() {
+        this._destroyed = true;
+        this.cancelWorkspaceResize();
         window.removeEventListener("online", this.changeOnlineStatus);
         window.removeEventListener("offline", this.changeOnlineStatus);
         window.removeEventListener("keydown", this.handleKeydown);
         if (this._unsubFigurePackUI) {
             this._unsubFigurePackUI();
             this._unsubFigurePackUI = null;
+        }
+        if (this._unsubAskAssistant) {
+            this._unsubAskAssistant();
+            this._unsubAskAssistant = null;
         }
     },
 };
@@ -210,6 +309,40 @@ export default {
     height: 100%;
     display: flex;
     width: 100%;
+    overflow: hidden;
+}
+
+.main-container {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Keep free of transform, filter, and z-index so fixed float/maximized/mobile sheets anchor to viewport */
+.main-workspace-split {
+    display: flex;
+    flex: 1 1 0%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+
+    &.is-dock-bottom {
+        flex-direction: column;
+    }
+
+    &.is-dock-right {
+        flex-direction: row;
+    }
+}
+
+.main-content-column {
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
 }
 
@@ -277,24 +410,6 @@ export default {
     .system_update {
         padding: 15px 24px;
         font-size: 14px;
-    }
-}
-
-/* Slide-up transition for TerminalComponent drawer */
-.slide-up-enter-active,
-.slide-up-leave-active {
-    transition: transform 0.28s ease;
-}
-
-.slide-up-enter,
-.slide-up-leave-to {
-    transform: translateY(100%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .slide-up-enter-active,
-    .slide-up-leave-active {
-        transition: none;
     }
 }
 </style>

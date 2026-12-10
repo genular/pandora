@@ -11,7 +11,7 @@ import {
     AxisPointerComponent,
     TitleComponent,
     ToolboxComponent,
-    DataZoomComponent,
+    DataZoomComponent
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import { debounce } from "@/utils/helpers";
@@ -26,7 +26,7 @@ echarts.use([
     TitleComponent,
     ToolboxComponent,
     DataZoomComponent,
-    CanvasRenderer,
+    CanvasRenderer
 ]);
 
 // Crisp colorblind-safe Okabe-Ito / Set2-inspired palette
@@ -38,7 +38,7 @@ var COLORBLIND_SAFE_PALETTE = [
     "#e11d48",
     "#0284c7",
     "#16a34a",
-    "#ea580c",
+    "#ea580c"
 ];
 
 function escapeHtml(str) {
@@ -64,28 +64,28 @@ export default {
     props: {
         className: {
             type: String,
-            default: "echarts-category-stack",
+            default: "echarts-category-stack"
         },
         width: {
             type: String,
-            default: "100%",
+            default: "100%"
         },
         height: {
             type: String,
-            default: "300px",
+            default: "300px"
         },
         categoryStackData: {
             type: Object,
-            required: true,
+            required: true
         },
         theme: {
             type: String,
-            default: "",
+            default: ""
         },
         exportFilename: {
             type: String,
-            default: "variable_importance",
-        },
+            default: "variable_importance"
+        }
     },
     created() {
         this.chart = null;
@@ -143,7 +143,7 @@ export default {
                     this.chart.resize();
                 }
             });
-        },
+        }
     },
     methods: {
         initChart() {
@@ -167,9 +167,14 @@ export default {
             var groupBy = this.categoryStackData.groupBy || "class";
             var enableZoom = yLabels.length > 25;
 
-            // Compute row totals to suppress narrow (< 3% of row max) and zero bar labels
+            var isStacked = rawSeries.some(function(sItem) {
+                return Boolean(sItem && sItem.stack);
+            });
+
+            // Compute row max/totals to suppress narrow (< 3% of row max) and zero bar labels
             var rowTotals = new Array(yLabels.length);
             var maxTotal = 0;
+            var maxSingleVal = 0;
             for (var r = 0; r < yLabels.length; r++) {
                 var rowSum = 0;
                 for (var s = 0; s < rawSeries.length; s++) {
@@ -177,6 +182,9 @@ export default {
                     var v = Number(sData[r]);
                     if (isFinite(v) && v > 0) {
                         rowSum += v;
+                        if (v > maxSingleVal) {
+                            maxSingleVal = v;
+                        }
                     }
                 }
                 rowTotals[r] = rowSum;
@@ -184,28 +192,30 @@ export default {
                     maxTotal = rowSum;
                 }
             }
+            var refMax = isStacked ? maxTotal : maxSingleVal;
 
-            var normalizedSeries = rawSeries.map(function (seriesItem) {
+            var normalizedSeries = rawSeries.map(function(seriesItem) {
                 return Object.assign({}, seriesItem, {
                     type: seriesItem.type || "bar",
-                    barMaxWidth: 24,
+                    barMaxWidth: isStacked ? 24 : 16,
+                    barGap: "16%",
                     emphasis: { focus: "series" },
                     label: {
-                        show: true,
-                        position: "inside",
-                        fontSize: 10.5,
-                        color: "#ffffff",
-                        formatter: function (params) {
+                        show: isStacked || rawSeries.length <= 2,
+                        position: isStacked ? "inside" : "right",
+                        fontSize: 10,
+                        color: isStacked ? "#ffffff" : "#334155",
+                        formatter: function(params) {
                             var val = Number(params.value);
                             if (!isFinite(val) || val <= 0 || val < 3) {
                                 return "";
                             }
-                            if (maxTotal > 0 && (val / maxTotal) * 100 < 4.5) {
+                            if (refMax > 0 && (val / refMax) * 100 < 5) {
                                 return "";
                             }
                             return formatScore(val);
-                        },
-                    },
+                        }
+                    }
                 });
             });
 
@@ -213,7 +223,7 @@ export default {
                 type: "category",
                 inverse: true,
                 data: yLabels,
-                axisLine: { lineStyle: { color: "#cbd5e1" } },
+                axisLine: { lineStyle: { color: "#cbd5e1" }},
                 axisTick: { show: false },
                 axisLabel: Object.assign(
                     {
@@ -221,10 +231,10 @@ export default {
                         fontSize: 12,
                         width: 150,
                         overflow: "truncate",
-                        ellipsis: "…",
+                        ellipsis: "…"
                     },
                     rawYAxis.axisLabel || {}
-                ),
+                )
             });
 
             var option = {
@@ -238,7 +248,7 @@ export default {
                     borderWidth: 1,
                     textStyle: { color: "#1f2937", fontSize: 12 },
                     axisPointer: { type: "shadow" },
-                    formatter: function (params) {
+                    formatter: function(params) {
                         if (!Array.isArray(params) || params.length === 0) {
                             return "";
                         }
@@ -259,10 +269,11 @@ export default {
                             );
                         }
                         if (params.length > 1) {
+                            var aggVal = isStacked ? sum : sum / params.length;
                             lines.push(
                                 '<div style="border-top:1px solid #e5e7eb;margin-top:4px;padding-top:3px;display:flex;justify-content:space-between;gap:14px;color:#475569;">' +
-                                    "<span>Sum" + (groupBy === "model" ? " (across models)" : " (across classes)") + "</span>" +
-                                    '<strong style="font-variant-numeric:tabular-nums;">' + formatScore(sum) + "%</strong>" +
+                                    "<span>" + (isStacked ? "Sum" : "Mean") + (groupBy === "model" ? " (across models)" : " (across classes)") + "</span>" +
+                                    '<strong style="font-variant-numeric:tabular-nums;">' + formatScore(aggVal) + "%</strong>" +
                                 "</div>"
                             );
                         }
@@ -284,7 +295,7 @@ export default {
                             }
                         }
                         return lines.join("");
-                    },
+                    }
                 },
                 toolbox: {
                     show: true,
@@ -295,68 +306,70 @@ export default {
                             title: "Save PNG (2x)",
                             name: this.exportFilename || "variable_importance",
                             pixelRatio: 2,
-                            backgroundColor: "#ffffff",
-                        },
-                    },
+                            backgroundColor: "#ffffff"
+                        }
+                    }
                 },
                 legend: {
                     type: "scroll",
                     top: 4,
                     left: 8,
                     right: 44,
-                    textStyle: { color: "#374151", fontSize: 12 },
+                    textStyle: { color: "#374151", fontSize: 12 }
                 },
                 grid: {
                     top: 38,
                     left: 12,
                     right: enableZoom ? 36 : 20,
                     bottom: 44,
-                    containLabel: true,
+                    containLabel: true
                 },
                 xAxis: {
                     type: "value",
-                    name: "Importance Score (%)",
+                    name: "Importance Score (0–100%)",
                     nameLocation: "middle",
                     nameGap: 28,
+                    min: 0,
+                    max: !isStacked && maxSingleVal <= 100.01 ? 105 : undefined,
                     nameTextStyle: {
                         color: "#374151",
                         fontSize: 12,
-                        fontWeight: 500,
+                        fontWeight: 500
                     },
-                    axisLine: { show: true, lineStyle: { color: "#cbd5e1" } },
-                    splitLine: { lineStyle: { color: "#eef2f7" } },
+                    axisLine: { show: true, lineStyle: { color: "#cbd5e1" }},
+                    splitLine: { lineStyle: { color: "#eef2f7" }},
                     axisLabel: {
                         color: "#374151",
-                        fontSize: 11.5,
-                    },
+                        fontSize: 11.5
+                    }
                 },
                 yAxis: yAxisOption,
                 dataZoom: enableZoom
                     ? [
-                          {
-                              type: "slider",
-                              yAxisIndex: 0,
-                              right: 6,
-                              width: 14,
-                              startValue: 0,
-                              endValue: 24,
-                              filterMode: "filter",
-                              brushSelect: false,
-                          },
-                          {
-                              type: "inside",
-                              yAxisIndex: 0,
-                              zoomOnMouseWheel: false,
-                              moveOnMouseWheel: true,
-                          },
-                      ]
+                        {
+                            type: "slider",
+                            yAxisIndex: 0,
+                            right: 6,
+                            width: 14,
+                            startValue: 0,
+                            endValue: 24,
+                            filterMode: "filter",
+                            brushSelect: false
+                        },
+                        {
+                            type: "inside",
+                            yAxisIndex: 0,
+                            zoomOnMouseWheel: false,
+                            moveOnMouseWheel: true
+                        }
+                    ]
                     : [],
-                series: normalizedSeries,
+                series: normalizedSeries
             };
 
             this.chart.setOption(option, true);
-        },
-    },
+        }
+    }
 };
 </script>
 <style scoped>

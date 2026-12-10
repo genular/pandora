@@ -572,9 +572,64 @@
                                 </el-col>
                             </el-row>
                         </el-collapse-item>
+                    </el-collapse>
 
-                        <!-- Theme & Layout -->
-                        <el-collapse-item title="Theme & Layout" name="themeSettings">
+                    <div class="pandora-action-buttons">
+                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
+                            Reset defaults
+                        </el-button>
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button
+                                size="small"
+                                type="danger"
+                                plain
+                                round
+                                @click="downloadRawData({ downloadHash: plot_data.saveObjectHash, filenameAddon: '_tsne_export', action: 'downloadData' })"
+                            >
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
+                            </el-button>
+                        </el-tooltip>
+                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
+                            Cancel
+                        </el-button>
+                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
+                </el-form>
+            </el-col>
+
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
+                <discovery-workbench-shell
+                    title="t-SNE Embedding Workbench"
+                    :kpi-cards="workbenchKpiCards"
+                    :stage-view.sync="workbenchStageView"
+                    :interactive-disabled="!hasInteractiveScatter"
+                    style-button-label="R Style"
+                    style-drawer-title="Publication R Plot Style"
+                >
+                    <div slot="bar-actions" class="dwb-bar-actions-inline">
+                        <span v-if="isPlotCached" class="scatter-cache-chip">
+                            <i class="el-icon-time"></i> Cached
+                        </span>
+                        <el-button
+                            v-if="hasTsnePlots || hasInteractiveScatter"
+                            size="mini"
+                            type="text"
+                            icon="el-icon-refresh"
+                            :disabled="loadingPlot"
+                            @click="handleForceRerender"
+                        >
+                            Re-render
+                        </el-button>
+                    </div>
+
+                    <div slot="style-drawer" class="dwb-style-form-wrap">
+                        <el-form :model="settingsForm" size="small" class="pandora-settings-form dwb-drawer-form">
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
                                     <el-form-item label="Theme">
@@ -650,39 +705,16 @@
                                     </el-form-item>
                                 </el-col>
                             </el-row>
-                        </el-collapse-item>
-                    </el-collapse>
 
-                    <div class="pandora-action-buttons">
-                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
-                        </el-button>
-                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
-                            <div slot="content">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            <div class="dwb-drawer-footer">
+                                <el-button type="primary" size="small" round icon="el-icon-refresh" :disabled="loadingPlot" @click="redrawImage">
+                                    Apply &amp; Re-render
+                                </el-button>
                             </div>
-                            <el-button
-                                size="small"
-                                type="danger"
-                                plain
-                                round
-                                @click="downloadRawData({ downloadHash: plot_data.saveObjectHash, filenameAddon: '_tsne_export', action: 'downloadData' })"
-                            >
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                <i class="el-icon-download el-icon-right"></i>
-                            </el-button>
-                        </el-tooltip>
-                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
-                        </el-button>
-                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                        </el-button>
+                        </el-form>
                     </div>
-                </el-form>
-            </el-col>
 
-            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19">
+                    <template slot-scope="stage">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
                     <!-- Main / Grouped / Color-by t-SNE Tab -->
                     <el-tab-pane label="t-SNE plot(s)" name="tsne_plot" :disabled="activeTab !== 'tsne_plot' && !hasTsnePlots">
@@ -698,18 +730,81 @@
                                 :name="'tab_tsne_grouped_' + plotIndex"
                                 :lazy="plotIndex !== 0"
                             >
-                                <div v-if="interactiveScatterData" class="scatter-mode-bar">
-                                    <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                        <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                        <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                    </el-radio-group>
-                                    <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                    <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                <div
+                                    v-if="stage.effectiveView === 'split' && interactiveScatterData"
+                                    :key="'tsne-split-main-' + plotIndex"
+                                    class="dwb-split-grid"
+                                >
+                                    <div :key="'tsne-split-int-wrap-main-' + plotIndex" class="dwb-split-pane">
+                                        <interactive-scatter
+                                            v-if="activeTab === 'tsne_plot' && activeTsneGroupTab === ('tab_tsne_grouped_' + plotIndex)"
+                                            :key="'tsne-split-int-main-' + plotIndex"
+                                            :interactive-data="interactiveScatterData"
+                                            :file-id="selectedFileId"
+                                            :file-name="getBaseFilename()"
+                                            :height="isMobile ? '360px' : '480px'"
+                                            :default-color-by="getTsneDefaultColorBy(plotData, plotIndex)"
+                                            :loading="loadingPlot"
+                                        />
+                                    </div>
+                                    <div :key="'tsne-split-pub-wrap-main-' + plotIndex" class="dwb-split-pane">
+                                        <el-tabs
+                                            v-if="plotData.colorby.length > 0"
+                                            :key="'tsne-split-color-tabs-' + plotIndex"
+                                            v-model="activeTsneColorTabMap[plotIndex]"
+                                            tab-position="top"
+                                            type="card"
+                                        >
+                                            <el-tab-pane
+                                                v-for="(plotDataColor, colorIdx) in plotData.colorby"
+                                                :key="'tab_tsne_split_c_' + plotIndex + '_' + colorIdx"
+                                                :label="plotDataColor.name"
+                                                :name="'color_' + colorIdx"
+                                                :lazy="colorIdx !== 0"
+                                            >
+                                                <plot-viewer
+                                                    :key="'tsne-split-pub-color-' + plotIndex + '-' + colorIdx"
+                                                    :src="plotDataColor.pngUrl"
+                                                    :title="'Colored by: ' + plotDataColor.name"
+                                                    :caption="'t-SNE individuals colored by continuous feature &quot;' + plotDataColor.name + '&quot;'"
+                                                    :filename="getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Computing t-SNE embedding..."
+                                                    :show-svg-download="Boolean(plotDataColor.hasSvg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    @rerender="handleForceRerender"
+                                                    @cancel="cancelActiveRequest(false)"
+                                                    @download-svg="downloadSvgKey(plotDataColor.svgKey, getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name)"
+                                                />
+                                            </el-tab-pane>
+                                        </el-tabs>
+                                        <plot-viewer
+                                            v-else
+                                            :key="'tsne-split-pub-main-' + plotIndex"
+                                            :src="plotData.pngUrl"
+                                            :title="plotData.name === 'Main plot' ? 'Main t-SNE Embedding' : ('Grouped by: ' + plotData.name)"
+                                            :caption="plotData.name === 'Main plot' ? 'Barnes-Hut t-Distributed Stochastic Neighbor Embedding (2D)' : ('Individuals grouped by &quot;' + plotData.name + '&quot;')"
+                                            :filename="getBaseFilename() + '_tsne_' + plotData.name"
+                                            :loading="loadingPlot"
+                                            loading-text="Computing t-SNE embedding..."
+                                            :error-message="plotError"
+                                            :show-svg-download="Boolean(plotData.hasSvg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            @rerender="handleForceRerender"
+                                            @cancel="cancelActiveRequest(false)"
+                                            @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_tsne_' + plotData.name)"
+                                        />
+                                    </div>
                                 </div>
-
-                                <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                <div
+                                    v-else-if="stage.effectiveView === 'interactive' && interactiveScatterData"
+                                    :key="'tsne-int-wrap-main-' + plotIndex"
+                                >
                                     <interactive-scatter
                                         v-if="activeTab === 'tsne_plot' && activeTsneGroupTab === ('tab_tsne_grouped_' + plotIndex)"
+                                        :key="'tsne-int-main-' + plotIndex"
                                         :interactive-data="interactiveScatterData"
                                         :file-id="selectedFileId"
                                         :file-name="getBaseFilename()"
@@ -717,11 +812,12 @@
                                         :default-color-by="getTsneDefaultColorBy(plotData, plotIndex)"
                                         :loading="loadingPlot"
                                     />
-                                </template>
-                                <template v-else>
+                                </div>
+                                <div v-else :key="'tsne-pub-wrap-main-' + plotIndex">
                                     <!-- With color variables: display side by side -->
                                     <el-tabs
                                         v-if="plotData.colorby.length > 0"
+                                        :key="'tsne-pub-color-tabs-' + plotIndex"
                                         v-model="activeTsneColorTabMap[plotIndex]"
                                         :tab-position="responsiveTabPosition('left')"
                                         type="card"
@@ -737,6 +833,7 @@
                                             <el-row :gutter="12">
                                                 <el-col :xs="24" :lg="12" class="tsne-side-col">
                                                     <plot-viewer
+                                                        :key="'tsne-pub-color-left-' + plotIndex + '-' + colorIdx"
                                                         :src="plotDataColor.pngUrl"
                                                         :title="'Colored by: ' + plotDataColor.name"
                                                         :caption="'t-SNE individuals colored by continuous feature &quot;' + plotDataColor.name + '&quot;'"
@@ -753,6 +850,7 @@
                                                 </el-col>
                                                 <el-col :xs="24" :lg="12" class="tsne-side-col">
                                                     <plot-viewer
+                                                        :key="'tsne-pub-color-right-' + plotIndex + '-' + colorIdx"
                                                         :src="plotData.pngUrl"
                                                         :title="plotData.name === 'Main plot' ? 'Main t-SNE Embedding' : ('Grouped by: ' + plotData.name)"
                                                         :caption="plotData.name === 'Main plot' ? 'Barnes-Hut t-Distributed Stochastic Neighbor Embedding (2D)' : ('Individuals grouped by &quot;' + plotData.name + '&quot;')"
@@ -774,6 +872,7 @@
                                     <!-- Without color variables -->
                                     <plot-viewer
                                         v-else
+                                        :key="'tsne-pub-main-' + plotIndex"
                                         :src="plotData.pngUrl"
                                         :title="plotData.name === 'Main plot' ? 'Main t-SNE Embedding' : ('Grouped by: ' + plotData.name)"
                                         :caption="plotData.name === 'Main plot' ? 'Barnes-Hut t-Distributed Stochastic Neighbor Embedding (2D)' : ('Individuals grouped by &quot;' + plotData.name + '&quot;')"
@@ -788,7 +887,7 @@
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_tsne_' + plotData.name)"
                                     />
-                                </template>
+                                </div>
                             </el-tab-pane>
                         </el-tabs>
 
@@ -871,17 +970,47 @@
                                 class="tab-container-third-vertical"
                             >
                                 <el-tab-pane v-if="plot_data.tsne_cluster_plot_url" label="Clusters" name="c_tsne_clusters">
-                                    <div v-if="interactiveScatterData" class="scatter-mode-bar">
-                                        <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                            <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                            <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                        </el-radio-group>
-                                        <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                        <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                    <div
+                                        v-if="stage.effectiveView === 'split' && interactiveScatterData"
+                                        key="tsne-split-cluster"
+                                        class="dwb-split-grid"
+                                    >
+                                        <div key="tsne-split-int-wrap-cluster" class="dwb-split-pane">
+                                            <interactive-scatter
+                                                v-if="activeTab === 'tsne_cluster_plot' && cTsneActiveTab === 'c_tsne_clusters'"
+                                                key="tsne-split-int-cluster"
+                                                :interactive-data="interactiveScatterData"
+                                                :file-id="selectedFileId"
+                                                :file-name="getBaseFilename()"
+                                                :height="isMobile ? '360px' : '480px'"
+                                                default-color-by="__cluster__"
+                                                :loading="loadingPlot"
+                                            />
+                                        </div>
+                                        <div key="tsne-split-pub-wrap-cluster" class="dwb-split-pane">
+                                            <plot-viewer
+                                                key="tsne-split-pub-cluster"
+                                                :src="plot_data.tsne_cluster_plot_url"
+                                                :title="'Clustered t-SNE (' + settingsForm.clusterType + ')'"
+                                                :filename="getBaseFilename() + '_tsne_clusters'"
+                                                :loading="loadingPlot"
+                                                loading-text="Computing t-SNE clustering..."
+                                                :show-svg-download="Boolean(plot_data.tsne_cluster_plot_has_svg)"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                @rerender="handleForceRerender"
+                                                @cancel="cancelActiveRequest(false)"
+                                                @download-svg="downloadSvgKey('tsne_cluster_plot', getBaseFilename() + '_tsne_clusters')"
+                                            />
+                                        </div>
                                     </div>
-                                    <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                    <div
+                                        v-else-if="stage.effectiveView === 'interactive' && interactiveScatterData"
+                                        key="tsne-int-wrap-cluster"
+                                    >
                                         <interactive-scatter
                                             v-if="activeTab === 'tsne_cluster_plot' && cTsneActiveTab === 'c_tsne_clusters'"
+                                            key="tsne-int-cluster"
                                             :interactive-data="interactiveScatterData"
                                             :file-id="selectedFileId"
                                             :file-name="getBaseFilename()"
@@ -889,9 +1018,10 @@
                                             default-color-by="__cluster__"
                                             :loading="loadingPlot"
                                         />
-                                    </template>
+                                    </div>
                                     <plot-viewer
                                         v-else
+                                        key="tsne-pub-cluster"
                                         :src="plot_data.tsne_cluster_plot_url"
                                         :title="'Clustered t-SNE (' + settingsForm.clusterType + ')'"
                                         :filename="getBaseFilename() + '_tsne_clusters'"
@@ -1077,6 +1207,8 @@
                         Eta: {{ plot_data.tsne_eta }}
                     </el-tag>
                 </div>
+                    </template>
+                </discovery-workbench-shell>
             </el-col>
         </el-row>
 
@@ -1190,12 +1322,13 @@
 </template>
 <script>
 import axios from "axios";
-import { fetchTsnePlot, getDatasetTempPath, downloadSavedObject } from "@/api/plots";
+import { fetchTsnePlot, getDatasetTempPath, downloadSavedObject, resolveTempArtifactToken } from "@/api/plots";
 import { uploadTempToWorkspace, getSimonPreAnalysisDetails as ApiGetSimonPreAnalysisDetails } from "@/api/backend";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import { toggleColumnItem, mergeUniqueColumns, removeColumnsByKeys } from "../../discoverySuggestions";
 import ClusterMarkersPanel from "../../ClusterMarkersPanel";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
@@ -1495,6 +1628,24 @@ function scaleWeightsToExactOne(weights) {
     };
 }
 
+function normalizeStageView(mode) {
+    if (mode === "svg" || mode === "publication") {
+        return "publication";
+    }
+    if (mode === "split") {
+        return "split";
+    }
+    return "interactive";
+}
+
+function toFiniteNumber(val) {
+    if (val === null || typeof val === "undefined" || val === "" || typeof val === "boolean") {
+        return null;
+    }
+    var n = Number(val);
+    return isFinite(n) ? n : null;
+}
+
 function createEmptyPlotData() {
     return Object.freeze({
         tsne_plot: Object.freeze([]),
@@ -1542,6 +1693,7 @@ export default {
         ColumnSelect,
         PreprocessControls,
         DiscoverySmartGuide,
+        DiscoveryWorkbenchShell,
         ClusterMarkersPanel,
         InteractiveScatter: () => import("@/components/InteractiveScatter")
     },
@@ -1557,7 +1709,7 @@ export default {
             loadingPlot: false,
             isPlotCached: false,
             plotCachedAt: 0,
-            scatterViewMode: "svg",
+            scatterViewMode: "interactive",
             interactiveData: null,
             mlActionLoading: false,
             plotError: "",
@@ -1641,12 +1793,66 @@ export default {
     },
     computed: {
         activeTabName: {
-            get() {
-                return this.$store.getters.pandoraExplorationActiveTabName;
+            get: function() {
+                return this.$store.getters.pandoraEditingActiveTabName;
             },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationnActiveTabName", value);
+            set: function(value) {
+                this.$store.dispatch("setSimonEditingActiveTabName", value);
+            }
+        },
+        workbenchStageView: {
+            get: function() {
+                return normalizeStageView(this.scatterViewMode);
             },
+            set: function(value) {
+                this.scatterViewMode = normalizeStageView(value);
+            }
+        },
+        workbenchKpiCards: function() {
+            var pd = this.plot_data || {};
+            var method = pd.clusteringMethod || (this.settingsForm && this.settingsForm.clusterType) || "Louvain";
+            var rawSpace = pd.clusterSpace || (this.settingsForm && this.settingsForm.clusterSpace) || "high_dim";
+            var spaceLabel = rawSpace === "high_dim" ? "High-Dim" : "2D";
+            var methodSub = pd.clusteringMethod ? "Active clustering run" : "Configured clustering";
+
+            var nClusters = toFiniteNumber(pd.num_clusters);
+            var nSamples = this.interactiveScatterData && Array.isArray(this.interactiveScatterData.x)
+                ? this.interactiveScatterData.x.length
+                : null;
+            var clustersVal = nClusters !== null ? String(Math.round(nClusters)) : "—";
+            var clustersSub = nSamples !== null ? nSamples + " embedded samples" : "Run t-SNE to discover";
+
+            var sil = toFiniteNumber(pd.avg_silhouette_score);
+            var silVal = sil !== null ? sil.toFixed(3) : "—";
+            var silSub = sil !== null
+                ? (sil >= 0.5 ? "Strong cohesion" : (sil >= 0.25 ? "Moderate cohesion" : "Weak separation"))
+                : "Cluster cohesion (-1 to 1)";
+
+            var mod = toFiniteNumber(pd.modularity);
+            var perp = toFiniteNumber(pd.tsne_perplexity);
+            var fourthVal = "—";
+            var fourthSub = "Modularity / perplexity";
+            if (mod !== null && perp !== null) {
+                fourthVal = mod.toFixed(3);
+                fourthSub = "Perplexity: " + perp;
+            } else if (mod !== null) {
+                fourthVal = mod.toFixed(3);
+                fourthSub = "Community modularity";
+            } else if (perp !== null) {
+                fourthVal = String(perp);
+                fourthSub = "Active perplexity";
+            } else {
+                var autoTune = Boolean(this.settingsForm && this.settingsForm.autoTune);
+                fourthVal = autoTune ? "Auto" : String(this.settingsForm ? this.settingsForm.perplexity : 0);
+                fourthSub = "Configured perplexity";
+            }
+
+            return [
+                { label: "Method & Space", value: method + " · " + spaceLabel, sub: methodSub, tone: "blue" },
+                { label: "Clusters Found", value: clustersVal, sub: clustersSub, tone: "emerald" },
+                { label: "Mean Silhouette", value: silVal, sub: silSub, tone: "amber" },
+                { label: "Modularity / Perplexity", value: fourthVal, sub: fourthSub, tone: "slate" }
+            ];
         },
         selectedFiles: {
             get() {
@@ -1922,6 +2128,7 @@ export default {
                         ? this.activeTsneGroupTab
                         : "tab_tsne_grouped_0",
                 cTsneActiveTab: isValidCTsneTab(this.cTsneActiveTab) ? this.cTsneActiveTab : "c_tsne_clusters",
+                scatterViewMode: normalizeStageView(this.scatterViewMode),
                 settings: sanitizeScalarObject(form, 80),
                 weights: {
                     AUROC: isFinite(Number(w.AUROC)) ? Number(w.AUROC) : 1,
@@ -2086,6 +2293,9 @@ export default {
             this.activeTab = nextSub;
             this.activeTsneGroupTab = nextGroupTab;
             this.cTsneActiveTab = nextCTsneTab;
+            this.scatterViewMode = saved && typeof saved === "object" && typeof saved.scatterViewMode === "string"
+                ? normalizeStageView(saved.scatterViewMode)
+                : "interactive";
             this.$nextTick(() => {
                 this._suppressSave = false;
             });
@@ -2361,10 +2571,14 @@ export default {
             this.mlActionLoading = true;
             getDatasetTempPath({ objectHash: saveHash })
                 .then(function(response) {
-                    if (!response || !response.data || response.data.success !== true || !response.data.message) {
-                        throw new Error("Invalid temporary file path response");
+                    if (!response || !response.data || response.data.success !== true) {
+                        throw new Error("Invalid temporary artifact response");
                     }
-                    return uploadTempToWorkspace(response.data.message, newFileName);
+                    var artifactHash = resolveTempArtifactToken(response.data.message, saveHash);
+                    if (!artifactHash) {
+                        throw new Error("Missing artifact object hash");
+                    }
+                    return uploadTempToWorkspace(artifactHash, newFileName);
                 })
                 .then(function(uploadResp) {
                     self.mlActionLoading = false;
@@ -2445,13 +2659,7 @@ export default {
                 this.analyzeClustersInSimon();
             } else if (command.action === "downloadData") {
                 const downloadFilename = this.getBaseFilename() + (command.filenameAddon || "");
-                const downloadLink =
-                    this.$store.getters.user_settings_server_address_plots +
-                    "/plots/general/download-saved-object?objectHash=" +
-                    encodeURIComponent(command.downloadHash) +
-                    "&downloadFilename=" +
-                    encodeURIComponent(downloadFilename);
-                window.open(downloadLink, "_blank", "noopener,noreferrer");
+                downloadSavedObject(command.downloadHash, downloadFilename).catch(function () {});
             } else if (command.action === "sendToSimon") {
                 this.sendToWorkspace(command, "auto");
             } else {
@@ -2549,14 +2757,17 @@ export default {
                 this.mlActionLoading = true;
                 getDatasetTempPath({ objectHash: command.downloadHash })
                     .then((response) => {
-                        if (!response || !response.data || response.data.success !== true || !response.data.message) {
-                            throw new Error("Invalid temporary file path response");
+                        if (!response || !response.data || response.data.success !== true) {
+                            throw new Error("Invalid temporary artifact response");
                         }
-                        const localFilePath = response.data.message;
+                        const artifactHash = resolveTempArtifactToken(response.data.message, command.downloadHash);
+                        if (!artifactHash) {
+                            throw new Error("Missing artifact object hash");
+                        }
                         const timestamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
                         const newFileName = exportedFilename + "_" + timestamp + ".csv";
 
-                        return uploadTempToWorkspace(localFilePath, newFileName);
+                        return uploadTempToWorkspace(artifactHash, newFileName);
                     })
                     .then((response) => {
                         this.mlActionLoading = false;
@@ -2595,10 +2806,14 @@ export default {
                         this.mlActionLoading = true;
                         return getDatasetTempPath({ objectHash: command.downloadHash })
                             .then((response) => {
-                                if (!response || !response.data || response.data.success !== true || !response.data.message) {
-                                    throw new Error("Invalid temporary file path response");
+                                if (!response || !response.data || response.data.success !== true) {
+                                    throw new Error("Invalid temporary artifact response");
                                 }
-                                return uploadTempToWorkspace(response.data.message, value);
+                                const artifactHash = resolveTempArtifactToken(response.data.message, command.downloadHash);
+                                if (!artifactHash) {
+                                    throw new Error("Missing artifact object hash");
+                                }
+                                return uploadTempToWorkspace(artifactHash, value);
                             })
                             .then((resp) => {
                                 this.mlActionLoading = false;
@@ -3176,7 +3391,7 @@ export default {
             this.machineLearningDialogVisible = false;
             this.activeTab = DEFAULT_SUB_TAB;
             this.cTsneActiveTab = "c_tsne_clusters";
-            this.scatterViewMode = "svg";
+            this.scatterViewMode = "interactive";
             this.plotError = "";
             this.selectedColumns = [];
             this.settingsForm.excludedColumns = [];
@@ -3207,6 +3422,11 @@ export default {
             }
         },
         cTsneActiveTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+        },
+        scatterViewMode: function() {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
             }
@@ -3527,6 +3747,48 @@ export default {
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
+}
+
+.dwb-split-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+.dwb-split-pane {
+    min-width: 0;
+    width: 100%;
+}
+
+.dwb-bar-actions-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dwb-drawer-form {
+    /deep/ .el-select,
+    /deep/ .el-input-number {
+        width: 100%;
+    }
+}
+
+.dwb-drawer-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media only screen and (max-width: 959px) {
+    .dwb-split-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media only screen and (max-width: 480px) {

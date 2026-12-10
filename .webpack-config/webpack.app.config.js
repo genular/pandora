@@ -17,7 +17,7 @@ module.exports = env => {
             main: "./src/app/index.js"
         },
         output: {
-            devtoolLineToLine: true,
+            devtoolLineToLine: env === "development",
             libraryTarget: "umd",
             chunkFilename: "[name].[chunkhash].js",
             filename: env === "production" ? "[name].bundle.[hash].js" : "[name].bundle.[hash].js",

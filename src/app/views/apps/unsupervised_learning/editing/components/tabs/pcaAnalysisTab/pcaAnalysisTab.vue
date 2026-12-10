@@ -237,8 +237,85 @@
                                 </div>
                             </el-form-item>
                         </el-collapse-item>
+                    </el-collapse>
 
-                        <el-collapse-item title="Display & Layout" name="displayOptions">
+                    <div class="pandora-action-buttons">
+                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
+                            Reset defaults
+                        </el-button>
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button size="small" type="danger" plain round @click="downloadRawData(plot_data.saveObjectHash, '_pca_analysis')">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
+                            </el-button>
+                        </el-tooltip>
+                        <el-tooltip v-if="plot_data.saveDatasetHash !== false" placement="top">
+                            <div slot="content">Download the filtered &amp; preprocessed PCA/MCA input dataset as CSV.</div>
+                            <el-button size="small" type="success" plain round icon="el-icon-document" @click="downloadRawData(plot_data.saveDatasetHash, '_pca_dataset')">
+                                CSV
+                            </el-button>
+                        </el-tooltip>
+                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
+                            Cancel
+                        </el-button>
+                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
+                </el-form>
+            </el-col>
+
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
+                <discovery-workbench-shell
+                    :title="workbenchTitle"
+                    :kpi-cards="workbenchKpiCards"
+                    :stage-view.sync="workbenchStageView"
+                    :show-stage-toggle="activePCATabName !== 'tab_batch_audit'"
+                    :interactive-disabled="!hasInteractiveScatter"
+                    style-button-label="R Style"
+                    style-drawer-title="Publication R Plot Style"
+                >
+                    <span
+                        v-if="hasInteractiveScatter && activePCATabName !== 'tab_individuals' && activePCATabName !== 'tab_batch_audit'"
+                        slot="bar-left"
+                        class="dwb-bar-hint"
+                    >
+                        Interactive &amp; Lasso on
+                        <el-button type="text" size="mini" class="dwb-inline-link" @click="activePCATabName = 'tab_individuals'">
+                            Individuals
+                        </el-button>
+                    </span>
+
+                    <div slot="bar-actions" class="dwb-bar-actions-inline">
+                        <span v-if="isPlotCached && activePCATabName !== 'tab_batch_audit'" class="scatter-cache-chip">
+                            <i class="el-icon-time"></i> Cached
+                        </span>
+                        <el-button
+                            v-if="activePCATabName !== 'tab_batch_audit' && Number(selectedFileId) > 0"
+                            size="mini"
+                            plain
+                            icon="el-icon-s-data"
+                            @click="activePCATabName = 'tab_batch_audit'"
+                        >
+                            Batch &amp; PVCA
+                        </el-button>
+                        <el-button
+                            v-if="hasInteractiveScatter && activePCATabName !== 'tab_batch_audit'"
+                            size="mini"
+                            type="text"
+                            icon="el-icon-refresh"
+                            :disabled="loadingPlot"
+                            @click="handleForceRerender"
+                        >
+                            Re-render
+                        </el-button>
+                    </div>
+
+                    <div slot="style-drawer" class="dwb-style-form-wrap">
+                        <el-form :model="settingsForm" size="small" class="pandora-settings-form dwb-drawer-form">
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
                                     <el-form-item label="Theme">
@@ -330,39 +407,16 @@
                                     <el-switch v-model="settingsForm.addEllipses"></el-switch>
                                 </div>
                             </el-form-item>
-                        </el-collapse-item>
-                    </el-collapse>
 
-                    <div class="pandora-action-buttons">
-                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
-                        </el-button>
-                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
-                            <div slot="content">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            <div class="dwb-drawer-footer">
+                                <el-button type="primary" size="small" round icon="el-icon-refresh" :disabled="loadingPlot" @click="redrawImage">
+                                    Apply &amp; Re-render
+                                </el-button>
                             </div>
-                            <el-button size="small" type="danger" plain round @click="downloadRawData(plot_data.saveObjectHash, '_pca_analysis')">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                <i class="el-icon-download el-icon-right"></i>
-                            </el-button>
-                        </el-tooltip>
-                        <el-tooltip v-if="plot_data.saveDatasetHash !== false" placement="top">
-                            <div slot="content">Download the filtered &amp; preprocessed PCA/MCA input dataset as CSV.</div>
-                            <el-button size="small" type="success" plain round icon="el-icon-document" @click="downloadRawData(plot_data.saveDatasetHash, '_pca_dataset')">
-                                CSV
-                            </el-button>
-                        </el-tooltip>
-                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
-                        </el-button>
-                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                        </el-button>
+                        </el-form>
                     </div>
-                </el-form>
-            </el-col>
 
-            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
+                    <template slot-scope="stage">
                 <el-tabs v-model="activePCATabName" type="border-card" class="tab-container-second">
                     <!-- Bartlett / KMO Tab -->
                     <el-tab-pane
@@ -720,17 +774,49 @@
                             <el-tab-pane label="Individuals factor map" name="tab_individuals_factor_map">
                                 <el-tabs v-model="activeIndCircleTab" tab-position="top">
                                     <el-tab-pane label="All individuals" name="tab_individuals_factor_map_original">
-                                        <div v-if="interactiveScatterData" class="scatter-mode-bar">
-                                            <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                                <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                                <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                            </el-radio-group>
-                                            <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                            <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                        <div
+                                            v-if="stage.effectiveView === 'split' && interactiveScatterData"
+                                            key="pca-split-ind-cos2"
+                                            class="dwb-split-grid"
+                                        >
+                                            <div key="pca-split-int-wrap-ind-cos2" class="dwb-split-pane">
+                                                <interactive-scatter
+                                                    v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_original'"
+                                                    :key="'pca-split-int-ind-cos2'"
+                                                    :interactive-data="interactiveScatterData"
+                                                    :file-id="selectedFileId"
+                                                    :file-name="getBaseFilename()"
+                                                    :height="isMobile ? '360px' : '480px'"
+                                                    default-color-by="cos2"
+                                                    :loading="loadingPlot"
+                                                />
+                                            </div>
+                                            <div key="pca-split-pub-wrap-ind-cos2" class="dwb-split-pane">
+                                                <plot-viewer
+                                                    :key="'pca-split-pub-ind-cos2'"
+                                                    :src="plot_data.plot_ind_cos2_correlation_url"
+                                                    title="Graph of Individuals (Samples) — cos²"
+                                                    :caption="axesCaption"
+                                                    :filename="getBaseFilename() + '_pca_ind_cos2'"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Rendering PCA plots..."
+                                                    :error-message="plotError"
+                                                    :show-svg-download="Boolean(plot_data.plot_ind_cos2_correlation_has_svg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    @rerender="handleForceRerender"
+                                                    @cancel="cancelActiveRequest(false)"
+                                                    @download-svg="downloadSvgKey('plot_ind_cos2_correlation', getBaseFilename() + '_pca_ind_cos2')"
+                                                />
+                                            </div>
                                         </div>
-                                        <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                        <div
+                                            v-else-if="stage.effectiveView === 'interactive' && interactiveScatterData"
+                                            key="pca-int-wrap-ind-cos2"
+                                        >
                                             <interactive-scatter
                                                 v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_original'"
+                                                :key="'pca-int-ind-cos2'"
                                                 :interactive-data="interactiveScatterData"
                                                 :file-id="selectedFileId"
                                                 :file-name="getBaseFilename()"
@@ -738,9 +824,10 @@
                                                 default-color-by="cos2"
                                                 :loading="loadingPlot"
                                             />
-                                        </template>
+                                        </div>
                                         <plot-viewer
                                             v-else
+                                            :key="'pca-pub-ind-cos2'"
                                             :src="plot_data.plot_ind_cos2_correlation_url"
                                             title="Graph of Individuals (Samples) — cos²"
                                             :caption="axesCaption"
@@ -775,17 +862,48 @@
                                                 :name="'tab_ind_grp_' + plotIndex"
                                                 :lazy="plotIndex !== 0"
                                             >
-                                                <div v-if="interactiveScatterData" class="scatter-mode-bar">
-                                                    <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                                        <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                                        <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                                    </el-radio-group>
-                                                    <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                                    <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                                <div
+                                                    v-if="stage.effectiveView === 'split' && interactiveScatterData"
+                                                    :key="'pca-split-ind-grp-' + plotIndex"
+                                                    class="dwb-split-grid"
+                                                >
+                                                    <div :key="'pca-split-int-wrap-ind-grp-' + plotIndex" class="dwb-split-pane">
+                                                        <interactive-scatter
+                                                            v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_grouped' && activeIndGroupedTab === ('tab_ind_grp_' + plotIndex)"
+                                                            :key="'pca-split-int-ind-grp-' + plotIndex"
+                                                            :interactive-data="interactiveScatterData"
+                                                            :file-id="selectedFileId"
+                                                            :file-name="getBaseFilename()"
+                                                            :height="isMobile ? '360px' : '480px'"
+                                                            :default-color-by="plotData.name"
+                                                            :loading="loadingPlot"
+                                                        />
+                                                    </div>
+                                                    <div :key="'pca-split-pub-wrap-ind-grp-' + plotIndex" class="dwb-split-pane">
+                                                        <plot-viewer
+                                                            :key="'pca-split-pub-ind-grp-' + plotIndex"
+                                                            :src="plotData.pngUrl"
+                                                            :title="'Individuals grouped by ' + plotData.name"
+                                                            :caption="'Samples colored by &quot;' + plotData.name + '&quot;' + (settingsForm.addEllipses ? ' with confidence ellipses' : '') + ' · ' + axesCaption"
+                                                            :filename="getBaseFilename() + '_pca_ind_grouped_' + plotIndex"
+                                                            :loading="loadingPlot"
+                                                            loading-text="Rendering PCA plots..."
+                                                            :show-svg-download="Boolean(plotData.hasSvg)"
+                                                            :cached="isPlotCached"
+                                                            :cached-at="plotCachedAt"
+                                                            @rerender="handleForceRerender"
+                                                            @cancel="cancelActiveRequest(false)"
+                                                            @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_pca_ind_grouped_' + plotIndex)"
+                                                        />
+                                                    </div>
                                                 </div>
-                                                <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                                <div
+                                                    v-else-if="stage.effectiveView === 'interactive' && interactiveScatterData"
+                                                    :key="'pca-int-wrap-ind-grp-' + plotIndex"
+                                                >
                                                     <interactive-scatter
                                                         v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_grouped' && activeIndGroupedTab === ('tab_ind_grp_' + plotIndex)"
+                                                        :key="'pca-int-ind-grp-' + plotIndex"
                                                         :interactive-data="interactiveScatterData"
                                                         :file-id="selectedFileId"
                                                         :file-name="getBaseFilename()"
@@ -793,9 +911,10 @@
                                                         :default-color-by="plotData.name"
                                                         :loading="loadingPlot"
                                                     />
-                                                </template>
+                                                </div>
                                                 <plot-viewer
                                                     v-else
+                                                    :key="'pca-pub-ind-grp-' + plotIndex"
                                                     :src="plotData.pngUrl"
                                                     :title="'Individuals grouped by ' + plotData.name"
                                                     :caption="'Samples colored by &quot;' + plotData.name + '&quot;' + (settingsForm.addEllipses ? ' with confidence ellipses' : '') + ' · ' + axesCaption"
@@ -831,17 +950,48 @@
                                                 :name="'tab_ind_biplot_' + plotIndex"
                                                 :lazy="plotIndex !== 0"
                                             >
-                                                <div v-if="interactiveScatterData" class="scatter-mode-bar">
-                                                    <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                                        <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                                        <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                                    </el-radio-group>
-                                                    <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                                    <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                                <div
+                                                    v-if="stage.effectiveView === 'split' && interactiveScatterData"
+                                                    :key="'pca-split-ind-biplot-' + plotIndex"
+                                                    class="dwb-split-grid"
+                                                >
+                                                    <div :key="'pca-split-int-wrap-ind-biplot-' + plotIndex" class="dwb-split-pane">
+                                                        <interactive-scatter
+                                                            v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_biplot' && activeIndBiplotTab === ('tab_ind_biplot_' + plotIndex)"
+                                                            :key="'pca-split-int-ind-biplot-' + plotIndex"
+                                                            :interactive-data="interactiveScatterData"
+                                                            :file-id="selectedFileId"
+                                                            :file-name="getBaseFilename()"
+                                                            :height="isMobile ? '360px' : '480px'"
+                                                            :default-color-by="plotData.name"
+                                                            :loading="loadingPlot"
+                                                        />
+                                                    </div>
+                                                    <div :key="'pca-split-pub-wrap-ind-biplot-' + plotIndex" class="dwb-split-pane">
+                                                        <plot-viewer
+                                                            :key="'pca-split-pub-ind-biplot-' + plotIndex"
+                                                            :src="plotData.pngUrl"
+                                                            :title="'Biplot grouped by ' + plotData.name"
+                                                            :caption="'Individuals (samples) colored by &quot;' + plotData.name + '&quot;; feature arrows shaded by contribution · ' + axesCaption"
+                                                            :filename="getBaseFilename() + '_pca_ind_biplot_' + plotIndex"
+                                                            :loading="loadingPlot"
+                                                            loading-text="Rendering PCA plots..."
+                                                            :show-svg-download="Boolean(plotData.hasSvg)"
+                                                            :cached="isPlotCached"
+                                                            :cached-at="plotCachedAt"
+                                                            @rerender="handleForceRerender"
+                                                            @cancel="cancelActiveRequest(false)"
+                                                            @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_pca_ind_biplot_' + plotIndex)"
+                                                        />
+                                                    </div>
                                                 </div>
-                                                <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                                <div
+                                                    v-else-if="stage.effectiveView === 'interactive' && interactiveScatterData"
+                                                    :key="'pca-int-wrap-ind-biplot-' + plotIndex"
+                                                >
                                                     <interactive-scatter
                                                         v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_factor_map' && activeIndCircleTab === 'tab_individuals_factor_map_biplot' && activeIndBiplotTab === ('tab_ind_biplot_' + plotIndex)"
+                                                        :key="'pca-int-ind-biplot-' + plotIndex"
                                                         :interactive-data="interactiveScatterData"
                                                         :file-id="selectedFileId"
                                                         :file-name="getBaseFilename()"
@@ -849,9 +999,10 @@
                                                         :default-color-by="plotData.name"
                                                         :loading="loadingPlot"
                                                     />
-                                                </template>
+                                                </div>
                                                 <plot-viewer
                                                     v-else
+                                                    :key="'pca-pub-ind-biplot-' + plotIndex"
                                                     :src="plotData.pngUrl"
                                                     :title="'Biplot grouped by ' + plotData.name"
                                                     :caption="'Individuals (samples) colored by &quot;' + plotData.name + '&quot;; feature arrows shaded by contribution · ' + axesCaption"
@@ -973,17 +1124,49 @@
                                         />
                                     </el-tab-pane>
                                     <el-tab-pane label="Contribution map" name="tab_individuals_contributions_map" :lazy="true">
-                                        <div v-if="interactiveScatterData" class="scatter-mode-bar">
-                                            <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                                <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                                <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                            </el-radio-group>
-                                            <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                            <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                        <div
+                                            v-if="stage.effectiveView === 'split' && interactiveScatterData"
+                                            key="pca-split-ind-contrib"
+                                            class="dwb-split-grid"
+                                        >
+                                            <div key="pca-split-int-wrap-ind-contrib" class="dwb-split-pane">
+                                                <interactive-scatter
+                                                    v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_contributions' && activeIndContribTab === 'tab_individuals_contributions_map'"
+                                                    :key="'pca-split-int-ind-contrib'"
+                                                    :interactive-data="interactiveScatterData"
+                                                    :file-id="selectedFileId"
+                                                    :file-name="getBaseFilename()"
+                                                    :height="isMobile ? '360px' : '480px'"
+                                                    default-color-by="contrib"
+                                                    :loading="loadingPlot"
+                                                />
+                                            </div>
+                                            <div key="pca-split-pub-wrap-ind-contrib" class="dwb-split-pane">
+                                                <plot-viewer
+                                                    :key="'pca-split-pub-ind-contrib'"
+                                                    :src="plot_data.plot_ind_contrib_correlation_url"
+                                                    title="Individuals Factor Map (by Contribution)"
+                                                    :caption="axesCaption"
+                                                    :filename="getBaseFilename() + '_pca_ind_contrib_map'"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Rendering PCA plots..."
+                                                    :error-message="plotError"
+                                                    :show-svg-download="Boolean(plot_data.plot_ind_contrib_correlation_has_svg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    @rerender="handleForceRerender"
+                                                    @cancel="cancelActiveRequest(false)"
+                                                    @download-svg="downloadSvgKey('plot_ind_contrib_correlation', getBaseFilename() + '_pca_ind_contrib_map')"
+                                                />
+                                            </div>
                                         </div>
-                                        <template v-if="scatterViewMode === 'interactive' && interactiveScatterData">
+                                        <div
+                                            v-else-if="stage.effectiveView === 'interactive' && interactiveScatterData"
+                                            key="pca-int-wrap-ind-contrib"
+                                        >
                                             <interactive-scatter
                                                 v-if="activePCATabName === 'tab_individuals' && activeIndSubTab === 'tab_individuals_contributions' && activeIndContribTab === 'tab_individuals_contributions_map'"
+                                                :key="'pca-int-ind-contrib'"
                                                 :interactive-data="interactiveScatterData"
                                                 :file-id="selectedFileId"
                                                 :file-name="getBaseFilename()"
@@ -991,9 +1174,10 @@
                                                 default-color-by="contrib"
                                                 :loading="loadingPlot"
                                             />
-                                        </template>
+                                        </div>
                                         <plot-viewer
                                             v-else
+                                            :key="'pca-pub-ind-contrib'"
                                             :src="plot_data.plot_ind_contrib_correlation_url"
                                             title="Individuals Factor Map (by Contribution)"
                                             :caption="axesCaption"
@@ -1046,18 +1230,40 @@
                             @cancel="cancelActiveRequest(false)"
                         />
                     </el-tab-pane>
+
+                    <!-- Batch & Variance (PVCA) Tab -->
+                    <el-tab-pane
+                        label="Batch & Variance (PVCA)"
+                        name="tab_batch_audit"
+                        :lazy="true"
+                    >
+                        <batch-variance-audit-panel
+                            v-if="activePCATabName === 'tab_batch_audit' && Number(selectedFileId) > 0"
+                            key="pca-batch-variance-panel"
+                            :file-id="Number(selectedFileId)"
+                            :file-name="getBaseFilename()"
+                            :columns="availableColumns"
+                            :selected-pre-process="selectedPreProcess"
+                        />
+                        <div v-else key="pca-batch-variance-empty" class="dwb-empty-note">
+                            Select a dataset from Workspace to run the Batch &amp; Metadata Variance Audit (PVCA / PERMANOVA).
+                        </div>
+                    </el-tab-pane>
                 </el-tabs>
+                    </template>
+                </discovery-workbench-shell>
             </el-col>
         </el-row>
     </div>
 </template>
 <script>
 import axios from "axios";
-import { fetchEditingPcaAnalysisPlot } from "@/api/plots";
+import { fetchEditingPcaAnalysisPlot, downloadSavedObject } from "@/api/plots";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import { toggleColumnItem, mergeUniqueColumns, removeColumnsByKeys } from "../../discoverySuggestions";
 import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
@@ -1089,7 +1295,132 @@ function isValidScatterPayload(obj) {
 const PARENT_TAB_KEY = "pcaAnalysisTab";
 const TAB_STATE_KEY = "pca";
 const DEFAULT_PCA_TAB = "tab_eigenvalues";
-const ALLOWED_PCA_TABS = ["bartlett", "tab_eigenvalues", "tab_variables", "tab_individuals", "tab_pca_details"];
+var ALLOWED_PCA_TABS = ["bartlett", "tab_eigenvalues", "tab_variables", "tab_individuals", "tab_pca_details", "tab_batch_audit"];
+
+function normalizeStageView(mode) {
+    if (mode === "svg" || mode === "publication") {
+        return "publication";
+    }
+    if (mode === "split") {
+        return "split";
+    }
+    return "interactive";
+}
+
+function unwrapScalar(val) {
+    return Array.isArray(val) && val.length > 0 ? val[0] : val;
+}
+
+function toFiniteNumber(val) {
+    var raw = unwrapScalar(val);
+    if (raw === null || typeof raw === "undefined" || raw === "" || typeof raw === "boolean") {
+        return null;
+    }
+    var n = Number(raw);
+    return isFinite(n) ? n : null;
+}
+
+function normalizeEigenvalueList(rawList) {
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+        return Object.freeze([]);
+    }
+    var out = [];
+    for (var i = 0; i < rawList.length; i++) {
+        var row = rawList[i];
+        if (!row || typeof row !== "object") {
+            continue;
+        }
+        var ev = toFiniteNumber(row.eigenvalue);
+        var vp = toFiniteNumber(row.variance_pct);
+        var cp = toFiniteNumber(row.cumulative_pct);
+        if (ev === null && vp === null) {
+            continue;
+        }
+        out.push(
+            Object.freeze({
+                component: String(unwrapScalar(row.component) || ("PC" + (i + 1))),
+                eigenvalue: ev,
+                variance_pct: vp,
+                cumulative_pct: cp
+            })
+        );
+    }
+    return Object.freeze(out);
+}
+
+function parseEigenvaluesFromText(text) {
+    if (typeof text !== "string" || !text.trim()) {
+        return [];
+    }
+    var lines = text.split(/\r?\n/);
+    var out = [];
+    var rx = /^\s*(?:Dim\.?|Comp\.?|PC)\s*(\d+)\s+([+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s+([+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?:\s+([+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?))?/i;
+    for (var i = 0; i < lines.length; i++) {
+        var m = lines[i].match(rx);
+        if (m) {
+            var ev = Number(m[2]);
+            var vp = Number(m[3]);
+            var cp = typeof m[4] !== "undefined" ? Number(m[4]) : null;
+            if (isFinite(ev) || isFinite(vp)) {
+                out.push({
+                    component: "PC" + m[1],
+                    eigenvalue: isFinite(ev) ? ev : null,
+                    variance_pct: isFinite(vp) ? vp : null,
+                    cumulative_pct: cp !== null && isFinite(cp) ? cp : null
+                });
+            }
+        }
+    }
+    return out;
+}
+
+function parseKmoOverall(kmoText) {
+    if (typeof kmoText !== "string" || !kmoText.trim()) {
+        return null;
+    }
+    var direct = kmoText.match(/(?:Overall\s+MSA|Overall\s+KMO|overall\s+sampling\s+adequacy)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (direct) {
+        var dVal = Number(direct[1]);
+        if (isFinite(dVal) && dVal >= 0 && dVal <= 1) {
+            return dVal;
+        }
+    }
+    var rSlot = kmoText.match(/\$(?:MSA|overall|KMO)\s*\r?\n\s*\[\d+\]\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (rSlot) {
+        var rVal = Number(rSlot[1]);
+        if (isFinite(rVal) && rVal >= 0 && rVal <= 1) {
+            return rVal;
+        }
+    }
+    return null;
+}
+
+function parseAxisPct(label) {
+    if (typeof label !== "string") {
+        return null;
+    }
+    var m = label.match(/\(([0-9]+(?:\.[0-9]+)?)%\)/);
+    if (!m) {
+        return null;
+    }
+    var n = Number(m[1]);
+    return isFinite(n) ? n : null;
+}
+
+function resolveSummaryRows(summary) {
+    var src = Array.isArray(summary) ? (summary.length > 0 ? summary[0] : null) : summary;
+    if (!src || typeof src !== "object") {
+        return null;
+    }
+    var candidates = [src.total_rows, src.rows, src.n_rows, src.observations];
+    for (var i = 0; i < candidates.length; i++) {
+        var n = toFiniteNumber(candidates[i]);
+        if (n !== null && n >= 0) {
+            return Math.round(n);
+        }
+    }
+    return null;
+}
 const ALLOWED_EIG_SUB_TABS = ["tab_eigenvalues_scree_plot", "tab_eigenvalues_table"];
 const ALLOWED_VAR_SUB_TABS = ["tab_variables_correlation_circle", "tab_variables_quality", "tab_variables_contributions"];
 const ALLOWED_VAR_CIRCLE_TABS = ["tab_variables_correlation_circle_correlation_plot", "tab_variables_correlation_circle_correlation_plot_clustered"];
@@ -1248,6 +1579,7 @@ function createEmptyDetails() {
         eig: false,
         desc_dim_1: false,
         desc_dim_2: false,
+        eigenvalues: Object.freeze([])
     });
 }
 
@@ -1276,6 +1608,10 @@ export default {
         ColumnSelect,
         PreprocessControls,
         DiscoverySmartGuide,
+        DiscoveryWorkbenchShell,
+        BatchVarianceAuditPanel: function() {
+            return import("../../BatchVarianceAuditPanel.vue");
+        },
         InteractiveScatter: () => import("@/components/InteractiveScatter"),
     },
     directives: {
@@ -1288,7 +1624,7 @@ export default {
             loadingPlot: false,
             isPlotCached: false,
             plotCachedAt: 0,
-            scatterViewMode: "svg",
+            scatterViewMode: "interactive",
             interactiveData: null,
             plotError: "",
 
@@ -1324,12 +1660,112 @@ export default {
     },
     computed: {
         activeTabName: {
-            get() {
-                return this.$store.getters.pandoraExplorationActiveTabName;
+            get: function() {
+                return this.$store.getters.pandoraEditingActiveTabName;
             },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationnActiveTabName", value);
+            set: function(value) {
+                this.$store.dispatch("setSimonEditingActiveTabName", value);
+            }
+        },
+        workbenchStageView: {
+            get: function() {
+                return normalizeStageView(this.scatterViewMode);
             },
+            set: function(value) {
+                this.scatterViewMode = normalizeStageView(value);
+            }
+        },
+        workbenchTitle: function() {
+            if (this.activePCATabName === "tab_batch_audit") {
+                return "Batch & Variance Audit";
+            }
+            var method = this.settingsForm && this.settingsForm.analysis_method ? this.settingsForm.analysis_method : "PCA";
+            return method + " Analysis Workbench";
+        },
+        workbenchKpiCards: function() {
+            var summary = this.selectedFileDetails ? this.selectedFileDetails.summary : null;
+            var totalCols = Array.isArray(this.availableColumns) ? this.availableColumns.length : 0;
+            var excludedCount = Array.isArray(this.settingsForm.excludedColumns) ? this.settingsForm.excludedColumns.length : 0;
+            var groupCount = Array.isArray(this.settingsForm.groupingVariables) ? this.settingsForm.groupingVariables.length : 0;
+            var selectedCount = Array.isArray(this.settingsForm.selectedColumns) ? this.settingsForm.selectedColumns.length : 0;
+            var featureCount = selectedCount > 0 ? selectedCount : Math.max(0, totalCols - excludedCount - groupCount);
+            var sampleCount = this.interactiveScatterData && Array.isArray(this.interactiveScatterData.x)
+                ? this.interactiveScatterData.x.length
+                : resolveSummaryRows(summary);
+            var dimValue = (sampleCount !== null ? String(sampleCount) : "—") + " × " + (totalCols > 0 ? String(featureCount) : "—");
+            var ppCount = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.length : 0;
+            var dimSub = this.interactiveScatterData
+                ? "Complete rows analyzed"
+                : (ppCount > 0 ? ppCount + " pre-process step(s)" : "Dataset dimensions");
+
+            var eigRows = this.details && Array.isArray(this.details.eigenvalues) && this.details.eigenvalues.length > 0
+                ? this.details.eigenvalues
+                : parseEigenvaluesFromText(this.details ? this.details.eig : "");
+            var pc12Value = "—";
+            var pc12Sub = "Render PCA to compute";
+            if (eigRows.length >= 2 && eigRows[0].variance_pct !== null && eigRows[1].variance_pct !== null) {
+                var v1 = eigRows[0].variance_pct;
+                var v2 = eigRows[1].variance_pct;
+                pc12Value = (v1 + v2).toFixed(1) + "%";
+                pc12Sub = "PC1 " + v1.toFixed(1) + "% · PC2 " + v2.toFixed(1) + "%";
+            } else if (eigRows.length === 1 && eigRows[0].variance_pct !== null) {
+                pc12Value = eigRows[0].variance_pct.toFixed(1) + "%";
+                pc12Sub = "PC1 explained variance";
+            } else if (this.interactiveScatterData) {
+                var px = parseAxisPct(this.interactiveScatterData.xLabel);
+                var py = parseAxisPct(this.interactiveScatterData.yLabel);
+                if (px !== null && py !== null) {
+                    pc12Value = (px + py).toFixed(1) + "%";
+                    pc12Sub = this.interactiveScatterData.xLabel + " · " + this.interactiveScatterData.yLabel;
+                }
+            }
+
+            var kmoVal = parseKmoOverall(this.details ? this.details.kmo : "");
+            var kaiserLabel = "Kaiser PCs (λ > 1)";
+            var kaiserValue = "—";
+            var kaiserSub = "Awaiting eigenvalues";
+            if (eigRows.length > 0) {
+                var kaiserCount = 0;
+                var validEvCount = 0;
+                for (var i = 0; i < eigRows.length; i++) {
+                    if (eigRows[i].eigenvalue !== null) {
+                        validEvCount += 1;
+                        if (eigRows[i].eigenvalue > 1) {
+                            kaiserCount += 1;
+                        }
+                    }
+                }
+                if (validEvCount > 0) {
+                    var lastRow = eigRows[eigRows.length - 1];
+                    var truncatedAboveOne = this.details &&
+                        Array.isArray(this.details.eigenvalues) &&
+                        this.details.eigenvalues.length === 15 &&
+                        lastRow &&
+                        lastRow.eigenvalue !== null &&
+                        lastRow.eigenvalue > 1;
+                    kaiserValue = String(kaiserCount) + (truncatedAboveOne ? "+" : "");
+                    kaiserSub = kmoVal !== null
+                        ? "KMO overall: " + kmoVal.toFixed(3)
+                        : "Across top " + validEvCount + " PCs";
+                }
+            } else if (kmoVal !== null) {
+                kaiserLabel = "KMO Overall";
+                kaiserValue = kmoVal.toFixed(3);
+                kaiserSub = kmoVal >= 0.8 ? "Meritorious adequacy" : (kmoVal >= 0.6 ? "Acceptable adequacy" : "Low sampling adequacy");
+            }
+
+            var method = this.settingsForm && this.settingsForm.analysis_method ? this.settingsForm.analysis_method : "PCA";
+            var axisX = this.settingsForm && this.settingsForm.pcaComponentsDisplayX ? this.settingsForm.pcaComponentsDisplayX : "PC1";
+            var axisY = this.settingsForm && this.settingsForm.pcaComponentsDisplayY ? this.settingsForm.pcaComponentsDisplayY : "PC2";
+            var mode = this.hasInteractiveScatter ? this.workbenchStageView : "publication";
+            var modeLabel = mode === "split" ? "Split" : (mode === "interactive" ? "Interactive" : "Publication");
+
+            return [
+                { label: "Samples × Features", value: dimValue, sub: dimSub, tone: "blue" },
+                { label: "PC1 + PC2 Variance", value: pc12Value, sub: pc12Sub, tone: "emerald" },
+                { label: kaiserLabel, value: kaiserValue, sub: kaiserSub, tone: "amber" },
+                { label: "Method / View", value: method + " · " + axisX + "/" + axisY, sub: "View: " + modeLabel, tone: "slate" }
+            ];
         },
         selectedFiles: {
             get() {
@@ -1545,6 +1981,7 @@ export default {
                         : "tab_ind_biplot_0",
                 activeIndQualityTab: pickAllowed(this.activeIndQualityTab, ALLOWED_IND_QUALITY_TABS, "tab_individuals_quality_correlation"),
                 activeIndContribTab: pickAllowed(this.activeIndContribTab, ALLOWED_IND_CONTRIB_TABS, "tab_individuals_contributions_correlation"),
+                scatterViewMode: normalizeStageView(this.scatterViewMode),
                 settings: sanitizeScalarObject(this.settingsForm, 80),
                 selectedColumnKeys: extractColumnKeys(this.settingsForm.selectedColumns, 80),
                 excludedColumnKeys: extractColumnKeys(this.settingsForm.excludedColumns, 80),
@@ -1693,6 +2130,11 @@ export default {
                     ALLOWED_IND_CONTRIB_TABS,
                     "tab_individuals_contributions_correlation"
                 );
+                this.scatterViewMode = typeof saved.scatterViewMode === "string"
+                    ? normalizeStageView(saved.scatterViewMode)
+                    : "interactive";
+            } else {
+                this.scatterViewMode = "interactive";
             }
             this.$nextTick(() => {
                 this._suppressSave = false;
@@ -1840,13 +2282,7 @@ export default {
             }
             var addon = typeof filenameAddon === "string" ? filenameAddon : "";
             const downloadFilename = this.getBaseFilename() + addon;
-            const downloadLink =
-                this.$store.getters.user_settings_server_address_plots +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(downloadHash) +
-                "&downloadFilename=" +
-                encodeURIComponent(downloadFilename);
-            window.open(downloadLink, "_blank", "noopener,noreferrer");
+            downloadSavedObject(downloadHash, downloadFilename).catch(function () {});
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];
@@ -2138,6 +2574,11 @@ export default {
                 }
             }
 
+            var structuredEig = normalizeEigenvalueList(rawDetails.eigenvalues);
+            nextDetails.eigenvalues = structuredEig.length > 0
+                ? structuredEig
+                : normalizeEigenvalueList(parseEigenvaluesFromText(nextDetails.eig));
+
             var rawInteractive = respData.interactiveData;
             var frozenInteractive = isValidScatterPayload(rawInteractive)
                 ? Object.freeze(Object.assign({}, rawInteractive))
@@ -2194,6 +2635,7 @@ export default {
                 tab_variables: Boolean(nextPlots.plot_var_cos2_correlation_url),
                 tab_individuals: Boolean(nextPlots.plot_ind_cos2_correlation_url),
                 tab_pca_details: nextDetails.pca !== false,
+                tab_batch_audit: Boolean(isSilentPeek)
             };
             if (!hasPaneData[this.activePCATabName]) {
                 var fallbackOrder = ["tab_eigenvalues", "tab_variables", "tab_individuals", "tab_pca_details", "bartlett"];
@@ -2339,7 +2781,7 @@ export default {
             this.activeIndQualityTab = "tab_individuals_quality_correlation";
             this.activeIndContribTab = "tab_individuals_contributions_correlation";
             this.openHelpPanels = createClosedHelpPanels();
-            this.scatterViewMode = "svg";
+            this.scatterViewMode = "interactive";
             this.plotError = "";
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
@@ -2381,6 +2823,9 @@ export default {
             this.saveSubTabChange();
         },
         activeIndContribTab() {
+            this.saveSubTabChange();
+        },
+        scatterViewMode: function() {
             this.saveSubTabChange();
         },
         settingsForm: {
@@ -2611,6 +3056,66 @@ export default {
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
+}
+
+.dwb-split-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+.dwb-split-pane {
+    min-width: 0;
+    width: 100%;
+}
+
+.dwb-bar-actions-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dwb-bar-hint {
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+.dwb-inline-link {
+    padding: 0 2px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.dwb-empty-note {
+    padding: 28px 16px;
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.dwb-drawer-form {
+    /deep/ .el-select,
+    /deep/ .el-input-number {
+        width: 100%;
+    }
+}
+
+.dwb-drawer-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media only screen and (max-width: 959px) {
+    .dwb-split-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media only screen and (max-width: 480px) {

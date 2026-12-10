@@ -86,7 +86,7 @@
             :close-on-press-escape="false"
             :show-close="false"
         >
-            <span v-html="errorDialogMessage"></span>
+            <span v-html="safeErrorDialogMessage"></span>
             <span slot="footer" class="dialog-footer">
                 <template v-if="errorDialogType === 'server_error'">
                     <el-button @click="cancelInitFeatures">{{ $t("views.apps.supervised_learning.analysis.index.dialog.buttons.cancel") }}</el-button>
@@ -106,6 +106,7 @@ import { replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 import { readFilesInUserDirectory as ApiReadFilesInUserDirectory } from "@/api/backend";
 import { FileDetails, PackageSelection, StartButton } from "./components";
 import htmlentities from "@/utils/3rdparty/htmlentities";
+import { sanitizeHtml } from "@/utils/sanitize";
 
 function buildSelectedFileRecord(file) {
     if (!file || typeof file !== "object") {
@@ -227,6 +228,9 @@ export default {
     computed: {
         isLoading() {
             return this.loadingCount > 0;
+        },
+        safeErrorDialogMessage() {
+            return sanitizeHtml(this.errorDialogMessage);
         },
         avaliablePackages: {
             get() {

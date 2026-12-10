@@ -275,35 +275,25 @@
                     <div class="field-title-row">
                         <el-tooltip placement="bottom">
                             <div slot="content">
-                                {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.description") }}
+                                Optional timepoint / visit column for longitudinal cohorts. Excluded from predictors; pair with Subject / Donor ID to build paired delta-features or inspect trajectories.
                             </div>
-                            <span class="field-title">{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.title") }}</span>
+                            <span class="field-title">Timepoint / Visit Column (Longitudinal)</span>
                         </el-tooltip>
-                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true" class="coming-soon-tag">
-                            {{ $te("globals.labels.coming_soon") ? $t("globals.labels.coming_soon") : "Coming soon" }}
-                        </el-tag>
+                        <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Optional</el-tag>
                     </div>
                     <el-select
                         class="flud-selects"
                         v-model="timeSeriesDate"
-                        :disabled="true"
                         multiple
+                        :multiple-limit="1"
                         filterable
                         remote
                         clearable
-                        :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.placeholder')"
+                        placeholder="Select timepoint / visit column..."
                         value-key="position"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'timeSeriesDate');
-                            }
-                        "
+                        :remote-method="handleTimeSeriesRemote"
                         :loading="loading['timeSeriesDate']"
-                        @change="
-                            (selection) => {
-                                resampleSelectionChange(selection, 'timeSeriesDate');
-                            }
-                        "
+                        @change="handleTimeSeriesChange"
                         @focus="selectAvaliableFeaturesDisplay('timeSeriesDate')"
                     >
                         <el-option v-for="item in optionsByField.timeSeriesDate" :key="item.position + '_timeSeriesDate'" :label="item.original" :value="item">
@@ -539,6 +529,232 @@
                 </el-col>
             </el-row>
 
+            <div v-if="detectedDonorCandidate !== null" key="donor-leakage-banner" class="donor-leakage-banner" role="status">
+                <div class="donor-leakage-copy">
+                    <i class="el-icon-warning-outline donor-leakage-icon" aria-hidden="true"></i>
+                    <span>
+                        Repeated IDs detected in <strong>'{{ detectedDonorCandidate.original }}'</strong>
+                        ({{ detectedDonorCandidate.uniqueCount }} unique across {{ detectedDonorCandidate.totalRows }} rows).
+                        Random splits can leak donor identity across train and test.
+                    </span>
+                </div>
+                <el-button
+                    size="mini"
+                    type="warning"
+                    plain
+                    round
+                    icon="el-icon-connection"
+                    @click="assignDetectedDonorCandidate"
+                >
+                    Assign as Subject / Donor ID
+                </el-button>
+            </div>
+
+            <div v-if="showLongitudinalHelper" key="longitudinal-helper-bar" class="longitudinal-helper-bar">
+                <div class="longitudinal-pill-copy">
+                    <span class="longitudinal-pill-badge">
+                        <i class="el-icon-data-line" aria-hidden="true"></i>
+                        Longitudinal
+                    </span>
+                    <span v-if="groupColumn.length === 1" key="long-pair-text" class="longitudinal-pill-text">
+                        Paired trajectory fields active: <strong>{{ groupColumn[0].original }}</strong> &times; <strong>{{ timeSeriesDate[0].original }}</strong> (excluded from predictors).
+                    </span>
+                    <span v-else key="long-time-only-text" class="longitudinal-pill-text">
+                        Timepoint column <strong>{{ timeSeriesDate[0].original }}</strong> set (excluded from predictors). Open workbench to pair with Subject / Donor ID.
+                    </span>
+                </div>
+                <el-button
+                    size="mini"
+                    round
+                    icon="el-icon-s-marketing"
+                    class="longitudinal-launch-btn"
+                    @click="openLongitudinalDialog"
+                >
+                    Build Paired &Delta;-Features / Inspect Trajectories
+                </el-button>
+            </div>
+
+            <el-collapse v-model="advancedCollapseNames" class="stage2-advanced-collapse">
+                <el-collapse-item name="batch">
+                    <template slot="title">
+                        <div class="collapse-header-inner">
+                            <span class="collapse-header-title">
+                                <i class="el-icon-set-up" aria-hidden="true"></i>
+                                Train-Only Batch &amp; Covariate Adjustment
+                            </span>
+                            <span class="collapse-summary-chips">
+                                <span class="collapse-chip" :class="{ 'is-active': batchIsActive }">
+                                    {{ batchSummaryChipText }}
+                                </span>
+                                <span v-if="batchMatchesGroup" key="hdr-batch-group-warn" class="collapse-chip is-warn">
+                                    Matches Donor ID
+                                </span>
+                            </span>
+                        </div>
+                    </template>
+                    <div class="collapse-panel-body">
+                        <el-row type="flex" align="bottom" :gutter="12" class="is-responsive-wrap analysis-options-row">
+                            <el-col :xs="24" :sm="12" :md="showResidualizeCovariates ? 7 : 12" class="analysis-option">
+                                <div class="field-title-row">
+                                    <el-tooltip placement="bottom">
+                                        <div slot="content">
+                                            Optional technical batch, plate, or site column used for train-only ComBat or mean-centering adjustment. Always excluded from predictors.
+                                        </div>
+                                        <span class="field-title">Batch / Plate / Site Column</span>
+                                    </el-tooltip>
+                                    <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Optional</el-tag>
+                                </div>
+                                <el-select
+                                    class="flud-selects"
+                                    v-model="batchColumn"
+                                    multiple
+                                    :multiple-limit="1"
+                                    filterable
+                                    remote
+                                    clearable
+                                    placeholder="Select batch / plate / site column..."
+                                    value-key="position"
+                                    :remote-method="handleBatchRemote"
+                                    :loading="loading['batchColumn']"
+                                    @change="handleBatchChange"
+                                    @focus="selectAvaliableFeaturesDisplay('batchColumn')"
+                                >
+                                    <el-option v-for="item in optionsByField.batchColumn" :key="item.position + '_batchColumn'" :label="item.original" :value="item">
+                                        <span style="float: left; padding-left: 5px">{{ item.original }}</span>
+                                        <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
+                                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
+                                        </span>
+                                    </el-option>
+                                </el-select>
+                            </el-col>
+                            <el-col :xs="24" :sm="12" :md="showResidualizeCovariates ? 7 : 12" class="analysis-option">
+                                <div class="field-title-row">
+                                    <span class="field-title">Adjustment Method</span>
+                                </div>
+                                <el-select
+                                    class="flud-selects"
+                                    v-model="batchAdjustMethod"
+                                    placeholder="Select adjustment method"
+                                >
+                                    <el-option label="None" value="none"></el-option>
+                                    <el-option label="Empirical-Bayes ComBat (train-only)" value="eb_combat"></el-option>
+                                    <el-option label="Batch Mean-Centering (location-only)" value="location_only"></el-option>
+                                    <el-option label="OLS Covariate Residualization" value="ols_residualize"></el-option>
+                                    <el-option label="ComBat + OLS Residualization" value="combat_plus_ols"></el-option>
+                                </el-select>
+                            </el-col>
+                            <el-col
+                                v-if="showResidualizeCovariates"
+                                key="batch-residualize-cov-col"
+                                :xs="24"
+                                :sm="24"
+                                :md="10"
+                                class="analysis-option"
+                            >
+                                <div class="field-title-row">
+                                    <el-tooltip placement="bottom">
+                                        <div slot="content">
+                                            Up to 8 technical or demographic nuisance covariates regressed out via OLS inside each CV training fold. Excluded from predictors.
+                                        </div>
+                                        <span class="field-title">Nuisance Covariates to Residualize</span>
+                                    </el-tooltip>
+                                    <el-tag size="mini" type="info" effect="plain" :disable-transitions="true">Max 8</el-tag>
+                                </div>
+                                <el-select
+                                    class="flud-selects"
+                                    v-model="residualizeCovariates"
+                                    multiple
+                                    :multiple-limit="8"
+                                    filterable
+                                    remote
+                                    clearable
+                                    placeholder="Select nuisance covariates..."
+                                    value-key="position"
+                                    :remote-method="handleCovariatesRemote"
+                                    :loading="loading['residualizeCovariates']"
+                                    @change="handleCovariatesChange"
+                                    @focus="selectAvaliableFeaturesDisplay('residualizeCovariates')"
+                                >
+                                    <el-option v-for="item in optionsByField.residualizeCovariates" :key="item.position + '_residualizeCovariates'" :label="item.original" :value="item">
+                                        <span style="float: left; padding-left: 5px">{{ item.original }}</span>
+                                        <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
+                                            {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
+                                        </span>
+                                    </el-option>
+                                </el-select>
+                            </el-col>
+                        </el-row>
+                        <div class="batch-info-caption">
+                            <i class="el-icon-lock" aria-hidden="true"></i>
+                            Fitted strictly inside each CV training fold (zero holdout leakage; outcome labels are never used). Unseen batches in holdout or external cohorts pass through unshifted.
+                        </div>
+                        <div v-if="batchMatchesGroup" key="batch-matches-group-warn" class="inline-amber-note" role="alert">
+                            <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                            <span>Batch column matches Subject/Donor ID &mdash; donor-disjoint holdout batches will all be unseen at test time and pass through unshifted.</span>
+                        </div>
+                    </div>
+                </el-collapse-item>
+
+                <el-collapse-item name="cv">
+                    <template slot="title">
+                        <div class="collapse-header-inner">
+                            <span class="collapse-header-title">
+                                <i class="el-icon-refresh" aria-hidden="true"></i>
+                                Cross-Validation Strategy
+                            </span>
+                            <span class="collapse-summary-chips">
+                                <span class="collapse-chip is-neutral">
+                                    {{ cvSummaryChipText }}
+                                </span>
+                                <span v-if="cvClampHint !== ''" key="hdr-cv-clamp-warn" class="collapse-chip is-warn">
+                                    Will clamp &lt; k
+                                </span>
+                            </span>
+                        </div>
+                    </template>
+                    <div class="collapse-panel-body">
+                        <div class="cv-controls-row">
+                            <div class="cv-control-item">
+                                <span class="cv-control-label">Method</span>
+                                <el-radio-group :value="cvMethod" size="mini" @input="setCvMethod">
+                                    <el-radio-button label="repeatedcv">Repeated k-Fold</el-radio-button>
+                                    <el-radio-button label="cv">k-Fold</el-radio-button>
+                                </el-radio-group>
+                            </div>
+                            <div class="cv-control-item">
+                                <span class="cv-control-label">Folds (k)</span>
+                                <el-input-number
+                                    :value="cvFolds"
+                                    size="mini"
+                                    :min="3"
+                                    :max="10"
+                                    :step="1"
+                                    :precision="0"
+                                    @change="setCvFolds"
+                                ></el-input-number>
+                            </div>
+                            <div class="cv-control-item">
+                                <span class="cv-control-label">Repeats</span>
+                                <el-input-number
+                                    :value="cvRepeats"
+                                    size="mini"
+                                    :min="1"
+                                    :max="5"
+                                    :step="1"
+                                    :precision="0"
+                                    :disabled="cvMethod === 'cv'"
+                                    @change="setCvRepeats"
+                                ></el-input-number>
+                            </div>
+                        </div>
+                        <div v-if="cvClampHint !== ''" key="cv-clamp-hint-warn" class="inline-amber-note" role="status">
+                            <i class="el-icon-info" aria-hidden="true"></i>
+                            <span>{{ cvClampHint }}</span>
+                        </div>
+                    </div>
+                </el-collapse-item>
+            </el-collapse>
+
             <div v-if="modeValidationWarnings.length > 0" class="mode-validation-warnings">
                 <el-alert
                     v-for="(warn, wIdx) in modeValidationWarnings"
@@ -551,6 +767,29 @@
                 ></el-alert>
             </div>
         </el-card>
+
+        <el-dialog
+            title="Longitudinal Δ-Trajectory Builder"
+            :visible.sync="showLongitudinalDialog"
+            width="min(1120px, 95vw)"
+            append-to-body
+            destroy-on-close
+            custom-class="longitudinal-delta-dialog"
+        >
+            <longitudinal-delta-workbench
+                v-if="showLongitudinalDialog"
+                :key="'ldw_' + String(primarySelectedFileId || 'none')"
+                :file-id="primarySelectedFileId"
+                :file-name="primarySelectedFileName"
+                :columns="profileColumns"
+                :initial-subject-column="initialLongitudinalSubject"
+                :initial-time-column="initialLongitudinalTime"
+                :initial-outcome-column="initialLongitudinalOutcome"
+                :embedded-in-modal="true"
+                @saved-and-open="handleLongitudinalSavedAndOpen"
+                @close="showLongitudinalDialog = false"
+            ></longitudinal-delta-workbench>
+        </el-dialog>
     </div>
 </template>
 <script>
@@ -574,8 +813,65 @@ var FEATURE_FIELDS = [
     "timeSeriesDate",
     "selectedClasses",
     "survivalTimeColumn",
-    "groupColumn"
+    "groupColumn",
+    "batchColumn",
+    "residualizeCovariates"
 ];
+
+var DONOR_ID_CANDIDATE_RE = /^(donor|subject|patient|participant|individual|pt|subj|animal|mouse)[_ .-]?(id|code|num)?$/i;
+
+var BATCH_METHOD_LABELS = {
+    none: "Off",
+    eb_combat: "ComBat",
+    location_only: "Mean-Center",
+    ols_residualize: "OLS Residualize",
+    combat_plus_ols: "ComBat + OLS"
+};
+
+var VALID_BATCH_METHODS = {
+    none: true,
+    eb_combat: true,
+    location_only: true,
+    ols_residualize: true,
+    combat_plus_ols: true
+};
+
+function unwrapSummaryObj(raw) {
+    if (!raw) {
+        return null;
+    }
+    if (Array.isArray(raw)) {
+        return raw.length === 1 && raw[0] && typeof raw[0] === "object" ? raw[0] : null;
+    }
+    return typeof raw === "object" && Object.keys(raw).length > 0 ? raw : null;
+}
+
+function getColumnUniqueCount(col) {
+    if (!col || typeof col !== "object") {
+        return null;
+    }
+    var raw = typeof col.non_na_unique !== "undefined" && col.non_na_unique !== null ? col.non_na_unique : col.unique_count;
+    if (raw === null || typeof raw === "undefined" || raw === "") {
+        return null;
+    }
+    var n = Number(raw);
+    return isFinite(n) ? n : null;
+}
+
+function areSameColumn(a, b) {
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") {
+        return false;
+    }
+    if (a.remapped && b.remapped && String(a.remapped) === String(b.remapped)) {
+        return true;
+    }
+    if (a.original && b.original && String(a.original) === String(b.original)) {
+        return true;
+    }
+    return typeof a.position !== "undefined" && a.position !== null &&
+        typeof b.position !== "undefined" && b.position !== null &&
+        Number(a.position) === Number(b.position);
+}
 
 var ASSAY_PRESETS = [
     {
@@ -619,14 +915,19 @@ function createEmptyOptionsByField() {
         timeSeriesDate: [],
         selectedClasses: [],
         survivalTimeColumn: [],
-        groupColumn: []
+        groupColumn: [],
+        batchColumn: [],
+        residualizeCovariates: []
     };
 }
 
 export default {
     name: "FileDetails",
     components: {
-        DatasetProfiler
+        DatasetProfiler,
+        LongitudinalDeltaWorkbench: function() {
+            return import("@/components/LongitudinalDeltaWorkbench");
+        }
     },
     mixins: [responsiveMixin],
     data() {
@@ -635,6 +936,9 @@ export default {
             profileSummary: null,
             profileLoading: false,
             profileError: "",
+            showLongitudinalDialog: false,
+            advancedCollapseNames: [],
+            lastRepeatedCvRepeats: 2,
             assayPresets: ASSAY_PRESETS,
             loading: {
                 selectedFeatures: false,
@@ -645,6 +949,8 @@ export default {
                 selectedClasses: false,
                 survivalTimeColumn: false,
                 groupColumn: false,
+                batchColumn: false,
+                residualizeCovariates: false,
                 selectedPreProcess: false
             },
             /** Per-selector option arrays so searching one field never overwrites others */
@@ -839,6 +1145,211 @@ export default {
             set(value) {
                 this.$store.dispatch("setSimonAnalysisGroupColumn", Array.isArray(value) ? value : []);
             }
+        },
+        batchColumn: {
+            get: function() {
+                return this.$store.getters.pandoraAnalysisBatchColumn || [];
+            },
+            set: function(value) {
+                this.$store.dispatch("setSimonBatchColumn", Array.isArray(value) ? value.slice(0, 1) : []);
+            }
+        },
+        batchAdjustMethod: {
+            get: function() {
+                return this.$store.getters.pandoraAnalysisBatchAdjustMethod || "none";
+            },
+            set: function(value) {
+                this.$store.dispatch("setSimonBatchAdjustMethod", value || "none");
+            }
+        },
+        residualizeCovariates: {
+            get: function() {
+                return this.$store.getters.pandoraAnalysisResidualizeCovariates || [];
+            },
+            set: function(value) {
+                this.$store.dispatch("setSimonResidualizeCovariates", Array.isArray(value) ? value.slice(0, 8) : []);
+            }
+        },
+        cvConfig: {
+            get: function() {
+                var cfg = this.$store.getters.pandoraAnalysisCvConfig;
+                if (cfg && typeof cfg === "object") {
+                    return cfg;
+                }
+                return { method: "repeatedcv", folds: 10, repeats: 2 };
+            },
+            set: function(value) {
+                this.$store.dispatch("setSimonCvConfig", value);
+            }
+        },
+        cvMethod: function() {
+            return this.cvConfig.method === "cv" ? "cv" : "repeatedcv";
+        },
+        cvFolds: function() {
+            var k = Number(this.cvConfig.folds);
+            return isFinite(k) && k >= 3 && k <= 10 ? Math.round(k) : 10;
+        },
+        cvRepeats: function() {
+            if (this.cvMethod === "cv") {
+                return 1;
+            }
+            var r = Number(this.cvConfig.repeats);
+            return isFinite(r) && r >= 1 && r <= 5 ? Math.round(r) : 2;
+        },
+        showResidualizeCovariates: function() {
+            return this.batchAdjustMethod === "ols_residualize" || this.batchAdjustMethod === "combat_plus_ols";
+        },
+        batchMatchesGroup: function() {
+            var b = Array.isArray(this.batchColumn) && this.batchColumn.length > 0 ? this.batchColumn[0] : null;
+            var g = Array.isArray(this.groupColumn) && this.groupColumn.length > 0 ? this.groupColumn[0] : null;
+            return Boolean(b && g && areSameColumn(b, g));
+        },
+        batchIsActive: function() {
+            var hasBatch = Array.isArray(this.batchColumn) && this.batchColumn.length > 0;
+            var hasCov = Array.isArray(this.residualizeCovariates) && this.residualizeCovariates.length > 0;
+            return this.batchAdjustMethod !== "none" && (hasBatch || hasCov);
+        },
+        batchSummaryChipText: function() {
+            if (!this.batchIsActive) {
+                return "Off";
+            }
+            var label = BATCH_METHOD_LABELS[this.batchAdjustMethod] || this.batchAdjustMethod;
+            var parts = [];
+            if (Array.isArray(this.batchColumn) && this.batchColumn.length > 0 && this.batchColumn[0]) {
+                parts.push(this.batchColumn[0].original || this.batchColumn[0].remapped || "batch");
+            }
+            if (this.showResidualizeCovariates && Array.isArray(this.residualizeCovariates) && this.residualizeCovariates.length > 0) {
+                parts.push(this.residualizeCovariates.length + " cov");
+            }
+            return parts.length > 0 ? label + " · " + parts.join(" + ") : label;
+        },
+        cvSummaryChipText: function() {
+            if (this.cvMethod === "cv") {
+                return this.cvFolds + "-fold CV";
+            }
+            return this.cvFolds + "-fold × " + this.cvRepeats + " repeated";
+        },
+        cvClampHint: function() {
+            var map = this.profileColumnsMap;
+            var findProf = function(colObj) {
+                if (!colObj || typeof colObj !== "object") {
+                    return null;
+                }
+                return (
+                    map["pos:" + String(colObj.position)] ||
+                    (colObj.remapped ? map["rem:" + String(colObj.remapped)] : null) ||
+                    (colObj.original ? map["orig:" + String(colObj.original)] : null) ||
+                    null
+                );
+            };
+            var folds = this.cvFolds;
+            var hints = [];
+            if (Array.isArray(this.groupColumn) && this.groupColumn.length > 0) {
+                var grpProf = findProf(this.groupColumn[0]);
+                var nDonors = grpProf ? getColumnUniqueCount(grpProf) : getColumnUniqueCount(this.groupColumn[0]);
+                if (nDonors !== null && nDonors >= 2 && nDonors < folds) {
+                    hints.push(
+                        "Only " + Math.round(nDonors) + " unique subject/donor IDs detected (< " + folds + " folds) — CV folds will be clamped automatically to fit donor blocks."
+                    );
+                }
+            }
+            if (this.outcomeMode === "classification" && Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0) {
+                var outProf = findProf(this.selectedOutcome[0]);
+                if (outProf && Array.isArray(outProf.top_levels) && outProf.top_levels.length >= 2) {
+                    var minCount = null;
+                    for (var i = 0; i < outProf.top_levels.length; i++) {
+                        var lvl = outProf.top_levels[i];
+                        var c = lvl && typeof lvl.count !== "undefined" && lvl.count !== null ? Number(lvl.count) : NaN;
+                        if (isFinite(c) && c > 0 && (minCount === null || c < minCount)) {
+                            minCount = c;
+                        }
+                    }
+                    if (minCount !== null && minCount < folds) {
+                        hints.push(
+                            "Smallest class in profile has n = " + Math.round(minCount) + " (< " + folds + " folds) — CV folds will be clamped automatically inside training."
+                        );
+                    }
+                }
+            }
+            return hints.join(" ");
+        },
+        detectedDonorCandidate: function() {
+            if (Array.isArray(this.groupColumn) && this.groupColumn.length > 0) {
+                return null;
+            }
+            var summary = unwrapSummaryObj(this.profileSummary);
+            var totalRows = summary && typeof summary.total_rows !== "undefined" ? Number(summary.total_rows) : NaN;
+            if (!isFinite(totalRows) || totalRows < 6) {
+                return null;
+            }
+            var cols = Array.isArray(this.profileColumns) ? this.profileColumns : [];
+            if (cols.length === 0) {
+                return null;
+            }
+            var excluded = [].concat(
+                Array.isArray(this.selectedOutcome) ? this.selectedOutcome : [],
+                Array.isArray(this.survivalTimeColumn) ? this.survivalTimeColumn : []
+            );
+            for (var i = 0; i < cols.length; i++) {
+                var col = cols[i];
+                if (!col || typeof col !== "object") {
+                    continue;
+                }
+                var orig = typeof col.original !== "undefined" && col.original !== null ? String(col.original) : "";
+                var rem = typeof col.remapped !== "undefined" && col.remapped !== null ? String(col.remapped) : orig;
+                var origTrim = orig.trim();
+                var remTrim = rem.trim();
+                if (!DONOR_ID_CANDIDATE_RE.test(origTrim) && !DONOR_ID_CANDIDATE_RE.test(remTrim)) {
+                    continue;
+                }
+                var isExcluded = false;
+                for (var e = 0; e < excluded.length; e++) {
+                    if (areSameColumn(col, excluded[e])) {
+                        isExcluded = true;
+                        break;
+                    }
+                }
+                if (isExcluded) {
+                    continue;
+                }
+                var uniq = getColumnUniqueCount(col);
+                if (uniq === null || uniq < 2 || uniq >= totalRows) {
+                    continue;
+                }
+                var ratio = uniq / totalRows;
+                if (ratio < 0.08 || ratio > 0.85) {
+                    continue;
+                }
+                return {
+                    column: col,
+                    original: orig || rem,
+                    remapped: rem || orig,
+                    position: col.position,
+                    uniqueCount: Math.round(uniq),
+                    totalRows: Math.round(totalRows)
+                };
+            }
+            return null;
+        },
+        showLongitudinalHelper: function() {
+            return (
+                this.primarySelectedFileId !== null &&
+                Array.isArray(this.timeSeriesDate) &&
+                this.timeSeriesDate.length === 1 &&
+                Boolean(this.timeSeriesDate[0])
+            );
+        },
+        initialLongitudinalSubject: function() {
+            var g = Array.isArray(this.groupColumn) && this.groupColumn.length > 0 ? this.groupColumn[0] : null;
+            return g ? String(g.original || g.remapped || "") : "";
+        },
+        initialLongitudinalTime: function() {
+            var t = Array.isArray(this.timeSeriesDate) && this.timeSeriesDate.length > 0 ? this.timeSeriesDate[0] : null;
+            return t ? String(t.original || t.remapped || "") : "";
+        },
+        initialLongitudinalOutcome: function() {
+            var o = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0 ? this.selectedOutcome[0] : null;
+            return o ? String(o.original || o.remapped || "") : "";
         },
         imbalanceSampling: {
             get() {
@@ -1142,12 +1653,215 @@ export default {
         }
     },
     methods: {
+        publishDatasetProfile: function(fileId, columns, summary) {
+            if (!fileId || !Array.isArray(columns) || columns.length === 0) {
+                this.$store.dispatch("setSimonDatasetProfile", null);
+                return;
+            }
+            var summaryObj = unwrapSummaryObj(summary);
+            this.$store.dispatch(
+                "setSimonDatasetProfile",
+                Object.freeze({
+                    fileId: fileId,
+                    columns: columns,
+                    summary: summaryObj ? Object.freeze(summaryObj) : null
+                })
+            );
+        },
+        resolveColumnCandidate: function(rawCol, availList) {
+            if (rawCol === null || typeof rawCol === "undefined") {
+                return null;
+            }
+            var targetStr = typeof rawCol === "string" ? rawCol.trim() : "";
+            var targetObj = typeof rawCol === "object" ? rawCol : null;
+            if (!targetStr && !targetObj) {
+                return null;
+            }
+            var pools = [
+                Array.isArray(availList) ? availList : [],
+                Array.isArray(this.profileColumns) ? this.profileColumns : []
+            ];
+            var wantOrig = targetObj && targetObj.original ? String(targetObj.original).trim() : targetStr;
+            var wantRem = targetObj && targetObj.remapped ? String(targetObj.remapped).trim() : targetStr;
+            var wantOrigLower = wantOrig.toLowerCase();
+            var wantRemLower = wantRem.toLowerCase();
+            var hasPos = targetObj && typeof targetObj.position !== "undefined" && targetObj.position !== null;
+            var wantPos = hasPos ? Number(targetObj.position) : NaN;
+
+            var fuzzyHit = null;
+            for (var p = 0; p < pools.length; p++) {
+                var list = pools[p];
+                for (var i = 0; i < list.length; i++) {
+                    var cand = list[i];
+                    if (!cand || typeof cand !== "object") {
+                        continue;
+                    }
+                    var cOrig = cand.original ? String(cand.original).trim() : "";
+                    var cRem = cand.remapped ? String(cand.remapped).trim() : "";
+                    if ((wantRem && cRem === wantRem) || (wantOrig && cOrig === wantOrig)) {
+                        var exact = {
+                            original: cand.original,
+                            remapped: cand.remapped,
+                            position: cand.position
+                        };
+                        if (typeof cand.unique_count === "number" && isFinite(cand.unique_count)) {
+                            exact.unique_count = cand.unique_count;
+                        }
+                        return exact;
+                    }
+                    if (!fuzzyHit) {
+                        var matchLower =
+                            (wantRemLower && cRem.toLowerCase() === wantRemLower) ||
+                            (wantOrigLower && cOrig.toLowerCase() === wantOrigLower) ||
+                            (isFinite(wantPos) && typeof cand.position !== "undefined" && Number(cand.position) === wantPos);
+                        if (matchLower) {
+                            fuzzyHit = {
+                                original: cand.original,
+                                remapped: cand.remapped,
+                                position: cand.position
+                            };
+                            if (typeof cand.unique_count === "number" && isFinite(cand.unique_count)) {
+                                fuzzyHit.unique_count = cand.unique_count;
+                            }
+                        }
+                    }
+                }
+            }
+            if (fuzzyHit) {
+                return fuzzyHit;
+            }
+            if (targetObj && hasPos && (wantOrig || wantRem)) {
+                var fallback = {
+                    original: targetObj.original || targetObj.remapped,
+                    remapped: targetObj.remapped || targetObj.original,
+                    position: targetObj.position
+                };
+                if (typeof targetObj.unique_count === "number" && isFinite(targetObj.unique_count)) {
+                    fallback.unique_count = targetObj.unique_count;
+                }
+                return fallback;
+            }
+            return null;
+        },
+        handleTimeSeriesRemote: function(userInput) {
+            this.filterAvaliableFeaturesDisplay(userInput, "timeSeriesDate");
+        },
+        handleTimeSeriesChange: function(selection) {
+            this.resampleSelectionChange(selection, "timeSeriesDate");
+        },
+        handleBatchRemote: function(userInput) {
+            this.filterAvaliableFeaturesDisplay(userInput, "batchColumn");
+        },
+        handleBatchChange: function(selection) {
+            this.resampleSelectionChange(selection, "batchColumn");
+            var hasBatch = Array.isArray(selection) && selection.length > 0;
+            var hasCov = Array.isArray(this.residualizeCovariates) && this.residualizeCovariates.length > 0;
+            if (hasBatch && this.batchAdjustMethod === "none") {
+                this.batchAdjustMethod = "eb_combat";
+            } else if (!hasBatch && !hasCov && this.batchAdjustMethod !== "none") {
+                this.batchAdjustMethod = "none";
+            }
+        },
+        handleCovariatesRemote: function(userInput) {
+            this.filterAvaliableFeaturesDisplay(userInput, "residualizeCovariates");
+        },
+        handleCovariatesChange: function(selection) {
+            this.resampleSelectionChange(selection, "residualizeCovariates");
+            var hasBatch = Array.isArray(this.batchColumn) && this.batchColumn.length > 0;
+            var hasCov = Array.isArray(selection) && selection.length > 0;
+            if (!hasBatch && !hasCov && this.batchAdjustMethod !== "none") {
+                this.batchAdjustMethod = "none";
+            }
+        },
+        setCvMethod: function(nextMethod) {
+            var method = nextMethod === "cv" ? "cv" : "repeatedcv";
+            if (this.cvMethod === "repeatedcv" && method === "cv") {
+                this.lastRepeatedCvRepeats = this.cvRepeats;
+            }
+            this.cvConfig = {
+                method: method,
+                folds: this.cvFolds,
+                repeats: method === "cv" ? 1 : (this.lastRepeatedCvRepeats || 2)
+            };
+        },
+        setCvFolds: function(nextFolds) {
+            var k = Math.round(Number(nextFolds));
+            if (!isFinite(k)) {
+                return;
+            }
+            this.cvConfig = {
+                method: this.cvMethod,
+                folds: Math.max(3, Math.min(10, k)),
+                repeats: this.cvMethod === "cv" ? 1 : this.cvRepeats
+            };
+        },
+        setCvRepeats: function(nextRepeats) {
+            if (this.cvMethod === "cv") {
+                return;
+            }
+            var r = Math.round(Number(nextRepeats));
+            if (!isFinite(r)) {
+                return;
+            }
+            var clamped = Math.max(1, Math.min(5, r));
+            this.lastRepeatedCvRepeats = clamped;
+            this.cvConfig = {
+                method: "repeatedcv",
+                folds: this.cvFolds,
+                repeats: clamped
+            };
+        },
+        assignDetectedDonorCandidate: function() {
+            var cand = this.detectedDonorCandidate;
+            if (!cand) {
+                return;
+            }
+            var resolved = this.resolveColumnCandidate(cand.column, this.avaliableFeatures);
+            if (!resolved) {
+                resolved = {
+                    original: cand.original,
+                    remapped: cand.remapped,
+                    position: cand.position
+                };
+            }
+            this.groupColumn = [resolved];
+            this.seedFieldOptions("groupColumn");
+            this.resampleSelectionChange([resolved], "groupColumn");
+            this.$message.success('Assigned "' + resolved.original + '" as Subject / Donor ID.');
+        },
+        openLongitudinalDialog: function() {
+            if (this.primarySelectedFileId === null) {
+                return;
+            }
+            this.showLongitudinalDialog = true;
+        },
+        handleLongitudinalSavedAndOpen: function(payload) {
+            this.showLongitudinalDialog = false;
+            var nextFileId = payload && (payload.fileId || payload.file_id || payload.id);
+            if (nextFileId && this.$router) {
+                var self = this;
+                this.$nextTick(function() {
+                    var currentQueryFile = self.$route && self.$route.query ? String(self.$route.query.file || "") : "";
+                    if (currentQueryFile !== String(nextFileId) && self.$router) {
+                        self.$router.push(
+                            {
+                                path: "/apps/supervised-learning/start-analysis",
+                                query: { file: String(nextFileId) }
+                            },
+                            function() {},
+                            function() {}
+                        );
+                    }
+                });
+            }
+        },
         loadDatasetProfile(fileId) {
             if (!fileId) {
                 this.profileColumns = [];
                 this.profileSummary = null;
                 this.profileError = "";
                 this.profileLoading = false;
+                this.publishDatasetProfile(null, [], null);
                 return;
             }
             var cachedDetails = this.$store.getters.selectedFileDetails;
@@ -1169,6 +1883,7 @@ export default {
                 this.profileSummary = cachedDetails.summary;
                 this.profileError = "";
                 this.profileLoading = false;
+                this.publishDatasetProfile(fileId, cachedDetails.columns, cachedDetails.summary);
                 return;
             }
 
@@ -1217,6 +1932,7 @@ export default {
                         var rawSummary = response.data.message.summary || null;
                         self.profileColumns = frozenCols;
                         self.profileSummary = rawSummary && typeof rawSummary === "object" ? Object.freeze(rawSummary) : null;
+                        self.publishDatasetProfile(fileId, frozenCols, self.profileSummary);
                         self.$store.dispatch("setSelectedFileDetails", {
                             id: fileId,
                             columns: frozenCols,
@@ -1289,21 +2005,9 @@ export default {
             if (String(parsed.fileId) !== String(this.primarySelectedFileId)) {
                 return;
             }
-            if (parsed.outcome && typeof parsed.outcome === "object") {
-                var targetOut = parsed.outcome;
-                var outcomeInAvail = avail.some(function(f) {
-                    if (!f || typeof f !== "object") {
-                        return false;
-                    }
-                    if (targetOut.remapped && f.remapped && String(f.remapped) === String(targetOut.remapped)) {
-                        return true;
-                    }
-                    if (targetOut.original && f.original && String(f.original) === String(targetOut.original)) {
-                        return true;
-                    }
-                    return typeof targetOut.position !== "undefined" && typeof f.position !== "undefined" && Number(f.position) === Number(targetOut.position);
-                });
-                if (!outcomeInAvail) {
+            if (parsed.outcome && (typeof parsed.outcome === "object" || (typeof parsed.outcome === "string" && parsed.outcome.trim()))) {
+                var checkedOutcome = this.resolveColumnCandidate(parsed.outcome, avail);
+                if (!checkedOutcome) {
                     return;
                 }
             }
@@ -1417,30 +2121,67 @@ export default {
                     this.imbalanceSampling = nextSampling;
                 }
             }
-            if (Array.isArray(parsed.groupColumn) && parsed.groupColumn.length > 0) {
-                this.groupColumn = parsed.groupColumn.slice(0, 1);
-                this.seedFieldOptions("groupColumn");
-                this.resampleSelectionChange(this.groupColumn, "groupColumn");
+            var hydratedNotes = [];
+            if (typeof parsed.groupColumn !== "undefined" && parsed.groupColumn !== null) {
+                var rawGroup = Array.isArray(parsed.groupColumn) ? parsed.groupColumn[0] : parsed.groupColumn;
+                var resolvedGroup = this.resolveColumnCandidate(rawGroup, avail);
+                if (resolvedGroup) {
+                    this.groupColumn = [resolvedGroup];
+                    this.seedFieldOptions("groupColumn");
+                    this.resampleSelectionChange(this.groupColumn, "groupColumn");
+                    hydratedNotes.push("Donor ID (" + resolvedGroup.original + ")");
+                }
             }
+            var hydratedBatch = null;
+            if (typeof parsed.batchColumn !== "undefined" && parsed.batchColumn !== null) {
+                var rawBatch = Array.isArray(parsed.batchColumn) ? parsed.batchColumn[0] : parsed.batchColumn;
+                var resolvedBatch = this.resolveColumnCandidate(rawBatch, avail);
+                if (resolvedBatch) {
+                    hydratedBatch = resolvedBatch;
+                    this.batchColumn = [resolvedBatch];
+                    this.seedFieldOptions("batchColumn");
+                    this.resampleSelectionChange(this.batchColumn, "batchColumn");
+                }
+            }
+            var appliedBatchMethod = "";
+            if (typeof parsed.batchAdjustMethod === "string" && parsed.batchAdjustMethod.trim()) {
+                var nextBatchMethod = parsed.batchAdjustMethod.toLowerCase().trim();
+                if (VALID_BATCH_METHODS[nextBatchMethod]) {
+                    this.batchAdjustMethod = nextBatchMethod;
+                    appliedBatchMethod = nextBatchMethod;
+                }
+            } else if (hydratedBatch && this.batchAdjustMethod === "none") {
+                this.batchAdjustMethod = "eb_combat";
+                appliedBatchMethod = "eb_combat";
+            }
+            if (hydratedBatch) {
+                var methodTag = appliedBatchMethod && appliedBatchMethod !== "none"
+                    ? ", " + (BATCH_METHOD_LABELS[appliedBatchMethod] || appliedBatchMethod)
+                    : "";
+                hydratedNotes.push("Batch (" + hydratedBatch.original + methodTag + ")");
+            } else if (appliedBatchMethod && appliedBatchMethod !== "none") {
+                hydratedNotes.push("Batch adjust (" + (BATCH_METHOD_LABELS[appliedBatchMethod] || appliedBatchMethod) + ")");
+            }
+            var hasExtendedHandoff = hydratedNotes.length > 0;
             if (Array.isArray(parsed.survivalTimeColumn) && parsed.survivalTimeColumn.length > 0) {
                 this.survivalTimeColumn = parsed.survivalTimeColumn.slice(0, 1);
                 this.seedFieldOptions("survivalTimeColumn");
                 this.resampleSelectionChange(this.survivalTimeColumn, "survivalTimeColumn");
             }
-            if (parsed.outcome) {
-                var target = parsed.outcome;
-                var obj = {
-                    original: target.original,
-                    remapped: target.remapped,
-                    position: target.position
-                };
-                if (typeof target.unique_count === "number" && isFinite(target.unique_count)) {
-                    obj.unique_count = target.unique_count;
-                }
-                if (!Array.isArray(this.selectedOutcome) || this.selectedOutcome.length === 0) {
-                    this.selectedOutcome = [obj];
+            if (parsed.outcome && (typeof parsed.outcome === "object" || (typeof parsed.outcome === "string" && parsed.outcome.trim()))) {
+                var resolvedOutcome = this.resolveColumnCandidate(parsed.outcome, avail);
+                if (resolvedOutcome && (!Array.isArray(this.selectedOutcome) || this.selectedOutcome.length === 0)) {
+                    this.selectedOutcome = [resolvedOutcome];
                     this.seedFieldOptions("selectedOutcome");
-                    this.resampleSelectionChange([obj], "selectedOutcome");
+                    this.resampleSelectionChange([resolvedOutcome], "selectedOutcome");
+                    hydratedNotes.push("Outcome (" + resolvedOutcome.original + ")");
+                }
+            }
+            if (hasExtendedHandoff && hydratedNotes.length > 0) {
+                var handoffToastKey = String(parsed.fileId) + ":" + String(parsed.ts || "") + ":" + hydratedNotes.join("|");
+                if (this._lastHandoffFieldsToastKey !== handoffToastKey) {
+                    this._lastHandoffFieldsToastKey = handoffToastKey;
+                    this.$message.info("Applied handoff settings: " + hydratedNotes.join(", ") + ".");
                 }
             }
             if (parsed.presetKey && typeof parsed.presetKey === "string") {
@@ -1711,6 +2452,10 @@ export default {
                         continue;
                     } else if (variable === "selectedFormula" && selectors[i] === "selectedOutcome") {
                         continue;
+                    } else if (variable === "batchColumn" && selectors[i] === "groupColumn") {
+                        continue;
+                    } else if (variable === "groupColumn" && selectors[i] === "batchColumn") {
+                        continue;
                     }
                     const currentList = this[selectors[i]] || [];
                     const remaining = currentList.filter((item) => selectedKeys.indexOf(getFeatureKey(item)) === -1);
@@ -1731,7 +2476,9 @@ export default {
                 this.timeSeriesDate,
                 this.selectedClasses,
                 this.groupColumn,
-                this.survivalTimeColumn
+                this.survivalTimeColumn,
+                this.batchColumn,
+                this.residualizeCovariates
             );
             const allExcludeFeaturesUnique = removeDuplicateObjectsByKey(allExcludeFeatures, "position");
             // Construct regression formula if any regression fields are selected
@@ -1776,6 +2523,10 @@ export default {
             this.outcomeMode = "classification";
             this.survivalTimeColumn = [];
             this.groupColumn = [];
+            this.batchColumn = [];
+            this.batchAdjustMethod = "none";
+            this.residualizeCovariates = [];
+            this.cvConfig = { method: "repeatedcv", folds: 10, repeats: 2 };
             this.imbalanceSampling = "none";
             this.permuteLabels = false;
             this.regressionFormula = "";
@@ -1831,11 +2582,19 @@ export default {
             }
             this.checkFormula();
         },
-        primarySelectedFileId: function (newId, oldId) {
+        primarySelectedFileId: function(newId, oldId) {
             if (newId !== oldId) {
                 this.profileColumns = [];
                 this.profileSummary = null;
                 this.profileError = "";
+                this.showLongitudinalDialog = false;
+                this.publishDatasetProfile(null, [], null);
+                if (oldId !== null && newId !== null) {
+                    this.batchColumn = [];
+                    this.batchAdjustMethod = "none";
+                    this.residualizeCovariates = [];
+                    this.timeSeriesDate = [];
+                }
                 if (newId !== null) {
                     this.loadDatasetProfile(newId);
                 }
@@ -1871,6 +2630,18 @@ export default {
         },
         groupColumn: function() {
             this.seedFieldOptions("groupColumn");
+            this.checkFormula();
+        },
+        timeSeriesDate: function() {
+            this.seedFieldOptions("timeSeriesDate");
+            this.checkFormula();
+        },
+        batchColumn: function() {
+            this.seedFieldOptions("batchColumn");
+            this.checkFormula();
+        },
+        residualizeCovariates: function() {
+            this.seedFieldOptions("residualizeCovariates");
             this.checkFormula();
         }
     }
@@ -1992,6 +2763,227 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 6px;
+}
+
+.donor-leakage-banner {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid #fcd34d;
+    background-color: #fffbeb;
+    color: #92400e;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    font-size: 12.5px;
+    line-height: 1.4;
+
+    .donor-leakage-copy {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 280px;
+        min-width: 0;
+    }
+
+    .donor-leakage-icon {
+        font-size: 16px;
+        color: #d97706;
+        flex-shrink: 0;
+    }
+}
+
+.longitudinal-helper-bar {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #99f6e4;
+    background: linear-gradient(90deg, #f0fdfa 0%, #eef2ff 100%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    font-size: 12.5px;
+    color: #134e4a;
+
+    .longitudinal-pill-copy {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 260px;
+        min-width: 0;
+    }
+
+    .longitudinal-pill-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background-color: #0d9488;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+
+    .longitudinal-pill-text {
+        line-height: 1.35;
+        color: #1e293b;
+    }
+
+    .longitudinal-launch-btn {
+        border-color: #0d9488;
+        color: #0f766e;
+        background-color: #ffffff;
+        font-weight: 500;
+
+        &:hover,
+        &:focus {
+            border-color: #0f766e;
+            background-color: #0d9488;
+            color: #ffffff;
+        }
+    }
+}
+
+.stage2-advanced-collapse {
+    margin-top: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+
+    /deep/ .el-collapse-item__header {
+        background-color: #f8fafc;
+        padding: 0 12px;
+        min-height: 40px;
+        height: auto;
+        line-height: 1.4;
+        border-bottom-color: #e2e8f0;
+    }
+
+    /deep/ .el-collapse-item__wrap {
+        border-bottom-color: #e2e8f0;
+        background-color: #ffffff;
+    }
+
+    /deep/ .el-collapse-item__content {
+        padding: 12px;
+    }
+
+    .collapse-header-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+        width: 100%;
+        padding: 6px 8px 6px 0;
+    }
+
+    .collapse-header-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #334155;
+    }
+
+    .collapse-summary-chips {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .collapse-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 500;
+        background-color: #e2e8f0;
+        color: #475569;
+        line-height: 1.35;
+
+        &.is-active {
+            background-color: #dbeafe;
+            color: #1d4ed8;
+            font-weight: 600;
+        }
+
+        &.is-neutral {
+            background-color: #eef2ff;
+            color: #3730a3;
+        }
+
+        &.is-warn {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+    }
+
+    .batch-info-caption {
+        margin-top: 8px;
+        font-size: 11.5px;
+        color: #64748b;
+        line-height: 1.4;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+
+        i {
+            margin-top: 2px;
+            color: #0d9488;
+            flex-shrink: 0;
+        }
+    }
+
+    .inline-amber-note {
+        margin-top: 8px;
+        padding: 7px 10px;
+        border-radius: 6px;
+        border: 1px solid #fcd34d;
+        background-color: #fffbeb;
+        color: #92400e;
+        font-size: 12px;
+        line-height: 1.4;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+
+        i {
+            margin-top: 2px;
+            color: #d97706;
+            flex-shrink: 0;
+        }
+    }
+
+    .cv-controls-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 20px;
+    }
+
+    .cv-control-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .cv-control-label {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #334155;
+    }
 }
 
 .stat-badges {

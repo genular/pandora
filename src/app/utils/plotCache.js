@@ -3,6 +3,8 @@
  * Strictly Babel-6 / ES5-compatible (no optional chaining, nullish coalescing, or object spread).
  */
 
+import { recordAnalyticsResponse } from "@/utils/assistantScreenContext";
+
 var DB_NAME = "pandora_plot_cache_v1";
 var DB_VERSION = 1;
 var STORE_NAME = "responses";
@@ -339,13 +341,33 @@ function evictIndexedDB(db, protectedKey) {
     });
 }
 
-/**
- * Retrieve a cached plot response by key, deleting expired records automatically.
- * @param {string} key
- * @param {number} [ttlMs]
- * @returns {Promise<{ data: *, cachedAt: number } | null>}
- */
-export function getCachedPlotResponse(key, ttlMs) {
+function extractEndpointFromCacheKey(key) {
+    if (typeof key !== "string" || key === "") {
+        return "";
+    }
+    var first = key.indexOf(":");
+    if (first === -1) {
+        return "";
+    }
+    var second = key.indexOf(":", first + 1);
+    var last = key.lastIndexOf(":");
+    if (second === -1 || last <= second) {
+        return "";
+    }
+    return key.slice(second + 1, last);
+}
+
+function tapCachedPlotResponse(endpointHint, paramsHint, payload) {
+    try {
+        if (endpointHint && payload && typeof payload === "object") {
+            recordAnalyticsResponse(endpointHint, paramsHint || null, payload);
+        }
+    } catch (e) {
+        // Passive analytics capture must never interfere with plot cache reads
+    }
+}
+
+function readCachedPlotResponse(key, ttlMs) {
     if (!key || typeof key !== "string") {
         return Promise.resolve(null);
     }
@@ -391,6 +413,21 @@ export function getCachedPlotResponse(key, ttlMs) {
                 resolve(null);
             }
         });
+    });
+}
+
+/**
+ * Retrieve a cached plot response by key, deleting expired records automatically.
+ * @param {string} key
+ * @param {number} [ttlMs]
+ * @returns {Promise<{ data: *, cachedAt: number } | null>}
+ */
+export function getCachedPlotResponse(key, ttlMs) {
+    return readCachedPlotResponse(key, ttlMs).then(function (entry) {
+        if (entry && entry.data) {
+            tapCachedPlotResponse(extractEndpointFromCacheKey(key), null, entry.data);
+        }
+        return entry;
     });
 }
 
@@ -535,8 +572,9 @@ export function withPlotCache(endpoint, params, fetcher, options) {
         return runFetch();
     }
 
-    return getCachedPlotResponse(key, ttlMs).then(function (entry) {
+    return readCachedPlotResponse(key, ttlMs).then(function (entry) {
         if (entry && entry.data) {
+            tapCachedPlotResponse(endpoint || extractEndpointFromCacheKey(key), params, entry.data);
             return {
                 response: { data: entry.data },
                 cached: true,

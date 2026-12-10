@@ -575,6 +575,42 @@
                 <el-tabs v-model="resultsActiveTab" class="results-subtabs" @tab-click="handleResultsTabClick">
                     <!-- TAB 1: Summary & Validation -->
                     <el-tab-pane name="summary" label="Summary & Validation">
+                        <div
+                            v-if="batchAdjustmentReport"
+                            class="batch-adjust-banner"
+                            :class="batchAdjustmentUnseenList.length > 0 || batchAdjustmentReport.missingBatchRows > 0 ? 'is-warn' : 'is-info'"
+                        >
+                            <div class="bab-head">
+                                <i
+                                    :class="batchAdjustmentUnseenList.length > 0 || batchAdjustmentReport.missingBatchRows > 0 ? 'el-icon-warning-outline' : 'el-icon-info'"
+                                    aria-hidden="true"
+                                ></i>
+                                <strong>
+                                    Train-Only Batch Adjustment Applied:
+                                    {{ batchAdjustmentReport.method || "ComBat/OLS" }}
+                                    on {{ batchAdjustmentReport.batchColumn || "batch" }}
+                                </strong>
+                            </div>
+                            <div class="bab-meta">
+                                <span>
+                                    Matched batches: <strong>{{ batchAdjustmentMatchedCount }}</strong>
+                                </span>
+                                <span v-if="batchAdjustmentUnseenList.length > 0">
+                                    &middot; Unseen batch(es) passed through unshifted ({{ batchAdjustmentReport.policy || "unseen_passthrough" }}):
+                                    <strong>{{ batchAdjustmentUnseenList.join(", ") }}</strong>
+                                    <template v-if="batchAdjustmentReport.unseenRowCount > 0">
+                                        ({{ batchAdjustmentReport.unseenRowCount }} row{{ batchAdjustmentReport.unseenRowCount === 1 ? "" : "s" }})
+                                    </template>
+                                </span>
+                                <span v-if="batchAdjustmentReport.missingBatchRows > 0">
+                                    &middot; Missing batch label rows passed through: <strong>{{ batchAdjustmentReport.missingBatchRows }}</strong>
+                                </span>
+                            </div>
+                            <div v-if="batchAdjustmentWarnings.length > 0" class="bab-warns">
+                                {{ batchAdjustmentWarnings.join(" · ") }}
+                            </div>
+                        </div>
+
                         <div class="summary-table-wrap">
                             <el-table
                                 :data="comparisonRows"
@@ -1409,6 +1445,24 @@
                             ></el-pagination>
                         </div>
                     </el-tab-pane>
+
+                    <!-- TAB: Confounder Independence Audit -->
+                    <el-tab-pane
+                        v-if="canRunConfounderAudit"
+                        name="confounder_audit"
+                        label="Confounder Audit"
+                    >
+                        <confounder-audit-panel
+                            v-if="resultsActiveTab === 'confounder_audit'"
+                            key="ext-confounder-audit-panel"
+                            source="external"
+                            :predicted-object-hash="inferenceResult.saveDatasetHash"
+                            :outcome-mode="effectiveProblemType"
+                            :truth-column="activeGroundTruthLabel"
+                            :event-column="isSurvival ? activeGroundTruthLabel : ''"
+                            :time-column="isSurvival ? activeSurvivalTimeLabel : ''"
+                        ></confounder-audit-panel>
+                    </el-tab-pane>
                 </el-tabs>
             </section>
         </div>
@@ -1448,7 +1502,7 @@
 <script>
 import axios from "axios";
 import echarts, { PANDORA_PALETTE } from "@/utils/echartsCore";
-import { predictOnCohort, getDatasetTempPath } from "@/api/plots";
+import { predictOnCohort, getDatasetTempPath, downloadSavedObject, resolveTempArtifactToken } from "@/api/plots";
 import { readFilesInUserDirectory, uploadTempToWorkspace } from "@/api/backend";
 import { downloadTextBlob } from "@/utils/plotMedia";
 import { updateValidationStage } from "@/utils/closedLoopSession";
@@ -1460,6 +1514,7 @@ import {
     renderEchartsOptionToSvg,
 } from "@/utils/figurePack";
 import responsiveMixin from "@/utils/responsiveMixin";
+import ConfounderAuditPanel from "@/views/apps/supervised_learning/exploration/components/ConfounderAuditPanel.vue";
 
 var FALLBACK_PALETTE = [
     "#2563eb",
@@ -2269,6 +2324,9 @@ function buildStandaloneConfusionMatrixSvg(opts) {
 export default {
     name: "PredictCohortDialog",
     mixins: [responsiveMixin],
+    components: {
+        ConfounderAuditPanel: ConfounderAuditPanel
+    },
     props: {
         visible: {
             type: Boolean,
@@ -2477,6 +2535,40 @@ export default {
         },
         isClassification() {
             return !this.isRegression && !this.isSurvival;
+        },
+        effectiveProblemType: function() {
+            if (this.isSurvival) {
+                return "survival";
+            }
+            if (this.isRegression) {
+                return "regression";
+            }
+            return "classification";
+        },
+        batchAdjustmentReport: function() {
+            var rep = this.inferenceResult && this.inferenceResult.batchAdjustmentReport ? this.inferenceResult.batchAdjustmentReport : null;
+            return rep && rep.applied ? rep : null;
+        },
+        batchAdjustmentMatchedCount: function() {
+            var rep = this.batchAdjustmentReport;
+            return rep ? toArr(rep.matchedBatches).filter(Boolean).length : 0;
+        },
+        batchAdjustmentUnseenList: function() {
+            var rep = this.batchAdjustmentReport;
+            return rep ? toArr(rep.unseenBatches).filter(Boolean).map(String) : [];
+        },
+        batchAdjustmentWarnings: function() {
+            var rep = this.batchAdjustmentReport;
+            return rep ? toArr(rep.warnings).filter(Boolean).map(String) : [];
+        },
+        canRunConfounderAudit: function() {
+            if (!this.inferenceResult || !this.inferenceResult.saveDatasetHash) {
+                return false;
+            }
+            if (this.isSurvival) {
+                return Boolean(this.activeGroundTruthLabel && this.activeSurvivalTimeLabel);
+            }
+            return Boolean(this.activeGroundTruthLabel);
         },
         isSurvivalTimeAutoDetected() {
             return Boolean(
@@ -6100,16 +6192,13 @@ export default {
                 this.$message.warning("Annotated CSV hash is unavailable.");
                 return;
             }
-            var plotsServer = this.$store.getters.user_settings_server_address_plots || "";
+            var self = this;
             var cleanName = this.buildExportBaseName();
-            var url =
-                plotsServer +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(hash) +
-                "&downloadFilename=" +
-                encodeURIComponent(cleanName);
-            window.open(url, "_blank", "noopener,noreferrer");
-            this.$message.success("Downloading full annotated predictions CSV.");
+            downloadSavedObject(hash, cleanName)
+                .then(function () {
+                    self.$message.success("Downloading full annotated predictions CSV.");
+                })
+                .catch(function () {});
         },
         handleSaveAnnotatedToWorkspace() {
             if (this.checkDemoServer() || !this.inferenceResult) {
@@ -6124,21 +6213,23 @@ export default {
 
             var self = this;
             var filename = this.buildExportBaseName() + "_" + formatTimestampTag() + ".csv";
-            var directPath = this.inferenceResult.filePath;
-            var hash = this.inferenceResult.saveDatasetHash;
+            var hash = this.inferenceResult.objectHash || this.inferenceResult.artifactToken || this.inferenceResult.saveDatasetHash;
 
-            var resolvePath = directPath
-                ? Promise.resolve(directPath)
-                : getDatasetTempPath({ objectHash: hash }, { cancelToken: source.token }).then(function (resp) {
-                      if (resp && resp.data && resp.data.success === true && resp.data.message) {
-                          return resp.data.message;
+            var resolveArtifact = hash
+                ? getDatasetTempPath({ objectHash: hash }, { cancelToken: source.token }).then(function (resp) {
+                      if (resp && resp.data && resp.data.success === true) {
+                          var artifactHash = resolveTempArtifactToken(resp.data.message, hash);
+                          if (artifactHash) {
+                              return artifactHash;
+                          }
                       }
-                      throw new Error("Could not resolve temporary CSV file path.");
-                  });
+                      throw new Error("Could not resolve temporary CSV artifact token.");
+                  })
+                : Promise.reject(new Error("Missing exported dataset object hash."));
 
-            resolvePath
-                .then(function (filePath) {
-                    return uploadTempToWorkspace(filePath, filename, { cancelToken: source.token });
+            resolveArtifact
+                .then(function (artifactHash) {
+                    return uploadTempToWorkspace(artifactHash, filename, { cancelToken: source.token });
                 })
                 .then(function (resp) {
                     self._saveCancelSource = null;
@@ -8089,6 +8180,40 @@ export default {
         }
         .samples-pagination {
             justify-content: center;
+        }
+    }
+    .batch-adjust-banner {
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        border: 1px solid #bfdbfe;
+        background: #eff6ff;
+        color: #1e3a8a;
+
+        &.is-warn {
+            border-color: #fcd34d;
+            background: #fffbeb;
+            color: #92400e;
+        }
+
+        .bab-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .bab-meta {
+            margin-top: 3px;
+            font-size: 12px;
+        }
+
+        .bab-warns {
+            margin-top: 4px;
+            font-size: 11.5px;
+            opacity: 0.9;
         }
     }
 }

@@ -402,6 +402,7 @@
                                 :jobDetailsData="jobDetailsData"
                                 :outcomeMode="resolvedOutcomeMode"
                                 :selectedResample="selectedResample"
+                                :selectedModels="selectedModels"
                                 :selectedModelsIDs="selectedModelsIDs"
                                 :explainFeaturesRequest="explainFeaturesRequest"
                                 @explain-features="handleExplainFeatures"
@@ -493,7 +494,7 @@ function intArraySig(arr) {
         return "";
     }
     return arr
-        .map(function (v) {
+        .map(function(v) {
             return String(v);
         })
         .join(",");
@@ -555,7 +556,7 @@ function isPerformanceValid(performance) {
     if (!performance || typeof performance !== "object") {
         return false;
     }
-    return Object.keys(performance).some(function (key) {
+    return Object.keys(performance).some(function(key) {
         return isNumericMetricValid(performance[key]);
     });
 }
@@ -617,11 +618,11 @@ function pickTopValidModels(modelsList, perfMetrics, maxCount) {
     }
 
     if (primaryMetric && valid.length > 1) {
-        var hasAnyScore = valid.some(function (entry) {
+        var hasAnyScore = valid.some(function(entry) {
             return lowerIsBetter ? entry.score < Infinity : entry.score > -Infinity;
         });
         if (hasAnyScore) {
-            valid.sort(function (a, b) {
+            valid.sort(function(a, b) {
                 if (b.score !== a.score) {
                     return lowerIsBetter ? a.score - b.score : b.score - a.score;
                 }
@@ -644,7 +645,7 @@ export default {
     props: {
         jobDetailsData: {
             type: Object,
-            default: function () {
+            default: function() {
                 return {};
             }
         },
@@ -655,7 +656,7 @@ export default {
     },
     components: {
         subTabPane,
-        PredictCohortDialog: () => import("@/views/apps/supervised_learning/exploration/components/PredictCohortDialog"),
+        PredictCohortDialog: () => import("@/views/apps/supervised_learning/exploration/components/PredictCohortDialog")
     },
     data() {
         return {
@@ -665,31 +666,31 @@ export default {
             explainFeaturesRequest: null,
             tableLoading: {
                 resamples: false,
-                models: false,
+                models: false
             },
 
             tableFilters: {
                 resamplesTable: {},
-                modelDetailsTable: {},
+                modelDetailsTable: {}
             },
             tableFiltersOrder: {
                 resamplesTable: [],
-                modelDetailsTable: [],
+                modelDetailsTable: []
             },
             tableFiltersLocked: {
                 resamplesTable: [],
-                modelDetailsTable: [],
+                modelDetailsTable: []
             },
             activeDatasetSubTabName: "varImp",
             paginateResamplesData: {
                 currentPage: 1,
                 page_size: 5,
-                total_items: 0,
+                total_items: 0
             },
             paginateModelsData: {
                 currentPage: 1,
                 page_size: 5,
-                total_items: 0,
+                total_items: 0
             },
             // Copy of this.jobDetailsData.resamplesList
             activeResamplesList: [],
@@ -708,7 +709,7 @@ export default {
                     key: "varImp",
                     icon: "el-icon-s-data",
                     restriction: "selectedModels",
-                    restriction_details: -1,
+                    restriction_details: -1
                     // If restriction (selectedModels) is array this is more or eq.. >=1 it will pass
                 },
                 {
@@ -717,7 +718,7 @@ export default {
                     key: "summaryTab",
                     icon: "el-icon-data-board",
                     restriction: "selectedModels",
-                    restriction_details: 2,
+                    restriction_details: 1
                 },
                 {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.rocAnalysisTab.title"),
@@ -725,7 +726,7 @@ export default {
                     key: "rocAnalysisTab",
                     icon: "el-icon-data-line",
                     restriction: "selectedModels",
-                    restriction_details: 1,
+                    restriction_details: 1
                 },
                 {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.modelInterpretationTab.title"),
@@ -733,7 +734,7 @@ export default {
                     key: "modelInterpretationTab",
                     icon: "el-icon-discover",
                     restriction: "selectedModels",
-                    restriction_details: 1,
+                    restriction_details: 1
                 },
                 {
                     label: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.tabs.samrAnalysisTab.title"),
@@ -831,10 +832,10 @@ export default {
         allDatasetSubTabs() {
             var stored = Array.isArray(this.datasetsTabMapOptions) ? this.datasetsTabMapOptions : [];
             var mode = this.resolvedOutcomeMode;
-            var coreTabs = this.datasetsTabMapOptionsTemplate.map(function (tpl) {
+            var coreTabs = this.datasetsTabMapOptionsTemplate.map(function(tpl) {
                 var cloned = Object.assign({}, tpl);
                 if (cloned.key === "summaryTab") {
-                    cloned.restriction_details = mode === "survival" ? 1 : 2;
+                    cloned.restriction_details = 1;
                 } else if (cloned.key === "rocAnalysisTab") {
                     if (mode === "survival") {
                         cloned.label = "Survival Analysis";
@@ -844,7 +845,7 @@ export default {
                 }
                 return cloned;
             });
-            var dynamicTabs = stored.filter(function (item) {
+            var dynamicTabs = stored.filter(function(item) {
                 return item && item.isDynamicClass === true;
             });
             return coreTabs.concat(dynamicTabs);
@@ -852,13 +853,13 @@ export default {
         visibleDatasetSubTabs() {
             var list = this.allDatasetSubTabs;
             var self = this;
-            return list.filter(function (item) {
+            return list.filter(function(item) {
                 return !self.isTabDisabled(item);
             });
         },
         validActiveModels() {
             var list = Array.isArray(this.activeModelsList) ? this.activeModelsList : [];
-            return list.filter(function (model) {
+            return list.filter(function(model) {
                 return isModelSelectable(model);
             });
         },
@@ -888,7 +889,7 @@ export default {
                 varImp: "Rank top predictive features, multi-model consensus rankings, Pareto panels, and BTM enrichment.",
                 summaryTab: "Compare cross-validation metric distributions and training summaries across selected models.",
                 rocAnalysisTab: rocDesc,
-                modelInterpretationTab: "Inspect model predictions, confusion matrices, and decision explanations.",
+                modelInterpretationTab: "Explore 1D PDP/ICE/c-ICE/ALE effects, H-statistic 2D interactions, global permutation & surrogate rules, and patient-level Shapley/LIME explanations.",
                 samrAnalysisTab: "Run Significance Analysis of Microarrays (SAM) to detect differentially expressed features.",
                 permutationChanceTab: "Run repeated outer-CV permutation / uniform random baselines and exact Combrisson-Jerbi binomial thresholds."
             };
@@ -903,7 +904,7 @@ export default {
             if (!targetId) {
                 return [];
             }
-            return models.filter(function (model) {
+            return models.filter(function(model) {
                 return model && Number(model.resampleID) === Number(targetId);
             });
         },
@@ -929,7 +930,7 @@ export default {
 
             return {
                 resamplesTable: resamplesMap,
-                modelDetailsTable: modelsMap,
+                modelDetailsTable: modelsMap
             };
         },
         selectedQueueID() {
@@ -941,7 +942,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
-            },
+            }
         },
         selectedModelsIDs: {
             get() {
@@ -949,7 +950,7 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationSelectedModelId", value);
-            },
+            }
         },
         datasetsTabMapOptions: {
             get() {
@@ -957,8 +958,8 @@ export default {
             },
             set(value) {
                 this.$store.dispatch("setSimonExplorationDatasetsTabMapOptions", value);
-            },
-        },
+            }
+        }
     },
     created() {
         this._autoSelectedResampleId = null;
@@ -1008,7 +1009,7 @@ export default {
             if (targetQ && targetQ === String(this._lastQueueId)) {
                 var rawUrlTab = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.tab) : undefined;
                 if (typeof rawUrlTab === "string" && rawUrlTab && rawUrlTab !== this.activeDatasetSubTabName && this.isAllowedSubTabKey(rawUrlTab)) {
-                    var targetTabObj = this.allDatasetSubTabs.find(function (t) {
+                    var targetTabObj = this.allDatasetSubTabs.find(function(t) {
                         return t && t.key === rawUrlTab;
                     });
                     if (targetTabObj && !this.isSubTabDisabled(targetTabObj)) {
@@ -1034,7 +1035,7 @@ export default {
                 this.$set(this.tableFilters[tableReference], columnProperty, {
                     range: bounds,
                     sortby: "",
-                    locked: true,
+                    locked: true
                 });
             }
             return this.tableFilters[tableReference][columnProperty];
@@ -1057,7 +1058,7 @@ export default {
                         if (response && response.data && response.data.success === true && response.data.message.length > 0) {
                             this.$alert(downloadItemsTemplate(response.data.message), "Download links (train/test partitions)", {
                                 dangerouslyUseHTMLString: true,
-                                callback: () => {},
+                                callback: () => {}
                             });
                         }
                         this.tableLoading.resamples = false;
@@ -1071,14 +1072,14 @@ export default {
                     this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.dialog.description"),
                     this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.operations.delete.dialog.title"),
                     {
-                        type: "warning",
+                        type: "warning"
                     }
                 )
                     .then(() => {
                         if (this.$config.isDemoServer) {
                             this.$message({
                                 type: "warning",
-                                message: this.$t("globals.demo_server.function_disabled"),
+                                message: this.$t("globals.demo_server.function_disabled")
                             });
                             return;
                         }
@@ -1090,7 +1091,7 @@ export default {
                                     this.$emit("refresh-queue");
                                     this.$message({
                                         type: "success",
-                                        message: this.$t("globals.messages.success"),
+                                        message: this.$t("globals.messages.success")
                                     });
                                 }
                                 this.tableLoading.resamples = false;
@@ -1103,7 +1104,7 @@ export default {
                     .catch(() => {
                         this.$message({
                             type: "info",
-                            message: this.$t("globals.messages.canceled"),
+                            message: this.$t("globals.messages.canceled")
                         });
                     });
             } else if (clickAction === "deleteModels") {
@@ -1111,7 +1112,7 @@ export default {
                     this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.dialog.description"),
                     this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.models_table.operations.delete.dialog.title"),
                     {
-                        type: "warning",
+                        type: "warning"
                     }
                 )
                     .then(() => {
@@ -1121,7 +1122,7 @@ export default {
                                     this.$emit("refresh-queue");
                                     this.$message({
                                         type: "success",
-                                        message: this.$t("globals.messages.success"),
+                                        message: this.$t("globals.messages.success")
                                     });
                                 }
                             })
@@ -1132,7 +1133,7 @@ export default {
                     .catch(() => {
                         this.$message({
                             type: "info",
-                            message: this.$t("globals.messages.canceled"),
+                            message: this.$t("globals.messages.canceled")
                         });
                     });
             } else if (clickAction === "downloadModels") {
@@ -1150,7 +1151,7 @@ export default {
                                     if (action === "cancel") {
                                         this.exportTableToCSV("models");
                                     }
-                                },
+                                }
                             });
                         }
                         this.tableLoading.models = false;
@@ -1162,7 +1163,7 @@ export default {
             } else if (clickAction === "deployModels") {
                 this.$message({
                     type: "info",
-                    message: this.$t("globals.messages.not_implemented"),
+                    message: this.$t("globals.messages.not_implemented")
                 });
             }
         },
@@ -1195,7 +1196,7 @@ export default {
             if (targets.length === 0) {
                 this.$message({
                     type: "warning",
-                    message: "Please select at least one successfully trained model to run predictions.",
+                    message: "Please select at least one successfully trained model to run predictions."
                 });
                 return;
             }
@@ -1210,7 +1211,7 @@ export default {
             if (!this.selectedFeatureSetId || Number(this.selectedFeatureSetId) <= 0) {
                 this.$message({
                     type: "warning",
-                    message: "Please select a dataset split in Step 1 to plot PDP / ICE explanations.",
+                    message: "Please select a dataset split in Step 1 to plot PDP / ICE explanations."
                 });
                 return;
             }
@@ -1220,7 +1221,7 @@ export default {
                 } else {
                     this.$message({
                         type: "warning",
-                        message: "Please select at least one successfully trained model to plot PDP / ICE explanations.",
+                        message: "Please select at least one successfully trained model to plot PDP / ICE explanations."
                     });
                     return;
                 }
@@ -1241,9 +1242,9 @@ export default {
             }
             var plotKeys =
                 Array.isArray(payload && payload.plotKeys) && payload.plotKeys.length > 0
-                    ? payload.plotKeys.filter(function (k) {
-                          return typeof k === "string" && k.length > 0;
-                      })
+                    ? payload.plotKeys.filter(function(k) {
+                        return typeof k === "string" && k.length > 0;
+                    })
                     : ["iml_featureeffect_pdp_ice", "iml_featureimp"];
             if (plotKeys.length === 0) {
                 plotKeys = ["iml_featureeffect_pdp_ice", "iml_featureimp"];
@@ -1257,6 +1258,9 @@ export default {
                 features: cleanFeatures,
                 plotKeys: plotKeys,
                 source: source,
+                sampleId: payload && payload.sampleId !== undefined && payload.sampleId !== null ? String(payload.sampleId) : "",
+                model: payload && typeof payload.model === "string" ? payload.model : "",
+                mode: payload && typeof payload.mode === "string" ? payload.mode : ""
             };
             if (this.predictDialogVisible) {
                 this.predictDialogVisible = false;
@@ -1315,12 +1319,12 @@ export default {
             var resampleId = Number(this.selectedFeatureSetId) > 0 ? Number(this.selectedFeatureSetId) : null;
             var selectedIds = Array.isArray(this.selectedModelsIDs)
                 ? this.selectedModelsIDs
-                      .map(function (id) {
-                          return Number(id);
-                      })
-                      .filter(function (id) {
-                          return isFinite(id) && id > 0;
-                      })
+                    .map(function(id) {
+                        return Number(id);
+                    })
+                    .filter(function(id) {
+                        return isFinite(id) && id > 0;
+                    })
                 : [];
             var resampleModels = Array.isArray(this.currentResampleModels) ? this.currentResampleModels : [];
             var byId = Object.create(null);
@@ -1349,8 +1353,8 @@ export default {
                 mode === "survival"
                     ? ["CIndex", "IntegratedBrier"]
                     : mode === "regression"
-                    ? ["RMSE", "Rsquared", "MAE", "TrainRMSE"]
-                    : ["PredictAUC", "TrainAUC", "AUROC", "ROC", "AUC", "Accuracy", "BalancedAccuracy"];
+                        ? ["RMSE", "Rsquared", "MAE", "TrainRMSE"]
+                        : ["PredictAUC", "TrainAUC", "AUROC", "ROC", "AUC", "Accuracy", "BalancedAccuracy"];
             var metricPool = preferredOrder.concat(perfMetrics);
             var seenMetric = Object.create(null);
             var rowsForMetric = selectedRows.length > 0 ? selectedRows : this.validActiveModels;
@@ -1390,7 +1394,7 @@ export default {
                 selectedIds.join(","),
                 selectedModelNames.join("|"),
                 cvBestMetricName || "",
-                cvBestMetricValue !== null ? String(cvBestMetricValue) : "",
+                cvBestMetricValue !== null ? String(cvBestMetricValue) : ""
             ].join("::");
             if (sig === this._lastClosedLoopSyncSig) {
                 return;
@@ -1402,7 +1406,7 @@ export default {
                 selectedModelIds: selectedIds,
                 selectedModelNames: selectedModelNames,
                 cvBestMetricName: cvBestMetricName,
-                cvBestMetricValue: cvBestMetricValue,
+                cvBestMetricValue: cvBestMetricValue
             });
         },
         // Filter and display classes on user typing!
@@ -1416,7 +1420,7 @@ export default {
                     : [];
             if (userInput && userInput.length >= 2) {
                 var lower = userInput.toLowerCase();
-                this.queueClassesDisplay = classes.filter(function (item) {
+                this.queueClassesDisplay = classes.filter(function(item) {
                     return item && item.original && item.original.toLowerCase().indexOf(lower) > -1;
                 });
             } else {
@@ -1455,18 +1459,18 @@ export default {
                 if (selected.length > 5) {
                     this.$message({
                         message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.max_classes"),
-                        type: "warning",
+                        type: "warning"
                     });
                     return;
                 }
                 // STEP 1: Add newly selected dynamic class tabs
-                var selectedClassesDetails = classes.filter(function (item) {
+                var selectedClassesDetails = classes.filter(function(item) {
                     return selected.indexOf(item.remapped) > -1;
                 });
 
                 for (var i = 0; i < selectedClassesDetails.length; i++) {
                     var selectedClass = selectedClassesDetails[i];
-                    var exists = currentTabs.some(function (e) {
+                    var exists = currentTabs.some(function(e) {
                         return e.key === selectedClass.remapped;
                     });
                     if (!exists && selectedClass.unique >= 2) {
@@ -1477,7 +1481,7 @@ export default {
                             view: isMulti ? "otherDistributionTab" : "booleanDistributionTab",
                             icon: isMulti ? "fa fa-bar-chart" : "fa fa-area-chart",
                             key: selectedClass.remapped,
-                            isDynamicClass: true,
+                            isDynamicClass: true
                         };
                         currentTabs.push(template);
                         this.activeDatasetSubTabName = template.key;
@@ -1485,7 +1489,7 @@ export default {
                 }
 
                 // STEP 2: Only clean up dynamic class tabs (isDynamicClass === true) so core tabs are NEVER deleted
-                var filteredTabs = currentTabs.filter(function (tabClass) {
+                var filteredTabs = currentTabs.filter(function(tabClass) {
                     if (!tabClass) {
                         return false;
                     }
@@ -1502,15 +1506,15 @@ export default {
                 }
             } else {
                 // Remove only dynamic class tabs while preserving built-in tabs
-                var baseTabs = currentTabs.filter(function (tabClass) {
+                var baseTabs = currentTabs.filter(function(tabClass) {
                     return tabClass && tabClass.isDynamicClass !== true;
                 });
                 this.datasetsTabMapOptions =
                     baseTabs.length > 0
                         ? baseTabs
-                        : this.datasetsTabMapOptionsTemplate.map(function (item) {
-                              return Object.assign({}, item);
-                          });
+                        : this.datasetsTabMapOptionsTemplate.map(function(item) {
+                            return Object.assign({}, item);
+                        });
                 var stillValid = this.datasetsTabMapOptions.some((t) => t.key === this.activeDatasetSubTabName);
                 if (!stillValid && this.datasetsTabMapOptions.length > 0) {
                     this.activeDatasetSubTabName = this.datasetsTabMapOptions[0].key;
@@ -1519,10 +1523,10 @@ export default {
         },
         syncCoreTabsMetadata(existingTabs) {
             var list = Array.isArray(existingTabs) ? existingTabs : [];
-            var coreTabs = this.datasetsTabMapOptionsTemplate.map(function (item) {
+            var coreTabs = this.datasetsTabMapOptionsTemplate.map(function(item) {
                 return Object.assign({}, item);
             });
-            var dynamicTabs = list.filter(function (item) {
+            var dynamicTabs = list.filter(function(item) {
                 return item && item.isDynamicClass === true;
             });
             return coreTabs.concat(dynamicTabs);
@@ -1579,7 +1583,7 @@ export default {
             if (CORE_SUB_TAB_KEYS.indexOf(key) !== -1) {
                 return true;
             }
-            return this.allDatasetSubTabs.some(function (item) {
+            return this.allDatasetSubTabs.some(function(item) {
                 return item && item.key === key;
             });
         },
@@ -1646,7 +1650,7 @@ export default {
                 modelsExplicitlyCleared: Boolean(this.modelsExplicitlyCleared),
                 resamplesPage: this.paginateResamplesData.currentPage || 1,
                 resamplesPageSize: this.paginateResamplesData.page_size || 5,
-                modelsPage: this.paginateModelsData.currentPage || 1,
+                modelsPage: this.paginateModelsData.currentPage || 1
             });
         },
         syncQueueRouteQuery() {
@@ -1667,13 +1671,13 @@ export default {
             var modelsParam = this.modelsExplicitlyCleared
                 ? "none"
                 : modelsArr.length > 0
-                ? modelsArr.join(",")
-                : "";
+                    ? modelsArr.join(",")
+                    : "";
             var patch = {
                 queue: String(qid),
                 tab: activeTab,
                 split: this.selectedFeatureSetId > 0 ? String(this.selectedFeatureSetId) : "",
-                models: modelsParam,
+                models: modelsParam
             };
             if (activeTab !== "varImp") {
                 patch.chart = "";
@@ -1683,7 +1687,7 @@ export default {
             }
             this._lastSyncedModelsSig = intArraySig(modelsArr);
             replaceRouteQuery(this.$router, this.$route, patch, {
-                tab: "varImp",
+                tab: "varImp"
             });
         },
         finishQueueHydration() {
@@ -1725,7 +1729,7 @@ export default {
                     idMap[String(parsed)] = true;
                 }
             }
-            return this.activeModelsList.filter(function (model) {
+            return this.activeModelsList.filter(function(model) {
                 if (!isModelSelectable(model)) {
                     return false;
                 }
@@ -1777,7 +1781,7 @@ export default {
                 this.modelsExplicitlyCleared = false;
             }
             this.selectedModels = filtered;
-            this.selectedModelsIDs = filtered.map(function (model) {
+            this.selectedModelsIDs = filtered.map(function(model) {
                 return model.modelID;
             });
             this.syncModelTableCheckboxes(filtered);
@@ -1853,7 +1857,7 @@ export default {
                         this.modelsExplicitlyCleared = false;
                         this._autoSelectedResampleId = this.selectedFeatureSetId;
                         this.selectedModels = urlMatched;
-                        var nextUrlIds = urlMatched.map(function (m) {
+                        var nextUrlIds = urlMatched.map(function(m) {
                             return m.modelID;
                         });
                         if (intArraySig(nextUrlIds) !== intArraySig(this.selectedModelsIDs)) {
@@ -1895,7 +1899,7 @@ export default {
                     this.modelsExplicitlyCleared = false;
                     this._autoSelectedResampleId = this.selectedFeatureSetId;
                     this.selectedModels = matched;
-                    var matchedIds = matched.map(function (m) {
+                    var matchedIds = matched.map(function(m) {
                         return m.modelID;
                     });
                     if (intArraySig(matchedIds) !== intArraySig(this.selectedModelsIDs)) {
@@ -1937,7 +1941,7 @@ export default {
             var topModels = pickTopValidModels(this.activeModelsList, perfMetrics, 3);
             if (hydrating || this._isHydratingQueue) {
                 this.selectedModels = topModels;
-                this.selectedModelsIDs = topModels.map(function (model) {
+                this.selectedModelsIDs = topModels.map(function(model) {
                     return model.modelID;
                 });
                 this.syncModelTableCheckboxes(topModels);
@@ -2017,7 +2021,7 @@ export default {
 
             this.modelsExplicitlyCleared = filteredSelection.length === 0;
             this.selectedModels = filteredSelection;
-            this.selectedModelsIDs = filteredSelection.map(function (model) {
+            this.selectedModelsIDs = filteredSelection.map(function(model) {
                 return model.modelID;
             });
 
@@ -2172,7 +2176,7 @@ export default {
                 }
                 this.$message({
                     message: this.$t("views.dashboard.admin.components.QueueTable.messages.missing_models"),
-                    type: "warning",
+                    type: "warning"
                 });
                 return;
             }
@@ -2183,7 +2187,7 @@ export default {
                 }
                 this.$message({
                     message: "No models processed in this resample since it was used for Recursive Feature Elimination",
-                    type: "warning",
+                    type: "warning"
                 });
                 return;
             }
@@ -2390,12 +2394,12 @@ export default {
                         h(
                             "el-tooltip",
                             {
-                                props: { content: column.label, placement: "top" },
+                                props: { content: column.label, placement: "top" }
                             },
                             [h("span", { class: "custom-table-header-text-" + column.property }, column.label)]
-                        ),
+                        )
                     ]),
-                    h("el-popover", { props: { placement: "top-start", title: column.label + " filters", trigger: "click" } }, [
+                    h("el-popover", { props: { placement: "top-start", title: column.label + " filters", trigger: "click" }}, [
                         h("div", {}, [
                             h("el-slider", {
                                 props: {
@@ -2405,7 +2409,7 @@ export default {
                                     min: minMax[0],
                                     max: minMax[1],
                                     step: minMax[2],
-                                    disabled: rangeDisabled,
+                                    disabled: rangeDisabled
                                 },
                                 style: "width: 90%;margin: 0 auto;",
                                 on: {
@@ -2425,8 +2429,8 @@ export default {
                                             this.tableFiltersOrder[tableReference].push(key);
                                         }
                                         this.tableFilter(tableReference);
-                                    },
-                                },
+                                    }
+                                }
                             }),
                             h(
                                 "el-select",
@@ -2435,7 +2439,7 @@ export default {
                                         value: currentSortby,
                                         placeholder: "Sort by",
                                         size: "mini",
-                                        clearable: true,
+                                        clearable: true
                                     },
                                     style: "width: 100%;",
                                     on: {
@@ -2453,22 +2457,22 @@ export default {
                                                 this.tableFiltersOrder[tableReference].push(key);
                                             }
                                             this.tableFilter(tableReference);
-                                        },
-                                    },
+                                        }
+                                    }
                                 },
                                 [
                                     h("el-option", {
                                         props: {
                                             label: "Descending",
-                                            value: "descending",
-                                        },
+                                            value: "descending"
+                                        }
                                     }),
                                     h("el-option", {
                                         props: {
                                             label: "Ascending",
-                                            value: "ascending",
-                                        },
-                                    }),
+                                            value: "ascending"
+                                        }
+                                    })
                                 ]
                             ),
                             h(
@@ -2477,7 +2481,7 @@ export default {
                                     props: {
                                         value: currentLocked,
                                         size: "mini",
-                                        border: true,
+                                        border: true
                                     },
                                     style: "float: right; clear: left; margin-top: 10px;",
                                     on: {
@@ -2491,14 +2495,14 @@ export default {
                                             this.$set(entry, "locked", value);
                                             this.tableFiltersOrder[tableReference].push(key);
                                             this.tableFilter(tableReference);
-                                        },
-                                    },
+                                        }
+                                    }
                                 },
                                 [h("i", { class: "el-icon-lock" }, "")]
-                            ),
+                            )
                         ]),
-                        h("i", { slot: "reference", class: "el-icon-s-operation", style: "margin-left: 5px; cursor: pointer;" }, ""),
-                    ]),
+                        h("i", { slot: "reference", class: "el-icon-s-operation", style: "margin-left: 5px; cursor: pointer;" }, "")
+                    ])
                 ]);
 
                 element.fnScopeId = this.$options._scopeId;
@@ -2533,7 +2537,7 @@ export default {
                 const action = filterObj[actionType];
 
                 let sortDirection = 1;
-                let sortType = columnIds.length === 2 ? "subkey" : "normal";
+                const sortType = columnIds.length === 2 ? "subkey" : "normal";
 
                 if (actionType === "sortby" && action === "descending") {
                     sortDirection = -1;
@@ -2581,7 +2585,7 @@ export default {
                             return !isNaN(num) && isFinite(num) && num >= action[0] && num <= action[1];
                         });
                     } else if (sortType === "subkey") {
-                        sortData = sortData.filter(function (item) {
+                        sortData = sortData.filter(function(item) {
                             var sub = item && item[columnIds[0]] && typeof item[columnIds[0]] === "object" ? item[columnIds[0]] : null;
                             var raw = sub ? sub[columnIds[1]] : undefined;
                             if (raw === undefined || raw === null || raw === "") {
@@ -2629,7 +2633,7 @@ export default {
                 this.$set(this.tableFilters[tableReference], colKey, {
                     range: [bounds[0], bounds[1]],
                     sortby: "",
-                    locked: true,
+                    locked: true
                 });
             }
 
@@ -2673,7 +2677,7 @@ export default {
             }
 
             // Map performance and packageDetails variables to root column node
-            const flattenData = exportData.map(function (item) {
+            const flattenData = exportData.map(function(item) {
                 let itemFlat = item;
                 if (typeof item.performance !== "undefined" && item.performance !== null) {
                     itemFlat = Object.assign(itemFlat, item.performance);
@@ -2698,7 +2702,7 @@ export default {
                     console.error("Failed to export Excel:", error);
                     this.$message({
                         type: "error",
-                        message: "Unable to export table.",
+                        message: "Unable to export table."
                     });
                     this.tableLoading[tableType] = false;
                 });
@@ -2715,7 +2719,7 @@ export default {
         },
         copyToClipboard(content, event) {
             clipboard(content, event);
-        },
+        }
     },
     watch: {
         selectedQueueID(newVal, oldVal) {
@@ -2760,14 +2764,14 @@ export default {
             this.persistQueueState();
             this.syncQueueRouteQuery();
         },
-        "$route.query.openPredict": function (newVal) {
+        "$route.query.openPredict": function(newVal) {
             if (String(firstQueryScalar(newVal) || "") === "1") {
                 this.$nextTick(() => {
                     this.tryConsumeOpenPredictQuery();
                 });
             }
         },
-        "$route.query.tab": function (newVal) {
+        "$route.query.tab": function(newVal) {
             if (this._isHydratingQueue || this._isDeactivated || !this.isOnExplorationRoute()) {
                 return;
             }
@@ -2776,7 +2780,7 @@ export default {
             if (!targetKey || targetKey === this.activeDatasetSubTabName || !this.isAllowedSubTabKey(targetKey)) {
                 return;
             }
-            var targetObj = this.allDatasetSubTabs.find(function (t) {
+            var targetObj = this.allDatasetSubTabs.find(function(t) {
                 return t && t.key === targetKey;
             });
             if (targetObj && !this.isSubTabDisabled(targetObj)) {
@@ -2793,7 +2797,7 @@ export default {
                 }
             });
         },
-        "jobDetailsData.queueDetails": function (newVal) {
+        "jobDetailsData.queueDetails": function(newVal) {
             var nextQueueId = newVal && newVal.id ? parsePositiveInt(newVal.id) : null;
             if (nextQueueId === null) {
                 // Transitioning to a new queue while loading — hold hydration so empty state does not overwrite persisted state
@@ -2831,7 +2835,7 @@ export default {
                 });
             }
         },
-        "jobDetailsData.resamplesList": function (newVal) {
+        "jobDetailsData.resamplesList": function(newVal) {
             var list = Array.isArray(newVal) ? newVal.slice() : [];
             this.activeResamplesList = list;
 
@@ -2863,8 +2867,8 @@ export default {
                 }
                 this.initSelectedResample(list);
             });
-        },
-    },
+        }
+    }
 };
 </script>
 <style rel="stylesheet/scss" lang="scss">

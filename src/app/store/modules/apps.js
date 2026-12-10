@@ -130,6 +130,57 @@ var savedTsneSettings = estore.get("apps-pandora-editing-tsne-settingsForm");
 var savedMlSettings = estore.get("apps-pandora-editing-mlSettingsForm");
 var savedEditingPreProcess = estore.get("apps-pandora-editing-selectedPreProcess");
 
+var DEFAULT_CV_CONFIG = {
+    method: "repeatedcv",
+    folds: 10,
+    repeats: 2
+};
+
+var VALID_BATCH_ADJUST_METHODS = {
+    none: true,
+    eb_combat: true,
+    location_only: true,
+    ols_residualize: true,
+    combat_plus_ols: true
+};
+
+function normalizeCvConfig(raw) {
+    var src = raw && typeof raw === "object" ? raw : {};
+    var method = src.method === "cv" ? "cv" : "repeatedcv";
+    var folds = Math.round(Number(src.folds));
+    if (!isFinite(folds) || folds <= 0) {
+        folds = DEFAULT_CV_CONFIG.folds;
+    } else if (folds < 3) {
+        folds = 3;
+    } else if (folds > 10) {
+        folds = 10;
+    }
+    var repeats = 1;
+    if (method !== "cv") {
+        repeats = Math.round(Number(src.repeats));
+        if (!isFinite(repeats) || repeats <= 0) {
+            repeats = DEFAULT_CV_CONFIG.repeats;
+        } else if (repeats > 5) {
+            repeats = 5;
+        }
+    }
+    return {
+        method: method,
+        folds: folds,
+        repeats: repeats
+    };
+}
+
+function normalizeBatchAdjustMethod(raw) {
+    var key = typeof raw === "string" ? raw.toLowerCase().trim() : "";
+    return VALID_BATCH_ADJUST_METHODS[key] ? key : "none";
+}
+
+var savedCvConfig = estore.get("apps-pandora-analysis-cvConfig");
+var savedBatchColumn = estore.get("apps-pandora-analysis-batchColumn");
+var savedBatchAdjustMethod = estore.get("apps-pandora-analysis-batchAdjustMethod");
+var savedResidualizeCovariates = estore.get("apps-pandora-analysis-residualizeCovariates");
+
 const apps = {
     state: {
         pandora: {
@@ -156,6 +207,12 @@ const apps = {
                 groupColumn: estore.get("apps-pandora-analysis-groupColumn") || [],
                 imbalanceSampling: estore.get("apps-pandora-analysis-imbalanceSampling") || "none",
                 permuteLabels: estore.get("apps-pandora-analysis-permuteLabels") === true,
+                cvConfig: normalizeCvConfig(savedCvConfig),
+                batchColumn: Array.isArray(savedBatchColumn) ? savedBatchColumn.slice(0, 1) : [],
+                batchAdjustMethod: normalizeBatchAdjustMethod(savedBatchAdjustMethod),
+                residualizeCovariates: Array.isArray(savedResidualizeCovariates) ? savedResidualizeCovariates.slice(0, 8) : [],
+                // Kept in memory only (avoid serializing wide column profiles to localStorage)
+                datasetProfile: null,
 
                 modelProcessingTimeLimit: estore.get("apps-pandora-analysis-modelProcessingTimeLimit") || 5,
 
@@ -398,6 +455,29 @@ const apps = {
             state.pandora.analysis.permuteLabels = Boolean(permuteLabels);
             estore.set("apps-pandora-analysis-permuteLabels", Boolean(permuteLabels));
         },
+        SET_PANDORA_ANALYSIS_CV_CONFIG: function(state, cvConfig) {
+            var clean = normalizeCvConfig(cvConfig);
+            state.pandora.analysis.cvConfig = clean;
+            estore.set("apps-pandora-analysis-cvConfig", clean);
+        },
+        SET_PANDORA_ANALYSIS_BATCH_COLUMN: function(state, batchColumn) {
+            var clean = Array.isArray(batchColumn) ? batchColumn.slice(0, 1) : [];
+            state.pandora.analysis.batchColumn = clean;
+            estore.set("apps-pandora-analysis-batchColumn", clean);
+        },
+        SET_PANDORA_ANALYSIS_BATCH_ADJUST_METHOD: function(state, batchAdjustMethod) {
+            var clean = normalizeBatchAdjustMethod(batchAdjustMethod);
+            state.pandora.analysis.batchAdjustMethod = clean;
+            estore.set("apps-pandora-analysis-batchAdjustMethod", clean);
+        },
+        SET_PANDORA_ANALYSIS_RESIDUALIZE_COVARIATES: function(state, residualizeCovariates) {
+            var clean = Array.isArray(residualizeCovariates) ? residualizeCovariates.slice(0, 8) : [];
+            state.pandora.analysis.residualizeCovariates = clean;
+            estore.set("apps-pandora-analysis-residualizeCovariates", clean);
+        },
+        SET_PANDORA_ANALYSIS_DATASET_PROFILE: function(state, datasetProfile) {
+            state.pandora.analysis.datasetProfile = datasetProfile && typeof datasetProfile === "object" ? datasetProfile : null;
+        },
         SET_PENDING_SIMON_PANEL_HANDOFF: (state, payload) => {
             state.pandora.pendingSimonPanelHandoff = payload || null;
         }
@@ -512,6 +592,7 @@ const apps = {
                             commit("SET_PANDORA_ANALYSIS_SELECTED_OUTCOME", []);
                             commit("SET_PANDORA_ANALYSIS_SELECTED_CLASSES", []);
                             commit("SET_PANDORA_ANALYSIS_SELECTED_FORMULA", []);
+                            commit("SET_PANDORA_ANALYSIS_TIME_SERIES_DATE", []);
 
                             commit("SET_PANDORA_ANALYSIS_SELECTED_PREPROCESS", ["center", "scale"]);
                             commit("SET_PANDORA_ANALYSIS_SELECTED_PARITTIONSPLIT", 75);
@@ -525,6 +606,10 @@ const apps = {
                             commit("SET_PANDORA_ANALYSIS_GROUP_COLUMN", []);
                             commit("SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING", "none");
                             commit("SET_PANDORA_ANALYSIS_PERMUTE_LABELS", false);
+                            commit("SET_PANDORA_ANALYSIS_CV_CONFIG", Object.assign({}, DEFAULT_CV_CONFIG));
+                            commit("SET_PANDORA_ANALYSIS_BATCH_COLUMN", []);
+                            commit("SET_PANDORA_ANALYSIS_BATCH_ADJUST_METHOD", "none");
+                            commit("SET_PANDORA_ANALYSIS_RESIDUALIZE_COVARIATES", []);
                         }
 
                         if (typeof success !== "undefined") {
@@ -615,6 +700,21 @@ const apps = {
         },
         setSimonAnalysisPermuteLabels({ commit }, permuteLabels) {
             commit("SET_PANDORA_ANALYSIS_PERMUTE_LABELS", permuteLabels);
+        },
+        setSimonCvConfig: function(context, cvConfig) {
+            context.commit("SET_PANDORA_ANALYSIS_CV_CONFIG", cvConfig);
+        },
+        setSimonBatchColumn: function(context, batchColumn) {
+            context.commit("SET_PANDORA_ANALYSIS_BATCH_COLUMN", batchColumn);
+        },
+        setSimonBatchAdjustMethod: function(context, batchAdjustMethod) {
+            context.commit("SET_PANDORA_ANALYSIS_BATCH_ADJUST_METHOD", batchAdjustMethod);
+        },
+        setSimonResidualizeCovariates: function(context, residualizeCovariates) {
+            context.commit("SET_PANDORA_ANALYSIS_RESIDUALIZE_COVARIATES", residualizeCovariates);
+        },
+        setSimonDatasetProfile: function(context, datasetProfile) {
+            context.commit("SET_PANDORA_ANALYSIS_DATASET_PROFILE", datasetProfile);
         },
         setPendingSimonPanelHandoff({ commit }, payload) {
             commit("SET_PENDING_SIMON_PANEL_HANDOFF", payload);

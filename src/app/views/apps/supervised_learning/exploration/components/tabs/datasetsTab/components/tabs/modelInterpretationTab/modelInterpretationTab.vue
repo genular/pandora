@@ -1,1793 +1,1639 @@
 <template>
-    <div class="modelInterpretationTab-container">
-        <el-row type="flex" align="top" v-if="isTabDisabled === true">
-            <el-col :span="24">
-                <el-alert
-                    :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
-                    description="Tab is currently disabled. Please try to select another models to get overview."
+    <div class="model-interp-workbench">
+        <!-- Disabled Guard -->
+        <el-alert
+            v-if="isTabDisabled"
+            :title="$t('views.apps.supervised_learning.exploration.components.tabs.correlationTab.alert.function_disabled.title')"
+            description="Select at least one trained model in Step 2 above to unlock the Model Interpretation Workbench."
+            type="warning"
+            show-icon
+            :closable="false"
+            style="margin-top: 12px"
+        ></el-alert>
+
+        <template v-else>
+            <!-- Closed-Loop Context Banner (from Variable Importance / SAMR / External Validation) -->
+            <div v-if="explainBannerText" class="iml-explain-banner" role="status">
+                <div class="iml-explain-banner-main">
+                    <i class="el-icon-connection" aria-hidden="true"></i>
+                    <span>{{ explainBannerText }}</span>
+                </div>
+                <el-button
+                    type="text"
+                    size="mini"
+                    icon="el-icon-close"
+                    class="iml-explain-banner-close"
+                    aria-label="Dismiss explanation notice"
+                    @click="explainBannerText = ''"
+                ></el-button>
+            </div>
+
+            <!-- Degenerate / Constant Flat-Stump Model Diagnostic Guardrail -->
+            <div
+                v-if="!compareModels && activeModelMeta && activeModelMeta.isDegenerateFlat"
+                class="iml-flat-warning-banner"
+                role="alert"
+            >
+                <div class="flat-warn-copy">
+                    <i class="el-icon-warning" aria-hidden="true"></i>
+                    <div>
+                        <strong>Constant / Zero-Variance Model Detected ({{ activeModelMeta.method }})</strong>
+                        <div class="flat-warn-desc">
+                            {{
+                                activeModelMeta.diagnosticNote ||
+                                activeModelMeta.method +
+                                    " predicts an identical constant score across all evaluation samples, producing flat horizontal interpretation profiles."
+                            }}
+                        </div>
+                    </div>
+                </div>
+                <el-button
+                    v-if="bestNonFlatModel"
+                    size="mini"
                     type="warning"
-                    style="margin-top: 20px"
-                    show-icon
-                    :closable="false"
-                ></el-alert>
-            </el-col>
-        </el-row>
-        <el-row v-else :gutter="16" class="editing-split-row">
-            <el-col :xs="24" :md="8" :lg="6" :xl="5">
-                <el-form ref="settingsForm" :model="settingsForm" size="small" class="pandora-settings-form">
-                    <el-form-item label="Vars">
-                        <el-select
-                            v-model="settingsForm.displayVariableImportance"
-                            collapse-tags
-                            multiple
-                            filterable
-                            clearable
-                            :loading="loadingVars"
-                            placeholder="Ranked by importance (desc)"
-                            @clear="handleVarsCleared"
-                            @remove-tag="handleVarsRemoveTag"
-                            @change="handleVarsChange"
-                        >
-                            <el-option
-                                v-for="item in uniqueDisplayVariableImportance"
-                                :key="item.feature_name"
-                                :label="item.original"
-                                :value="item.feature_name"
-                            >
-                                <span style="float: left; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ item.original }}</span>
-                                <span style="float: right; color: #8492a6; font-size: 12px; margin-left: 8px;">{{ formatVarScore(item) }}</span>
-                            </el-option>
-                        </el-select>
-                    </el-form-item>
-                    <el-form-item label="Analysis">
-                        <el-select v-model="settingsForm.selectedPlots" collapse-tags multiple>
-                            <el-option v-for="(itemData, itemIndex) in plotDescriptions" :key="itemIndex" :label="itemData.title" :value="itemIndex">
-                                <el-row>
-                                    <el-col :span="24" :title="itemData.title">
-                                        <span>{{ itemData.title }}</span>
-                                        <el-tooltip placement="top" style="padding-left: 5px">
-                                            <div slot="content">
-                                                <strong>{{ itemData.title }}</strong>
-                                                <p>{{ itemData.description }}</p>
-                                            </div>
-                                            <i class="el-icon-question"></i>
-                                        </el-tooltip>
-                                    </el-col>
-                                </el-row>
-                            </el-option>
-                        </el-select>
-                    </el-form-item>
+                    round
+                    @click="activeModel = bestNonFlatModel.method"
+                >
+                    Switch to {{ bestNonFlatModel.method }}
+                </el-button>
+            </div>
 
-                    <!-- Clear inline validation hint when 2D interaction plots are selected with < 2 features -->
-                    <el-alert
-                        v-if="twoDimFeatureHint"
-                        :title="twoDimFeatureHint"
-                        :type="settingsForm.displayVariableImportance.length === 1 ? 'warning' : 'info'"
-                        :closable="false"
-                        show-icon
-                        class="iml-inline-hint"
-                    ></el-alert>
+            <!-- Stale Selection Notice -->
+            <el-alert
+                v-if="plotsStale && !loadingPlot"
+                class="iml-stale-banner"
+                type="info"
+                show-icon
+                :closable="false"
+                title="Selected models changed in Step 2 — click Refresh to synchronize all interpretation profiles."
+            ></el-alert>
 
-                    <el-row class="settings-mini-grid">
-                        <el-col :span="12">
-                            <el-form-item label="Theme">
-                                <el-select v-model="settingsForm.theme" placeholder="Select">
-                                    <el-option v-for="item in selectedOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                        <span style="float: left">{{ item.name }}</span>
-                                        <span style="float: right; color: #8492a6; font-size: 13px">
-                                            <el-tooltip placement="top">
-                                                <div slot="content" style="text-align: center">
-                                                    <img :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'" style="height: 125px" />
-                                                    <br />
-                                                    <span style="max-width: 150px; display: block">{{ item.description }}</span>
-                                                </div>
-                                                <span class="el-icon-info"></span>
-                                            </el-tooltip>
-                                        </span>
-                                    </el-option>
-                                </el-select>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Color">
-                                <el-select v-model="settingsForm.colorPalette" placeholder="Select">
-                                    <el-option v-for="item in selectedOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                        <span style="float: left">{{ item.value }}</span>
-                                        <span style="float: right; color: #8492a6; font-size: 13px">
-                                            <el-tooltip placement="top">
-                                                <div slot="content" style="text-align: center">
-                                                    <img :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'" style="height: 125px" />
-                                                    <br />
-                                                    <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
-                                                </div>
-                                                <span class="el-icon-info"></span>
-                                            </el-tooltip>
-                                        </span>
-                                    </el-option>
-                                </el-select>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Font size">
-                                <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="124"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Point size">
-                                <el-input-number size="small" v-model="settingsForm.pointSize" :step="0.5" :min="0.1" :max="12"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Label size">
-                                <el-input-number size="small" v-model="settingsForm.labelSize" :step="1" :min="0.1" :max="124"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Ratio">
-                                <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="12">
-                            <el-form-item label="Plot size">
-                                <el-input-number size="small" v-model="settingsForm.plot_size" :step="1" :max="48" :min="1"></el-input-number>
-                            </el-form-item>
-                        </el-col>
-                    </el-row>
-                    <div class="pandora-action-buttons">
-                        <el-tooltip v-if="saveObjectHash" placement="top">
-                            <div slot="content">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
-                            </div>
-                            <el-button type="danger" size="small" round @click="downloadRawData">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                <i class="el-icon-download el-icon-right"></i>
-                            </el-button>
-                        </el-tooltip>
-                        <el-button type="primary" size="small" round :loading="loadingPlot" @click="redrawImage">
-                            {{ $t("views.apps.supervised_learning.exploration.components.tabs.correlationTab.buttons.plot_image") }}
-                        </el-button>
-                    </div>
-                </el-form>
-            </el-col>
+            <!-- Unified Top Workbench Toolbar (Ranked Model Pills + 4 Modes + Contextual Sub-Bar) -->
+            <interpretation-toolbar
+                :ranked-models="rankedModels"
+                :active-model.sync="activeModel"
+                :compare-models.sync="compareModels"
+                :active-mode="activeMode"
+                :stage-view.sync="stageView"
+                :outcome-mode="effectiveOutcomeMode"
+                :target-classes="targetClasses"
+                :target-class="targetClass"
+                :effect-type="effectType"
+                :surface-type="surfaceType"
+                :global-sub-view.sync="globalSubView"
+                :surrogate-depth="surrogateDepth"
+                :feature-catalog="effectiveFeatureCatalog"
+                :selected-features="selectedFeatures"
+                :active-feature.sync="activeFeature"
+                :interaction-pair="interactionPair"
+                :has-csv-artifact="Boolean(activeCsvHash)"
+                :loading="loadingPlot"
+                @change-mode="handleModeChange"
+                @change-target-class="handleTargetClassChange"
+                @change-effect-type="handleEffectTypeChange"
+                @change-selected-features="handleSelectedFeaturesChange"
+                @preset-top-features="handlePresetTopFeatures"
+                @change-surface-type="handleSurfaceTypeChange"
+                @change-interaction-pair="handleInteractionPairChange"
+                @change-surrogate-depth="handleSurrogateDepthChange"
+                @explain-top-in-effects="handleExplainTopFromGlobal"
+                @download-csv="handleDownloadCsv"
+                @refresh="fetchActiveMode(true)"
+            ></interpretation-toolbar>
 
-            <el-col :xs="24" :md="16" :lg="18" :xl="19">
-                <div v-if="explainBannerText" class="iml-explain-banner" role="status">
-                    <div class="iml-explain-banner-main">
-                        <i class="el-icon-data-line" aria-hidden="true"></i>
-                        <span>{{ explainBannerText }}</span>
-                    </div>
-                    <el-button
-                        type="text"
-                        size="mini"
-                        icon="el-icon-close"
-                        class="iml-explain-banner-close"
-                        aria-label="Dismiss explanation notice"
-                        @click="explainBannerText = ''"
-                    ></el-button>
+            <!-- Mode 4 Searchable Holdout Sample Picker Bar -->
+            <sample-picker-bar
+                v-if="activeMode === 'local' && cohortSamples.length > 0"
+                :samples="cohortSamples"
+                :active-model="activeModel"
+                :outcome-mode="effectiveOutcomeMode"
+                :active-sample-id="activeSampleId"
+                :compare-sample-id="compareSampleId"
+                :local-view.sync="localView"
+                @select-sample="handleSelectSample"
+                @select-compare-sample="handleSelectCompareSample"
+                @swap-samples="handleSwapSamples"
+            ></sample-picker-bar>
+
+            <!-- 4 Dynamic Quantitative Scientific Insight Cards -->
+            <interpretation-kpi-strip
+                v-if="activeStructured"
+                :active-mode="activeMode"
+                :active-model="activeModel"
+                :compare-models="compareModels"
+                :effect-type="effectType"
+                :surface-type="surfaceType"
+                :local-view="localView"
+                :active-feature="activeFeature"
+                :active-sample-id="activeSampleId"
+                :compare-sample-id="compareSampleId"
+                :mask-convex-hull="Boolean(layerFlags.maskConvexHull)"
+                :structured="activeStructured"
+                :ranked-models="rankedModels"
+                @jump-interactions="handleJumpToInteraction"
+                @jump-effect="handleJumpToFeatureEffect"
+            ></interpretation-kpi-strip>
+
+            <!-- Error Banner -->
+            <el-alert
+                v-if="plotErrorMessage && !loadingPlot"
+                :title="plotErrorMessage"
+                type="error"
+                show-icon
+                :closable="true"
+                style="margin-bottom: 12px"
+                @close="plotErrorMessage = ''"
+            ></el-alert>
+
+            <!-- Main Visualization Stage: Interactive | Publication | Side-by-Side Split -->
+            <div
+                class="workbench-stage-grid"
+                :class="{ 'is-split': stageView === 'split' }"
+                v-loading="loadingPlot && stageView === 'interactive'"
+                element-loading-text="Computing model interpretation profiles..."
+            >
+                <!-- Interactive ECharts Panel -->
+                <div v-if="stageView === 'interactive' || stageView === 'split'" class="stage-col">
+                    <interpretation-interactive-chart
+                        v-if="activeStructured"
+                        :active-mode="activeMode"
+                        :active-model="activeModel"
+                        :compare-models="compareModels"
+                        :effect-type="effectType"
+                        :surface-type="surfaceType"
+                        :global-sub-view="globalSubView"
+                        :local-view="localView"
+                        :active-feature="activeFeature"
+                        :active-sample-id="activeSampleId"
+                        :compare-sample-id="compareSampleId"
+                        :initial-layer-flags="layerFlags"
+                        :y-axis-label="effectiveYAxisLabel"
+                        :structured="activeStructured"
+                        :ranked-models="rankedModels"
+                        :queue-id="effectiveQueueId"
+                        :resample-id="selectedFeatureSetId"
+                        @select-pair="handleInteractionPairChange"
+                        @inspect-feature-effect="handleJumpToFeatureEffect"
+                        @layer-change="handleLayerFlagsChange"
+                    ></interpretation-interactive-chart>
+
+                    <plot-viewer
+                        v-else
+                        src=""
+                        :title="activePublicationTitle"
+                        :loading="loadingPlot"
+                        loading-text="Computing interactive model profiles..."
+                        :error-message="plotErrorMessage"
+                        empty-title="Ready to compute Model Interpretation"
+                        empty-description="Click Compute Profiles to evaluate holdout feature effects, interactions, global rules, or sample waterfalls."
+                        empty-icon="el-icon-discover"
+                        :show-empty-action="true"
+                        empty-action-text="Compute Profiles"
+                        @cancel="cancelPlotRequest"
+                        @generate="fetchActiveMode(false)"
+                    ></plot-viewer>
                 </div>
 
-                <el-alert
-                    v-if="plotsStale && responseMethods.length > 0"
-                    type="warning"
-                    show-icon
-                    :closable="false"
-                    class="iml-stale-banner"
-                    :title="$te('views.apps.supervised_learning.exploration.iml.selection_changed') ? $t('views.apps.supervised_learning.exploration.iml.selection_changed') : 'Selected models or resample changed — click Plot image to update interpretation plots.'"
-                ></el-alert>
+                <!-- Publication ggplot2 Vector SVG/PNG Panel -->
+                <div v-if="stageView === 'publication' || stageView === 'split'" class="stage-col">
+                    <plot-viewer
+                        :src="activePublicationUrl"
+                        :title="activePublicationTitle"
+                        :caption="activePublicationCaption"
+                        :filename="activePublicationFilename"
+                        :loading="loadingPlot"
+                        loading-text="Rendering publication ggplot2 figure..."
+                        :error-message="plotErrorMessage"
+                        :cached="isActiveModeCached"
+                        :cached-at="activeModeCachedAt"
+                        stage="exploration_interpretation"
+                        :pin-signature="activePublicationPinSig"
+                        :resolve-svg="resolveActivePublicationSvg"
+                        :show-svg-download="Boolean(activePublicationSvgB64)"
+                        :has-svg-listener="true"
+                        empty-title="Publication figure not rendered yet"
+                        empty-description="Click Render Publication Figure to generate a high-DPI ggplot2 vector SVG & PNG."
+                        empty-icon="el-icon-picture-outline"
+                        :show-empty-action="true"
+                        empty-action-text="Render Publication Figure"
+                        @download-svg="downloadActivePublicationSvg"
+                        @rerender="fetchActiveMode(true)"
+                        @cancel="cancelPlotRequest"
+                        @generate="fetchActiveMode(true)"
+                    ></plot-viewer>
+                </div>
+            </div>
 
-                <!-- Clean empty / loading surface when no interpretation plots have been generated yet -->
-                <plot-viewer
-                    v-if="responseMethods.length === 0"
-                    src=""
-                    title="Model Interpretation"
-                    :loading="loadingPlot"
-                    loading-text="Computing model interpretation plots..."
-                    :cached="isPlotCached"
-                    :cached-at="plotCachedAt"
-                    :error-message="plotErrorMessage"
-                    empty-title="No interpretation plots generated yet"
-                    empty-description="Choose top variables and one or more analysis methods on the left, then click Plot image."
-                    empty-hint="For Heatmap and ALE (2D interaction) plots, select at least 2 features."
-                    :show-empty-action="true"
-                    empty-action-text="Plot image"
-                    @cancel="cancelPlotRequest"
-                    @generate="redrawImage"
-                    @rerender="redrawImage(true)"
-                ></plot-viewer>
-
-                <el-row v-else>
-                    <el-tabs v-model="activeModelTab" class="iml-model-tabs">
-                        <el-tab-pane v-for="methodName in responseMethods" :key="methodName" :name="methodName">
-                            <span slot="label">{{ methodName }}</span>
-
-                            <el-tabs tab-position="top" class="inner-tabs" v-model="activeModelTabPlots[methodName]">
-                                <template v-for="imageType in getPlotTypesForMethod(methodName)">
-                                    <el-tab-pane
-                                        :key="imageType + '_' + methodName"
-                                        :name="imageType + '_' + methodName"
-                                    >
-                                        <span slot="label" class="tab-label-inline">
-                                            <span v-if="plotDescriptions[imageType]">
-                                                {{ plotDescriptions[imageType].title }}
-                                            </span>
-                                            <span v-else>{{ imageType }}</span>
-                                            <el-tooltip placement="top" style="padding-left: 5px" v-if="plotDescriptions[imageType]">
-                                                <div slot="content">
-                                                    <strong>{{ plotDescriptions[imageType].title }}</strong>
-                                                    <p>{{ plotDescriptions[imageType].description }}</p>
-                                                </div>
-                                                <i class="el-icon-question"></i>
-                                            </el-tooltip>
-                                        </span>
-
-                                        <el-tabs
-                                            :tab-position="responsiveTabPosition('left', 1024)"
-                                            v-model="activeModelTabPlotsFeature[imageType + '_' + methodName]"
-                                        >
-                                            <template v-for="featureName in getFeaturesForPlot(imageType, methodName)">
-                                                <el-tab-pane
-                                                    :key="imageType + '_' + methodName + '_' + featureName"
-                                                    :name="imageType + '_' + methodName + '_' + featureName"
-                                                >
-                                                    <span slot="label" class="tab-label-inline">{{ featureName }}</span>
-                                                    <plot-viewer
-                                                        :src="getPlotUrl(imageType, methodName, featureName)"
-                                                        :title="methodName + ' · ' + (plotDescriptions[imageType] ? plotDescriptions[imageType].title : imageType) + ' · ' + featureName"
-                                                        :filename="'modelInterpretation_' + imageType + '_' + methodName + '_' + featureName"
-                                                        :loading="loadingPlot"
-                                                        loading-text="Updating interpretation plot..."
-                                                        :show-svg-download="hasSvgAsset(imageType, methodName, featureName)"
-                                                        :resolve-svg="getSvgResolver(imageType, methodName, featureName)"
-                                                        stage="exploration"
-                                                        :cached="isPlotCached"
-                                                        :cached-at="plotCachedAt"
-                                                        @cancel="cancelPlotRequest"
-                                                        @rerender="redrawImage(true)"
-                                                        @download-svg="downloadPlotImage(imageType, methodName, featureName)"
-                                                    ></plot-viewer>
-                                                </el-tab-pane>
-                                            </template>
-                                        </el-tabs>
-                                    </el-tab-pane>
-                                </template>
-                            </el-tabs>
-                        </el-tab-pane>
-                    </el-tabs>
-                </el-row>
-            </el-col>
-        </el-row>
+            <!-- Collapsed-by-Default Publication Figure Styling & Advanced Engine Drawer -->
+            <publication-style-drawer
+                :settings="styleSettings"
+                :save-object-hash="activeSaveObjectHash"
+                :loading="loadingPlot"
+                @reset-defaults="resetStyleDefaults"
+                @download-rdata="handleDownloadRData"
+                @apply="handleApplyPublicationStyling"
+            ></publication-style-drawer>
+        </template>
     </div>
 </template>
+
 <script>
 import axios from "axios";
-import { fetchModelInterpretationPlot } from "@/api/plots";
+import { fetchModelInterpretationPlot, fetchModelInterpretationSamples, downloadSavedObject } from "@/api/plots";
 import { getVariableImportance } from "@/api/backend";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce } from "@/utils/helpers";
-import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
+import { readSessionState, writeSessionState, parsePositiveInt } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache, buildPlotCacheKey, getCachedPlotResponse } from "@/utils/plotCache";
+import { withPlotCache } from "@/utils/plotCache";
 
-import plotColorPalettes from "@/assets/plots/color_palettes.json";
-import plotThemes from "@/assets/plots/themes.json";
+import InterpretationToolbar from "./components/InterpretationToolbar";
+import SamplePickerBar from "./components/SamplePickerBar";
+import InterpretationKpiStrip from "./components/InterpretationKpiStrip";
+import InterpretationInteractiveChart from "./components/InterpretationInteractiveChart";
+import PublicationStyleDrawer from "./components/PublicationStyleDrawer";
 
-var PAIRWISE_OR_INTERACTION_PLOTS = ["heatmap", "iml_interaction", "iml_featureeffect_ale"];
-var TWO_DIM_PLOTS = ["heatmap", "iml_featureeffect_ale"];
-var DEFAULT_IML_SETTINGS = {
+var DEFAULT_STYLE_SETTINGS = {
     theme: "theme_bw",
     colorPalette: "Set1",
-    aspect_ratio: 1,
-    plot_size: 12,
-    fontSize: 24,
-    pointSize: 0.5,
-    labelSize: 4,
-    displayVariableImportance: [],
-    selectedPlots: ["iml_featureeffect_pdp_ice"],
+    fontSize: 13,
+    pointSize: 1.2,
+    labelSize: 3.6,
+    aspect_ratio: 1.35,
+    plot_size: 10,
+    gridSize: 20,
+    maxIceCurves: 60,
+    shapleySampleSize: 60
 };
 
-function firstQueryScalar(val) {
-    if (Array.isArray(val)) {
-        return val.length > 0 ? val[0] : undefined;
-    }
-    return val;
-}
+var LOWER_IS_BETTER = {
+    RMSE: true,
+    TrainRMSE: true,
+    MAE: true,
+    MedAE: true,
+    PredictLogLoss: true,
+    IntegratedBrier: true
+};
 
 function arraySig(arr) {
     if (!Array.isArray(arr) || arr.length === 0) {
         return "";
     }
     return arr
-        .map(function (v) {
+        .map(function(v) {
             return String(v);
         })
         .join(",");
 }
 
-function clampFinite(val, min, max, fallback) {
-    if (typeof val !== "number" || !isFinite(val)) {
-        return fallback;
-    }
-    if (val < min) {
-        return min;
-    }
-    if (val > max) {
-        return max;
-    }
-    return val;
+function buildAssetKey(modeKey, plotType, methodName, itemKey) {
+    return [modeKey, plotType, methodName, itemKey].join("|");
 }
 
-function sanitizeStringMap(obj) {
-    var clean = sanitizeScalarObject(obj);
-    var out = {};
-    var keys = Object.keys(clean);
-    for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
-        if (typeof clean[k] === "string" && clean[k].length > 0) {
-            out[k] = clean[k];
-        }
+function sanitizeKeyJs(name) {
+    if (!name) {
+        return "";
     }
-    return out;
-}
-
-function buildAssetKey(imageType, methodName, featureName) {
-    return imageType + "|" + methodName + "|" + featureName;
-}
-
-function hasAnyValidInterpretationPayload(respData) {
-    if (!respData || typeof respData !== "object") {
-        return false;
-    }
-    var respKeys = Object.keys(respData);
-    for (var r = 0; r < respKeys.length; r++) {
-        var rk = respKeys[r];
-        if (rk === "saveObjectHash") {
-            continue;
-        }
-        var sec = respData[rk];
-        if (!sec || typeof sec !== "object") {
-            continue;
-        }
-        var methodKeys = Object.keys(sec);
-        for (var m = 0; m < methodKeys.length; m++) {
-            var fmap = sec[methodKeys[m]];
-            if (!fmap || typeof fmap !== "object") {
-                continue;
-            }
-            var featKeys = Object.keys(fmap);
-            for (var f = 0; f < featKeys.length; f++) {
-                var val = fmap[featKeys[f]];
-                if (typeof val === "string" && isValidPlotPayload(val)) {
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-
-function getNumericImportance(item) {
-    if (!item || typeof item !== "object") {
-        return -Infinity;
-    }
-    var perc = parseFloat(item.score_perc);
-    if (isFinite(perc)) {
-        return perc;
-    }
-    var scoreNo = parseFloat(item.score_no);
-    if (isFinite(scoreNo)) {
-        return scoreNo;
-    }
-    return -Infinity;
+    return String(name)
+        .trim()
+        .replace(/\//g, "_")
+        .replace(/`/g, "")
+        .replace(/\s+/g, "_");
 }
 
 export default {
     name: "modelInterpretationTab",
     mixins: [responsiveMixin],
     components: {
-        PlotViewer,
+        PlotViewer: PlotViewer,
+        InterpretationToolbar: InterpretationToolbar,
+        SamplePickerBar: SamplePickerBar,
+        InterpretationKpiStrip: InterpretationKpiStrip,
+        InterpretationInteractiveChart: InterpretationInteractiveChart,
+        PublicationStyleDrawer: PublicationStyleDrawer
     },
     props: {
-        columnName: {
+        jobDetailsData: {
+            type: Object,
+            default: function() {
+                return {};
+            }
+        },
+        outcomeMode: {
             type: String,
-            default: "",
+            default: "classification"
+        },
+        selectedResample: {
+            type: Object,
+            default: function() {
+                return {};
+            }
+        },
+        selectedModels: {
+            type: Array,
+            default: function() {
+                return [];
+            }
+        },
+        selectedModelsIDs: {
+            type: Array,
+            default: function() {
+                return [];
+            }
         },
         isTabDisabled: {
             type: Boolean,
-            default: true,
+            default: true
         },
         isActive: {
             type: Boolean,
-            default: true,
-        },
-        jobDetailsData: {
-            type: Object,
-            default: function () {
-                return {};
-            },
+            default: false
         },
         explainFeaturesRequest: {
             type: Object,
-            default: null,
-        },
+            default: null
+        }
     },
-    data() {
+    data: function() {
         return {
             loadingPlot: false,
-            loadingVars: false,
+            loadingSamples: false,
             plotErrorMessage: "",
             explainBannerText: "",
             plotsStale: false,
-            isPlotCached: false,
-            plotCachedAt: 0,
 
-            activeModelTab: "",
-            activeModelTabPlots: {},
-            activeModelTabPlotsFeature: {},
-            responseMethods: [],
-            plotUrls: Object.freeze({}),
-            svgAvailability: Object.freeze({}),
-            saveObjectHash: "",
-            fullImportanceRows: [],
+            // Core 4-Mode Workbench State
+            activeMode: "effects",
+            stageView: "interactive",
+            activeModel: "",
+            compareModels: false,
+            targetClass: "",
 
-            plotDescriptions: {
-                scatter: {
-                    title: "Scatter Plot",
-                    description:
-                        "Scatter plots visualize the relationship between two variables by displaying them as points distributed across a Cartesian plane. They help illustrate how changes in feature values could affect the model's output.",
-                },
-                heatmap: {
-                    title: "Heatmap",
-                    description:
-                        "Heatmaps depict the interactions between two features by coloring cells according to the model’s output for combinations of feature values, showing how joint variations influence the prediction.",
-                },
-                ice: {
-                    title: "ICE Plot",
-                    description:
-                        "ICE plots (Individual Conditional Expectation) visualize the change in the prediction outcome as a feature varies while all other features are held constant, highlighting the marginal effect of each feature.",
-                },
-                lime: {
-                    title: "LIME Plot",
-                    description:
-                        "LIME plots (Local Interpretable Model-agnostic Explanations) explain individual predictions by showing which features were most influential, helping to demystify the model’s behavior on a case-by-case basis.",
-                },
-                iml_featureimp: {
-                    title: "Feature Importance",
-                    description:
-                        "This plot illustrates the importance of each feature in the predictive model, showing which features have the most significant impact on the model's predictions.",
-                },
-                iml_interaction: {
-                    title: "Interaction Effects",
-                    description: "This plot shows the interaction effects between features, highlighting how the combination of different features affects the model's output.",
-                },
-                iml_featureeffect_ale: {
-                    title: "ALE Plot",
-                    description:
-                        "ALE plots (Accumulated Local Effects) visualize how features impact the prediction on average, focusing on how the model’s output changes when a feature varies over its distribution.",
-                },
-                iml_featureeffect_pdp_ice: {
-                    title: "PDP and ICE Plot",
-                    description:
-                        "This combined plot uses Partial Dependence Plots (PDP) and Individual Conditional Expectation (ICE) plots to show both average and individual feature effects on the model's prediction.",
-                },
+            // Mode-specific controls
+            effectType: "pdp_ice",
+            surfaceType: "ale_2d",
+            globalSubView: "importance",
+            surrogateDepth: 3,
+            localView: "shapley",
+
+            // Selections
+            selectedFeatures: [],
+            activeFeature: "",
+            interactionPair: [],
+            activeSampleId: "",
+            compareSampleId: "",
+            pubLayerStale: false,
+
+            // Layer toggles synchronized between interactive ECharts and publication ggplot2
+            layerFlags: {
+                showMeanCurve: true,
+                showIceLines: true,
+                showIqrBand: true,
+                showLoessTrend: false,
+                showRugTicks: true,
+                maskConvexHull: false
             },
 
-            selectedOptions: {
-                theme: plotThemes,
-                colorPalette: plotColorPalettes,
+            // Overview from /samples (orrender-plot response)
+            overview: null,
+            fallbackVarImpRows: [],
+
+            // Per-mode structured + publication cache
+            modeStates: {
+                effects: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 },
+                interactions: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 },
+                global: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 },
+                local: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 }
             },
-            settingsForm: {
-                theme: "theme_bw",
-                colorPalette: "Set1",
-                aspect_ratio: 1,
-                plot_size: 12,
-                fontSize: 24,
-                pointSize: 0.5,
-                labelSize: 4,
-                displayVariableImportance: [],
-                selectedPlots: ["iml_featureeffect_pdp_ice"],
-            },
+
+            styleSettings: Object.assign({}, DEFAULT_STYLE_SETTINGS)
         };
     },
     computed: {
-        effectiveQueueId() {
-            var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
-            var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
-            return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(this.selectedQueueID) || 0;
+        selectedQueueID: function() {
+            return this.$store && this.$store.getters ? this.$store.getters.pandoraExplorationSelectedQueueID : null;
         },
-        selectedQueueID() {
-            return this.$store.getters.pandoraExplorationSelectedQueueID;
+        selectedFeatureSetId: function() {
+            return this.$store && this.$store.getters ? this.$store.getters.pandoraExplorationSelectedFeatureSetId : 0;
         },
-        selectedOutcomeOptionsIDs() {
-            return this.$store.getters.pandoraExplorationSelectedOutcomeOptionsIDs || [0];
-        },
-        selectedFeatureSetId: {
-            get() {
-                return this.$store.getters.pandoraExplorationSelectedFeatureSetId;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationSelectedFeatureSetId", value);
-            },
-        },
-        selectedModelsIDs: {
-            get() {
-                return this.$store.getters.pandoraExplorationSelectedModelId;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationSelectedModelId", value);
-            },
-        },
-        displayVariableImportance: {
-            get() {
-                return this.$store.getters.pandoraExplorationDisplayVariableImportance;
-            },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationDisplayVariableImportance", value);
-            },
-        },
-        /** Deduplicated features ranked in DESCENDING order of importance across full cached list */
-        uniqueDisplayVariableImportance() {
-            var source =
-                Array.isArray(this.fullImportanceRows) && this.fullImportanceRows.length > 0
-                    ? this.fullImportanceRows
-                    : Array.isArray(this.displayVariableImportance)
-                    ? this.displayVariableImportance
-                    : [];
-
-            var bestByFeature = Object.create(null);
-            for (var i = 0; i < source.length; i++) {
-                var item = source[i];
-                if (!item || !item.feature_name) {
-                    continue;
-                }
-                var existing = bestByFeature[item.feature_name];
-                if (!existing || getNumericImportance(item) > getNumericImportance(existing)) {
-                    bestByFeature[item.feature_name] = item;
-                }
+        effectiveQueueId: function() {
+            var qdId =
+                this.jobDetailsData && this.jobDetailsData.queueDetails
+                    ? parsePositiveInt(this.jobDetailsData.queueDetails.id)
+                    : null;
+            if (qdId !== null) {
+                return qdId;
             }
-
-            var keys = Object.keys(bestByFeature);
-            var uniqueArray = [];
-            for (var k = 0; k < keys.length; k++) {
-                uniqueArray.push(bestByFeature[keys[k]]);
+            return parsePositiveInt(this.selectedQueueID);
+        },
+        effectiveOutcomeMode: function() {
+            if (this.overview && this.overview.outcomeMode) {
+                return this.overview.outcomeMode;
             }
+            return this.outcomeMode || "classification";
+        },
+        effectiveYAxisLabel: function() {
+            if (this.overview && this.overview.yAxisLabel) {
+                return this.overview.yAxisLabel;
+            }
+            if (this.effectiveOutcomeMode === "survival") {
+                return "Predicted Log-Hazard Risk";
+            }
+            if (this.effectiveOutcomeMode === "regression") {
+                return "Predicted Value";
+            }
+            return "Predicted Probability";
+        },
+        targetClasses: function() {
+            return this.overview && Array.isArray(this.overview.targetClasses) ? this.overview.targetClasses : [];
+        },
+        cohortSamples: function() {
+            return this.overview && Array.isArray(this.overview.samples) ? this.overview.samples : [];
+        },
+        rankedModels: function() {
+            if (this.overview && Array.isArray(this.overview.modelsSummary) && this.overview.modelsSummary.length > 0) {
+                return this.overview.modelsSummary;
+            }
+            // Instant preliminary ranking from Step 2 :selectedModels prop before /samples resolves
+            var perfList =
+                this.jobDetailsData && Array.isArray(this.jobDetailsData.performance) ? this.jobDetailsData.performance : [];
+            var primaryMetric = perfList.length > 0 ? perfList[0] : "Score";
+            var lowerBetter = Boolean(LOWER_IS_BETTER[primaryMetric]);
 
-            // Descending order (highest importance first)
-            uniqueArray.sort(function (a, b) {
-                var diff = getNumericImportance(b) - getNumericImportance(a);
-                if (diff !== 0) {
-                    return diff;
-                }
-                var nameA = String(a.original || a.feature_name || "");
-                var nameB = String(b.original || b.feature_name || "");
-                return nameA < nameB ? -1 : nameA > nameB ? 1 : 0;
+            var entries = (this.selectedModels || []).map(function(m, idx) {
+                var name = m.modelInternalID || m.modelName || "Model_" + m.modelID;
+                var rawScore = m.performance && m.performance[primaryMetric];
+                var parsed = rawScore !== undefined && rawScore !== null && rawScore !== "" ? Number(rawScore) : NaN;
+                return {
+                    rank: idx + 1,
+                    method: String(name),
+                    modelID: m.modelID,
+                    primaryMetricName: primaryMetric,
+                    primaryMetricValue: isFinite(parsed) ? parsed : null,
+                    lowerIsBetter: lowerBetter,
+                    isDegenerateFlat: false,
+                    diagnosticNote: ""
+                };
             });
-
-            return uniqueArray;
+            entries.sort(function(a, b) {
+                if (a.primaryMetricValue === null && b.primaryMetricValue === null) return 0;
+                if (a.primaryMetricValue === null) return 1;
+                if (b.primaryMetricValue === null) return -1;
+                return lowerBetter
+                    ? a.primaryMetricValue - b.primaryMetricValue
+                    : b.primaryMetricValue - a.primaryMetricValue;
+            });
+            return entries;
         },
-        selectedTwoDimLabels() {
-            var selected = Array.isArray(this.settingsForm.selectedPlots) ? this.settingsForm.selectedPlots : [];
-            var labels = [];
-            for (var i = 0; i < TWO_DIM_PLOTS.length; i++) {
-                var key = TWO_DIM_PLOTS[i];
-                if (selected.indexOf(key) !== -1) {
-                    labels.push(this.plotDescriptions[key] ? this.plotDescriptions[key].title : key);
+        activeModelMeta: function() {
+            for (var i = 0; i < this.rankedModels.length; i++) {
+                if (this.rankedModels[i].method === this.activeModel) {
+                    return this.rankedModels[i];
                 }
             }
-            return labels;
+            return this.rankedModels[0] || null;
         },
-        twoDimFeatureHint() {
-            if (this.selectedTwoDimLabels.length === 0) {
-                return "";
+        bestNonFlatModel: function() {
+            for (var i = 0; i < this.rankedModels.length; i++) {
+                if (!this.rankedModels[i].isDegenerateFlat) {
+                    return this.rankedModels[i];
+                }
             }
-            var count = Array.isArray(this.settingsForm.displayVariableImportance) ? this.settingsForm.displayVariableImportance.length : 0;
-            if (count >= 2) {
-                return "";
-            }
-            var plotNames = this.selectedTwoDimLabels.join(" & ");
-            if (count === 1) {
-                return plotNames + " require at least 2 features (currently 1 selected). Add another variable to compute 2D interactions.";
-            }
-            return plotNames + " compute pairwise 2D interactions and require at least 2 features. Select 2+ variables or leave empty to auto-pick top ranked features.";
+            return null;
         },
+        effectiveFeatureCatalog: function() {
+            if (this.overview && Array.isArray(this.overview.featureCatalog) && this.overview.featureCatalog.length > 0) {
+                return this.overview.featureCatalog;
+            }
+            var seen = Object.create(null);
+            var out = [];
+            for (var i = 0; i < this.fallbackVarImpRows.length; i++) {
+                var r = this.fallbackVarImpRows[i];
+                if (r && r.feature_name && !seen[r.feature_name]) {
+                    seen[r.feature_name] = true;
+                    out.push({
+                        rank: out.length + 1,
+                        remapped: String(r.feature_name),
+                        original: sanitizeKeyJs(r.original || r.feature_name),
+                        display: String(r.original || r.feature_name),
+                        consensusScore: isFinite(Number(r.score_perc)) ? Number(r.score_perc) : null,
+                        isNumeric: true
+                    });
+                }
+            }
+            return out;
+        },
+        currentModeState: function() {
+            return this.modeStates[this.activeMode] || this.modeStates.effects;
+        },
+        activeStructured: function() {
+            return this.currentModeState.structured;
+        },
+        activeCsvHash: function() {
+            return this.activeStructured && this.activeStructured.csvArtifactHash
+                ? String(this.activeStructured.csvArtifactHash)
+                : "";
+        },
+        activeSaveObjectHash: function() {
+            return this.currentModeState.saveHash || "";
+        },
+        isActiveModeCached: function() {
+            return Boolean(this.currentModeState.cached);
+        },
+        activeModeCachedAt: function() {
+            return Number(this.currentModeState.cachedAt) || 0;
+        },
+        activePublicationDescriptor: function() {
+            var st = this.currentModeState;
+            var urls = st.urls || {};
+            var svgs = st.svgs || {};
+            var methodKey = this.activeModel || (this.rankedModels[0] ? this.rankedModels[0].method : "");
+
+            var pickFirstInSlot = function(slotName, mKey, preferredItemKey) {
+                var byM = urls[slotName] && urls[slotName][mKey];
+                if (!byM || typeof byM !== "object") {
+                    return null;
+                }
+                var keys = Object.keys(byM);
+                if (keys.length === 0) {
+                    return null;
+                }
+                var chosen = preferredItemKey && byM[preferredItemKey] ? preferredItemKey : keys[0];
+                return {
+                    slot: slotName,
+                    method: mKey,
+                    item: chosen,
+                    url: byM[chosen],
+                    svgB64: svgs[buildAssetKey(this.activeMode, slotName, mKey, chosen)] || ""
+                };
+            }.bind(this);
+
+            if (this.activeMode === "effects") {
+                var featSan = this.resolveSanitizedFeatureName(this.activeFeature);
+                if (this.compareModels) {
+                    var mm = pickFirstInSlot("multimodel_effect", "comparison", featSan);
+                    if (mm) return mm;
+                }
+                return pickFirstInSlot("iml_featureeffect_pdp_ice", methodKey, featSan);
+            }
+            if (this.activeMode === "interactions") {
+                return pickFirstInSlot("iml_interaction", methodKey, "");
+            }
+            if (this.activeMode === "global") {
+                if (this.globalSubView === "surrogate") {
+                    var sr = pickFirstInSlot("iml_surrogate", methodKey, "Decision_Tree_Surrogate");
+                    if (sr) return sr;
+                }
+                return pickFirstInSlot("iml_featureimp", methodKey, "");
+            }
+            if (this.activeMode === "local") {
+                if (this.compareSampleId && this.compareSampleId !== this.activeSampleId) {
+                    var pairKey = sanitizeKeyJs(this.activeSampleId) + "_vs_" + sanitizeKeyJs(this.compareSampleId);
+                    var contrastSlot = this.localView === "lime" ? "lime_contrast" : "iml_shapley_contrast";
+                    var contrastHit =
+                        pickFirstInSlot(contrastSlot, methodKey, pairKey) ||
+                        pickFirstInSlot("iml_shapley_contrast", methodKey, pairKey);
+                    if (contrastHit) {
+                        return contrastHit;
+                    }
+                }
+                var sKey = sanitizeKeyJs(this.activeSampleId);
+                var slotLoc = this.localView === "lime" ? "lime" : "iml_shapley";
+                return pickFirstInSlot(slotLoc, methodKey, sKey) || pickFirstInSlot("iml_shapley", methodKey, sKey);
+            }
+            return null;
+        },
+        activePublicationUrl: function() {
+            return this.activePublicationDescriptor ? this.activePublicationDescriptor.url : "";
+        },
+        activePublicationSvgB64: function() {
+            return this.activePublicationDescriptor ? this.activePublicationDescriptor.svgB64 : "";
+        },
+        activePublicationTitle: function() {
+            var d = this.activePublicationDescriptor;
+            if (!d) {
+                return "Publication Model Interpretation Figure";
+            }
+            return d.method + " · " + d.item.replace(/_/g, " ");
+        },
+        activePublicationCaption: function() {
+            return "High-resolution publication ggplot2 vector figure (" + this.effectiveYAxisLabel + ")";
+        },
+        activePublicationFilename: function() {
+            var d = this.activePublicationDescriptor;
+            if (!d) {
+                return "pandora_model_interpretation";
+            }
+            return sanitizeKeyJs("pandora_" + this.activeMode + "_" + d.method + "_" + d.item);
+        },
+        activePublicationPinSig: function() {
+            var d = this.activePublicationDescriptor;
+            return [
+                "iml_pub",
+                String(this.effectiveQueueId || 0),
+                String(this.selectedFeatureSetId || 0),
+                this.activeMode,
+                d ? d.slot : "",
+                d ? d.method : this.activeModel,
+                d ? d.item : ""
+            ].join("|");
+        }
     },
-    created() {
-        this._blobRegistry = createBlobRegistry();
-        this._svgStore = Object.create(null);
-        this._svgResolvers = Object.create(null);
+    created: function() {
+        this._blobRegistries = {
+            effects: createBlobRegistry(),
+            interactions: createBlobRegistry(),
+            global: createBlobRegistry(),
+            local: createBlobRegistry()
+        };
         this._cancelSource = null;
-        this._varsCancelSource = null;
+        this._samplesCancelSource = null;
         this._reqSeq = 0;
-        this._peekSeq = 0;
-        this._varsSeq = 0;
-        this._varsCacheKey = "";
-        this._varsInFlightKey = "";
-        this._isViewActive = Boolean(this.isActive);
-        this._varsDirty = false;
-        this._cachePeekDirty = false;
-        this._isHydratingIml = false;
-        this._isClearingPlots = false;
+        this._samplesSeq = 0;
+        this._lastHandledExplainId = "";
         this._pendingExplainReq = null;
-        this._lastHandledExplainReqId = null;
-        this._preferredPlotTypeOnce = "";
-        this._userClearedVars = false;
-        this._hasSavedExplicitEmptyVars = false;
-        this._autoSeededKey = "";
-        this._savedActiveModelTab = "";
-        this._savedActiveModelTabPlots = {};
-        this._savedActiveModelTabPlotsFeature = {};
+        this._isHydrating = false;
         this._lastModelsSig = arraySig(this.selectedModelsIDs);
-        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
-        this._debouncedPersist = debounce(() => {
-            this.persistImlState();
-        }, 150);
-        this.hydrateImlState();
+        this._debouncedPersist = debounce(this.persistState, 250);
     },
-    mounted() {
-        this._isViewActive = Boolean(this.isActive);
-        this._lastModelsSig = arraySig(this.selectedModelsIDs);
-        this._lastOutcomeSig = arraySig(this.selectedOutcomeOptionsIDs);
-        this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
+    mounted: function() {
+        this.hydrateState();
         if (this.explainFeaturesRequest && typeof this.explainFeaturesRequest === "object") {
-            this.queueExplainFeaturesRequest(this.explainFeaturesRequest);
-        } else if (!this.isTabDisabled && this._isViewActive) {
-            this.ensureFullImportanceVarsLoaded();
-            this.peekCachedPlot();
-        } else if (!this.isTabDisabled) {
-            this._varsDirty = true;
-            this._cachePeekDirty = true;
-        }
-    },
-    activated() {
-        this._isViewActive = true;
-        if (this.explainFeaturesRequest && typeof this.explainFeaturesRequest === "object") {
-            var propId =
-                typeof this.explainFeaturesRequest.id !== "undefined" && this.explainFeaturesRequest.id !== null
-                    ? String(this.explainFeaturesRequest.id)
-                    : "";
-            if (!propId || propId !== this._lastHandledExplainReqId) {
-                this.queueExplainFeaturesRequest(this.explainFeaturesRequest);
-                return;
-            }
-        }
-        if (this._pendingExplainReq && !this.isTabDisabled) {
-            this._varsDirty = false;
-            this.ensureFullImportanceVarsLoaded();
+            this.queueExplainRequest(this.explainFeaturesRequest);
             return;
         }
-        if (this._varsDirty && !this.isTabDisabled) {
-            this._varsDirty = false;
-            this.ensureFullImportanceVarsLoaded();
-        } else if (!this.isTabDisabled && this.responseMethods.length === 0 && !this.loadingVars) {
-            this.ensureFullImportanceVarsLoaded();
-        }
-        if (!this.isTabDisabled && (this._cachePeekDirty || this.responseMethods.length === 0)) {
-            this._cachePeekDirty = false;
-            this.peekCachedPlot();
+        if (this.isActive && !this.isTabDisabled) {
+            this.bootstrapWorkbench();
         }
     },
-    deactivated() {
-        this._isViewActive = false;
-    },
-    beforeDestroy() {
-        if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
-            this._debouncedPersist.clear();
+    beforeDestroy: function() {
+        if (this._debouncedPersist && this._debouncedPersist.cancel) {
+            this._debouncedPersist.cancel();
         }
-        this._reqSeq += 1;
-        this._peekSeq += 1;
-        this._varsSeq += 1;
         if (this._cancelSource) {
             this._cancelSource.cancel("Component destroyed");
-            this._cancelSource = null;
         }
-        if (this._varsCancelSource) {
-            this._varsCancelSource.cancel("Component destroyed");
-            this._varsCancelSource = null;
+        if (this._samplesCancelSource) {
+            this._samplesCancelSource.cancel("Component destroyed");
         }
-        if (this._blobRegistry) {
-            this._blobRegistry.revokeAll();
-            this._blobRegistry = null;
+        var modes = ["effects", "interactions", "global", "local"];
+        for (var i = 0; i < modes.length; i++) {
+            if (this._blobRegistries && this._blobRegistries[modes[i]]) {
+                this._blobRegistries[modes[i]].revokeAll();
+            }
         }
-        this._svgStore = null;
-        this._svgResolvers = null;
     },
     methods: {
-        getStorageScope() {
+        getSessionScope: function() {
             var qid = this.effectiveQueueId;
-            var sid = parsePositiveInt(this.selectedFeatureSetId);
-            if (!qid || !sid) {
+            var splitId = Number(this.selectedFeatureSetId) || 0;
+            if (!qid || splitId <= 0) {
                 return "";
             }
-            return "exp:q" + String(qid) + ":s" + String(sid) + ":iml";
+            return "exp:q" + String(qid) + ":iml_v2:s" + String(splitId);
         },
-        hydrateImlState() {
-            this._isHydratingIml = true;
-            var scope = this.getStorageScope();
-            var saved = scope ? readSessionState(scope, null) : null;
-            var hasSaved = saved !== null && typeof saved === "object" && !Array.isArray(saved);
-
-            this._savedActiveModelTab = hasSaved && typeof saved.activeModelTab === "string" ? saved.activeModelTab : "";
-            this._savedActiveModelTabPlots =
-                hasSaved && saved.activeModelTabPlots && typeof saved.activeModelTabPlots === "object"
-                    ? sanitizeStringMap(saved.activeModelTabPlots)
-                    : {};
-            this._savedActiveModelTabPlotsFeature =
-                hasSaved && saved.activeModelTabPlotsFeature && typeof saved.activeModelTabPlotsFeature === "object"
-                    ? sanitizeStringMap(saved.activeModelTabPlotsFeature)
-                    : {};
-
-            var savedForm =
-                hasSaved && saved.settingsForm && typeof saved.settingsForm === "object"
-                    ? sanitizeScalarObject(saved.settingsForm, 60)
-                    : {};
-            var nextForm = Object.assign({}, DEFAULT_IML_SETTINGS, {
-                displayVariableImportance: [],
-                selectedPlots: DEFAULT_IML_SETTINGS.selectedPlots.slice(),
-            });
-            if (typeof savedForm.theme === "string" && savedForm.theme.length > 0) {
-                nextForm.theme = savedForm.theme;
-            }
-            if (typeof savedForm.colorPalette === "string" && savedForm.colorPalette.length > 0) {
-                nextForm.colorPalette = savedForm.colorPalette;
-            }
-            nextForm.aspect_ratio = clampFinite(savedForm.aspect_ratio, 1, 4, DEFAULT_IML_SETTINGS.aspect_ratio);
-            nextForm.plot_size = clampFinite(savedForm.plot_size, 1, 48, DEFAULT_IML_SETTINGS.plot_size);
-            nextForm.fontSize = clampFinite(savedForm.fontSize, 8, 124, DEFAULT_IML_SETTINGS.fontSize);
-            nextForm.pointSize = clampFinite(savedForm.pointSize, 0.1, 12, DEFAULT_IML_SETTINGS.pointSize);
-            nextForm.labelSize = clampFinite(savedForm.labelSize, 0.1, 124, DEFAULT_IML_SETTINGS.labelSize);
-
-            if (Array.isArray(savedForm.displayVariableImportance)) {
-                nextForm.displayVariableImportance = savedForm.displayVariableImportance.filter(function (v) {
-                    return typeof v === "string" && v.length > 0;
-                });
-            }
-            if (Array.isArray(savedForm.selectedPlots)) {
-                var plotDefs = this.plotDescriptions || {};
-                var validPlots = savedForm.selectedPlots.filter(function (p) {
-                    return typeof p === "string" && Object.prototype.hasOwnProperty.call(plotDefs, p);
-                });
-                nextForm.selectedPlots = validPlots.length > 0 || savedForm.selectedPlots.length === 0
-                    ? validPlots
-                    : DEFAULT_IML_SETTINGS.selectedPlots.slice();
-            }
-
-            this._userClearedVars = Boolean(hasSaved && saved.userClearedVars === true);
-            this._hasSavedExplicitEmptyVars = Boolean(
-                hasSaved &&
-                    saved.userClearedVars === true &&
-                    Array.isArray(savedForm.displayVariableImportance) &&
-                    savedForm.displayVariableImportance.length === 0
-            );
-
-            this.settingsForm = nextForm;
-            this.$nextTick(() => {
-                this._isHydratingIml = false;
-            });
-        },
-        persistImlState() {
-            if (this._isHydratingIml || this._isClearingPlots) {
+        hydrateState: function() {
+            var scope = this.getSessionScope();
+            if (!scope) {
                 return;
             }
-            var scope = this.getStorageScope();
+            var saved = readSessionState(scope, null);
+            if (!saved || typeof saved !== "object") {
+                return;
+            }
+            this._isHydrating = true;
+            if (["effects", "interactions", "global", "local"].indexOf(saved.activeMode) !== -1) {
+                this.activeMode = saved.activeMode;
+            }
+            if (["interactive", "publication", "split"].indexOf(saved.stageView) !== -1) {
+                this.stageView = saved.stageView;
+            }
+            if (["pdp_ice", "c_ice", "ale_1d"].indexOf(saved.effectType) !== -1) {
+                this.effectType = saved.effectType;
+            }
+            if (["ale_2d", "pdp_2d"].indexOf(saved.surfaceType) !== -1) {
+                this.surfaceType = saved.surfaceType;
+            }
+            if (["importance", "surrogate", "both"].indexOf(saved.globalSubView) !== -1) {
+                this.globalSubView = saved.globalSubView;
+            }
+            if (["shapley", "lime"].indexOf(saved.localView) !== -1) {
+                this.localView = saved.localView;
+            }
+            if (typeof saved.activeModel === "string" && saved.activeModel) {
+                this.activeModel = saved.activeModel;
+            }
+            if (typeof saved.compareModels === "boolean") {
+                this.compareModels = saved.compareModels;
+            }
+            if (Array.isArray(saved.selectedFeatures) && saved.selectedFeatures.length > 0) {
+                this.selectedFeatures = saved.selectedFeatures.slice(0, 12);
+            }
+            if (typeof saved.activeFeature === "string" && saved.activeFeature) {
+                this.activeFeature = saved.activeFeature;
+            }
+            if (typeof saved.compareSampleId === "string") {
+                this.compareSampleId = saved.compareSampleId;
+            }
+            if (saved.layerFlags && typeof saved.layerFlags === "object") {
+                this.layerFlags = Object.assign({}, this.layerFlags, saved.layerFlags);
+            }
+            if (saved.styleSettings && typeof saved.styleSettings === "object") {
+                this.styleSettings = Object.assign({}, DEFAULT_STYLE_SETTINGS, saved.styleSettings);
+            }
+            var self = this;
+            this.$nextTick(function() {
+                self._isHydrating = false;
+            });
+        },
+        persistState: function() {
+            if (this._isHydrating) {
+                return;
+            }
+            var scope = this.getSessionScope();
             if (!scope) {
                 return;
             }
             writeSessionState(scope, {
-                activeModelTab: this._savedActiveModelTab || "",
-                activeModelTabPlots: sanitizeStringMap(this._savedActiveModelTabPlots),
-                activeModelTabPlotsFeature: sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
-                userClearedVars: Boolean(this._userClearedVars),
-                settingsForm: sanitizeScalarObject(this.settingsForm, 60),
+                activeMode: this.activeMode,
+                stageView: this.stageView,
+                effectType: this.effectType,
+                surfaceType: this.surfaceType,
+                globalSubView: this.globalSubView,
+                localView: this.localView,
+                activeModel: this.activeModel,
+                compareModels: this.compareModels,
+                selectedFeatures: this.selectedFeatures,
+                activeFeature: this.activeFeature,
+                compareSampleId: this.compareSampleId,
+                layerFlags: this.layerFlags,
+                styleSettings: this.styleSettings
             });
         },
-        handleVarsCleared() {
-            this._userClearedVars = true;
-            this._hasSavedExplicitEmptyVars = true;
-            this.explainBannerText = "";
-            this.persistImlState();
-        },
-        handleVarsRemoveTag() {
-            if (!Array.isArray(this.settingsForm.displayVariableImportance) || this.settingsForm.displayVariableImportance.length === 0) {
-                this._userClearedVars = true;
-                this._hasSavedExplicitEmptyVars = true;
+        clearAllModeCaches: function() {
+            var modes = ["effects", "interactions", "global", "local"];
+            for (var i = 0; i < modes.length; i++) {
+                var mk = modes[i];
+                if (this._blobRegistries && this._blobRegistries[mk]) {
+                    this._blobRegistries[mk].revokeAll();
+                }
+                this.$set(this.modeStates, mk, {
+                    structured: null,
+                    urls: {},
+                    svgs: {},
+                    saveHash: "",
+                    cached: false,
+                    cachedAt: 0
+                });
             }
         },
-        handleVarsChange(val) {
-            if (this._isHydratingIml) {
-                return;
+        resolveSanitizedFeatureName: function(featRemapped) {
+            var cat = this.effectiveFeatureCatalog;
+            for (var i = 0; i < cat.length; i++) {
+                if (cat[i].remapped === featRemapped) {
+                    return cat[i].original || featRemapped;
+                }
             }
-            if (Array.isArray(val) && val.length > 0) {
-                this._userClearedVars = false;
-                this._hasSavedExplicitEmptyVars = false;
-            } else {
-                this._userClearedVars = true;
-                this._hasSavedExplicitEmptyVars = true;
-            }
+            return sanitizeKeyJs(featRemapped);
         },
-        queueExplainFeaturesRequest(req) {
-            if (!req || typeof req !== "object") {
-                return;
-            }
-            var reqId = typeof req.id !== "undefined" && req.id !== null ? String(req.id) : "";
-            if (reqId && this._lastHandledExplainReqId === reqId) {
-                return;
-            }
-            this._pendingExplainReq = {
-                id: reqId || String(Date.now()),
-                features: Array.isArray(req.features) ? req.features.slice() : [],
-                plotKeys: Array.isArray(req.plotKeys) ? req.plotKeys.slice() : [],
-                source: typeof req.source === "string" && req.source ? req.source : "manual",
-            };
-            if (!this._isViewActive || this.isTabDisabled) {
-                this._varsDirty = true;
-                return;
-            }
-            var nextKey = this.buildVarsCacheKey();
-            if (this._varsCacheKey === nextKey && !this.loadingVars && this.uniqueDisplayVariableImportance.length > 0) {
-                this.applyExplainFeaturesRequest(this._pendingExplainReq);
-            } else {
-                this.ensureFullImportanceVarsLoaded();
-            }
+        resolveActivePublicationSvg: function() {
+            return this.activePublicationSvgB64 || "";
         },
-        applyExplainFeaturesRequest(req) {
-            if (!req || typeof req !== "object") {
+        downloadActivePublicationSvg: function() {
+            if (!this.activePublicationSvgB64) {
                 return;
             }
-            this._pendingExplainReq = null;
-            if (req.id !== undefined && req.id !== null) {
-                this._lastHandledExplainReqId = String(req.id);
-            }
-            if (this.isTabDisabled) {
+            downloadBase64Svg(this.activePublicationSvgB64, this.activePublicationFilename + ".svg");
+        },
+        ensureValidSelectionsFromOverview: function(ov) {
+            if (!ov || typeof ov !== "object") {
                 return;
+            }
+            // 1. Auto-select top non-degenerate model unless user picked an existing model
+            var models = Array.isArray(ov.modelsSummary) ? ov.modelsSummary : [];
+            if (models.length > 0) {
+                var hasActive = models.some(
+                    function(m) {
+                        return m.method === this.activeModel;
+                    }.bind(this)
+                );
+                if (!hasActive) {
+                    var best = null;
+                    for (var i = 0; i < models.length; i++) {
+                        if (!models[i].isDegenerateFlat) {
+                            best = models[i];
+                            break;
+                        }
+                    }
+                    this.activeModel = (best || models[0]).method;
+                }
             }
 
-            var pool = Array.isArray(this.uniqueDisplayVariableImportance) ? this.uniqueDisplayVariableImportance : [];
-            var normalizeKey = function (str) {
-                return String(str || "")
-                    .trim()
-                    .toLowerCase()
-                    .replace(/[`]/g, "")
-                    .replace(/[\s/]+/g, "_");
-            };
-            var byExactLower = Object.create(null);
-            var byNormalized = Object.create(null);
-            for (var i = 0; i < pool.length; i++) {
-                var item = pool[i];
-                if (!item || !item.feature_name) {
-                    continue;
+            // 2. Target class for classification
+            if (ov.targetClassRemapped && !this.targetClass) {
+                this.targetClass = ov.targetClassRemapped;
+            }
+
+            // 3. Seed top 3 consensus features if none selected
+            var fCat = Array.isArray(ov.featureCatalog) ? ov.featureCatalog : [];
+            if (fCat.length > 0) {
+                var validSet = Object.create(null);
+                for (var f = 0; f < fCat.length; f++) {
+                    validSet[fCat[f].remapped] = true;
                 }
-                var fn = String(item.feature_name).trim();
-                var orig = item.original ? String(item.original).trim() : "";
-                if (fn && !byExactLower[fn.toLowerCase()]) {
-                    byExactLower[fn.toLowerCase()] = fn;
+                var kept = this.selectedFeatures.filter(function(k) {
+                    return Boolean(validSet[k]);
+                });
+                if (kept.length === 0) {
+                    kept = fCat.slice(0, Math.min(3, fCat.length)).map(function(item) {
+                        return item.remapped;
+                    });
                 }
-                if (orig && !byExactLower[orig.toLowerCase()]) {
-                    byExactLower[orig.toLowerCase()] = fn;
+                this.selectedFeatures = kept;
+                if (!this.activeFeature || kept.indexOf(this.activeFeature) === -1) {
+                    this.activeFeature = kept[0] || "";
                 }
-                var nfn = normalizeKey(fn);
-                if (nfn && !byNormalized[nfn]) {
-                    byNormalized[nfn] = fn;
+                if (this.interactionPair.length < 2 && fCat.length >= 2) {
+                    this.interactionPair = [fCat[0].remapped, fCat[1].remapped];
                 }
-                if (orig) {
-                    var norig = normalizeKey(orig);
-                    if (norig && !byNormalized[norig]) {
-                        byNormalized[norig] = fn;
+            }
+
+            // 4. Seed active holdout sample for Mode 4
+            var samples = Array.isArray(ov.samples) ? ov.samples : [];
+            if (samples.length > 0) {
+                var hasSample = samples.some(
+                    function(s) {
+                        return s.sampleId === this.activeSampleId;
+                    }.bind(this)
+                );
+                if (!hasSample) {
+                    this.activeSampleId = samples[0].sampleId;
+                }
+                if (this.compareSampleId) {
+                    var hasCmp = samples.some(
+                        function(s) {
+                            return s.sampleId === this.compareSampleId && s.sampleId !== this.activeSampleId;
+                        }.bind(this)
+                    );
+                    if (!hasCmp) {
+                        this.compareSampleId = "";
                     }
                 }
             }
-
-            var rawReqFeats = Array.isArray(req.features) ? req.features : [];
-            var matched = [];
-            var seenMatched = Object.create(null);
-            for (var j = 0; j < rawReqFeats.length; j++) {
-                var rf = typeof rawReqFeats[j] === "string" ? rawReqFeats[j].trim() : "";
-                if (!rf) {
-                    continue;
-                }
-                var resolved = byExactLower[rf.toLowerCase()] || byNormalized[normalizeKey(rf)] || "";
-                if (resolved && !seenMatched[resolved]) {
-                    seenMatched[resolved] = true;
-                    matched.push(resolved);
-                    if (matched.length >= 5) {
-                        break;
+        },
+        bootstrapWorkbench: function() {
+            if (this.isTabDisabled || !this.selectedFeatureSetId || this.selectedModelsIDs.length === 0) {
+                return;
+            }
+            var self = this;
+            this.fetchSamplesDirectory()
+                .then(function() {
+                    if (self._pendingExplainReq) {
+                        self.applyExplainRequest(self._pendingExplainReq);
+                        return;
                     }
-                }
-            }
-
-            var hadRequestedFeatures = rawReqFeats.length > 0;
-            var usedFallbackTop = false;
-            if (matched.length === 0 && pool.length > 0) {
-                usedFallbackTop = true;
-                var topCount = Math.min(3, pool.length);
-                for (var t = 0; t < topCount; t++) {
-                    var topFn = String(pool[t].feature_name);
-                    if (topFn && !seenMatched[topFn]) {
-                        seenMatched[topFn] = true;
-                        matched.push(topFn);
+                    if (!self.currentModeState.structured) {
+                        self.fetchActiveMode(false);
                     }
-                }
-            }
-            matched = matched.slice(0, 5);
-
-            var plotDefs = this.plotDescriptions || {};
-            var requestedPlots =
-                Array.isArray(req.plotKeys) && req.plotKeys.length > 0
-                    ? req.plotKeys
-                    : ["iml_featureeffect_pdp_ice", "iml_featureimp"];
-            var validPlotKeys = [];
-            var seenPlots = Object.create(null);
-            for (var p = 0; p < requestedPlots.length; p++) {
-                var pk = requestedPlots[p];
-                if (typeof pk === "string" && Object.prototype.hasOwnProperty.call(plotDefs, pk) && !seenPlots[pk]) {
-                    seenPlots[pk] = true;
-                    validPlotKeys.push(pk);
-                }
-            }
-            if (validPlotKeys.length === 0) {
-                validPlotKeys = ["iml_featureeffect_pdp_ice", "iml_featureimp"];
-            }
-
-            this._isHydratingIml = true;
-            this.settingsForm.displayVariableImportance = matched;
-            this.settingsForm.selectedPlots = validPlotKeys;
-            this._userClearedVars = false;
-            this._hasSavedExplicitEmptyVars = false;
-            this._autoSeededKey = this.buildVarsCacheKey();
-            this.plotsStale = false;
-            this._preferredPlotTypeOnce =
-                validPlotKeys.indexOf("iml_featureeffect_pdp_ice") !== -1
-                    ? "iml_featureeffect_pdp_ice"
-                    : validPlotKeys[0];
-
-            var sourceLabelMap = {
-                variableImportance: "Variable Importance",
-                varImp: "Variable Importance",
-                "Variable Importance": "Variable Importance",
-                samr: "SAMR",
-                SAMR: "SAMR",
-                predict: "External Validation",
-                "predict-cohort": "External Validation",
-                PredictCohortDialog: "External Validation",
-                "External Validation": "External Validation",
-            };
-            var rawSrc = typeof req.source === "string" && req.source ? req.source : "";
-            var srcLabel = sourceLabelMap[rawSrc] || (rawSrc && rawSrc !== "manual" ? rawSrc : "");
-            var noun = matched.length === 1 ? "feature" : "features";
-            if (matched.length > 0) {
-                if (hadRequestedFeatures && usedFallbackTop) {
-                    this.explainBannerText =
-                        "Requested " +
-                        (srcLabel ? srcLabel + " " : "") +
-                        "features were not present in the selected models — showing top " +
-                        matched.length +
-                        " consensus " +
-                        noun;
-                } else if (usedFallbackTop) {
-                    this.explainBannerText =
-                        "Explaining top " +
-                        matched.length +
-                        " consensus " +
-                        noun +
-                        (srcLabel ? " from " + srcLabel : "");
-                } else {
-                    this.explainBannerText =
-                        "Explaining " +
-                        matched.length +
-                        " " +
-                        noun +
-                        (srcLabel ? " from " + srcLabel : "");
-                }
-            } else {
-                this.explainBannerText = srcLabel ? "Explaining model features from " + srcLabel : "";
-            }
-
-            this.$nextTick(() => {
-                this._isHydratingIml = false;
-                this.persistImlState();
-            });
-            this.handleFetchModelInterpretationPlot(false);
+                })
+                .catch(function() {
+                    if (self._pendingExplainReq) {
+                        self.applyExplainRequest(self._pendingExplainReq);
+                    } else if (!self.currentModeState.structured) {
+                        self.fetchActiveMode(false);
+                    }
+                });
         },
-        maybeAutoSeedDefaultPlot() {
-            if (
-                this.isTabDisabled ||
-                !this._isViewActive ||
-                this.loadingPlot ||
-                this._pendingExplainReq ||
-                this._userClearedVars ||
-                this._hasSavedExplicitEmptyVars
-            ) {
-                return;
+        fetchSamplesDirectory: function(forceRefresh) {
+            if (!this.selectedFeatureSetId || this.selectedModelsIDs.length === 0) {
+                return Promise.resolve();
             }
-            if (Array.isArray(this.responseMethods) && this.responseMethods.length > 0) {
-                return;
-            }
-            if (Array.isArray(this.settingsForm.displayVariableImportance) && this.settingsForm.displayVariableImportance.length > 0) {
-                return;
-            }
-            var pool = Array.isArray(this.uniqueDisplayVariableImportance) ? this.uniqueDisplayVariableImportance : [];
-            if (pool.length === 0) {
-                return;
-            }
-            var cacheKey = this.buildVarsCacheKey();
-            if (!cacheKey || this._autoSeededKey === cacheKey) {
-                return;
-            }
-            this._autoSeededKey = cacheKey;
-
-            var topCount = Math.min(3, pool.length);
-            var topFeats = [];
-            for (var i = 0; i < topCount; i++) {
-                if (pool[i] && pool[i].feature_name) {
-                    topFeats.push(String(pool[i].feature_name));
-                }
-            }
-            if (topFeats.length === 0) {
-                return;
-            }
-
-            this._isHydratingIml = true;
-            this.settingsForm.displayVariableImportance = topFeats;
-            this.settingsForm.selectedPlots = ["iml_featureeffect_pdp_ice"];
-            this.plotsStale = false;
-            this._preferredPlotTypeOnce = "iml_featureeffect_pdp_ice";
-            this.explainBannerText =
-                "Auto-seeded top " +
-                topFeats.length +
-                " consensus " +
-                (topFeats.length === 1 ? "feature" : "features") +
-                " (PDP + ICE)";
-            this.$nextTick(() => {
-                this._isHydratingIml = false;
-                this.persistImlState();
-            });
-            this.handleFetchModelInterpretationPlot(false);
-        },
-        handleVarsReady() {
-            if (this.isTabDisabled || !this._isViewActive) {
-                return;
-            }
-            if (this._pendingExplainReq) {
-                this.applyExplainFeaturesRequest(this._pendingExplainReq);
-                return;
-            }
-            this.maybeAutoSeedDefaultPlot();
-        },
-        formatVarScore(item) {
-            var perc = parseFloat(item && item.score_perc);
-            if (isFinite(perc)) {
-                return perc.toFixed(1) + "%";
-            }
-            return "";
-        },
-        buildVarsCacheKey() {
-            var models = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs.join(",") : "";
-            return String(this.effectiveQueueId) + "|" + String(this.selectedFeatureSetId) + "|" + models;
-        },
-        ensureFullImportanceVarsLoaded() {
-            if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
-                this.fullImportanceRows = [];
-                this._varsCacheKey = "";
-                this._varsInFlightKey = "";
-                return;
-            }
-            var nextKey = this.buildVarsCacheKey();
-            if (this._varsCacheKey === nextKey && this.fullImportanceRows.length > 0) {
-                this.handleVarsReady();
-                return;
-            }
-            if (this.loadingVars && this._varsInFlightKey === nextKey && this._varsCancelSource) {
-                return;
-            }
-            if (this._varsCancelSource) {
-                this._varsCancelSource.cancel("Superseded variables fetch");
+            if (this._samplesCancelSource) {
+                this._samplesCancelSource.cancel("Superseded samples scan");
             }
             var source = axios.CancelToken.source();
-            this._varsCancelSource = source;
-            this._varsInFlightKey = nextKey;
-            var seq = this._varsSeq + 1;
-            this._varsSeq = seq;
-            this.loadingVars = true;
+            this._samplesCancelSource = source;
+            var seq = this._samplesSeq + 1;
+            this._samplesSeq = seq;
+            this.loadingSamples = true;
 
+            var query = {
+                resampleID: this.selectedFeatureSetId,
+                modelsIDs: JSON.stringify(this.selectedModelsIDs),
+                settings: {
+                    targetClass: this.targetClass || "",
+                    forceRefresh: Boolean(forceRefresh)
+                }
+            };
+
+            var self = this;
+            return fetchModelInterpretationSamples(query, { cancelToken: source.token, silentError: true })
+                .then(function(resp) {
+                    if (seq !== self._samplesSeq) return;
+                    self._samplesCancelSource = null;
+                    self.loadingSamples = false;
+                    if (resp && resp.data && resp.data.success && resp.data.message) {
+                        self.overview = Object.freeze(resp.data.message);
+                        self.ensureValidSelectionsFromOverview(self.overview);
+                    }
+                })
+                .catch(function(err) {
+                    if (axios.isCancel(err)) return;
+                    if (seq === self._samplesSeq) {
+                        self._samplesCancelSource = null;
+                        self.loadingSamples = false;
+                        self.loadFallbackVarImportance();
+                    }
+                });
+        },
+        loadFallbackVarImportance: function() {
+            var self = this;
             getVariableImportance(
                 {
                     pqid: this.effectiveQueueId || this.selectedQueueID,
                     resampleID: this.selectedFeatureSetId,
                     modelsID: this.selectedModelsIDs,
-                    selectedOutcomeOptionsIDs: this.selectedOutcomeOptionsIDs,
+                    selectedOutcomeOptionsIDs: [0],
                     page: 1,
-                    page_size: 1000,
+                    page_size: 200,
                     sort: false,
-                    sort_by: "score_perc",
+                    sort_by: "score_perc"
                 },
-                { cancelToken: source.token, silentError: true }
+                { silentError: true }
             )
-                .then((response) => {
-                    if (seq !== this._varsSeq) {
-                        return;
+                .then(function(resp) {
+                    if (resp && resp.data && resp.data.success && Array.isArray(resp.data.data)) {
+                        self.fallbackVarImpRows = Object.freeze(resp.data.data);
                     }
-                    this._varsCancelSource = null;
-                    this._varsInFlightKey = "";
-                    if (response && response.data && response.data.success === true && Array.isArray(response.data.data)) {
-                        this.fullImportanceRows = Object.freeze(response.data.data);
-                        this._varsCacheKey = nextKey;
-                    }
-                    this.loadingVars = false;
-                    this.handleVarsReady();
                 })
-                .catch((error) => {
-                    if (axios.isCancel(error)) {
-                        return;
-                    }
-                    if (seq === this._varsSeq) {
-                        this._varsCancelSource = null;
-                        this._varsInFlightKey = "";
-                        this.loadingVars = false;
-                        if (this._pendingExplainReq) {
-                            this.handleVarsReady();
-                        }
-                    }
+                .catch(function() {});
+        },
+        buildModeQuery: function(modeKey, forceRefresh) {
+            var settingsPayload = Object.assign({}, this.styleSettings, {
+                analysisMode: modeKey,
+                targetClass: this.targetClass || "",
+                displayVariableImportance: this.selectedFeatures.slice(),
+                includePublicationSvg: true
+            });
+            if (modeKey === "effects") {
+                settingsPayload.effectType = this.effectType;
+                settingsPayload.showMeanCurve = Boolean(this.layerFlags.showMeanCurve);
+                settingsPayload.showIceLines = Boolean(this.layerFlags.showIceLines);
+                settingsPayload.showIqrBand = Boolean(this.layerFlags.showIqrBand);
+                settingsPayload.showLoessTrend = Boolean(this.layerFlags.showLoessTrend);
+                settingsPayload.showRugTicks = Boolean(this.layerFlags.showRugTicks);
+                settingsPayload.selectedPlots = ["iml_featureeffect_pdp_ice"];
+            } else if (modeKey === "interactions") {
+                settingsPayload.surfaceType = this.surfaceType;
+                settingsPayload.interactionPair = this.interactionPair.slice(0, 2);
+                settingsPayload.maskConvexHull = Boolean(this.layerFlags.maskConvexHull);
+                settingsPayload.selectedPlots = ["iml_interaction"];
+            } else if (modeKey === "global") {
+                settingsPayload.surrogateDepth = this.surrogateDepth;
+                settingsPayload.selectedPlots = ["iml_featureimp"];
+            } else if (modeKey === "local") {
+                var sIds = [];
+                if (this.activeSampleId) {
+                    sIds.push(this.activeSampleId);
+                }
+                if (this.compareSampleId && this.compareSampleId !== this.activeSampleId) {
+                    sIds.push(this.compareSampleId);
+                }
+                settingsPayload.localMethod = "both";
+                settingsPayload.sampleIds = sIds;
+                settingsPayload.selectedPlots = ["iml_shapley", "lime"];
+            }
+            if (forceRefresh) {
+                settingsPayload.forceRefresh = true;
+            }
+            return {
+                resampleID: this.selectedFeatureSetId,
+                modelsIDs: JSON.stringify(this.selectedModelsIDs),
+                settings: settingsPayload
+            };
+        },
+        fetchActiveMode: function(forceRefresh) {
+            if (this.isTabDisabled || !this.selectedFeatureSetId || this.selectedModelsIDs.length === 0) {
+                return;
+            }
+            var modeKey = this.activeMode;
+            var shouldForce = Boolean(forceRefresh);
+
+            if (this._cancelSource) {
+                this._cancelSource.cancel("Superseded interpretation request");
+            }
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            var reqSeq = this._reqSeq + 1;
+            this._reqSeq = reqSeq;
+
+            this.loadingPlot = true;
+            this.plotErrorMessage = "";
+            this.plotsStale = false;
+
+            var cacheQuery = this.buildModeQuery(modeKey, false);
+            var netQuery = this.buildModeQuery(modeKey, shouldForce);
+            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+            var self = this;
+
+            withPlotCache(
+                "/plots/model-interpretation/render-plot",
+                cacheQuery,
+                function() {
+                    return fetchModelInterpretationPlot(netQuery, { cancelToken: source.token });
+                },
+                { forceRefresh: shouldForce, userId: userId }
+            )
+                .then(function(result) {
+                    if (reqSeq !== self._reqSeq) return;
+                    self._cancelSource = null;
+                    var response = result && result.response ? result.response : result;
+                    var wasCached = Boolean(result && result.cached);
+                    var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
+                    self.applyModeResponse(modeKey, response, wasCached, cachedAt);
+                    self.loadingPlot = false;
+                })
+                .catch(function(err) {
+                    if (axios.isCancel(err)) return;
+                    if (reqSeq !== self._reqSeq) return;
+                    self._cancelSource = null;
+                    self.loadingPlot = false;
+                    self.plotErrorMessage = "Failed to compute model interpretation profiles. Please try again.";
                 });
         },
-        getPlotTypesForMethod(methodName) {
-            var types = [];
-            var allTypes = Object.keys(this.plotUrls || {});
-            for (var i = 0; i < allTypes.length; i++) {
-                var t = allTypes[i];
-                var byMethod = this.plotUrls[t];
-                if (byMethod && byMethod[methodName] && Object.keys(byMethod[methodName]).length > 0) {
-                    types.push(t);
+        applyModeResponse: function(modeKey, response, wasCached, cachedAt) {
+            var msg = response && response.data ? response.data.message : null;
+            if (!msg || typeof msg !== "object") {
+                this.plotErrorMessage = "Empty interpretation response returned from server.";
+                return;
+            }
+
+            if (msg.overview && typeof msg.overview === "object") {
+                this.overview = Object.freeze(msg.overview);
+                this.ensureValidSelectionsFromOverview(this.overview);
+            }
+
+            var registry = this._blobRegistries[modeKey];
+            if (registry) {
+                registry.revokeAll();
+            }
+
+            var nextUrls = {};
+            var nextSvgs = {};
+            var plotSlots = [
+                "iml_featureeffect_pdp_ice",
+                "multimodel_effect",
+                "iml_interaction",
+                "iml_featureimp",
+                "iml_surrogate",
+                "iml_shapley",
+                "lime",
+                "iml_shapley_contrast",
+                "lime_contrast",
+                "scatter",
+                "heatmap",
+                "ice",
+                "iml_featureeffect_ale"
+            ];
+
+            for (var s = 0; s < plotSlots.length; s++) {
+                var slot = plotSlots[s];
+                var svgSec = msg[slot];
+                var pngSec = msg[slot + "_png"];
+                if ((!svgSec || typeof svgSec !== "object") && (!pngSec || typeof pngSec !== "object")) {
+                    continue;
+                }
+                var mMap = Object.create(null);
+                if (pngSec && typeof pngSec === "object") {
+                    Object.keys(pngSec).forEach(function(k) {
+                        mMap[k] = true;
+                    });
+                }
+                if (svgSec && typeof svgSec === "object") {
+                    Object.keys(svgSec).forEach(function(k) {
+                        mMap[k] = true;
+                    });
+                }
+                var mNames = Object.keys(mMap);
+                for (var m = 0; m < mNames.length; m++) {
+                    var method = mNames[m];
+                    var sFeats = svgSec && svgSec[method];
+                    var pFeats = pngSec && pngSec[method];
+                    var fSet = Object.create(null);
+                    if (pFeats && typeof pFeats === "object") {
+                        Object.keys(pFeats).forEach(function(fk) {
+                            fSet[fk] = true;
+                        });
+                    }
+                    if (sFeats && typeof sFeats === "object") {
+                        Object.keys(sFeats).forEach(function(fk) {
+                            fSet[fk] = true;
+                        });
+                    }
+                    var fKeys = Object.keys(fSet);
+                    for (var f = 0; f < fKeys.length; f++) {
+                        var itemKey = fKeys[f];
+                        var rawPng = pFeats && typeof pFeats[itemKey] === "string" && isValidPlotPayload(pFeats[itemKey]) ? pFeats[itemKey] : "";
+                        var rawSvg = sFeats && typeof sFeats[itemKey] === "string" && isValidPlotPayload(sFeats[itemKey]) ? sFeats[itemKey] : "";
+                        var blobUrl = "";
+                        if (rawPng && registry) {
+                            blobUrl = registry.fromBase64(rawPng, "image/png");
+                        } else if (rawSvg && registry) {
+                            blobUrl = registry.fromBase64(rawSvg, "image/svg+xml");
+                        }
+                        if (!blobUrl) continue;
+                        if (!nextUrls[slot]) nextUrls[slot] = {};
+                        if (!nextUrls[slot][method]) nextUrls[slot][method] = {};
+                        nextUrls[slot][method][itemKey] = blobUrl;
+                        if (rawSvg) {
+                            nextSvgs[buildAssetKey(modeKey, slot, method, itemKey)] = rawSvg;
+                        }
+                    }
                 }
             }
-            return types;
-        },
-        getFeaturesForPlot(imageType, methodName) {
-            var byMethod = this.plotUrls && this.plotUrls[imageType];
-            var byFeat = byMethod && byMethod[methodName];
-            return byFeat && typeof byFeat === "object" ? Object.keys(byFeat) : [];
-        },
-        getPlotUrl(imageType, methodName, featureName) {
-            var byMethod = this.plotUrls && this.plotUrls[imageType];
-            var byFeat = byMethod && byMethod[methodName];
-            return byFeat && byFeat[featureName] ? byFeat[featureName] : "";
-        },
-        hasSvgAsset(imageType, methodName, featureName) {
-            return Boolean(this.svgAvailability && this.svgAvailability[buildAssetKey(imageType, methodName, featureName)]);
-        },
-        getSvgBase64ForAsset(imageType, methodName, featureName) {
-            if (!this._svgStore) {
-                return "";
+
+            // Sync interactionPair state with backend's resolved pair if needed
+            var struct = msg.structured || null;
+            if (modeKey === "interactions" && struct && struct.interactions) {
+                var iaModel = struct.interactions[this.activeModel] || struct.interactions[Object.keys(struct.interactions)[0]];
+                if (iaModel && iaModel.focalFeature && iaModel.partnerFeature) {
+                    this.interactionPair = [iaModel.focalFeature.remapped, iaModel.partnerFeature.remapped];
+                }
             }
-            var raw = this._svgStore[buildAssetKey(imageType, methodName, featureName)];
-            return typeof raw === "string" ? raw : "";
-        },
-        getSvgResolver(imageType, methodName, featureName) {
-            var key = buildAssetKey(imageType, methodName, featureName);
-            if (!this._svgResolvers) {
-                this._svgResolvers = Object.create(null);
+            if (modeKey === "local" && struct && struct.local) {
+                // Preserve any previously evaluated sample explanations so browsing/swapping samples stays instant
+                var prevLocalStruct = this.modeStates.local && this.modeStates.local.structured;
+                if (prevLocalStruct && prevLocalStruct.local && typeof prevLocalStruct.local === "object") {
+                    var locMethods = Object.keys(struct.local);
+                    for (var lmIdx = 0; lmIdx < locMethods.length; lmIdx++) {
+                        var lmKey = locMethods[lmIdx];
+                        var prevByM = prevLocalStruct.local[lmKey];
+                        var nextByM = struct.local[lmKey];
+                        if (prevByM && prevByM.samples && nextByM && nextByM.samples) {
+                            var prevSampleKeys = Object.keys(prevByM.samples);
+                            for (var psIdx = 0; psIdx < prevSampleKeys.length; psIdx++) {
+                                var pSid = prevSampleKeys[psIdx];
+                                if (!nextByM.samples[pSid]) {
+                                    nextByM.samples[pSid] = prevByM.samples[pSid];
+                                }
+                            }
+                        }
+                    }
+                }
+                var locModel = struct.local[this.activeModel] || struct.local[Object.keys(struct.local)[0]];
+                if (locModel && Array.isArray(locModel.selectedSampleIds) && locModel.selectedSampleIds.length > 0) {
+                    if (!this.activeSampleId || !locModel.samples || !locModel.samples[this.activeSampleId]) {
+                        this.activeSampleId = locModel.selectedSampleIds[0];
+                    }
+                }
             }
-            if (!this._svgResolvers[key]) {
-                var self = this;
-                this._svgResolvers[key] = function () {
-                    return self.getSvgBase64ForAsset(imageType, methodName, featureName);
-                };
+
+            if (modeKey === this.activeMode) {
+                this.pubLayerStale = false;
             }
-            return this._svgResolvers[key];
-        },
-        clearPlotAssets() {
-            this._isClearingPlots = true;
-            if (this._blobRegistry) {
-                this._blobRegistry.revokeAll();
-            }
-            this._svgStore = Object.create(null);
-            this._svgResolvers = Object.create(null);
-            this.plotUrls = Object.freeze({});
-            this.svgAvailability = Object.freeze({});
-            this.activeModelTab = "";
-            this.activeModelTabPlots = {};
-            this.activeModelTabPlotsFeature = {};
-            this.responseMethods = [];
-            this.saveObjectHash = "";
-            this.plotsStale = false;
-            this.isPlotCached = false;
-            this.plotCachedAt = 0;
-            this.$nextTick(() => {
-                this._isClearingPlots = false;
+
+            this.$set(this.modeStates, modeKey, {
+                structured: struct ? Object.freeze(struct) : null,
+                urls: Object.freeze(nextUrls),
+                svgs: nextSvgs,
+                saveHash: typeof msg.saveObjectHash === "string" ? msg.saveObjectHash : "",
+                cached: Boolean(wasCached),
+                cachedAt: cachedAt || 0
             });
+            this.persistState();
         },
-        cancelPlotRequest() {
+        cancelPlotRequest: function() {
             this._reqSeq += 1;
             if (this._cancelSource) {
                 this._cancelSource.cancel("Cancelled by user");
                 this._cancelSource = null;
             }
             this.loadingPlot = false;
-            this.$message({
-                type: "info",
-                message: "Plot request cancelled. Note: the single-threaded R plot server may still finish the active job in the background.",
-                duration: 5000,
+        },
+
+        // ------------------------------------------------------------------
+        // Mode & Control Handlers
+        // ------------------------------------------------------------------
+        handleModeChange: function(nextMode) {
+            if (nextMode === this.activeMode) return;
+            this.activeMode = nextMode;
+            if (nextMode === "interactions" || nextMode === "local") {
+                this.compareModels = false;
+            }
+            this.persistState();
+            if (!this.modeStates[nextMode] || !this.modeStates[nextMode].structured) {
+                this.fetchActiveMode(false);
+            }
+        },
+        handleTargetClassChange: function(nextClass) {
+            if (!nextClass || nextClass === this.targetClass) return;
+            this.targetClass = nextClass;
+            this.clearAllModeCaches();
+            var self = this;
+            this.fetchSamplesDirectory(false).then(function() {
+                self.fetchActiveMode(false);
             });
         },
-        isHeavyInterpretationJob() {
-            var modelCount = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs.length : 0;
-            if (modelCount > 2) {
-                return true;
+        handleEffectTypeChange: function(nextType) {
+            this.effectType = nextType;
+            this.persistState();
+            // Interactive ECharts switches instantly (0 ms); only re-render R if viewing Publication SVG!
+            if (this.stageView !== "interactive") {
+                this.fetchActiveMode(false);
             }
-            var selectedPlots = Array.isArray(this.settingsForm.selectedPlots) ? this.settingsForm.selectedPlots : [];
-            var hasPairwise = selectedPlots.some(function (p) {
-                return PAIRWISE_OR_INTERACTION_PLOTS.indexOf(p) !== -1;
-            });
-            var featureCount = Array.isArray(this.settingsForm.displayVariableImportance)
-                ? this.settingsForm.displayVariableImportance.length
-                : 0;
-            return Boolean(hasPairwise && featureCount > 3);
         },
-        redrawImage(forceRefresh) {
-            var shouldForce = forceRefresh === true;
-            if (this.isTabDisabled !== false) {
-                return;
+        handleSurfaceTypeChange: function(nextSurf) {
+            this.surfaceType = nextSurf;
+            this.persistState();
+            if (this.stageView !== "interactive") {
+                this.fetchActiveMode(false);
             }
-            if (this.settingsForm.selectedPlots.length === 0) {
-                this.$message({
-                    type: "warning",
-                    message: "Please select at least one plot type.",
+        },
+        handleSelectedFeaturesChange: function(nextFeats) {
+            var clean = Array.isArray(nextFeats) ? nextFeats.slice(0, 12) : [];
+            if (clean.length === 0 && this.effectiveFeatureCatalog.length > 0) {
+                clean = [this.effectiveFeatureCatalog[0].remapped];
+            }
+            this.selectedFeatures = clean;
+            if (clean.indexOf(this.activeFeature) === -1) {
+                this.activeFeature = clean[0] || "";
+            }
+            // Check if all selected features are already present in modeStates.effects
+            var effStruct = this.modeStates.effects.structured;
+            var mEffs = effStruct && effStruct.effects ? effStruct.effects[this.activeModel] : null;
+            var allLoaded =
+                mEffs &&
+                clean.every(function(k) {
+                    return Boolean(mEffs[k]);
                 });
+            this.persistState();
+            if (!allLoaded) {
+                this.fetchActiveMode(false);
+            }
+        },
+        handlePresetTopFeatures: function(count) {
+            var n = Math.min(count || 3, this.effectiveFeatureCatalog.length);
+            var top = this.effectiveFeatureCatalog.slice(0, n).map(function(f) {
+                return f.remapped;
+            });
+            if (top.length > 0) {
+                this.handleSelectedFeaturesChange(top);
+            }
+        },
+        handleInteractionPairChange: function(pair) {
+            if (!Array.isArray(pair) || pair.length < 2 || !pair[0] || !pair[1]) return;
+            this.interactionPair = [pair[0], pair[1]];
+            this.activeMode = "interactions";
+            this.fetchActiveMode(false);
+        },
+        handleSurrogateDepthChange: function(depth) {
+            this.surrogateDepth = Number(depth) || 3;
+            this.fetchActiveMode(false);
+        },
+        handleLayerFlagsChange: function(flags) {
+            if (!flags || typeof flags !== "object") {
                 return;
             }
-
-            if (this.selectedTwoDimLabels.length > 0 && this.settingsForm.displayVariableImportance.length === 1) {
-                this.$message({
-                    type: "warning",
-                    message: this.selectedTwoDimLabels.join(" & ") + " require at least 2 features. Please pick one more variable or clear Vars to auto-select.",
-                });
-                return;
-            }
-
-            if (this.isHeavyInterpretationJob()) {
-                this.$confirm(
-                    "Running interpretation on more than 2 models or pairwise interaction plots with more than 3 features can take several minutes. Continue?",
-                    "Confirm Heavy Computation",
-                    {
-                        confirmButtonText: "Run",
-                        cancelButtonText: "Cancel",
-                        type: "warning",
-                    }
-                )
-                    .then(() => {
-                        this.explainBannerText = "";
-                        this.handleFetchModelInterpretationPlot(shouldForce);
-                    })
-                    .catch(() => {
-                        this.$message({
-                            type: "info",
-                            message: "Redraw cancelled",
-                        });
-                    });
+            this.layerFlags = Object.assign({}, this.layerFlags, flags);
+            this.persistState();
+            if (this.stageView !== "interactive") {
+                this.fetchActiveMode(false);
             } else {
-                this.explainBannerText = "";
-                this.handleFetchModelInterpretationPlot(shouldForce);
+                this.pubLayerStale = true;
             }
         },
-        downloadRawData() {
-            if (!this.saveObjectHash) {
+        handleSelectSample: function(sampleId) {
+            if (!sampleId) return;
+            this.activeSampleId = sampleId;
+            this.persistState();
+            var locStruct = this.modeStates.local.structured;
+            var byM = locStruct && locStruct.local ? locStruct.local[this.activeModel] : null;
+            var needA = !byM || !byM.samples || !byM.samples[sampleId];
+            var needB = Boolean(this.compareSampleId && (!byM || !byM.samples || !byM.samples[this.compareSampleId]));
+            var needContrastPub = false;
+            if (this.compareSampleId && this.compareSampleId !== sampleId) {
+                var pairKey = sanitizeKeyJs(sampleId) + "_vs_" + sanitizeKeyJs(this.compareSampleId);
+                var urls = this.modeStates.local.urls || {};
+                var hasContrastPub =
+                    urls.iml_shapley_contrast &&
+                    urls.iml_shapley_contrast[this.activeModel] &&
+                    Boolean(urls.iml_shapley_contrast[this.activeModel][pairKey]);
+                if (!hasContrastPub) {
+                    if (this.stageView !== "interactive") {
+                        needContrastPub = true;
+                    } else {
+                        this.pubLayerStale = true;
+                    }
+                }
+            }
+            if (needA || needB || needContrastPub) {
+                this.fetchActiveMode(false);
+            }
+        },
+        handleSelectCompareSample: function(sampleId) {
+            var nextCmp = sampleId ? String(sampleId) : "";
+            if (nextCmp && nextCmp === this.activeSampleId) {
                 return;
             }
-            const downloadLink =
-                this.$store.getters.user_settings_server_address_plots +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(this.saveObjectHash);
-            window.open(downloadLink, "_blank");
+            this.compareSampleId = nextCmp;
+            this.persistState();
+            if (!nextCmp) {
+                return;
+            }
+            var locStruct = this.modeStates.local.structured;
+            var byM = locStruct && locStruct.local ? locStruct.local[this.activeModel] : null;
+            var hasBoth =
+                byM &&
+                byM.samples &&
+                Boolean(byM.samples[this.activeSampleId]) &&
+                Boolean(byM.samples[nextCmp]);
+            var pairKey = sanitizeKeyJs(this.activeSampleId) + "_vs_" + sanitizeKeyJs(nextCmp);
+            var urls = this.modeStates.local.urls || {};
+            var hasContrastPub =
+                urls.iml_shapley_contrast &&
+                urls.iml_shapley_contrast[this.activeModel] &&
+                Boolean(urls.iml_shapley_contrast[this.activeModel][pairKey]);
+            if (!hasBoth || (this.stageView !== "interactive" && !hasContrastPub)) {
+                this.fetchActiveMode(false);
+            } else if (!hasContrastPub) {
+                this.pubLayerStale = true;
+            }
         },
-        buildPlotQuery() {
-            return {
-                resampleID: this.selectedFeatureSetId,
-                modelsIDs: JSON.stringify(this.selectedModelsIDs),
-                settings: Object.assign({}, this.settingsForm, {
-                    displayVariableImportance: Array.isArray(this.settingsForm.displayVariableImportance)
-                        ? this.settingsForm.displayVariableImportance.slice()
-                        : [],
-                    selectedPlots: Array.isArray(this.settingsForm.selectedPlots)
-                        ? this.settingsForm.selectedPlots.slice()
-                        : [],
-                    selectedOutcomeOptionsIDs: Array.isArray(this.selectedOutcomeOptionsIDs)
-                        ? this.selectedOutcomeOptionsIDs.slice()
-                        : [0],
-                }),
+        handleSwapSamples: function(pair) {
+            if (!Array.isArray(pair) || pair.length < 2 || !pair[0] || !pair[1]) {
+                return;
+            }
+            this.activeSampleId = String(pair[0]);
+            this.compareSampleId = String(pair[1]);
+            this.persistState();
+            var pairKey = sanitizeKeyJs(this.activeSampleId) + "_vs_" + sanitizeKeyJs(this.compareSampleId);
+            var urls = this.modeStates.local.urls || {};
+            var hasContrastPub =
+                urls.iml_shapley_contrast &&
+                urls.iml_shapley_contrast[this.activeModel] &&
+                Boolean(urls.iml_shapley_contrast[this.activeModel][pairKey]);
+            if (this.stageView !== "interactive" && !hasContrastPub) {
+                this.fetchActiveMode(false);
+            } else if (!hasContrastPub) {
+                this.pubLayerStale = true;
+            }
+        },
+        handleJumpToInteraction: function(focalRemapped) {
+            var partner = "";
+            for (var i = 0; i < this.effectiveFeatureCatalog.length; i++) {
+                if (this.effectiveFeatureCatalog[i].remapped !== focalRemapped) {
+                    partner = this.effectiveFeatureCatalog[i].remapped;
+                    break;
+                }
+            }
+            this.activeMode = "interactions";
+            this.compareModels = false;
+            if (focalRemapped && partner) {
+                this.interactionPair = [focalRemapped, partner];
+            }
+            this.fetchActiveMode(false);
+        },
+        handleJumpToFeatureEffect: function(featRemapped) {
+            if (!featRemapped) return;
+            if (this.selectedFeatures.indexOf(featRemapped) === -1) {
+                this.selectedFeatures = [featRemapped].concat(this.selectedFeatures).slice(0, 8);
+            }
+            this.activeFeature = featRemapped;
+            this.activeMode = "effects";
+            var effStruct = this.modeStates.effects.structured;
+            var mEffs = effStruct && effStruct.effects ? effStruct.effects[this.activeModel] : null;
+            if (!mEffs || !mEffs[featRemapped]) {
+                this.fetchActiveMode(false);
+            }
+        },
+        handleExplainTopFromGlobal: function() {
+            var glStruct = this.modeStates.global.structured;
+            var gl = glStruct && glStruct.global ? glStruct.global[this.activeModel] : null;
+            var imp = gl && Array.isArray(gl.permutationImportance) ? gl.permutationImportance : [];
+            var top3 = imp.slice(0, 3).map(function(r) {
+                return r.remapped;
+            });
+            if (top3.length > 0) {
+                this.selectedFeatures = top3;
+                this.activeFeature = top3[0];
+                this.activeMode = "effects";
+                this.fetchActiveMode(false);
+            }
+        },
+        handleDownloadCsv: function() {
+            if (!this.activeCsvHash) return;
+            downloadSavedObject(this.activeCsvHash, "pandora_model_interpretation_" + this.activeMode + ".csv").catch(function() {});
+        },
+        handleDownloadRData: function() {
+            if (!this.activeSaveObjectHash) return;
+            downloadSavedObject(this.activeSaveObjectHash).catch(function() {});
+        },
+        resetStyleDefaults: function() {
+            this.styleSettings = Object.assign({}, DEFAULT_STYLE_SETTINGS);
+            this.persistState();
+        },
+        handleApplyPublicationStyling: function() {
+            if (this.stageView === "interactive") {
+                this.stageView = "split";
+            }
+            this.fetchActiveMode(true);
+        },
+
+        // ------------------------------------------------------------------
+        // Closed-Loop Explain Features Handoff (VarImp / SAMR / PredictCohort)
+        // ------------------------------------------------------------------
+        queueExplainRequest: function(req) {
+            if (!req || typeof req !== "object") return;
+            var reqId = req.id !== undefined && req.id !== null ? String(req.id) : "";
+            if (reqId && reqId === this._lastHandledExplainId) return;
+            this._pendingExplainReq = req;
+            if (this.isActive && !this.isTabDisabled) {
+                var isSampleReq = Boolean((req.sampleId && String(req.sampleId).trim()) || req.mode === "local");
+                if (this.effectiveFeatureCatalog.length > 0 && (!isSampleReq || Boolean(this.overview))) {
+                    this.applyExplainRequest(req);
+                } else {
+                    this.bootstrapWorkbench();
+                }
+            }
+        },
+        applyExplainRequest: function(req) {
+            if (!req || typeof req !== "object") return;
+            var reqId = req.id !== undefined && req.id !== null ? String(req.id) : "";
+            if (reqId) {
+                this._lastHandledExplainId = reqId;
+            }
+            this._pendingExplainReq = null;
+
+            var cat = this.effectiveFeatureCatalog;
+            var lookup = Object.create(null);
+            for (var i = 0; i < cat.length; i++) {
+                var fc = cat[i];
+                lookup[fc.remapped] = fc.remapped;
+                lookup[fc.remapped.toLowerCase()] = fc.remapped;
+                lookup[fc.display] = fc.remapped;
+                lookup[fc.display.toLowerCase()] = fc.remapped;
+                lookup[fc.original] = fc.remapped;
+                lookup[fc.original.toLowerCase()] = fc.remapped;
+            }
+
+            var rawFeats = Array.isArray(req.features) ? req.features : [];
+            var matched = [];
+            var seen = Object.create(null);
+            for (var j = 0; j < rawFeats.length; j++) {
+                var tok = String(rawFeats[j] || "").trim();
+                if (!tok) continue;
+                var hit = lookup[tok] || lookup[tok.toLowerCase()] || lookup[sanitizeKeyJs(tok)];
+                if (hit && !seen[hit]) {
+                    seen[hit] = true;
+                    matched.push(hit);
+                }
+            }
+            var usedFallback = false;
+            if (matched.length === 0 && cat.length > 0) {
+                usedFallback = true;
+                matched = cat.slice(0, Math.min(3, cat.length)).map(function(x) {
+                    return x.remapped;
+                });
+            }
+
+            var srcMap = {
+                varImp: "Variable Importance",
+                variableImportanceTab: "Variable Importance",
+                consensus: "Consensus Biomarkers",
+                samr: "SAM Analysis",
+                samrAnalysisTab: "SAM Analysis",
+                rocAnalysisTab: "ROC & Diagnostic Evaluation",
+                PredictCohortDialog: "External Validation"
             };
-        },
-        /** Silent IndexedDB cache peek so previously generated IML/PDP plots restore without triggering R */
-        peekCachedPlot() {
-            if (
-                this.isTabDisabled ||
-                !this._isViewActive ||
-                this.loadingPlot ||
-                !this.selectedFeatureSetId ||
-                !Array.isArray(this.selectedModelsIDs) ||
-                this.selectedModelsIDs.length === 0 ||
-                !Array.isArray(this.settingsForm.selectedPlots) ||
-                this.settingsForm.selectedPlots.length === 0
-            ) {
-                return;
-            }
-            var query = this.buildPlotQuery();
-            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
-            var cacheKey = "";
-            try {
-                cacheKey = buildPlotCacheKey(userId, "/plots/model-interpretation/render-plot", query);
-            } catch (e) {
-                return;
-            }
-            if (!cacheKey) {
-                return;
-            }
-            var peekSeq = this._peekSeq + 1;
-            this._peekSeq = peekSeq;
-            var reqSeq = this._reqSeq;
+            var srcLabel = srcMap[req.source] || (req.source && req.source !== "manual" ? req.source : "");
 
-            Promise.resolve(getCachedPlotResponse(cacheKey))
-                .then((entry) => {
-                    if (peekSeq !== this._peekSeq || reqSeq !== this._reqSeq || this.loadingPlot || !this._blobRegistry) {
-                        return;
-                    }
-                    if (!entry || typeof entry !== "object") {
-                        return;
-                    }
-                    var cachedResponse = entry.response ? entry.response : entry.data ? { data: entry.data } : null;
-                    var respData = cachedResponse && cachedResponse.data ? cachedResponse.data.message : null;
-                    if (!hasAnyValidInterpretationPayload(respData)) {
-                        return;
-                    }
-                    var cachedAt = typeof entry.cachedAt === "number" ? entry.cachedAt : 0;
-                    this.plotErrorMessage = "";
-                    this.plotsStale = false;
-                    this.applyInterpretationResponse(cachedResponse, true, cachedAt);
-                })
-                .catch(() => {
-                    // Silent cache peek failure must never disturb UI or trigger R server load
-                });
-        },
-        applyInterpretationResponse(response, wasCached, cachedAt) {
-            const respData = response && response.data ? response.data.message : null;
-
-            // Snapshot preferred tabs before clearing existing plot assets
-            var desiredModelTab = this.activeModelTab || this._savedActiveModelTab || "";
-            var desiredModelTabPlots = Object.assign(
-                {},
-                sanitizeStringMap(this._savedActiveModelTabPlots),
-                sanitizeStringMap(this.activeModelTabPlots)
-            );
-            var desiredModelTabPlotsFeature = Object.assign(
-                {},
-                sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
-                sanitizeStringMap(this.activeModelTabPlotsFeature)
-            );
-
-            this.clearPlotAssets();
-
-            var nextUrls = {};
-            var svgAvailMap = {};
-            var methods = [];
-            var methodsSeen = Object.create(null);
-            var nextActivePlots = {};
-            var nextActiveFeatures = {};
-
-            if (respData && typeof respData === "object") {
-                var respKeys = Object.keys(respData);
-                // Collect base plot types (ignoring saveObjectHash and *_png suffixes)
-                var baseTypes = [];
-                var baseSeen = Object.create(null);
-                for (var r = 0; r < respKeys.length; r++) {
-                    var rk = respKeys[r];
-                    if (rk === "saveObjectHash") {
-                        continue;
-                    }
-                    var base = rk.length > 4 && rk.slice(-4) === "_png" ? rk.slice(0, -4) : rk;
-                    if (!baseSeen[base]) {
-                        baseSeen[base] = true;
-                        baseTypes.push(base);
-                    }
-                }
-
-                for (var b = 0; b < baseTypes.length; b++) {
-                    var imageType = baseTypes[b];
-                    var svgSection = respData[imageType];
-                    var pngSection = respData[imageType + "_png"];
-
-                    var methodKeysSet = Object.create(null);
-                    var collectMethodKeys = function (sec) {
-                        if (!sec || typeof sec !== "object") {
-                            return;
-                        }
-                        Object.keys(sec).forEach(function (mk) {
-                            if (sec[mk] && typeof sec[mk] === "object") {
-                                methodKeysSet[mk] = true;
-                            }
-                        });
-                    };
-                    collectMethodKeys(pngSection);
-                    collectMethodKeys(svgSection);
-
-                    var methodList = Object.keys(methodKeysSet);
-                    for (var m = 0; m < methodList.length; m++) {
-                        var methodName = methodList[m];
-                        var svgFeatMap = svgSection && typeof svgSection === "object" ? svgSection[methodName] : null;
-                        var pngFeatMap = pngSection && typeof pngSection === "object" ? pngSection[methodName] : null;
-
-                        var featSet = Object.create(null);
-                        var featOrder = [];
-                        var pushFeats = function (fmap) {
-                            if (!fmap || typeof fmap !== "object") {
-                                return;
-                            }
-                            Object.keys(fmap).forEach(function (fk) {
-                                if (!featSet[fk] && typeof fmap[fk] === "string" && isValidPlotPayload(fmap[fk])) {
-                                    featSet[fk] = true;
-                                    featOrder.push(fk);
-                                }
-                            });
-                        };
-                        pushFeats(pngFeatMap);
-                        pushFeats(svgFeatMap);
-
-                        for (var f = 0; f < featOrder.length; f++) {
-                            var featName = featOrder[f];
-                            var rawSvg = svgFeatMap && typeof svgFeatMap[featName] === "string" && isValidPlotPayload(svgFeatMap[featName]) ? svgFeatMap[featName] : "";
-                            var rawPng = pngFeatMap && typeof pngFeatMap[featName] === "string" && isValidPlotPayload(pngFeatMap[featName]) ? pngFeatMap[featName] : "";
-
-                            var displayUrl = "";
-                            if (rawPng) {
-                                displayUrl = this._blobRegistry.fromBase64(rawPng, "image/png");
-                            } else if (rawSvg) {
-                                displayUrl = this._blobRegistry.fromBase64(rawSvg, "image/svg+xml");
-                            }
-                            if (!displayUrl) {
-                                continue;
-                            }
-
-                            if (rawSvg) {
-                                var assetKey = buildAssetKey(imageType, methodName, featName);
-                                this._svgStore[assetKey] = rawSvg;
-                                svgAvailMap[assetKey] = true;
-                            }
-
-                            if (!nextUrls[imageType]) {
-                                nextUrls[imageType] = {};
-                            }
-                            if (!nextUrls[imageType][methodName]) {
-                                nextUrls[imageType][methodName] = {};
-                            }
-                            nextUrls[imageType][methodName][featName] = displayUrl;
-
-                            if (!methodsSeen[methodName]) {
-                                methodsSeen[methodName] = true;
-                                methods.push(methodName);
-                            }
-                            if (!nextActivePlots[methodName]) {
-                                nextActivePlots[methodName] = imageType + "_" + methodName;
-                            }
-                            var tabFeatKey = imageType + "_" + methodName;
-                            if (!nextActiveFeatures[tabFeatKey]) {
-                                nextActiveFeatures[tabFeatKey] = tabFeatKey + "_" + featName;
-                            }
+            // Sample-level handoff (e.g., from ROC Cutoff / Misclassified Sample or Regression Residual Outlier click)
+            if ((req.sampleId && String(req.sampleId).trim()) || req.mode === "local") {
+                var targetSample = req.sampleId ? String(req.sampleId).trim() : "";
+                if (req.model && typeof req.model === "string") {
+                    var validModels = Array.isArray(this.rankedModels) ? this.rankedModels : [];
+                    for (var mIdx = 0; mIdx < validModels.length; mIdx++) {
+                        var mRow = validModels[mIdx];
+                        if (mRow && (mRow.method === req.model || String(mRow.modelID) === req.model)) {
+                            this.activeModel = mRow.method;
+                            break;
                         }
                     }
                 }
-
-                if (typeof respData.saveObjectHash === "string" && respData.saveObjectHash.length > 0) {
-                    this.saveObjectHash = respData.saveObjectHash;
+                this.activeMode = "local";
+                this.compareModels = false;
+                this.compareSampleId = "";
+                if (targetSample) {
+                    this.activeSampleId = targetSample;
                 }
-            }
-
-            this.plotUrls = Object.freeze(nextUrls);
-            this.svgAvailability = Object.freeze(svgAvailMap);
-            this.responseMethods = methods;
-            this.isPlotCached = Boolean(wasCached) && methods.length > 0;
-            this.plotCachedAt = this.isPlotCached && typeof cachedAt === "number" ? cachedAt : 0;
-
-            // Re-apply preferred method / plot / feature tabs when still available in the response
-            var resolvedModelTab =
-                desiredModelTab && methods.indexOf(desiredModelTab) !== -1 ? desiredModelTab : methods[0] || "";
-            var preferredPlotTypeOnce = this._preferredPlotTypeOnce || "";
-            this._preferredPlotTypeOnce = "";
-            var allPlotTypes = Object.keys(nextUrls);
-            for (var mi = 0; mi < methods.length; mi++) {
-                var mName = methods[mi];
-                var availablePlotTabs = [];
-                for (var ti = 0; ti < allPlotTypes.length; ti++) {
-                    var pType = allPlotTypes[ti];
-                    var byMethodObj = nextUrls[pType] && nextUrls[pType][mName];
-                    if (byMethodObj && Object.keys(byMethodObj).length > 0) {
-                        var pTabKey = pType + "_" + mName;
-                        availablePlotTabs.push(pTabKey);
-                        var availableFeatTabs = Object.keys(byMethodObj).map(function (fn) {
-                            return pTabKey + "_" + fn;
-                        });
-                        var prefFeat = desiredModelTabPlotsFeature[pTabKey];
-                        if (prefFeat && availableFeatTabs.indexOf(prefFeat) !== -1) {
-                            nextActiveFeatures[pTabKey] = prefFeat;
-                        }
-                    }
+                this.explainBannerText =
+                    "Explaining holdout sample " +
+                    (targetSample || this.activeSampleId || "1") +
+                    (srcLabel ? " from " + srcLabel : "") +
+                    " (Shapley & LIME attribution).";
+                if (!this.cohortSamples || this.cohortSamples.length === 0) {
+                    this.fetchSamplesDirectory(false);
                 }
-                var forcedPlotTab = preferredPlotTypeOnce ? preferredPlotTypeOnce + "_" + mName : "";
-                var prefPlot = desiredModelTabPlots[mName];
-                if (forcedPlotTab && availablePlotTabs.indexOf(forcedPlotTab) !== -1) {
-                    nextActivePlots[mName] = forcedPlotTab;
-                } else if (prefPlot && availablePlotTabs.indexOf(prefPlot) !== -1) {
-                    nextActivePlots[mName] = prefPlot;
-                }
-            }
-
-            this.activeModelTab = resolvedModelTab;
-            this.activeModelTabPlots = nextActivePlots;
-            this.activeModelTabPlotsFeature = nextActiveFeatures;
-            if (resolvedModelTab) {
-                this._savedActiveModelTab = resolvedModelTab;
-            }
-            this._savedActiveModelTabPlots = Object.assign(
-                {},
-                sanitizeStringMap(this._savedActiveModelTabPlots),
-                sanitizeStringMap(nextActivePlots)
-            );
-            this._savedActiveModelTabPlotsFeature = Object.assign(
-                {},
-                sanitizeStringMap(this._savedActiveModelTabPlotsFeature),
-                sanitizeStringMap(nextActiveFeatures)
-            );
-            this._isClearingPlots = false;
-            this.persistImlState();
-
-            if (methods.length === 0) {
-                this.plotErrorMessage = "No interpretation plots were returned for the selected models and options.";
-            }
-        },
-        handleFetchModelInterpretationPlot(forceRefresh) {
-            if (this._cancelSource) {
-                this._cancelSource.cancel("Superseded model interpretation request");
-            }
-            var source = axios.CancelToken.source();
-            this._cancelSource = source;
-            var reqSeq = this._reqSeq + 1;
-            this._reqSeq = reqSeq;
-            this._peekSeq += 1;
-
-            this.loadingPlot = true;
-            this.plotErrorMessage = "";
-            this.plotsStale = false;
-
-            var shouldForce = forceRefresh === true;
-            var query = this.buildPlotQuery();
-            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
-
-            withPlotCache(
-                "/plots/model-interpretation/render-plot",
-                query,
-                function () {
-                    return fetchModelInterpretationPlot(query, { cancelToken: source.token });
-                },
-                { forceRefresh: shouldForce, userId: userId }
-            )
-                .then((result) => {
-                    if (reqSeq !== this._reqSeq) {
-                        return;
-                    }
-                    this._cancelSource = null;
-                    var response = result && result.response ? result.response : result;
-                    var wasCached = Boolean(result && result.cached);
-                    var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
-
-                    this.applyInterpretationResponse(response, wasCached, cachedAt);
-                    this.loadingPlot = false;
-                })
-                .catch((error) => {
-                    if (axios.isCancel(error)) {
-                        return;
-                    }
-                    if (reqSeq !== this._reqSeq) {
-                        return;
-                    }
-                    this._cancelSource = null;
-                    console.error("API call failed:", error);
-                    this.plotErrorMessage = this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
-                        type: "error",
-                    });
-                    this.loadingPlot = false;
-                });
-        },
-        downloadPlotImage(imageType, methodName, featureName) {
-            if (!this._svgStore) {
+                this.fetchActiveMode(false);
                 return;
             }
-            var svgB64 = this._svgStore[buildAssetKey(imageType, methodName, featureName)];
-            if (!svgB64) {
-                return;
+
+            if (matched.length > 0) {
+                this.selectedFeatures = matched.slice(0, 6);
+                this.activeFeature = matched[0];
             }
-            var fileName = this.$options.name + "_" + imageType + "_" + methodName + "_" + featureName + ".svg";
-            var ok = downloadBase64Svg(svgB64, fileName);
-            if (!ok) {
-                this.$message.error("Unable to export SVG file.");
+            this.activeMode = "effects";
+            this.compareModels = false;
+
+            var noun = matched.length === 1 ? "biomarker" : "biomarkers";
+            if (rawFeats.length > 0 && usedFallback) {
+                this.explainBannerText =
+                    "Requested " +
+                    (srcLabel ? srcLabel + " " : "") +
+                    "features were not in the active model subset — showing top " +
+                    matched.length +
+                    " consensus " +
+                    noun +
+                    ".";
+            } else {
+                this.explainBannerText =
+                    "Explaining " + matched.length + " " + noun + (srcLabel ? " from " + srcLabel : "") + " (1D PDP + ICE).";
             }
-        },
+
+            this.fetchActiveMode(false);
+        }
     },
     watch: {
-        explainFeaturesRequest(newReq) {
-            if (!newReq || typeof newReq !== "object") {
-                return;
+        explainFeaturesRequest: function(newReq) {
+            if (newReq && typeof newReq === "object") {
+                this.queueExplainRequest(newReq);
             }
-            var nextId = typeof newReq.id !== "undefined" && newReq.id !== null ? String(newReq.id) : "";
-            if (nextId && nextId === this._lastHandledExplainReqId) {
-                return;
-            }
-            this.queueExplainFeaturesRequest(newReq);
         },
-        isActive(active) {
-            this._isViewActive = Boolean(active);
-            if (!active || this.isTabDisabled) {
-                return;
-            }
-            if (this.explainFeaturesRequest && typeof this.explainFeaturesRequest === "object") {
-                var propId =
-                    typeof this.explainFeaturesRequest.id !== "undefined" && this.explainFeaturesRequest.id !== null
-                        ? String(this.explainFeaturesRequest.id)
-                        : "";
-                if (!propId || propId !== this._lastHandledExplainReqId) {
-                    this.queueExplainFeaturesRequest(this.explainFeaturesRequest);
-                    return;
+        isActive: function(active) {
+            if (active && !this.isTabDisabled) {
+                if (this._pendingExplainReq) {
+                    this.bootstrapWorkbench();
+                } else if (!this.overview || !this.currentModeState.structured) {
+                    this.bootstrapWorkbench();
                 }
             }
-            if (this._pendingExplainReq) {
-                this._varsDirty = false;
-                this.ensureFullImportanceVarsLoaded();
-                return;
-            }
-            if (this._varsDirty) {
-                this._varsDirty = false;
-                this.ensureFullImportanceVarsLoaded();
-            } else if (this.responseMethods.length === 0 && !this.loadingVars) {
-                this.ensureFullImportanceVarsLoaded();
-            }
-            if (this._cachePeekDirty || this.responseMethods.length === 0) {
-                this._cachePeekDirty = false;
-                this.peekCachedPlot();
+        },
+        selectedModelsIDs: function(newIds) {
+            var nextSig = arraySig(newIds);
+            if (nextSig === this._lastModelsSig) return;
+            this._lastModelsSig = nextSig;
+            this.overview = null;
+            this.clearAllModeCaches();
+            if (this.isActive && !this.isTabDisabled) {
+                this.bootstrapWorkbench();
+            } else {
+                this.plotsStale = true;
             }
         },
-        activeModelTab(val) {
-            if (this._isHydratingIml || this._isClearingPlots) {
-                return;
-            }
-            if (typeof val === "string" && val && this.responseMethods.indexOf(val) !== -1) {
-                this._savedActiveModelTab = val;
-                this.persistImlState();
+        stageView: function(nextView) {
+            this.persistState();
+            if (nextView !== "interactive" && this.pubLayerStale) {
+                this.pubLayerStale = false;
+                this.fetchActiveMode(false);
             }
         },
-        activeModelTabPlots: {
+        selectedFeatureSetId: function(newSplit) {
+            var nextId = Number(newSplit) || 0;
+            if (nextId === this._lastSplitId) return;
+            this._lastSplitId = nextId;
+            this.overview = null;
+            this.targetClass = "";
+            this.selectedFeatures = [];
+            this.activeFeature = "";
+            this.interactionPair = [];
+            this.activeSampleId = "";
+            this.compareSampleId = "";
+            this.clearAllModeCaches();
+            this.hydrateState();
+            if (this.isActive && !this.isTabDisabled) {
+                this.bootstrapWorkbench();
+            }
+        },
+        styleSettings: {
             deep: true,
-            handler(val) {
-                if (this._isHydratingIml || this._isClearingPlots || this.responseMethods.length === 0) {
-                    return;
-                }
-                var clean = sanitizeStringMap(val);
-                if (Object.keys(clean).length > 0) {
-                    this._savedActiveModelTabPlots = Object.assign({}, sanitizeStringMap(this._savedActiveModelTabPlots), clean);
-                    this.persistImlState();
-                }
-            },
-        },
-        activeModelTabPlotsFeature: {
-            deep: true,
-            handler(val) {
-                if (this._isHydratingIml || this._isClearingPlots || this.responseMethods.length === 0) {
-                    return;
-                }
-                var clean = sanitizeStringMap(val);
-                if (Object.keys(clean).length > 0) {
-                    this._savedActiveModelTabPlotsFeature = Object.assign({}, sanitizeStringMap(this._savedActiveModelTabPlotsFeature), clean);
-                    this.persistImlState();
-                }
-            },
-        },
-        settingsForm: {
-            deep: true,
-            handler() {
-                if (!this._isHydratingIml && this._debouncedPersist) {
+            handler: function() {
+                if (this._debouncedPersist) {
                     this._debouncedPersist();
                 }
-            },
-        },
-        selectedModelsIDs(newVal) {
-            var nextSig = arraySig(newVal);
-            if (nextSig === this._lastModelsSig) {
-                return;
             }
-            this._lastModelsSig = nextSig;
-            this._varsCacheKey = "";
-            this._varsInFlightKey = "";
-            if (this.responseMethods.length > 0) {
-                this.plotsStale = true;
-            }
-            if (this._isViewActive && !this.isTabDisabled) {
-                this.ensureFullImportanceVarsLoaded();
-                if (!this._pendingExplainReq) {
-                    this.peekCachedPlot();
-                }
-            } else {
-                this._varsDirty = true;
-                this._cachePeekDirty = true;
-            }
-        },
-        selectedOutcomeOptionsIDs(newVal) {
-            var nextSig = arraySig(newVal);
-            if (nextSig === this._lastOutcomeSig) {
-                return;
-            }
-            this._lastOutcomeSig = nextSig;
-            this._varsCacheKey = "";
-            this._varsInFlightKey = "";
-            if (this.responseMethods.length > 0) {
-                this.plotsStale = true;
-            }
-            if (this._isViewActive && !this.isTabDisabled) {
-                this.ensureFullImportanceVarsLoaded();
-                if (!this._pendingExplainReq) {
-                    this.peekCachedPlot();
-                }
-            } else {
-                this._varsDirty = true;
-                this._cachePeekDirty = true;
-            }
-        },
-        selectedFeatureSetId(newVal) {
-            var nextSplit = Number(newVal) || 0;
-            if (nextSplit === this._lastSplitId) {
-                return;
-            }
-            this._lastSplitId = nextSplit;
-            this._varsCacheKey = "";
-            this._varsInFlightKey = "";
-            this._autoSeededKey = "";
-            this.fullImportanceRows = [];
-            this.clearPlotAssets();
-            this.plotErrorMessage = "";
-            if (!this._pendingExplainReq) {
-                this.explainBannerText = "";
-            }
-            this.hydrateImlState();
-            if (this._isViewActive && !this.isTabDisabled) {
-                this.ensureFullImportanceVarsLoaded();
-                if (!this._pendingExplainReq) {
-                    this.peekCachedPlot();
-                }
-            } else {
-                this._varsDirty = true;
-                this._cachePeekDirty = true;
-            }
-        },
-        isTabDisabled(disabled) {
-            if (!disabled) {
-                if (this._isViewActive) {
-                    this.ensureFullImportanceVarsLoaded();
-                    if (!this._pendingExplainReq) {
-                        this.peekCachedPlot();
-                    }
-                } else {
-                    this._varsDirty = true;
-                    this._cachePeekDirty = true;
-                }
-            }
-        },
-    },
+        }
+    }
 };
 </script>
-<style rel="stylesheet/scss" lang="scss" scoped>
-.tab-label-inline {
-    display: inline-flex;
-    align-items: center;
-}
 
-.iml-inline-hint {
-    margin-bottom: 12px;
-    line-height: 1.4;
+<style rel="stylesheet/scss" lang="scss" scoped>
+.model-interp-workbench {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-top: 4px;
 }
 
 .iml-explain-banner {
@@ -1795,20 +1641,19 @@ export default {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 6px 10px;
+    padding: 8px 12px;
     margin-bottom: 10px;
     background-color: #eff6ff;
     border: 1px solid #bfdbfe;
-    border-radius: 8px;
+    border-radius: 9px;
     color: #1e40af;
     font-size: 12.5px;
-    font-weight: 500;
-    line-height: 1.35;
+    font-weight: 600;
 
     .iml-explain-banner-main {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 7px;
         min-width: 0;
     }
 
@@ -1816,26 +1661,69 @@ export default {
         padding: 2px;
         color: #3b82f6;
         flex-shrink: 0;
-
-        &:hover {
-            color: #1d4ed8;
-        }
     }
+}
+
+.iml-flat-warning-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 4px solid #d97706;
+    border-radius: 9px;
+    color: #78350f;
+}
+
+.flat-warn-copy {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    flex: 1 1 280px;
+    min-width: 0;
+    font-size: 12.5px;
+
+    i {
+        font-size: 16px;
+        color: #d97706;
+        margin-top: 2px;
+    }
+}
+
+.flat-warn-desc {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #92400e;
+    line-height: 1.38;
 }
 
 .iml-stale-banner {
     margin-bottom: 10px;
 }
 
-.iml-model-tabs {
-    /deep/ > .el-tabs__header {
-        margin-bottom: 8px;
+.workbench-stage-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-height: 360px;
+
+    &.is-split {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-.inner-tabs {
-    /deep/ > .el-tabs__header {
-        margin-bottom: 10px;
+.stage-col {
+    min-width: 0;
+    max-width: 100%;
+}
+
+@media (max-width: 1100px) {
+    .workbench-stage-grid.is-split {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 </style>

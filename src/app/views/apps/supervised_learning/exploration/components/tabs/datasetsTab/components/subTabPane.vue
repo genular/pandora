@@ -8,6 +8,7 @@
             :jobDetailsData="jobDetailsData"
             :outcomeMode="outcomeMode"
             :selectedResample="selectedResample"
+            :selectedModels="selectedModels"
             :selectedModelsIDs="selectedModelsIDs"
             :explainFeaturesRequest="currentView === 'modelInterpretationTab' ? explainFeaturesRequest : null"
             @explain-features="$emit('explain-features', $event)"
@@ -53,6 +54,12 @@ export default {
             type: Object,
             default: function() {
                 return {};
+            }
+        },
+        selectedModels: {
+            type: Array,
+            default: function() {
+                return [];
             }
         },
         selectedModelsIDs: {

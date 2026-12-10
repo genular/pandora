@@ -23,6 +23,11 @@ const getters = {
     terminalLlmActiveTab: (state) => state.main.terminal.llmActiveTab,
     terminalHeight: (state) => state.main.terminal.terminalHeight,
     terminalIsMaximized: (state) => state.main.terminal.isMaximized,
+    terminalDockPosition: (state) => state.main.terminal.dockPosition,
+    terminalDockCustomized: (state) => state.main.terminal.dockCustomized,
+    terminalWidth: (state) => state.main.terminal.terminalWidth,
+    terminalFloatRect: (state) => state.main.terminal.floatRect,
+    assistantStatusVersion: (state) => state.main.terminal.assistantStatusVersion,
 
     /** tagsView.js **/
     visitedViews: (state) => state.tagsView.visitedViews,
@@ -33,6 +38,11 @@ const getters = {
     auth_token: (state) => state.user.auth_token,
     user_id: (state) => state.user.user_id,
     user_role: (state) => state.user.role,
+    has_recovery_key: (state) => state.user.has_recovery_key,
+    has_llm_key: (state) => state.user.has_llm_key,
+    llm_api_key_hint: (state) => state.user.llm_api_key_hint,
+    llm_provider: (state) => state.user.llm_provider,
+    llm_model: (state) => state.user.llm_model,
 
     user_settings_server_address_analysis: (state) => state.user.settings.server.address.analysis,
     user_settings_server_address_backend: (state) => state.user.settings.server.address.backend,
@@ -74,6 +84,21 @@ const getters = {
     pandoraAnalysisGroupColumn: (state) => state.apps.pandora.analysis.groupColumn,
     pandoraAnalysisImbalanceSampling: (state) => state.apps.pandora.analysis.imbalanceSampling,
     pandoraAnalysisPermuteLabels: (state) => state.apps.pandora.analysis.permuteLabels,
+    pandoraAnalysisCvConfig: function(state) {
+        return state.apps.pandora.analysis.cvConfig;
+    },
+    pandoraAnalysisBatchColumn: function(state) {
+        return state.apps.pandora.analysis.batchColumn;
+    },
+    pandoraAnalysisBatchAdjustMethod: function(state) {
+        return state.apps.pandora.analysis.batchAdjustMethod;
+    },
+    pandoraAnalysisResidualizeCovariates: function(state) {
+        return state.apps.pandora.analysis.residualizeCovariates;
+    },
+    pandoraAnalysisDatasetProfile: function(state) {
+        return state.apps.pandora.analysis.datasetProfile;
+    },
     pendingSimonPanelHandoff: (state) => state.apps.pandora.pendingSimonPanelHandoff,
     // exploration
     pandoraExplorationQueueIDs: (state) => state.apps.pandora.exploration.queueIDs,

@@ -365,7 +365,7 @@
 import axios from "axios";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { createHashFromArrayID, sortAlphaNum, removeDuplicateObjectsByKey } from "@/utils/helpers";
-import { exportCohortCsv, getDatasetTempPath, inspectCohortSelection } from "@/api/plots";
+import { exportCohortCsv, getDatasetTempPath, inspectCohortSelection, resolveTempArtifactToken } from "@/api/plots";
 import {
     uploadTempToWorkspace,
     fetchSimonAvailablePackages,
@@ -1182,19 +1182,18 @@ export default {
             }
         },
         resolveTempFilePath(msg, cancelToken) {
-            var direct = msg && (msg.filePath || msg.file_path || msg.localFilePath);
-            if (direct) {
-                return Promise.resolve(direct);
-            }
-            var hash = msg && (msg.objectHash || msg.saveObjectHash || msg.saveDatasetHash);
+            var hash = msg && (msg.objectHash || msg.artifactToken || msg.saveObjectHash || msg.saveDatasetHash);
             if (!hash) {
-                return Promise.reject(new Error("Missing exported file path and object hash."));
+                return Promise.reject(new Error("Missing exported object hash."));
             }
             return getDatasetTempPath({ objectHash: hash }, { cancelToken: cancelToken }).then(function (resp) {
-                if (resp && resp.data && resp.data.success === true && resp.data.message) {
-                    return resp.data.message;
+                if (resp && resp.data && resp.data.success === true) {
+                    var artifactHash = resolveTempArtifactToken(resp.data.message, hash);
+                    if (artifactHash) {
+                        return artifactHash;
+                    }
                 }
-                throw new Error("Could not resolve temporary CSV path.");
+                throw new Error("Could not resolve temporary CSV artifact token.");
             });
         },
         ensureExportedWorkspaceFile(cancelToken, onStep) {

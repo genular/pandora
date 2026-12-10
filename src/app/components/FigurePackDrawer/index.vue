@@ -117,6 +117,18 @@
                         <div class="fpd-card-actions">
                             <el-button
                                 size="mini"
+                                type="primary"
+                                plain
+                                class="fpd-ask-ai-btn"
+                                :loading="askingFigureId === fig.id"
+                                :disabled="Boolean(askingFigureId && askingFigureId !== fig.id)"
+                                title="Send this figure to the AI Assistant for interpretation"
+                                @click="handleAskAi(fig)"
+                            >
+                                Ask AI
+                            </el-button>
+                            <el-button
+                                size="mini"
                                 plain
                                 circle
                                 icon="el-icon-top"
@@ -277,6 +289,7 @@ import {
     downloadTextBlob,
     stripBase64Prefix,
 } from "@/utils/plotMedia";
+import { rasterizeFigureToPng, requestAskAssistant } from "@/utils/assistantScreenContext";
 
 var MAX_DATA_URI_SVG_CHARS = 1500000;
 
@@ -330,6 +343,7 @@ export default {
             drafts: {},
             receiptExpanded: false,
             exporting: false,
+            askingFigureId: "",
             maxFigures: MAX_FIGURES,
         };
     },
@@ -394,6 +408,7 @@ export default {
         this._unsubPack = null;
         this._unsubSession = null;
         this._thumbCache = Object.create(null);
+        this._destroyed = false;
     },
     mounted: function () {
         var self = this;
@@ -406,6 +421,7 @@ export default {
         this.refreshFromStores();
     },
     beforeDestroy: function () {
+        this._destroyed = true;
         if (this._unsubPack) {
             this._unsubPack();
             this._unsubPack = null;
@@ -534,6 +550,76 @@ export default {
         },
         handleMove: function (id, delta) {
             moveFigure(id, delta);
+        },
+        resolveFigureRasterSource: function (fig) {
+            if (!fig) {
+                return "";
+            }
+            if (fig.pngBase64) {
+                return "data:image/png;base64," + stripBase64Prefix(fig.pngBase64);
+            }
+            if (fig.pngDataUrl) {
+                return fig.pngDataUrl;
+            }
+            if (fig.svgBase64) {
+                return "data:image/svg+xml;base64," + stripBase64Prefix(fig.svgBase64);
+            }
+            if (fig.svgDataUrl) {
+                return fig.svgDataUrl;
+            }
+            if (fig.svgText) {
+                return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(fig.svgText);
+            }
+            return fig.png || fig.svg || "";
+        },
+        handleAskAi: function (fig) {
+            if (!fig || this.askingFigureId) {
+                return;
+            }
+            var self = this;
+            var figId = fig.id || "active";
+            this.askingFigureId = figId;
+            var panelLabel = String(this.getDraftValue(fig, "panelLabel") || fig.panelLabel || "").trim();
+            var figTitle = String(this.getDraftValue(fig, "title") || fig.title || "").trim();
+            var title = panelLabel && figTitle ? panelLabel + ": " + figTitle : figTitle || panelLabel || "Pinned figure";
+            var src = this.resolveFigureRasterSource(fig);
+            var promptText =
+                "Interpret this figure (" +
+                title +
+                ") and highlight the main quantitative findings, potential caveats, and suggested follow-ups.";
+
+            var finish = function (img, failed) {
+                if (!self._destroyed) {
+                    self.askingFigureId = "";
+                    if (failed && self.$message) {
+                        self.$message.warning("Could not rasterize figure image; opening AI Assistant without attachment.");
+                    }
+                }
+                requestAskAssistant({
+                    prompt: promptText,
+                    images: img ? [img] : [],
+                    autoSend: false,
+                });
+                if (!self._destroyed) {
+                    self.$emit("update:visible", false);
+                    self.$emit("close");
+                }
+            };
+
+            var task = src ? rasterizeFigureToPng(src, 1280, title) : Promise.resolve(null);
+            task.then(function (img) {
+                if (!img && fig.svgText && src !== fig.svgText) {
+                    return rasterizeFigureToPng(fig.svgText, 1280, title);
+                }
+                return img;
+            }).then(
+                function (img) {
+                    finish(img || null, false);
+                },
+                function () {
+                    finish(null, Boolean(src));
+                }
+            );
         },
         handleRemove: function (id) {
             var self = this;
@@ -911,11 +997,23 @@ export default {
 .fpd-card-actions {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: repeat(2, 28px);
+    grid-template-columns: repeat(2, 30px);
     gap: 6px;
+    justify-items: center;
 
     .el-button {
         margin-left: 0 !important;
+    }
+
+    .fpd-ask-ai-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+        padding: 4px 6px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.2;
+        border-radius: 6px;
+        white-space: nowrap;
     }
 }
 
@@ -1086,7 +1184,14 @@ export default {
 
     .fpd-card-actions {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         justify-content: flex-end;
+
+        .fpd-ask-ai-btn {
+            width: auto;
+            padding: 5px 10px;
+        }
     }
 
     .fpd-footer-right {

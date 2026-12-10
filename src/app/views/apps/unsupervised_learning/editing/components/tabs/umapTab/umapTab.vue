@@ -476,8 +476,58 @@
                                 </el-col>
                             </el-row>
                         </el-collapse-item>
+                    </el-collapse>
 
-                        <el-collapse-item title="Theme & Layout" name="themeSettings">
+                    <div class="pandora-action-buttons">
+                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
+                            Reset defaults
+                        </el-button>
+                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
+                            <div slot="content">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            </div>
+                            <el-button type="danger" size="small" plain round @click="downloadRawData">
+                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
+                                <i class="el-icon-download el-icon-right"></i>
+                            </el-button>
+                        </el-tooltip>
+                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
+                            Cancel
+                        </el-button>
+                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
+                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
+                        </el-button>
+                    </div>
+                </el-form>
+            </el-col>
+
+            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
+                <discovery-workbench-shell
+                    title="UMAP Embedding Workbench"
+                    :kpi-cards="workbenchKpiCards"
+                    :stage-view.sync="workbenchStageView"
+                    :interactive-disabled="!hasInteractiveScatter"
+                    style-button-label="R Style"
+                    style-drawer-title="Publication R Plot Style"
+                >
+                    <div slot="bar-actions" class="dwb-bar-actions-inline">
+                        <span v-if="isPlotCached" class="scatter-cache-chip">
+                            <i class="el-icon-time"></i> Cached
+                        </span>
+                        <el-button
+                            v-if="hasUmapPlots || hasInteractiveScatter"
+                            size="mini"
+                            type="text"
+                            icon="el-icon-refresh"
+                            :disabled="loadingPlot"
+                            @click="handleForceRerender"
+                        >
+                            Re-render
+                        </el-button>
+                    </div>
+
+                    <div slot="style-drawer" class="dwb-style-form-wrap">
+                        <el-form :model="settingsForm" size="small" class="pandora-settings-form dwb-drawer-form">
                             <el-row class="settings-mini-grid">
                                 <el-col :span="12">
                                     <el-form-item label="Theme">
@@ -553,33 +603,16 @@
                                     </el-form-item>
                                 </el-col>
                             </el-row>
-                        </el-collapse-item>
-                    </el-collapse>
 
-                    <div class="pandora-action-buttons">
-                        <el-button size="small" plain round icon="el-icon-refresh-left" :disabled="loadingPlot" @click="resetSettings">
-                            Reset defaults
-                        </el-button>
-                        <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
-                            <div slot="content">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.description") }}
+                            <div class="dwb-drawer-footer">
+                                <el-button type="primary" size="small" round icon="el-icon-refresh" :disabled="loadingPlot" @click="redrawImage">
+                                    Apply &amp; Re-render
+                                </el-button>
                             </div>
-                            <el-button type="danger" size="small" plain round @click="downloadRawData">
-                                {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
-                                <i class="el-icon-download el-icon-right"></i>
-                            </el-button>
-                        </el-tooltip>
-                        <el-button v-if="loadingPlot" type="danger" size="small" round icon="el-icon-close" @click="cancelActiveRequest(false)">
-                            Cancel
-                        </el-button>
-                        <el-button v-else type="primary" size="small" round icon="el-icon-data-analysis" @click="redrawImage">
-                            {{ $t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image") }}
-                        </el-button>
+                        </el-form>
                     </div>
-                </el-form>
-            </el-col>
 
-            <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="correlation-svg-container">
+                    <template slot-scope="stage">
                 <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
                     <el-tab-pane
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.embedding')"
@@ -611,20 +644,73 @@
                                         </span>
                                     </el-col>
 
-                                    <el-col v-if="getUmapInteractiveData(plotData)" :span="24">
-                                        <div class="scatter-mode-bar">
-                                            <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                                <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                                <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                            </el-radio-group>
-                                            <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                            <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                    <el-col
+                                        v-if="stage.effectiveView === 'split' && getUmapInteractiveData(plotData)"
+                                        :key="'umap-split-main-' + plotIndex"
+                                        :span="24"
+                                    >
+                                        <div class="dwb-split-grid">
+                                            <div :key="'umap-split-int-wrap-main-' + plotIndex" class="dwb-split-pane">
+                                                <interactive-scatter
+                                                    v-if="activeTab === 'umap_plot' && activeUmapGroupTab === ('tab_umap_grouped_' + plotIndex)"
+                                                    :key="'umap-split-int-main-' + plotIndex"
+                                                    :interactive-data="getUmapInteractiveData(plotData)"
+                                                    :file-id="selectedFileId"
+                                                    :file-name="getBaseFilename()"
+                                                    :height="isMobile ? '360px' : '480px'"
+                                                    :default-color-by="getUmapDefaultColorBy(plotData)"
+                                                    :loading="loadingPlot"
+                                                />
+                                            </div>
+                                            <div :key="'umap-split-pub-wrap-main-' + plotIndex" class="dwb-split-pane">
+                                                <plot-viewer
+                                                    :key="'umap-split-pub-train-' + plotIndex"
+                                                    :src="plotData.trainUrl"
+                                                    :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
+                                                    :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
+                                                    :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Computing UMAP embedding..."
+                                                    :error-message="plotError"
+                                                    :show-svg-download="Boolean(plotData.trainHasSvg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    :show-empty-action="false"
+                                                    @rerender="handleForceRerender"
+                                                    @cancel="cancelActiveRequest(false)"
+                                                    @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
+                                                />
+                                                <plot-viewer
+                                                    v-if="plotData.testUrl"
+                                                    :key="'umap-split-pub-test-' + plotIndex"
+                                                    class="dwb-split-stack-gap"
+                                                    :src="plotData.testUrl"
+                                                    :title="plotData.name + ' — Testing'"
+                                                    caption="Supervised UMAP embedding (Testing projection)"
+                                                    :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Computing UMAP embedding..."
+                                                    :show-svg-download="Boolean(plotData.testHasSvg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    :show-empty-action="false"
+                                                    @rerender="handleForceRerender"
+                                                    @cancel="cancelActiveRequest(false)"
+                                                    @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
+                                                />
+                                            </div>
                                         </div>
                                     </el-col>
 
-                                    <el-col v-if="scatterViewMode === 'interactive' && getUmapInteractiveData(plotData)" :span="24" class="umap_interactive">
+                                    <el-col
+                                        v-else-if="stage.effectiveView === 'interactive' && getUmapInteractiveData(plotData)"
+                                        :key="'umap-int-wrap-main-' + plotIndex"
+                                        :span="24"
+                                        class="umap_interactive"
+                                    >
                                         <interactive-scatter
                                             v-if="activeTab === 'umap_plot' && activeUmapGroupTab === ('tab_umap_grouped_' + plotIndex)"
+                                            :key="'umap-int-main-' + plotIndex"
                                             :interactive-data="getUmapInteractiveData(plotData)"
                                             :file-id="selectedFileId"
                                             :file-name="getBaseFilename()"
@@ -634,44 +720,48 @@
                                         />
                                     </el-col>
 
-                                    <template v-else>
-                                        <el-col :xs="24" :lg="plotData.testUrl ? 12 : 24" class="umap_training">
-                                            <plot-viewer
-                                                :src="plotData.trainUrl"
-                                                :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
-                                                :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
-                                                :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
-                                                :loading="loadingPlot"
-                                                loading-text="Computing UMAP embedding..."
-                                                :error-message="plotError"
-                                                :show-svg-download="Boolean(plotData.trainHasSvg)"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                :show-empty-action="false"
-                                                @rerender="handleForceRerender"
-                                                @cancel="cancelActiveRequest(false)"
-                                                @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
-                                            />
-                                        </el-col>
+                                    <el-col v-else :key="'umap-pub-wrap-main-' + plotIndex" :span="24">
+                                        <el-row :gutter="12">
+                                            <el-col :xs="24" :lg="plotData.testUrl ? 12 : 24" class="umap_training">
+                                                <plot-viewer
+                                                    :key="'umap-pub-train-' + plotIndex"
+                                                    :src="plotData.trainUrl"
+                                                    :title="plotData.testUrl ? (plotData.name + ' — Training') : plotData.name"
+                                                    :caption="plotData.isMain ? 'Unsupervised UMAP embedding' : 'Supervised UMAP embedding (Training)'"
+                                                    :filename="getBaseFilename() + '_umap_' + plotIndex + '_train'"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Computing UMAP embedding..."
+                                                    :error-message="plotError"
+                                                    :show-svg-download="Boolean(plotData.trainHasSvg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    :show-empty-action="false"
+                                                    @rerender="handleForceRerender"
+                                                    @cancel="cancelActiveRequest(false)"
+                                                    @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
+                                                />
+                                            </el-col>
 
-                                        <el-col v-if="plotData.testUrl" :xs="24" :lg="12" class="umap_testing">
-                                            <plot-viewer
-                                                :src="plotData.testUrl"
-                                                :title="plotData.name + ' — Testing'"
-                                                caption="Supervised UMAP embedding (Testing projection)"
-                                                :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
-                                                :loading="loadingPlot"
-                                                loading-text="Computing UMAP embedding..."
-                                                :show-svg-download="Boolean(plotData.testHasSvg)"
-                                                :cached="isPlotCached"
-                                                :cached-at="plotCachedAt"
-                                                :show-empty-action="false"
-                                                @rerender="handleForceRerender"
-                                                @cancel="cancelActiveRequest(false)"
-                                                @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
-                                            />
-                                        </el-col>
-                                    </template>
+                                            <el-col v-if="plotData.testUrl" :xs="24" :lg="12" class="umap_testing">
+                                                <plot-viewer
+                                                    :key="'umap-pub-test-' + plotIndex"
+                                                    :src="plotData.testUrl"
+                                                    :title="plotData.name + ' — Testing'"
+                                                    caption="Supervised UMAP embedding (Testing projection)"
+                                                    :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
+                                                    :loading="loadingPlot"
+                                                    loading-text="Computing UMAP embedding..."
+                                                    :show-svg-download="Boolean(plotData.testHasSvg)"
+                                                    :cached="isPlotCached"
+                                                    :cached-at="plotCachedAt"
+                                                    :show-empty-action="false"
+                                                    @rerender="handleForceRerender"
+                                                    @cancel="cancelActiveRequest(false)"
+                                                    @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
+                                                />
+                                            </el-col>
+                                        </el-row>
+                                    </el-col>
                                 </el-row>
                             </el-tab-pane>
                         </el-tabs>
@@ -756,17 +846,47 @@
                                 class="tab-container-third-vertical"
                             >
                                 <el-tab-pane v-if="plot_data.umap_cluster_plot_url" label="Clusters" name="c_umap_clusters">
-                                    <div v-if="getClusteredInteractiveData()" class="scatter-mode-bar">
-                                        <el-radio-group v-model="scatterViewMode" size="mini" class="scatter-mode-toggle">
-                                            <el-radio-button label="svg"><i class="el-icon-picture-outline"></i> Publication SVG</el-radio-button>
-                                            <el-radio-button label="interactive"><i class="el-icon-aim"></i> Interactive &amp; Lasso</el-radio-button>
-                                        </el-radio-group>
-                                        <span v-if="isPlotCached && scatterViewMode === 'interactive'" class="scatter-cache-chip"><i class="el-icon-time"></i> Cached</span>
-                                        <el-button v-if="scatterViewMode === 'interactive'" size="mini" type="text" icon="el-icon-refresh" @click="handleForceRerender">Re-render</el-button>
+                                    <div
+                                        v-if="stage.effectiveView === 'split' && getClusteredInteractiveData()"
+                                        key="umap-split-cluster"
+                                        class="dwb-split-grid"
+                                    >
+                                        <div key="umap-split-int-wrap-cluster" class="dwb-split-pane">
+                                            <interactive-scatter
+                                                v-if="activeTab === 'umap_cluster_plot' && cUmapActiveTab === 'c_umap_clusters'"
+                                                key="umap-split-int-cluster"
+                                                :interactive-data="getClusteredInteractiveData()"
+                                                :file-id="selectedFileId"
+                                                :file-name="getBaseFilename()"
+                                                :height="isMobile ? '360px' : '480px'"
+                                                default-color-by="__cluster__"
+                                                :loading="loadingPlot"
+                                            />
+                                        </div>
+                                        <div key="umap-split-pub-wrap-cluster" class="dwb-split-pane">
+                                            <plot-viewer
+                                                key="umap-split-pub-cluster"
+                                                :src="plot_data.umap_cluster_plot_url"
+                                                :title="'Clustered UMAP (' + (plot_data.clusteringMethod || settingsForm.clusterType) + ')'"
+                                                :filename="getBaseFilename() + '_umap_clusters'"
+                                                :loading="loadingPlot"
+                                                loading-text="Computing UMAP clustering..."
+                                                :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
+                                                :cached="isPlotCached"
+                                                :cached-at="plotCachedAt"
+                                                @rerender="handleForceRerender"
+                                                @cancel="cancelActiveRequest(false)"
+                                                @download-svg="downloadSvgKey('umap_cluster_plot', getBaseFilename() + '_umap_clusters')"
+                                            />
+                                        </div>
                                     </div>
-                                    <template v-if="scatterViewMode === 'interactive' && getClusteredInteractiveData()">
+                                    <div
+                                        v-else-if="stage.effectiveView === 'interactive' && getClusteredInteractiveData()"
+                                        key="umap-int-wrap-cluster"
+                                    >
                                         <interactive-scatter
                                             v-if="activeTab === 'umap_cluster_plot' && cUmapActiveTab === 'c_umap_clusters'"
+                                            key="umap-int-cluster"
                                             :interactive-data="getClusteredInteractiveData()"
                                             :file-id="selectedFileId"
                                             :file-name="getBaseFilename()"
@@ -774,9 +894,10 @@
                                             default-color-by="__cluster__"
                                             :loading="loadingPlot"
                                         />
-                                    </template>
+                                    </div>
                                     <plot-viewer
                                         v-else
+                                        key="umap-pub-cluster"
                                         :src="plot_data.umap_cluster_plot_url"
                                         :title="'Clustered UMAP (' + (plot_data.clusteringMethod || settingsForm.clusterType) + ')'"
                                         :filename="getBaseFilename() + '_umap_clusters'"
@@ -935,18 +1056,21 @@
                         </plot-viewer>
                     </el-tab-pane>
                 </el-tabs>
+                    </template>
+                </discovery-workbench-shell>
             </el-col>
         </el-row>
     </div>
 </template>
 <script>
 import axios from "axios";
-import { fetchUmapPlot, getDatasetTempPath, downloadSavedObject } from "@/api/plots";
+import { fetchUmapPlot, getDatasetTempPath, downloadSavedObject, resolveTempArtifactToken } from "@/api/plots";
 import { uploadTempToWorkspace } from "@/api/backend";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import PreprocessControls from "../../PreprocessControls";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import { toggleColumnItem, mergeUniqueColumns, removeColumnsByKeys } from "../../discoverySuggestions";
 import ClusterMarkersPanel from "../../ClusterMarkersPanel";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
@@ -1131,6 +1255,24 @@ function createDefaultSettings() {
     };
 }
 
+function normalizeStageView(mode) {
+    if (mode === "svg" || mode === "publication") {
+        return "publication";
+    }
+    if (mode === "split") {
+        return "split";
+    }
+    return "interactive";
+}
+
+function toFiniteNumber(val) {
+    if (val === null || typeof val === "undefined" || val === "" || typeof val === "boolean") {
+        return null;
+    }
+    var n = Number(val);
+    return isFinite(n) ? n : null;
+}
+
 function createEmptyPlotData() {
     return Object.freeze({
         umap_plot: Object.freeze([]),
@@ -1173,6 +1315,7 @@ export default {
         ColumnSelect,
         PreprocessControls,
         DiscoverySmartGuide,
+        DiscoveryWorkbenchShell,
         ClusterMarkersPanel,
         InteractiveScatter: () => import("@/components/InteractiveScatter")
     },
@@ -1187,7 +1330,7 @@ export default {
             mlActionLoading: false,
             isPlotCached: false,
             plotCachedAt: 0,
-            scatterViewMode: "svg",
+            scatterViewMode: "interactive",
             interactiveData: null,
             plotError: "",
             activeTab: "umap_plot",
@@ -1253,12 +1396,55 @@ export default {
     },
     computed: {
         activeTabName: {
-            get() {
-                return this.$store.getters.pandoraExplorationActiveTabName;
+            get: function() {
+                return this.$store.getters.pandoraEditingActiveTabName;
             },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationnActiveTabName", value);
+            set: function(value) {
+                this.$store.dispatch("setSimonEditingActiveTabName", value);
             }
+        },
+        workbenchStageView: {
+            get: function() {
+                return normalizeStageView(this.scatterViewMode);
+            },
+            set: function(value) {
+                this.scatterViewMode = normalizeStageView(value);
+            }
+        },
+        workbenchKpiCards: function() {
+            var pd = this.plot_data || {};
+            var method = pd.clusteringMethod || (this.settingsForm && this.settingsForm.clusterType) || "Louvain";
+            var rawSpace = pd.clusterSpace || (this.settingsForm && this.settingsForm.clusterSpace) || "high_dim";
+            var spaceLabel = rawSpace === "high_dim" ? "High-Dim" : "2D";
+            var methodSub = pd.clusteringMethod ? "Active clustering run" : "Configured clustering";
+
+            var nClusters = toFiniteNumber(pd.num_clusters);
+            var mainInteractive = this.interactiveData && this.interactiveData.main_plot ? this.interactiveData.main_plot : null;
+            var nSamples = mainInteractive && Array.isArray(mainInteractive.x) ? mainInteractive.x.length : null;
+            var clustersVal = nClusters !== null ? String(Math.round(nClusters)) : "—";
+            var clustersSub = nSamples !== null ? nSamples + " embedded samples" : "Run UMAP to discover";
+
+            var sil = toFiniteNumber(pd.avg_silhouette_score);
+            var silVal = sil !== null ? sil.toFixed(3) : "—";
+            var silSub = sil !== null
+                ? (sil >= 0.5 ? "Strong cohesion" : (sil >= 0.25 ? "Moderate cohesion" : "Weak separation"))
+                : "Cluster cohesion (-1 to 1)";
+
+            var mod = toFiniteNumber(pd.modularity);
+            var knn = toFiniteNumber(this.settingsForm ? this.settingsForm.knn_clusters : null);
+            var knnText = knn !== null ? String(Math.round(knn)) : "30";
+            var pickMethod = this.settingsForm && this.settingsForm.pickBestClusterMethod ? this.settingsForm.pickBestClusterMethod : "Modularity";
+            var fourthVal = mod !== null ? mod.toFixed(3) : ("k = " + knnText);
+            var fourthSub = mod !== null
+                ? "kNN: " + knnText + " · " + pickMethod
+                : (method === "Louvain" ? "Louvain graph neighbors" : "Configured neighbors");
+
+            return [
+                { label: "Method & Space", value: method + " · " + spaceLabel, sub: methodSub, tone: "blue" },
+                { label: "Clusters Found", value: clustersVal, sub: clustersSub, tone: "emerald" },
+                { label: "Mean Silhouette", value: silVal, sub: silSub, tone: "amber" },
+                { label: "Modularity / kNN", value: fourthVal, sub: fourthSub, tone: "slate" }
+            ];
         },
         selectedFiles: {
             get() {
@@ -1502,6 +1688,7 @@ export default {
                         ? this.activeUmapGroupTab
                         : "tab_umap_grouped_0",
                 cUmapActiveTab: isValidCUmapTab(this.cUmapActiveTab) ? this.cUmapActiveTab : "c_umap_clusters",
+                scatterViewMode: normalizeStageView(this.scatterViewMode),
                 clusterSpaceTouched: Boolean(this._clusterSpaceTouched),
                 settings: sanitizeScalarObject(form, 80),
                 resolution_increments: Array.isArray(form.resolution_increments) ? form.resolution_increments.slice() : [0.05, 0.1, 0.2, 0.4],
@@ -1681,6 +1868,9 @@ export default {
             this.activeTab = nextSub;
             this.activeUmapGroupTab = nextGroupTab;
             this.cUmapActiveTab = nextCUmapTab;
+            this.scatterViewMode = saved && typeof saved === "object" && typeof saved.scatterViewMode === "string"
+                ? normalizeStageView(saved.scatterViewMode)
+                : "interactive";
             this.$nextTick(() => {
                 this._suppressSave = false;
             });
@@ -1926,13 +2116,7 @@ export default {
                 return;
             }
             const downloadFilename = this.getBaseFilename() + "_umap";
-            const downloadLink =
-                this.$store.getters.user_settings_server_address_plots +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(this.plot_data.saveObjectHash) +
-                "&downloadFilename=" +
-                encodeURIComponent(downloadFilename);
-            window.open(downloadLink, "_blank", "noopener,noreferrer");
+            downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
         },
         downloadClusteredCsv() {
             if (!this.plot_data || !this.plot_data.saveDatasetHash) {
@@ -1961,10 +2145,14 @@ export default {
                     self.mlActionLoading = true;
                     return getDatasetTempPath({ objectHash: saveHash })
                         .then(function(response) {
-                            if (!response || !response.data || response.data.success !== true || !response.data.message) {
-                                throw new Error("Invalid temporary file path response");
+                            if (!response || !response.data || response.data.success !== true) {
+                                throw new Error("Invalid temporary artifact response");
                             }
-                            return uploadTempToWorkspace(response.data.message, value);
+                            var artifactHash = resolveTempArtifactToken(response.data.message, saveHash);
+                            if (!artifactHash) {
+                                throw new Error("Missing artifact object hash");
+                            }
+                            return uploadTempToWorkspace(artifactHash, value);
                         })
                         .then(function(resp) {
                             self.mlActionLoading = false;
@@ -2041,10 +2229,14 @@ export default {
             this.mlActionLoading = true;
             getDatasetTempPath({ objectHash: saveHash })
                 .then(function(response) {
-                    if (!response || !response.data || response.data.success !== true || !response.data.message) {
-                        throw new Error("Invalid temporary file path response");
+                    if (!response || !response.data || response.data.success !== true) {
+                        throw new Error("Invalid temporary artifact response");
                     }
-                    return uploadTempToWorkspace(response.data.message, newFileName);
+                    var artifactHash = resolveTempArtifactToken(response.data.message, saveHash);
+                    if (!artifactHash) {
+                        throw new Error("Missing artifact object hash");
+                    }
+                    return uploadTempToWorkspace(artifactHash, newFileName);
                 })
                 .then(function(uploadResp) {
                     self.mlActionLoading = false;
@@ -2273,6 +2465,16 @@ export default {
             if (settingsForm.clusterType === "Louvain" && settingsForm.pickBestClusterMethod === "SIMON") {
                 const simonObjs = Array.isArray(this.settingsForm.selectedColumnsSIMON) ? this.settingsForm.selectedColumnsSIMON.slice() : [];
                 settingsForm.selectedColumnsSIMON = simonObjs.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean);
+
+                if (!settingsForm.selectedColumnsSIMON || settingsForm.selectedColumnsSIMON.length === 0) {
+                    if (!silent) {
+                        this.$message({
+                            message: "Please select at least one column for SIMON cluster analysis.",
+                            type: "warning"
+                        });
+                    }
+                    return null;
+                }
 
                 if (!this.weightsValid) {
                     if (!silent) {
@@ -2635,7 +2837,7 @@ export default {
         resetVariables() {
             this.activeTab = DEFAULT_SUB_TAB;
             this.cUmapActiveTab = "c_umap_clusters";
-            this.scatterViewMode = "svg";
+            this.scatterViewMode = "interactive";
             this.plotError = "";
             this._clusterSpaceTouched = false;
             this.settingsForm = createDefaultSettings();
@@ -2655,6 +2857,11 @@ export default {
             }
         },
         cUmapActiveTab() {
+            if (!this._suppressSave && this._lastFileId !== null) {
+                this.persistTabStateNow(this._lastFileId);
+            }
+        },
+        scatterViewMode: function() {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
             }
@@ -2913,6 +3120,52 @@ export default {
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
+}
+
+.dwb-split-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+.dwb-split-pane {
+    min-width: 0;
+    width: 100%;
+}
+
+.dwb-split-stack-gap {
+    margin-top: 12px;
+}
+
+.dwb-bar-actions-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dwb-drawer-form {
+    /deep/ .el-select,
+    /deep/ .el-input-number {
+        width: 100%;
+    }
+}
+
+.dwb-drawer-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media only screen and (max-width: 959px) {
+    .dwb-split-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media only screen and (max-width: 767px) {

@@ -1,5 +1,9 @@
 <template>
     <div class="pandora-start-button">
+        <div v-if="regimeAdvisoryText !== ''" key="start-regime-advisory" class="regime-advisory-strip" role="status">
+            <i class="el-icon-warning-outline regime-advisory-icon" aria-hidden="true"></i>
+            <span class="regime-advisory-text">{{ regimeAdvisoryText }}</span>
+        </div>
         <el-row type="flex" align="middle" class="is-responsive-wrap">
             <el-col :xs="{ span: 24, offset: 0 }" :sm="{ span: 24, offset: 0 }" :md="{ span: 14, offset: 10 }">
                 <div class="validate-bar">
@@ -257,6 +261,103 @@ import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { downloadItemsTemplate } from "@/utils/templates";
 import queueWatcherBus from "@/utils/queueWatcherBus";
+import { computeRegimeAdvice } from "../PackageSelection/regimeAdvisor";
+
+function normalizeSubmitColumn(col) {
+    if (!col || typeof col !== "object") {
+        return null;
+    }
+    var hasRem = typeof col.remapped !== "undefined" && col.remapped !== null && String(col.remapped) !== "";
+    var hasOrig = typeof col.original !== "undefined" && col.original !== null && String(col.original) !== "";
+    if (!hasRem && !hasOrig) {
+        return null;
+    }
+    return {
+        original: hasOrig ? col.original : col.remapped,
+        position: col.position,
+        remapped: hasRem ? col.remapped : col.original
+    };
+}
+
+function normalizeSubmitColumnList(list, maxLen) {
+    if (!Array.isArray(list) || list.length === 0) {
+        return [];
+    }
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+        var norm = normalizeSubmitColumn(list[i]);
+        if (norm) {
+            out.push(norm);
+            if (typeof maxLen === "number" && maxLen > 0 && out.length >= maxLen) {
+                break;
+            }
+        }
+    }
+    return out;
+}
+
+function isSameColumnRef(a, b) {
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") {
+        return false;
+    }
+    var aRem = a.remapped ? String(a.remapped) : "";
+    var bRem = b.remapped ? String(b.remapped) : "";
+    if (aRem && bRem && aRem === bRem) {
+        return true;
+    }
+    var aOrig = a.original ? String(a.original) : "";
+    var bOrig = b.original ? String(b.original) : "";
+    if (aOrig && bOrig && aOrig === bOrig) {
+        return true;
+    }
+    return (
+        typeof a.position !== "undefined" &&
+        a.position !== null &&
+        typeof b.position !== "undefined" &&
+        b.position !== null &&
+        Number(a.position) === Number(b.position)
+    );
+}
+
+function unwrapSummaryForRegime(raw) {
+    if (!raw) {
+        return null;
+    }
+    if (Array.isArray(raw)) {
+        return raw.length === 1 && raw[0] && typeof raw[0] === "object" ? raw[0] : null;
+    }
+    return typeof raw === "object" && Object.keys(raw).length > 0 ? raw : null;
+}
+
+function findProfileColForRegime(columns, colObj) {
+    if (!Array.isArray(columns) || !colObj || typeof colObj !== "object") {
+        return null;
+    }
+    for (var i = 0; i < columns.length; i++) {
+        if (isSameColumnRef(columns[i], colObj)) {
+            return columns[i];
+        }
+    }
+    return null;
+}
+
+function countNumericColsForRegime(columns) {
+    if (!Array.isArray(columns)) {
+        return 0;
+    }
+    var count = 0;
+    for (var i = 0; i < columns.length; i++) {
+        var c = columns[i];
+        if (!c || typeof c !== "object") {
+            continue;
+        }
+        var t = typeof c.data_type === "string" ? c.data_type.toLowerCase().trim() : "";
+        if (t === "numeric" || t === "integer" || t === "double" || t === "float" || Number(c.valid_numeric) === 1) {
+            count += 1;
+        }
+    }
+    return count;
+}
 
 function sortFeatureObjects(a, b) {
     var nameA = a && typeof a === "object" ? String(a.original || a.remapped || "") : String(a || "");
@@ -340,6 +441,14 @@ export default {
                 outcomeMode: "classification",
                 survivalTimeColumn: null,
                 groupColumn: null,
+                batchColumn: null,
+                batchAdjustMethod: "none",
+                residualizeCovariates: [],
+                cvConfig: {
+                    method: "repeatedcv",
+                    folds: 10,
+                    repeats: 2
+                },
                 imbalanceSampling: "none",
                 permuteLabels: false,
                 selectedPreProcess: [],
@@ -496,6 +605,176 @@ export default {
                 return val;
             }
             return val ? [val] : [];
+        },
+        batchColumn: function() {
+            var val = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisBatchColumn : [];
+            if (Array.isArray(val)) {
+                return val.slice(0, 1);
+            }
+            return val ? [val] : [];
+        },
+        batchAdjustMethod: function() {
+            var val = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisBatchAdjustMethod : "none";
+            return typeof val === "string" && val.trim() ? val.trim() : "none";
+        },
+        residualizeCovariates: function() {
+            var val = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisResidualizeCovariates : [];
+            return Array.isArray(val) ? val.slice(0, 8) : [];
+        },
+        cvConfig: function() {
+            var raw = this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisCvConfig : null;
+            var method = raw && raw.method === "cv" ? "cv" : "repeatedcv";
+            var folds = raw && isFinite(Number(raw.folds)) ? Math.max(3, Math.min(10, Math.round(Number(raw.folds)))) : 10;
+            var repeats = method === "cv"
+                ? 1
+                : (raw && isFinite(Number(raw.repeats)) ? Math.max(1, Math.min(5, Math.round(Number(raw.repeats)))) : 2);
+            return {
+                method: method,
+                folds: folds,
+                repeats: repeats
+            };
+        },
+        datasetProfile: function() {
+            return this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisDatasetProfile : null;
+        },
+        regimeAdvisoryText: function() {
+            var selectedPkgs = (this.$store && this.$store.getters && this.$store.getters.pandoraSelectedPackages) || [];
+            if (selectedPkgs.length === 0) {
+                return "";
+            }
+            var profile = this.datasetProfile;
+            var summary = profile ? unwrapSummaryForRegime(profile.summary) : null;
+            var columns = profile && Array.isArray(profile.columns) ? profile.columns : [];
+            var nRows = summary && isFinite(Number(summary.total_rows)) ? Math.max(0, Math.round(Number(summary.total_rows))) : 0;
+            if (nRows <= 0) {
+                return "";
+            }
+            var selFeatures = Array.isArray(this.selectedFeatures) ? this.selectedFeatures : [];
+            var exclFeatures = Array.isArray(this.excludeFeatures) ? this.excludeFeatures : [];
+            var hasAll = false;
+            var explicitCount = 0;
+            for (var s = 0; s < selFeatures.length; s++) {
+                if (selFeatures[s] && selFeatures[s].remapped === "ALL") {
+                    hasAll = true;
+                } else if (selFeatures[s]) {
+                    explicitCount += 1;
+                }
+            }
+            var nFeatures = (this.filterFeatures || hasAll)
+                ? Math.max(
+                    0,
+                    (summary && typeof summary.numeric_cols !== "undefined" && summary.numeric_cols !== null && isFinite(Number(summary.numeric_cols))
+                        ? Math.max(0, Math.round(Number(summary.numeric_cols)))
+                        : countNumericColsForRegime(columns)) - exclFeatures.length
+                )
+                : explicitCount;
+            if (nFeatures <= 0) {
+                return "";
+            }
+            var mode = this.outcomeMode;
+            var outCol = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0 ? this.selectedOutcome[0] : null;
+            var outProf = findProfileColForRegime(columns, outCol);
+            var nClasses = 2;
+            var minClassCount = null;
+            var imbalanceRatio = null;
+            var nEvents = null;
+            if (outProf || outCol) {
+                var rawUniq = outProf && typeof outProf.unique_count !== "undefined" ? Number(outProf.unique_count) : Number(outCol.unique_count);
+                if (isFinite(rawUniq) && rawUniq >= 2) {
+                    nClasses = Math.round(rawUniq);
+                }
+            }
+            if (outProf && Array.isArray(outProf.top_levels) && outProf.top_levels.length > 0) {
+                if (mode === "survival") {
+                    for (var e = 0; e < outProf.top_levels.length; e++) {
+                        if (outProf.top_levels[e] && String(outProf.top_levels[e].label).trim() === "1") {
+                            var evCnt = Number(outProf.top_levels[e].count);
+                            if (isFinite(evCnt) && evCnt >= 0) {
+                                nEvents = Math.round(evCnt);
+                            }
+                            break;
+                        }
+                    }
+                } else if (mode === "classification" && outProf.top_levels.length >= 2) {
+                    var minC = null;
+                    var maxC = null;
+                    for (var k = 0; k < outProf.top_levels.length; k++) {
+                        var cnt = outProf.top_levels[k] && outProf.top_levels[k].count !== null ? Number(outProf.top_levels[k].count) : NaN;
+                        if (isFinite(cnt) && cnt > 0) {
+                            if (minC === null || cnt < minC) {
+                                minC = cnt;
+                            }
+                            if (maxC === null || cnt > maxC) {
+                                maxC = cnt;
+                            }
+                        }
+                    }
+                    if (minC !== null && maxC !== null && minC > 0) {
+                        minClassCount = Math.round(minC);
+                        imbalanceRatio = maxC / minC;
+                    }
+                }
+            }
+            var grpCol = this.groupColumn.length > 0 ? this.groupColumn[0] : null;
+            var grpProf = findProfileColForRegime(columns, grpCol);
+            var nUniqueGroups = null;
+            if (grpProf) {
+                var rawGrp = typeof grpProf.non_na_unique !== "undefined" && grpProf.non_na_unique !== null ? grpProf.non_na_unique : grpProf.unique_count;
+                if (rawGrp !== null && typeof rawGrp !== "undefined" && isFinite(Number(rawGrp))) {
+                    nUniqueGroups = Math.round(Number(rawGrp));
+                }
+            }
+            var advice = computeRegimeAdvice(
+                {
+                    outcomeMode: mode,
+                    nRows: nRows,
+                    nFeatures: nFeatures,
+                    nClasses: nClasses,
+                    minClassCount: minClassCount,
+                    imbalanceRatio: imbalanceRatio,
+                    missingPct: summary && isFinite(Number(summary.overall_na_pct)) ? Number(summary.overall_na_pct) : 0,
+                    nUniqueGroups: nUniqueGroups,
+                    nEvents: nEvents,
+                    partitionSplit: this.selectedPartitionSplit,
+                    timeLimitMinutes: this.modelProcessingTimeLimit,
+                    selectedPreProcess: Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : []
+                },
+                selectedPkgs
+            );
+            var pkgWarns = advice && advice.packageWarnings ? advice.packageWarnings : {};
+            var flagged = [];
+            for (var p = 0; p < selectedPkgs.length; p++) {
+                var pkg = selectedPkgs[p];
+                if (!pkg || !pkg.internal_id) {
+                    continue;
+                }
+                var list = pkgWarns[pkg.internal_id];
+                if (!Array.isArray(list) || list.length === 0) {
+                    continue;
+                }
+                var reasons = [];
+                for (var w = 0; w < list.length; w++) {
+                    var warn = list[w];
+                    if (warn && (warn.code === "P_GE_N_UNREGULARIZED" || warn.code === "SMALL_N_COLLAPSE")) {
+                        reasons.push(warn.code === "SMALL_N_COLLAPSE" ? "small-N collapse risk" : "overparameterized (P >= N)");
+                    }
+                }
+                if (reasons.length > 0) {
+                    flagged.push(pkg.internal_id + ": " + reasons.join(", "));
+                }
+            }
+            if (flagged.length === 0) {
+                return "";
+            }
+            var preview = flagged.slice(0, 3).join("; ") + (flagged.length > 3 ? "; +" + (flagged.length - 3) + " more" : "");
+            return (
+                flagged.length +
+                " selected algorithm" +
+                (flagged.length === 1 ? "" : "s") +
+                " flagged for this cohort regime (e.g. " +
+                preview +
+                ") — review recommended, launch remains allowed."
+            );
         },
         imbalanceSampling() {
             return (this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisImbalanceSampling : "none") || "none";
@@ -1123,6 +1402,41 @@ export default {
                 }
             }
 
+            var batchCol = normalizeSubmitColumn(this.batchColumn.length > 0 ? this.batchColumn[0] : null);
+            var residCovCols = normalizeSubmitColumnList(this.residualizeCovariates, 8);
+            var timeCols = normalizeSubmitColumnList(Array.isArray(this.timeSeriesDate) ? this.timeSeriesDate : [], 1);
+            var timeCol = timeCols.length > 0 ? timeCols[0] : null;
+
+            if (batchCol) {
+                if (firstOutcome && isSameColumnRef(batchCol, firstOutcome)) {
+                    message_warnings.push("Batch / Plate / Site Column must be different from the Response / Outcome column.");
+                }
+                if (currentOutcomeMode === "survival" && survCol && isSameColumnRef(batchCol, survCol)) {
+                    message_warnings.push("Batch / Plate / Site Column must be different from the Survival Time Column.");
+                }
+            }
+
+            if (residCovCols.length > 0) {
+                for (var rc = 0; rc < residCovCols.length; rc++) {
+                    var covItem = residCovCols[rc];
+                    if (firstOutcome && isSameColumnRef(covItem, firstOutcome)) {
+                        message_warnings.push("Nuisance covariate '" + covItem.original + "' must be different from the Response / Outcome column.");
+                    }
+                    if (currentOutcomeMode === "survival" && survCol && isSameColumnRef(covItem, survCol)) {
+                        message_warnings.push("Nuisance covariate '" + covItem.original + "' must be different from the Survival Time Column.");
+                    }
+                }
+            }
+
+            if (timeCol) {
+                if (firstOutcome && isSameColumnRef(timeCol, firstOutcome)) {
+                    message_warnings.push("Timepoint / Visit Column must be different from the Response / Outcome column.");
+                }
+                if (currentOutcomeMode === "survival" && survCol && isSameColumnRef(timeCol, survCol)) {
+                    message_warnings.push("Timepoint / Visit Column must be different from the Survival Time Column.");
+                }
+            }
+
             if (currentOutcomeMode === "regression" && outcomeRemapped) {
                 var outcomeMeta = null;
                 for (var fi = 0; fi < this.avaliableFeatures.length; fi++) {
@@ -1170,6 +1484,9 @@ export default {
             var reqId = this._validateSeq + 1;
             this._validateSeq = reqId;
 
+            var cvPayload = this.cvConfig;
+            var effectiveBatchMethod = (batchCol || residCovCols.length > 0) ? this.batchAdjustMethod : "none";
+
             // Try to get number of usable samples from server
             this.submitJobForm = {
                 selectedFiles: this.selectedFiles
@@ -1184,6 +1501,14 @@ export default {
                 outcomeMode: currentOutcomeMode,
                 survivalTimeColumn: currentOutcomeMode === "survival" && survCol ? survCol : null,
                 groupColumn: grpCol || null,
+                batchColumn: batchCol,
+                batchAdjustMethod: effectiveBatchMethod,
+                residualizeCovariates: residCovCols.slice().sort(sortFeatureObjects),
+                cvConfig: {
+                    method: cvPayload.method,
+                    folds: cvPayload.folds,
+                    repeats: cvPayload.method === "cv" ? 1 : cvPayload.repeats
+                },
                 imbalanceSampling: currentOutcomeMode === "classification" ? this.imbalanceSampling : "none",
                 permuteLabels: currentOutcomeMode === "classification" ? this.permuteLabels : false,
 
@@ -1217,7 +1542,7 @@ export default {
                 selectedPartitionSplit: this.selectedPartitionSplit,
                 modelProcessingTimeLimit: this.modelProcessingTimeLimit,
                 selectedFormula: this.selectedFormula.slice().sort(sortFeatureObjects),
-                timeSeriesDate: this.timeSeriesDate.slice().sort(sortFeatureObjects),
+                timeSeriesDate: timeCols.slice().sort(sortFeatureObjects),
                 selectedClasses: this.selectedClasses.slice().sort(sortFeatureObjects),
                 selectedPackages: this.$store.getters.pandoraSelectedPackages
                     .map(function(item) {
@@ -1372,6 +1697,32 @@ export default {
 
 .pandora-start-button {
     margin-top: 20px;
+
+    .regime-advisory-strip {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-bottom: 10px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #fcd34d;
+        background-color: #fffbeb;
+        color: #92400e;
+        font-size: 12.2px;
+        line-height: 1.4;
+
+        .regime-advisory-icon {
+            margin-top: 2px;
+            font-size: 15px;
+            color: #d97706;
+            flex-shrink: 0;
+        }
+
+        .regime-advisory-text {
+            min-width: 0;
+            word-break: break-word;
+        }
+    }
 
     .validate-bar {
         display: flex;

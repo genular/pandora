@@ -3,7 +3,7 @@
  * Registers core charts, components, renderers, and the inline "macarons" theme.
  */
 import * as echarts from "echarts/core";
-import { BarChart, PieChart, ScatterChart, LineChart, CustomChart } from "echarts/charts";
+import { BarChart, PieChart, ScatterChart, LineChart, BoxplotChart, CustomChart, HeatmapChart, TreeChart } from "echarts/charts";
 import {
     GridComponent,
     TooltipComponent,
@@ -15,6 +15,7 @@ import {
     VisualMapComponent,
     MarkLineComponent,
     MarkPointComponent,
+    MarkAreaComponent
 } from "echarts/components";
 import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 
@@ -23,7 +24,10 @@ echarts.use([
     PieChart,
     ScatterChart,
     LineChart,
+    BoxplotChart,
     CustomChart,
+    HeatmapChart,
+    TreeChart,
     GridComponent,
     TooltipComponent,
     LegendComponent,
@@ -34,8 +38,9 @@ echarts.use([
     VisualMapComponent,
     MarkLineComponent,
     MarkPointComponent,
+    MarkAreaComponent,
     CanvasRenderer,
-    SVGRenderer,
+    SVGRenderer
 ]);
 
 var MACARONS_COLOR_PALETTE = [
@@ -58,7 +63,7 @@ var MACARONS_COLOR_PALETTE = [
     "#c9ab00",
     "#7eb00a",
     "#6f5553",
-    "#c14089",
+    "#c14089"
 ];
 
 var MACARONS_THEME = {
@@ -66,84 +71,84 @@ var MACARONS_THEME = {
     title: {
         textStyle: {
             fontWeight: "normal",
-            color: "#008acd",
-        },
+            color: "#008acd"
+        }
     },
     visualMap: {
         itemWidth: 15,
-        color: ["#5ab1ef", "#e0ffff"],
+        color: ["#5ab1ef", "#e0ffff"]
     },
     toolbox: {
         iconStyle: {
-            borderColor: MACARONS_COLOR_PALETTE[0],
-        },
+            borderColor: MACARONS_COLOR_PALETTE[0]
+        }
     },
     tooltip: {
         borderWidth: 0,
         backgroundColor: "rgba(50,50,50,0.5)",
         textStyle: {
-            color: "#FFF",
+            color: "#FFF"
         },
         axisPointer: {
             type: "line",
             lineStyle: {
-                color: "#008acd",
+                color: "#008acd"
             },
             crossStyle: {
-                color: "#008acd",
+                color: "#008acd"
             },
             shadowStyle: {
-                color: "rgba(200,200,200,0.2)",
-            },
-        },
+                color: "rgba(200,200,200,0.2)"
+            }
+        }
     },
     dataZoom: {
         dataBackgroundColor: "#efefff",
         fillerColor: "rgba(182,162,222,0.2)",
-        handleColor: "#008acd",
+        handleColor: "#008acd"
     },
     grid: {
-        borderColor: "#eee",
+        borderColor: "#eee"
     },
     categoryAxis: {
         axisLine: {
             lineStyle: {
-                color: "#008acd",
-            },
+                color: "#008acd"
+            }
         },
         splitLine: {
             lineStyle: {
-                color: ["#eee"],
-            },
-        },
+                color: ["#eee"]
+            }
+        }
     },
     valueAxis: {
         axisLine: {
             lineStyle: {
-                color: "#008acd",
-            },
+                color: "#008acd"
+            }
         },
         splitArea: {
             show: true,
             areaStyle: {
-                color: ["rgba(250,250,250,0.1)", "rgba(200,200,200,0.1)"],
-            },
+                color: ["rgba(250,250,250,0.1)", "rgba(200,200,200,0.1)"]
+            }
         },
         splitLine: {
             lineStyle: {
-                color: ["#eee"],
-            },
-        },
+                color: ["#eee"]
+            }
+        }
     },
     line: {
         smooth: true,
         symbol: "emptyCircle",
-        symbolSize: 3,
+        symbolSize: 3
     },
     scatter: {
         symbol: "circle",
-        symbolSize: 4,
-    },
+        symbolSize: 4
+    }
 };
 
 echarts.registerTheme("macarons", MACARONS_THEME);
@@ -160,7 +165,7 @@ export const PANDORA_PALETTE = [
     "#65a30d",
     "#ea580c",
     "#0d9488",
-    "#64748b",
+    "#64748b"
 ];
 
 export default echarts;

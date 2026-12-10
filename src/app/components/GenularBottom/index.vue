@@ -178,6 +178,7 @@
 <script>
 import { mapMutations } from "vuex";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { isValidServerUrl, sanitizeHtml } from "@/utils/sanitize";
 
 export default {
     name: "GenularBottom",
@@ -200,12 +201,13 @@ export default {
         },
         safeFooterHtml() {
             const raw = String(this.$t("components.GenularBottom.dialog.footer") || "");
-            return raw.replace(/<a\b([^>]*)>/gi, function (match, attrs) {
+            const withRel = raw.replace(/<a\b([^>]*)>/gi, function (match, attrs) {
                 if (/rel\s*=/i.test(attrs)) {
                     return match;
                 }
                 return "<a" + attrs + ' rel="noopener noreferrer">';
             });
+            return sanitizeHtml(withRel);
         },
         isTerminalOpen: {
             get() {
@@ -240,7 +242,7 @@ export default {
         navigateTo(command) {
             if (command === "about") {
                 this.openAboutDialog();
-            } else {
+            } else if (isValidServerUrl(command)) {
                 window.open(command, "_blank", "noopener,noreferrer");
             }
         },

@@ -91,7 +91,7 @@ module.exports = (environment) => {
                     options: {
                         hotReload: false,
                         extractCSS: environment === "production",
-                        cssSourceMap: true,
+                        cssSourceMap: environment === "development",
                         loaders: {
                             scss: ["vue-style-loader", "css-loader", "resolve-url-loader", "sass-loader"],
                             sass: ["vue-style-loader", "css-loader", "resolve-url-loader", "sass-loader?indentedSyntax"],
@@ -343,12 +343,10 @@ module.exports = (environment) => {
             inline: false,
             port: 3020,
             quiet: true,
-            disableHostCheck: true,
             watchOptions: {
                 poll: false,
             },
             headers: {
-                "Access-Control-Allow-Origin": "*",
                 "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, PATCH, OPTIONS",
                 "Access-Control-Allow-Headers": "X-Requested-With, content-type, Authorization",
             },
@@ -358,13 +356,14 @@ module.exports = (environment) => {
             config.plugins.push(new webpack.HotModuleReplacementPlugin({ quiet: true }));
         }
     } else {
+        config.devtool = false;
         config.optimization.minimize = true;
         config.optimization.minimizer = [
             new TerserPlugin({
                 cache: true,
                 parallel: true,
                 extractComments: true,
-                sourceMap: true,
+                sourceMap: false,
                 terserOptions: {
                     warnings: false,
                     ecma: 6,

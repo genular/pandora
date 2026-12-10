@@ -117,27 +117,35 @@ router.beforeEach((to, from, next) => {
 
     // 2nd check if user is logged in
     if (hasAuthToken) {
-        if (store.getters.user_role === 0) {
+        if (!store.getters.user_role) {
             store
                 .dispatch("getUserDetails")
                 .then((response) => {
-                    if (response !== false) {
+                    var resolvedRole = response && response !== false ? parseInt(response.account_type, 10) || 0 : 0;
+                    if (response !== false && resolvedRole > 0) {
                         // Not used all routes are already defined in Router
-                        store.dispatch("generateUserSpecificRoutes", response.account_type).then(() => {
+                        store.dispatch("generateUserSpecificRoutes", resolvedRole).then(() => {
                             console.log("Adding user / application routes");
                             if (onAuthPath) {
                                 next(buildReplaceLocation(pendingRedirect, "/dashboard"));
                                 NProgress.done();
                             } else {
-                                next(Object.assign({}, to, { replace: true }));
+                                const requiredRoles = to.meta ? to.meta.roles : undefined;
+                                if (hasInAppPermission(resolvedRole, requiredRoles) === true) {
+                                    next(Object.assign({}, to, { replace: true }));
+                                } else {
+                                    next({
+                                        path: "/401",
+                                        replace: true,
+                                        query: { noGoBack: true },
+                                    });
+                                    NProgress.done();
+                                }
                             }
                         });
                     } else {
-                        // Clear rejected token so redirecting to /authenticate cannot loop
-                        store.commit("SET_AUTH_TOKEN", "");
-                        store.commit("SET_ROLE", 0);
-                        store.commit("SET_USERID", 0);
-                        store.commit("SET_USERNAME", "");
+                        // Clear rejected token and workspace state so redirecting to /authenticate cannot loop
+                        store.dispatch("clearClientSession", { preserveConfig: true });
                         next(Object.assign({}, buildLoginLocation(onAuthPath ? pendingRedirect : to.fullPath, "login"), { replace: true }));
                         NProgress.done();
                     }

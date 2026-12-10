@@ -2,7 +2,9 @@ import axios from "axios";
 import { Notification } from "element-ui";
 
 import { store } from "@/store";
+import { isValidServerUrl, sanitizeServerUrl } from "@/utils/sanitize";
 import { buildLoginHashUrl } from "@/utils/viewState";
+import { recordAnalyticsResponse } from "@/utils/assistantScreenContext";
 
 var DEFAULT_TIMEOUT_MS = 45000;
 var LONG_TASK_TIMEOUT_MS = 300000;
@@ -55,39 +57,181 @@ function showDedupedNotification(key, options) {
     Notification(options);
 }
 
+function encodeQueryParam(val) {
+    return encodeURIComponent(val)
+        .replace(/%3A/gi, ":")
+        .replace(/%24/gi, "$")
+        .replace(/%2C/gi, ",")
+        .replace(/%20/gi, "+")
+        .replace(/%5B/gi, "[")
+        .replace(/%5D/gi, "]");
+}
+
+// Keep Axios 0.21 query serialization under Axios 0.28 so object query params
+// (e.g. `settings={...}` for R Plumber endpoints) stay JSON-encoded rather than
+// expanding into bracket notation (`settings[key]=value`).
+function serializeQueryParams(params) {
+    if (!params) {
+        return "";
+    }
+    if (typeof URLSearchParams !== "undefined" && params instanceof URLSearchParams) {
+        return params.toString();
+    }
+    var parts = [];
+    var keys = Object.keys(params);
+    for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        var val = params[key];
+        if (val === null || typeof val === "undefined") {
+            continue;
+        }
+        var paramKey = key;
+        var values;
+        if (Array.isArray(val)) {
+            paramKey = key + "[]";
+            values = val;
+        } else {
+            values = [val];
+        }
+        for (var j = 0; j < values.length; j++) {
+            var item = values[j];
+            if (item === null || typeof item === "undefined") {
+                continue;
+            }
+            if (Object.prototype.toString.call(item) === "[object Date]") {
+                item = item.toISOString();
+            } else if (typeof item === "object") {
+                item = JSON.stringify(item);
+            }
+            parts.push(encodeQueryParam(paramKey) + "=" + encodeQueryParam(item));
+        }
+    }
+    return parts.join("&");
+}
+
 // Create new axios instance
 const service = axios.create({
     timeout: DEFAULT_TIMEOUT_MS,
+    paramsSerializer: {
+        serialize: serializeQueryParams,
+    },
 });
+
+function getAllowedApiOrigins() {
+    var origins = [];
+    var pageOrigin = "";
+    if (typeof window !== "undefined" && window.location && typeof window.location.origin === "string") {
+        if (/^https?:\/\//i.test(window.location.origin)) {
+            pageOrigin = window.location.origin;
+            origins.push(pageOrigin);
+        }
+    }
+    var candidates = [
+        store && store.getters ? store.getters.user_settings_server_address_backend : "",
+        store && store.getters ? store.getters.user_settings_server_address_analysis : "",
+        store && store.getters ? store.getters.user_settings_server_address_plots : "",
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+        var valid = sanitizeServerUrl(candidates[i]);
+        if (!valid) {
+            continue;
+        }
+        try {
+            var resolved = valid.charAt(0) === "/" ? (pageOrigin ? new URL(valid, pageOrigin) : null) : new URL(valid);
+            if (resolved && (resolved.protocol === "http:" || resolved.protocol === "https:") && origins.indexOf(resolved.origin) === -1) {
+                origins.push(resolved.origin);
+            }
+        } catch (e) {
+            // Ignore unparseable configured server URL
+        }
+    }
+    return origins;
+}
+
+export function isAllowedApiOrigin(config) {
+    if (!config || typeof config !== "object") {
+        return false;
+    }
+    var rawUrl = typeof config.url === "string" ? config.url.trim() : "";
+    var rawBase = typeof config.baseURL === "string" ? config.baseURL.trim() : "";
+    if (rawUrl === "" && rawBase === "") {
+        return false;
+    }
+    if (rawUrl.indexOf("//") === 0 || rawUrl.indexOf("/\\") === 0 || rawBase.indexOf("//") === 0 || rawBase.indexOf("/\\") === 0) {
+        return false;
+    }
+    var pageOrigin =
+        typeof window !== "undefined" && window.location && typeof window.location.origin === "string" && /^https?:\/\//i.test(window.location.origin)
+            ? window.location.origin
+            : "";
+    var target = null;
+    try {
+        if (/^https?:\/\//i.test(rawUrl)) {
+            target = new URL(rawUrl);
+        } else if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawUrl)) {
+            return false;
+        } else if (rawBase !== "") {
+            if (!isValidServerUrl(rawBase)) {
+                return false;
+            }
+            var baseObj = rawBase.charAt(0) === "/" ? (pageOrigin ? new URL(rawBase, pageOrigin) : null) : new URL(rawBase);
+            if (!baseObj) {
+                return false;
+            }
+            target = rawUrl !== "" ? new URL(rawUrl, baseObj.href) : baseObj;
+        } else if (pageOrigin !== "") {
+            target = new URL(rawUrl, pageOrigin);
+        }
+    } catch (e) {
+        return false;
+    }
+    if (!target || (target.protocol !== "http:" && target.protocol !== "https:")) {
+        return false;
+    }
+    var allowed = getAllowedApiOrigins();
+    return allowed.indexOf(target.origin) !== -1;
+}
 
 // Request interceptor
 service.interceptors.request.use(
     function (config) {
-        if (store.getters.auth_token) {
-            config.headers["X-Token"] = store.getters.auth_token;
-        }
-
-        if (store.getters.language) {
-            config.headers["Accept-Language"] = store.getters.language;
+        if (!config.headers) {
+            config.headers = {};
         }
 
         var url = typeof config.url === "string" ? config.url : "";
         var hasCustomTimeout = typeof config.timeout === "number" && config.timeout !== DEFAULT_TIMEOUT_MS;
+        var hasExplicitBase = typeof config.baseURL === "string" && config.baseURL.trim() !== "";
 
         if (url.indexOf("/analysis") === 0) {
-            config.baseURL = store.getters.user_settings_server_address_analysis;
+            if (!hasExplicitBase) {
+                config.baseURL = sanitizeServerUrl(store.getters.user_settings_server_address_analysis);
+            }
             if (!hasCustomTimeout) {
                 config.timeout = LONG_TASK_TIMEOUT_MS;
             }
         } else if (url.indexOf("/plots") === 0) {
-            config.baseURL = store.getters.user_settings_server_address_plots;
+            if (!hasExplicitBase) {
+                config.baseURL = sanitizeServerUrl(store.getters.user_settings_server_address_plots);
+            }
             if (!hasCustomTimeout) {
                 config.timeout = LONG_TASK_TIMEOUT_MS;
             }
         } else if (url.indexOf("/backend") === 0) {
-            if (store.getters.user_settings_server_address_backend !== "") {
-                config.baseURL = store.getters.user_settings_server_address_backend;
+            var backendBase = sanitizeServerUrl(store.getters.user_settings_server_address_backend);
+            if (!hasExplicitBase && backendBase !== "") {
+                config.baseURL = backendBase;
             }
+        }
+
+        if (store.getters.auth_token && isAllowedApiOrigin(config)) {
+            config.headers["X-Token"] = store.getters.auth_token;
+        } else if (config.headers && Object.prototype.hasOwnProperty.call(config.headers, "X-Token")) {
+            delete config.headers["X-Token"];
+        }
+
+        if (store.getters.language) {
+            config.headers["Accept-Language"] = store.getters.language;
         }
 
         return config;
@@ -102,6 +246,17 @@ service.interceptors.response.use(
     function (response) {
         if (isRedirecting401 && store.getters.auth_token) {
             isRedirecting401 = false;
+        }
+        try {
+            if (response && response.config && response.data) {
+                recordAnalyticsResponse(
+                    response.config.url || "",
+                    response.config.params || response.config.data || null,
+                    response.data
+                );
+            }
+        } catch (e) {
+            // Passive analytics capture must never interfere with responses
         }
         return response;
     },
@@ -128,11 +283,8 @@ service.interceptors.response.use(
                 }
                 if (!isRedirecting401) {
                     isRedirecting401 = true;
-                    // Clear auth session while preserving configured server URLs and language
-                    store.commit("SET_AUTH_TOKEN", "");
-                    store.commit("SET_ROLE", 0);
-                    store.commit("SET_USERID", 0);
-                    store.commit("SET_USERNAME", "");
+                    // Clear full auth session and workspace client state while preserving server URLs and language
+                    store.dispatch("clearClientSession", { preserveConfig: true });
 
                     showDedupedNotification("401:session_expired", {
                         title: "Session expired",

@@ -23,12 +23,14 @@ import "./errorLog"; // error log
 import "./routeguard"; // permission control
 import { attemptChunkReload } from "./utils/chunkRecovery";
 import { initTouchScrollableTabs } from "./utils/touchTabs";
+import { initAuthenticatedDownloadHandler } from "./utils/templates";
 
 if (typeof window !== "undefined") {
 	if (typeof navigator !== "undefined" && typeof document !== "undefined" && /Android.+Firefox\//i.test(navigator.userAgent)) {
 		document.documentElement.classList.add("is-firefox-android");
 	}
 	initTouchScrollableTabs();
+	initAuthenticatedDownloadHandler();
 	window.addEventListener("unhandledrejection", function (event) {
 		if (event && event.reason) {
 			attemptChunkReload(event.reason);

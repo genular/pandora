@@ -22,6 +22,57 @@
             </span>
         </div>
 
+        <div v-if="regimeAdvice && (regimeAdvice.hasProfile || regimePresets.length > 0)" class="regime-advisor-banner" :class="{ 'is-detected': regimeAdvice.hasProfile }" role="region" aria-label="Regime advisor">
+            <div class="regime-banner-main">
+                <div class="regime-banner-heading">
+                    <span class="regime-eyebrow">
+                        <i :class="detectedRegimeIcon" aria-hidden="true"></i>
+                        Regime Advisor
+                    </span>
+                    <strong class="regime-title">{{ detectedRegimeTitle }}</strong>
+                    <span v-if="regimeAdvice.hasProfile" key="regime-metrics" class="regime-metric-badges">
+                        <span class="regime-metric-badge">N_train &asymp; {{ regimeAdvice.cohortStats.nTrainEst }} {{ regimeAdvice.cohortStats.unitLabel }}</span>
+                        <span class="regime-metric-badge">P = {{ regimeAdvice.cohortStats.nFeatures }}</span>
+                        <span class="regime-metric-badge">P/N = {{ formattedPOverN }}</span>
+                    </span>
+                </div>
+                <p class="regime-rationale">{{ regimeAdvice.rationale }}</p>
+            </div>
+            <div class="regime-banner-actions">
+                <el-button
+                    v-if="recommendedPreset && recommendedPreset.available"
+                    key="apply-rec-suite-btn"
+                    size="mini"
+                    type="primary"
+                    round
+                    icon="el-icon-magic-stick"
+                    @click="applyRegimePreset(recommendedPreset)"
+                >
+                    Apply Recommended Suite
+                </el-button>
+                <button
+                    v-if="showSuggestedSamplingChip"
+                    key="apply-sampling-chip"
+                    type="button"
+                    class="regime-suggest-chip"
+                    @click="applySuggestedImbalanceSampling"
+                >
+                    <i class="el-icon-scale-to-original" aria-hidden="true"></i>
+                    Enable {{ regimeAdvice.suggestedImbalanceSampling }} sampling
+                </button>
+                <button
+                    v-if="showSuggestedImputeChip"
+                    key="apply-impute-chip"
+                    type="button"
+                    class="regime-suggest-chip"
+                    @click="applySuggestedMedianImpute"
+                >
+                    <i class="el-icon-first-aid-kit" aria-hidden="true"></i>
+                    Add medianImpute
+                </button>
+            </div>
+        </div>
+
         <div class="pkg-toolbar-strip">
             <div class="pkg-chip-group" role="group" aria-label="Filter models">
                 <span class="chip-group-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.filters.title") : "Show" }}:</span>
@@ -60,18 +111,33 @@
             </div>
             <div class="pkg-chip-group pkg-presets-group" role="group" aria-label="Quick presets">
                 <span class="chip-group-label">{{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.presets.title") ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets.title") : "Presets" }}:</span>
-                <button
-                    v-for="preset in quickPresets"
-                    :key="preset.key"
-                    type="button"
-                    class="pkg-chip is-preset"
-                    :class="{ 'is-muted': showOutcomeHint }"
-                    :title="preset.tooltip"
-                    @click="applyPreset(preset)"
+                <el-tooltip
+                    v-for="preset in regimePresets"
+                    :key="preset.id"
+                    placement="top"
+                    :open-delay="120"
                 >
-                    <i class="el-icon-magic-stick"></i>
-                    {{ $te("views.apps.supervised_learning.analysis.components.PackageSelection.presets." + preset.key) ? $t("views.apps.supervised_learning.analysis.components.PackageSelection.presets." + preset.key) : preset.label }}
-                </button>
+                    <div slot="content" class="regime-preset-tooltip">
+                        <div class="preset-tt-sub">{{ preset.subtitle }}</div>
+                        <div v-if="preset.internalIds.length > 0" key="tt-models-list" class="preset-tt-models">
+                            {{ preset.internalIds.join(", ") }}
+                        </div>
+                        <div v-else key="tt-models-empty" class="preset-tt-models">
+                            Select a compatible response variable to enable models.
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="pkg-chip is-preset"
+                        :class="{ 'is-recommended': preset.recommended, 'is-muted': showOutcomeHint || !preset.available }"
+                        @click="applyRegimePreset(preset)"
+                    >
+                        <i :class="preset.icon || 'el-icon-magic-stick'" aria-hidden="true"></i>
+                        <span>{{ preset.shortLabel || preset.label }}</span>
+                        <span class="preset-count">({{ preset.packageIds.length }})</span>
+                        <span v-if="preset.recommended" class="preset-rec-badge">Recommended</span>
+                    </button>
+                </el-tooltip>
             </div>
         </div>
 
@@ -186,7 +252,23 @@
                                             :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'"
                                             aria-hidden="true"
                                         ></span>
-                                        <span class="item-title" :title="item.label">{{ item.label }}</span>
+                                        <span class="pkg-title-block">
+                                            <span class="item-title" :title="item.label">{{ item.label }}</span>
+                                            <span v-if="getPackageWarnings(item).length > 0" class="pkg-warning-pills" @click.stop>
+                                                <el-tooltip
+                                                    v-for="warn in getPackageWarnings(item)"
+                                                    :key="item.id + '_aw_' + warn.code"
+                                                    :content="warn.detail"
+                                                    placement="top"
+                                                    :open-delay="120"
+                                                >
+                                                    <span class="pkg-warn-pill" :class="warn.severity === 'danger' ? 'is-danger' : 'is-warning'">
+                                                        <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                                                        {{ warn.label }}
+                                                    </span>
+                                                </el-tooltip>
+                                            </span>
+                                        </span>
                                         <span class="item-library">{{ item.internal_id }}</span>
                                         <i
                                             class="pkg-chevron"
@@ -330,7 +412,23 @@
                                             :class="item.disabled ? 'item-icon fa fa-pause' : 'item-icon fa fa-play'"
                                             aria-hidden="true"
                                         ></span>
-                                        <span class="item-title" :title="item.label">{{ item.label }}</span>
+                                        <span class="pkg-title-block">
+                                            <span class="item-title" :title="item.label">{{ item.label }}</span>
+                                            <span v-if="getPackageWarnings(item).length > 0" class="pkg-warning-pills" @click.stop>
+                                                <el-tooltip
+                                                    v-for="warn in getPackageWarnings(item)"
+                                                    :key="item.id + '_aw_' + warn.code"
+                                                    :content="warn.detail"
+                                                    placement="top"
+                                                    :open-delay="120"
+                                                >
+                                                    <span class="pkg-warn-pill" :class="warn.severity === 'danger' ? 'is-danger' : 'is-warning'">
+                                                        <i class="el-icon-warning-outline" aria-hidden="true"></i>
+                                                        {{ warn.label }}
+                                                    </span>
+                                                </el-tooltip>
+                                            </span>
+                                        </span>
                                         <span class="item-library">{{ item.internal_id }}</span>
                                         <i
                                             class="pkg-chevron"
@@ -393,66 +491,192 @@
 import draggable from "vuedraggable";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { findObjectIndexByKey, removeDuplicateObjectsByKey, orderBy, debounce } from "@/utils/helpers";
+import { computeRegimeAdvice } from "./regimeAdvisor";
 
 var PAGE_STEP = 40;
 
-var MODE_PRESETS = {
-    classification: [
-        {
-            key: "fast_baseline",
-            label: "Fast Baseline",
-            ids: ["rpart", "lda", "glmnet", "nb", "rf"],
-            tooltip: "rpart, lda, glmnet, nb, rf"
-        },
-        {
-            key: "interpretable",
-            label: "Interpretable",
-            ids: ["glm", "glmnet", "bayesglm", "lda", "rpart", "C5.0"],
-            tooltip: "glm, glmnet, bayesglm, lda, rpart, C5.0"
-        },
-        {
-            key: "tree_boosting",
-            label: "Tree / Boosting",
-            ids: ["rf", "ranger", "xgbTree", "gbm", "C5.0", "rpart"],
-            tooltip: "rf, ranger, xgbTree, gbm, C5.0, rpart"
-        }
-    ],
-    regression: [
-        {
-            key: "fast_baseline",
-            label: "Fast Baseline",
-            ids: ["lm", "rpart", "glmnet", "rf", "pls"],
-            tooltip: "lm, rpart, glmnet, rf, pls"
-        },
-        {
-            key: "interpretable",
-            label: "Interpretable",
-            ids: ["lm", "glm", "glmnet", "bayesglm", "rpart", "ridge", "lasso"],
-            tooltip: "lm, glm, glmnet, bayesglm, rpart, ridge, lasso"
-        },
-        {
-            key: "tree_boosting",
-            label: "Tree / Boosting",
-            ids: ["rf", "ranger", "xgbTree", "gbm", "rpart"],
-            tooltip: "rf, ranger, xgbTree, gbm, rpart"
-        }
-    ],
-    survival: [
-        {
-            key: "survival_core",
-            label: "Survival Core",
-            ids: ["coxnet_lasso", "coxnet_elastic", "coxnet_ridge", "coxph"],
-            tooltip: "coxnet_lasso, coxnet_elastic, coxnet_ridge, coxph"
-        },
-        {
-            key: "survival_all",
-            label: "All Survival Models",
-            ids: ["coxnet_lasso", "coxnet_elastic", "coxnet_ridge", "coxph"],
-            tooltip: "All installed survival packages (coxnet_lasso, coxnet_elastic, coxnet_ridge, coxph)",
-            matchAllSurvival: true
-        }
-    ]
+var REGIME_META = {
+    high_dim_omics: {
+        title: "High-Dimensional Omics (P >> N)",
+        icon: "el-icon-cpu"
+    },
+    small_n: {
+        title: "Small-N Regularized Screening",
+        icon: "el-icon-aim"
+    },
+    clinical_tabular: {
+        title: "Clinical Tabular",
+        icon: "el-icon-s-data"
+    },
+    nonlinear_interaction: {
+        title: "Non-Linear Interaction Suite",
+        icon: "el-icon-share"
+    },
+    imbalanced: {
+        title: "Imbalanced Cohort Suite",
+        icon: "el-icon-scale-to-original"
+    },
+    fast_sanity: {
+        title: "Fast Sanity Run",
+        icon: "el-icon-timer"
+    }
 };
+
+function unwrapProfileSummary(raw) {
+    if (!raw) {
+        return null;
+    }
+    if (Array.isArray(raw)) {
+        return raw.length === 1 && raw[0] && typeof raw[0] === "object" ? raw[0] : null;
+    }
+    return typeof raw === "object" && Object.keys(raw).length > 0 ? raw : null;
+}
+
+function findProfileColumn(columns, colObj) {
+    if (!Array.isArray(columns) || !colObj || typeof colObj !== "object") {
+        return null;
+    }
+    for (var i = 0; i < columns.length; i++) {
+        var c = columns[i];
+        if (!c || typeof c !== "object") {
+            continue;
+        }
+        if (typeof colObj.position !== "undefined" && colObj.position !== null && typeof c.position !== "undefined" && Number(c.position) === Number(colObj.position)) {
+            return c;
+        }
+        if (colObj.remapped && c.remapped && String(c.remapped) === String(colObj.remapped)) {
+            return c;
+        }
+        if (colObj.original && c.original && String(c.original) === String(colObj.original)) {
+            return c;
+        }
+    }
+    return null;
+}
+
+function countNumericProfileColumns(columns) {
+    if (!Array.isArray(columns)) {
+        return 0;
+    }
+    var count = 0;
+    for (var i = 0; i < columns.length; i++) {
+        var c = columns[i];
+        if (!c || typeof c !== "object") {
+            continue;
+        }
+        var t = typeof c.data_type === "string" ? c.data_type.toLowerCase().trim() : "";
+        if (t === "numeric" || t === "integer" || t === "double" || t === "float" || Number(c.valid_numeric) === 1) {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+function buildRegimeInputFromState(opts) {
+    var profile = opts.datasetProfile && typeof opts.datasetProfile === "object" ? opts.datasetProfile : null;
+    var summary = profile ? unwrapProfileSummary(profile.summary) : null;
+    var columns = profile && Array.isArray(profile.columns) ? profile.columns : [];
+    var mode = opts.outcomeMode === "regression" || opts.outcomeMode === "survival" ? opts.outcomeMode : "classification";
+
+    var nRows = summary && isFinite(Number(summary.total_rows)) ? Math.max(0, Math.round(Number(summary.total_rows))) : 0;
+    var missingPct = summary && isFinite(Number(summary.overall_na_pct)) ? Math.max(0, Number(summary.overall_na_pct)) : 0;
+
+    var selFeatures = Array.isArray(opts.selectedFeatures) ? opts.selectedFeatures : [];
+    var exclFeatures = Array.isArray(opts.excludeFeatures) ? opts.excludeFeatures : [];
+    var hasAllToken = false;
+    var explicitCount = 0;
+    for (var s = 0; s < selFeatures.length; s++) {
+        var sf = selFeatures[s];
+        if (sf && sf.remapped === "ALL") {
+            hasAllToken = true;
+        } else if (sf) {
+            explicitCount += 1;
+        }
+    }
+    var nFeatures = 0;
+    if (opts.filterFeatures || hasAllToken) {
+        var numericCols = summary && typeof summary.numeric_cols !== "undefined" && summary.numeric_cols !== null && isFinite(Number(summary.numeric_cols))
+            ? Math.max(0, Math.round(Number(summary.numeric_cols)))
+            : countNumericProfileColumns(columns);
+        nFeatures = Math.max(0, numericCols - exclFeatures.length);
+    } else {
+        nFeatures = explicitCount;
+    }
+
+    var outCol = Array.isArray(opts.selectedOutcome) && opts.selectedOutcome.length > 0 ? opts.selectedOutcome[0] : null;
+    var outProf = findProfileColumn(columns, outCol);
+    var nClasses = 2;
+    var minClassCount = null;
+    var imbalanceRatio = null;
+    var nEvents = null;
+
+    if (outProf || outCol) {
+        var rawUniq = outProf && typeof outProf.unique_count !== "undefined" ? Number(outProf.unique_count) : Number(outCol.unique_count);
+        if (isFinite(rawUniq) && rawUniq >= 2) {
+            nClasses = Math.round(rawUniq);
+        }
+    }
+    if (outProf && Array.isArray(outProf.top_levels) && outProf.top_levels.length > 0) {
+        if (mode === "survival") {
+            for (var e = 0; e < outProf.top_levels.length; e++) {
+                var evLvl = outProf.top_levels[e];
+                if (evLvl && String(evLvl.label).trim() === "1") {
+                    var evCnt = Number(evLvl.count);
+                    if (isFinite(evCnt) && evCnt >= 0) {
+                        nEvents = Math.round(evCnt);
+                    }
+                    break;
+                }
+            }
+        } else if (mode === "classification" && outProf.top_levels.length >= 2) {
+            var minC = null;
+            var maxC = null;
+            for (var k = 0; k < outProf.top_levels.length; k++) {
+                var lvl = outProf.top_levels[k];
+                var cnt = lvl && typeof lvl.count !== "undefined" && lvl.count !== null ? Number(lvl.count) : NaN;
+                if (isFinite(cnt) && cnt > 0) {
+                    if (minC === null || cnt < minC) {
+                        minC = cnt;
+                    }
+                    if (maxC === null || cnt > maxC) {
+                        maxC = cnt;
+                    }
+                }
+            }
+            if (minC !== null && maxC !== null && minC > 0) {
+                minClassCount = Math.round(minC);
+                imbalanceRatio = maxC / minC;
+            }
+        }
+    }
+
+    var grpCol = Array.isArray(opts.groupColumn) && opts.groupColumn.length > 0 ? opts.groupColumn[0] : null;
+    var grpProf = findProfileColumn(columns, grpCol);
+    var nUniqueGroups = null;
+    if (grpProf) {
+        var rawGrp = typeof grpProf.non_na_unique !== "undefined" && grpProf.non_na_unique !== null ? grpProf.non_na_unique : grpProf.unique_count;
+        if (rawGrp !== null && typeof rawGrp !== "undefined" && isFinite(Number(rawGrp))) {
+            nUniqueGroups = Math.round(Number(rawGrp));
+        }
+    } else if (grpCol && typeof grpCol.unique_count !== "undefined" && isFinite(Number(grpCol.unique_count))) {
+        nUniqueGroups = Math.round(Number(grpCol.unique_count));
+    }
+
+    return {
+        outcomeMode: mode,
+        nRows: nRows,
+        nFeatures: nFeatures,
+        nClasses: nClasses,
+        minClassCount: minClassCount,
+        imbalanceRatio: imbalanceRatio,
+        missingPct: missingPct,
+        nUniqueGroups: nUniqueGroups,
+        nEvents: nEvents,
+        partitionSplit: opts.selectedPartitionSplit,
+        timeLimitMinutes: opts.modelProcessingTimeLimit,
+        selectedPreProcess: Array.isArray(opts.selectedPreProcess) ? opts.selectedPreProcess : []
+    };
+}
 
 function checkBoolFlag(val) {
     return val === true || val === 1 || val === "1";
@@ -638,8 +862,97 @@ export default {
             }
             return "classification";
         },
+        datasetProfile: function() {
+            return this.$store && this.$store.getters ? this.$store.getters.pandoraAnalysisDatasetProfile : null;
+        },
+        selectedOutcome: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisSelectedOutcome) || [];
+        },
+        selectedFeatures: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisSelectedFeatures) || [];
+        },
+        excludeFeatures: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisExcludeFeatures) || [];
+        },
+        filterFeatures: function() {
+            return Boolean(this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisFilterFeatures);
+        },
+        groupColumn: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisGroupColumn) || [];
+        },
+        selectedPartitionSplit: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisSelectedPartitionSplit) || 75;
+        },
+        selectedPreProcess: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisSelectedPreProcess) || [];
+        },
+        imbalanceSampling: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.pandoraAnalysisImbalanceSampling) || "none";
+        },
+        regimeAdvice: function() {
+            var allPkgs = (this.avaliablePackages || []).concat(this.selectedPackages || []);
+            var input = buildRegimeInputFromState({
+                datasetProfile: this.datasetProfile,
+                outcomeMode: this.outcomeMode,
+                selectedOutcome: this.selectedOutcome,
+                selectedFeatures: this.selectedFeatures,
+                excludeFeatures: this.excludeFeatures,
+                filterFeatures: this.filterFeatures,
+                groupColumn: this.groupColumn,
+                selectedPartitionSplit: this.selectedPartitionSplit,
+                selectedPreProcess: this.selectedPreProcess,
+                modelProcessingTimeLimit: this.modelProcessingTimeLimit
+            });
+            return computeRegimeAdvice(input, allPkgs);
+        },
+        regimePresets: function() {
+            return this.regimeAdvice && Array.isArray(this.regimeAdvice.presets) ? this.regimeAdvice.presets : [];
+        },
+        recommendedPreset: function() {
+            var list = this.regimePresets;
+            for (var i = 0; i < list.length; i++) {
+                if (list[i] && list[i].recommended) {
+                    return list[i];
+                }
+            }
+            return null;
+        },
+        detectedRegimeTitle: function() {
+            var key = this.regimeAdvice && this.regimeAdvice.detectedRegime ? this.regimeAdvice.detectedRegime : "clinical_tabular";
+            if (!this.regimeAdvice || !this.regimeAdvice.hasProfile) {
+                return "Awaiting cohort & predictor selection";
+            }
+            return REGIME_META[key] ? REGIME_META[key].title : key;
+        },
+        detectedRegimeIcon: function() {
+            var key = this.regimeAdvice && this.regimeAdvice.detectedRegime ? this.regimeAdvice.detectedRegime : "clinical_tabular";
+            return REGIME_META[key] ? REGIME_META[key].icon : "el-icon-s-data";
+        },
+        formattedPOverN: function() {
+            var val = this.regimeAdvice && this.regimeAdvice.cohortStats ? Number(this.regimeAdvice.cohortStats.pOverN) : 0;
+            if (!isFinite(val)) {
+                return "0";
+            }
+            return val >= 10 ? val.toFixed(1) : val.toFixed(2);
+        },
+        showSuggestedSamplingChip: function() {
+            return Boolean(
+                this.regimeAdvice &&
+                this.regimeAdvice.hasProfile &&
+                this.regimeAdvice.suggestedImbalanceSampling &&
+                this.imbalanceSampling === "none"
+            );
+        },
+        showSuggestedImputeChip: function() {
+            return Boolean(
+                this.regimeAdvice &&
+                this.regimeAdvice.hasProfile &&
+                Array.isArray(this.regimeAdvice.suggestedPreProcess) &&
+                this.regimeAdvice.suggestedPreProcess.indexOf("medianImpute") !== -1
+            );
+        },
         quickPresets() {
-            return MODE_PRESETS[this.outcomeMode] || MODE_PRESETS.classification;
+            return this.regimePresets;
         },
         hasActiveFilter() {
             return Boolean(
@@ -897,7 +1210,92 @@ export default {
                 type: "success",
             });
         },
+        getPackageWarnings: function(item) {
+            if (!item || !item.internal_id || !this.regimeAdvice || !this.regimeAdvice.packageWarnings) {
+                return [];
+            }
+            var list = this.regimeAdvice.packageWarnings[item.internal_id];
+            return Array.isArray(list) ? list : [];
+        },
+        applyRegimePreset: function(preset) {
+            if (!preset || !Array.isArray(preset.packageIds)) {
+                return;
+            }
+            var targetIdMap = Object.create(null);
+            for (var i = 0; i < preset.packageIds.length; i++) {
+                targetIdMap[String(preset.packageIds[i])] = true;
+            }
+            var selList = this.selectedPackages || [];
+            var availList = this.avaliablePackages || [];
+            var alreadySelectedCount = 0;
+            for (var s = 0; s < selList.length; s++) {
+                if (selList[s] && targetIdMap[String(selList[s].id)]) {
+                    alreadySelectedCount += 1;
+                }
+            }
+            var matches = [];
+            for (var a = 0; a < availList.length; a++) {
+                var pkg = availList[a];
+                if (pkg && !pkg.disabled && targetIdMap[String(pkg.id)]) {
+                    matches.push(pkg);
+                }
+            }
+            if (matches.length === 0) {
+                if (alreadySelectedCount > 0) {
+                    this.$message({
+                        message: preset.label + " models are already selected.",
+                        type: "info"
+                    });
+                } else if (this.showOutcomeHint || preset.packageIds.length === 0) {
+                    this.$message({
+                        message: "Select a valid response outcome first to enable " + preset.label + " models.",
+                        type: "warning"
+                    });
+                } else {
+                    this.$message({
+                        message: "No matching installed models found for " + preset.label + ".",
+                        type: "warning"
+                    });
+                }
+                return;
+            }
+            var matchIdMap = Object.create(null);
+            for (var m = 0; m < matches.length; m++) {
+                matchIdMap[String(matches[m].id)] = true;
+            }
+            this.avaliablePackages = availList.filter(function(item) {
+                return !item || !matchIdMap[String(item.id)];
+            });
+            this.selectedPackages = removeDuplicateObjectsByKey(matches.concat(selList), "id");
+            this.$message({
+                message: "Added " + matches.length + " model" + (matches.length === 1 ? "" : "s") + " from " + preset.label + ".",
+                type: "success"
+            });
+        },
+        applySuggestedImbalanceSampling: function() {
+            var next = this.regimeAdvice && this.regimeAdvice.suggestedImbalanceSampling;
+            if (!next) {
+                return;
+            }
+            this.$store.dispatch("setSimonAnalysisImbalanceSampling", next);
+            this.$message.success("Enabled CV-internal " + next + " sampling.");
+        },
+        applySuggestedMedianImpute: function() {
+            var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+            var next = current.filter(function(token) {
+                return token !== "bagImpute" && token !== "knnImpute";
+            });
+            if (next.indexOf("medianImpute") === -1) {
+                next.push("medianImpute");
+            }
+            this.$store.dispatch("setSimonAnalysisSelectedPreProcess", next);
+            this.$message.success("Added medianImpute to preprocessing pipeline.");
+        },
         applyPreset(preset) {
+            if (preset && Array.isArray(preset.packageIds)) {
+                this.applyRegimePreset(preset);
+                return;
+            }
             if (!preset || !Array.isArray(preset.ids)) {
                 return;
             }
@@ -1152,6 +1550,111 @@ export default {
         }
     }
 
+    .regime-advisor-banner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        margin: 12px 0 4px;
+        padding: 11px 14px;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+        color: #1e293b;
+
+        &.is-detected {
+            border-color: #a5b4fc;
+            background: linear-gradient(135deg, #eef2ff 0%, #f0fdfa 100%);
+        }
+
+        .regime-banner-main {
+            flex: 1 1 320px;
+            min-width: 0;
+        }
+
+        .regime-banner-heading {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 8px;
+        }
+
+        .regime-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background-color: #4f46e5;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+        }
+
+        .regime-title {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .regime-metric-badges {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .regime-metric-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background-color: rgba(255, 255, 255, 0.85);
+            border: 1px solid #c7d2fe;
+            color: #3730a3;
+            font-size: 11px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .regime-rationale {
+            margin: 5px 0 0;
+            font-size: 12.2px;
+            line-height: 1.42;
+            color: #334155;
+        }
+
+        .regime-banner-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 8px;
+        }
+
+        .regime-suggest-chip {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid #fcd34d;
+            background-color: #fffbeb;
+            color: #92400e;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+
+            &:hover {
+                background-color: #fef3c7;
+                border-color: #f59e0b;
+            }
+        }
+    }
+
     .pkg-toolbar-strip {
         display: flex;
         flex-wrap: wrap;
@@ -1213,6 +1716,35 @@ export default {
                 border-color: #0d9488;
                 background-color: #f0fdfa;
                 color: #0f766e;
+            }
+
+            &.is-recommended {
+                border-color: #4f46e5;
+                background-color: #eef2ff;
+                color: #312e81;
+                font-weight: 600;
+
+                &:hover {
+                    border-color: #4338ca;
+                    background-color: #e0e7ff;
+                    color: #1e1b4b;
+                }
+            }
+
+            .preset-count {
+                font-size: 11px;
+                color: #64748b;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .preset-rec-badge {
+                padding: 0 6px;
+                border-radius: 999px;
+                background-color: #4f46e5;
+                color: #ffffff;
+                font-size: 10px;
+                font-weight: 600;
+                line-height: 1.5;
             }
 
             &.is-muted {
@@ -1406,15 +1938,58 @@ export default {
         color: #6b7280;
     }
 
-    .item-title {
+    .pkg-title-block {
         flex: 1 1 auto;
         min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px 6px;
+    }
+
+    .item-title {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
         font-size: 12.5px;
         font-weight: 500;
         color: #1f2937;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .pkg-warning-pills {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        max-width: 100%;
+    }
+
+    .pkg-warn-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1.35;
+        white-space: nowrap;
+        cursor: help;
+
+        &.is-warning {
+            background-color: #fef3c7;
+            border: 1px solid #fcd34d;
+            color: #92400e;
+        }
+
+        &.is-danger {
+            background-color: #ffe4e6;
+            border: 1px solid #fda4af;
+            color: #9f1239;
+        }
     }
 
     .item-library {
@@ -1569,6 +2144,23 @@ export default {
         .pkg-row-details {
             padding-left: 12px;
         }
+    }
+}
+</style>
+<style rel="stylesheet/scss" lang="scss">
+.regime-preset-tooltip {
+    max-width: 300px;
+    line-height: 1.4;
+
+    .preset-tt-sub {
+        margin-bottom: 4px;
+    }
+
+    .preset-tt-models {
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 11px;
+        opacity: 0.9;
+        word-break: break-word;
     }
 }
 </style>

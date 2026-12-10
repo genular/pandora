@@ -7,11 +7,23 @@ import {
 } from "@/api/backend";
 
 import estore from "@/utils/storage/settings";
+import { isValidServerUrl, sanitizeServerUrl } from "@/utils/sanitize";
 import { clearAllSessionViewStates } from "@/utils/viewState";
 import { clearAllCachedPlots } from "@/utils/plotCache";
 import { clearClosedLoopSession } from "@/utils/closedLoopSession";
 import { clearFigurePack } from "@/utils/figurePack";
+import { clearAssistantContext } from "@/utils/assistantScreenContext";
 import queueWatcherBus from "@/utils/queueWatcherBus";
+
+var ALLOWED_SERVER_TYPES = {
+    ANALYSIS: true,
+    BACKEND: true,
+    PLOTS: true,
+    FRONTEND: true,
+};
+
+// Remove any legacy persisted role so privilege is always hydrated from /backend/user/details
+estore.remove("user-role");
 
 function parseRetryAfterHeader(data, headers) {
     if (data && typeof data.retry_after !== "undefined" && data.retry_after !== null) {
@@ -115,14 +127,19 @@ const user = {
         username: estore.get("user-username") || "",
         user_id: estore.get("user-user_id") || 0,
         auth_token: estore.get("user-auth_token") || "",
-        role: parseInt(estore.get("user-role"), 10) || 0, // 1 - Global Administrator / 2 - User / 3 - Organization Administrator / 4 - Organization User
+        role: null, // Hydrated strictly from server /backend/user/details (1 - Global Admin / 2 - User / 3 - Org Admin / 4 - Org User)
+        has_recovery_key: false,
+        has_llm_key: false,
+        llm_api_key_hint: "",
+        llm_provider: "api",
+        llm_model: null,
         settings: {
             server: {
                 address: {
-                    analysis: estore.get("user-settings-server-address-analysis") || "",
-                    backend: estore.get("user-settings-server-address-backend") || "",
-                    plots: estore.get("user-settings-server-address-plots") || "",
-                    frontend: estore.get("user-settings-server-address-frontend") || ""
+                    analysis: sanitizeServerUrl(estore.get("user-settings-server-address-analysis")),
+                    backend: sanitizeServerUrl(estore.get("user-settings-server-address-backend")),
+                    plots: sanitizeServerUrl(estore.get("user-settings-server-address-plots")),
+                    frontend: sanitizeServerUrl(estore.get("user-settings-server-address-frontend"))
                 }
             }
         }
@@ -143,37 +160,91 @@ const user = {
         },
         SET_ROLE: (state, role) => {
             var numericRole = parseInt(role, 10) || 0;
-            estore.set("user-role", numericRole);
-            state.role = numericRole;
+            estore.remove("user-role");
+            state.role = numericRole > 0 ? numericRole : null;
+        },
+        SET_HAS_RECOVERY_KEY: (state, hasRecoveryKey) => {
+            state.has_recovery_key = Boolean(hasRecoveryKey);
+        },
+        SET_HAS_LLM_KEY: (state, hasLlmKey) => {
+            state.has_llm_key = Boolean(hasLlmKey);
+        },
+        SET_LLM_API_KEY_HINT: (state, hint) => {
+            state.llm_api_key_hint = typeof hint === "string" ? hint : "";
+        },
+        SET_LLM_PROVIDER: (state, provider) => {
+            state.llm_provider = provider === "agy_api" ? "agy_api" : "api";
+        },
+        SET_LLM_MODEL: (state, model) => {
+            var trimmed = typeof model === "string" ? model.trim() : "";
+            state.llm_model = trimmed !== "" ? trimmed : null;
         },
         SET_SETTING_SERVER_ADDRESS_ANALYSIS: (state, analysisServer) => {
-            estore.set("user-settings-server-address-analysis", analysisServer);
-            state.settings.server.address.analysis = analysisServer;
+            var safe = analysisServer === "" ? "" : sanitizeServerUrl(analysisServer);
+            if (analysisServer !== "" && !safe) {
+                return;
+            }
+            estore.set("user-settings-server-address-analysis", safe);
+            state.settings.server.address.analysis = safe;
         },
         SET_SETTING_SERVER_ADDRESS_BACKEND: (state, backendServer) => {
-            estore.set("user-settings-server-address-backend", backendServer);
-            state.settings.server.address.backend = backendServer;
+            var safe = backendServer === "" ? "" : sanitizeServerUrl(backendServer);
+            if (backendServer !== "" && !safe) {
+                return;
+            }
+            estore.set("user-settings-server-address-backend", safe);
+            state.settings.server.address.backend = safe;
         },
         SET_SETTING_SERVER_ADDRESS_PLOTS: (state, plotsServer) => {
-            estore.set("user-settings-server-address-plots", plotsServer);
-            state.settings.server.address.plots = plotsServer;
+            var safe = plotsServer === "" ? "" : sanitizeServerUrl(plotsServer);
+            if (plotsServer !== "" && !safe) {
+                return;
+            }
+            estore.set("user-settings-server-address-plots", safe);
+            state.settings.server.address.plots = safe;
         },
         SET_SETTING_SERVER_ADDRESS_FRONTEND: (state, frontendServer) => {
-            estore.set("user-settings-server-address-frontend", frontendServer);
-            state.settings.server.address.frontend = frontendServer;
+            var safe = frontendServer === "" ? "" : sanitizeServerUrl(frontendServer);
+            if (frontendServer !== "" && !safe) {
+                return;
+            }
+            estore.set("user-settings-server-address-frontend", safe);
+            state.settings.server.address.frontend = safe;
         }
     },
 
     actions: {
         configureBackendServers({ commit }, backendServerUrl) {
             return new Promise((resolve, reject) => {
-                ApiBackendSystemConfigure(backendServerUrl)
+                var trimmedBackend = typeof backendServerUrl === "string" ? backendServerUrl.trim() : "";
+                if (trimmedBackend !== "" && !isValidServerUrl(trimmedBackend)) {
+                    reject(new Error("Invalid backend server URL."));
+                    return;
+                }
+                ApiBackendSystemConfigure(trimmedBackend)
                     .then(response => {
                         let status = false;
-                        if (typeof response.data.success !== "undefined" && response.data.success === true) {
-                            /** Populate servers in data-store */
+                        if (
+                            response &&
+                            response.data &&
+                            typeof response.data.success !== "undefined" &&
+                            response.data.success === true &&
+                            Array.isArray(response.data.servers)
+                        ) {
+                            /** Populate validated servers in data-store */
                             response.data.servers.forEach(item => {
-                                commit("SET_SETTING_SERVER_ADDRESS_" + item.type.toUpperCase(), item.url);
+                                if (!item || typeof item.type !== "string" || typeof item.url !== "string") {
+                                    return;
+                                }
+                                var upperType = item.type.trim().toUpperCase();
+                                var trimmedUrl = item.url.trim();
+                                if (!ALLOWED_SERVER_TYPES[upperType]) {
+                                    return;
+                                }
+                                if (trimmedUrl !== "" && !isValidServerUrl(trimmedUrl)) {
+                                    return;
+                                }
+                                commit("SET_SETTING_SERVER_ADDRESS_" + upperType, trimmedUrl);
                             });
                             status = true;
                         } else {
@@ -242,14 +313,23 @@ const user = {
                     });
             });
         },
-        getUserDetails({ commit, state }) {
+        getUserDetails({ commit }) {
             return new Promise((resolve, reject) => {
                 ApiBackendUserDetails()
                     .then(response => {
-                        if (response.data.success === true) {
-                            commit("SET_ROLE", response.data.message.account_type);
-                            commit("SET_USERID", response.data.message.id);
-                            resolve(response.data.message);
+                        if (response && response.data && response.data.success === true && response.data.message) {
+                            var msg = response.data.message;
+                            commit("SET_ROLE", msg.account_type);
+                            commit("SET_USERID", msg.id);
+                            if (typeof msg.username === "string" && msg.username !== "") {
+                                commit("SET_USERNAME", msg.username);
+                            }
+                            commit("SET_HAS_RECOVERY_KEY", Boolean(msg.has_recovery_key));
+                            commit("SET_HAS_LLM_KEY", Boolean(msg.has_llm_key));
+                            commit("SET_LLM_API_KEY_HINT", typeof msg.llm_api_key_hint === "string" ? msg.llm_api_key_hint : "");
+                            commit("SET_LLM_PROVIDER", msg.llm_provider);
+                            commit("SET_LLM_MODEL", msg.llm_model);
+                            resolve(msg);
                         } else {
                             resolve(false);
                         }
@@ -260,31 +340,67 @@ const user = {
                     });
             });
         },
-        userLogout({ commit, state, dispatch }) {
-            var resetClientSession = function () {
-                commit("SET_AUTH_TOKEN", "");
-                commit("SET_ROLE", 0);
-                commit("SET_USERID", 0);
-                commit("SET_USERNAME", "");
-                commit("DEL_ALL_VIEWS");
-                clearAllSessionViewStates();
-                clearAllCachedPlots();
-                clearClosedLoopSession();
-                clearFigurePack();
-                queueWatcherBus.clear();
-                estore.clearAll();
-            };
+        clearClientSession({ commit, state, dispatch, rootGetters }, options) {
+            var preserveConfig = Boolean(options && options.preserveConfig === true);
+            var savedConfig = null;
+            if (preserveConfig) {
+                savedConfig = {
+                    is_configured: rootGetters ? rootGetters.is_configured : estore.get("main-is_configured"),
+                    language: (rootGetters && rootGetters.language) || estore.get("main-language") || "en",
+                    analysis: sanitizeServerUrl(state.settings.server.address.analysis || estore.get("user-settings-server-address-analysis")),
+                    backend: sanitizeServerUrl(state.settings.server.address.backend || estore.get("user-settings-server-address-backend")),
+                    plots: sanitizeServerUrl(state.settings.server.address.plots || estore.get("user-settings-server-address-plots")),
+                    frontend: sanitizeServerUrl(state.settings.server.address.frontend || estore.get("user-settings-server-address-frontend")),
+                };
+            }
+            commit("SET_AUTH_TOKEN", "");
+            commit("SET_ROLE", null);
+            commit("SET_USERID", 0);
+            commit("SET_USERNAME", "");
+            commit("SET_HAS_RECOVERY_KEY", false);
+            commit("SET_HAS_LLM_KEY", false);
+            commit("SET_LLM_API_KEY_HINT", "");
+            commit("SET_LLM_PROVIDER", "api");
+            commit("SET_LLM_MODEL", null);
+            commit("DEL_ALL_VIEWS");
+            commit("SET_ROUTERS", { role: 0, extra: [] });
+            dispatch("resetPandoraSelectedFiles");
+            dispatch("resetPandoraSelectedQueue");
+            commit("SET_WORKSPACE_CURRENT_DIRECTORY", "uploads");
+            commit("SET_PENDING_SIMON_PANEL_HANDOFF", null);
+            commit("SET_PANDORA_ANALYSIS_SELECTED_FILES_HASH", "");
+            clearAllSessionViewStates();
+            clearAllCachedPlots();
+            clearClosedLoopSession();
+            clearFigurePack();
+            clearAssistantContext();
+            queueWatcherBus.clear();
+            estore.clearAll();
+            estore.remove("user-role");
+            estore.remove("user-auth_token");
+            if (preserveConfig && savedConfig) {
+                if (savedConfig.is_configured) {
+                    commit("SET_IS_CONFIGURED", true);
+                }
+                if (savedConfig.language) {
+                    commit("SET_LANGUAGE", savedConfig.language);
+                }
+                commit("SET_SETTING_SERVER_ADDRESS_ANALYSIS", savedConfig.analysis);
+                commit("SET_SETTING_SERVER_ADDRESS_BACKEND", savedConfig.backend);
+                commit("SET_SETTING_SERVER_ADDRESS_PLOTS", savedConfig.plots);
+                commit("SET_SETTING_SERVER_ADDRESS_FRONTEND", savedConfig.frontend);
+            }
+        },
+        userLogout({ state, dispatch }) {
             return new Promise((resolve) => {
                 ApiBackendUserLogout(state.auth_token)
                     .then(() => {
-                        // Clear all keys in store
-                        resetClientSession();
+                        dispatch("clearClientSession", { preserveConfig: false });
                         resolve(true);
                     })
                     .catch(error => {
                         console.log(error);
-
-                        resetClientSession();
+                        dispatch("clearClientSession", { preserveConfig: false });
                         resolve(true);
                     });
             });

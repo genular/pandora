@@ -19,6 +19,56 @@ const resolveDeviceType = (width) => {
 const initialWidth = getInitialViewportWidth();
 const initialDevice = resolveDeviceType(initialWidth);
 
+function clampTerminalWidth(val) {
+    if (val === null || typeof val === "undefined" || val === "" || typeof val === "boolean") {
+        return 440;
+    }
+    var num = Math.round(Number(val));
+    if (!isFinite(num)) {
+        return 440;
+    }
+    if (num < 340) {
+        return 340;
+    }
+    if (num > 760) {
+        return 760;
+    }
+    return num;
+}
+
+function normalizeDockPosition(val) {
+    if (val === "bottom" || val === "right" || val === "float") {
+        return val;
+    }
+    return "bottom";
+}
+
+function normalizeFloatRect(rect) {
+    if (!rect || typeof rect !== "object") {
+        return null;
+    }
+    var x = rect.x;
+    var y = rect.y;
+    var width = rect.width;
+    var height = rect.height;
+    if (
+        typeof x === "number" && isFinite(x) &&
+        typeof y === "number" && isFinite(y) &&
+        typeof width === "number" && isFinite(width) &&
+        typeof height === "number" && isFinite(height) &&
+        width >= 320 &&
+        height >= 260
+    ) {
+        return {
+            x: Math.round(x),
+            y: Math.round(y),
+            width: Math.round(width),
+            height: Math.round(height),
+        };
+    }
+    return null;
+}
+
 const main = {
     state: {
         device: initialDevice,
@@ -52,7 +102,12 @@ const main = {
             activeTab: estore.get("main-terminal-activeTab") || null,
             llmActiveTab: estore.get("main-terminal-llmActiveTab") || 'output',
             terminalHeight: estore.get("main-terminal-terminalHeight") || 300,
-            isMaximized: estore.get("main-terminal-isMaximized") || false
+            isMaximized: estore.get("main-terminal-isMaximized") || false,
+            dockPosition: normalizeDockPosition(estore.get("main-terminal-dockPosition")),
+            dockCustomized: estore.get("main-terminal-dockCustomized") === true,
+            terminalWidth: clampTerminalWidth(estore.get("main-terminal-terminalWidth")),
+            floatRect: normalizeFloatRect(estore.get("main-terminal-floatRect")),
+            assistantStatusVersion: 0
         }
     },
     mutations: {
@@ -131,6 +186,10 @@ const main = {
             };
         },
         SET_TERMINAL_OPEN: (state, isTerminalOpen) => {
+            if (isTerminalOpen === true && !state.terminal.dockCustomized && state.terminal.mainTab !== "assistant") {
+                state.terminal.dockPosition = "bottom";
+                estore.set("main-terminal-dockPosition", "bottom");
+            }
             state.terminal.isTerminalOpen = isTerminalOpen;
             estore.set("main-terminal-isTerminalOpen", isTerminalOpen);
         },
@@ -153,6 +212,36 @@ const main = {
         SET_TERMINAL_MAXIMIZED: (state, isMaximized) => {
             state.terminal.isMaximized = isMaximized;
             estore.set("main-terminal-isMaximized", isMaximized);
+        },
+        SET_TERMINAL_DOCK_POSITION: (state, payload) => {
+            var isString = typeof payload === "string";
+            var rawPosition = isString
+                ? payload
+                : (payload && typeof payload === "object" ? payload.position : undefined);
+            var pos = normalizeDockPosition(rawPosition);
+            state.terminal.dockPosition = pos;
+            estore.set("main-terminal-dockPosition", pos);
+            if (isString || (payload && typeof payload === "object" && payload.markCustomized !== false)) {
+                state.terminal.dockCustomized = true;
+                estore.set("main-terminal-dockCustomized", true);
+            }
+        },
+        SET_TERMINAL_WIDTH: (state, terminalWidth) => {
+            var width = clampTerminalWidth(terminalWidth);
+            state.terminal.terminalWidth = width;
+            estore.set("main-terminal-terminalWidth", width);
+        },
+        SET_TERMINAL_FLOAT_RECT: (state, rect) => {
+            var normalized = normalizeFloatRect(rect);
+            state.terminal.floatRect = normalized;
+            if (normalized === null) {
+                estore.remove("main-terminal-floatRect");
+            } else {
+                estore.set("main-terminal-floatRect", normalized);
+            }
+        },
+        BUMP_ASSISTANT_STATUS_VERSION: (state) => {
+            state.terminal.assistantStatusVersion += 1;
         },
     },
     actions: {
@@ -247,6 +336,30 @@ const main = {
         },
         setTerminalMaximized({ commit }, isMaximized) {
             commit("SET_TERMINAL_MAXIMIZED", isMaximized);
+        },
+        setTerminalDockPosition({ commit }, payload) {
+            commit("SET_TERMINAL_DOCK_POSITION", payload);
+        },
+        setTerminalWidth({ commit }, terminalWidth) {
+            commit("SET_TERMINAL_WIDTH", terminalWidth);
+        },
+        setTerminalFloatRect({ commit }, rect) {
+            commit("SET_TERMINAL_FLOAT_RECT", rect);
+        },
+        bumpAssistantStatusVersion({ commit }) {
+            commit("BUMP_ASSISTANT_STATUS_VERSION");
+        },
+        openAssistantPanel({ state, commit }, options) {
+            var opts = options && typeof options === "object" ? options : {};
+            if (opts.toggle && state.terminal.isTerminalOpen && state.terminal.mainTab === "assistant") {
+                commit("SET_TERMINAL_OPEN", false);
+                return;
+            }
+            commit("SET_TERMINAL_MAIN_TAB", "assistant");
+            if (!opts.isCompact && !state.terminal.dockCustomized) {
+                commit("SET_TERMINAL_DOCK_POSITION", { position: "right", markCustomized: false });
+            }
+            commit("SET_TERMINAL_OPEN", true);
         }
     },
 };

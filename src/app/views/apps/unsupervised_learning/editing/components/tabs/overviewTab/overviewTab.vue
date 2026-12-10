@@ -126,67 +126,6 @@
                                 </div>
                             </el-form-item>
                         </el-collapse-item>
-
-                        <el-collapse-item title="Theme & Layout" name="themeSettings">
-                            <el-row class="settings-mini-grid">
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.theme.title')">
-                                        <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
-                                            <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
-                                                <span style="float: left">{{ item.name }}</span>
-                                                <span style="float: right; color: #8492a6; font-size: 13px">
-                                                    <el-tooltip placement="top">
-                                                        <div slot="content" style="text-align: center">
-                                                            <img
-                                                                loading="lazy"
-                                                                :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'"
-                                                                style="height: 125px"
-                                                            />
-                                                            <br />
-                                                            <span style="max-width: 150px; display: block">{{ item.description }}</span>
-                                                        </div>
-                                                        <span class="el-icon-info"></span>
-                                                    </el-tooltip>
-                                                </span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.color.title')">
-                                        <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
-                                            <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
-                                                <span style="float: left">{{ item.value }}</span>
-                                                <span style="float: right; color: #8492a6; font-size: 13px">
-                                                    <el-tooltip placement="top">
-                                                        <div slot="content" style="text-align: center">
-                                                            <img
-                                                                loading="lazy"
-                                                                :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'"
-                                                                style="height: 125px"
-                                                            />
-                                                            <br />
-                                                            <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
-                                                        </div>
-                                                        <span class="el-icon-info"></span>
-                                                    </el-tooltip>
-                                                </span>
-                                            </el-option>
-                                        </el-select>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.font_size.title')">
-                                        <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                                <el-col :span="12">
-                                    <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.ratio.title')">
-                                        <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
-                                    </el-form-item>
-                                </el-col>
-                            </el-row>
-                        </el-collapse-item>
                     </el-collapse>
 
                     <div class="pandora-action-buttons">
@@ -194,7 +133,7 @@
                             Reset defaults
                         </el-button>
                         <el-tooltip v-if="plot_data.saveObjectHash !== false" placement="top">
-                            <div slot="content" v-html="$t('views.apps.unsupervised_learning.editing.index.button.download_r_data.description')"></div>
+                            <div slot="content" v-html="safeHtml($t('views.apps.unsupervised_learning.editing.index.button.download_r_data.description'))"></div>
                             <el-button type="danger" size="small" plain round @click="downloadRawData">
                                 {{ $t("views.apps.unsupervised_learning.editing.index.button.download_r_data.title") }}
                                 <i class="el-icon-download el-icon-right"></i>
@@ -211,65 +150,291 @@
             </el-col>
 
             <el-col :xs="24" :sm="24" :md="16" :lg="18" :xl="19" class="data-overview-container">
-                <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
-                    <el-tab-pane
-                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
-                        name="table_plot"
-                        :disabled="activeTab !== 'table_plot' && isTabDisabled('table_plot')"
-                    >
-                        <plot-viewer
-                            :src="plot_data.table_plot_url"
-                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
-                            :caption="plot_data.table_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description') : ''"
-                            :filename="getBaseFilename() + '_overview_table_plot'"
+                <discovery-workbench-shell
+                    ref="workbenchShell"
+                    title="Dataset Overview Workbench"
+                    :kpi-cards="overviewKpiCards"
+                    :stage-view.sync="stageView"
+                    :show-stage-toggle="activeTab !== 'longitudinal_plot'"
+                    :interactive-disabled="!hasOverviewInteractive"
+                    :allow-split="true"
+                    style-button-label="R Style"
+                    style-drawer-title="Overview Publication R Style"
+                >
+                    <div slot="bar-actions" class="dwb-bar-actions-inline">
+                        <el-button
+                            v-if="hasRenderedPlots() && !hasOverviewInteractive && activeTab !== 'longitudinal_plot'"
+                            size="mini"
+                            type="warning"
+                            plain
+                            icon="el-icon-refresh"
                             :loading="loadingPlot"
-                            loading-text="Rendering overview tableplot..."
-                            :error-message="plotError"
-                            :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
-                            :cached="isPlotCached"
-                            :cached-at="plotCachedAt"
-                            empty-icon="el-icon-s-data"
-                            empty-title="No tableplot generated yet"
-                            empty-description="Summarizes sorted variable distributions and missingness across rows simultaneously."
-                            empty-hint="Select 2 or more columns (or rely on First N columns) and click Plot image."
-                            :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
-                            @generate="redrawImage"
-                            @rerender="handleForceRerender"
-                            @cancel="cancelActiveRequest(false)"
-                            @download-svg="downloadSvgKey('table_plot', getBaseFilename() + '_overview_table_plot')"
-                        />
-                    </el-tab-pane>
-                    <el-tab-pane
-                        :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.title')"
-                        name="distribution_plot"
-                        :lazy="true"
-                        :disabled="activeTab !== 'distribution_plot' && isTabDisabled('distribution_plot')"
-                    >
-                        <plot-viewer
-                            :src="plot_data.distribution_plot_url"
-                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.title')"
-                            :caption="plot_data.distribution_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description') : ''"
-                            :filename="getBaseFilename() + '_overview_distribution_plot'"
-                            :loading="loadingPlot"
-                            loading-text="Rendering distribution matrix..."
-                            :error-message="plotError"
-                            :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
-                            :cached="isPlotCached"
-                            :cached-at="plotCachedAt"
-                            empty-icon="el-icon-data-analysis"
-                            empty-title="No distribution matrix generated yet"
-                            empty-description="Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable)."
-                            empty-hint="When more than 5 columns are selected, the last 5 are plotted in the matrix."
-                            :show-empty-action="true"
-                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
-                            @generate="redrawImage"
-                            @rerender="handleForceRerender"
-                            @cancel="cancelActiveRequest(false)"
-                            @download-svg="downloadSvgKey('distribution_plot', getBaseFilename() + '_overview_distribution_plot')"
-                        />
-                    </el-tab-pane>
-                </el-tabs>
+                            @click="handleForceRerender"
+                        >
+                            Refresh Interactive
+                        </el-button>
+                        <el-button
+                            v-if="activeTab !== 'longitudinal_plot'"
+                            size="mini"
+                            type="primary"
+                            plain
+                            icon="el-icon-s-marketing"
+                            @click="activeTab = 'longitudinal_plot'"
+                        >
+                            Longitudinal &Delta;
+                        </el-button>
+                    </div>
+
+                    <el-form slot="style-drawer" :model="settingsForm" size="small" label-position="top" class="dwb-drawer-form">
+                        <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.theme.title')">
+                            <el-select v-model="settingsForm.theme" size="small" placeholder="Select">
+                                <el-option v-for="item in settingsOptions.theme" :key="item.id" :label="item.name" :value="item.id">
+                                    <span style="float: left">{{ item.name }}</span>
+                                    <span style="float: right; color: #8492a6; font-size: 13px">
+                                        <el-tooltip placement="top">
+                                            <div slot="content" style="text-align: center">
+                                                <img
+                                                    loading="lazy"
+                                                    :src="'/static/images/plot_styles/' + item.id + '_' + settingsForm.colorPalette + '.svg'"
+                                                    style="height: 125px"
+                                                />
+                                                <br />
+                                                <span style="max-width: 150px; display: block">{{ item.description }}</span>
+                                            </div>
+                                            <span class="el-icon-info"></span>
+                                        </el-tooltip>
+                                    </span>
+                                </el-option>
+                            </el-select>
+                        </el-form-item>
+                        <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.color.title')">
+                            <el-select v-model="settingsForm.colorPalette" size="small" placeholder="Select">
+                                <el-option v-for="item in settingsOptions.colorPalette" :key="item.id" :label="item.value" :value="item.id">
+                                    <span style="float: left">{{ item.value }}</span>
+                                    <span style="float: right; color: #8492a6; font-size: 13px">
+                                        <el-tooltip placement="top">
+                                            <div slot="content" style="text-align: center">
+                                                <img
+                                                    loading="lazy"
+                                                    :src="'/static/images/plot_styles/' + settingsForm.theme + '_' + item.id + '.svg'"
+                                                    style="height: 125px"
+                                                />
+                                                <br />
+                                                <span style="max-width: 150px; display: block">colorblind: {{ item.colorblind }}</span>
+                                            </div>
+                                            <span class="el-icon-info"></span>
+                                        </el-tooltip>
+                                    </span>
+                                </el-option>
+                            </el-select>
+                        </el-form-item>
+                        <el-row :gutter="12">
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.font_size.title')">
+                                    <el-input-number size="small" v-model="settingsForm.fontSize" :step="1" :min="8" :max="24"></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-form-item :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.form.ratio.title')">
+                                    <el-input-number size="small" v-model="settingsForm.aspect_ratio" :step="0.1" :max="4" :min="1"></el-input-number>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <div class="dwb-drawer-footer">
+                            <el-button type="primary" size="small" icon="el-icon-refresh" :loading="loadingPlot" @click="applyStyleAndRerender">
+                                Apply &amp; Re-render
+                            </el-button>
+                        </div>
+                    </el-form>
+
+                    <template slot-scope="stage">
+                        <el-tabs v-model="activeTab" type="border-card" class="tab-container-second">
+                            <el-tab-pane
+                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
+                                name="table_plot"
+                                :disabled="activeTab !== 'table_plot' && isTabDisabled('table_plot')"
+                            >
+                                <div v-if="stage.effectiveView === 'split' && hasOverviewInteractive" key="ov-split-table" class="dwb-split-grid">
+                                    <div key="ov-split-table-int" class="dwb-split-pane">
+                                        <discovery-interactive-charts
+                                            key="ov-chart-table-split"
+                                            mode="overview"
+                                            sub-mode="missingness"
+                                            :interactive-data="interactiveData"
+                                            title="Missingness Profile"
+                                            :file-name="getBaseFilename()"
+                                            :height="isMobile ? 360 : 480"
+                                            :loading="loadingPlot"
+                                        />
+                                    </div>
+                                    <div key="ov-split-table-pub" class="dwb-split-pane">
+                                        <plot-viewer
+                                            key="ov-pub-table-split"
+                                            :src="plot_data.table_plot_url"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
+                                            :caption="plot_data.table_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description') : ''"
+                                            :filename="getBaseFilename() + '_overview_table_plot'"
+                                            :loading="loadingPlot"
+                                            loading-text="Rendering overview tableplot..."
+                                            :error-message="plotError"
+                                            :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            empty-icon="el-icon-s-data"
+                                            empty-title="No tableplot generated yet"
+                                            empty-description="Summarizes sorted variable distributions and missingness across rows simultaneously."
+                                            empty-hint="Select 2 or more columns (or rely on First N columns) and click Plot image."
+                                            :show-empty-action="true"
+                                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                            @generate="redrawImage"
+                                            @rerender="handleForceRerender"
+                                            @cancel="cancelActiveRequest(false)"
+                                            @download-svg="downloadSvgKey('table_plot', getBaseFilename() + '_overview_table_plot')"
+                                        />
+                                    </div>
+                                </div>
+                                <div v-else-if="stage.effectiveView === 'interactive' && hasOverviewInteractive" key="ov-int-table-wrap">
+                                    <discovery-interactive-charts
+                                        key="ov-chart-table-int"
+                                        mode="overview"
+                                        sub-mode="missingness"
+                                        :interactive-data="interactiveData"
+                                        title="Missingness Profile"
+                                        :file-name="getBaseFilename()"
+                                        :height="isMobile ? 380 : 500"
+                                        :loading="loadingPlot"
+                                    />
+                                </div>
+                                <div v-else key="ov-pub-table-wrap">
+                                    <plot-viewer
+                                        key="ov-pub-table-only"
+                                        :src="plot_data.table_plot_url"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.title')"
+                                        :caption="plot_data.table_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.TablePlotTab.description') : ''"
+                                        :filename="getBaseFilename() + '_overview_table_plot'"
+                                        :loading="loadingPlot"
+                                        loading-text="Rendering overview tableplot..."
+                                        :error-message="plotError"
+                                        :show-svg-download="Boolean(plot_data.table_plot_has_svg)"
+                                        :cached="isPlotCached"
+                                        :cached-at="plotCachedAt"
+                                        empty-icon="el-icon-s-data"
+                                        empty-title="No tableplot generated yet"
+                                        empty-description="Summarizes sorted variable distributions and missingness across rows simultaneously."
+                                        empty-hint="Select 2 or more columns (or rely on First N columns) and click Plot image."
+                                        :show-empty-action="true"
+                                        :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                        @generate="redrawImage"
+                                        @rerender="handleForceRerender"
+                                        @cancel="cancelActiveRequest(false)"
+                                        @download-svg="downloadSvgKey('table_plot', getBaseFilename() + '_overview_table_plot')"
+                                    />
+                                </div>
+                            </el-tab-pane>
+                            <el-tab-pane
+                                :label="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.title')"
+                                name="distribution_plot"
+                                :lazy="true"
+                                :disabled="activeTab !== 'distribution_plot' && isTabDisabled('distribution_plot')"
+                            >
+                                <div v-if="stage.effectiveView === 'split' && hasOverviewInteractive" key="ov-split-dist" class="dwb-split-grid">
+                                    <div key="ov-split-dist-int" class="dwb-split-pane">
+                                        <discovery-interactive-charts
+                                            key="ov-chart-dist-split"
+                                            mode="overview"
+                                            sub-mode="distribution"
+                                            :interactive-data="interactiveData"
+                                            title="Distribution Explorer"
+                                            :file-name="getBaseFilename()"
+                                            :height="isMobile ? 360 : 480"
+                                            :loading="loadingPlot"
+                                        />
+                                    </div>
+                                    <div key="ov-split-dist-pub" class="dwb-split-pane">
+                                        <plot-viewer
+                                            key="ov-pub-dist-split"
+                                            :src="plot_data.distribution_plot_url"
+                                            :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.title')"
+                                            :caption="plot_data.distribution_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description') : ''"
+                                            :filename="getBaseFilename() + '_overview_distribution_plot'"
+                                            :loading="loadingPlot"
+                                            loading-text="Rendering distribution matrix..."
+                                            :error-message="plotError"
+                                            :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
+                                            :cached="isPlotCached"
+                                            :cached-at="plotCachedAt"
+                                            empty-icon="el-icon-data-analysis"
+                                            empty-title="No distribution matrix generated yet"
+                                            empty-description="Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable)."
+                                            empty-hint="When more than 5 columns are selected, the last 5 are plotted in the matrix."
+                                            :show-empty-action="true"
+                                            :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                            @generate="redrawImage"
+                                            @rerender="handleForceRerender"
+                                            @cancel="cancelActiveRequest(false)"
+                                            @download-svg="downloadSvgKey('distribution_plot', getBaseFilename() + '_overview_distribution_plot')"
+                                        />
+                                    </div>
+                                </div>
+                                <div v-else-if="stage.effectiveView === 'interactive' && hasOverviewInteractive" key="ov-int-dist-wrap">
+                                    <discovery-interactive-charts
+                                        key="ov-chart-dist-int"
+                                        mode="overview"
+                                        sub-mode="distribution"
+                                        :interactive-data="interactiveData"
+                                        title="Distribution Explorer"
+                                        :file-name="getBaseFilename()"
+                                        :height="isMobile ? 380 : 500"
+                                        :loading="loadingPlot"
+                                    />
+                                </div>
+                                <div v-else key="ov-pub-dist-wrap">
+                                    <plot-viewer
+                                        key="ov-pub-dist-only"
+                                        :src="plot_data.distribution_plot_url"
+                                        :title="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.title')"
+                                        :caption="plot_data.distribution_plot_url ? $t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.tabs.DistributionPlotTab.description') : ''"
+                                        :filename="getBaseFilename() + '_overview_distribution_plot'"
+                                        :loading="loadingPlot"
+                                        loading-text="Rendering distribution matrix..."
+                                        :error-message="plotError"
+                                        :show-svg-download="Boolean(plot_data.distribution_plot_has_svg)"
+                                        :cached="isPlotCached"
+                                        :cached-at="plotCachedAt"
+                                        empty-icon="el-icon-data-analysis"
+                                        empty-title="No distribution matrix generated yet"
+                                        empty-description="Displays pairwise scatterplots, densities, and correlations for up to 5 columns (optionally colored by a grouping variable)."
+                                        empty-hint="When more than 5 columns are selected, the last 5 are plotted in the matrix."
+                                        :show-empty-action="true"
+                                        :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.correlationTab.buttons.plot_image')"
+                                        @generate="redrawImage"
+                                        @rerender="handleForceRerender"
+                                        @cancel="cancelActiveRequest(false)"
+                                        @download-svg="downloadSvgKey('distribution_plot', getBaseFilename() + '_overview_distribution_plot')"
+                                    />
+                                </div>
+                            </el-tab-pane>
+                            <el-tab-pane
+                                label="Longitudinal Trajectories"
+                                name="longitudinal_plot"
+                                :lazy="true"
+                            >
+                                <div v-if="activeTab === 'longitudinal_plot' && Number(selectedFileId) > 0" key="ov-longitudinal-wrap">
+                                    <longitudinal-delta-workbench
+                                        key="ov-longitudinal-workbench"
+                                        :file-id="Number(selectedFileId)"
+                                        :file-name="getBaseFilename()"
+                                        :columns="availableColumns"
+                                        :initial-outcome-column="longitudinalInitialOutcome"
+                                    />
+                                </div>
+                                <div v-else key="ov-longitudinal-empty" class="dwb-empty-note">
+                                    Select a dataset from the Workspace to inspect paired longitudinal trajectories and generate delta features.
+                                </div>
+                            </el-tab-pane>
+                        </el-tabs>
+                    </template>
+                </discovery-workbench-shell>
             </el-col>
         </el-row>
 
@@ -342,10 +507,13 @@
 </template>
 <script>
 import axios from "axios";
-import { fetchOverViewPlot } from "@/api/plots";
+import { fetchOverViewPlot, downloadSavedObject } from "@/api/plots";
+import { sanitizeHtml } from "@/utils/sanitize";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
+import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
+import DiscoveryInteractiveCharts from "../../DiscoveryInteractiveCharts.vue";
 import { toggleColumnItem, removeColumnsByKeys } from "../../discoverySuggestions";
 import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
 import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
@@ -364,7 +532,11 @@ const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
 const PARENT_TAB_KEY = "overviewTab";
 const TAB_STATE_KEY = "overview";
 const DEFAULT_SUB_TAB = "table_plot";
-const ALLOWED_SUB_TABS = ["table_plot", "distribution_plot"];
+var ALLOWED_SUB_TABS = ["table_plot", "distribution_plot", "longitudinal_plot"];
+
+function isValidStageView(mode) {
+    return mode === "interactive" || mode === "publication" || mode === "split";
+}
 
 function isValidSubTab(name) {
     return typeof name === "string" && ALLOWED_SUB_TABS.indexOf(name) !== -1;
@@ -458,14 +630,19 @@ export default {
     name: "overviewTab",
     mixins: [responsiveMixin],
     components: {
-        PlotViewer,
-        ColumnSelect,
-        DiscoverySmartGuide,
+        PlotViewer: PlotViewer,
+        ColumnSelect: ColumnSelect,
+        DiscoverySmartGuide: DiscoverySmartGuide,
+        DiscoveryWorkbenchShell: DiscoveryWorkbenchShell,
+        DiscoveryInteractiveCharts: DiscoveryInteractiveCharts,
+        LongitudinalDeltaWorkbench: function() {
+            return import("@/components/LongitudinalDeltaWorkbench");
+        }
     },
     directives: {
-        waves,
+        waves
     },
-    data() {
+    data: function() {
         return {
             activeSections: ["columnSelection"],
             bottomBarOpen: false,
@@ -475,24 +652,26 @@ export default {
             plotCachedAt: 0,
             plotError: "",
             activeTab: "table_plot",
+            stageView: "interactive",
+            interactiveData: null,
 
             settingsOptions: {
                 theme: plotThemes,
-                colorPalette: plotColorPalettes,
+                colorPalette: plotColorPalettes
             },
 
             settingsForm: createDefaultSettings(),
-            plot_data: createEmptyPlotData(),
+            plot_data: createEmptyPlotData()
         };
     },
     computed: {
         activeTabName: {
-            get() {
-                return this.$store.getters.pandoraExplorationActiveTabName;
+            get: function() {
+                return this.$store.getters.pandoraEditingActiveTabName;
             },
-            set(value) {
-                this.$store.dispatch("setSimonExplorationnActiveTabName", value);
-            },
+            set: function(value) {
+                this.$store.dispatch("setSimonEditingActiveTabName", value);
+            }
         },
         // Array of selected files from Workspace
         selectedFiles: {
@@ -529,6 +708,90 @@ export default {
         reverseSelectedColumns() {
             return Array.isArray(this.settingsForm.selectedColumns) ? this.settingsForm.selectedColumns.slice().reverse() : [];
         },
+        hasOverviewInteractive: function() {
+            var d = this.interactiveData;
+            if (!d || typeof d !== "object") {
+                return false;
+            }
+            var hasMiss = Array.isArray(d.missingness) && d.missingness.length > 0;
+            var hasDist = Array.isArray(d.distributions) && d.distributions.length > 0;
+            return hasMiss || hasDist;
+        },
+        longitudinalInitialOutcome: function() {
+            return extractSingleColumnKey(this.settingsForm.groupingVariable) || "";
+        },
+        overviewKpiCards: function() {
+            var summary = this.selectedFileDetails && this.selectedFileDetails.summary ? this.selectedFileDetails.summary : null;
+            var idata = this.interactiveData;
+            var cols = this.availableColumns || [];
+
+            var rawRows = idata && typeof idata.totalRows !== "undefined" && idata.totalRows !== null
+                ? Number(idata.totalRows)
+                : (summary && typeof summary.total_rows !== "undefined" ? Number(summary.total_rows) : NaN);
+            var rawCols = idata && typeof idata.totalCols !== "undefined" && idata.totalCols !== null
+                ? Number(idata.totalCols)
+                : (summary && typeof summary.total_cols !== "undefined" ? Number(summary.total_cols) : cols.length);
+
+            var naColCount = 0;
+            var naSum = 0;
+            for (var i = 0; i < cols.length; i++) {
+                var p = cols[i] ? Number(cols[i].na_percentage) : 0;
+                if (isFinite(p) && p > 0) {
+                    naColCount += 1;
+                    naSum += p <= 1 ? p * 100 : p;
+                }
+            }
+            var rawNaPct = summary && typeof summary.overall_na_pct !== "undefined" && isFinite(Number(summary.overall_na_pct))
+                ? Number(summary.overall_na_pct)
+                : (cols.length > 0 ? naSum / cols.length : NaN);
+            var naTone = !isFinite(rawNaPct) ? "slate" : (rawNaPct >= 20 ? "rose" : (rawNaPct >= 5 ? "amber" : "emerald"));
+
+            var completeCard;
+            var hasComplete = summary && typeof summary.complete_rows !== "undefined" && isFinite(Number(summary.complete_rows));
+            var compPct = summary && typeof summary.complete_rows_pct !== "undefined" && isFinite(Number(summary.complete_rows_pct))
+                ? Number(summary.complete_rows_pct).toFixed(1) + "% complete"
+                : "";
+            if (summary && summary.is_high_dimensional) {
+                var ratio = isFinite(Number(summary.sample_feature_ratio)) ? Number(summary.sample_feature_ratio).toFixed(2) : "—";
+                completeCard = {
+                    label: "Complete / High-Dim",
+                    value: hasComplete ? Number(summary.complete_rows).toLocaleString() : "High-Dim",
+                    sub: "p > 2n · n/p = " + ratio + (compPct ? " · " + compPct : ""),
+                    tone: "amber"
+                };
+            } else {
+                completeCard = {
+                    label: "Complete Rows",
+                    value: hasComplete ? Number(summary.complete_rows).toLocaleString() : "—",
+                    sub: compPct || (isFinite(rawRows) && isFinite(rawCols) && rawCols > 0 ? "n/p = " + (rawRows / rawCols).toFixed(2) : "Summary unavailable"),
+                    tone: hasComplete ? "emerald" : "slate"
+                };
+            }
+
+            return [
+                {
+                    label: "Total Rows",
+                    value: isFinite(rawRows) ? rawRows.toLocaleString() : "—",
+                    sub: this.settingsForm.preProcessedData ? "Preprocess enabled" : "Raw values",
+                    tone: "blue"
+                },
+                {
+                    label: "Total Columns",
+                    value: isFinite(rawCols) ? rawCols.toLocaleString() : "—",
+                    sub: idata && isFinite(Number(idata.shownCols)) && Number(idata.shownCols) > 0
+                        ? Number(idata.shownCols) + " profiled interactively"
+                        : "First " + this.settingsForm.cutOffColumnSize + " cutoff",
+                    tone: ""
+                },
+                {
+                    label: "Overall Missing %",
+                    value: isFinite(rawNaPct) ? rawNaPct.toFixed(rawNaPct > 0 && rawNaPct < 0.1 ? 2 : 1) + "%" : "—",
+                    sub: naColCount + " col" + (naColCount === 1 ? "" : "s") + " with missing values",
+                    tone: naTone
+                },
+                completeCard
+            ];
+        }
     },
     created() {
         this._blobRegistry = createBlobRegistry();
@@ -658,9 +921,10 @@ export default {
         buildSessionSnapshot() {
             return {
                 activeTab: isValidSubTab(this.activeTab) ? this.activeTab : DEFAULT_SUB_TAB,
+                stageView: isValidStageView(this.stageView) ? this.stageView : "interactive",
                 settings: sanitizeScalarObject(this.settingsForm, 80),
                 selectedColumnKeys: extractColumnKeys(this.settingsForm.selectedColumns, 80),
-                groupingVariableKey: extractSingleColumnKey(this.settingsForm.groupingVariable),
+                groupingVariableKey: extractSingleColumnKey(this.settingsForm.groupingVariable)
             };
         },
         persistTabStateNow(fileId) {
@@ -768,6 +1032,9 @@ export default {
             this._suppressSave = true;
             this.settingsForm = nextSettings;
             this.activeTab = nextSub;
+            this.stageView = saved && typeof saved === "object" && isValidStageView(saved.stageView)
+                ? saved.stageView
+                : "interactive";
             this.$nextTick(() => {
                 this._suppressSave = false;
             });
@@ -890,6 +1157,12 @@ export default {
             return this.tabEnabled;
         },
         isTabDisabled(tabName) {
+            if (tabName === "longitudinal_plot") {
+                return false;
+            }
+            if (this.hasOverviewInteractive && (tabName === "table_plot" || tabName === "distribution_plot")) {
+                return false;
+            }
             if (!this.plot_data || !tabName) {
                 return true;
             }
@@ -931,9 +1204,16 @@ export default {
             }
             this._svgStore = Object.create(null);
             this.plot_data = createEmptyPlotData();
+            this.interactiveData = null;
             this.isPlotCached = false;
             this.plotCachedAt = 0;
             this._activePlotKey = "";
+        },
+        applyStyleAndRerender: function() {
+            if (this.$refs.workbenchShell) {
+                this.$refs.workbenchShell.styleDrawerOpen = false;
+            }
+            this.redrawImage(false);
         },
         redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
@@ -945,18 +1225,15 @@ export default {
                 this.fetchRemoteAnalysis(true);
             }
         },
+        safeHtml(raw) {
+            return sanitizeHtml(raw);
+        },
         downloadRawData() {
             if (!this.plot_data.saveObjectHash) {
                 return;
             }
             const downloadFilename = this.getBaseFilename() + "_overview";
-            const downloadLink =
-                this.$store.getters.user_settings_server_address_plots +
-                "/plots/general/download-saved-object?objectHash=" +
-                encodeURIComponent(this.plot_data.saveObjectHash) +
-                "&downloadFilename=" +
-                encodeURIComponent(downloadFilename);
-            window.open(downloadLink, "_blank", "noopener,noreferrer");
+            downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
         },
         downloadSvgKey(key, filename) {
             var rawSvg = this._svgStore && this._svgStore[key];
@@ -1069,18 +1346,23 @@ export default {
                 ? respData.saveObjectHash
                 : false;
 
+            var rawInteractive = respData.interactiveData && typeof respData.interactiveData === "object"
+                ? respData.interactiveData
+                : null;
+            this.interactiveData = rawInteractive ? Object.freeze(rawInteractive) : null;
             this.plot_data = Object.freeze({
                 table_plot_url: tablePngUrl,
                 table_plot_has_svg: tableHasSvg,
                 distribution_plot_url: distPngUrl,
                 distribution_plot_has_svg: distHasSvg,
-                saveObjectHash: saveHash,
+                saveObjectHash: saveHash
             });
             this.isPlotCached = Boolean(cached);
             this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
             this._activePlotKey = signature || "";
 
             if (!tablePngUrl && !distPngUrl) {
+                this.interactiveData = null;
                 this.isPlotCached = false;
                 this.plotCachedAt = 0;
                 this._activePlotKey = "";
@@ -1088,20 +1370,22 @@ export default {
                     this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
                     this.$message({
                         message: this.plotError,
-                        type: "error",
+                        type: "error"
                     });
                 }
                 return false;
             }
 
             this.plotError = "";
-            // Preserve user's chosen sub-tab if it has a valid plot; otherwise fall back to the available one
-            const currentHasPlot =
+            // Preserve user's chosen sub-tab (including Longitudinal Trajectories) if valid; otherwise fall back
+            var currentHasPlot =
+                this.activeTab === "longitudinal_plot" ||
                 (this.activeTab === "table_plot" && Boolean(tablePngUrl)) ||
                 (this.activeTab === "distribution_plot" && Boolean(distPngUrl));
             if (!currentHasPlot) {
-                this.$nextTick(() => {
-                    this.activeTab = tablePngUrl ? "table_plot" : "distribution_plot";
+                var self = this;
+                this.$nextTick(function() {
+                    self.activeTab = tablePngUrl ? "table_plot" : "distribution_plot";
                 });
             }
             return true;
@@ -1229,12 +1513,16 @@ export default {
         resetVariables() {
             this.bottomBarOpen = false;
             this.activeTab = DEFAULT_SUB_TAB;
+            this.stageView = "interactive";
             this.plotError = "";
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
         },
     },
     watch: {
+        stageView: function() {
+            this.scheduleSaveTabState();
+        },
         activeTab() {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
@@ -1347,6 +1635,55 @@ export default {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.dwb-split-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    width: 100%;
+    min-width: 0;
+}
+
+.dwb-split-pane {
+    min-width: 0;
+    width: 100%;
+}
+
+.dwb-bar-actions-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dwb-empty-note {
+    padding: 28px 16px;
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.dwb-drawer-form {
+    /deep/ .el-select,
+    /deep/ .el-input-number {
+        width: 100%;
+    }
+}
+
+.dwb-drawer-footer {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media only screen and (max-width: 959px) {
+    .dwb-split-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 @media only screen and (max-width: 1023px) {

@@ -337,6 +337,21 @@
                 </div>
 
                 <div class="cohort-buttons">
+                    <label
+                        class="cohort-ann-col-wrap"
+                        title="Column name added when saving an annotated or dual-cohort CSV"
+                    >
+                        <span class="cohort-ann-col-label">Col</span>
+                        <input
+                            v-model="annotationColumn"
+                            type="text"
+                            maxlength="64"
+                            class="cohort-ann-col-input"
+                            placeholder="Cluster_Selection"
+                            aria-label="Annotation column name"
+                        />
+                    </label>
+
                     <el-button
                         size="mini"
                         plain
@@ -349,18 +364,57 @@
                         {{ hasCohortB ? "Download A+B CSV" : "Download CSV" }}
                     </el-button>
 
-                    <el-button
-                        size="mini"
-                        type="success"
-                        plain
-                        round
-                        icon="el-icon-folder-add"
-                        :loading="actionLoading.save"
-                        :disabled="anyActionLoading && !actionLoading.save"
-                        @click="handleSaveToWorkspace"
+                    <el-dropdown
+                        trigger="click"
+                        placement="top-end"
+                        @command="handleSaveWorkspaceCommand"
                     >
-                        Save to Workspace
-                    </el-button>
+                        <el-button
+                            size="mini"
+                            type="success"
+                            plain
+                            round
+                            icon="el-icon-folder-add"
+                            :loading="actionLoading.save"
+                            :disabled="anyActionLoading && !actionLoading.save"
+                        >
+                            Save to Workspace
+                            <i class="el-icon-arrow-down el-icon--right" aria-hidden="true"></i>
+                        </el-button>
+                        <el-dropdown-menu slot="dropdown">
+                            <el-dropdown-item command="subset" icon="el-icon-document">
+                                Save Filtered Subset CSV ({{ formatCount(selectedRowIndices.length) }} rows)
+                            </el-dropdown-item>
+                            <el-dropdown-item
+                                command="annotated"
+                                icon="el-icon-collection-tag"
+                                :disabled="!hasCohortB && unselectedCount < 1"
+                            >
+                                {{ hasCohortB ? "Save Annotated A+B CSV" : "Save Annotated CSV" }} ({{ resolvedAnnotationColumn }})
+                            </el-dropdown-item>
+                        </el-dropdown-menu>
+                    </el-dropdown>
+
+                    <el-tooltip
+                        :disabled="canTrainVsRest"
+                        :content="trainVsRestDisabledReason"
+                        placement="top"
+                    >
+                        <span class="train-btn-tooltip-wrap">
+                            <el-button
+                                size="mini"
+                                type="primary"
+                                plain
+                                round
+                                icon="el-icon-right"
+                                :loading="actionLoading.simon"
+                                :disabled="!canTrainVsRest || (anyActionLoading && !actionLoading.simon)"
+                                @click="handleSaveAndSendToSimon"
+                            >
+                                Save &amp; Send to SIMON &rarr;
+                            </el-button>
+                        </span>
+                    </el-tooltip>
 
                     <el-tooltip
                         :disabled="canTrainVsRest"
@@ -386,9 +440,15 @@
 
                 <div v-if="lastSavedFile" class="cohort-saved-notice">
                     <i class="el-icon-circle-check" aria-hidden="true"></i>
-                    <span>Saved <strong>{{ lastSavedFile.basename }}</strong> to Workspace.</span>
+                    <span>
+                        Saved <strong>{{ lastSavedFile.basename }}</strong><template v-if="lastSavedAnnotationColumn"> (column <code>{{ lastSavedAnnotationColumn }}</code>)</template> to Workspace.
+                    </span>
                     <el-button type="text" size="mini" class="saved-open-link" @click="openFileInDiscovery(lastSavedFile)">
                         Open in Discovery &rarr;
+                    </el-button>
+                    <span class="saved-action-sep" aria-hidden="true">&middot;</span>
+                    <el-button type="text" size="mini" class="saved-open-link" @click="sendFileToSimon(lastSavedFile, lastSavedAnnotationColumn)">
+                        Send to SIMON &rarr;
                     </el-button>
                 </div>
             </div>
@@ -397,7 +457,7 @@
         <!-- Collapsible Live Lasso Bio-Inspector Strip -->
         <transition name="cohort-bar-slide">
             <div
-                v-if="hasValidData && selectedRowIndices.length >= 2"
+                v-if="hasValidData && selectedRowIndices.length >= 1"
                 class="bio-inspector-strip"
                 role="region"
                 aria-label="Live cohort biomarker inspector"
@@ -433,12 +493,18 @@
                 </button>
 
                 <div v-show="bioInspectorOpen" class="bio-inspector-body">
+                    <!-- Underpowered selection info banner -->
+                    <div v-if="isInspectUnderpowered" class="bio-underpowered-banner" role="status">
+                        <i class="el-icon-info" aria-hidden="true"></i>
+                        <span>{{ underpoweredBannerText }}</span>
+                    </div>
+
                     <!-- Instant 0ms client-side metadata purity & PCA direction hints -->
-                    <div v-if="instantPurityChips.length > 0 || pcaLoadingHints.length > 0" class="bio-instant-row">
-                        <div v-if="instantPurityChips.length > 0" class="bio-chip-group">
+                    <div v-if="visibleInstantPurityChips.length > 0 || pcaLoadingHints.length > 0" class="bio-instant-row">
+                        <div v-if="visibleInstantPurityChips.length > 0" class="bio-chip-group">
                             <span class="bio-sub-label">Metadata purity:</span>
                             <span
-                                v-for="chip in instantPurityChips"
+                                v-for="chip in visibleInstantPurityChips"
                                 :key="'pur_' + chip.column"
                                 class="bio-purity-chip"
                                 :title="chip.column + ': ' + chip.dominantA + ' is ' + chip.pctA + '% in ' + cohortALabel + ' vs ' + chip.pctB + '% in comparator'"
@@ -462,12 +528,149 @@
                         </div>
                     </div>
 
+                    <!-- Categorical breakdown with chi-square / Fisher's exact + Cramer's V -->
+                    <div v-if="inspectCategoricalItems.length > 0" class="bio-cat-section">
+                        <span class="bio-sub-label">Categorical enrichment:</span>
+                        <div class="bio-cat-grid">
+                            <div
+                                v-for="cat in inspectCategoricalItems"
+                                :key="'cat_' + (cat.remapped || cat.column)"
+                                class="bio-cat-card"
+                                :title="cat.column + ': ' + cat.dominantA + ' (' + cat.countA + ' in ' + cohortALabel + ', ' + cat.pctA + '% vs ' + cat.countB + ', ' + cat.pctB + '%)'"
+                            >
+                                <span class="pur-col">{{ cat.column }}:</span>
+                                <strong class="pur-val">{{ cat.dominantA }}</strong>
+                                <span class="pur-pct tabular-num">{{ cat.pctA }}%</span>
+                                <span class="pur-vs tabular-num">(vs {{ cat.pctB }}%)</span>
+                                <template v-if="cat.hasTest">
+                                    <span class="bio-cat-badge is-test">{{ cat.testLabel }}</span>
+                                    <span class="bio-cat-badge tabular-num">p {{ cat.pText }}</span>
+                                    <span
+                                        v-if="cat.hasQ"
+                                        class="bio-cat-badge tabular-num"
+                                        :class="{ 'is-sig': cat.isSig }"
+                                    >
+                                        q {{ cat.qText }}
+                                    </span>
+                                    <span v-if="cat.hasV" class="bio-cat-badge is-v tabular-num">V = {{ cat.vText }}</span>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Async top numeric biomarker shifts -->
-                    <div v-if="inspectShifts.length > 0" class="bio-shifts-section">
+                    <div v-if="!isInspectUnderpowered && allInspectShifts.length > 0" class="bio-shifts-section">
+                        <div class="bio-shifts-header">
+                            <span class="bio-sub-label">
+                                Numeric shifts
+                                <span class="bio-shifts-count tabular-num">
+                                    ({{ inspectShifts.length }}/{{ allInspectShifts.length }} shown of {{ formatCount(inspectData.numericFeaturesTested || allInspectShifts.length) }})
+                                </span>
+                            </span>
+                            <div class="bio-seg-toggle" role="group" aria-label="Numeric shift hypothesis test">
+                                <button
+                                    type="button"
+                                    class="bio-seg-btn"
+                                    :class="{ 'is-active': shiftTestMode === 'wilcoxon' }"
+                                    :aria-pressed="shiftTestMode === 'wilcoxon' ? 'true' : 'false'"
+                                    @click="setShiftTestMode('wilcoxon')"
+                                >
+                                    Wilcoxon
+                                </button>
+                                <button
+                                    type="button"
+                                    class="bio-seg-btn"
+                                    :class="{ 'is-active': shiftTestMode === 'welch' }"
+                                    :aria-pressed="shiftTestMode === 'welch' ? 'true' : 'false'"
+                                    @click="setShiftTestMode('welch')"
+                                >
+                                    Welch t-test
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Compact ECharts Effect-Size Bar / Mini Volcano Preview -->
+                        <div class="bio-chart-panel">
+                            <div class="bio-chart-header">
+                                <div class="bio-chart-header-left">
+                                    <span class="bio-sub-label">Preview:</span>
+                                    <div class="bio-seg-toggle" role="group" aria-label="Bio-inspector chart preview mode">
+                                        <button
+                                            type="button"
+                                            class="bio-seg-btn"
+                                            :class="{ 'is-active': bioChartMode === 'hidden' }"
+                                            :aria-pressed="bioChartMode === 'hidden' ? 'true' : 'false'"
+                                            @click="setBioChartMode('hidden')"
+                                        >
+                                            Hidden
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="bio-seg-btn"
+                                            :class="{ 'is-active': bioChartMode === 'bars' }"
+                                            :aria-pressed="bioChartMode === 'bars' ? 'true' : 'false'"
+                                            @click="setBioChartMode('bars')"
+                                        >
+                                            Effect Bars
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="bio-seg-btn"
+                                            :class="{ 'is-active': bioChartMode === 'volcano' }"
+                                            :aria-pressed="bioChartMode === 'volcano' ? 'true' : 'false'"
+                                            @click="setBioChartMode('volcano')"
+                                        >
+                                            Mini Volcano
+                                        </button>
+                                    </div>
+                                </div>
+                                <div v-if="bioChartMode !== 'hidden'" class="bio-chart-actions">
+                                    <el-tooltip content="Download mini chart vector SVG" placement="top" :open-delay="200">
+                                        <button
+                                            type="button"
+                                            class="bio-mini-icon-btn"
+                                            :disabled="bioChartMode === 'volcano' && !hasVolcanoPoints"
+                                            @click="exportBioChartSvg"
+                                        >
+                                            <i class="el-icon-document" aria-hidden="true"></i>
+                                            <span>SVG</span>
+                                        </button>
+                                    </el-tooltip>
+                                    <el-tooltip
+                                        :content="isBioChartPinned ? 'Pinned in Publication Figure Pack (click to remove)' : 'Pin mini chart SVG to Publication Figure Pack'"
+                                        placement="top"
+                                        :open-delay="200"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="bio-mini-icon-btn"
+                                            :class="{ 'is-pinned': isBioChartPinned }"
+                                            :disabled="bioChartPinning || (bioChartMode === 'volcano' && !hasVolcanoPoints)"
+                                            @click="handleTogglePinBioChart"
+                                        >
+                                            <i :class="isBioChartPinned ? 'el-icon-check' : 'el-icon-paperclip'" aria-hidden="true"></i>
+                                            <span>{{ isBioChartPinned ? "Pinned" : "+ Pin" }}</span>
+                                        </button>
+                                    </el-tooltip>
+                                </div>
+                            </div>
+                            <div v-if="bioChartMode !== 'hidden'" class="bio-chart-body">
+                                <div v-if="bioChartMode === 'volcano' && !hasVolcanoPoints" class="bio-empty-inline bio-chart-empty">
+                                    <span>No finite volcano coordinates returned for this selection.</span>
+                                </div>
+                                <div
+                                    v-else
+                                    ref="bioInspectorChart"
+                                    :key="'bio-chart-' + bioChartMode + '-' + shiftTestMode"
+                                    class="bio-inspector-chart-canvas"
+                                ></div>
+                            </div>
+                        </div>
+
                         <div class="bio-shifts-grid">
                             <div
                                 v-for="feat in inspectShifts"
-                                :key="'shift_' + (feat.remapped || feat.original)"
+                                :key="'shift_' + shiftTestMode + '_' + (feat.remapped || feat.original)"
                                 class="bio-shift-card"
                                 :class="feat.isUp ? 'is-up' : 'is-down'"
                                 :title="formatShiftTooltip(feat)"
@@ -477,16 +680,42 @@
                                         {{ feat.isUp ? "\u2191" : "\u2193" }}
                                     </span>
                                     <span class="shift-feat-name">{{ feat.original }}</span>
+                                    <span
+                                        v-if="shiftTestMode === 'welch' && feat.hasLog2Fc"
+                                        class="shift-lfc-badge tabular-num"
+                                    >
+                                        log2FC {{ feat.log2FcText }}
+                                    </span>
                                 </div>
                                 <div class="shift-card-metrics tabular-num">
                                     <span class="shift-d">d = {{ feat.dText }}</span>
-                                    <span class="shift-fdr" :class="{ 'is-sig': feat.isSig }">FDR {{ feat.fdrText }}</span>
+                                    <span class="shift-p">p {{ feat.pText }}</span>
+                                    <span class="shift-fdr" :class="{ 'is-sig': feat.isSig }">q {{ feat.qText }}</span>
+                                </div>
+                                <div class="shift-card-detail tabular-num">
+                                    <template v-if="shiftTestMode === 'welch'">
+                                        Mean {{ feat.meanAText }} vs {{ feat.meanBText }} (&Delta; {{ feat.meanDiffText }})
+                                    </template>
+                                    <template v-else>
+                                        Med {{ feat.medianAText }} vs {{ feat.medianBText }}
+                                    </template>
                                 </div>
                             </div>
                         </div>
                         <div class="bio-shifts-foot">
-                            <span class="tabular-num">
-                                Top {{ inspectShifts.length }} of {{ formatCount(inspectData.numericFeaturesTested || inspectShifts.length) }} numeric features &middot; Cohen's <em>d</em> &amp; Wilcoxon BH-FDR
+                            <span class="bio-shifts-foot-left tabular-num">
+                                <span>
+                                    Top {{ allInspectShifts.length }} of {{ formatCount(inspectData.numericFeaturesTested || allInspectShifts.length) }} numeric features &middot;
+                                    Cohen's <em>d</em> &amp; {{ shiftTestMode === "welch" ? "Welch t-test BH q-value" : "Wilcoxon BH q-value" }}
+                                </span>
+                                <button
+                                    v-if="allInspectShifts.length > 6"
+                                    type="button"
+                                    class="bio-toggle-more-btn"
+                                    @click="showAllShifts = !showAllShifts"
+                                >
+                                    {{ showAllShifts ? "Show top 6" : "Show all " + allInspectShifts.length }}
+                                </button>
                             </span>
                             <span class="bio-artifact-badge">
                                 <i class="el-icon-document-checked" aria-hidden="true"></i>
@@ -496,18 +725,14 @@
                     </div>
                     <div v-else-if="inspectLoading" class="bio-empty-inline">
                         <i class="el-icon-loading" aria-hidden="true"></i>
-                        <span>Running Wilcoxon &amp; effect-size screen across numeric features&hellip;</span>
+                        <span>Running Wilcoxon, Welch t-test &amp; categorical enrichment screen&hellip;</span>
                     </div>
                     <div v-else-if="inspectError" class="bio-empty-inline is-warn">
                         <i class="el-icon-warning-outline" aria-hidden="true"></i>
                         <span>{{ inspectError }}</span>
                         <button type="button" class="bio-retry-btn" @click="triggerBioInspectNow">Retry</button>
                     </div>
-                    <div v-else-if="hasCohortB && secondaryRowIndices.length < 2" class="bio-empty-inline">
-                        <i class="el-icon-info" aria-hidden="true"></i>
-                        <span>Select at least 2 samples in {{ cohortBLabel }} to inspect A vs. B biomarker shifts.</span>
-                    </div>
-                    <div v-else-if="inspectData" class="bio-empty-inline">
+                    <div v-else-if="!isInspectUnderpowered && inspectData" class="bio-empty-inline">
                         <span>No finite numeric feature shifts found for this selection.</span>
                     </div>
                 </div>
@@ -538,9 +763,10 @@
 <script>
 import axios from "axios";
 import echarts, { PANDORA_PALETTE } from "@/utils/echartsCore";
-import { exportCohortCsv, getDatasetTempPath, inspectCohortSelection } from "@/api/plots";
+import { exportCohortCsv, getDatasetTempPath, inspectCohortSelection, downloadSavedObject, resolveTempArtifactToken } from "@/api/plots";
 import { uploadTempToWorkspace } from "@/api/backend";
 import { updateDiscoveryStage } from "@/utils/closedLoopSession";
+import { publishAssistantContext } from "@/utils/assistantScreenContext";
 import {
     togglePinFigure,
     isFigurePinned,
@@ -573,8 +799,77 @@ function sanitizeCohortLabel(raw, fallback) {
     return text ? text.slice(0, 48) : fallback;
 }
 
-function formatCohensD(val) {
+var DEFAULT_ANNOTATION_COLUMN = "Cluster_Selection";
+var PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
+
+function toFiniteNumber(val) {
+    if (val === null || typeof val === "undefined" || val === "" || typeof val === "boolean" || typeof val === "object") {
+        return NaN;
+    }
     var n = Number(val);
+    return isFinite(n) ? n : NaN;
+}
+
+function formatPVal(val) {
+    var n = toFiniteNumber(val);
+    if (!isFinite(n)) {
+        return "NA";
+    }
+    return formatFdr(n);
+}
+
+function formatStatNum(val) {
+    var n = toFiniteNumber(val);
+    if (!isFinite(n)) {
+        return "NA";
+    }
+    var abs = Math.abs(n);
+    if (abs > 0 && (abs >= 10000 || abs < 0.001)) {
+        return n.toExponential(2);
+    }
+    if (abs >= 100) {
+        return n.toFixed(1);
+    }
+    return n.toFixed(2);
+}
+
+function formatSignedNum(val) {
+    var n = toFiniteNumber(val);
+    if (!isFinite(n)) {
+        return "NA";
+    }
+    return (n > 0 ? "+" : "") + formatStatNum(n);
+}
+
+function formatCramersV(val) {
+    var n = toFiniteNumber(val);
+    if (!isFinite(n)) {
+        return "NA";
+    }
+    return n.toFixed(2);
+}
+
+function truncateAxisLabel(text, maxLen) {
+    var s = String(text === null || typeof text === "undefined" ? "" : text);
+    if (s.length <= maxLen) {
+        return s;
+    }
+    return s.slice(0, Math.max(1, maxLen - 1)) + "\u2026";
+}
+
+function resolveWilcoxonQ(item) {
+    if (!item || typeof item !== "object") {
+        return NaN;
+    }
+    var primary = toFiniteNumber(item.qValue);
+    if (isFinite(primary)) {
+        return primary;
+    }
+    return toFiniteNumber(item.fdr);
+}
+
+function formatCohensD(val) {
+    var n = toFiniteNumber(val);
     if (!isFinite(n)) {
         return "NA";
     }
@@ -622,13 +917,19 @@ function buildBioShiftsCsv(inspectData, meta) {
             "cohens_d",
             "mean_a",
             "mean_b",
+            "mean_diff",
+            "log2_fold_change",
             "median_a",
             "median_b",
             "median_diff",
             "p_value",
             "fdr",
+            "q_value",
+            "t_stat",
+            "t_p_value",
+            "t_q_value",
             "n_a",
-            "n_b",
+            "n_b"
         ].join(",")
     );
     var shifts = inspectData && Array.isArray(inspectData.topNumericShifts) ? inspectData.topNumericShifts : [];
@@ -648,13 +949,19 @@ function buildBioShiftsCsv(inspectData, meta) {
                 csvEscape(s.cohensD),
                 csvEscape(s.meanA),
                 csvEscape(s.meanB),
+                csvEscape(s.meanDiff),
+                csvEscape(s.log2FoldChange),
                 csvEscape(s.medianA),
                 csvEscape(s.medianB),
                 csvEscape(s.medianDiff),
                 csvEscape(s.pValue),
                 csvEscape(s.fdr),
+                csvEscape(s.qValue !== null && typeof s.qValue !== "undefined" ? s.qValue : s.fdr),
+                csvEscape(s.tStat),
+                csvEscape(s.tPValue),
+                csvEscape(s.tQValue),
                 csvEscape(s.nA),
-                csvEscape(s.nB),
+                csvEscape(s.nB)
             ].join(",")
         );
     }
@@ -813,22 +1120,32 @@ export default {
             cohortADraft: "",
             cohortBDraft: "",
             bioInspectorOpen: true,
+            shiftTestMode: "wilcoxon",
+            bioChartMode: "bars",
+            showAllShifts: false,
+            bioChartPinning: false,
             inspectLoading: false,
             inspectData: null,
             inspectError: "",
+            annotationColumn: DEFAULT_ANNOTATION_COLUMN,
             expressDialogVisible: false,
             pinning: false,
             figurePackVersion: 0,
             lastSavedFile: null,
+            lastSavedAnnotationColumn: "",
             actionLoading: {
                 download: false,
                 save: false,
-                train: false,
-            },
+                simon: false,
+                train: false
+            }
         };
     },
     created() {
         this._chart = null;
+        this._bioChart = null;
+        this._bioChartEl = null;
+        this._bioChartModeTouched = false;
         this._resizeObserver = null;
         this._windowResizeHandler = null;
         this._resizeTimer = null;
@@ -894,6 +1211,7 @@ export default {
             window.removeEventListener("resize", this._windowResizeHandler);
             this._windowResizeHandler = null;
         }
+        this.disposeBioInspectorChart();
         if (this._chart) {
             this._chart.dispose();
             this._chart = null;
@@ -1196,6 +1514,28 @@ export default {
             }
             return typeof isFigurePinned === "function" ? Boolean(isFigurePinned(this.figureSignature)) : false;
         },
+        bioChartFigureSignature() {
+            return [
+                "discovery_cohort_bio_chart",
+                String(this.fileId || this.fileName || "ds"),
+                String(this.bioChartMode || "bars"),
+                String(this.shiftTestMode || "wilcoxon"),
+                "A:" + this.cohortALabel + ":" + summarizeIndicesDigest(this.selectedRowIndices),
+                this.hasCohortB
+                    ? "B:" + this.cohortBLabel + ":" + summarizeIndicesDigest(this.secondaryRowIndices)
+                    : "B:rest"
+            ].join("|");
+        },
+        isBioChartPinned() {
+            var v = this.figurePackVersion;
+            if (v < 0 || !this.canShowBioChart || this.bioChartMode === "hidden") {
+                return false;
+            }
+            return typeof isFigurePinned === "function" ? Boolean(isFigurePinned(this.bioChartFigureSignature)) : false;
+        },
+        resolvedAnnotationColumn() {
+            return sanitizeCohortLabel(this.annotationColumn, DEFAULT_ANNOTATION_COLUMN);
+        },
         canTrainVsRest() {
             if (this.hasCohortB) {
                 return this.selectedRowIndices.length >= 2 && this.secondaryRowIndices.length >= 2;
@@ -1215,7 +1555,12 @@ export default {
             return "";
         },
         anyActionLoading() {
-            return Boolean(this.actionLoading.download || this.actionLoading.save || this.actionLoading.train);
+            return Boolean(
+                this.actionLoading.download ||
+                this.actionLoading.save ||
+                this.actionLoading.simon ||
+                this.actionLoading.train
+            );
         },
         cohortASet() {
             var map = Object.create(null);
@@ -1359,21 +1704,163 @@ export default {
             });
             return scored.slice(0, 3);
         },
-        inspectShifts() {
-            if (!this.inspectData || !Array.isArray(this.inspectData.topNumericShifts)) {
+        isInspectUnderpowered() {
+            return Boolean(this.inspectData && this.inspectData.underpowered === true);
+        },
+        underpoweredBannerText() {
+            if (
+                this.inspectData &&
+                typeof this.inspectData.underpoweredMessage === "string" &&
+                this.inspectData.underpoweredMessage.trim()
+            ) {
+                return this.inspectData.underpoweredMessage;
+            }
+            return "Select at least 3 samples in each group (3 to N-3 for vs. Rest) to run differential enrichment tests.";
+        },
+        inspectCategoricalItems() {
+            if (!this.inspectData || !Array.isArray(this.inspectData.categoricalBreakdown)) {
                 return [];
             }
-            return this.inspectData.topNumericShifts.slice(0, 6).map(function (item) {
-                var dVal = Number(item.cohensD);
-                var fdrVal = Number(item.fdr);
-                var isUp = item.direction ? String(item.direction).toLowerCase() === "up" : dVal >= 0;
-                return Object.assign({}, item, {
-                    isUp: isUp,
-                    dText: formatCohensD(dVal),
-                    fdrText: formatFdr(fdrVal),
-                    isSig: isFinite(fdrVal) && fdrVal < 0.05,
+            var out = [];
+            for (var i = 0; i < this.inspectData.categoricalBreakdown.length; i++) {
+                var item = this.inspectData.categoricalBreakdown[i];
+                if (!item || typeof item !== "object") {
+                    continue;
+                }
+                var colName = typeof item.column === "string" && item.column ? item.column : (item.original || item.remapped || "");
+                if (!colName) {
+                    continue;
+                }
+                var levels = Array.isArray(item.levels) ? item.levels : [];
+                var topLevel = levels.length > 0 ? levels[0] : null;
+                var pVal = toFiniteNumber(item.pValue);
+                var qVal = toFiniteNumber(item.qValue);
+                var vVal = toFiniteNumber(item.cramersV);
+                var purityVal = toFiniteNumber(item.purityA);
+                var topPctA = topLevel ? toFiniteNumber(topLevel.pctA) : NaN;
+                var topPctB = topLevel ? toFiniteNumber(topLevel.pctB) : NaN;
+                var topCntA = topLevel ? toFiniteNumber(topLevel.countA) : NaN;
+                var topCntB = topLevel ? toFiniteNumber(topLevel.countB) : NaN;
+                var testRaw = typeof item.testUsed === "string" ? item.testUsed.toLowerCase() : "";
+                var domLabel = typeof item.dominantA === "string" && item.dominantA
+                    ? item.dominantA
+                    : (topLevel && topLevel.level !== null && typeof topLevel.level !== "undefined" ? String(topLevel.level) : "NA");
+                out.push({
+                    column: colName,
+                    remapped: item.remapped || colName,
+                    dominantA: domLabel,
+                    pctA: isFinite(topPctA) ? topPctA : (isFinite(purityVal) ? Math.round(purityVal * 1000) / 10 : 0),
+                    pctB: isFinite(topPctB) ? topPctB : 0,
+                    countA: isFinite(topCntA) ? topCntA : 0,
+                    countB: isFinite(topCntB) ? topCntB : 0,
+                    hasTest: isFinite(pVal),
+                    testLabel: testRaw === "fisher" ? "Fisher" : "\u03c7\u00b2",
+                    pText: formatPVal(pVal),
+                    hasQ: isFinite(qVal),
+                    qText: formatPVal(qVal),
+                    isSig: isFinite(qVal) && qVal < 0.05,
+                    hasV: isFinite(vVal),
+                    vText: formatCramersV(vVal)
                 });
+            }
+            return out;
+        },
+        visibleInstantPurityChips() {
+            var chips = this.instantPurityChips;
+            if (chips.length === 0 || this.inspectCategoricalItems.length === 0) {
+                return chips;
+            }
+            var seen = Object.create(null);
+            for (var i = 0; i < this.inspectCategoricalItems.length; i++) {
+                var cat = this.inspectCategoricalItems[i];
+                if (cat.column) {
+                    seen[String(cat.column).toLowerCase()] = true;
+                }
+                if (cat.remapped) {
+                    seen[String(cat.remapped).toLowerCase()] = true;
+                }
+            }
+            return chips.filter(function(chip) {
+                return !seen[String(chip.column || "").toLowerCase()];
             });
+        },
+        allInspectShifts() {
+            if (!this.inspectData || this.isInspectUnderpowered || !Array.isArray(this.inspectData.topNumericShifts)) {
+                return [];
+            }
+            var isWelch = this.shiftTestMode === "welch";
+            var mapped = [];
+            for (var i = 0; i < this.inspectData.topNumericShifts.length; i++) {
+                var item = this.inspectData.topNumericShifts[i];
+                if (!item || typeof item !== "object") {
+                    continue;
+                }
+                var dVal = toFiniteNumber(item.cohensD);
+                var wilcoxP = toFiniteNumber(item.pValue);
+                var wilcoxQ = resolveWilcoxonQ(item);
+                var welchP = toFiniteNumber(item.tPValue);
+                var welchQ = toFiniteNumber(item.tQValue);
+                var activeP = isWelch ? welchP : wilcoxP;
+                var activeQ = isWelch ? welchQ : wilcoxQ;
+                var log2FcVal = toFiniteNumber(item.log2FoldChange);
+                var hasLog2Fc = isFinite(log2FcVal);
+                var isUp = item.direction ? String(item.direction).toLowerCase() === "up" : (!isFinite(dVal) || dVal >= 0);
+                mapped.push(
+                    Object.assign({}, item, {
+                        isUp: isUp,
+                        _sortQ: isFinite(activeQ) ? activeQ : Infinity,
+                        _sortAbsD: isFinite(dVal) ? Math.abs(dVal) : -1,
+                        dText: formatCohensD(dVal),
+                        pText: formatPVal(activeP),
+                        qText: formatPVal(activeQ),
+                        fdrText: formatPVal(wilcoxQ),
+                        isSig: isFinite(activeQ) && activeQ < 0.05,
+                        meanAText: formatStatNum(item.meanA),
+                        meanBText: formatStatNum(item.meanB),
+                        meanDiffText: formatSignedNum(item.meanDiff),
+                        medianAText: formatStatNum(item.medianA),
+                        medianBText: formatStatNum(item.medianB),
+                        hasLog2Fc: hasLog2Fc,
+                        log2FcText: hasLog2Fc ? formatSignedNum(log2FcVal) : ""
+                    })
+                );
+            }
+            if (isWelch) {
+                mapped.sort(function(a, b) {
+                    if (a._sortQ !== b._sortQ) {
+                        return a._sortQ - b._sortQ;
+                    }
+                    return b._sortAbsD - a._sortAbsD;
+                });
+            }
+            return mapped;
+        },
+        inspectShifts() {
+            if (this.showAllShifts) {
+                return this.allInspectShifts;
+            }
+            return this.allInspectShifts.slice(0, 6);
+        },
+        hasVolcanoPoints() {
+            if (!this.inspectData || !Array.isArray(this.inspectData.volcanoPoints)) {
+                return false;
+            }
+            var isWelch = this.shiftTestMode === "welch";
+            for (var i = 0; i < this.inspectData.volcanoPoints.length; i++) {
+                var pt = this.inspectData.volcanoPoints[i];
+                if (!pt || typeof pt !== "object") {
+                    continue;
+                }
+                var eff = toFiniteNumber(pt.effect);
+                var yVal = toFiniteNumber(isWelch ? pt.negLog10TQ : pt.negLog10Q);
+                if (isFinite(eff) && isFinite(yVal)) {
+                    return true;
+                }
+            }
+            return false;
+        },
+        canShowBioChart() {
+            return !this.isInspectUnderpowered && this.allInspectShifts.length > 0;
         },
         leakageDetectedCount() {
             var seen = Object.create(null);
@@ -1459,7 +1946,13 @@ export default {
             this._hasPersistentHalo = false;
             this._suppressNextEmptyBrush = false;
             this.resetBioInspector();
+            this._bioChartModeTouched = false;
+            this.bioChartMode = "bars";
+            this.shiftTestMode = "wilcoxon";
+            this.showAllShifts = false;
+            this.annotationColumn = DEFAULT_ANNOTATION_COLUMN;
             this.lastSavedFile = null;
+            this.lastSavedAnnotationColumn = "";
             this.showLoadings = false;
             this.syncDefaultColorBy();
             var self = this;
@@ -1482,12 +1975,20 @@ export default {
         },
         height() {
             var self = this;
-            this.$nextTick(function () {
+            this.$nextTick(function() {
                 if (self._chart) {
                     self._chart.resize();
                 }
+                if (self._bioChart && (typeof self._bioChart.isDisposed !== "function" || !self._bioChart.isDisposed())) {
+                    self._bioChart.resize();
+                }
             });
         },
+        bioInspectorOpen(open) {
+            if (open) {
+                this.scheduleRenderBioInspectorChart();
+            }
+        }
     },
     methods: {
         resolveColorByKey(raw) {
@@ -1560,9 +2061,12 @@ export default {
                 if (self._resizeTimer) {
                     clearTimeout(self._resizeTimer);
                 }
-                self._resizeTimer = setTimeout(function () {
+                self._resizeTimer = setTimeout(function() {
                     if (self._chart) {
                         self._chart.resize();
+                    }
+                    if (self._bioChart && (typeof self._bioChart.isDisposed !== "function" || !self._bioChart.isDisposed())) {
+                        self._bioChart.resize();
                     }
                 }, 80);
             };
@@ -1622,6 +2126,7 @@ export default {
             this.secondaryPointIndices = [];
             this.activeBrushTarget = "A";
             this.lastSavedFile = null;
+            this.lastSavedAnnotationColumn = "";
             this._hasPersistentHalo = this.selectedPointIndices.length > 0;
             this._suppressNextEmptyBrush = this.selectedPointIndices.length > 0;
             this.renderChart();
@@ -1661,6 +2166,7 @@ export default {
             this.emitSelectionEvents();
             this.syncDiscoverySession();
             this.storeBioShiftsArtifact();
+            this.scheduleRenderBioInspectorChart();
         },
         cancelEditCohortLabel() {
             this.editingCohort = "";
@@ -1703,6 +2209,15 @@ export default {
             this.inspectLoading = false;
             this.inspectData = null;
             this.inspectError = "";
+            this.showAllShifts = false;
+            this.disposeBioInspectorChart();
+            try {
+                if (typeof publishAssistantContext === "function") {
+                    publishAssistantContext("lasso_cohort_inspect", null);
+                }
+            } catch (e) {
+                /* non-fatal assistant context publish */
+            }
         },
         scheduleBioInspect() {
             if (this._inspectTimer) {
@@ -1714,14 +2229,13 @@ export default {
                 this.fileId !== null &&
                 typeof this.fileId !== "undefined" &&
                 this.fileId !== "" &&
-                this.selectedRowIndices.length >= 2 &&
-                (this.hasCohortB ? this.secondaryRowIndices.length >= 2 : this.unselectedCount >= 2);
+                this.selectedRowIndices.length >= 1;
             if (!canInspect) {
                 this.resetBioInspector();
                 return;
             }
             var self = this;
-            this._inspectTimer = setTimeout(function () {
+            this._inspectTimer = setTimeout(function() {
                 self._inspectTimer = null;
                 self.triggerBioInspectNow();
             }, 200);
@@ -1731,10 +2245,8 @@ export default {
                 this._inspectCancelSource.cancel("Superseded cohort inspect request");
                 this._inspectCancelSource = null;
             }
-            if (!this.hasValidData || !this.fileId || this.selectedRowIndices.length < 2) {
-                return;
-            }
-            if (this.hasCohortB ? this.secondaryRowIndices.length < 2 : this.unselectedCount < 2) {
+            var hasFile = this.fileId !== null && typeof this.fileId !== "undefined" && this.fileId !== "";
+            if (!this.hasValidData || !hasFile || this.selectedRowIndices.length < 1) {
                 return;
             }
             var source = axios.CancelToken.source();
@@ -1748,37 +2260,676 @@ export default {
                 selectedFileID: this.fileId,
                 rowIndices: this.selectedRowIndices.slice(),
                 allRowIndices: this.allRowIndices.slice(),
-                maxFeatures: 6,
+                maxFeatures: 25
             };
             if (this.hasCohortB) {
                 payload.secondaryRowIndices = this.secondaryRowIndices.slice();
             }
             var self = this;
             inspectCohortSelection(payload, { cancelToken: source.token, silentError: true })
-                .then(function (resp) {
+                .then(function(resp) {
                     if (seq !== self._inspectSeq) {
                         return;
                     }
                     self._inspectCancelSource = null;
                     self.inspectLoading = false;
                     if (resp && resp.data && resp.data.success === true && resp.data.message) {
-                        self.inspectData = resp.data.message;
+                        var msg = resp.data.message;
+                        self.inspectData = msg;
+                        if (
+                            msg.underpowered !== true &&
+                            Array.isArray(msg.topNumericShifts) &&
+                            msg.topNumericShifts.length > 0 &&
+                            !self._bioChartModeTouched
+                        ) {
+                            self.bioChartMode = "bars";
+                        }
                         self.storeBioShiftsArtifact();
+                        self.publishBioInspectAssistantContext(msg);
+                        self.scheduleRenderBioInspectorChart();
                     } else {
-                        var msg =
+                        var errText =
                             resp && resp.data && typeof resp.data.message === "string"
                                 ? resp.data.message
                                 : "Could not compute numeric biomarker shifts.";
-                        self.inspectError = msg;
+                        self.inspectError = errText;
+                        self.disposeBioInspectorChart();
                     }
                 })
-                .catch(function (err) {
+                .catch(function(err) {
                     if (axios.isCancel(err) || seq !== self._inspectSeq) {
                         return;
                     }
                     self._inspectCancelSource = null;
                     self.inspectLoading = false;
                     self.inspectError = "Could not load biomarker shifts right now.";
+                    self.disposeBioInspectorChart();
+                });
+        },
+        publishBioInspectAssistantContext(msg) {
+            if (!msg || typeof msg !== "object" || typeof publishAssistantContext !== "function") {
+                return;
+            }
+            try {
+                var rawShifts = Array.isArray(msg.topNumericShifts) ? msg.topNumericShifts : [];
+                var topShifts = [];
+                for (var i = 0; i < rawShifts.length && topShifts.length < 6; i++) {
+                    var s = rawShifts[i];
+                    if (!s || typeof s !== "object") {
+                        continue;
+                    }
+                    var dVal = toFiniteNumber(s.cohensD);
+                    var mdVal = toFiniteNumber(s.meanDiff);
+                    var qVal = resolveWilcoxonQ(s);
+                    var tqVal = toFiniteNumber(s.tQValue);
+                    topShifts.push({
+                        original: s.original || s.remapped || "",
+                        cohensD: isFinite(dVal) ? dVal : null,
+                        meanDiff: isFinite(mdVal) ? mdVal : null,
+                        qValue: isFinite(qVal) ? qVal : null,
+                        tQValue: isFinite(tqVal) ? tqVal : null
+                    });
+                }
+                var rawCats = Array.isArray(msg.categoricalBreakdown) ? msg.categoricalBreakdown : [];
+                var topCategories = [];
+                for (var c = 0; c < rawCats.length && topCategories.length < 4; c++) {
+                    var cat = rawCats[c];
+                    if (!cat || typeof cat !== "object") {
+                        continue;
+                    }
+                    var cqVal = toFiniteNumber(cat.qValue);
+                    var cvVal = toFiniteNumber(cat.cramersV);
+                    topCategories.push({
+                        original: cat.column || cat.original || cat.remapped || "",
+                        testUsed: typeof cat.testUsed === "string" ? cat.testUsed : null,
+                        qValue: isFinite(cqVal) ? cqVal : null,
+                        cramersV: isFinite(cvVal) ? cvVal : null
+                    });
+                }
+                var counts = msg.counts && typeof msg.counts === "object"
+                    ? {
+                        cohortA: toFiniteNumber(msg.counts.cohortA),
+                        cohortB: toFiniteNumber(msg.counts.cohortB),
+                        excluded: toFiniteNumber(msg.counts.excluded),
+                        total: toFiniteNumber(msg.counts.total)
+                    }
+                    : {
+                        cohortA: this.selectedRowIndices.length,
+                        cohortB: this.hasCohortB ? this.secondaryRowIndices.length : this.unselectedCount,
+                        excluded: this.dualExcludedCount,
+                        total: this.pointCount
+                    };
+                publishAssistantContext("lasso_cohort_inspect", {
+                    mode: msg.mode || (this.hasCohortB ? "dual" : "vs_rest"),
+                    counts: counts,
+                    topShifts: topShifts,
+                    topCategories: topCategories,
+                    underpowered: Boolean(msg.underpowered === true)
+                });
+            } catch (e) {
+                /* non-fatal assistant context publish */
+            }
+        },
+        setShiftTestMode(mode) {
+            var next = mode === "welch" ? "welch" : "wilcoxon";
+            if (this.shiftTestMode === next) {
+                return;
+            }
+            this.shiftTestMode = next;
+            this.scheduleRenderBioInspectorChart();
+        },
+        setBioChartMode(mode) {
+            var next = mode === "hidden" || mode === "volcano" ? mode : "bars";
+            this._bioChartModeTouched = true;
+            if (this.bioChartMode === next) {
+                return;
+            }
+            this.bioChartMode = next;
+            this.scheduleRenderBioInspectorChart();
+        },
+        disposeBioInspectorChart() {
+            if (this._bioChart) {
+                try {
+                    if (typeof this._bioChart.isDisposed !== "function" || !this._bioChart.isDisposed()) {
+                        this._bioChart.dispose();
+                    }
+                } catch (e) {
+                    /* ignore chart disposal errors */
+                }
+                this._bioChart = null;
+            }
+            this._bioChartEl = null;
+        },
+        scheduleRenderBioInspectorChart() {
+            var self = this;
+            this.$nextTick(function() {
+                self.renderBioInspectorChart();
+            });
+        },
+        buildBioInspectorChartOption(forExport) {
+            if (!this.canShowBioChart || this.bioChartMode === "hidden") {
+                return null;
+            }
+            var isWelch = this.shiftTestMode === "welch";
+            var pLabel = isWelch ? "Welch p" : "Wilcoxon p";
+            var qLabel = isWelch ? "Welch q" : "Wilcoxon q";
+            var aName = this.cohortALabel;
+            var bName = this.hasCohortB ? this.cohortBLabel : "Rest";
+            var exportFlag = Boolean(forExport);
+
+            if (this.bioChartMode === "volcano") {
+                var rawPts = this.inspectData && Array.isArray(this.inspectData.volcanoPoints) ? this.inspectData.volcanoPoints : [];
+                var seriesPts = [];
+                var maxAbsEff = 0.5;
+                var maxNegLogQ = 1.8;
+                for (var i = 0; i < rawPts.length; i++) {
+                    var pt = rawPts[i];
+                    if (!pt || typeof pt !== "object") {
+                        continue;
+                    }
+                    var eff = toFiniteNumber(pt.effect);
+                    var negLogQ = toFiniteNumber(isWelch ? pt.negLog10TQ : pt.negLog10Q);
+                    if (!isFinite(eff) || !isFinite(negLogQ)) {
+                        continue;
+                    }
+                    var ptQ = toFiniteNumber(isWelch ? pt.tQValue : pt.qValue);
+                    var ptMeanDiff = toFiniteNumber(pt.meanDiff);
+                    var isSig = isFinite(ptQ) && ptQ < 0.05;
+                    var color = isSig ? (eff >= 0 ? "#e11d48" : "#2563eb") : "rgba(148, 163, 184, 0.65)";
+                    if (Math.abs(eff) > maxAbsEff) {
+                        maxAbsEff = Math.abs(eff);
+                    }
+                    if (negLogQ > maxNegLogQ) {
+                        maxNegLogQ = negLogQ;
+                    }
+                    seriesPts.push({
+                        value: [eff, negLogQ, pt.original || "", isFinite(ptMeanDiff) ? ptMeanDiff : null, isFinite(ptQ) ? ptQ : null],
+                        itemStyle: {
+                            color: color
+                        }
+                    });
+                }
+                if (seriesPts.length === 0) {
+                    return null;
+                }
+                var xBoundV = Math.ceil(maxAbsEff * 1.12 * 10) / 10;
+                var yBoundV = Math.ceil(maxNegLogQ * 1.14 * 10) / 10;
+                var volcOpt = {
+                    animation: !exportFlag,
+                    backgroundColor: exportFlag ? "#ffffff" : "transparent",
+                    grid: {
+                        left: 52,
+                        right: 24,
+                        top: exportFlag ? 38 : 18,
+                        bottom: 32
+                    },
+                    xAxis: {
+                        type: "value",
+                        min: -xBoundV,
+                        max: xBoundV,
+                        name: "Cohen's d (" + aName + " vs. " + bName + ")",
+                        nameLocation: "middle",
+                        nameGap: 20,
+                        nameTextStyle: {
+                            fontSize: 10.5,
+                            color: "#475569"
+                        },
+                        axisLabel: {
+                            fontSize: 10,
+                            color: "#64748b"
+                        },
+                        axisLine: {
+                            lineStyle: {
+                                color: "#cbd5e1"
+                            }
+                        },
+                        splitLine: {
+                            lineStyle: {
+                                color: "#f1f5f9",
+                                type: "dashed"
+                            }
+                        }
+                    },
+                    yAxis: {
+                        type: "value",
+                        min: 0,
+                        max: yBoundV,
+                        name: isWelch ? "-log10(Welch q)" : "-log10(Wilcoxon q)",
+                        nameLocation: "middle",
+                        nameGap: 36,
+                        nameTextStyle: {
+                            fontSize: 10.5,
+                            color: "#475569"
+                        },
+                        axisLabel: {
+                            fontSize: 10,
+                            color: "#64748b"
+                        },
+                        axisLine: {
+                            show: true,
+                            lineStyle: {
+                                color: "#cbd5e1"
+                            }
+                        },
+                        splitLine: {
+                            lineStyle: {
+                                color: "#f1f5f9",
+                                type: "dashed"
+                            }
+                        }
+                    },
+                    series: [
+                        {
+                            name: "Features",
+                            type: "scatter",
+                            symbolSize: exportFlag ? 7 : 6.5,
+                            data: seriesPts,
+                            markLine: {
+                                silent: true,
+                                symbol: ["none", "none"],
+                                animation: false,
+                                data: [
+                                    {
+                                        yAxis: 1.301,
+                                        lineStyle: {
+                                            type: "dashed",
+                                            color: "#dc2626",
+                                            width: 1.1
+                                        },
+                                        label: {
+                                            show: true,
+                                            position: "insideEndTop",
+                                            formatter: "q = 0.05",
+                                            fontSize: 9.5,
+                                            color: "#b91c1c"
+                                        }
+                                    },
+                                    {
+                                        xAxis: 0,
+                                        lineStyle: {
+                                            type: "dotted",
+                                            color: "#94a3b8",
+                                            width: 1
+                                        },
+                                        label: {
+                                            show: false
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                };
+                if (exportFlag) {
+                    volcOpt.title = {
+                        text: "Cohort Volcano: " + aName + " vs. " + bName + " (" + (isWelch ? "Welch t-test" : "Wilcoxon") + ")",
+                        left: 14,
+                        top: 8,
+                        textStyle: {
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: "#0f172a"
+                        }
+                    };
+                } else {
+                    volcOpt.tooltip = {
+                        trigger: "item",
+                        confine: true,
+                        backgroundColor: "rgba(15, 23, 42, 0.94)",
+                        borderWidth: 0,
+                        textStyle: {
+                            color: "#f8fafc",
+                            fontSize: 11
+                        },
+                        formatter: function(params) {
+                            var v = params && Array.isArray(params.value) ? params.value : null;
+                            if (!v) {
+                                return "";
+                            }
+                            return (
+                                "<strong>" +
+                                escapeHtml(v[2]) +
+                                "</strong><br/>Cohen's d: " +
+                                escapeHtml(formatCohensD(v[0])) +
+                                "<br/>Mean diff: " +
+                                escapeHtml(formatSignedNum(v[3])) +
+                                "<br/>" +
+                                escapeHtml(qLabel) +
+                                ": " +
+                                escapeHtml(formatPVal(v[4]))
+                            );
+                        }
+                    };
+                }
+                return volcOpt;
+            }
+
+            // Diverging horizontal bar chart of top 10 features by Cohen's d
+            var topBars = [];
+            for (var b = 0; b < this.allInspectShifts.length && topBars.length < 10; b++) {
+                var shift = this.allInspectShifts[b];
+                var sd = toFiniteNumber(shift.cohensD);
+                if (!isFinite(sd)) {
+                    continue;
+                }
+                topBars.push({
+                    original: shift.original || shift.remapped || "",
+                    dVal: sd,
+                    meanDiff: toFiniteNumber(shift.meanDiff),
+                    pVal: toFiniteNumber(isWelch ? shift.tPValue : shift.pValue),
+                    qVal: isWelch ? toFiniteNumber(shift.tQValue) : resolveWilcoxonQ(shift)
+                });
+            }
+            if (topBars.length === 0) {
+                return null;
+            }
+            topBars.reverse();
+            var yLabels = [];
+            var barData = [];
+            var maxAbsD = 0.25;
+            for (var k = 0; k < topBars.length; k++) {
+                var row = topBars[k];
+                if (Math.abs(row.dVal) > maxAbsD) {
+                    maxAbsD = Math.abs(row.dVal);
+                }
+                yLabels.push(truncateAxisLabel(row.original, 16));
+                var isPos = row.dVal >= 0;
+                barData.push({
+                    value: row.dVal,
+                    fullName: row.original,
+                    meanDiff: isFinite(row.meanDiff) ? row.meanDiff : null,
+                    pVal: isFinite(row.pVal) ? row.pVal : null,
+                    qVal: isFinite(row.qVal) ? row.qVal : null,
+                    itemStyle: {
+                        color: isPos ? "#e11d48" : "#2563eb",
+                        borderRadius: isPos ? [0, 3, 3, 0] : [3, 0, 0, 3]
+                    }
+                });
+            }
+            var xBoundB = Math.ceil(maxAbsD * 1.15 * 10) / 10;
+            var barOpt = {
+                animation: !exportFlag,
+                backgroundColor: exportFlag ? "#ffffff" : "transparent",
+                grid: {
+                    left: 112,
+                    right: 24,
+                    top: exportFlag ? 38 : 18,
+                    bottom: 32
+                },
+                xAxis: {
+                    type: "value",
+                    min: -xBoundB,
+                    max: xBoundB,
+                    name: "Cohen's d (rose = higher in " + aName + ", blue = lower)",
+                    nameLocation: "middle",
+                    nameGap: 20,
+                    nameTextStyle: {
+                        fontSize: 10,
+                        color: "#475569"
+                    },
+                    axisLabel: {
+                        fontSize: 10,
+                        color: "#64748b"
+                    },
+                    axisLine: {
+                        lineStyle: {
+                            color: "#cbd5e1"
+                        }
+                    },
+                    splitLine: {
+                        lineStyle: {
+                            color: "#f1f5f9",
+                            type: "dashed"
+                        }
+                    }
+                },
+                yAxis: {
+                    type: "category",
+                    data: yLabels,
+                    axisLine: {
+                        show: false,
+                        onZero: false
+                    },
+                    axisTick: {
+                        show: false
+                    },
+                    axisLabel: {
+                        fontSize: 10.5,
+                        color: "#1e293b",
+                        width: 100,
+                        overflow: "truncate"
+                    }
+                },
+                series: [
+                    {
+                        name: "Cohen's d",
+                        type: "bar",
+                        barMaxWidth: 14,
+                        data: barData,
+                        markLine: {
+                            silent: true,
+                            symbol: ["none", "none"],
+                            animation: false,
+                            lineStyle: {
+                                type: "solid",
+                                color: "#475569",
+                                width: 1.2
+                            },
+                            label: {
+                                show: false
+                            },
+                            data: [
+                                {
+                                    xAxis: 0
+                                }
+                            ]
+                        }
+                    }
+                ]
+            };
+            if (exportFlag) {
+                barOpt.title = {
+                    text: "Top Effect Sizes: " + aName + " vs. " + bName + " (" + (isWelch ? "Welch t-test" : "Wilcoxon") + ")",
+                    left: 14,
+                    top: 8,
+                    textStyle: {
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: "#0f172a"
+                    }
+                };
+            } else {
+                barOpt.tooltip = {
+                    trigger: "axis",
+                    axisPointer: {
+                        type: "shadow"
+                    },
+                    confine: true,
+                    backgroundColor: "rgba(15, 23, 42, 0.94)",
+                    borderWidth: 0,
+                    textStyle: {
+                        color: "#f8fafc",
+                        fontSize: 11
+                    },
+                    formatter: function(params) {
+                        var hit = Array.isArray(params) && params.length > 0 ? params[0] : params;
+                        var datum = hit && hit.data ? hit.data : null;
+                        if (!datum) {
+                            return "";
+                        }
+                        return (
+                            "<strong>" +
+                            escapeHtml(datum.fullName) +
+                            "</strong><br/>Cohen's d: " +
+                            escapeHtml(formatCohensD(datum.value)) +
+                            "<br/>Mean diff: " +
+                            escapeHtml(formatSignedNum(datum.meanDiff)) +
+                            "<br/>" +
+                            escapeHtml(pLabel) +
+                            ": " +
+                            escapeHtml(formatPVal(datum.pVal)) +
+                            "<br/>" +
+                            escapeHtml(qLabel) +
+                            ": " +
+                            escapeHtml(formatPVal(datum.qVal))
+                        );
+                    }
+                };
+            }
+            return barOpt;
+        },
+        renderBioInspectorChart() {
+            if (
+                !this.bioInspectorOpen ||
+                !this.canShowBioChart ||
+                this.bioChartMode === "hidden" ||
+                (this.bioChartMode === "volcano" && !this.hasVolcanoPoints)
+            ) {
+                this.disposeBioInspectorChart();
+                return;
+            }
+            var el = this.$refs.bioInspectorChart;
+            if (Array.isArray(el)) {
+                el = el[0];
+            }
+            if (!el) {
+                this.disposeBioInspectorChart();
+                return;
+            }
+            if (
+                this._bioChart &&
+                (this._bioChartEl !== el || (typeof this._bioChart.isDisposed === "function" && this._bioChart.isDisposed()))
+            ) {
+                this.disposeBioInspectorChart();
+            }
+            var opt = this.buildBioInspectorChartOption(false);
+            if (!opt) {
+                this.disposeBioInspectorChart();
+                return;
+            }
+            if (!this._bioChart) {
+                this._bioChart = echarts.init(el, null, { renderer: "canvas" });
+                this._bioChartEl = el;
+            }
+            this._bioChart.setOption(opt, true);
+            this._bioChart.resize();
+        },
+        exportBioChartSvg() {
+            var opt = this.buildBioInspectorChartOption(true);
+            if (!opt) {
+                return;
+            }
+            try {
+                var svgText = renderEchartsOptionToSvg(echarts, opt, 760, 420);
+                if (!svgText || svgText.indexOf("<svg") === -1) {
+                    throw new Error("Empty SVG output");
+                }
+                var blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+                var url = window.URL.createObjectURL(blob);
+                var link = document.createElement("a");
+                link.href = url;
+                var base = sanitizeFilenameBase(this.fileName, "cohort");
+                var kind = this.bioChartMode === "volcano" ? "volcano" : "effect_bars";
+                link.download = base + "_" + kind + "_" + this.shiftTestMode + ".svg";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(function() {
+                    window.URL.revokeObjectURL(url);
+                }, 1000);
+            } catch (err) {
+                this.$message.error("Unable to export bio-inspector chart SVG.");
+            }
+        },
+        handleTogglePinBioChart() {
+            if (this.bioChartPinning || !this.canShowBioChart || this.bioChartMode === "hidden") {
+                return;
+            }
+            var opt = this.buildBioInspectorChartOption(true);
+            if (!opt) {
+                return;
+            }
+            this.bioChartPinning = true;
+            var self = this;
+            var svgText = "";
+            var pngBase64 = "";
+            try {
+                svgText = renderEchartsOptionToSvg(echarts, opt, 760, 420);
+            } catch (err) {
+                svgText = "";
+            }
+            if (this._bioChart && (typeof this._bioChart.isDisposed !== "function" || !this._bioChart.isDisposed())) {
+                try {
+                    pngBase64 = this._bioChart.getDataURL({
+                        type: "png",
+                        pixelRatio: 2,
+                        backgroundColor: "#ffffff"
+                    });
+                } catch (err2) {
+                    pngBase64 = "";
+                }
+            }
+            if (!svgText && !pngBase64) {
+                this.bioChartPinning = false;
+                this.$message.error("Unable to capture cohort shift chart for Figure Pack.");
+                return;
+            }
+            var isVolcano = this.bioChartMode === "volcano";
+            var testLabel = this.shiftTestMode === "welch" ? "Welch t-test" : "Wilcoxon";
+            var bName = this.hasCohortB ? this.cohortBLabel : "Rest";
+            var bCount = this.hasCohortB ? this.secondaryRowIndices.length : this.unselectedCount;
+            var base = sanitizeFilenameBase(this.fileName, "cohort");
+            var title = isVolcano
+                ? "Cohort Mini Volcano (" + this.cohortALabel + " vs. " + bName + ")"
+                : "Cohort Effect-Size Bars (" + this.cohortALabel + " vs. " + bName + ")";
+            var caption =
+                title +
+                " derived from " +
+                (this.fileName || "dataset") +
+                " (n=" +
+                this.selectedRowIndices.length +
+                " vs. " +
+                bCount +
+                ", Cohen's d and BH-adjusted " +
+                testLabel +
+                " q-values).";
+
+            this.storeBioShiftsArtifact();
+            Promise.resolve(
+                togglePinFigure({
+                    signature: this.bioChartFigureSignature,
+                    stage: "discovery",
+                    title: title,
+                    subtitle: [this.fileName || "dataset", testLabel, "n=" + this.selectedRowIndices.length + " vs " + bCount].join(" \u00b7 "),
+                    slug: base + "_cohort_" + (isVolcano ? "volcano" : "effect_bars") + "_" + this.shiftTestMode,
+                    svgText: svgText,
+                    pngBase64: pngBase64,
+                    caption: caption,
+                    meta: {
+                        fileId: this.fileId,
+                        fileName: this.fileName,
+                        chartType: this.bioChartMode,
+                        testMode: this.shiftTestMode,
+                        cohortALabel: this.cohortALabel,
+                        cohortACount: this.selectedRowIndices.length,
+                        cohortBLabel: bName,
+                        cohortBCount: bCount,
+                        mode: this.hasCohortB ? "dual" : "vs_rest"
+                    }
+                })
+            )
+                .then(function(res) {
+                    self.bioChartPinning = false;
+                    self.figurePackVersion += 1;
+                    if (res && res.pinned) {
+                        self.$message.success("Pinned cohort bio-inspector chart to Figure Pack.");
+                    } else {
+                        self.$message.info("Removed cohort chart from Figure Pack.");
+                    }
+                })
+                .catch(function() {
+                    self.bioChartPinning = false;
+                    self.$message.error("Could not update Publication Figure Pack.");
                 });
         },
         storeBioShiftsArtifact() {
@@ -1806,20 +2957,42 @@ export default {
                 return "";
             }
             var bName = this.hasCohortB ? this.cohortBLabel : "Rest";
+            var isWelch = this.shiftTestMode === "welch";
+            var summaryPart = isWelch
+                ? "Welch p: " +
+                  feat.pText +
+                  " | q: " +
+                  feat.qText +
+                  " | Mean " +
+                  this.cohortALabel +
+                  ": " +
+                  formatCoord(feat.meanA) +
+                  " vs " +
+                  bName +
+                  ": " +
+                  formatCoord(feat.meanB) +
+                  " (diff " +
+                  feat.meanDiffText +
+                  (feat.hasLog2Fc ? ", log2FC " + feat.log2FcText : "") +
+                  ")"
+                : "Wilcoxon p: " +
+                  feat.pText +
+                  " | q: " +
+                  feat.qText +
+                  " | Median " +
+                  this.cohortALabel +
+                  ": " +
+                  formatCoord(feat.medianA) +
+                  " vs " +
+                  bName +
+                  ": " +
+                  formatCoord(feat.medianB);
             return (
                 feat.original +
                 " | Cohen's d: " +
                 feat.dText +
-                " | FDR: " +
-                feat.fdrText +
-                " | Mean " +
-                this.cohortALabel +
-                ": " +
-                formatCoord(feat.meanA) +
-                " vs " +
-                bName +
-                ": " +
-                formatCoord(feat.meanB) +
+                " | " +
+                summaryPart +
                 " (n=" +
                 (feat.nA || this.selectedRowIndices.length) +
                 " vs " +
@@ -1858,6 +3031,7 @@ export default {
             this._hasPersistentHalo = false;
             this._suppressNextEmptyBrush = true;
             this.lastSavedFile = null;
+            this.lastSavedAnnotationColumn = "";
             this.resetBioInspector();
             this.emitSelectionEvents();
             this.syncDiscoverySession();
@@ -2083,6 +3257,7 @@ export default {
                             self.selectedPointIndices = [];
                             self._hasPersistentHalo = false;
                             self.lastSavedFile = null;
+                            self.lastSavedAnnotationColumn = "";
                             self.resetBioInspector();
                             self.emitSelectionEvents();
                             self.syncDiscoverySession();
@@ -2131,6 +3306,7 @@ export default {
                     self._hasPersistentHalo = true;
                     self._suppressNextEmptyBrush = true;
                     self.lastSavedFile = null;
+                    self.lastSavedAnnotationColumn = "";
                     self.renderChart();
                     self.applyBrushCursor();
                 } else {
@@ -2151,6 +3327,7 @@ export default {
                         self._hasPersistentHalo = false;
                     }
                     self.lastSavedFile = null;
+                    self.lastSavedAnnotationColumn = "";
                 }
                 self.emitSelectionEvents();
                 self.syncDiscoverySession();
@@ -2862,24 +4039,32 @@ export default {
             return source.token;
         },
         resolveTempFilePath(msg, cancelToken) {
-            var direct = msg && (msg.filePath || msg.file_path || msg.localFilePath);
-            if (direct) {
-                return Promise.resolve(direct);
-            }
-            var hash = msg && (msg.objectHash || msg.saveObjectHash || msg.saveDatasetHash);
+            var hash = msg && (msg.objectHash || msg.artifactToken || msg.saveObjectHash || msg.saveDatasetHash);
             if (!hash) {
-                return Promise.reject(new Error("Missing exported file path and object hash."));
+                return Promise.reject(new Error("Missing exported object hash."));
             }
             return getDatasetTempPath({ objectHash: hash }, { cancelToken: cancelToken }).then(function (resp) {
-                if (resp && resp.data && resp.data.success === true && resp.data.message) {
-                    return resp.data.message;
+                if (resp && resp.data && resp.data.success === true) {
+                    var artifactHash = resolveTempArtifactToken(resp.data.message, hash);
+                    if (artifactHash) {
+                        return artifactHash;
+                    }
                 }
-                throw new Error("Could not resolve temporary CSV path.");
+                throw new Error("Could not resolve temporary CSV artifact token.");
             });
         },
-        buildSubsetOrDualExportPayload() {
-            if (this.hasCohortB) {
-                var lblA = sanitizeCohortLabel(this.cohortALabel, "Selected");
+        buildSubsetOrDualExportPayload(overrideMode) {
+            var mode = overrideMode || (this.hasCohortB ? "dual" : "subset");
+            if (mode === "subset") {
+                return {
+                    selectedFileID: this.fileId,
+                    rowIndices: this.selectedRowIndices.slice(),
+                    exportMode: "subset"
+                };
+            }
+            var annCol = this.resolvedAnnotationColumn;
+            var lblA = sanitizeCohortLabel(this.cohortALabel, "Selected");
+            if (mode === "dual" && this.hasCohortB) {
                 var lblB = sanitizeCohortLabel(this.cohortBLabel, "Cohort_B");
                 if (lblA.toLowerCase() === lblB.toLowerCase()) {
                     lblB = lblB + "_B";
@@ -2890,15 +4075,23 @@ export default {
                     secondaryRowIndices: this.secondaryRowIndices.slice(),
                     allRowIndices: this.allRowIndices.slice(),
                     exportMode: "dual",
-                    annotationColumn: "lasso_cohort",
+                    annotationColumn: annCol,
                     selectedLabel: lblA,
-                    otherLabel: lblB,
+                    otherLabel: lblB
                 };
+            }
+            var lblOther = "Other";
+            if (lblA.toLowerCase() === lblOther.toLowerCase()) {
+                lblOther = "Rest";
             }
             return {
                 selectedFileID: this.fileId,
                 rowIndices: this.selectedRowIndices.slice(),
-                exportMode: "subset",
+                allRowIndices: this.allRowIndices.slice(),
+                exportMode: "annotated",
+                annotationColumn: annCol,
+                selectedLabel: lblA,
+                otherLabel: lblOther
             };
         },
         handleDownloadCsv() {
@@ -2923,7 +4116,6 @@ export default {
                         self.$message.error(String(errMsg));
                         return;
                     }
-                    var plotsServer = self.$store.getters.user_settings_server_address_plots || "";
                     var cleanName = isDual
                         ? sanitizeFilenameBase(self.fileName, "dataset") +
                           "_" +
@@ -2931,14 +4123,9 @@ export default {
                           "_vs_" +
                           sanitizeFilenameBase(self.cohortBLabel, "B")
                         : sanitizeFilenameBase(self.fileName, "dataset") + "_cohort_" + self.selectedRowIndices.length;
-                    var url =
-                        plotsServer +
-                        "/plots/general/download-saved-object?objectHash=" +
-                        encodeURIComponent(objectHash) +
-                        "&downloadFilename=" +
-                        encodeURIComponent(cleanName);
-                    window.open(url, "_blank", "noopener,noreferrer");
-                    self.$message.success("Downloading cohort CSV (" + totalExportCount + " samples).");
+                    return downloadSavedObject(objectHash, cleanName, { cancelToken: cancelToken, silentError: true }).then(function () {
+                        self.$message.success("Downloading cohort CSV (" + totalExportCount + " samples).");
+                    });
                 })
                 .catch(function (error) {
                     self.actionLoading.download = false;
@@ -2948,17 +4135,43 @@ export default {
                     self.$message.error("Could not download cohort CSV. Please try again.");
                 });
         },
-        handleSaveToWorkspace() {
+        handleSaveWorkspaceCommand(command) {
+            if (command === "annotated") {
+                this.saveCohortToWorkspace(this.hasCohortB ? "dual" : "annotated", { sendToSimon: false });
+                return;
+            }
+            this.saveCohortToWorkspace("subset", { sendToSimon: false });
+        },
+        handleSaveToWorkspace(overrideMode) {
+            var mode = typeof overrideMode === "string" && overrideMode ? overrideMode : (this.hasCohortB ? "dual" : "subset");
+            this.saveCohortToWorkspace(mode, { sendToSimon: false });
+        },
+        handleSaveAndSendToSimon() {
+            if (!this.canTrainVsRest) {
+                return;
+            }
+            this.saveCohortToWorkspace(this.hasCohortB ? "dual" : "annotated", { sendToSimon: true });
+        },
+        saveCohortToWorkspace(exportMode, options) {
             if (this.checkDemoServer() || !this.ensureFileId() || this.selectedRowIndices.length === 0) {
                 return;
             }
+            var mode = exportMode === "annotated" || exportMode === "dual" ? exportMode : "subset";
+            if (mode === "annotated" && !this.hasCohortB && this.unselectedCount < 1) {
+                this.$message.warning("Annotated CSV export requires at least 1 unselected sample.");
+                return;
+            }
+            var redirectToSimon = Boolean(options && options.sendToSimon);
+            var loadingKey = redirectToSimon ? "simon" : "save";
             var cancelToken = this.newActionCancelToken();
-            this.actionLoading.save = true;
+            this.actionLoading[loadingKey] = true;
             var self = this;
-            var isDual = this.hasCohortB;
+            var isDual = mode === "dual" && this.hasCohortB;
+            var isAnnotated = mode === "annotated";
+            var resolvedAnnCol = mode === "subset" ? "" : this.resolvedAnnotationColumn;
             var totalExportCount = isDual
                 ? this.selectedRowIndices.length + this.secondaryRowIndices.length
-                : this.selectedRowIndices.length;
+                : (isAnnotated ? this.pointCount : this.selectedRowIndices.length);
             var base = sanitizeFilenameBase(this.fileName, "dataset");
             var cohortFilename = isDual
                 ? base +
@@ -2969,56 +4182,101 @@ export default {
                   "_" +
                   formatTimestampTag() +
                   ".csv"
-                : base + "_cohort_" + this.selectedRowIndices.length + "_" + formatTimestampTag() + ".csv";
+                : (isAnnotated
+                    ? base + "_" + sanitizeFilenameBase(resolvedAnnCol, DEFAULT_ANNOTATION_COLUMN) + "_" + formatTimestampTag() + ".csv"
+                    : base + "_cohort_" + this.selectedRowIndices.length + "_" + formatTimestampTag() + ".csv");
 
-            exportCohortCsv(this.buildSubsetOrDualExportPayload(), { cancelToken: cancelToken })
-                .then(function (response) {
+            exportCohortCsv(this.buildSubsetOrDualExportPayload(mode), { cancelToken: cancelToken })
+                .then(function(response) {
                     if (!response || !response.data || response.data.success !== true || !response.data.message) {
                         throw new Error("Cohort export failed.");
                     }
-                    return self.resolveTempFilePath(response.data.message, cancelToken);
+                    var msg = response.data.message;
+                    if (typeof msg.annotationColumn === "string" && msg.annotationColumn.trim()) {
+                        resolvedAnnCol = msg.annotationColumn.trim();
+                    } else if (mode === "subset") {
+                        resolvedAnnCol = "";
+                    }
+                    var rc = toFiniteNumber(msg.rowCount);
+                    if (isFinite(rc) && rc > 0) {
+                        totalExportCount = rc;
+                    }
+                    return self.resolveTempFilePath(msg, cancelToken);
                 })
-                .then(function (filePath) {
+                .then(function(filePath) {
                     return uploadTempToWorkspace(filePath, cohortFilename, { cancelToken: cancelToken });
                 })
-                .then(function (uploadResp) {
-                    self.actionLoading.save = false;
+                .then(function(uploadResp) {
+                    self.actionLoading[loadingKey] = false;
                     if (!uploadResp || !uploadResp.data || uploadResp.data.success !== true || !uploadResp.data.message) {
                         throw new Error("Workspace upload failed.");
                     }
                     var rawFile = uploadResp.data.message;
                     var fileRecord = buildWorkspaceFileRecord(rawFile);
                     self.lastSavedFile = fileRecord;
+                    self.lastSavedAnnotationColumn = resolvedAnnCol;
                     self.$emit("saved-to-workspace", rawFile);
+
+                    if (redirectToSimon && fileRecord) {
+                        self.$message.success(
+                            'Saved "' + fileRecord.basename + '"' + (resolvedAnnCol ? " (" + resolvedAnnCol + ")" : "") + " — opening SIMON."
+                        );
+                        self.sendFileToSimon(fileRecord, resolvedAnnCol);
+                        return;
+                    }
 
                     if (fileRecord && self.$notify) {
                         var h = self.$createElement;
+                        var titleText = isDual
+                            ? "Dual cohort saved to Workspace"
+                            : (isAnnotated ? "Annotated cohort saved to Workspace" : "Subset cohort saved to Workspace");
+                        var detailText =
+                            fileRecord.basename +
+                            " (" +
+                            totalExportCount +
+                            " samples" +
+                            (resolvedAnnCol ? ", col: " + resolvedAnnCol : "") +
+                            ")";
                         self.$notify({
-                            title: isDual ? "Dual cohort saved to Workspace" : "Cohort saved to Workspace",
+                            title: titleText,
                             type: "success",
                             duration: 7000,
                             message: h("div", null, [
-                                h("div", { style: "margin-bottom:4px;" }, fileRecord.basename + " (" + totalExportCount + " samples)"),
-                                h(
-                                    "a",
-                                    {
-                                        style: "color:#4f46e5;font-weight:600;cursor:pointer;text-decoration:underline;",
-                                        on: {
-                                            click: function () {
-                                                self.openFileInDiscovery(fileRecord);
-                                            },
+                                h("div", { style: "margin-bottom:4px;" }, detailText),
+                                h("div", { style: "display:flex;gap:10px;align-items:center;" }, [
+                                    h(
+                                        "a",
+                                        {
+                                            style: "color:#4f46e5;font-weight:600;cursor:pointer;text-decoration:underline;",
+                                            on: {
+                                                click: function() {
+                                                    self.openFileInDiscovery(fileRecord);
+                                                }
+                                            }
                                         },
-                                    },
-                                    "Open in Discovery \u2192"
-                                ),
-                            ]),
+                                        "Open in Discovery \u2192"
+                                    ),
+                                    h(
+                                        "a",
+                                        {
+                                            style: "color:#047857;font-weight:600;cursor:pointer;text-decoration:underline;",
+                                            on: {
+                                                click: function() {
+                                                    self.sendFileToSimon(fileRecord, resolvedAnnCol);
+                                                }
+                                            }
+                                        },
+                                        "Send to SIMON \u2192"
+                                    )
+                                ])
+                            ])
                         });
                     } else {
                         self.$message.success("Saved cohort CSV to Workspace.");
                     }
                 })
-                .catch(function (error) {
-                    self.actionLoading.save = false;
+                .catch(function(error) {
+                    self.actionLoading[loadingKey] = false;
                     if (axios.isCancel(error)) {
                         return;
                     }
@@ -3036,11 +4294,45 @@ export default {
             var fileRecord = buildWorkspaceFileRecord(rawFile);
             if (fileRecord) {
                 this.lastSavedFile = fileRecord;
+                this.lastSavedAnnotationColumn =
+                    rawFile && typeof rawFile.annotationColumn === "string" ? rawFile.annotationColumn.trim() : "";
             }
             this.$emit("saved-to-workspace", rawFile);
         },
         onExpressLaunched(payload) {
             this.$emit("automl-launched", payload);
+        },
+        sendFileToSimon(fileRecord, savedAnnotationCol) {
+            if (!fileRecord || !fileRecord.id) {
+                return;
+            }
+            var newId = fileRecord.id;
+            var outcomeCol = typeof savedAnnotationCol === "string" ? savedAnnotationCol.trim() : "";
+            this.$store.dispatch("setSelectedFiles", [fileRecord]);
+            if (outcomeCol) {
+                this.$store.dispatch("setSimonAnalysisSelectedOutcome", [outcomeCol]);
+            }
+            try {
+                window.sessionStorage.setItem(
+                    PENDING_OUTCOME_STORAGE_KEY,
+                    JSON.stringify({
+                        fileId: newId,
+                        outcome: outcomeCol || "",
+                        source: "lasso_cohort",
+                        ts: Date.now()
+                    })
+                );
+            } catch (e) {
+                /* ignore sessionStorage quota or privacy errors */
+            }
+            this.$emit("send-to-simon", {
+                file: fileRecord,
+                annotationColumn: outcomeCol
+            });
+            this.$router.push({
+                path: "/apps/supervised-learning/start-analysis",
+                query: { file: String(newId) }
+            });
         },
         openFileInDiscovery(fileRecord) {
             if (!fileRecord || !fileRecord.id) {
@@ -3828,7 +5120,7 @@ export default {
 
 .bio-shifts-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(206px, 1fr));
     gap: 7px;
 }
 
@@ -3956,6 +5248,296 @@ export default {
     &:hover {
         border-color: #4f46e5;
         color: #4f46e5;
+    }
+}
+
+.cohort-ann-col-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    height: 28px;
+
+    .cohort-ann-col-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+
+    .cohort-ann-col-input {
+        width: 118px;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #0f172a;
+        padding: 0;
+    }
+}
+
+.saved-action-sep {
+    color: #6ee7b7;
+    font-weight: 700;
+}
+
+.bio-underpowered-banner {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.bio-cat-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.bio-cat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.bio-cat-card {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    font-size: 11px;
+    color: #334155;
+    max-width: 100%;
+
+    .pur-col {
+        color: #64748b;
+    }
+
+    .pur-val {
+        color: #0f172a;
+        max-width: 110px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .pur-pct {
+        font-weight: 700;
+        color: #4338ca;
+    }
+
+    .pur-vs {
+        color: #64748b;
+        font-size: 10.5px;
+    }
+}
+
+.bio-cat-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.3;
+
+    &.is-test {
+        background: #eef2ff;
+        border-color: #c7d2fe;
+        color: #3730a3;
+    }
+
+    &.is-sig {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #047857;
+        font-weight: 700;
+    }
+
+    &.is-v {
+        background: #f8fafc;
+        color: #334155;
+    }
+}
+
+.bio-shifts-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+}
+
+.bio-shifts-count {
+    font-weight: 500;
+    text-transform: none;
+    color: #64748b;
+    margin-left: 3px;
+}
+
+.bio-seg-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: #e2e8f0;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.bio-seg-btn {
+    border: 0;
+    background: transparent;
+    color: #475569;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1.4;
+    transition: background-color 0.12s ease, color 0.12s ease;
+
+    &:hover {
+        color: #0f172a;
+    }
+
+    &.is-active {
+        background: #ffffff;
+        color: #3730a3;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+}
+
+.bio-chart-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.bio-chart-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    padding: 5px 9px;
+    background: #f8fafc;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.bio-chart-header-left,
+.bio-chart-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.bio-mini-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.4;
+
+    &:hover:not(:disabled) {
+        border-color: #4f46e5;
+        color: #4338ca;
+    }
+
+    &.is-pinned {
+        background: #ecfdf5;
+        border-color: #6ee7b7;
+        color: #047857;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}
+
+.bio-chart-body {
+    width: 100%;
+    padding: 4px 6px;
+}
+
+.bio-inspector-chart-canvas {
+    width: 100%;
+    height: 210px;
+}
+
+.bio-chart-empty {
+    padding: 16px 10px;
+    justify-content: center;
+}
+
+.shift-lfc-badge {
+    margin-left: auto;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    color: #3730a3;
+    font-size: 9.5px;
+    font-weight: 600;
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.shift-p {
+    color: #475569;
+}
+
+.shift-card-detail {
+    font-size: 10px;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bio-shifts-foot-left {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.bio-toggle-more-btn {
+    border: 0;
+    background: transparent;
+    color: #4f46e5;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 0;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
     }
 }
 
