@@ -42,9 +42,9 @@
                         :class="{ 'is-active': activeAction === tab.id, 'is-disabled': isTabDisabled(tab.id) }"
                         :aria-selected="activeAction === tab.id ? 'true' : 'false'"
                         :aria-disabled="isTabDisabled(tab.id) ? 'true' : 'false'"
-                        :aria-controls="'auth-panel-' + tab.id"
+                        :aria-controls="isWaitingForBackend ? null : 'auth-panel-' + tab.id"
                         :tabindex="activeAction === tab.id ? 0 : -1"
-                        :title="isTabDisabled(tab.id) ? demoDisabledMessage : ''"
+                        :title="getTabDisabledTitle(tab.id)"
                         :data-auth-tab="tab.id"
                         @click="selectTab(tab.id)"
                     >
@@ -52,21 +52,65 @@
                     </button>
                 </div>
 
-                <div v-if="isDemoServer" class="demo-mode-strip" role="status" aria-live="polite">
-                    <i class="el-icon-info" aria-hidden="true"></i>
-                    <span>{{ demoNoticeText || demoDisabledMessage }}</span>
+                <div v-if="isWaitingForBackend" class="startup-gate" role="status" aria-live="polite" data-testid="startup-readiness-gate">
+                    <div class="startup-gate-header">
+                        <div class="startup-spinner" aria-hidden="true"></div>
+                        <div class="startup-gate-titles">
+                            <h2 class="startup-gate-title">Starting PANDORA&hellip;</h2>
+                            <p class="startup-gate-subtitle">{{ readinessLabel }}</p>
+                        </div>
+                    </div>
+
+                    <ul class="startup-checklist" aria-label="Service startup status">
+                        <li
+                            v-for="item in readinessChecklist"
+                            :key="item.key"
+                            class="startup-check-item"
+                            :class="'is-' + item.state"
+                        >
+                            <span class="startup-check-icon" aria-hidden="true">
+                                <i v-if="item.state === 'done'" class="el-icon-circle-check"></i>
+                                <i v-else-if="item.state === 'active'" class="el-icon-loading"></i>
+                                <span v-else class="startup-check-dot"></span>
+                            </span>
+                            <span class="startup-check-label">{{ item.label }}</span>
+                            <span class="startup-check-meta">{{ item.meta }}</span>
+                        </li>
+                    </ul>
+
+                    <div class="startup-gate-footer">
+                        <div class="startup-gate-hint">
+                            <span>Unlocks automatically once services are ready (usually 30&ndash;60&nbsp;s).</span>
+                            <span class="startup-gate-elapsed">Elapsed {{ formattedReadinessElapsed }}</span>
+                        </div>
+                        <el-button
+                            size="mini"
+                            class="startup-check-btn"
+                            :loading="readinessManualChecking"
+                            @click="manualCheckReadiness"
+                        >
+                            Check now
+                        </el-button>
+                    </div>
                 </div>
 
-                <div
-                    :id="'auth-panel-' + activeAction"
-                    role="tabpanel"
-                    :aria-labelledby="'auth-tab-' + activeAction"
-                    class="auth-tabpanel"
-                >
-                    <login :action="activeAction" v-if="activeAction === 'login'"></login>
-                    <register :usertype="usertype" :step="step" :action="activeAction" v-if="activeAction === 'register'"></register>
-                    <reset :action="activeAction" v-if="activeAction === 'reset'"></reset>
-                </div>
+                <template v-else>
+                    <div v-if="isDemoServer" class="demo-mode-strip" role="status" aria-live="polite">
+                        <i class="el-icon-info" aria-hidden="true"></i>
+                        <span>{{ demoNoticeText || demoDisabledMessage }}</span>
+                    </div>
+
+                    <div
+                        :id="'auth-panel-' + activeAction"
+                        role="tabpanel"
+                        :aria-labelledby="'auth-tab-' + activeAction"
+                        class="auth-tabpanel"
+                    >
+                        <login :action="activeAction" v-if="activeAction === 'login'"></login>
+                        <register :usertype="usertype" :step="step" :action="activeAction" v-if="activeAction === 'register'"></register>
+                        <reset :action="activeAction" v-if="activeAction === 'reset'"></reset>
+                    </div>
+                </template>
             </div>
         </div>
         <el-dialog
@@ -90,8 +134,14 @@
 import LangSelect from "@/components/LangSelect";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { getSafeRedirect } from "@/utils/viewState";
+import { systemReady as ApiBackendSystemReady } from "@/api/backend";
 
 import { Login, Register, Reset } from "./components";
+
+var READINESS_GATE_DELAY_MS = 400;
+var READINESS_POLL_BASE_MS = 2500;
+var READINESS_POLL_BACKOFF_MS = 4000;
+var READINESS_POLL_BACKOFF_AFTER = 10;
 
 var AUTH_TABS = [
     { id: "login", label: "Sign In" },
@@ -169,6 +219,18 @@ export default {
             prefersReducedMotion: false,
             isPageHidden: typeof document !== "undefined" ? Boolean(document.hidden) : false,
             demoNoticeText: "",
+            backendReady: false,
+            readinessChecked: false,
+            showStartupGate: false,
+            readinessStage: "connecting",
+            readinessLabel: "Waiting for PANDORA backend service...",
+            readinessServices: null,
+            readinessWorkers: null,
+            readinessStartedAt: 0,
+            readinessElapsedSec: 0,
+            readinessChecking: false,
+            readinessManualChecking: false,
+            readinessConsecutivePending: 0,
         };
     },
     computed: {
@@ -198,8 +260,78 @@ export default {
             }
             return "login";
         },
+        isWaitingForBackend() {
+            return this.showStartupGate && !this.backendReady;
+        },
         containerSizeClass() {
+            if (this.isWaitingForBackend) {
+                return "is-login";
+            }
             return "is-" + this.activeAction;
+        },
+        formattedReadinessElapsed() {
+            var total = this.readinessElapsedSec > 0 ? this.readinessElapsedSec : 0;
+            var mins = Math.floor(total / 60);
+            var secs = total % 60;
+            return mins + ":" + (secs < 10 ? "0" + secs : String(secs));
+        },
+        readinessChecklist() {
+            var svc = this.readinessServices;
+            var workers = this.readinessWorkers;
+            var stage = this.readinessStage || "connecting";
+
+            var dbDone = Boolean(svc && svc.database === true);
+            var migDone = Boolean(svc && svc.migrations === true);
+            var analysisDone = Boolean(svc && svc.analysis === true);
+            var plotsDone = Boolean(svc && svc.plots === true);
+
+            var dbState = dbDone ? "done" : stage === "database" || stage === "connecting" || stage === "starting" || stage === "storage" || stage === "config" || stage === "frontend_build" ? "active" : "pending";
+            var migState = migDone ? "done" : dbDone && !migDone ? "active" : "pending";
+            var analysisState = analysisDone ? "done" : dbDone && migDone && !analysisDone ? "active" : "pending";
+            var plotsState = plotsDone ? "done" : dbDone && migDone && !plotsDone ? "active" : "pending";
+
+            var analysisMeta = analysisDone ? "Ready" : "Starting";
+            if (workers && typeof workers.analysis_total === "number" && workers.analysis_total > 0) {
+                var aOnline = typeof workers.analysis_online === "number" ? workers.analysis_online : 0;
+                analysisMeta = aOnline + " / " + workers.analysis_total;
+            } else if (!dbDone || !migDone) {
+                analysisMeta = "Waiting";
+            }
+
+            var plotsMeta = plotsDone ? "Ready" : "Starting";
+            if (workers && typeof workers.plots_total === "number" && workers.plots_total > 0) {
+                var pOnline = typeof workers.plots_online === "number" ? workers.plots_online : 0;
+                plotsMeta = pOnline + " / " + workers.plots_total;
+            } else if (!dbDone || !migDone) {
+                plotsMeta = "Waiting";
+            }
+
+            return [
+                {
+                    key: "database",
+                    label: "Database",
+                    state: dbState,
+                    meta: dbDone ? "Ready" : svc ? "Starting" : "Connecting",
+                },
+                {
+                    key: "migrations",
+                    label: "Schema & migrations",
+                    state: migState,
+                    meta: migDone ? "Ready" : dbDone ? "Running" : "Waiting",
+                },
+                {
+                    key: "analysis",
+                    label: "R analysis workers",
+                    state: analysisState,
+                    meta: analysisMeta,
+                },
+                {
+                    key: "plots",
+                    label: "R plots workers",
+                    state: plotsState,
+                    meta: plotsMeta,
+                },
+            ];
         },
         showParticles() {
             return !this.isMobile && !this.prefersReducedMotion && !this.isPageHidden;
@@ -220,14 +352,32 @@ export default {
     },
     mounted() {
         var self = this;
+        this._isDestroyed = false;
+        this._readinessPollTimer = null;
+        this._readinessGateTimer = null;
+        this._readinessElapsedTimer = null;
+        this._cancelReadinessProbe = null;
+        this._readinessProbeSeq = 0;
+
         this._onVisibilityChange = function () {
-            self.isPageHidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
+            var hidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
+            self.isPageHidden = hidden;
+            if (!hidden && !self.backendReady && !self.readinessChecking && self.readinessChecked) {
+                if (self._readinessPollTimer !== null) {
+                    clearTimeout(self._readinessPollTimer);
+                    self._readinessPollTimer = null;
+                }
+                self.probeBackendReadiness(false);
+            }
         };
         this._onGlobalKeydown = function (event) {
             if (!event || event.defaultPrevented) {
                 return;
             }
             if (event.key === "Escape" || event.key === "Esc") {
+                if (self.isWaitingForBackend) {
+                    return;
+                }
                 if (self.activeAction === "register" || self.activeAction === "reset") {
                     if (self.backendServersError || hasOpenOverlay()) {
                         return;
@@ -253,11 +403,11 @@ export default {
             }
         }
 
-        if (this.isConfigured === false) {
-            this.configureBackendServers();
-        }
+        this.startReadinessMonitor(false);
     },
     beforeDestroy() {
+        this._isDestroyed = true;
+        this.stopReadinessMonitor();
         if (typeof document !== "undefined") {
             if (this._onVisibilityChange) {
                 document.removeEventListener("visibilitychange", this._onVisibilityChange);
@@ -281,7 +431,198 @@ export default {
     },
     methods: {
         isTabDisabled(tabId) {
+            if (this.isWaitingForBackend) {
+                return true;
+            }
             return this.isDemoServer && tabId !== "login";
+        },
+        getTabDisabledTitle(tabId) {
+            if (this.isWaitingForBackend) {
+                return "Starting PANDORA services...";
+            }
+            return this.isDemoServer && tabId !== "login" ? this.demoDisabledMessage : "";
+        },
+        getBackendReadinessBaseUrl() {
+            if (this.$config && this.$config.server && typeof this.$config.server.backend === "string" && this.$config.server.backend.trim() !== "") {
+                return this.$config.server.backend.trim();
+            }
+            if (
+                this.$store &&
+                this.$store.getters &&
+                typeof this.$store.getters.server_address_backend === "string" &&
+                this.$store.getters.server_address_backend.trim() !== ""
+            ) {
+                return this.$store.getters.server_address_backend.trim();
+            }
+            return "";
+        },
+        clearReadinessTimers() {
+            if (this._readinessPollTimer !== null) {
+                clearTimeout(this._readinessPollTimer);
+                this._readinessPollTimer = null;
+            }
+            if (this._readinessGateTimer !== null) {
+                clearTimeout(this._readinessGateTimer);
+                this._readinessGateTimer = null;
+            }
+            if (this._readinessElapsedTimer !== null) {
+                clearInterval(this._readinessElapsedTimer);
+                this._readinessElapsedTimer = null;
+            }
+        },
+        abortInFlightReadinessProbe() {
+            if (typeof this._cancelReadinessProbe === "function") {
+                try {
+                    this._cancelReadinessProbe();
+                } catch (e) {
+                    // Ignore abort errors on teardown
+                }
+                this._cancelReadinessProbe = null;
+            }
+        },
+        stopReadinessMonitor() {
+            this.clearReadinessTimers();
+            this.abortInFlightReadinessProbe();
+        },
+        ensureReadinessElapsedTimer() {
+            var self = this;
+            if (!this.readinessStartedAt) {
+                this.readinessStartedAt = Date.now();
+                this.readinessElapsedSec = 0;
+            }
+            if (this._readinessElapsedTimer === null) {
+                this._readinessElapsedTimer = setInterval(function () {
+                    if (self._isDestroyed || self.backendReady) {
+                        return;
+                    }
+                    self.readinessElapsedSec = Math.max(0, Math.floor((Date.now() - self.readinessStartedAt) / 1000));
+                }, 1000);
+            }
+        },
+        enterStartupGate(result) {
+            if (this._readinessGateTimer !== null) {
+                clearTimeout(this._readinessGateTimer);
+                this._readinessGateTimer = null;
+            }
+            this.backendReady = false;
+            this.readinessChecked = true;
+            this.showStartupGate = true;
+            this.backendServersError = false;
+            this.loadingWizard = false;
+            if (result) {
+                this.readinessStage = result.stage || "connecting";
+                this.readinessLabel = result.label || "Waiting for PANDORA backend service...";
+                this.readinessServices = result.services || null;
+                this.readinessWorkers = result.workers || null;
+            }
+            this.ensureReadinessElapsedTimer();
+        },
+        scheduleNextReadinessPoll() {
+            var self = this;
+            if (this._isDestroyed || this.backendReady) {
+                return;
+            }
+            if (this._readinessPollTimer !== null) {
+                clearTimeout(this._readinessPollTimer);
+            }
+            var delay =
+                this.readinessConsecutivePending >= READINESS_POLL_BACKOFF_AFTER
+                    ? READINESS_POLL_BACKOFF_MS
+                    : READINESS_POLL_BASE_MS;
+            if (this.isPageHidden && delay < READINESS_POLL_BACKOFF_MS) {
+                delay = READINESS_POLL_BACKOFF_MS;
+            }
+            this._readinessPollTimer = setTimeout(function () {
+                self._readinessPollTimer = null;
+                self.probeBackendReadiness(false);
+            }, delay);
+        },
+        startReadinessMonitor(showImmediately) {
+            var self = this;
+            this.stopReadinessMonitor();
+            this.backendReady = false;
+            this.readinessConsecutivePending = 0;
+            if (showImmediately) {
+                this.enterStartupGate(null);
+            } else {
+                this._readinessGateTimer = setTimeout(function () {
+                    self._readinessGateTimer = null;
+                    if (!self._isDestroyed && !self.backendReady) {
+                        self.showStartupGate = true;
+                        self.ensureReadinessElapsedTimer();
+                    }
+                }, READINESS_GATE_DELAY_MS);
+            }
+            this.probeBackendReadiness(false);
+        },
+        manualCheckReadiness() {
+            if (this._readinessPollTimer !== null) {
+                clearTimeout(this._readinessPollTimer);
+                this._readinessPollTimer = null;
+            }
+            this.abortInFlightReadinessProbe();
+            this.probeBackendReadiness(true);
+        },
+        probeBackendReadiness(isManual) {
+            var self = this;
+            var seq = ++this._readinessProbeSeq;
+            this.readinessChecking = true;
+            if (isManual) {
+                this.readinessManualChecking = true;
+            }
+            ApiBackendSystemReady(this.getBackendReadinessBaseUrl(), {
+                timeoutMs: 5000,
+                onCancel: function (cancelFn) {
+                    self._cancelReadinessProbe = cancelFn;
+                },
+            }).then(function (result) {
+                if (self._isDestroyed || seq !== self._readinessProbeSeq) {
+                    return;
+                }
+                self._cancelReadinessProbe = null;
+                self.readinessChecking = false;
+                self.readinessManualChecking = false;
+                if (result && result.aborted) {
+                    return;
+                }
+                if (result && result.ready === true) {
+                    self.clearReadinessTimers();
+                    self.backendReady = true;
+                    self.readinessChecked = true;
+                    self.showStartupGate = false;
+                    self.backendServersError = false;
+                    self.readinessConsecutivePending = 0;
+                    self.readinessStartedAt = 0;
+                    self.readinessElapsedSec = 0;
+                    self.readinessStage = "ready";
+                    self.readinessLabel = result.label || "All core services are ready.";
+                    self.readinessServices = result.services || null;
+                    self.readinessWorkers = result.workers || null;
+                    if (self.isConfigured === false) {
+                        self.configureBackendServers();
+                    }
+                    return;
+                }
+                self.readinessConsecutivePending += 1;
+                self.enterStartupGate(result);
+                self.scheduleNextReadinessPoll();
+            });
+        },
+        handleConfigureFailure() {
+            var self = this;
+            ApiBackendSystemReady(this.getBackendReadinessBaseUrl(), { timeoutMs: 4000 }).then(function (result) {
+                if (self._isDestroyed) {
+                    return;
+                }
+                self.loadingWizard = false;
+                if (result && result.ready === true) {
+                    self.backendServersError = true;
+                } else {
+                    self.readinessConsecutivePending += 1;
+                    self.enterStartupGate(result);
+                    self.scheduleNextReadinessPoll();
+                }
+            });
         },
         focusTab(tabId) {
             var refEntry = this.$refs["authTab_" + tabId];
@@ -291,6 +632,9 @@ export default {
             }
         },
         selectTab(tabId) {
+            if (this.isWaitingForBackend) {
+                return;
+            }
             if (this.isTabDisabled(tabId)) {
                 this.demoNoticeText = this.demoDisabledMessage;
                 return;
@@ -367,7 +711,7 @@ export default {
         },
         retryConfigureServers() {
             this.backendServersError = false;
-            this.configureBackendServers();
+            this.startReadinessMonitor(true);
         },
         configureBackendServers() {
             this.loadingWizard = true;
@@ -375,6 +719,9 @@ export default {
             this.$store
                 .dispatch("configureBackendServers", this.$config.server.backend)
                 .then(function (status) {
+                    if (self._isDestroyed) {
+                        return;
+                    }
                     if (status === true) {
                         self.isConfigured = true;
                         self.loadingWizard = false;
@@ -387,15 +734,14 @@ export default {
                             }
                         }
                     } else {
-                        self.loadingWizard = false;
-                        self.backendServersError = true;
+                        self.handleConfigureFailure();
                     }
                 })
-                .catch(function (error) {
-                    console.log("==> configureBackendServers: ");
-                    console.log(error);
-                    self.loadingWizard = false;
-                    self.backendServersError = true;
+                .catch(function () {
+                    if (self._isDestroyed) {
+                        return;
+                    }
+                    self.handleConfigureFailure();
                 });
         },
         navigateTo(action, shouldFocusTab) {
@@ -618,6 +964,173 @@ export default {
         width: 100%;
         max-width: 100%;
         box-sizing: border-box;
+    }
+
+    .startup-gate {
+        padding: 24px 22px 20px;
+        box-sizing: border-box;
+        color: $text-primary;
+    }
+
+    .startup-gate-header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+
+    .startup-spinner {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 3px solid #dbeafe;
+        border-top-color: $accent-blue;
+        box-sizing: border-box;
+        animation: pandora-startup-spin 0.9s linear infinite;
+    }
+
+    .startup-gate-titles {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .startup-gate-title {
+        margin: 0;
+        font-size: 16.5px;
+        font-weight: 700;
+        line-height: 1.3;
+        color: $text-primary;
+    }
+
+    .startup-gate-subtitle {
+        margin: 3px 0 0;
+        font-size: 13px;
+        line-height: 1.4;
+        color: $text-secondary;
+    }
+
+    .startup-checklist {
+        list-style: none;
+        margin: 0 0 18px;
+        padding: 4px 12px;
+        background: $surface-track;
+        border: 1px solid $border-subtle;
+        border-radius: $radius-md;
+    }
+
+    .startup-check-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 0;
+        font-size: 13px;
+        line-height: 1.35;
+        color: $text-muted;
+        border-bottom: 1px solid $border-subtle;
+
+        &:last-child {
+            border-bottom: 0;
+        }
+
+        &.is-active {
+            color: $text-primary;
+            font-weight: 500;
+
+            .startup-check-icon {
+                color: $accent-blue;
+            }
+
+            .startup-check-meta {
+                color: $accent-blue;
+            }
+        }
+
+        &.is-done {
+            color: $text-primary;
+
+            .startup-check-icon,
+            .startup-check-meta {
+                color: #15803d;
+            }
+        }
+    }
+
+    .startup-check-icon {
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        color: #94a3b8;
+    }
+
+    .startup-check-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #cbd5e1;
+        display: inline-block;
+    }
+
+    .startup-check-label {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .startup-check-meta {
+        flex: 0 0 auto;
+        font-size: 12px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: $text-muted;
+        white-space: nowrap;
+    }
+
+    .startup-gate-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 12px;
+        border-top: 1px solid $border-subtle;
+    }
+
+    .startup-gate-hint {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: $text-muted;
+    }
+
+    .startup-gate-elapsed {
+        font-variant-numeric: tabular-nums;
+        color: $text-secondary;
+        font-weight: 500;
+    }
+
+    .startup-check-btn {
+        flex: 0 0 auto;
+        border-radius: $radius-sm;
+        font-weight: 600;
+    }
+
+    @keyframes pandora-startup-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .startup-spinner {
+            animation: none;
+            border-color: $accent-blue;
+        }
     }
 
     /* Shared crisp light-surface authentication form tokens */
