@@ -34,6 +34,7 @@ export default {
 
         this.dropzone = new Dropzone(element, {
             clickable: true,
+            withCredentials: true,
             previewsContainer: ".dropzone-previews",
             thumbnailWidth: this.thumbnailWidth,
             thumbnailHeight: this.thumbnailHeight,

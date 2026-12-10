@@ -343,6 +343,7 @@ export function systemConfigure(newBaseURL, extraConfig) {
                 url: baseUrlPath + "/system/status/bb5dc8842ca31d4603d6aa11448d1654",
                 method: "GET",
                 baseURL: newBaseURL,
+                withCredentials: true,
             },
             extraConfig
         )
@@ -1195,6 +1196,7 @@ export function sendAssistantChatStream(submitData, handlers) {
 
         var fetchOpts = {
             method: "POST",
+            credentials: "include",
             headers: headers,
             body: serializedBody,
         };

@@ -224,7 +224,11 @@ service.interceptors.request.use(
             }
         }
 
-        if (store.getters.auth_token && isAllowedApiOrigin(config)) {
+        var allowedOrigin = isAllowedApiOrigin(config);
+        if (allowedOrigin && typeof config.withCredentials === "undefined") {
+            config.withCredentials = true;
+        }
+        if (store.getters.auth_token && allowedOrigin) {
             config.headers["X-Token"] = store.getters.auth_token;
         } else if (config.headers && Object.prototype.hasOwnProperty.call(config.headers, "X-Token")) {
             delete config.headers["X-Token"];
