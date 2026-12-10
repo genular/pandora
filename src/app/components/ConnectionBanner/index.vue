@@ -95,11 +95,19 @@ export default {
 .pandora-connection-banner {
     position: fixed;
     top: 10px;
+    right: auto;
+    bottom: auto !important;
     left: 50%;
     transform: translateX(-50%);
     z-index: 2500;
     width: calc(100% - 24px);
     max-width: 560px;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0;
+    margin: 0;
+    display: block;
     box-sizing: border-box;
     border-radius: 10px;
     background: #0f172a;
