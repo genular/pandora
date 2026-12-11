@@ -221,6 +221,7 @@
                             target="_blank"
                             rel="noopener noreferrer"
                             class="download-link-btn"
+                            @click="handlePreviewDownload($event)"
                         >
                             <i class="el-icon-download" aria-hidden="true"></i> {{ $t("views.admin.storage.download_archive") }}
                         </a>
@@ -283,6 +284,7 @@
 
 <script>
 import { adminFetchFiles, adminPreviewFile, adminDeleteFiles, adminSavePublicDataset } from "@/api/backend";
+import { downloadBackendFile } from "@/utils/templates";
 import { formatBytes } from "../adminUtils";
 
 export default {
@@ -388,6 +390,23 @@ export default {
                 .catch(() => {
                     this.preview.loading = false;
                 });
+        },
+        handlePreviewDownload: function (event) {
+            var file = this.preview && this.preview.file ? this.preview.file : null;
+            var url = file && typeof file.downloadUrl === "string" ? file.downloadUrl : "";
+            if (!url) {
+                return;
+            }
+            if (
+                url.indexOf("/backend/system/filesystem/fetch-download/") !== -1 ||
+                url.indexOf("/backend/system/filesystem/local-upload/") !== -1 ||
+                url.indexOf("/plots/general/download-saved-object") !== -1
+            ) {
+                if (event && typeof event.preventDefault === "function") {
+                    event.preventDefault();
+                }
+                downloadBackendFile(url, file.displayFilename || "");
+            }
         },
         confirmDeleteFile: function (row) {
             var self = this;

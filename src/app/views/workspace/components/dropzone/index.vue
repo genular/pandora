@@ -46,7 +46,7 @@ export default {
             ignoreHiddenFiles: true,
             autoProcessQueue: this.autoProcessQueue,
             chunking: true,
-            chunkSize: 250 * 1024 * 1024,
+            chunkSize: 64 * 1024 * 1024,
             forceChunking: false,
             parallelChunkUploads: false,
             retryChunks: true,

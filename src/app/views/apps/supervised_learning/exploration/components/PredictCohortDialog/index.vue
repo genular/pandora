@@ -1823,6 +1823,7 @@
 
 <script>
 import axios from "axios";
+import request from "@/utils/request";
 import echarts, { PANDORA_PALETTE } from "@/utils/echartsCore";
 import { predictOnCohort, getDatasetTempPath, downloadSavedObject, resolveTempArtifactToken } from "@/api/plots";
 import { readFilesInUserDirectory, uploadTempToWorkspace } from "@/api/backend";
@@ -4519,24 +4520,25 @@ export default {
             formData.append("file", file);
             var self = this;
 
-            axios
-                .post(uploadUrl, formData, {
-                    headers: {
-                        "X-Token": this.$store.getters.auth_token || "",
-                        "U-Path": "uploads",
-                    },
-                    cancelToken: source.token,
-                    timeout: 300000,
-                    onUploadProgress: function (progressEvent) {
-                        if (seq !== self._uploadSeq) {
-                            return;
-                        }
-                        if (progressEvent && progressEvent.total > 0) {
-                            var pct = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-                            self.inlineUploadPct = Math.max(5, Math.min(99, pct));
-                        }
-                    },
-                })
+            request({
+                url: uploadUrl,
+                method: "post",
+                data: formData,
+                headers: {
+                    "U-Path": "uploads",
+                },
+                cancelToken: source.token,
+                timeout: 300000,
+                onUploadProgress: function (progressEvent) {
+                    if (seq !== self._uploadSeq) {
+                        return;
+                    }
+                    if (progressEvent && progressEvent.total > 0) {
+                        var pct = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+                        self.inlineUploadPct = Math.max(5, Math.min(99, pct));
+                    }
+                },
+            })
                 .then(function (response) {
                     if (seq !== self._uploadSeq) {
                         return;
