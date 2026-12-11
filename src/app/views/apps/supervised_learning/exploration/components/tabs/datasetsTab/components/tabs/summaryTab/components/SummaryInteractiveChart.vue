@@ -163,7 +163,7 @@ var METRIC_FULL_LABEL_KEYS = {
     F1: "F1",
     Mean_F1: "Mean_F1",
     logLoss: "logLoss",
-    LogLoss: "LogLoss",
+    LogLoss: "logLoss",
     RMSE: "RMSE",
     Rsquared: "Rsquared",
     MAE: "MAE",

@@ -52,6 +52,7 @@ function buildTranslations(options) {
     const sourceFiles = glob.sync(path.join(SOURCE_DIR, "**", "*.json")).sort(compareCodePoint);
     const collection = Object.create(null);
     const originMap = Object.create(null);
+    const lowerOriginMap = Object.create(null);
     const errors = [];
     const emptyStrings = [];
     const emptyObjects = [];
@@ -83,6 +84,14 @@ function buildTranslations(options) {
                     );
                     continue;
                 }
+                const normalizedKey = key.trim().toLowerCase();
+                if (Object.prototype.hasOwnProperty.call(lowerOriginMap, normalizedKey)) {
+                    const prev = lowerOriginMap[normalizedKey];
+                    errors.push(
+                        `Case/whitespace-colliding translation key "${key}" in source/${relPath} conflicts with "${prev.key}" in source/${prev.file}`
+                    );
+                    continue;
+                }
                 if (val.trim() === "") {
                     emptyStrings.push({ key, file: relPath });
                     if (strict) {
@@ -91,6 +100,7 @@ function buildTranslations(options) {
                 }
                 collection[key] = val;
                 originMap[key] = relPath;
+                lowerOriginMap[normalizedKey] = { key: key, file: relPath };
             } else if (val && typeof val === "object" && Object.keys(val).length === 0) {
                 emptyObjects.push({ key, file: relPath });
                 if (strict) {
