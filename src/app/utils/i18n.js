@@ -130,6 +130,19 @@ export function translateEstimator(code) {
 }
 
 /**
+ * Map a structured backend HTTP/API machine `errorCode` (e.g. `FILE_IN_ACTIVE_QUEUE`)
+ * to a localized user-facing message, preserving the backend message as fallback for unknown codes.
+ */
+export function translateBackendErrorCode(errorCode, fallbackMessage) {
+    var code = errorCode ? String(errorCode).trim().toUpperCase() : "";
+    var fallback = typeof fallbackMessage === "string" ? fallbackMessage : "";
+    if (!code) {
+        return fallback;
+    }
+    return tKey("globals.errors.codes." + code, null, fallback);
+}
+
+/**
  * Map an Admin audit action code to a localized label and tooltip description.
  */
 export function translateAdminAction(action) {

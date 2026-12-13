@@ -12,6 +12,8 @@
         "unreachable": "Unable to reach the server. Please check your connection and try again.",
         "setup_failed": "Request failed and could not be prepared. Please try again later.",
         "remote_failed_title": "Remote request failed",
+        "rate_limited_title": "Server busy",
+        "rate_limited_message": "Too many requests right now. Please wait a moment and try again.",
         "session_expired_title": "Session expired",
         "session_expired_message": "Your session has expired. Please sign in again.",
         "failed_with_status": "Request failed with status {status}."

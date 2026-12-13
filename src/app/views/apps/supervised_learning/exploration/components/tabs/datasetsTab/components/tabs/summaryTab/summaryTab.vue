@@ -799,7 +799,17 @@ export default {
     watch: {
         isActive: function(active) {
             this._isViewActive = Boolean(active);
-            if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= this.minRequiredModels) {
+            if (!active) {
+                if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
+                    this._debouncedFetch.clear();
+                }
+                if (this.loading || this._cancelSource) {
+                    this._isDirty = true;
+                }
+                this.cancelSummaryRequest(true);
+                return;
+            }
+            if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length >= this.minRequiredModels) {
                 this._isDirty = false;
                 this.handleFetchSummaryPlots(false);
             }
@@ -886,6 +896,13 @@ export default {
     },
     deactivated: function() {
         this._isViewActive = false;
+        if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
+            this._debouncedFetch.clear();
+        }
+        if (this.loading || this._cancelSource) {
+            this._isDirty = true;
+        }
+        this.cancelSummaryRequest(true);
     },
     beforeDestroy: function() {
         if (this._debouncedPersistScroll && typeof this._debouncedPersistScroll.clear === "function") {
@@ -986,18 +1003,20 @@ export default {
             this.isPlotCached = false;
             this.plotCachedAt = 0;
         },
-        cancelSummaryRequest: function() {
+        cancelSummaryRequest: function(silent) {
             this._reqSeq += 1;
             if (this._cancelSource) {
-                this._cancelSource.cancel("Cancelled by user");
+                this._cancelSource.cancel("SUMMARY_PLOT_CANCELED");
                 this._cancelSource = null;
             }
             this.loading = false;
-            this.$message({
-                type: "info",
-                message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.cancelled"),
-                duration: 5000
-            });
+            if (silent !== true) {
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.cancelled"),
+                    duration: 5000
+                });
+            }
         },
         scheduleDirtyOrRefresh: function() {
             if (this.isTabDisabled || this.selectedModelsIDs.length < this.minRequiredModels) {

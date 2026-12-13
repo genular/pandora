@@ -1844,7 +1844,12 @@ export default {
                         });
                     } else {
                         console.log(response);
-                        if (compactItem.item_type === 3) {
+                        var bodyCode = response && response.data && typeof response.data.errorCode === "string"
+                            ? response.data.errorCode.trim().toUpperCase()
+                            : "";
+                        if (bodyCode === "FILE_IN_ACTIVE_QUEUE" || bodyCode === "RATE_LIMITED") {
+                            // Handled by global localized warning notification in request.js
+                        } else if (compactItem.item_type === 3) {
                             this.$message({
                                 type: "info",
                                 message: this.$t("globals.messages.not_implemented"),
@@ -1860,7 +1865,14 @@ export default {
                 .catch((error) => {
                     console.log(error);
                     this.loading = false;
-                    this.$message({ message: this.$t("globals.errors.request_general"), type: "warning" });
+                    var errStatus = error && error.response ? error.response.status : 0;
+                    var errCode =
+                        error && error.response && error.response.data && typeof error.response.data.errorCode === "string"
+                            ? error.response.data.errorCode.trim().toUpperCase()
+                            : "";
+                    if (errStatus !== 429 && errCode !== "FILE_IN_ACTIVE_QUEUE") {
+                        this.$message({ message: this.$t("globals.errors.request_general"), type: "warning" });
+                    }
                     this.refreshFilesInDirectory();
                 });
         },

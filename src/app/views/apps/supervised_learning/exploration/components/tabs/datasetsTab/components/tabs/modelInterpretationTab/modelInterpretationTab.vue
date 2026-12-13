@@ -742,8 +742,10 @@ export default {
         };
         this._cancelSource = null;
         this._samplesCancelSource = null;
+        this._fallbackCancelSource = null;
         this._reqSeq = 0;
         this._samplesSeq = 0;
+        this._fallbackSeq = 0;
         this._lastHandledExplainId = "";
         this._pendingExplainReq = null;
         this._isHydrating = false;
@@ -761,16 +763,21 @@ export default {
             this.bootstrapWorkbench();
         }
     },
+    activated: function() {
+        if (this.isActive !== false && !this.isTabDisabled) {
+            if (this._pendingExplainReq || !this.overview || !this.currentModeState.structured || this.plotsStale) {
+                this.bootstrapWorkbench();
+            }
+        }
+    },
+    deactivated: function() {
+        this.cancelAllRequests();
+    },
     beforeDestroy: function() {
         if (this._debouncedPersist && this._debouncedPersist.cancel) {
             this._debouncedPersist.cancel();
         }
-        if (this._cancelSource) {
-            this._cancelSource.cancel("Component destroyed");
-        }
-        if (this._samplesCancelSource) {
-            this._samplesCancelSource.cancel("Component destroyed");
-        }
+        this.cancelAllRequests();
         var modes = ["effects", "interactions", "global", "local"];
         for (var i = 0; i < modes.length; i++) {
             if (this._blobRegistries && this._blobRegistries[modes[i]]) {
@@ -1042,6 +1049,13 @@ export default {
                 });
         },
         loadFallbackVarImportance: function() {
+            if (!this.selectedFeatureSetId || this.selectedModelsIDs.length === 0) {
+                return;
+            }
+            this.cancelFallbackRequest();
+            var source = axios.CancelToken.source();
+            this._fallbackCancelSource = source;
+            var seq = this._fallbackSeq;
             var self = this;
             getVariableImportance(
                 {
@@ -1054,14 +1068,23 @@ export default {
                     sort: false,
                     sort_by: "score_perc"
                 },
-                { silentError: true }
+                { silentError: true, cancelToken: source.token }
             )
                 .then(function(resp) {
+                    if (seq !== self._fallbackSeq) {
+                        return;
+                    }
+                    self._fallbackCancelSource = null;
                     if (resp && resp.data && resp.data.success && Array.isArray(resp.data.data)) {
                         self.fallbackVarImpRows = Object.freeze(resp.data.data);
                     }
                 })
-                .catch(function() {});
+                .catch(function(err) {
+                    if (axios.isCancel(err) || seq !== self._fallbackSeq) {
+                        return;
+                    }
+                    self._fallbackCancelSource = null;
+                });
         },
         buildModeQuery: function(modeKey, forceRefresh) {
             var settingsPayload = Object.assign({}, this.styleSettings, {
@@ -1300,10 +1323,34 @@ export default {
         cancelPlotRequest: function() {
             this._reqSeq += 1;
             if (this._cancelSource) {
-                this._cancelSource.cancel("Cancelled by user");
+                this._cancelSource.cancel("IML_PLOT_CANCELED");
                 this._cancelSource = null;
             }
             this.loadingPlot = false;
+        },
+        cancelSamplesRequest: function() {
+            this._samplesSeq += 1;
+            if (this._samplesCancelSource) {
+                this._samplesCancelSource.cancel("IML_SAMPLES_CANCELED");
+                this._samplesCancelSource = null;
+            }
+            this.loadingSamples = false;
+        },
+        cancelFallbackRequest: function() {
+            this._fallbackSeq += 1;
+            if (this._fallbackCancelSource) {
+                try {
+                    this._fallbackCancelSource.cancel("IML_FALLBACK_CANCELED");
+                } catch (e) {
+                    // Ignore cancellation cleanup errors
+                }
+                this._fallbackCancelSource = null;
+            }
+        },
+        cancelAllRequests: function() {
+            this.cancelPlotRequest();
+            this.cancelSamplesRequest();
+            this.cancelFallbackRequest();
         },
 
         // ------------------------------------------------------------------
@@ -1680,10 +1727,14 @@ export default {
             }
         },
         isActive: function(active) {
-            if (active && !this.isTabDisabled) {
+            if (!active) {
+                this.cancelAllRequests();
+                return;
+            }
+            if (!this.isTabDisabled) {
                 if (this._pendingExplainReq) {
                     this.bootstrapWorkbench();
-                } else if (!this.overview || !this.currentModeState.structured) {
+                } else if (!this.overview || !this.currentModeState.structured || this.plotsStale) {
                     this.bootstrapWorkbench();
                 }
             }

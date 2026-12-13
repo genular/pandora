@@ -4,8 +4,7 @@ import { fetchSystemReadiness } from "@/utils/readinessProbe";
 import { tKey, translateReadinessStage } from "@/utils/i18n";
 
 var POLL_BASE_MS = 2500;
-var POLL_BACKOFF_MS = 4000;
-var POLL_BACKOFF_AFTER = 8;
+var POLL_MAX_MS = 20000;
 var RESTORED_HIDE_MS = 2400;
 
 export var connectionState = Vue.observable({
@@ -98,6 +97,16 @@ function markRestored() {
     }
 }
 
+function isDocumentHidden() {
+    return typeof document !== "undefined" && Boolean(document.hidden);
+}
+
+function computeExponentialPollDelay() {
+    var step = Math.min(3, Math.max(0, consecutivePending - 1));
+    var base = Math.min(POLL_MAX_MS, POLL_BASE_MS * Math.pow(2, step));
+    return Math.round(base * (0.88 + Math.random() * 0.24));
+}
+
 function scheduleNextPoll() {
     if (!initialized || isOnAuthenticateHash()) {
         return;
@@ -107,12 +116,18 @@ function scheduleNextPoll() {
     }
     if (pollTimer !== null) {
         clearTimeout(pollTimer);
+        pollTimer = null;
     }
-    var isHidden = typeof document !== "undefined" && Boolean(document.hidden);
-    var delay = consecutivePending >= POLL_BACKOFF_AFTER || isHidden ? POLL_BACKOFF_MS : POLL_BASE_MS;
+    // Pause polling completely while tab is hidden; visibilitychange resumes with jitter
+    if (isDocumentHidden()) {
+        return;
+    }
+    var delay = computeExponentialPollDelay();
     pollTimer = setTimeout(function () {
         pollTimer = null;
-        runProbe(false);
+        if (!isDocumentHidden()) {
+            runProbe(false);
+        }
     }, delay);
 }
 
@@ -198,7 +213,7 @@ export function notifyBackendUnavailable() {
         connectionState.workers = null;
         consecutivePending = 0;
     }
-    if (!connectionState.checking && pollTimer === null) {
+    if (!connectionState.checking && pollTimer === null && !isDocumentHidden()) {
         runProbe(false);
     }
 }
@@ -280,9 +295,14 @@ export function initConnectionMonitor() {
         }
     };
     onVisibilityHandler = function () {
+        if (isDocumentHidden()) {
+            if (pollTimer !== null) {
+                clearTimeout(pollTimer);
+                pollTimer = null;
+            }
+            return;
+        }
         if (
-            typeof document !== "undefined" &&
-            !document.hidden &&
             connectionState.status === "reconnecting" &&
             !connectionState.checking &&
             !isOnAuthenticateHash()
@@ -291,7 +311,19 @@ export function initConnectionMonitor() {
                 clearTimeout(pollTimer);
                 pollTimer = null;
             }
-            runProbe(false);
+            var wakeJitter = 150 + Math.floor(Math.random() * 1350);
+            pollTimer = setTimeout(function () {
+                pollTimer = null;
+                if (
+                    initialized &&
+                    !isDocumentHidden() &&
+                    connectionState.status === "reconnecting" &&
+                    !connectionState.checking &&
+                    !isOnAuthenticateHash()
+                ) {
+                    runProbe(false);
+                }
+            }, wakeJitter);
         }
     };
     window.addEventListener("offline", onOfflineHandler);

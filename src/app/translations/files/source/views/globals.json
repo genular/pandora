@@ -344,7 +344,11 @@
       "request_general": "There was an error processing your request. Please try again later.",
       "unsupported_device": "Unfortunately your device is still unsupported. We are working on supporting smaller screen devices. Please visit us again with bigger screen 😞",
       "no_file_selected": "No dataset file selected. Please select a CSV file in Workspace first.",
-      "verification_failed": "Verification failed, please authenticate again"
+      "verification_failed": "Verification failed, please authenticate again",
+      "codes": {
+        "FILE_IN_ACTIVE_QUEUE": "This file cannot be modified or deleted while an active analysis task is queued or running on it. Wait for completion or pause or cancel the task first.",
+        "RATE_LIMITED": "Too many concurrent requests right now. Please wait a moment and try again."
+      }
     },
     "performanceVariables": {
       "placeholder": "Select performance measurement",

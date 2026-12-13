@@ -1695,6 +1695,14 @@ export default {
     },
     deactivated: function() {
         this._isViewActive = false;
+        if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
+            this._debouncedFetch.clear();
+        }
+        if (this.loadingPlot || this._cancelSource) {
+            this._isDirty = true;
+        }
+        this.cancelPlotRequest();
+        this.cancelDescribeRequest();
     },
     beforeDestroy: function() {
         if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
@@ -2351,10 +2359,19 @@ export default {
     watch: {
         isActive: function(active) {
             this._isViewActive = Boolean(active);
-            if (active) {
-                this.syncViewRouteQuery();
+            if (!active) {
+                if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
+                    this._debouncedFetch.clear();
+                }
+                if (this.loadingPlot || this._cancelSource) {
+                    this._isDirty = true;
+                }
+                this.cancelPlotRequest();
+                this.cancelDescribeRequest();
+                return;
             }
-            if (active && this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
+            this.syncViewRouteQuery();
+            if (this._isDirty && !this.isTabDisabled && this.selectedModelsIDs.length > 0) {
                 this._isDirty = false;
                 this.handleFetchSummaryPlots(false);
             }

@@ -2,7 +2,7 @@ import router from "./router";
 import { store } from "@/store";
 import estore from "@/utils/storage/settings";
 import { isAuthRouteAllowed, getSafeRedirect, buildLoginLocation } from "@/utils/viewState";
-import { isTransientConnectivityError } from "@/utils/request";
+import { isTransientAuthVerifyError } from "@/utils/request";
 import { tKey } from "@/utils/i18n";
 
 var deferAuthHydrationForReadiness = false;
@@ -164,9 +164,9 @@ router.beforeEach((to, from, next) => {
                     console.log(error);
 
                     var loginTarget = Object.assign({}, buildLoginLocation(onAuthPath ? pendingRedirect : to.fullPath, "login"), { replace: true });
-                    // Preserve the stored token when the server is restarting or momentarily unreachable
+                    // Preserve the stored token when the server is restarting, rate-limited, or momentarily unreachable
                     // so the authenticate startup gate waits for readiness and returns the user seamlessly.
-                    if (isTransientConnectivityError(error)) {
+                    if (isTransientAuthVerifyError(error)) {
                         if (onAuthPath) {
                             next();
                             return;

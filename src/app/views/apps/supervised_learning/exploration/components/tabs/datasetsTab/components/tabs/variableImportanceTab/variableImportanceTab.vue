@@ -1242,9 +1242,12 @@ export default {
         this._isDirty = false;
         this._tableCancelSource = null;
         this._chartCancelSource = null;
+        this._consensusCancelSource = null;
         this._consensusBlobRegistry = createBlobRegistry();
         this._tableSeq = 0;
         this._chartSeq = 0;
+        this._consensusSeq = 0;
+        this._consensusInFlightSig = "";
         this._chartCacheKey = "";
         this._chartInFlightKey = "";
         this._rawChartRows = null;
@@ -1265,6 +1268,9 @@ export default {
             }
             this._isDirty = false;
             this.handleFetchVariableImp(true);
+            if (this.activeChartTab === "variable_importance_chart") {
+                this.ensureChartDataLoaded();
+            }
             this.ensureConsensusLoaded();
         }, 250);
         this.hydrateVarImpState(true);
@@ -1306,6 +1312,15 @@ export default {
     },
     deactivated() {
         this._isViewActive = false;
+        if (this._debouncedRefresh && typeof this._debouncedRefresh.clear === "function") {
+            this._debouncedRefresh.clear();
+        }
+        if (this.listLoading || this._tableCancelSource) {
+            this._isDirty = true;
+        }
+        this.cancelTableRequest();
+        this.cancelChartRequest();
+        this.cancelConsensusRequest();
     },
     beforeDestroy() {
         if (this._debouncedRefresh && typeof this._debouncedRefresh.clear === "function") {
@@ -1313,6 +1328,7 @@ export default {
         }
         this.cancelTableRequest();
         this.cancelChartRequest();
+        this.cancelConsensusRequest();
         if (this._consensusBlobRegistry) {
             this._consensusBlobRegistry.revokeAll();
         }
@@ -1581,17 +1597,32 @@ export default {
         cancelTableRequest() {
             this._tableSeq += 1;
             if (this._tableCancelSource) {
-                this._tableCancelSource.cancel("Variable importance table request cancelled");
+                this._tableCancelSource.cancel("VARIMP_TABLE_CANCELED");
                 this._tableCancelSource = null;
             }
+            this.listLoading = false;
         },
         cancelChartRequest() {
             this._chartSeq += 1;
             this._chartInFlightKey = "";
             if (this._chartCancelSource) {
-                this._chartCancelSource.cancel("Variable importance chart request cancelled");
+                this._chartCancelSource.cancel("VARIMP_CHART_CANCELED");
                 this._chartCancelSource = null;
             }
+            this.chartLoading = false;
+        },
+        cancelConsensusRequest() {
+            this._consensusSeq += 1;
+            this._consensusInFlightSig = "";
+            if (this._consensusCancelSource) {
+                try {
+                    this._consensusCancelSource.cancel("VARIMP_CONSENSUS_CANCELED");
+                } catch (e) {
+                    // Ignore cancellation cleanup errors
+                }
+                this._consensusCancelSource = null;
+            }
+            this.consensusLoading = false;
         },
         buildChartCacheKey() {
             var models = Array.isArray(this.selectedModelsIDs) ? this.selectedModelsIDs.join(",") : "";
@@ -1622,12 +1653,16 @@ export default {
             }
 
             if (this.isTabDisabled) {
+                this.cancelTableRequest();
+                this.cancelChartRequest();
+                this.cancelConsensusRequest();
                 return;
             }
             if (!this._isViewActive) {
                 this._isDirty = true;
                 this.cancelTableRequest();
                 this.cancelChartRequest();
+                this.cancelConsensusRequest();
                 return;
             }
             this._debouncedRefresh();
@@ -1845,6 +1880,9 @@ export default {
             this._rawChartRows = null;
             this.persistVarImpState();
             this.handleFetchVariableImp(true);
+            if (this._isViewActive && !this.isTabDisabled) {
+                this.ensureConsensusLoaded();
+            }
         },
         handleTableFilter() {
             this.paginateVariableImpData.page = 1;
@@ -1923,7 +1961,6 @@ export default {
                         if (allowChartRefresh !== false && this.activeChartTab === "variable_importance_chart") {
                             this.ensureChartDataLoaded();
                         }
-                        this.ensureConsensusLoaded();
                     } else {
                         console.log(response ? response.data : null);
                     }
@@ -2284,18 +2321,37 @@ export default {
             ].join("|");
         },
         ensureConsensusLoaded() {
-            if (this.isTabDisabled || !this.selectedFeatureSetId || normalizeArray(this.selectedModelsIDs).length < 1) {
+            if (
+                this.isTabDisabled ||
+                !this._isViewActive ||
+                !this.selectedFeatureSetId ||
+                normalizeArray(this.selectedModelsIDs).length < 1
+            ) {
                 return;
             }
             var sig = this.buildConsensusSignature();
-            if (!this.consensusResult || this.consensusLoadedSig !== sig) {
-                this.loadConsensus(false);
+            if (this.consensusResult && this.consensusLoadedSig === sig) {
+                return;
             }
+            if (this._consensusInFlightSig === sig && this._consensusCancelSource) {
+                return;
+            }
+            this.loadConsensus(false);
         },
         loadConsensus(forceRefresh) {
             if (!this.selectedFeatureSetId || normalizeArray(this.selectedModelsIDs).length < 1) {
                 return;
             }
+            var sig = this.buildConsensusSignature();
+            if (!forceRefresh && this._consensusInFlightSig === sig && this._consensusCancelSource) {
+                return;
+            }
+            this.cancelConsensusRequest();
+            var source = axios.CancelToken.source();
+            this._consensusCancelSource = source;
+            this._consensusInFlightSig = sig;
+            var reqSeq = this._consensusSeq;
+
             var self = this;
             var payload = {
                 resampleID: Number(this.selectedFeatureSetId),
@@ -2313,7 +2369,6 @@ export default {
             };
             var cacheParams = Object.assign({}, payload);
             delete cacheParams.forceRefresh;
-            var sig = this.buildConsensusSignature();
 
             this.consensusLoading = true;
             this.consensusError = "";
@@ -2323,7 +2378,7 @@ export default {
                 "plots/exploration/variable-importance/consensus",
                 cacheParams,
                 function() {
-                    return fetchVariableImportanceConsensus(payload);
+                    return fetchVariableImportanceConsensus(payload, { cancelToken: source.token });
                 },
                 {
                     forceRefresh: Boolean(forceRefresh),
@@ -2331,6 +2386,11 @@ export default {
                 }
             )
                 .then(function(cacheRes) {
+                    if (reqSeq !== self._consensusSeq) {
+                        return;
+                    }
+                    self._consensusCancelSource = null;
+                    self._consensusInFlightSig = "";
                     var resp = cacheRes && cacheRes.response ? cacheRes.response : null;
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
@@ -2354,6 +2414,11 @@ export default {
                     self.consensusLoading = false;
                 })
                 .catch(function(err) {
+                    if (axios.isCancel(err) || reqSeq !== self._consensusSeq) {
+                        return;
+                    }
+                    self._consensusCancelSource = null;
+                    self._consensusInFlightSig = "";
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
                     self.consensusError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.messages.consensus_load_failed");
                     self.consensusLoading = false;
@@ -2392,6 +2457,7 @@ export default {
             }
         },
         resetConsensusState() {
+            this.cancelConsensusRequest();
             if (this._consensusBlobRegistry) {
                 this._consensusBlobRegistry.revokeAll();
             }
@@ -2606,17 +2672,31 @@ export default {
         },
         isActive(active) {
             this._isViewActive = Boolean(active);
-            if (active) {
-                this.syncChartRouteQuery();
+            if (!active) {
+                if (this._debouncedRefresh && typeof this._debouncedRefresh.clear === "function") {
+                    this._debouncedRefresh.clear();
+                }
+                if (this.listLoading || this._tableCancelSource) {
+                    this._isDirty = true;
+                }
+                this.cancelTableRequest();
+                this.cancelChartRequest();
+                this.cancelConsensusRequest();
+                return;
             }
-            if (active && this._isDirty && !this.isTabDisabled) {
+            this.syncChartRouteQuery();
+            if (this._isDirty && !this.isTabDisabled) {
                 this._isDirty = false;
                 this.handleFetchVariableImp(true);
                 if (this.activeChartTab === "variable_importance_chart") {
                     this.ensureChartDataLoaded();
-                } else if (this.isConsensusTabActive) {
-                    this.ensureConsensusLoaded();
                 }
+                this.ensureConsensusLoaded();
+            } else if (!this.isTabDisabled) {
+                if (this.activeChartTab === "variable_importance_chart") {
+                    this.ensureChartDataLoaded();
+                }
+                this.ensureConsensusLoaded();
             }
         },
         activeChartTab(nextTab) {
@@ -2657,9 +2737,6 @@ export default {
             this._lastModelsSig = nextSig;
             var preserveHydrated = !prevSig || !nextSig;
             this.scheduleDirtyOrRefresh(preserveHydrated);
-            if (!this.isTabDisabled && this._isViewActive) {
-                this.ensureConsensusLoaded();
-            }
         },
         selectedFeatureSetId(newVal) {
             var nextSplit = Number(newVal) || 0;
@@ -2677,9 +2754,10 @@ export default {
             if (newVal === false) {
                 this.syncChartRouteQuery();
                 this.scheduleDirtyOrRefresh(true);
-                if (this._isViewActive) {
-                    this.ensureConsensusLoaded();
-                }
+            } else {
+                this.cancelTableRequest();
+                this.cancelChartRequest();
+                this.cancelConsensusRequest();
             }
         }
     }

@@ -63,7 +63,7 @@ export default {
 
         var lastAt = queueWatcherBus.getLastSnapshotAt();
         var isFresh = lastAt > 0 && Date.now() - lastAt < INITIAL_SNAPSHOT_FRESH_MS;
-        if (this.isAuthenticated && !isFresh) {
+        if (this.isAuthenticated && !isFresh && !this.isOnDashboard() && this.isDocumentVisible()) {
             this.fetchSnapshot();
         } else {
             this.syncPollTimer();
@@ -253,6 +253,7 @@ export default {
             if (this._pollTimer === null && !this._inFlight) {
                 var self = this;
                 this._pollIntervalMs = desiredInterval;
+                var jitteredDelay = Math.max(250, Math.round(desiredInterval * (0.88 + Math.random() * 0.24)));
                 this._pollTimer = setTimeout(function () {
                     self._pollTimer = null;
                     self._pollIntervalMs = null;
@@ -263,7 +264,7 @@ export default {
                         return;
                     }
                     self.fetchSnapshot();
-                }, desiredInterval);
+                }, jitteredDelay);
             }
         },
         fetchSnapshot: function () {

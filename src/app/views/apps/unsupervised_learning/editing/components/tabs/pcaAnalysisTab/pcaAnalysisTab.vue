@@ -1904,6 +1904,7 @@ export default {
             this.persistTabStateNow(this._pendingSaveFileId);
         }
         this.clearSaveTimer();
+        this.cancelActiveRequest(true);
         this._isActive = false;
         this._skipNextActivate = false;
     },

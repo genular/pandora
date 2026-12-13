@@ -18,6 +18,7 @@ var MAX_SINGLE_ENTRY_BYTES = 18 * 1024 * 1024;
 var _dbPromise = null;
 var _idbUnavailable = false;
 var _memoryStore = Object.create(null);
+var inFlightMap = Object.create(null);
 
 function hasIndexedDB() {
     if (_idbUnavailable) {
@@ -514,6 +515,7 @@ export function deleteCachedPlotResponse(key) {
  */
 export function clearAllCachedPlots() {
     _memoryStore = Object.create(null);
+    inFlightMap = Object.create(null);
     return openCacheDB().then(function (db) {
         if (!db) {
             return undefined;
@@ -539,40 +541,53 @@ export function clearAllCachedPlots() {
 }
 
 /**
- * Cache-aside wrapper around a plot API fetcher.
+ * Cache-aside wrapper around a plot API fetcher with in-flight Promise coalescing.
  * Never swallows errors or axios cancellations thrown/rejected by `fetcher`.
  * @param {string} endpoint
  * @param {*} params
  * @param {Function} fetcher
- * @param {object} [options] { forceRefresh, userId, ttlMs }
+ * @param {object} [options] { forceRefresh, userId, ttlMs, coalesce, disableCoalesce }
  * @returns {Promise<{ response: object, cached: boolean, cachedAt: number }>}
  */
 export function withPlotCache(endpoint, params, fetcher, options) {
     var opts = options && typeof options === "object" ? options : {};
     var forceRefresh = Boolean(opts.forceRefresh);
+    var shouldCoalesce = !forceRefresh && opts.coalesce !== false && opts.disableCoalesce !== true;
     var userId = opts.userId;
     var ttlMs = opts.ttlMs;
     var key = buildPlotCacheKey(userId, endpoint, params);
 
+    if (shouldCoalesce && Object.prototype.hasOwnProperty.call(inFlightMap, key)) {
+        return inFlightMap[key];
+    }
+
     var runFetch = function () {
-        return Promise.resolve(fetcher()).then(function (response) {
-            var now = Date.now();
-            if (response && response.data && (response.data.success === true || response.data.status === true)) {
-                setCachedPlotResponse(key, response.data).catch(function () {});
-            }
-            return {
-                response: response,
-                cached: false,
-                cachedAt: now,
-            };
-        });
+        return Promise.resolve()
+            .then(function () {
+                return fetcher();
+            })
+            .then(function (response) {
+                var now = Date.now();
+                if (
+                    response &&
+                    response.data &&
+                    (response.data.success === true || response.data.status === true || response.data.status === "success")
+                ) {
+                    setCachedPlotResponse(key, response.data).catch(function () {});
+                }
+                return {
+                    response: response,
+                    cached: false,
+                    cachedAt: now,
+                };
+            });
     };
 
     if (forceRefresh) {
         return runFetch();
     }
 
-    return readCachedPlotResponse(key, ttlMs).then(function (entry) {
+    var lookupAndFetch = readCachedPlotResponse(key, ttlMs).then(function (entry) {
         if (entry && entry.data) {
             tapCachedPlotResponse(endpoint || extractEndpointFromCacheKey(key), params, entry.data);
             return {
@@ -583,4 +598,25 @@ export function withPlotCache(endpoint, params, fetcher, options) {
         }
         return runFetch();
     });
+
+    if (shouldCoalesce) {
+        var tracked = lookupAndFetch.then(
+            function (result) {
+                if (inFlightMap[key] === tracked) {
+                    delete inFlightMap[key];
+                }
+                return result;
+            },
+            function (err) {
+                if (inFlightMap[key] === tracked) {
+                    delete inFlightMap[key];
+                }
+                return Promise.reject(err);
+            }
+        );
+        inFlightMap[key] = tracked;
+        return tracked;
+    }
+
+    return lookupAndFetch;
 }

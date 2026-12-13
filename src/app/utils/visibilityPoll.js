@@ -38,6 +38,11 @@ export function createVisibilityPoller(options) {
         return val;
     }
 
+    function jitterInterval(ms) {
+        var factor = 0.88 + Math.random() * 0.24;
+        return Math.max(50, Math.round(ms * factor));
+    }
+
     function schedule(delay) {
         if (stopped || isHidden()) {
             return;
@@ -55,7 +60,7 @@ export function createVisibilityPoller(options) {
             return;
         }
         if (!shouldRun()) {
-            schedule(safeInterval());
+            schedule(jitterInterval(safeInterval()));
             return;
         }
         inFlight = true;
@@ -70,7 +75,7 @@ export function createVisibilityPoller(options) {
             .then(function () {
                 inFlight = false;
                 if (!stopped && !isHidden()) {
-                    schedule(safeInterval());
+                    schedule(jitterInterval(safeInterval()));
                 }
             });
     }
@@ -87,7 +92,8 @@ export function createVisibilityPoller(options) {
         } else {
             var interval = safeInterval();
             var elapsed = lastRunAt ? Date.now() - lastRunAt : interval;
-            schedule(elapsed >= interval ? 80 : interval - elapsed);
+            var wakeJitter = 100 + Math.floor(Math.random() * 1100);
+            schedule(elapsed >= interval ? wakeJitter : jitterInterval(interval - elapsed));
         }
     }
 
@@ -98,7 +104,7 @@ export function createVisibilityPoller(options) {
     if (immediate && !isHidden()) {
         tick();
     } else if (!isHidden()) {
-        schedule(safeInterval());
+        schedule(jitterInterval(safeInterval()));
     }
 
     return {
@@ -118,7 +124,7 @@ export function createVisibilityPoller(options) {
             if (stopped || isHidden() || inFlight) {
                 return;
             }
-            schedule(safeInterval());
+            schedule(jitterInterval(safeInterval()));
         },
         isInFlight: function () {
             return inFlight;

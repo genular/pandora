@@ -8,6 +8,7 @@
         append-to-body
         @update:visible="handleVisibleChange"
         @open="onDialogOpen"
+        @close="cancelReportRequest"
     >
         <div class="manuscript-modal-toolbar">
             <div class="toolbar-left">
@@ -229,6 +230,7 @@
 </template>
 
 <script>
+import axios from "axios";
 import { fetchManuscriptReport, downloadSavedObject } from "@/api/plots";
 import { normalizeArray } from "@/utils/helpers";
 import { downloadTextBlob } from "@/utils/plotMedia";
@@ -321,6 +323,8 @@ export default {
         visible(val) {
             if (val) {
                 this.onDialogOpen();
+            } else {
+                this.cancelReportRequest();
             }
         },
         resampleID() {
@@ -329,8 +333,35 @@ export default {
             }
         }
     },
+    created: function() {
+        this._cancelSource = null;
+        this._reqSeq = 0;
+        this._isDestroyed = false;
+    },
+    deactivated: function() {
+        this.cancelReportRequest();
+    },
+    beforeDestroy: function() {
+        this._isDestroyed = true;
+        this.cancelReportRequest();
+    },
     methods: {
+        cancelReportRequest: function() {
+            this._reqSeq += 1;
+            if (this._cancelSource) {
+                try {
+                    this._cancelSource.cancel("MANUSCRIPT_REPORT_CANCELED");
+                } catch (e) {
+                    // Ignore cancellation cleanup errors
+                }
+                this._cancelSource = null;
+            }
+            this.loading = false;
+        },
         handleVisibleChange(val) {
+            if (!val) {
+                this.cancelReportRequest();
+            }
             this.$emit("update:visible", val);
         },
         formatModeLabel: function(mode) {
@@ -451,7 +482,12 @@ export default {
                 this.errorMessage = this.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.errors.missing_selection");
                 return;
             }
+            this.cancelReportRequest();
             var self = this;
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            var reqSeq = this._reqSeq;
+
             this.loading = true;
             this.errorMessage = "";
             var payload = {
@@ -466,8 +502,12 @@ export default {
                 externalCohortResult: this.externalCohortResult || null,
                 forceRefresh: Boolean(forceRefresh)
             };
-            fetchManuscriptReport(payload)
+            fetchManuscriptReport(payload, { cancelToken: source.token })
                 .then(function(resp) {
+                    if (self._isDestroyed || reqSeq !== self._reqSeq) {
+                        return;
+                    }
+                    self._cancelSource = null;
                     self.loading = false;
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
@@ -479,6 +519,10 @@ export default {
                     self.lastLoadedSignature = self.buildSignature();
                 })
                 .catch(function(err) {
+                    if (axios.isCancel(err) || self._isDestroyed || reqSeq !== self._reqSeq) {
+                        return;
+                    }
+                    self._cancelSource = null;
                     self.loading = false;
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
                     self.errorMessage = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ManuscriptModal.errors.failed_to_generate");

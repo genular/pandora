@@ -735,7 +735,10 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce, encodeJsonBase64 } from "@/utils/helpers";
 import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import { downloadTextBlob } from "@/utils/plotMedia";
+import { buildPlotCacheKey, readCachedPlotResponse, withPlotCache } from "@/utils/plotCache";
 import SamInteractiveChart from "./components/SamInteractiveChart";
+
+var SAM_PLOT_CACHE_ENDPOINT = "/analysis/other/sam/render-plot";
 
 var DEFAULT_RESPONSE_OPTIONS = [
     { value: "Two class unpaired" },
@@ -1564,7 +1567,8 @@ export default {
         this._hasCustomResponseType = false;
         this._hasCustomDelta = false;
         this._optionsLoaded = false;
-        this._autoRanSplitId = 0;
+        this._restoreSeq = 0;
+        this._loadedCacheKey = "";
         this._splitCache = Object.create(null);
         this._lastSplitId = Number(this.selectedFeatureSetId) || 0;
         var self = this;
@@ -1585,7 +1589,19 @@ export default {
             this.bootstrapSamWorkbench();
         }
     },
+    deactivated: function() {
+        this._restoreSeq += 1;
+        if (this._optionsCancelSource) {
+            this._optionsCancelSource.cancel("SAM_OPTIONS_CANCELED");
+            this._optionsCancelSource = null;
+            this.loadingOptions = false;
+        }
+        if (this.loadingResults || this._jobCancelSource) {
+            this.cancelSAMJob(true);
+        }
+    },
     beforeDestroy: function() {
+        this._restoreSeq += 1;
         if (this._debouncedPersist && typeof this._debouncedPersist.clear === "function") {
             this._debouncedPersist.clear();
         } else if (this._debouncedPersist && typeof this._debouncedPersist.cancel === "function") {
@@ -1722,6 +1738,52 @@ export default {
             });
             writeSessionState(scope, payload);
         },
+        getCacheUserId: function() {
+            return (this.$store && this.$store.getters && this.$store.getters.user_id) || "anon";
+        },
+        buildSamCacheParams: function(splitId) {
+            return {
+                resampleID: Number(splitId) || 0,
+                responseType_array: this.settingsForm.responseType_array || "Two class unpaired",
+                testStatistic: this.settingsForm.testStatistic || "standard",
+                centerArrays: this.settingsForm.centerArrays || "No",
+                analysisType: this.settingsForm.analysisType || "Standard",
+                timeSummaryType: this.settingsForm.timeSummaryType || "slope",
+                numberOfNeighbors: this.settingsForm.numberOfNeighbors ? Number(this.settingsForm.numberOfNeighbors.value) : 10,
+                nperms: this.settingsForm.nperms ? Number(this.settingsForm.nperms.value) : 100,
+                random_seed: Number(this.settingsForm.random_seed) || 6187,
+                explicitResponseType: Boolean(this._hasCustomResponseType)
+            };
+        },
+        applySamResponseMessage: function(splitId, msg, cacheKey) {
+            if (!msg || typeof msg !== "object") {
+                return;
+            }
+            var self = this;
+            if (
+                msg.request &&
+                msg.request.responseType_array &&
+                msg.request.responseType_array !== this.settingsForm.responseType_array
+            ) {
+                this._isAutoSyncingResponse = true;
+                this.settingsForm.responseType_array = msg.request.responseType_array;
+                this.$nextTick(function() {
+                    self._isAutoSyncingResponse = false;
+                });
+            }
+
+            var nextResults = {
+                sig_table: coerceNumericFields(msg.sig_table, SIG_TABLE_NUM_FIELDS),
+                all_features: coerceNumericFields(msg.all_features, ALL_FEATURE_NUM_FIELDS),
+                delta_table: coerceNumericFields(msg.delta_table, DELTA_TABLE_NUM_FIELDS),
+                contrast_info: msg.contrast_info || null
+            };
+            this.resultsData = nextResults;
+            this._splitCache[splitId] = nextResults;
+            this._loadedCacheKey = cacheKey || "";
+            this.tablePage = 1;
+            this.calibrateInitialDeltaIfNeeded();
+        },
         bootstrapSamWorkbench: function() {
             if (this.isTabDisabled) {
                 return;
@@ -1735,19 +1797,40 @@ export default {
             if (!this._optionsLoaded && !this.loadingOptions) {
                 this.handleFetchFormOptions();
             } else {
-                this.maybeAutoRunSam();
+                this.tryRestoreCachedSam();
             }
         },
-        maybeAutoRunSam: function() {
+        tryRestoreCachedSam: function() {
             var splitId = Number(this.selectedFeatureSetId) || 0;
             if (this.isTabDisabled || this.isActive === false || splitId <= 0 || this.loadingResults || this.hasSamResults) {
                 return;
             }
-            if (this._autoRanSplitId === splitId) {
+            if (this._splitCache[splitId]) {
+                this.resultsData = this._splitCache[splitId];
+                this.calibrateInitialDeltaIfNeeded();
                 return;
             }
-            this._autoRanSplitId = splitId;
-            this.handleSubmitSAMJob();
+            var cacheParams = this.buildSamCacheParams(splitId);
+            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), SAM_PLOT_CACHE_ENDPOINT, cacheParams);
+            var restoreSeq = ++this._restoreSeq;
+            var self = this;
+            readCachedPlotResponse(cacheKey).then(function(entry) {
+                if (
+                    restoreSeq !== self._restoreSeq ||
+                    self.isTabDisabled ||
+                    self.isActive === false ||
+                    self.loadingResults ||
+                    self.hasSamResults
+                ) {
+                    return;
+                }
+                if (Number(self.selectedFeatureSetId) !== splitId) {
+                    return;
+                }
+                if (entry && entry.data && entry.data.status === "success" && entry.data.message) {
+                    self.applySamResponseMessage(splitId, entry.data.message, cacheKey);
+                }
+            });
         },
         syncDefaultResponseByOutcome: function() {
             if (this._hasCustomResponseType) {
@@ -2033,15 +2116,19 @@ export default {
             }
         },
         recalculateSAM: function() {
-            this.handleSubmitSAMJob();
+            var splitId = Number(this.selectedFeatureSetId) || 0;
+            var cacheParams = this.buildSamCacheParams(splitId);
+            var nextCacheKey = buildPlotCacheKey(this.getCacheUserId(), SAM_PLOT_CACHE_ENDPOINT, cacheParams);
+            var forceRefresh = Boolean(this.hasSamResults && this._loadedCacheKey === nextCacheKey);
+            this.handleSubmitSAMJob(forceRefresh);
         },
-        handleSubmitSAMJob: function() {
+        handleSubmitSAMJob: function(forceRefresh) {
             var splitId = Number(this.selectedFeatureSetId) || 0;
             if (splitId <= 0) {
                 return;
             }
             if (this._jobCancelSource) {
-                this._jobCancelSource.cancel("Superseded SAM job");
+                this._jobCancelSource.cancel("SAM_JOB_SUPERSEDED");
             }
             var source = axios.CancelToken.source();
             this._jobCancelSource = source;
@@ -2057,49 +2144,45 @@ export default {
                     value: deltaSend
                 }
             });
+            var shouldForce = Boolean(forceRefresh);
+            if (shouldForce) {
+                payloadSettings.forceRefresh = true;
+            }
+            var cacheParams = this.buildSamCacheParams(splitId);
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, SAM_PLOT_CACHE_ENDPOINT, cacheParams);
 
             this.errorMessage = "";
             this.loadingResults = true;
             this.startElapsedTimer();
 
             var self = this;
-            submitSAMJob(
-                {
-                    resampleID: splitId,
-                    settings: encodeJsonBase64(payloadSettings)
+            withPlotCache(
+                SAM_PLOT_CACHE_ENDPOINT,
+                cacheParams,
+                function() {
+                    return submitSAMJob(
+                        {
+                            resampleID: splitId,
+                            settings: encodeJsonBase64(payloadSettings)
+                        },
+                        { cancelToken: source.token }
+                    );
                 },
-                { cancelToken: source.token }
+                {
+                    forceRefresh: shouldForce,
+                    userId: userId
+                }
             )
-                .then(function(response) {
+                .then(function(cacheRes) {
                     if (seq !== self._jobSeq) {
                         return;
                     }
                     self._jobCancelSource = null;
                     self.stopElapsedTimer();
+                    var response = cacheRes && cacheRes.response ? cacheRes.response : cacheRes;
                     if (response && response.data && response.data.status === "success" && response.data.message) {
-                        var msg = response.data.message;
-                        if (
-                            msg.request &&
-                            msg.request.responseType_array &&
-                            msg.request.responseType_array !== self.settingsForm.responseType_array
-                        ) {
-                            self._isAutoSyncingResponse = true;
-                            self.settingsForm.responseType_array = msg.request.responseType_array;
-                            self.$nextTick(function() {
-                                self._isAutoSyncingResponse = false;
-                            });
-                        }
-
-                        var nextResults = {
-                            sig_table: coerceNumericFields(msg.sig_table, SIG_TABLE_NUM_FIELDS),
-                            all_features: coerceNumericFields(msg.all_features, ALL_FEATURE_NUM_FIELDS),
-                            delta_table: coerceNumericFields(msg.delta_table, DELTA_TABLE_NUM_FIELDS),
-                            contrast_info: msg.contrast_info || null
-                        };
-                        self.resultsData = nextResults;
-                        self._splitCache[splitId] = nextResults;
-                        self.tablePage = 1;
-                        self.calibrateInitialDeltaIfNeeded();
+                        self.applySamResponseMessage(splitId, response.data.message, cacheKey);
                     } else {
                         var errMsg =
                             response && response.data && typeof response.data.message === "string"
@@ -2130,7 +2213,7 @@ export default {
         },
         handleFetchFormOptions: function() {
             if (this._optionsCancelSource) {
-                this._optionsCancelSource.cancel("Superseded SAM options fetch");
+                this._optionsCancelSource.cancel("SAM_OPTIONS_SUPERSEDED");
             }
             var source = axios.CancelToken.source();
             this._optionsCancelSource = source;
@@ -2147,7 +2230,7 @@ export default {
                         self.syncDefaultResponseByOutcome();
                     }
                     self.loadingOptions = false;
-                    self.maybeAutoRunSam();
+                    self.tryRestoreCachedSam();
                 })
                 .catch(function(error) {
                     if (axios.isCancel(error)) {
@@ -2156,7 +2239,7 @@ export default {
                     self._optionsCancelSource = null;
                     self._optionsLoaded = true;
                     self.loadingOptions = false;
-                    self.maybeAutoRunSam();
+                    self.tryRestoreCachedSam();
                 });
         },
         explainSingleFeature: function(row) {
@@ -2319,7 +2402,19 @@ export default {
             }
         },
         isActive: function(active) {
-            if (active && !this.isTabDisabled) {
+            if (!active) {
+                this._restoreSeq += 1;
+                if (this._optionsCancelSource) {
+                    this._optionsCancelSource.cancel("SAM_OPTIONS_CANCELED");
+                    this._optionsCancelSource = null;
+                    this.loadingOptions = false;
+                }
+                if (this.loadingResults || this._jobCancelSource) {
+                    this.cancelSAMJob(true);
+                }
+                return;
+            }
+            if (!this.isTabDisabled) {
                 this.bootstrapSamWorkbench();
             }
         }

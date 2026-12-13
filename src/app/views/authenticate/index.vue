@@ -151,8 +151,7 @@ import { Login, Register, Reset } from "./components";
 
 var READINESS_GATE_DELAY_MS = 400;
 var READINESS_POLL_BASE_MS = 2500;
-var READINESS_POLL_BACKOFF_MS = 4000;
-var READINESS_POLL_BACKOFF_AFTER = 10;
+var READINESS_POLL_MAX_MS = 20000;
 
 function hasOpenOverlay() {
     if (typeof document === "undefined") {
@@ -389,12 +388,25 @@ export default {
         this._onVisibilityChange = function () {
             var hidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
             self.isPageHidden = hidden;
-            if (!hidden && !self.backendReady && !self.readinessChecking && self.readinessChecked) {
+            if (hidden) {
                 if (self._readinessPollTimer !== null) {
                     clearTimeout(self._readinessPollTimer);
                     self._readinessPollTimer = null;
                 }
-                self.probeBackendReadiness(false);
+                return;
+            }
+            if (!self.backendReady && !self.readinessChecking && self.readinessChecked) {
+                if (self._readinessPollTimer !== null) {
+                    clearTimeout(self._readinessPollTimer);
+                    self._readinessPollTimer = null;
+                }
+                var wakeJitter = 150 + Math.floor(Math.random() * 1350);
+                self._readinessPollTimer = setTimeout(function () {
+                    self._readinessPollTimer = null;
+                    if (!self._isDestroyed && !self.isPageHidden && !self.backendReady && !self.readinessChecking) {
+                        self.probeBackendReadiness(false);
+                    }
+                }, wakeJitter);
             }
         };
         this._onGlobalKeydown = function (event) {
@@ -551,17 +563,20 @@ export default {
             }
             if (this._readinessPollTimer !== null) {
                 clearTimeout(this._readinessPollTimer);
+                this._readinessPollTimer = null;
             }
-            var delay =
-                this.readinessConsecutivePending >= READINESS_POLL_BACKOFF_AFTER
-                    ? READINESS_POLL_BACKOFF_MS
-                    : READINESS_POLL_BASE_MS;
-            if (this.isPageHidden && delay < READINESS_POLL_BACKOFF_MS) {
-                delay = READINESS_POLL_BACKOFF_MS;
+            var hidden = (typeof document !== "undefined" && Boolean(document.hidden)) || this.isPageHidden;
+            if (hidden) {
+                return;
             }
+            var expStep = Math.min(3, Math.max(0, this.readinessConsecutivePending - 1));
+            var baseDelay = Math.min(READINESS_POLL_MAX_MS, READINESS_POLL_BASE_MS * Math.pow(2, expStep));
+            var delay = Math.round(baseDelay * (0.88 + Math.random() * 0.24));
             this._readinessPollTimer = setTimeout(function () {
                 self._readinessPollTimer = null;
-                self.probeBackendReadiness(false);
+                if (!self._isDestroyed && !self.backendReady && !(typeof document !== "undefined" && Boolean(document.hidden))) {
+                    self.probeBackendReadiness(false);
+                }
             }, delay);
         },
         startReadinessMonitor(showImmediately) {

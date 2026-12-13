@@ -1774,6 +1774,12 @@ export default {
         }
     },
     watch: {
+        isActive: function(active) {
+            if (!active) {
+                this.cancelValidation();
+                this.cancelLearningCurve();
+            }
+        },
         resampleID: function() {
             this.resetState();
         },
@@ -1783,24 +1789,44 @@ export default {
     },
     created: function() {
         this._blobRegistry = createBlobRegistry();
+        this._permCancelSource = null;
+        this._permReqSeq = 0;
         this._lcCancelSource = null;
     },
+    deactivated: function() {
+        this.cancelValidation();
+        this.cancelLearningCurve();
+    },
     beforeDestroy: function() {
+        this.cancelValidation();
         this.cancelLearningCurve();
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
         }
     },
     methods: {
+        cancelValidation: function() {
+            this._permReqSeq += 1;
+            if (this._permCancelSource) {
+                try {
+                    this._permCancelSource.cancel("PERM_VALIDATION_CANCELED");
+                } catch (e) {
+                    // Ignore cancel error
+                }
+                this._permCancelSource = null;
+            }
+            this.loading = false;
+        },
         cancelLearningCurve: function() {
             if (this._lcCancelSource) {
                 try {
-                    this._lcCancelSource.cancel("Cancelled learning-curve forecast request");
+                    this._lcCancelSource.cancel("LC_FORECAST_CANCELED");
                 } catch (e) {
                     // Ignore cancel error
                 }
                 this._lcCancelSource = null;
             }
+            this.lcLoading = false;
         },
         handleSelectInteractiveView: function(vItem) {
             if (!vItem || vItem.disabled) {
@@ -1809,6 +1835,7 @@ export default {
             this.activeInteractiveView = vItem.key;
         },
         resetState: function() {
+            this.cancelValidation();
             this.cancelLearningCurve();
             this.result = null;
             this.errorMessage = "";
@@ -1862,7 +1889,12 @@ export default {
             if (!this.canRun) {
                 return;
             }
+            this.cancelValidation();
             var self = this;
+            var cancelSrc = axios.CancelToken.source();
+            this._permCancelSource = cancelSrc;
+            var reqSeq = this._permReqSeq;
+
             var modelIds = normalizeArray(this.selectedModelsIDs)
                 .slice(0, 3)
                 .map(function(id) {
@@ -1894,7 +1926,7 @@ export default {
                 "plots/exploration/permutation-chance",
                 cacheParams,
                 function() {
-                    return fetchPermutationChance(payload);
+                    return fetchPermutationChance(payload, { cancelToken: cancelSrc.token });
                 },
                 {
                     forceRefresh: Boolean(forceRefresh),
@@ -1902,6 +1934,10 @@ export default {
                 }
             )
                 .then(function(cacheRes) {
+                    if (reqSeq !== self._permReqSeq || self._permCancelSource !== cancelSrc) {
+                        return;
+                    }
+                    self._permCancelSource = null;
                     var resp = cacheRes && cacheRes.response ? cacheRes.response : null;
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
@@ -1920,6 +1956,10 @@ export default {
                     self.loading = false;
                 })
                 .catch(function(err) {
+                    if (axios.isCancel(err) || reqSeq !== self._permReqSeq || self._permCancelSource !== cancelSrc) {
+                        return;
+                    }
+                    self._permCancelSource = null;
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
                     self.errorMessage = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.perm_request_failed");
                     self.loading = false;

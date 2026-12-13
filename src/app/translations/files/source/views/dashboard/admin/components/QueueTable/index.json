@@ -26,6 +26,15 @@
 							"running_stage": "Running {model} · {stage}",
 							"running_only": "Running {model}"
 						},
+						"server_queue": {
+							"queued_label": "Queued",
+							"next_in_line": "Next in line · {active}/{slots} busy",
+							"position_in_line": "#{position} in line · {active}/{slots} busy",
+							"yielded_next_in_line": "Queued · Next in line · {active}/{slots} busy",
+							"yielded_position_in_line": "Queued · #{position} in line · {active}/{slots} busy",
+							"tooltip_title": "Fair multi-user queue scheduling",
+							"tooltip_content": "Tasks share compute worker slots fairly across users. When all worker slots are busy, queued tasks wait in line and active multi-model tasks cooperatively yield between time-slices in round-robin order so every user makes steady progress."
+						},
 						"filters": {
 							"queue_id": {
 								"placeholder": "Please enter task ID",

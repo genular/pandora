@@ -40,6 +40,15 @@
 							"ram_with_limit": "RAM: {rss} / {limit}",
 							"ram_tooltip": "Isolated per-model proportional set size (PSS) memory usage compared against the safety watchdog cap. Exceeding this limit stops only the offending worker."
 						},
+						"waiting": {
+							"headline_next": "Queued · Next in line",
+							"headline_position": "Queued · #{position} in line",
+							"slots_busy": "({active}/{slots} worker slots busy)",
+							"sub_initial": "Waiting for an available compute worker slot. Execution will start automatically when your turn arrives.",
+							"sub_yielded": "Completed {completed}/{total} models so far. Cooperatively yielded between fair-share time-slices and will resume automatically on the next round-robin turn.",
+							"tooltip_title": "Fair multi-user queue scheduling",
+							"tooltip_content": "Tasks share compute worker slots fairly across users. Active multi-model tasks run in cooperative time-slices and yield between rounds so newly submitted tasks from other users never starve."
+						},
 						"stale_heartbeat": {
 							"last_update": "last update",
 							"message": "No worker heartbeat received since {timestamp}. If this queue was interrupted externally, the next cron cycle will automatically mark stranded running slots and resume queued algorithms."

@@ -128,6 +128,31 @@
                 <span class="qtd-active-elapsed tabular-num">{{ formatDuration(displayActiveElapsedMs) }}</span>
             </div>
 
+            <!-- Waiting-in-Queue Position Banner -->
+            <div v-else-if="isWaitingInServerQueue" class="qtd-waiting-strip" role="status">
+                <i class="el-icon-time qtd-waiting-icon" aria-hidden="true"></i>
+                <div class="qtd-waiting-body">
+                    <div class="qtd-waiting-headline">
+                        <strong>{{ waitingBannerHeadline }}</strong>
+                        <span class="qtd-waiting-slots tabular-num">{{ waitingSlotsSummary }}</span>
+                        <help-tooltip
+                            class="qtd-help-compact"
+                            :title="$t('views.dashboard.admin.components.QueueTelemetryDrawer.waiting.tooltip_title')"
+                            :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.waiting.tooltip_content')"
+                            :aria-label="$t('views.dashboard.admin.components.QueueTelemetryDrawer.waiting.tooltip_title')"
+                            placement="top"
+                            :max-width="300"
+                        />
+                    </div>
+                    <div class="qtd-waiting-sub">
+                        {{ counts.completed > 0
+                            ? $t("views.dashboard.admin.components.QueueTelemetryDrawer.waiting.sub_yielded", { completed: counts.completed, total: counts.totalPlanned })
+                            : $t("views.dashboard.admin.components.QueueTelemetryDrawer.waiting.sub_initial")
+                        }}
+                    </div>
+                </div>
+            </div>
+
             <!-- Stale Heartbeat Advisory -->
             <div v-if="telemetry.staleHeartbeat" class="qtd-stale-banner">
                 <i class="el-icon-warning" aria-hidden="true"></i>
@@ -350,6 +375,10 @@ export default {
         fetchedAtMs: {
             type: Number,
             default: 0
+        },
+        serverQueue: {
+            type: Object,
+            default: null
         }
     },
     data: function() {
@@ -410,6 +439,44 @@ export default {
             var st = this.telemetry ? Number(this.telemetry.status) : -1;
             return st === 0 || st === 1 || st === 3 || st === 4 || st === 8;
         },
+        effectiveServerQueue: function() {
+            if (this.telemetry && this.telemetry.serverQueue && typeof this.telemetry.serverQueue === "object") {
+                return this.telemetry.serverQueue;
+            }
+            if (this.serverQueue && typeof this.serverQueue === "object") {
+                return this.serverQueue;
+            }
+            return null;
+        },
+        isWaitingInServerQueue: function() {
+            var st = this.telemetry ? Number(this.telemetry.status) : -1;
+            var sq = this.effectiveServerQueue;
+            return Boolean(
+                (st === 1 || st === 3 || st === 4 || st === 8) &&
+                sq &&
+                sq.isClaimed === false &&
+                !(this.telemetry && this.telemetry.active)
+            );
+        },
+        waitingBannerHeadline: function() {
+            var sq = this.effectiveServerQueue;
+            var pos = sq ? Math.max(1, Number(sq.queuePosition) || 1) : 1;
+            if (pos <= 1) {
+                return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.waiting.headline_next");
+            }
+            return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.waiting.headline_position", {
+                position: pos
+            });
+        },
+        waitingSlotsSummary: function() {
+            var sq = this.effectiveServerQueue;
+            var slots = sq ? Math.max(1, Number(sq.configuredSlots) || 1) : 1;
+            var active = sq ? Math.max(0, Number(sq.activeLeases) || 0) : 0;
+            return this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.waiting.slots_busy", {
+                active: active,
+                slots: slots
+            });
+        },
         tickDriftMs: function() {
             if (!this.isQueueActive || !this.fetchedAtMs) {
                 return 0;
@@ -419,6 +486,9 @@ export default {
         displayQueueElapsedMs: function() {
             var base = this.telemetry ? (Number(this.telemetry.elapsedMs) || 0) : 0;
             var st = this.telemetry ? Number(this.telemetry.status) : -1;
+            if (this.isWaitingInServerQueue) {
+                return base;
+            }
             return (st === 3 || st === 4 || st === 8) ? base + this.tickDriftMs : base;
         },
         displayActiveElapsedMs: function() {
@@ -818,6 +888,51 @@ export default {
     max-width: 100%;
     overflow-wrap: anywhere;
     box-sizing: border-box;
+}
+.qtd-waiting-strip {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 12px;
+    background: linear-gradient(180deg, #fffdf5 0%, #fefce8 100%);
+    border: 1px solid #fde68a;
+    border-left: 3px solid #f59e0b;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #78350f;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.qtd-waiting-icon {
+    font-size: 14px;
+    color: #d97706;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+.qtd-waiting-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.qtd-waiting-headline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    line-height: 1.35;
+}
+.qtd-waiting-slots {
+    color: #92400e;
+    font-weight: 500;
+}
+.qtd-waiting-sub {
+    font-size: 11.5px;
+    color: #92400e;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 .qtd-progress-wrap {
     display: flex;

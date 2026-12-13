@@ -10,14 +10,190 @@ import {
     notifyBackendReachable,
     isConnectionDegraded,
 } from "@/utils/connectionMonitor";
-import { tKey } from "@/utils/i18n";
+import { tKey, translateBackendErrorCode } from "@/utils/i18n";
 
 var DEFAULT_TIMEOUT_MS = 45000;
 var LONG_TASK_TIMEOUT_MS = 300000;
 var NOTIFY_COOLDOWN_MS = 5000;
 var GET_RETRY_MAX = 2;
-var GET_RETRY_BASE_MS = 500;
-var GET_RETRY_MAX_AFTER_MS = 2500;
+var GET_RETRY_MIN_JITTER_MS = 600;
+var GET_RETRY_MAX_JITTER_MS = 3500;
+var GET_RETRY_MAX_AFTER_MS = 5000;
+var MAX_CONCURRENT_COMPUTE_REQS = 2;
+
+var activeComputeCount = 0;
+var computeWaitQueue = [];
+
+function extractUrlPathname(rawUrl) {
+    if (typeof rawUrl !== "string" || rawUrl === "") {
+        return "";
+    }
+    var clean = rawUrl.trim();
+    var qIdx = clean.indexOf("?");
+    if (qIdx !== -1) {
+        clean = clean.slice(0, qIdx);
+    }
+    if (/^https?:\/\//i.test(clean)) {
+        try {
+            return new URL(clean).pathname || "";
+        } catch (e) {
+            return "";
+        }
+    }
+    return clean;
+}
+
+function isComputeEndpointUrl(rawUrl) {
+    var path = extractUrlPathname(rawUrl);
+    return path.indexOf("/plots/") === 0 || path === "/plots" || path.indexOf("/analysis/") === 0 || path === "/analysis";
+}
+
+function shouldThrottleComputeRequest(config) {
+    if (!config || config.skipQueue === true) {
+        return false;
+    }
+    var path = extractUrlPathname(config.url);
+    if (path.indexOf("/plots/") !== 0 && path !== "/plots" && path.indexOf("/analysis/") !== 0 && path !== "/analysis") {
+        return false;
+    }
+    if (path.indexOf("/download-saved-object") !== -1 || path.indexOf("/get-temp-file-path") !== -1) {
+        return false;
+    }
+    return true;
+}
+
+function pumpComputeQueue() {
+    while (activeComputeCount < MAX_CONCURRENT_COMPUTE_REQS && computeWaitQueue.length > 0) {
+        var next = computeWaitQueue.shift();
+        if (!next || next.settled) {
+            continue;
+        }
+        next.cleanup();
+        if (next.token && next.token.reason) {
+            next.settled = true;
+            next.reject(next.token.reason);
+            continue;
+        }
+        if (next.signal && next.signal.aborted) {
+            next.settled = true;
+            next.reject(new axios.Cancel("REQUEST_ABORTED"));
+            continue;
+        }
+        next.settled = true;
+        activeComputeCount += 1;
+        next.resolve();
+    }
+}
+
+function acquireComputeSlot(config) {
+    var token = config && config.cancelToken ? config.cancelToken : null;
+    var signal = config && config.signal ? config.signal : null;
+    if (token && token.reason) {
+        return Promise.reject(token.reason);
+    }
+    if (signal && signal.aborted) {
+        return Promise.reject(new axios.Cancel("REQUEST_ABORTED"));
+    }
+    if (activeComputeCount < MAX_CONCURRENT_COMPUTE_REQS) {
+        activeComputeCount += 1;
+        return Promise.resolve();
+    }
+    return new Promise(function (resolve, reject) {
+        var entry = {
+            token: token,
+            signal: signal,
+            settled: false,
+            resolve: resolve,
+            reject: reject,
+            cleanup: function () {},
+        };
+
+        var onCancel = function (cancelReason) {
+            if (entry.settled) {
+                return;
+            }
+            entry.settled = true;
+            entry.cleanup();
+            var idx = computeWaitQueue.indexOf(entry);
+            if (idx !== -1) {
+                computeWaitQueue.splice(idx, 1);
+            }
+            reject(cancelReason || (token && token.reason) || new axios.Cancel("REQUEST_CANCELED"));
+        };
+
+        var onAbort = function () {
+            onCancel(new axios.Cancel("REQUEST_ABORTED"));
+        };
+
+        entry.cleanup = function () {
+            if (token && typeof token.unsubscribe === "function") {
+                token.unsubscribe(onCancel);
+            }
+            if (signal && typeof signal.removeEventListener === "function") {
+                signal.removeEventListener("abort", onAbort);
+            }
+        };
+
+        computeWaitQueue.push(entry);
+
+        if (token) {
+            if (typeof token.subscribe === "function") {
+                token.subscribe(onCancel);
+            } else if (token.promise && typeof token.promise.then === "function") {
+                token.promise.then(onCancel);
+            }
+        }
+        if (signal && typeof signal.addEventListener === "function") {
+            signal.addEventListener("abort", onAbort);
+        }
+    });
+}
+
+function createComputeLimitingAdapter(baseAdapter) {
+    if (typeof baseAdapter !== "function") {
+        return undefined;
+    }
+    return function computeLimitingAdapter(config) {
+        if (!shouldThrottleComputeRequest(config)) {
+            return baseAdapter(config);
+        }
+        return acquireComputeSlot(config).then(function () {
+            var released = false;
+            var releaseOnce = function () {
+                if (!released) {
+                    released = true;
+                    activeComputeCount = Math.max(0, activeComputeCount - 1);
+                    pumpComputeQueue();
+                }
+            };
+            if (config.cancelToken && config.cancelToken.reason) {
+                releaseOnce();
+                return Promise.reject(config.cancelToken.reason);
+            }
+            if (config.signal && config.signal.aborted) {
+                releaseOnce();
+                return Promise.reject(new axios.Cancel("REQUEST_ABORTED"));
+            }
+            var reqPromise;
+            try {
+                reqPromise = baseAdapter(config);
+            } catch (syncErr) {
+                releaseOnce();
+                return Promise.reject(syncErr);
+            }
+            return Promise.resolve(reqPromise).then(
+                function (resp) {
+                    releaseOnce();
+                    return resp;
+                },
+                function (err) {
+                    releaseOnce();
+                    return Promise.reject(err);
+                }
+            );
+        });
+    };
+}
 
 export function isTransientConnectivityError(error) {
     if (!error || axios.isCancel(error)) {
@@ -25,9 +201,34 @@ export function isTransientConnectivityError(error) {
     }
     if (typeof error.response !== "undefined" && error.response !== null) {
         var code = error.response.status;
-        return code === 502 || code === 503;
+        return code === 429 || code === 502 || code === 503 || code === 504;
     }
-    return Boolean(error.request && error.code !== "ECONNABORTED");
+    return Boolean(error.request || error.code === "ECONNABORTED");
+}
+
+export function isTransientAuthVerifyError(error) {
+    return isTransientConnectivityError(error);
+}
+
+function shouldTriggerConnectionMonitor(error, reqUrl) {
+    if (!error || axios.isCancel(error)) {
+        return false;
+    }
+    var isCompute = isComputeEndpointUrl(reqUrl);
+    if (typeof error.response !== "undefined" && error.response !== null) {
+        var code = error.response.status;
+        if (code === 429) {
+            return false;
+        }
+        if (code === 504 && isCompute) {
+            return false;
+        }
+        return code === 502 || code === 503 || (code === 504 && !isCompute);
+    }
+    if (error.code === "ECONNABORTED") {
+        return false;
+    }
+    return Boolean(error.request);
 }
 
 function shouldRetryTransientGet(error, cfg) {
@@ -37,13 +238,14 @@ function shouldRetryTransientGet(error, cfg) {
     if (String(cfg.method || "get").toLowerCase() !== "get") {
         return false;
     }
-    if (cfg.signal && cfg.signal.aborted) {
+    if ((cfg.signal && cfg.signal.aborted) || (cfg.cancelToken && cfg.cancelToken.reason)) {
         return false;
     }
     if (String(cfg.responseType || "").toLowerCase() === "stream") {
         return false;
     }
-    if (!error || !error.response || (error.response.status !== 502 && error.response.status !== 503)) {
+    var status = error && error.response ? error.response.status : 0;
+    if (status !== 429 && status !== 502 && status !== 503) {
         return false;
     }
     var count = typeof cfg.__pandoraRetryCount === "number" ? cfg.__pandoraRetryCount : 0;
@@ -56,11 +258,13 @@ function computeTransientRetryDelayMs(error, attempt) {
     if (typeof rawAfter === "string" || typeof rawAfter === "number") {
         var secs = parseFloat(String(rawAfter).trim());
         if (isFinite(secs) && secs > 0) {
-            return Math.min(GET_RETRY_MAX_AFTER_MS, Math.max(250, Math.round(secs * 1000)));
+            var spread = Math.floor(Math.random() * 450);
+            return Math.min(GET_RETRY_MAX_AFTER_MS, Math.max(GET_RETRY_MIN_JITTER_MS, Math.round(secs * 1000) + spread));
         }
     }
-    var jitter = Math.floor(Math.random() * 200);
-    return Math.min(GET_RETRY_MAX_AFTER_MS, GET_RETRY_BASE_MS * Math.pow(2, attempt) + jitter);
+    var minDelay = attempt <= 0 ? GET_RETRY_MIN_JITTER_MS : 1400;
+    var maxDelay = attempt <= 0 ? 2000 : GET_RETRY_MAX_JITTER_MS;
+    return minDelay + Math.floor(Math.random() * (maxDelay - minDelay + 1));
 }
 var PUBLIC_AUTH_ENDPOINTS = [
     "/backend/user/login",
@@ -165,6 +369,7 @@ function serializeQueryParams(params) {
 // Create new axios instance
 const service = axios.create({
     timeout: DEFAULT_TIMEOUT_MS,
+    adapter: createComputeLimitingAdapter(axios.defaults.adapter),
     paramsSerializer: {
         serialize: serializeQueryParams,
     },
@@ -305,6 +510,23 @@ service.interceptors.response.use(
             isRedirecting401 = false;
         }
         notifyBackendReachable();
+        if (
+            response &&
+            response.data &&
+            typeof response.data === "object" &&
+            response.data.success === false &&
+            typeof response.data.errorCode === "string" &&
+            response.data.errorCode.trim().toUpperCase() === "FILE_IN_ACTIVE_QUEUE" &&
+            !(response.config && response.config.silentError === true)
+        ) {
+            var okFallback = typeof response.data.message === "string" ? response.data.message : "";
+            showDedupedNotification("errcode:FILE_IN_ACTIVE_QUEUE", {
+                title: tKey("globals.common.warning"),
+                message: translateBackendErrorCode("FILE_IN_ACTIVE_QUEUE", okFallback),
+                type: "warning",
+                duration: 6000,
+            });
+        }
         try {
             if (response && response.config && response.data) {
                 recordAnalyticsResponse(
@@ -340,7 +562,7 @@ service.interceptors.response.use(
         var reqUrl = cfg && typeof cfg.url === "string" ? cfg.url : "";
         var skipMonitor = Boolean(cfg && cfg.skipConnectionMonitor === true) || reqUrl.indexOf("/backend/system/ready") !== -1;
         var suppressBecauseBanner = false;
-        if (!skipMonitor && isTransientConnectivityError(error)) {
+        if (!skipMonitor && shouldTriggerConnectionMonitor(error, reqUrl)) {
             notifyBackendUnavailable();
             var hashNow = typeof window !== "undefined" && window.location && typeof window.location.hash === "string" ? window.location.hash : "";
             if (isConnectionDegraded() && hashNow.indexOf("#/authenticate") !== 0) {
@@ -355,6 +577,15 @@ service.interceptors.response.use(
         // The request was made and the server responded with a status code
         if (error && typeof error.response !== "undefined") {
             statusKey = String(error.response.status);
+            var respData = error.response && error.response.data && typeof error.response.data === "object" ? error.response.data : null;
+            var respErrorCode = respData && typeof respData.errorCode === "string" ? respData.errorCode.trim().toUpperCase() : "";
+            var respBackendMsg =
+                respData && typeof respData.message === "string"
+                    ? respData.message
+                    : respData && typeof respData.error === "string"
+                    ? respData.error
+                    : "";
+
             if (error.response.status === 401) {
                 if (isPublicAuthEndpoint(reqUrl)) {
                     return Promise.reject(error);
@@ -379,6 +610,33 @@ service.interceptors.response.use(
                     setTimeout(function () {
                         isRedirecting401 = false;
                     }, 3000);
+                }
+                return Promise.reject(error);
+            }
+
+            if (error.response.status === 429) {
+                if (!silent) {
+                    var rateMsg = respErrorCode
+                        ? translateBackendErrorCode(respErrorCode, respBackendMsg || tKey("utils.core.request.rate_limited_message"))
+                        : tKey("utils.core.request.rate_limited_message");
+                    showDedupedNotification("429:" + (respErrorCode || "rate_limit"), {
+                        title: tKey("utils.core.request.rate_limited_title"),
+                        message: rateMsg,
+                        type: "warning",
+                        duration: 5000,
+                    });
+                }
+                return Promise.reject(error);
+            }
+
+            if (respErrorCode === "FILE_IN_ACTIVE_QUEUE") {
+                if (!silent) {
+                    showDedupedNotification("errcode:" + respErrorCode, {
+                        title: tKey("globals.common.warning"),
+                        message: translateBackendErrorCode(respErrorCode, respBackendMsg),
+                        type: "warning",
+                        duration: 6000,
+                    });
                 }
                 return Promise.reject(error);
             }

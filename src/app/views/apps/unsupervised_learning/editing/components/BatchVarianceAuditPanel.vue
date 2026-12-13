@@ -556,6 +556,7 @@
 </template>
 
 <script>
+import axios from "axios";
 import echarts, { PANDORA_PALETTE } from "@/utils/echartsCore";
 import {
     isFigurePinned,
@@ -1234,6 +1235,7 @@ export default {
         },
         fileId: function(newVal, oldVal) {
             if (newVal !== oldVal) {
+                this.cancelAuditRequest();
                 this.selectedFactors = [];
                 this.batchColumn = "";
                 this.outcomeColumn = "";
@@ -1249,6 +1251,7 @@ export default {
         this._pcaBeforeInst = null;
         this._pcaAfterInst = null;
         this._resizeTimer = null;
+        this._cancelSource = null;
         this._reqSeq = 0;
         this._isDestroyed = false;
         var self = this;
@@ -1259,8 +1262,12 @@ export default {
     mounted: function() {
         window.addEventListener("resize", this.handleWindowResize);
     },
+    deactivated: function() {
+        this.cancelAuditRequest();
+    },
     beforeDestroy: function() {
         this._isDestroyed = true;
+        this.cancelAuditRequest();
         window.removeEventListener("resize", this.handleWindowResize);
         if (this._resizeTimer) {
             clearTimeout(this._resizeTimer);
@@ -1287,12 +1294,26 @@ export default {
         handleOutcomeChange: function(val) {
             this.ensureFactorIncluded(val);
         },
+        cancelAuditRequest: function() {
+            this._reqSeq += 1;
+            if (this._cancelSource) {
+                try {
+                    this._cancelSource.cancel("BATCH_AUDIT_CANCELED");
+                } catch (e) {
+                    // Ignore cancellation cleanup errors
+                }
+                this._cancelSource = null;
+            }
+            this.loading = false;
+        },
         runAudit: function() {
             if (!this.canRunAudit) {
                 return;
             }
+            this.cancelAuditRequest();
             var self = this;
-            this._reqSeq += 1;
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
             var reqId = this._reqSeq;
             this.loading = true;
             this.errorMessage = "";
@@ -1308,11 +1329,12 @@ export default {
                 includePreview: Boolean(this.batchColumn)
             };
 
-            fetchBatchVarianceAudit(payload, { silentError: true })
+            fetchBatchVarianceAudit(payload, { silentError: true, cancelToken: source.token })
                 .then(function(resp) {
                     if (self._isDestroyed || reqId !== self._reqSeq) {
                         return;
                     }
+                    self._cancelSource = null;
                     self.loading = false;
                     var body = resp && resp.data ? resp.data : null;
                     if (!body || body.success !== true || !body.message) {
@@ -1332,9 +1354,10 @@ export default {
                     });
                 })
                 .catch(function(err) {
-                    if (self._isDestroyed || reqId !== self._reqSeq) {
+                    if (axios.isCancel(err) || self._isDestroyed || reqId !== self._reqSeq) {
                         return;
                     }
+                    self._cancelSource = null;
                     self.loading = false;
                     self.errorMessage = extractApiError(err, self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.compute_error"));
                 });

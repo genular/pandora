@@ -85,7 +85,7 @@
                 :key="'mqc-' + row.queueID"
                 class="mobile-queue-card"
                 :class="[
-                    getCardAccentClass(row.status),
+                    getCardAccentClass(row),
                     {
                         'is-selected': isQueueRowSelected(row),
                         'is-current': hasMetricValue(selectedQueueID) && String(selectedQueueID) === String(getRowQueueID(row)),
@@ -153,21 +153,39 @@
                     <el-tag
                         v-if="!(row.edit && row.edit.queueName)"
                         size="mini"
-                        :type="statusFilter(row.status, 'class')"
+                        :type="getRowStatusTagType(row)"
                         class="queue-status-tag mqc-status-tag"
+                        :class="{ 'is-queued-waiting': isWaitingInServerQueue(row) }"
                     >
-                        <span v-if="isActiveRunningStatus(row.status)" class="status-pulse-dot" aria-hidden="true"></span>
-                        <span>{{ statusFilter(row.status, "value") }}</span>
+                        <i v-if="isWaitingInServerQueue(row)" class="el-icon-time status-queue-icon" aria-hidden="true"></i>
+                        <span v-else-if="isActiveRunningStatus(row.status)" class="status-pulse-dot" aria-hidden="true"></span>
+                        <span>{{ getRowStatusLabel(row) }}</span>
                         <small v-if="shouldShowProgress(row)"> {{ computeProgressPercent(row) }}%</small>
                     </el-tag>
                 </div>
 
-                <!-- Optional slim 3px progress bar for active running tasks -->
-                <div v-if="isActiveRunningStatus(row.status)" class="mqc-progress-track" aria-hidden="true">
+                <!-- Optional slim 3px progress bar for active running tasks (or partially completed fair-share queued tasks) -->
+                <div
+                    v-if="isActivelyClaimedRunningRow(row) || (isWaitingInServerQueue(row) && computeProgressPercent(row) > 0)"
+                    class="mqc-progress-track"
+                    :class="{ 'is-queued': isWaitingInServerQueue(row) }"
+                    aria-hidden="true"
+                >
                     <div class="mqc-progress-fill" :style="{ width: computeProgressPercent(row) + '%' }"></div>
                 </div>
+                <div v-if="isWaitingInServerQueue(row)" class="queue-waiting-sub mqc-waiting-sub" @click.stop>
+                    <span class="queue-waiting-caption" :title="formatServerQueueCaption(row)">{{ formatServerQueueCaption(row) }}</span>
+                    <help-tooltip
+                        class="queue-waiting-help"
+                        :title="$t('views.dashboard.admin.components.QueueTable.server_queue.tooltip_title')"
+                        :content="$t('views.dashboard.admin.components.QueueTable.server_queue.tooltip_content')"
+                        :aria-label="$t('views.dashboard.admin.components.QueueTable.server_queue.tooltip_title')"
+                        placement="top"
+                        :max-width="300"
+                    />
+                </div>
                 <div
-                    v-if="row.progressSummary && row.progressSummary.activeModelLabel && isActiveRunningStatus(row.status)"
+                    v-else-if="row.progressSummary && row.progressSummary.activeModelLabel && isActivelyClaimedRunningRow(row)"
                     class="queue-active-sub mqc-active-sub"
                     :title="formatActiveProgressSubtitle(row.progressSummary)"
                 >{{ formatActiveProgressSubtitle(row.progressSummary) }}</div>
@@ -278,6 +296,7 @@
                         :loading="getTelemetryEntry(row.queueID).loading"
                         :error-message="getTelemetryEntry(row.queueID).error"
                         :fetched-at-ms="getTelemetryEntry(row.queueID).fetchedAtMs"
+                        :server-queue="row.serverQueue || null"
                         @refresh="loadQueueTelemetry(row.queueID, { silent: false })"
                     />
                 </div>
@@ -325,6 +344,7 @@
                             :loading="getTelemetryEntry(scope.row.queueID).loading"
                             :error-message="getTelemetryEntry(scope.row.queueID).error"
                             :fetched-at-ms="getTelemetryEntry(scope.row.queueID).fetchedAtMs"
+                            :server-queue="scope.row.serverQueue || null"
                             @refresh="loadQueueTelemetry(scope.row.queueID, { silent: false })"
                         />
                     </div>
@@ -436,8 +456,8 @@
                 align="center"
                 class-name="status-col"
                 :label="$t('views.dashboard.admin.components.QueueTable.table.header.status')"
-                :show-overflow-tooltip="true"
-                min-width="128"
+                :show-overflow-tooltip="false"
+                min-width="144"
                 prop="status"
                 :render-header="
                     (h, { column, store }) => {
@@ -447,13 +467,30 @@
             >
                 <template slot-scope="scope">
                     <div class="queue-status-cell">
-                        <el-tag size="mini" :type="statusFilter(scope.row.status, 'class')" class="queue-status-tag">
-                            <span v-if="isActiveRunningStatus(scope.row.status)" class="status-pulse-dot" aria-hidden="true"></span>
-                            <span>{{ statusFilter(scope.row.status, "value") }}</span>
+                        <el-tag
+                            size="mini"
+                            :type="getRowStatusTagType(scope.row)"
+                            class="queue-status-tag"
+                            :class="{ 'is-queued-waiting': isWaitingInServerQueue(scope.row) }"
+                        >
+                            <i v-if="isWaitingInServerQueue(scope.row)" class="el-icon-time status-queue-icon" aria-hidden="true"></i>
+                            <span v-else-if="isActiveRunningStatus(scope.row.status)" class="status-pulse-dot" aria-hidden="true"></span>
+                            <span>{{ getRowStatusLabel(scope.row) }}</span>
                             <small v-if="shouldShowProgress(scope.row)"> ({{ computeProgressPercent(scope.row) }}%)</small>
                         </el-tag>
+                        <div v-if="isWaitingInServerQueue(scope.row)" class="queue-waiting-sub" @click.stop>
+                            <span class="queue-waiting-caption" :title="formatServerQueueCaption(scope.row)">{{ formatServerQueueCaption(scope.row) }}</span>
+                            <help-tooltip
+                                class="queue-waiting-help"
+                                :title="$t('views.dashboard.admin.components.QueueTable.server_queue.tooltip_title')"
+                                :content="$t('views.dashboard.admin.components.QueueTable.server_queue.tooltip_content')"
+                                :aria-label="$t('views.dashboard.admin.components.QueueTable.server_queue.tooltip_title')"
+                                placement="top"
+                                :max-width="300"
+                            />
+                        </div>
                         <div
-                            v-if="scope.row.progressSummary && scope.row.progressSummary.activeModelLabel && isActiveRunningStatus(scope.row.status)"
+                            v-else-if="scope.row.progressSummary && scope.row.progressSummary.activeModelLabel && isActivelyClaimedRunningRow(scope.row)"
                             class="queue-active-sub"
                             :title="formatActiveProgressSubtitle(scope.row.progressSummary)"
                         >{{ formatActiveProgressSubtitle(scope.row.progressSummary) }}</div>
@@ -668,10 +705,11 @@
                                 <span
                                     v-if="hasMetricValue(activeQueueDisplay.status)"
                                     class="qdd-status-pill"
-                                    :class="'is-' + (statusFilter(activeQueueDisplay.status, 'class') || 'active')"
+                                    :class="'is-' + (getRowStatusTagType(activeQueueDisplay) || 'active')"
                                 >
-                                    <span v-if="isActiveRunningStatus(activeQueueDisplay.status)" class="status-pulse-dot" aria-hidden="true"></span>
-                                    <span>{{ statusFilter(activeQueueDisplay.status, "value") }}</span>
+                                    <i v-if="isWaitingInServerQueue(activeQueueDisplay)" class="el-icon-time status-queue-icon" aria-hidden="true"></i>
+                                    <span v-else-if="isActiveRunningStatus(activeQueueDisplay.status)" class="status-pulse-dot" aria-hidden="true"></span>
+                                    <span>{{ getRowStatusLabel(activeQueueDisplay) }}</span>
                                 </span>
                                 <span class="qdd-mode-pill" :class="'is-' + activeQueueDisplay.outcomeMode">
                                     {{ activeQueueDisplay.outcomeModeLabel }}
@@ -1320,6 +1358,7 @@ var EMPTY_TELEMETRY_ENTRY = Object.freeze({
 
 const ACTIVE_POLL_STATUSES = [0, 1, 3, 4, 8];
 const ACTIVE_RUNNING_STATUSES = [3, 4, 8];
+const WAITING_ELIGIBLE_STATUSES = [1, 3, 4, 8];
 const CANCELABLE_STATUSES = [0, 1, 3, 7];
 const ALLOWED_PAGE_SIZES = [10, 20, 30, 50];
 const DASH_SESSION_SCOPE = "dash";
@@ -1447,6 +1486,33 @@ export default {
             }
             return false;
         },
+        hasClaimedActiveTelemetryTargets: function() {
+            var i;
+            var qid;
+            var row;
+            for (i = 0; i < this.expandedQueueIds.length; i++) {
+                qid = this.expandedQueueIds[i];
+                row = this.findQueueRowById(qid);
+                if (row && ACTIVE_POLL_STATUSES.indexOf(Number(row.status)) !== -1 && !this.isRowTelemetryUnclaimed(row, qid)) {
+                    return true;
+                }
+            }
+            if (this.dialogQueueDetails) {
+                var detailsRow = this.activeQueueRow;
+                if (!detailsRow && this._activeDetailsQueueID !== null) {
+                    detailsRow = this.findQueueRowById(this._activeDetailsQueueID);
+                }
+                var detailsQid = detailsRow ? this.getRowQueueID(detailsRow) : this._activeDetailsQueueID;
+                if (
+                    detailsRow &&
+                    ACTIVE_POLL_STATUSES.indexOf(Number(detailsRow.status)) !== -1 &&
+                    !this.isRowTelemetryUnclaimed(detailsRow, detailsQid)
+                ) {
+                    return true;
+                }
+            }
+            return false;
+        },
         isAnyRowEditing() {
             return this.queueList.some(function (row) {
                 return Boolean(row && row.edit && row.edit.queueName === true);
@@ -1540,6 +1606,8 @@ export default {
                 modelsSuccess: sum && this.hasMetricValue(sum.modelsSuccess)
                     ? Number(sum.modelsSuccess)
                     : (row ? Number(row.modelsSuccess || 0) : 0),
+                serverQueue: (sum && sum.serverQueue) ? sum.serverQueue : (row && row.serverQueue ? row.serverQueue : null),
+                progressSummary: (sum && sum.progressSummary) ? sum.progressSummary : (row && row.progressSummary ? row.progressSummary : null),
             };
         },
         activeQueueConfigChips: function () {
@@ -1921,6 +1989,7 @@ export default {
         this._telemetryCancelTokens = {};
         this._telemetryReqSeqByQueueId = {};
         this._telemetryPoller = null;
+        this._telemetryPollTick = 0;
         this._silentInspectorSync = false;
         this.hydrateDashboardState();
     },
@@ -1954,13 +2023,15 @@ export default {
             immediate: false,
         });
 
-        // Live 2.5s telemetry polling while an active queue row is expanded or open in the Inspector modal
+        // Live 2.5s telemetry polling while claimed (throttled to 8s while waiting unclaimed in queue)
         var self = this;
         this._telemetryPoller = createVisibilityPoller({
             fn: function() {
                 return self.pollActiveTelemetry();
             },
-            interval: 2500,
+            getInterval: function() {
+                return self.hasClaimedActiveTelemetryTargets ? 2500 : 8000;
+            },
             shouldRun: function() {
                 return self.hasActiveTelemetryTargets;
             },
@@ -2124,6 +2195,71 @@ export default {
         },
         isActiveRunningStatus(status) {
             return ACTIVE_RUNNING_STATUSES.indexOf(Number(status)) !== -1;
+        },
+        isWaitingInServerQueue: function(row) {
+            if (!row) {
+                return false;
+            }
+            var st = Number(row.status);
+            if (WAITING_ELIGIBLE_STATUSES.indexOf(st) === -1) {
+                return false;
+            }
+            return Boolean(row.serverQueue && row.serverQueue.isClaimed === false);
+        },
+        isActivelyClaimedRunningRow: function(row) {
+            return Boolean(row && this.isActiveRunningStatus(row.status) && !this.isWaitingInServerQueue(row));
+        },
+        isRowTelemetryUnclaimed: function(row, queueId) {
+            if (this.isWaitingInServerQueue(row)) {
+                return true;
+            }
+            var entry = this.hasMetricValue(queueId) ? this.getTelemetryEntry(queueId) : null;
+            var tData = entry && entry.data ? entry.data : null;
+            return Boolean(tData && tData.serverQueue && tData.serverQueue.isClaimed === false);
+        },
+        getRowStatusTagType: function(row) {
+            if (this.isWaitingInServerQueue(row)) {
+                return "warning";
+            }
+            return this.statusFilter(row ? row.status : null, "class");
+        },
+        getRowStatusLabel: function(row) {
+            if (this.isWaitingInServerQueue(row)) {
+                return this.$t("views.dashboard.admin.components.QueueTable.server_queue.queued_label");
+            }
+            return this.statusFilter(row ? row.status : null, "value");
+        },
+        formatServerQueueCaption: function(row) {
+            var sq = row && row.serverQueue ? row.serverQueue : null;
+            if (!sq) {
+                return "";
+            }
+            var pos = Math.max(1, Number(sq.queuePosition) || 1);
+            var slots = Math.max(1, Number(sq.configuredSlots) || 1);
+            var active = Math.max(0, Number(sq.activeLeases) || 0);
+            var hasPartial = this.computeProgressPercent(row) > 0;
+            if (pos <= 1) {
+                return hasPartial
+                    ? this.$t("views.dashboard.admin.components.QueueTable.server_queue.yielded_next_in_line", {
+                          active: active,
+                          slots: slots,
+                      })
+                    : this.$t("views.dashboard.admin.components.QueueTable.server_queue.next_in_line", {
+                          active: active,
+                          slots: slots,
+                      });
+            }
+            return hasPartial
+                ? this.$t("views.dashboard.admin.components.QueueTable.server_queue.yielded_position_in_line", {
+                      position: pos,
+                      active: active,
+                      slots: slots,
+                  })
+                : this.$t("views.dashboard.admin.components.QueueTable.server_queue.position_in_line", {
+                      position: pos,
+                      active: active,
+                      slots: slots,
+                  });
         },
         formatActiveProgressSubtitle: function (summary) {
             if (!summary || !summary.activeModelLabel) {
@@ -2449,6 +2585,9 @@ export default {
                 });
         },
         pollActiveTelemetry: function() {
+            this._telemetryPollTick = (this._telemetryPollTick || 0) + 1;
+            var isThirdTick = this._telemetryPollTick % 3 === 0;
+            var now = Date.now();
             var promises = [];
             var i;
             var qid;
@@ -2457,6 +2596,13 @@ export default {
                 qid = this.expandedQueueIds[i];
                 row = this.findQueueRowById(qid);
                 if (row && ACTIVE_POLL_STATUSES.indexOf(Number(row.status)) !== -1) {
+                    if (this.isRowTelemetryUnclaimed(row, qid)) {
+                        var entry = this.getTelemetryEntry(qid);
+                        var sinceFetch = entry && entry.fetchedAtMs ? now - entry.fetchedAtMs : 8000;
+                        if (!isThirdTick && sinceFetch < 7500) {
+                            continue;
+                        }
+                    }
                     promises.push(this.loadQueueTelemetry(qid, { silent: true }));
                 }
             }
@@ -2466,7 +2612,10 @@ export default {
                     detailsRow = this.findQueueRowById(this._activeDetailsQueueID);
                 }
                 if (detailsRow && ACTIVE_POLL_STATUSES.indexOf(Number(detailsRow.status)) !== -1) {
-                    promises.push(this.refreshActiveInspectorSilently(this.getRowQueueID(detailsRow)));
+                    var detailsQid = this.getRowQueueID(detailsRow);
+                    if (!this.isRowTelemetryUnclaimed(detailsRow, detailsQid) || isThirdTick) {
+                        promises.push(this.refreshActiveInspectorSilently(detailsQid));
+                    }
                 }
             }
             return Promise.all(promises);
@@ -2489,6 +2638,9 @@ export default {
                 return false;
             }
             const pct = this.computeProgressPercent(row);
+            if (this.isWaitingInServerQueue(row)) {
+                return pct > 0;
+            }
             if (status === 6 && pct === 0) {
                 return false;
             }
@@ -2508,37 +2660,41 @@ export default {
             // Determine additional class based on status using a switch statement for clarity
             let statusClass = "";
             const status = Number(row.status);
-            switch (status) {
-                case 0: // Created
-                    statusClass = "created-row";
-                    break;
-                case 1: // User confirmed - and resamples active
-                    statusClass = "confirmed-active-row";
-                    break;
-                case 2: // User canceled - Inactive
-                    statusClass = "canceled-inactive-row";
-                    break;
-                case 3: // Marked for processing - cron job must pick it up
-                    statusClass = "marked-processing-row";
-                    break;
-                case 4: // R Processing
-                    statusClass = "processing-row";
-                    break;
-                case 5: // R Finished - Success
-                    statusClass = "success-row";
-                    break;
-                case 6: // R Finished - Errors
-                    statusClass = "error-row";
-                    break;
-                case 7: // User Paused
-                    statusClass = "paused-row";
-                    break;
-                case 8: // User resumed
-                    statusClass = "resumed-row";
-                    break;
-                default:
-                    statusClass = "unknown-status-row";
-                    break;
+            if (this.isWaitingInServerQueue(row)) {
+                statusClass = "queued-waiting-row";
+            } else {
+                switch (status) {
+                    case 0: // Created
+                        statusClass = "created-row";
+                        break;
+                    case 1: // User confirmed - and resamples active
+                        statusClass = "confirmed-active-row";
+                        break;
+                    case 2: // User canceled - Inactive
+                        statusClass = "canceled-inactive-row";
+                        break;
+                    case 3: // Marked for processing - cron job must pick it up
+                        statusClass = "marked-processing-row";
+                        break;
+                    case 4: // R Processing
+                        statusClass = "processing-row";
+                        break;
+                    case 5: // R Finished - Success
+                        statusClass = "success-row";
+                        break;
+                    case 6: // R Finished - Errors
+                        statusClass = "error-row";
+                        break;
+                    case 7: // User Paused
+                        statusClass = "paused-row";
+                        break;
+                    case 8: // User resumed
+                        statusClass = "resumed-row";
+                        break;
+                    default:
+                        statusClass = "unknown-status-row";
+                        break;
+                }
             }
 
             if ([4, 5, 6].indexOf(status) !== -1 && row.modelsSuccess > 0) {
@@ -3528,6 +3684,14 @@ export default {
             return entry[type];
         },
         computeProgressPercent(row) {
+            if (
+                row &&
+                row.progressSummary &&
+                typeof row.progressSummary.percent === "number" &&
+                isFinite(row.progressSummary.percent)
+            ) {
+                return Math.max(0, Math.min(100, Math.round(row.progressSummary.percent)));
+            }
             const pkgCount = row && Array.isArray(row.packages) ? row.packages.length : 0;
             const resamples = row && row.resamplesTotal ? Number(row.resamplesTotal) : 0;
             const denom = pkgCount * resamples;
@@ -3928,8 +4092,14 @@ export default {
             }));
             this.selectedQueueIDs = this.selectedQueueRows.map((item) => item.queueID);
         },
-        getCardAccentClass(status) {
-            const code = Number(status);
+        getCardAccentClass(rowOrStatus) {
+            if (rowOrStatus && typeof rowOrStatus === "object") {
+                if (this.isWaitingInServerQueue(rowOrStatus)) {
+                    return "is-warning";
+                }
+                rowOrStatus = rowOrStatus.status;
+            }
+            const code = Number(rowOrStatus);
             if (code === 5) {
                 return "is-completed";
             }
@@ -4330,6 +4500,18 @@ export default {
         line-height: 20px;
         height: 22px;
 
+        &.is-queued-waiting {
+            background-color: #fef3c7;
+            border-color: #fcd34d;
+            color: #92400e;
+        }
+
+        .status-queue-icon {
+            font-size: 11.5px;
+            line-height: 1;
+            flex: 0 0 auto;
+        }
+
         .status-pulse-dot {
             display: inline-block;
             width: 6px;
@@ -4558,6 +4740,10 @@ export default {
             background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
             transition: width 0.3s ease;
         }
+
+        &.is-queued .mqc-progress-fill {
+            background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+        }
     }
 
     .mqc-meta {
@@ -4715,6 +4901,10 @@ export default {
                 background-color: #fefce8;
             }
 
+            &.queued-waiting-row > td {
+                background-color: #fffdf5;
+            }
+
             &.resumed-row > td {
                 background-color: #eff6ff;
             }
@@ -4763,6 +4953,39 @@ export default {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .queue-waiting-sub {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        max-width: 100%;
+        margin-top: 3px;
+        font-size: 10.5px;
+        line-height: 1.3;
+        color: #92400e;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .queue-waiting-caption {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+    }
+
+    .queue-waiting-help /deep/ .pandora-help-trigger {
+        width: 14px;
+        height: 14px;
+        margin-left: 1px;
+        font-size: 11px;
+        color: #b45309;
+    }
+
+    .mqc-waiting-sub {
+        justify-content: flex-start;
+        margin-top: -1px;
     }
 
     .mqc-active-sub {
