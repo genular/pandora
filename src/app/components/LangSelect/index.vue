@@ -4,8 +4,20 @@
             <i class="fa fa-globe" aria-hidden="true"></i>
         </span>
         <el-dropdown-menu slot="dropdown" class="language-dropdown">
-            <el-dropdown-item v-for="lang in availableLanguages" :key="lang" :command="lang" :disabled="language === lang">
-                {{ $t("components.LangSelect.language." + lang) }}
+            <el-dropdown-item
+                v-for="item in languageOptions"
+                :key="item.code"
+                :command="item.code"
+                :disabled="language === item.code"
+                :class="{ 'is-active-lang': language === item.code }"
+            >
+                <span class="lang-item-row">
+                    <span class="lang-item-labels">
+                        <span class="lang-native">{{ item.nativeName }}</span>
+                        <span v-if="item.showLocalized" class="lang-localized"> · {{ item.localizedName }}</span>
+                    </span>
+                    <i v-if="language === item.code" class="el-icon-check lang-active-check" aria-hidden="true"></i>
+                </span>
             </el-dropdown-item>
         </el-dropdown-menu>
     </el-dropdown>
@@ -18,7 +30,35 @@ import elementEnLocale from "element-ui/lib/locale/lang/en";
  */
 import supportedLocales from "@/translations/files/langs.json";
 
-const ELEMENT_LOCALE_MAP = {
+var NATIVE_LANGUAGE_NAMES = {
+    ar: "العربية",
+    az: "Azərbaycan",
+    be: "Беларуская",
+    cs: "Čeština",
+    da: "Dansk",
+    de: "Deutsch",
+    en: "English",
+    et: "Eesti",
+    fr: "Français",
+    hr: "Hrvatski",
+    hu: "Magyar",
+    it: "Italiano",
+    ka: "ქართული",
+    lv: "Latviešu",
+    mn: "Монгол",
+    nl: "Nederlands",
+    no: "Norsk",
+    pl: "Polski",
+    ro: "Română",
+    ru: "Русский",
+    sk: "Slovenčina",
+    sr: "Српски",
+    tr: "Türkçe",
+    vi: "Tiếng Việt",
+    zh: "简体中文",
+};
+
+var ELEMENT_LOCALE_MAP = {
     ar: "ar",
     az: "az",
     cs: "cs-CZ",
@@ -46,16 +86,54 @@ const ELEMENT_LOCALE_MAP = {
 
 export default {
     computed: {
-        language() {
+        language: function () {
             return this.$store.getters.language;
         },
-        availableLanguages() {
-            return supportedLocales.filter((lang) => lang !== "ach");
+        availableLanguages: function () {
+            return this.languageOptions.map(function (item) {
+                return item.code;
+            });
         },
-        selectLanguageLabel() {
-            return this.$te("components.LangSelect.select_language")
-                ? this.$t("components.LangSelect.select_language")
-                : "Select language";
+        languageOptions: function () {
+            var self = this;
+            var activeLocale = (this.$i18n && this.$i18n.locale) || this.language || "en";
+            var items = supportedLocales
+                .filter(function (lang) {
+                    return lang !== "ach";
+                })
+                .map(function (code) {
+                    var key = "components.LangSelect.language." + code;
+                    var localized = self.$te(key) ? String(self.$t(key)) : code;
+                    var nativeName = NATIVE_LANGUAGE_NAMES[code] || localized;
+                    var showLocalized =
+                        Boolean(localized) &&
+                        localized.toLowerCase() !== nativeName.toLowerCase();
+                    return {
+                        code: code,
+                        nativeName: nativeName,
+                        localizedName: localized,
+                        showLocalized: showLocalized,
+                    };
+                });
+            items.sort(function (a, b) {
+                if (a.code === "en" && b.code !== "en") {
+                    return -1;
+                }
+                if (b.code === "en" && a.code !== "en") {
+                    return 1;
+                }
+                try {
+                    return a.localizedName.localeCompare(b.localizedName, activeLocale, {
+                        sensitivity: "base",
+                    });
+                } catch (e) {
+                    return a.localizedName.localeCompare(b.localizedName);
+                }
+            });
+            return items;
+        },
+        selectLanguageLabel: function () {
+            return this.$t("components.LangSelect.select_language");
         },
     },
     mounted() {
@@ -177,9 +255,49 @@ export default {
 }
 
 .language-dropdown {
-    max-height: 300px;
+    min-width: 230px;
+    max-height: 360px;
     overflow-y: auto;
     overflow-x: hidden;
+
+    .lang-item-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .lang-item-labels {
+        display: inline-flex;
+        align-items: baseline;
+        white-space: nowrap;
+    }
+
+    .lang-native {
+        font-weight: 500;
+        color: #1e293b;
+    }
+
+    .lang-localized {
+        font-size: 12px;
+        color: #64748b;
+    }
+
+    .lang-active-check {
+        color: #2563eb;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    > li.is-active-lang {
+        background-color: #eff6ff;
+
+        .lang-native {
+            color: #1d4ed8;
+            font-weight: 600;
+        }
+    }
 
     > li:hover {
         color: #35224a;

@@ -951,17 +951,27 @@ export function fetchAssistantStatus(params, extraConfig) {
  * @return {Promise}
  */
 export function sendAssistantChat(submitData, extraConfig) {
-    return request(
-        Object.assign(
-            {
-                url: baseUrlPath + "/system/assistant/chat",
-                method: "POST",
-                timeout: 155000,
-                data: submitData,
-            },
-            extraConfig
-        )
+    var activeLang = store && store.getters && store.getters.language ? String(store.getters.language) : "en";
+    var payload = Object.assign(
+        { language: activeLang },
+        submitData && typeof submitData === "object" ? submitData : {}
     );
+    var cfg = Object.assign(
+        {
+            url: baseUrlPath + "/system/assistant/chat",
+            method: "POST",
+            timeout: 155000,
+            data: payload,
+            headers: {
+                "Accept-Language": activeLang,
+            },
+        },
+        extraConfig
+    );
+    if (extraConfig && extraConfig.headers) {
+        cfg.headers = Object.assign({ "Accept-Language": activeLang }, extraConfig.headers);
+    }
+    return request(cfg);
 }
 
 function buildAssistantStreamError(status, data, fallbackMessage, retryAfterHeader) {
@@ -1083,9 +1093,12 @@ export function sendAssistantChatStream(submitData, handlers) {
         headers["Accept-Language"] = store.getters.language;
     }
 
-    var bodyPayload = Object.assign({}, submitData && typeof submitData === "object" ? submitData : {}, {
-        stream: true,
-    });
+    var activeLang = store && store.getters && store.getters.language ? String(store.getters.language) : "en";
+    var bodyPayload = Object.assign(
+        { language: activeLang },
+        submitData && typeof submitData === "object" ? submitData : {},
+        { stream: true }
+    );
     var serializedBody;
     try {
         serializedBody = JSON.stringify(bodyPayload);
