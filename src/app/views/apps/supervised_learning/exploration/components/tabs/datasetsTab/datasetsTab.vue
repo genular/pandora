@@ -38,7 +38,22 @@
                     </div>
 
                     <!-- Main queue Resamples Table -->
-                    <el-table ref="resamplesTable" v-loading="tableLoading.resamples" :data="displayResamples" :row-class-name="resamplesTableRowClass" @select-all="selectResample" @select="selectResample" row-key="resampleID" :border="false" style="width: 100%" size="medium">
+                    <div class="datasets-table-stage">
+                        <pandora-skeleton
+                            v-if="tableLoading.resamples && displayResamples.length === 0"
+                            variant="table"
+                            :rows="4"
+                            :columns="6"
+                            :aria-label="$t('globals.page_loading')"
+                        />
+                        <template v-else>
+                            <div v-if="tableLoading.resamples && displayResamples.length > 0" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                                <span class="pandora-refresh-pill">
+                                    <i class="el-icon-loading" aria-hidden="true"></i>
+                                    <span>{{ $t("globals.page_loading") }}</span>
+                                </span>
+                            </div>
+                            <el-table ref="resamplesTable" :class="{ 'pandora-stage-refreshing': tableLoading.resamples && displayResamples.length > 0 }" :data="displayResamples" :row-class-name="resamplesTableRowClass" @select-all="selectResample" @select="selectResample" row-key="resampleID" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection></el-table-column>
 
                         <el-table-column :fixed="isMobile ? false : true" min-width="136" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.resamples_table.header.ids')" prop="dataSource" :show-overflow-tooltip="true">
@@ -117,7 +132,9 @@
                                 </el-button-group>
                             </template>
                         </el-table-column>
-                    </el-table>
+                            </el-table>
+                        </template>
+                    </div>
                     <el-pagination background :small="isMobile" @size-change="paginateResamplesSizeChange" @current-change="paginateResamples" :current-page.sync="paginateResamplesData.currentPage" :page-sizes="[5, 10, 25, 50]" :page-size="paginateResamplesData.page_size" :layout="paginationLayout" :total="paginateResamplesData.total_items" :disabled="paginateResamplesData.total_items <= 5"></el-pagination>
                 </el-card>
             </el-col>
@@ -226,7 +243,22 @@
                     </div>
 
                     <!-- Model Details data -->
-                    <el-table ref="modelDetailsTable" v-loading="tableLoading.models" :data="displayModels" @select-all="handleModelsSelectionChange" @select="handleModelsSelectionChange" row-key="modelID" :empty-text="modelsTableEmptyText" :border="false" style="width: 100%" size="medium">
+                    <div class="datasets-table-stage">
+                        <pandora-skeleton
+                            v-if="tableLoading.models && displayModels.length === 0"
+                            variant="table"
+                            :rows="5"
+                            :columns="6"
+                            :aria-label="$t('globals.page_loading')"
+                        />
+                        <template v-else>
+                            <div v-if="tableLoading.models && displayModels.length > 0" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                                <span class="pandora-refresh-pill">
+                                    <i class="el-icon-loading" aria-hidden="true"></i>
+                                    <span>{{ $t("globals.page_loading") }}</span>
+                                </span>
+                            </div>
+                            <el-table ref="modelDetailsTable" :class="{ 'pandora-stage-refreshing': tableLoading.models && displayModels.length > 0 }" :data="displayModels" @select-all="handleModelsSelectionChange" @select="handleModelsSelectionChange" row-key="modelID" :empty-text="modelsTableEmptyText" :border="false" style="width: 100%" size="medium">
                         <el-table-column type="selection" width="48" :fixed="isMobile ? false : true" reserve-selection :selectable="checkModelsSelectionChange"></el-table-column>
                         <el-table-column
                             :fixed="isMobile ? false : true"
@@ -334,7 +366,9 @@
                                 <span v-else>N/A</span>
                             </template>
                         </el-table-column>
-                    </el-table>
+                            </el-table>
+                        </template>
+                    </div>
                     <el-pagination background :small="isMobile" @current-change="paginateModels" :current-page.sync="paginateModelsData.currentPage" :page-size="paginateModelsData.page_size" :layout="compactPaginationLayout" :total="paginateModelsData.total_items" :disabled="paginateModelsData.total_items <= 5"></el-pagination>
                 </el-card>
             </el-col>
@@ -991,6 +1025,7 @@ export default {
         this._lastSyncedModelsSig = "";
         this._explainReqCounter = 0;
         this._lastClosedLoopSyncSig = "";
+        this._isRestoringClasses = false;
     },
     mounted() {
         console.log("mounted: " + this.$options.name);
@@ -1456,8 +1491,94 @@ export default {
                 this.queueClassesDisplay = classes.slice(0, Math.min(5, classes.length));
             }
         },
+        getSelectedClassesScope: function (queueId, resampleId) {
+            var qid = parsePositiveInt(queueId) || this.getActiveQueueId();
+            var rid = parsePositiveInt(resampleId) || parsePositiveInt(this.selectedFeatureSetId);
+            if (!qid || !rid) {
+                return "";
+            }
+            return "exp:q" + String(qid) + ":r" + String(rid) + ":ds";
+        },
+        persistSelectedClasses: function (queueId, resampleId) {
+            if (this._isHydratingQueue || this._isRestoringClasses) {
+                return;
+            }
+            var scope = this.getSelectedClassesScope(queueId, resampleId);
+            if (!scope) {
+                return;
+            }
+            var raw = Array.isArray(this.selectedClasses) ? this.selectedClasses : [];
+            var clean = [];
+            var seen = Object.create(null);
+            for (var i = 0; i < raw.length && clean.length < 5; i++) {
+                var token = typeof raw[i] === "string" ? raw[i].trim() : "";
+                if (token && !seen[token]) {
+                    seen[token] = true;
+                    clean.push(token);
+                }
+            }
+            writeSessionState(scope, { selectedClasses: clean });
+        },
+        restoreSelectedClasses: function (queueId, resampleId) {
+            var scope = this.getSelectedClassesScope(queueId, resampleId);
+            var saved = scope ? readSessionState(scope, null) : null;
+            var savedList =
+                saved && typeof saved === "object" && !Array.isArray(saved) && Array.isArray(saved.selectedClasses)
+                    ? saved.selectedClasses
+                    : [];
+            var allClasses =
+                this.jobDetailsData &&
+                this.jobDetailsData.queueDetails &&
+                this.jobDetailsData.queueDetails.selectedOptions &&
+                Array.isArray(this.jobDetailsData.queueDetails.selectedOptions.classes)
+                    ? this.jobDetailsData.queueDetails.selectedOptions.classes
+                    : [];
+            var validByKey = Object.create(null);
+            for (var i = 0; i < allClasses.length; i++) {
+                var cls = allClasses[i];
+                if (cls && typeof cls.remapped === "string" && cls.remapped && Number(cls.unique) >= 2) {
+                    validByKey[cls.remapped] = cls;
+                }
+            }
+            var restored = [];
+            var restoredObjs = [];
+            var seen = Object.create(null);
+            for (var j = 0; j < savedList.length && restored.length < 5; j++) {
+                var key = typeof savedList[j] === "string" ? savedList[j].trim() : "";
+                if (key && validByKey[key] && !seen[key]) {
+                    seen[key] = true;
+                    restored.push(key);
+                    restoredObjs.push(validByKey[key]);
+                }
+            }
+            this._isRestoringClasses = true;
+            this.selectedClasses = restored;
+            if (restoredObjs.length > 0) {
+                var existingDisp = Array.isArray(this.queueClassesDisplay) ? this.queueClassesDisplay : [];
+                var dispMap = Object.create(null);
+                var mergedDisp = [];
+                var k;
+                for (k = 0; k < restoredObjs.length; k++) {
+                    dispMap[restoredObjs[k].remapped] = true;
+                    mergedDisp.push(restoredObjs[k]);
+                }
+                for (k = 0; k < existingDisp.length; k++) {
+                    if (existingDisp[k] && existingDisp[k].remapped && !dispMap[existingDisp[k].remapped]) {
+                        dispMap[existingDisp[k].remapped] = true;
+                        mergedDisp.push(existingDisp[k]);
+                    }
+                }
+                this.queueClassesDisplay = mergedDisp;
+            }
+            this.selectChangeClasses(restored, true);
+            this._isRestoringClasses = false;
+        },
         // When some class is selected create a dynamic distribution tab (never remove static core tabs!)
-        selectChangeClasses(selected) {
+        selectChangeClasses(selected, fromRestore) {
+            var isRestore = Boolean(fromRestore === true);
+            if (!isRestore) {
+                this.persistSelectedClasses();
+            }
             if (!this.hasDynamicDistributionTabs) {
                 return;
             }
@@ -1473,10 +1594,12 @@ export default {
 
             if (Array.isArray(selected) && selected.length > 0) {
                 if (selected.length > 5) {
-                    this.$message({
-                        message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.max_classes"),
-                        type: "warning"
-                    });
+                    if (!isRestore) {
+                        this.$message({
+                            message: this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.index.messages.max_classes"),
+                            type: "warning"
+                        });
+                    }
                     return;
                 }
                 // STEP 1: Add newly selected dynamic class tabs
@@ -1502,7 +1625,9 @@ export default {
                             isDynamicClass: true
                         };
                         currentTabs.push(template);
-                        this.activeDatasetSubTabName = template.key;
+                        if (!isRestore) {
+                            this.activeDatasetSubTabName = template.key;
+                        }
                     }
                 }
 
@@ -1519,7 +1644,7 @@ export default {
 
                 this.datasetsTabMapOptions = filteredTabs;
                 var activeStillPresent = filteredTabs.some((t) => t.key === this.activeDatasetSubTabName);
-                if (!activeStillPresent && filteredTabs.length > 0) {
+                if (!activeStillPresent && !isRestore && filteredTabs.length > 0) {
                     this.activeDatasetSubTabName = filteredTabs[0].key;
                 }
             } else {
@@ -1534,7 +1659,7 @@ export default {
                             return Object.assign({}, item);
                         });
                 var stillValid = this.datasetsTabMapOptions.some((t) => t.key === this.activeDatasetSubTabName);
-                if (!stillValid && this.datasetsTabMapOptions.length > 0) {
+                if (!stillValid && !isRestore && this.datasetsTabMapOptions.length > 0) {
                     this.activeDatasetSubTabName = this.datasetsTabMapOptions[0].key;
                 }
             }
@@ -1569,6 +1694,9 @@ export default {
             this._autoSelectedResampleId = null;
             this._userClearedResampleForQueue = null;
             this._lastClosedLoopSyncSig = "";
+            this._isRestoringClasses = true;
+            this.selectedClasses = [];
+            this._isRestoringClasses = false;
             this.explainFeaturesRequest = null;
         },
         isOnExplorationRoute() {
@@ -2168,6 +2296,9 @@ export default {
                 this._autoSelectedResampleId = null;
                 this.modelsExplicitlyCleared = false;
                 this.selectedFeatureSetId = 0;
+                this._isRestoringClasses = true;
+                this.selectedClasses = [];
+                this._isRestoringClasses = false;
                 this.activeModelsList = [];
                 this.displayModels = [];
                 this.selectedModels = [];
@@ -2228,6 +2359,7 @@ export default {
                 var wasHydrating = Boolean(init === true && this._isHydratingQueue);
                 this._userClearedResampleForQueue = null;
                 this.selectedFeatureSetId = row.resampleID;
+                this.restoreSelectedClasses(currentQueueId, row.resampleID);
                 this.$set(this.tableFilters, "modelDetailsTable", {});
                 this.$set(this.tableFiltersOrder, "modelDetailsTable", []);
 
@@ -3160,6 +3292,10 @@ export default {
 
     .el-table .success-row {
         background: #f0f9eb;
+    }
+
+    .datasets-table-stage {
+        position: relative;
     }
 
     .flud-selects {

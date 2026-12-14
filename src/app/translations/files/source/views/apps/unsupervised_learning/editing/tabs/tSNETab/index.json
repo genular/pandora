@@ -372,7 +372,10 @@
                   "grouping_na_error": "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
                   "feature_na_error": "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
                   "simon_columns_required": "Please select columns for SIMON cluster analysis.",
-                  "simon_weights_invalid": "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize)."
+                  "simon_weights_invalid": "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize).",
+                  "recovery_perplexity_applied": "Set t-SNE perplexity to {value} (auto-tune off) and re-running.",
+                  "recovery_preprocess_applied": "Added {method} preprocessing and re-running t-SNE.",
+                  "recovery_feature_cap_applied": "Capped input features to top {count} columns and re-running t-SNE."
                 }
               }
             }

@@ -4,10 +4,9 @@
  * data artifacts, offscreen ECharts SVG rendering (caller supplies `echartsLib`), and pure-JS
  * PKZIP bundle export via `zipBuilder` + `file-saver`.
  *
- * Strictly Babel-6 / ES5-compatible. NEVER imports `echarts` or `xlsx` directly!
+ * Strictly Babel-6 / ES5-compatible. NEVER imports `echarts`, `xlsx`, `zipBuilder`, or `file-saver` eagerly!
  */
-import { saveAs } from "file-saver";
-import { buildZipBlob } from "@/utils/zipBuilder";
+import { loadAsyncChunk } from "@/utils/chunkRecovery";
 import {
     getSessionState,
     generateMethodsMarkdown,
@@ -901,37 +900,71 @@ export function exportFigurePackZip(options) {
             mtime: now,
         });
 
-        var blob = buildZipBlob(entries);
-        var defaultName = "pandora_publication_bundle_" + formatBundleTimestamp(now) + ".zip";
-        var filename =
-            typeof opts.filename === "string" && opts.filename.trim()
-                ? opts.filename.trim()
-                : defaultName;
-        if (!/\.zip$/i.test(filename)) {
-            filename += ".zip";
-        }
+        var blobPromise = Promise.all([
+            loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "zip-builder" */ "@/utils/zipBuilder");
+            }),
+            opts.skipDownload
+                ? Promise.resolve(null)
+                : import(/* webpackChunkName: "file-saver" */ "file-saver").catch(function () {
+                      return null;
+                  }),
+        ]);
 
-        if (!opts.skipDownload) {
-            if (typeof saveAs === "function") {
-                try {
-                    saveAs(blob, filename);
-                } catch (e) {
+        return blobPromise.then(function (mods) {
+            var zipMod = mods[0];
+            var buildZipBlobFn =
+                zipMod && typeof zipMod.buildZipBlob === "function"
+                    ? zipMod.buildZipBlob
+                    : zipMod && zipMod.default && typeof zipMod.default.buildZipBlob === "function"
+                    ? zipMod.default.buildZipBlob
+                    : null;
+            if (!buildZipBlobFn) {
+                return Promise.reject(new Error("ZIP builder module unavailable."));
+            }
+
+            var saverMod = mods[1];
+            var saveAsFn =
+                saverMod && typeof saverMod.saveAs === "function"
+                    ? saverMod.saveAs
+                    : saverMod && typeof saverMod.default === "function"
+                    ? saverMod.default
+                    : saverMod && saverMod.default && typeof saverMod.default.saveAs === "function"
+                    ? saverMod.default.saveAs
+                    : null;
+
+            var blob = buildZipBlobFn(entries);
+            var defaultName = "pandora_publication_bundle_" + formatBundleTimestamp(now) + ".zip";
+            var filename =
+                typeof opts.filename === "string" && opts.filename.trim()
+                    ? opts.filename.trim()
+                    : defaultName;
+            if (!/\.zip$/i.test(filename)) {
+                filename += ".zip";
+            }
+
+            if (!opts.skipDownload) {
+                if (typeof saveAsFn === "function") {
+                    try {
+                        saveAsFn(blob, filename);
+                    } catch (e) {
+                        triggerBlobDownload(blob, filename);
+                    }
+                } else {
                     triggerBlobDownload(blob, filename);
                 }
-            } else {
-                triggerBlobDownload(blob, filename);
             }
-        }
 
-        var result = {
-            filename: filename,
-            fileCount: entries.length,
-            totalBytes: blob.size,
-        };
-        if (opts.returnBlob) {
-            result.blob = blob;
-        }
-        return result;
+            var result = {
+                filename: filename,
+                fileCount: entries.length,
+                totalBytes: blob.size,
+            };
+            if (opts.returnBlob) {
+                result.blob = blob;
+            }
+            return result;
+        });
     });
 }
 

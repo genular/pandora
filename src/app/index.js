@@ -21,6 +21,10 @@ import store from "./store";
 import i18n from "./translations"; // Internationalization
 import HelpTooltip from "@/components/HelpTooltip";
 Vue.component("HelpTooltip", HelpTooltip);
+import PandoraSkeleton from "@/components/PandoraSkeleton";
+Vue.component("pandora-skeleton", PandoraSkeleton);
+import PandoraRecoveryCard from "@/components/PandoraRecoveryCard";
+Vue.component("pandora-recovery-card", PandoraRecoveryCard);
 
 import "./errorLog"; // error log
 import "./routeguard"; // permission control

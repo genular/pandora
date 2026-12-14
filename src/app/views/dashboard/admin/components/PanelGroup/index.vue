@@ -1,54 +1,61 @@
 <template>
-    <el-row class="dashboard-inner-panel-group" :gutter="12" justify="center" v-loading="listLoading" :element-loading-text="$t('globals.page_loading')">
-        <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
-            <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-1 icon-tasks">
-                    <i class="fa fa-icon fa-database card-panel-icon" aria-hidden="true"></i>
+    <div class="dashboard-panel-group-wrap">
+        <pandora-skeleton
+            v-if="listLoading && !hasLoadedOnce"
+            variant="kpi"
+            :aria-label="$t('globals.page_loading')"
+        />
+        <el-row v-else class="dashboard-inner-panel-group" :gutter="12" justify="center">
+            <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
+                <div class="card-panel">
+                    <div class="card-panel-icon-wrapper icon-1 icon-tasks">
+                        <i class="fa fa-icon fa-database card-panel-icon" aria-hidden="true"></i>
+                    </div>
+                    <div class="card-panel-description">
+                        <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.title") }}</div>
+                        <count-to class="card-panel-num" :startVal="prevStatistics.total_queue" :endVal="statistics.total_queue" :duration="800"></count-to>
+                        <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.subtitle") }}</div>
+                    </div>
                 </div>
-                <div class="card-panel-description">
-                    <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="prevStatistics.total_queue" :endVal="statistics.total_queue" :duration="800"></count-to>
-                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.tasks.subtitle") }}</div>
+            </el-col>
+            <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
+                <div class="card-panel">
+                    <div class="card-panel-icon-wrapper icon-2 icon-datasets">
+                        <i class="fa fa-icon fa-filter card-panel-icon" aria-hidden="true"></i>
+                    </div>
+                    <div class="card-panel-description">
+                        <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.title") }}</div>
+                        <count-to class="card-panel-num" :startVal="prevStatistics.total_resamples" :endVal="statistics.total_resamples" :duration="800"></count-to>
+                        <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.subtitle") }}</div>
+                    </div>
                 </div>
-            </div>
-        </el-col>
-        <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
-            <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-2 icon-datasets">
-                    <i class="fa fa-icon fa-filter card-panel-icon" aria-hidden="true"></i>
+            </el-col>
+            <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
+                <div class="card-panel">
+                    <div class="card-panel-icon-wrapper icon-3 icon-models">
+                        <i class="fa fa-icon fa-area-chart card-panel-icon" aria-hidden="true"></i>
+                    </div>
+                    <div class="card-panel-description">
+                        <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.models.title") }}</div>
+                        <count-to class="card-panel-num" :startVal="prevStatistics.total_models" :endVal="statistics.total_models" :duration="800"></count-to>
+                        <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.models.subtitle") }}</div>
+                    </div>
                 </div>
-                <div class="card-panel-description">
-                    <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="prevStatistics.total_resamples" :endVal="statistics.total_resamples" :duration="800"></count-to>
-                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.datasets.subtitle") }}</div>
+            </el-col>
+            <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
+                <div class="card-panel">
+                    <div class="card-panel-icon-wrapper icon-4 icon-features">
+                        <i class="fa fa-icon fa-cog card-panel-icon" aria-hidden="true"></i>
+                    </div>
+                    <div class="card-panel-description">
+                        <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.features.title") }}</div>
+                        <count-to class="card-panel-num" :startVal="prevStatistics.total_features" :endVal="statistics.total_features" :duration="800"></count-to>
+                        <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.features.subtitle") }}</div>
+                    </div>
                 </div>
-            </div>
-        </el-col>
-        <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
-            <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-3 icon-models">
-                    <i class="fa fa-icon fa-area-chart card-panel-icon" aria-hidden="true"></i>
-                </div>
-                <div class="card-panel-description">
-                    <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.models.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="prevStatistics.total_models" :endVal="statistics.total_models" :duration="800"></count-to>
-                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.models.subtitle") }}</div>
-                </div>
-            </div>
-        </el-col>
-        <el-col :xs="12" :sm="12" :md="6" :lg="6" class="card-panel-col">
-            <div class="card-panel">
-                <div class="card-panel-icon-wrapper icon-4 icon-features">
-                    <i class="fa fa-icon fa-cog card-panel-icon" aria-hidden="true"></i>
-                </div>
-                <div class="card-panel-description">
-                    <div class="card-panel-text">{{ $t("views.dashboard.admin.components.PanelGroup.features.title") }}</div>
-                    <count-to class="card-panel-num" :startVal="prevStatistics.total_features" :endVal="statistics.total_features" :duration="800"></count-to>
-                    <div class="card-panel-sub">{{ $t("views.dashboard.admin.components.PanelGroup.features.subtitle") }}</div>
-                </div>
-            </div>
-        </el-col>
-    </el-row>
+            </el-col>
+        </el-row>
+    </div>
 </template>
 <script>
 import axios from "axios";
@@ -75,6 +82,7 @@ export default {
     data() {
         return {
             listLoading: true,
+            hasLoadedOnce: false,
             prevStatistics: {
                 total_queue: 0,
                 total_resamples: 0,
@@ -140,6 +148,7 @@ export default {
                             this.statistics = normalized;
                         }
                     }
+                    this.hasLoadedOnce = true;
                     if (this.listLoading === true) {
                         this.listLoading = false;
                     }
@@ -149,6 +158,7 @@ export default {
                         return;
                     }
                     console.log("==> Cannot get server stats: " + error);
+                    this.hasLoadedOnce = true;
                     this.listLoading = false;
                 });
         }

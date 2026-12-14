@@ -363,18 +363,24 @@
             </el-collapse>
 
             <!-- Error Banner -->
-            <el-alert
-                v-if="errorMessage && !loadingResults"
-                :title="errorMessage"
-                type="warning"
-                show-icon
-                :closable="true"
+            <pandora-recovery-card
+                v-if="(errorObj || errorMessage) && !loadingResults"
+                :error="errorObj || errorMessage"
+                :context="samRecoveryContext"
+                :compact="true"
+                :dismissible="true"
                 style="margin-bottom: 12px;"
-                @close="errorMessage = ''"
-            ></el-alert>
+                @dismiss="clearSamError"
+                @action="handleSamRecoveryAction"
+            />
 
-            <!-- 4 Quantitative SAM KPI Cards -->
-            <div v-if="hasSamResults" class="sam-kpi-grid">
+            <!-- 4 Quantitative SAM KPI Cards (or KPI shimmer on initial compute) -->
+            <pandora-skeleton
+                v-if="loadingResults && !hasSamResults"
+                variant="kpi"
+                :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.loading_title')"
+            />
+            <div v-else-if="hasSamResults" class="sam-kpi-grid" :class="{ 'pandora-stage-refreshing': loadingResults }">
                 <!-- Card 1: Significant Biomarkers -->
                 <div class="sam-kpi-card" :class="activeSlab.nCalled > 0 ? 'is-pos' : ''">
                     <div class="kpi-eyebrow">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.kpi.significant_eyebrow") }}</div>
@@ -458,9 +464,9 @@
 
             <!-- Interactive Chart Stage & Scoped Loading State -->
             <div class="sam-visual-stage">
-                <div v-if="loadingResults" class="samr-scoped-loading" role="status" aria-live="polite">
+                <div v-if="loadingResults" class="samr-scoped-loading" :class="{ 'is-refreshing': hasSamResults }" role="status" aria-live="polite">
                     <div class="loading-card">
-                        <i class="el-icon-loading loading-spinner"></i>
+                        <i class="el-icon-loading loading-spinner" aria-hidden="true"></i>
                         <div class="loading-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.loading_title") }}</div>
                         <div class="loading-elapsed">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.loading_elapsed", { elapsed: formattedElapsed }) }}</div>
                         <el-button size="mini" type="danger" plain round icon="el-icon-close" @click="cancelSAMJob(false)">
@@ -469,8 +475,16 @@
                     </div>
                 </div>
 
+                <pandora-skeleton
+                    v-if="loadingResults && !hasSamResults"
+                    variant="scatter"
+                    class="sam-initial-skeleton"
+                    :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.samrAnalysisTab.stage.loading_title')"
+                />
+
                 <sam-interactive-chart
-                    v-if="hasSamResults"
+                    v-else-if="hasSamResults"
+                    :class="{ 'pandora-stage-refreshing': loadingResults }"
                     :active-view="activeView"
                     :all-features="annotatedFeatures"
                     :delta-table="resultsData.delta_table"
@@ -497,7 +511,7 @@
             </div>
 
             <!-- Significant Biomarkers Table Card -->
-            <div v-if="hasSamResults" class="sam-table-card">
+            <div v-if="hasSamResults" class="sam-table-card" :class="{ 'pandora-stage-refreshing': loadingResults }">
                 <div class="sam-table-header">
                     <div class="table-title-cluster">
                         <span class="table-heading">
@@ -736,6 +750,7 @@ import { debounce, encodeJsonBase64 } from "@/utils/helpers";
 import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import { downloadTextBlob } from "@/utils/plotMedia";
 import { buildPlotCacheKey, readCachedPlotResponse, withPlotCache } from "@/utils/plotCache";
+import { extractStructuredError } from "@/utils/errorRecovery";
 import SamInteractiveChart from "./components/SamInteractiveChart";
 
 var SAM_PLOT_CACHE_ENDPOINT = "/analysis/other/sam/render-plot";
@@ -1026,6 +1041,7 @@ export default {
             loadingResults: false,
             exportingExcel: false,
             errorMessage: "",
+            errorObj: null,
             elapsedSec: 0,
             directionFilter: "ALL",
             tableSearch: "",
@@ -1055,6 +1071,16 @@ export default {
             var routeQid = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
             var storeQid = this.$store && this.$store.getters ? this.$store.getters.pandoraExplorationSelectedQueueID : null;
             return parsePositiveInt(qdId) || parsePositiveInt(routeQid) || parsePositiveInt(storeQid) || 0;
+        },
+        samRecoveryContext: function() {
+            return {
+                view: "exploration_sam",
+                queueId: this.effectiveQueueId,
+                resampleId: Number(this.selectedFeatureSetId) || 0,
+                outcomeMode: this.effectiveOutcomeMode,
+                responseType: this.settingsForm ? this.settingsForm.responseType_array : "",
+                allowRetry: Number(this.selectedFeatureSetId) > 0
+            };
         },
         selectedFeatureSetId: {
             get: function() {
@@ -2115,6 +2141,15 @@ export default {
                 });
             }
         },
+        clearSamError: function() {
+            this.errorMessage = "";
+            this.errorObj = null;
+        },
+        handleSamRecoveryAction: function(action) {
+            if (action && action.id === "retry") {
+                this.recalculateSAM();
+            }
+        },
         recalculateSAM: function() {
             var splitId = Number(this.selectedFeatureSetId) || 0;
             var cacheParams = this.buildSamCacheParams(splitId);
@@ -2153,6 +2188,7 @@ export default {
             var cacheKey = buildPlotCacheKey(userId, SAM_PLOT_CACHE_ENDPOINT, cacheParams);
 
             this.errorMessage = "";
+            this.errorObj = null;
             this.loadingResults = true;
             this.startElapsedTimer();
 
@@ -2182,14 +2218,19 @@ export default {
                     self.stopElapsedTimer();
                     var response = cacheRes && cacheRes.response ? cacheRes.response : cacheRes;
                     if (response && response.data && response.data.status === "success" && response.data.message) {
+                        self.errorObj = null;
                         self.applySamResponseMessage(splitId, response.data.message, cacheKey);
                     } else {
                         var errMsg =
                             response && response.data && typeof response.data.message === "string"
                                 ? response.data.message
                                 : self.$t("globals.errors.request_general");
-                        self.errorMessage = errMsg;
-                        self.$message({ message: errMsg, type: "warning" });
+                        self.errorObj = extractStructuredError(
+                            { response: response, message: errMsg },
+                            self.samRecoveryContext
+                        );
+                        self.errorMessage = self.errorObj.message || errMsg;
+                        self.$message({ message: self.errorMessage, type: "warning" });
                     }
                     self.loadingResults = false;
                 })
@@ -2203,9 +2244,11 @@ export default {
                     self._jobCancelSource = null;
                     self.stopElapsedTimer();
                     var fallbackMsg = self.$t("globals.errors.request_general");
-                    self.errorMessage = fallbackMsg;
+                    var errObj = extractStructuredError(error, self.samRecoveryContext);
+                    self.errorObj = errObj;
+                    self.errorMessage = errObj.message || fallbackMsg;
                     self.$message({
-                        message: fallbackMsg,
+                        message: self.errorMessage,
                         type: "error"
                     });
                     self.loadingResults = false;
@@ -2374,6 +2417,7 @@ export default {
                 this.cancelSAMJob(true);
             }
             this.errorMessage = "";
+            this.errorObj = null;
             this.directionFilter = "ALL";
             this.tableSearch = "";
             this.tablePage = 1;
@@ -2815,6 +2859,10 @@ export default {
     max-width: 100%;
 }
 
+.sam-initial-skeleton {
+    margin-bottom: 12px;
+}
+
 .samr-scoped-loading {
     position: absolute;
     top: 0;
@@ -2822,22 +2870,31 @@ export default {
     bottom: 0;
     left: 0;
     z-index: 15;
-    background: rgba(255, 255, 255, 0.86);
+    background: rgba(248, 250, 252, 0.34);
+    -webkit-backdrop-filter: blur(1.5px);
+    backdrop-filter: blur(1.5px);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 16px;
     border-radius: 12px;
 
+    &.is-refreshing {
+        background: rgba(248, 250, 252, 0.24);
+    }
+
     .loading-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 18px 22px;
+        background: rgba(255, 255, 255, 0.9);
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(203, 213, 225, 0.85);
+        border-radius: 12px;
+        padding: 14px 20px;
         text-align: center;
-        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
-        max-width: 310px;
-        width: 100%;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.09);
+        max-width: 290px;
+        width: auto;
+        min-width: 200px;
     }
 
     .loading-spinner {

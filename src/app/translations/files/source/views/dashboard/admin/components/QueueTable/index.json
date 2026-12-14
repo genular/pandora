@@ -59,6 +59,7 @@
 							"hide_telemetry": "Hide Telemetry",
 							"actions": {
 								"explore": "Explore",
+								"clone": "Clone & Tweak",
 								"pause": "Pause",
 								"resume": "Resume"
 							}
@@ -134,6 +135,10 @@
 								},
 								"start": {
 									"title": "Start queue"
+								},
+								"clone": {
+									"title": "Clone & Tweak",
+									"tooltip": "Open this task's dataset, columns, preprocessing, study design, and algorithms in Predictive Setup so you can tweak settings and re-run."
 								}
 							}
 						},

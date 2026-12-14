@@ -347,7 +347,17 @@
       "verification_failed": "Verification failed, please authenticate again",
       "codes": {
         "FILE_IN_ACTIVE_QUEUE": "This file cannot be modified or deleted while an active analysis task is queued or running on it. Wait for completion or pause or cancel the task first.",
-        "RATE_LIMITED": "Too many concurrent requests right now. Please wait a moment and try again."
+        "RATE_LIMITED": "Too many concurrent requests right now. Please wait a moment and try again.",
+        "DISK_FULL": "The server does not have enough free disk space to complete this operation safely.",
+        "OUTCOME_SINGLE_CLASS": "The selected outcome column has only a single unique class.",
+        "OUTCOME_TOO_MANY_CLASSES": "The selected outcome column has too many distinct values for classification.",
+        "OUTCOME_RARE_CLASS_UNSPLITABLE": "At least one outcome class has too few samples to split across train/test or CV folds.",
+        "GROUP_OUTCOME_CONFOUNDED": "The Subject / Donor blocking column is confounded with the outcome variable.",
+        "NO_VALID_PREDICTORS": "No valid numeric predictor columns remain after exclusions.",
+        "WIDE_MATRIX_CORR_CAP": "The feature matrix is too wide for dense correlation or ICA preprocessing.",
+        "TOO_MANY_FEATURES": "The selected feature count exceeds the safe interactive limit.",
+        "CLIENT_ABORTED": "The request was cancelled before finishing.",
+        "WORKER_CRASH": "The isolated compute worker exited unexpectedly."
       }
     },
     "performanceVariables": {

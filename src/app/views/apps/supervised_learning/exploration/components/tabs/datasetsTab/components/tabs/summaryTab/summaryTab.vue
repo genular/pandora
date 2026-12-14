@@ -85,20 +85,26 @@
             <div
                 class="summary-stage-grid"
                 :class="{ 'is-split': stageView === 'split' }"
-                v-loading="loading && stageView === 'interactive' && Boolean(structuredData)"
-                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.updating')"
             >
                 <div v-if="stageView === 'interactive' || stageView === 'split'" class="stage-col">
-                    <summary-interactive-chart
-                        v-if="structuredData && enrichedModelsSummary.length > 0"
-                        :structured="structuredData"
-                        :models-list="enrichedModelsSummary"
-                        :active-metric="effectiveActiveMetric"
-                        :active-view="activeView"
-                        :outcome-mode="effectiveOutcomeMode"
-                        :queue-id="effectiveQueueId"
-                        :resample-id="selectedFeatureSetId"
-                    ></summary-interactive-chart>
+                    <div v-if="structuredData && enrichedModelsSummary.length > 0" class="summary-interactive-stage">
+                        <div v-if="loading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                            <span class="pandora-refresh-pill">
+                                <i class="el-icon-loading" aria-hidden="true"></i>
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.updating") }}</span>
+                            </span>
+                        </div>
+                        <summary-interactive-chart
+                            :class="{ 'pandora-stage-refreshing': loading }"
+                            :structured="structuredData"
+                            :models-list="enrichedModelsSummary"
+                            :active-metric="effectiveActiveMetric"
+                            :active-view="activeView"
+                            :outcome-mode="effectiveOutcomeMode"
+                            :queue-id="effectiveQueueId"
+                            :resample-id="selectedFeatureSetId"
+                        ></summary-interactive-chart>
+                    </div>
 
                     <plot-viewer
                         v-else
@@ -120,6 +126,7 @@
                 <div v-if="stageView === 'publication' || stageView === 'split'" class="stage-col">
                     <plot-viewer
                         :src="boxplotUrl"
+                        :svg-hash="boxplotSvgHash"
                         :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.pub_title')"
                         filename="summaryTab_boxplot"
                         :alt="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.stage.pub_alt')"
@@ -221,8 +228,15 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, parsePositiveInt, sanitizeScalarObject } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
-import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    decodeBase64Utf8,
+    downloadPlotSvgAsset,
+    isPlotAssetRef,
+    makePlotSvgResolver,
+    resolvePlotMediaSlot
+} from "@/utils/plotMedia";
+import { deleteCachedPlotResponse, withPlotCache } from "@/utils/plotCache";
 import SummaryInteractiveChart from "./components/SummaryInteractiveChart";
 
 var METRIC_SHORT_LABEL_KEYS = {
@@ -390,6 +404,7 @@ export default {
         return {
             loading: false,
             boxplotUrl: "",
+            boxplotSvgHash: "",
             hasBoxplotSvg: false,
             isPlotCached: false,
             plotCachedAt: 0,
@@ -855,6 +870,7 @@ export default {
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
+        this._isDestroyed = false;
         this._isViewActive = Boolean(this.isActive);
         this._isDirty = false;
         this._savedScrollState = { differencesScrollTop: 0, summaryScrollTop: 0 };
@@ -905,6 +921,7 @@ export default {
         this.cancelSummaryRequest(true);
     },
     beforeDestroy: function() {
+        this._isDestroyed = true;
         if (this._debouncedPersistScroll && typeof this._debouncedPersistScroll.clear === "function") {
             this._debouncedPersistScroll.clear();
         }
@@ -936,7 +953,8 @@ export default {
             this.activeView = vDef.key;
         },
         resolveBoxplotSvg: function() {
-            return this._svgStore && this._svgStore.boxplot ? this._svgStore.boxplot : "";
+            var target = this.boxplotSvgHash || (this._svgStore && this._svgStore.boxplot ? this._svgStore.boxplot : "");
+            return makePlotSvgResolver(target)();
         },
         getStorageScope: function() {
             var qid = this.effectiveQueueId;
@@ -999,6 +1017,7 @@ export default {
             }
             this._svgStore = Object.create(null);
             this.boxplotUrl = "";
+            this.boxplotSvgHash = "";
             this.hasBoxplotSvg = false;
             this.isPlotCached = false;
             this.plotCachedAt = 0;
@@ -1039,21 +1058,23 @@ export default {
             this._debouncedFetch();
         },
         downloadPlotImage: function(imageType) {
-            var svgB64 = this._svgStore ? this._svgStore[imageType] : "";
-            if (!svgB64) {
+            var self = this;
+            var target = (imageType === "boxplot" && this.boxplotSvgHash) || (this._svgStore ? this._svgStore[imageType] : "");
+            if (!target) {
                 return;
             }
-            var ok = downloadBase64Svg(svgB64, this.$options.name + "_" + imageType + ".svg");
-            if (!ok) {
-                this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.export_svg_error"));
-            }
+            downloadPlotSvgAsset(target, this.$options.name + "_" + imageType + ".svg").then(function(ok) {
+                if (!ok && self.$message) {
+                    self.$message.error(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.export_svg_error"));
+                }
+            });
         },
         redrawImage: function(forceRefresh) {
             if (!this.isTabDisabled) {
                 this.handleFetchSummaryPlots(forceRefresh === true);
             }
         },
-        handleFetchSummaryPlots: function(forceRefresh) {
+        handleFetchSummaryPlots: function(forceRefresh, _isStaleRetry) {
             if (!this.selectedFeatureSetId || this.selectedModelsIDs.length < this.minRequiredModels) {
                 return;
             }
@@ -1093,28 +1114,64 @@ export default {
                 { forceRefresh: shouldForce, userId: userId }
             )
                 .then(function(result) {
-                    if (reqSeq !== self._reqSeq) {
+                    if (self._isDestroyed || reqSeq !== self._reqSeq) {
                         return;
                     }
-                    self._cancelSource = null;
                     var response = result && result.response ? result.response : result;
                     var wasCached = Boolean(result && result.cached);
                     var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
                     var respData = response && response.data ? response.data.message : null;
 
-                    self.clearPlotAssets();
-                    var nextSummaryText = "";
-                    var nextDiffText = "";
-                    var nextStructured = null;
+                    if (!respData || typeof respData !== "object") {
+                        self._cancelSource = null;
+                        self.clearPlotAssets();
+                        self.errorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.no_data");
+                        self.structuredData = null;
+                        self.summaryInfo = EMPTY_INFO;
+                        self.loading = false;
+                        return;
+                    }
 
-                    if (respData && typeof respData === "object") {
-                        if (typeof respData.boxplot_png === "string" && respData.boxplot_png.length >= 15 && isValidPlotPayload(respData.boxplot_png)) {
-                            self.boxplotUrl = self._blobRegistry.fromBase64(respData.boxplot_png, "image/png");
+                    var rawPng = isPlotAssetRef(respData.boxplot_png)
+                        ? respData.boxplot_png
+                        : (typeof respData.boxplot_png === "string" && respData.boxplot_png.length >= 15 ? respData.boxplot_png : "");
+                    var rawSvg = isPlotAssetRef(respData.boxplot)
+                        ? respData.boxplot
+                        : (typeof respData.boxplot === "string" && respData.boxplot.length >= 15 ? respData.boxplot : "");
+                    var nextRegistry = createBlobRegistry();
+
+                    return resolvePlotMediaSlot(rawPng, rawSvg, nextRegistry, { cancelToken: source.token }).then(function(slot) {
+                        if (self._isDestroyed || reqSeq !== self._reqSeq) {
+                            nextRegistry.revokeAll();
+                            return;
                         }
-                        if (typeof respData.boxplot === "string" && respData.boxplot.length >= 15 && isValidPlotPayload(respData.boxplot)) {
-                            self._svgStore.boxplot = respData.boxplot;
-                            self.hasBoxplotSvg = true;
+                        if (slot && slot.stale404 && wasCached && _isStaleRetry !== true) {
+                            nextRegistry.revokeAll();
+                            self._cancelSource = null;
+                            return deleteCachedPlotResponse("/plots/summary/render-plot", cacheKeyParams, userId)
+                                .then(function() {
+                                    if (!self._isDestroyed && reqSeq === self._reqSeq) {
+                                        self.handleFetchSummaryPlots(true, true);
+                                    }
+                                })
+                                .catch(function() {
+                                    if (!self._isDestroyed && reqSeq === self._reqSeq) {
+                                        self.handleFetchSummaryPlots(true, true);
+                                    }
+                                });
                         }
+
+                        self._cancelSource = null;
+                        if (self._blobRegistry) {
+                            self._blobRegistry.revokeAll(450);
+                        }
+                        self._blobRegistry = nextRegistry;
+                        self._svgStore = Object.create(null);
+
+                        var nextSummaryText = "";
+                        var nextDiffText = "";
+                        var nextStructured = null;
+
                         if (respData.info && typeof respData.info === "object") {
                             if (typeof respData.info.summary === "string" && respData.info.summary.length > 0) {
                                 nextSummaryText = decodeBase64Utf8(respData.info.summary);
@@ -1127,37 +1184,39 @@ export default {
                             nextStructured = respData.structured;
                         }
 
-                        if (!self.boxplotUrl && self._svgStore.boxplot) {
-                            self.boxplotUrl = self._blobRegistry.fromBase64(self._svgStore.boxplot, "image/svg+xml");
+                        self.boxplotUrl = slot && slot.url ? slot.url : "";
+                        self.boxplotSvgHash = slot && slot.svgHash ? slot.svgHash : "";
+                        if (!self.boxplotSvgHash && typeof rawSvg === "string" && rawSvg) {
+                            self._svgStore.boxplot = rawSvg;
                         }
+                        self.hasBoxplotSvg = Boolean((slot && slot.hasSvg) || self.boxplotSvgHash || (self._svgStore && self._svgStore.boxplot));
+
                         if (!self.boxplotUrl && !nextStructured) {
                             self.errorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.generate_failed");
                         }
                         self.isPlotCached = wasCached && Boolean(self.boxplotUrl || nextStructured);
                         self.plotCachedAt = self.isPlotCached ? cachedAt : 0;
-                    } else {
-                        self.errorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.summaryTab.messages.no_data");
-                    }
 
-                    self.structuredData = nextStructured;
-                    if (nextStructured && Array.isArray(nextStructured.metrics) && nextStructured.metrics.length > 0) {
-                        if (!self.activeMetric || nextStructured.metrics.indexOf(self.activeMetric) === -1) {
-                            self.activeMetric = String(nextStructured.primaryMetric || nextStructured.metrics[0]);
+                        self.structuredData = nextStructured;
+                        if (nextStructured && Array.isArray(nextStructured.metrics) && nextStructured.metrics.length > 0) {
+                            if (!self.activeMetric || nextStructured.metrics.indexOf(self.activeMetric) === -1) {
+                                self.activeMetric = String(nextStructured.primaryMetric || nextStructured.metrics[0]);
+                            }
                         }
-                    }
 
-                    self.summaryInfo = Object.freeze({
-                        summary: nextSummaryText,
-                        differences: nextDiffText
+                        self.summaryInfo = Object.freeze({
+                            summary: nextSummaryText,
+                            differences: nextDiffText
+                        });
+                        self.restoreSummaryScroll();
+                        self.loading = false;
                     });
-                    self.restoreSummaryScroll();
-                    self.loading = false;
                 })
                 .catch(function(error) {
                     if (axios.isCancel(error)) {
                         return;
                     }
-                    if (reqSeq !== self._reqSeq) {
+                    if (self._isDestroyed || reqSeq !== self._reqSeq) {
                         return;
                     }
                     self._cancelSource = null;
@@ -1429,6 +1488,10 @@ export default {
 .stage-col {
     min-width: 0;
     max-width: 100%;
+}
+
+.summary-interactive-stage {
+    position: relative;
 }
 
 .raw-console-collapse {

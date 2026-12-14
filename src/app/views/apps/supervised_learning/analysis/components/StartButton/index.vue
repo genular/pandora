@@ -4,6 +4,16 @@
             <i class="el-icon-warning-outline regime-advisory-icon" aria-hidden="true"></i>
             <span class="regime-advisory-text">{{ regimeAdvisoryText }}</span>
         </div>
+        <pandora-recovery-card
+            v-if="validationRecoveryDescriptor !== null"
+            class="start-recovery-card"
+            :descriptor="validationRecoveryDescriptor"
+            :context="validationRecoveryContext"
+            :dismissible="true"
+            :busy-action-id="recoveryBusyActionId"
+            @action="handleRecoveryAction($event, false)"
+            @dismiss="clearValidationRecovery"
+        />
         <el-row type="flex" align="middle" class="is-responsive-wrap">
             <el-col :xs="{ span: 24, offset: 0 }" :sm="{ span: 24, offset: 0 }" :md="{ span: 14, offset: 10 }">
                 <div class="validate-bar">
@@ -146,6 +156,17 @@
                 <p class="confirm-dialog-footer-note confirm-dialog-footer-ask">
                     {{ $t("views.apps.supervised_learning.analysis.components.StartButton.dialogs.confirm.footer_2") }}
                 </p>
+                <pandora-recovery-card
+                    v-if="submitRecoveryDescriptor !== null"
+                    class="submit-recovery-card"
+                    :descriptor="submitRecoveryDescriptor"
+                    :context="submitRecoveryContext"
+                    :compact="true"
+                    :dismissible="true"
+                    :busy-action-id="recoveryBusyActionId"
+                    @action="handleRecoveryAction($event, true)"
+                    @dismiss="clearSubmitRecovery"
+                />
             </div>
             <span slot="footer" class="dialog-footer">
                 <el-button
@@ -260,6 +281,7 @@ import axios from "axios";
 import { sortAlphaNum, findObjectIndexByKey, removeDuplicateObjectsByKey } from "@/utils/helpers";
 import {
     getSimonPreAnalysisDetails as ApiGetSimonPreAnalysisDetails,
+    submitDatasetQueueTask as ApiSubmitDatasetQueueTask,
     cancelDatasetQueueTask as ApiCancelDatasetQueueTask,
     genarateFileDownloadLink as ApiGenarateFileDownloadLink,
     getSimonHeaderSuggest as ApiGetSimonHeaderSuggest,
@@ -269,6 +291,7 @@ import clipboard from "@/utils/clipboard";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { downloadItemsTemplate } from "@/utils/templates";
 import queueWatcherBus from "@/utils/queueWatcherBus";
+import { buildRecoveryDescriptor } from "@/utils/errorRecovery";
 import { computeRegimeAdvice } from "../PackageSelection/regimeAdvisor";
 
 function normalizeSubmitColumn(col) {
@@ -437,12 +460,21 @@ export default {
             validationIssueMessages: [],
             invalidColumnsList: [],
 
+            validationRecoveryError: null,
+            validationRecoveryDescriptor: null,
+            validationRecoveryContext: null,
+            submitRecoveryError: null,
+            submitRecoveryDescriptor: null,
+            submitRecoveryContext: null,
+            recoveryBusyActionId: "",
+
             datasetResamples: [],
             datasetQueueID: 0,
             datasetQueueSparsity: false,
 
             submitJobForm: {
                 selectedFiles: [],
+                filterFeatures: false,
                 selectedFeatures: [],
                 excludeFeatures: [],
                 selectedOutcome: [],
@@ -929,45 +961,381 @@ export default {
                     console.log(error);
                 });
         },
+        buildRecoveryContext: function (surface) {
+            var firstFile =
+                Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+            return {
+                view: "predictive_setup",
+                surface: surface || "pre_analysis",
+                fileId: firstFile && firstFile.id ? firstFile.id : null,
+                queueId: this.datasetQueueID > 0 ? this.datasetQueueID : null,
+                allowRetry: true,
+                allowAskAssistant: true,
+            };
+        },
+        clearValidationRecovery: function () {
+            this.validationRecoveryError = null;
+            this.validationRecoveryDescriptor = null;
+            this.validationRecoveryContext = null;
+        },
+        clearSubmitRecovery: function () {
+            this.submitRecoveryError = null;
+            this.submitRecoveryDescriptor = null;
+            this.submitRecoveryContext = null;
+        },
+        applyMedianImputePreProcess: function () {
+            var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+            var next = current.filter(function (item) {
+                return item !== "bagImpute" && item !== "knnImpute";
+            });
+            if (next.indexOf("medianImpute") === -1) {
+                next.push("medianImpute");
+            }
+            this.selectedPreProcess = next;
+        },
+        applyNzvPreProcess: function () {
+            var current = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+            if (current.indexOf("nzv") === -1) {
+                current.push("nzv");
+            }
+            this.selectedPreProcess = current;
+        },
+        applyTopFeatureCapFix: function (capCount, errorCode) {
+            var cap = Number(capCount);
+            if (!isFinite(cap) || cap <= 0) {
+                cap = 200;
+            }
+            if (errorCode === "WIDE_MATRIX_CORR_CAP") {
+                var pp = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess : [];
+                var cleanedPp = pp.filter(function (m) {
+                    return m !== "corr" && m !== "ica";
+                });
+                if (cleanedPp.length !== pp.length) {
+                    this.selectedPreProcess = cleanedPp;
+                    this.$message({
+                        type: "info",
+                        message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.removed_wide_corr_revalidating"),
+                    });
+                    return true;
+                }
+            }
+
+            if (!this.filterFeatures && Array.isArray(this.selectedFeatures) && this.selectedFeatures.length > cap) {
+                this.selectedFeatures = this.selectedFeatures.slice(0, cap);
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.applied_feature_cap_revalidating", {
+                        count: cap,
+                    }),
+                });
+                return true;
+            }
+
+            var avail = Array.isArray(this.avaliableFeatures) ? this.avaliableFeatures : [];
+            if (avail.length > 0) {
+                var excludedKeys = Object.create(null);
+                var roleLists = [
+                    this.selectedOutcome,
+                    this.selectedClasses,
+                    this.selectedFormula,
+                    this.timeSeriesDate,
+                    this.survivalTimeColumn,
+                    this.groupColumn,
+                    this.batchColumn,
+                    this.residualizeCovariates,
+                    this.excludeFeatures,
+                ];
+                for (var r = 0; r < roleLists.length; r++) {
+                    var rl = Array.isArray(roleLists[r]) ? roleLists[r] : [];
+                    for (var j = 0; j < rl.length; j++) {
+                        if (rl[j] && typeof rl[j].position !== "undefined") {
+                            excludedKeys[String(rl[j].position)] = true;
+                        }
+                    }
+                }
+                var capped = [];
+                for (var i = 0; i < avail.length && capped.length < cap; i++) {
+                    var f = avail[i];
+                    if (f && typeof f.position !== "undefined" && !excludedKeys[String(f.position)]) {
+                        capped.push(f);
+                    }
+                }
+                if (capped.length > 0) {
+                    this.filterFeatures = false;
+                    var self = this;
+                    this.$nextTick(function () {
+                        self.selectedFeatures = capped;
+                        self.$message({
+                            type: "info",
+                            message: self.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.applied_feature_cap_revalidating", {
+                                count: capped.length,
+                            }),
+                        });
+                        self.$nextTick(function () {
+                            self.validateJob();
+                        });
+                    });
+                    return false;
+                }
+            }
+            return false;
+        },
+        handleRecoveryAction: function (action, fromSubmitDialog) {
+            if (!action || !action.id) {
+                return;
+            }
+            var actionId = String(action.id);
+            var patch = action.fixPatch && typeof action.fixPatch === "object" ? action.fixPatch : null;
+            var errCode = action.code ? String(action.code) : "";
+            var self = this;
+
+            if (actionId === "retry") {
+                action.handled = true;
+                if (fromSubmitDialog) {
+                    this.clearSubmitRecovery();
+                    this.onClickProcessTask();
+                } else {
+                    this.clearValidationRecovery();
+                    this.validateJob();
+                }
+                return;
+            }
+
+            if (actionId === "open_dashboard" || actionId === "open_workspace") {
+                action.handled = true;
+                if (this.submissionVisible) {
+                    this.submissionVisible = false;
+                }
+                var targetPath = actionId === "open_dashboard" ? "/dashboard" : "/workspace/index";
+                if (this.$router && typeof this.$router.push === "function") {
+                    var nav = this.$router.push({ path: targetPath });
+                    if (nav && typeof nav.catch === "function") {
+                        nav.catch(function () {});
+                    }
+                }
+                return;
+            }
+
+            if (actionId === "focus_outcome") {
+                action.handled = true;
+                this.$emit("focus-outcome");
+                return;
+            }
+
+            // 1. Switch to Regression
+            if (actionId === "switch_to_regression" || (patch && patch.outcomeMode === "regression")) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                this.$store.dispatch("setSimonAnalysisOutcomeMode", "regression");
+                this.$store.dispatch("setSimonAnalysisImbalanceSampling", "none");
+                this.$store.dispatch("setSimonAnalysisPermuteLabels", false);
+                this.$nextTick(function () {
+                    var pkgs = self.$store.getters.pandoraSelectedPackages || [];
+                    var hasAny = pkgs.length > 0;
+                    var hasDisabled = pkgs.some(function (p) {
+                        return p && p.disabled === true;
+                    });
+                    if (hasAny && !hasDisabled) {
+                        self.$message({
+                            type: "info",
+                            message: self.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.switched_regression_revalidating"),
+                        });
+                        self.validateJob();
+                    } else {
+                        self.$message({
+                            type: "info",
+                            message: self.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.switched_regression_pick_models"),
+                        });
+                    }
+                });
+                return;
+            }
+
+            // 2. Reduce CV folds
+            if (actionId === "reduce_cv_folds" || (patch && patch.cvConfig && typeof patch.cvConfig === "object")) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                var nextCv = patch && patch.cvConfig ? patch.cvConfig : { method: "cv", folds: 3, repeats: 1 };
+                this.$store.dispatch("setSimonCvConfig", nextCv);
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.reduced_cv_folds_revalidating", {
+                        folds: nextCv.folds || 3,
+                    }),
+                });
+                this.$nextTick(function () {
+                    self.validateJob();
+                });
+                return;
+            }
+
+            // 3. Clear Subject / Donor Group Column
+            if (actionId === "clear_group_column" || (patch && Array.isArray(patch.groupColumn))) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                this.$store.dispatch("setSimonAnalysisGroupColumn", []);
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.cleared_group_column_revalidating"),
+                });
+                this.$nextTick(function () {
+                    self.validateJob();
+                });
+                return;
+            }
+
+            // 4. Reset Predictor Filters (clear exclude + enable ALL)
+            if (actionId === "reset_predictor_filters" || (patch && (patch.clearExcludeFeatures === true || patch.filterFeatures === true))) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                this.excludeFeatures = [];
+                this.filterFeatures = true;
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.reset_predictors_revalidating"),
+                });
+                this.$nextTick(function () {
+                    self.validateJob();
+                });
+                return;
+            }
+
+            // 5. Apply Median Impute
+            if (
+                actionId === "apply_median_impute" ||
+                (patch && Array.isArray(patch.addPreProcess) && patch.addPreProcess.indexOf("medianImpute") !== -1)
+            ) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                this.applyMedianImputePreProcess();
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.added_median_impute_revalidating"),
+                });
+                this.$nextTick(function () {
+                    self.validateJob();
+                });
+                return;
+            }
+
+            // 6. Apply NZV filter
+            if (
+                actionId === "apply_nzv" ||
+                (patch && Array.isArray(patch.addPreProcess) && patch.addPreProcess.indexOf("nzv") !== -1)
+            ) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                this.applyNzvPreProcess();
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.added_nzv_revalidating"),
+                });
+                this.$nextTick(function () {
+                    self.validateJob();
+                });
+                return;
+            }
+
+            // 7. Increase model processing time limit
+            if (actionId === "increase_time_limit" || (patch && typeof patch.timeLimitMultiplier === "number")) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                var mult = patch && typeof patch.timeLimitMultiplier === "number" && patch.timeLimitMultiplier > 0 ? patch.timeLimitMultiplier : 2;
+                var curLimit = Number(this.modelProcessingTimeLimit) || 5;
+                var nextLimit = Math.max(1, Math.min(120, Math.round(curLimit * mult)));
+                this.modelProcessingTimeLimit = nextLimit;
+                this.$message({
+                    type: "info",
+                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.messages.increased_time_limit_revalidating", {
+                        minutes: nextLimit,
+                    }),
+                });
+                this.$nextTick(function () {
+                    self.validateJob();
+                });
+                return;
+            }
+
+            // 8. Cap top features / remove wide corr/ica
+            if (actionId === "apply_top_variance_cap" || (patch && typeof patch.capTopFeatures === "number")) {
+                action.handled = true;
+                this.clearValidationRecovery();
+                var shouldImmediateRevalidate = this.applyTopFeatureCapFix(patch ? patch.capTopFeatures : 200, errCode);
+                if (shouldImmediateRevalidate) {
+                    this.$nextTick(function () {
+                        self.validateJob();
+                    });
+                }
+                return;
+            }
+        },
         onClickProcessTask() {
             this.processTask().catch(() => {
-                this.$message({
-                    type: "error",
-                    message: this.$t("views.apps.supervised_learning.analysis.components.StartButton.other.submit_failed"),
-                });
+                // Recovery card inside confirmation dialog displays the structured error & actions
             });
         },
         processTask() {
-            return new Promise((resolve, reject) => {
-                this.isSubmittingTask = true;
+            var self = this;
+            this.clearSubmitRecovery();
+            return new Promise(function (resolve, reject) {
+                self.isSubmittingTask = true;
 
-                this.$store
-                    .dispatch("addSimonJobAnalysis", { queueID: this.datasetQueueID, resamples: this.datasetResamples })
-                    .then((status) => {
-                        this.isSubmittingTask = false;
-                        if (status === true) {
-                            var submittedQueueId = this.datasetQueueID;
+                ApiSubmitDatasetQueueTask(
+                    {
+                        queueID: self.datasetQueueID,
+                        resamples: self.datasetResamples,
+                        filterFeatures: Boolean(self.filterFeatures),
+                    },
+                    { silentError: true }
+                )
+                    .then(function (response) {
+                        self.isSubmittingTask = false;
+                        if (response && response.data && response.data.success === true) {
+                            var submittedQueueId = self.datasetQueueID;
                             var firstFile =
-                                Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+                                Array.isArray(self.selectedFiles) && self.selectedFiles.length > 0 ? self.selectedFiles[0] : null;
                             var submittedLabel = firstFile ? firstFile.basename || firstFile.filename || "" : "";
                             queueWatcherBus.notifyTaskActive(submittedQueueId, submittedLabel);
                             // Reset current JobID
-                            this.$store.dispatch("setSimonAnalysisJobId", "");
-                            this.submissionVisible = false;
-                            this.processTaskVisible = false;
-                            this.isValidateDisabled = false;
-                            this.$router.push({
+                            self.$store.dispatch("setSimonAnalysisJobId", "");
+                            self.submissionVisible = false;
+                            self.processTaskVisible = false;
+                            self.isValidateDisabled = false;
+                            self.$router.push({
                                 path: "/",
                             });
-                            resolve(status);
+                            resolve(true);
                         } else {
-                            console.log("Cannot submit Task to the server for analysis, status is false:", status);
-                            reject(new Error("Submission returned false"));
+                            var respErr = new Error(
+                                self.$t("views.apps.supervised_learning.analysis.components.StartButton.other.submit_failed")
+                            );
+                            respErr.response = response;
+                            var ctx = self.buildRecoveryContext("dataset_queue");
+                            var desc = buildRecoveryDescriptor(respErr, ctx);
+                            self.submitRecoveryError = respErr;
+                            self.submitRecoveryContext = ctx;
+                            self.submitRecoveryDescriptor = desc;
+                            if (!self.submissionVisible) {
+                                self.validationRecoveryError = respErr;
+                                self.validationRecoveryContext = ctx;
+                                self.validationRecoveryDescriptor = desc;
+                            }
+                            reject(respErr);
                         }
                     })
-                    .catch((error) => {
+                    .catch(function (error) {
                         console.log("Cannot submit Task to the server for analysis", error);
-                        this.isSubmittingTask = false;
+                        self.isSubmittingTask = false;
+                        var ctx = self.buildRecoveryContext("dataset_queue");
+                        var desc = buildRecoveryDescriptor(error, ctx);
+                        self.submitRecoveryError = error;
+                        self.submitRecoveryContext = ctx;
+                        self.submitRecoveryDescriptor = desc;
+                        if (!self.submissionVisible) {
+                            self.validationRecoveryError = error;
+                            self.validationRecoveryContext = ctx;
+                            self.validationRecoveryDescriptor = desc;
+                        }
                         reject(error);
                     });
             });
@@ -1494,6 +1862,8 @@ export default {
             var effectiveBatchMethod = (batchCol || residCovCols.length > 0) ? this.batchAdjustMethod : "none";
 
             // Try to get number of usable samples from server
+            this.clearValidationRecovery();
+            this.clearSubmitRecovery();
             this.submitJobForm = {
                 selectedFiles: this.selectedFiles
                     .map(function(item) {
@@ -1501,6 +1871,7 @@ export default {
                     })
                     .sort(sortAlphaNum),
                 selectedFilesHash: this.selectedFilesHash,
+                filterFeatures: Boolean(this.filterFeatures),
                 selectedFeatures: this.selectedFeatures.slice().sort(sortFeatureObjects),
                 excludeFeatures: this.excludeFeatures.slice().sort(sortFeatureObjects),
                 selectedOutcome: this.selectedOutcome.slice().sort(sortFeatureObjects),
@@ -1564,7 +1935,7 @@ export default {
             this.isValidating = true;
             this.startElapsedTimer();
 
-            ApiGetSimonPreAnalysisDetails(this.submitJobForm, { cancelToken: source.token })
+            ApiGetSimonPreAnalysisDetails(this.submitJobForm, { cancelToken: source.token, silentError: true })
                 .then((response) => {
                     if (reqId !== this._validateSeq) {
                         return;
@@ -1595,6 +1966,12 @@ export default {
                             }
                             this.presentValidationIssues(respData);
                         }
+                    } else if (respData && (respData.errorCode || respData.error_code)) {
+                        this.isValidateDisabled = false;
+                        var ctxResp = this.buildRecoveryContext("pre_analysis");
+                        this.validationRecoveryError = { response: response };
+                        this.validationRecoveryContext = ctxResp;
+                        this.validationRecoveryDescriptor = buildRecoveryDescriptor({ response: response }, ctxResp);
                     } else {
                         this.isValidateDisabled = false;
                         this.presentValidationIssues(respData || {});
@@ -1610,10 +1987,10 @@ export default {
                     this._validateCancelSource = null;
                     this.isValidating = false;
                     this.stopElapsedTimer();
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
-                        type: "warning",
-                    });
+                    var ctxErr = this.buildRecoveryContext("pre_analysis");
+                    this.validationRecoveryError = error;
+                    this.validationRecoveryContext = ctxErr;
+                    this.validationRecoveryDescriptor = buildRecoveryDescriptor(error, ctxErr);
                     console.log(error);
                 });
         },
@@ -1728,6 +2105,14 @@ export default {
             min-width: 0;
             word-break: break-word;
         }
+    }
+
+    .start-recovery-card {
+        margin-bottom: 12px;
+    }
+
+    .submit-recovery-card {
+        margin-top: 12px;
     }
 
     .validate-bar {

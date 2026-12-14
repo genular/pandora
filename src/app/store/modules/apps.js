@@ -4,8 +4,43 @@ import {
     submitDatasetQueueTask as ApiSubmitDatasetQueueTask,
 } from "@/api/backend";
 
-import estore from "@/utils/storage/settings";
 import { DEFAULT_EDITING_PREPROCESS, resolvePreProcessSelection } from "@/utils/preprocessing";
+import {
+    getActivePersistenceUser,
+    loadUserWorkspace,
+    saveUserWorkspacePatch,
+} from "@/utils/workspacePersistence";
+
+var MAX_PERSISTED_FEATURE_ARRAY = 500;
+var EMPTY_FROZEN_ARRAY = Object.freeze([]);
+
+function freezeReadonlyArray(list) {
+    if (!Array.isArray(list) || list.length === 0) {
+        return EMPTY_FROZEN_ARRAY;
+    }
+    var copy = list.slice();
+    for (var i = 0; i < copy.length; i++) {
+        var item = copy[i];
+        if (item && typeof item === "object" && !Object.isFrozen(item)) {
+            copy[i] = Object.freeze(item);
+        }
+    }
+    return Object.freeze(copy);
+}
+
+function boundFeatureArray(value) {
+    if (!Array.isArray(value) || value.length === 0 || value.length > MAX_PERSISTED_FEATURE_ARRAY) {
+        return [];
+    }
+    return value.slice();
+}
+
+function persistAppsPatch(patch) {
+    var uid = getActivePersistenceUser();
+    if (uid > 0) {
+        saveUserWorkspacePatch(uid, "apps", patch);
+    }
+}
 
 function freezePackageItems(list) {
     if (!Array.isArray(list)) {
@@ -37,8 +72,8 @@ function sanitizeMlSettingsForStorage(settingsForm) {
         return { selectedColumns: [], excludedColumns: [], dataset: null };
     }
     return {
-        selectedColumns: Array.isArray(settingsForm.selectedColumns) ? settingsForm.selectedColumns : [],
-        excludedColumns: Array.isArray(settingsForm.excludedColumns) ? settingsForm.excludedColumns : [],
+        selectedColumns: Array.isArray(settingsForm.selectedColumns) ? settingsForm.selectedColumns.slice() : [],
+        excludedColumns: Array.isArray(settingsForm.excludedColumns) ? settingsForm.excludedColumns.slice() : [],
         dataset: null,
     };
 }
@@ -125,11 +160,6 @@ var DEFAULT_TSNE_SETTINGS = {
     categoricalVariables: false,
 };
 
-var savedSelectedPackageIds = estore.get("apps-pandora-selectedPackageIds");
-var savedTsneSettings = estore.get("apps-pandora-editing-tsne-settingsForm");
-var savedMlSettings = estore.get("apps-pandora-editing-mlSettingsForm");
-var savedEditingPreProcess = estore.get("apps-pandora-editing-selectedPreProcess");
-
 var DEFAULT_CV_CONFIG = {
     method: "repeatedcv",
     folds: 10,
@@ -176,107 +206,291 @@ function normalizeBatchAdjustMethod(raw) {
     return VALID_BATCH_ADJUST_METHODS[key] ? key : "none";
 }
 
-var savedCvConfig = estore.get("apps-pandora-analysis-cvConfig");
-var savedBatchColumn = estore.get("apps-pandora-analysis-batchColumn");
-var savedBatchAdjustMethod = estore.get("apps-pandora-analysis-batchAdjustMethod");
-var savedResidualizeCovariates = estore.get("apps-pandora-analysis-residualizeCovariates");
+function createDefaultExplorationOutcomeOptions() {
+    return [{
+        id: 0,
+        drid: 0,
+        class_column: "",
+        class_type: 2,
+        class_original: "Overall",
+        class_remapped: "overall",
+    }];
+}
 
-const apps = {
+function createDefaultAnalysisState() {
+    return {
+        job_id: "",
+        selectedFilesHash: "",
+
+        // Kept in memory only (avoid serializing 30k-50k column metadata arrays to localStorage)
+        avaliableFeatures: EMPTY_FROZEN_ARRAY,
+        selectedFeatures: [],
+        excludeFeatures: [],
+        selectedOutcome: [],
+        selectedClasses: [],
+        selectedFormula: [],
+        timeSeriesDate: [],
+        selectedPreProcess: ["center", "scale"],
+        selectedPartitionSplit: 75,
+        outcomeMode: "classification",
+        survivalTimeColumn: [],
+        groupColumn: [],
+        imbalanceSampling: "none",
+        permuteLabels: false,
+        cvConfig: Object.assign({}, DEFAULT_CV_CONFIG),
+        batchColumn: [],
+        batchAdjustMethod: "none",
+        residualizeCovariates: [],
+        // Kept in memory only (avoid serializing wide column profiles to localStorage)
+        datasetProfile: null,
+
+        modelProcessingTimeLimit: 5,
+
+        total_samples: 0,
+        invalid_samples: [],
+        total_na_values: 0,
+
+        filter: {
+            features: false,
+            outcome: false,
+            extraction: false,
+            backwardSelection: false,
+        },
+    };
+}
+
+function createDefaultExplorationState() {
+    return {
+        queueIDs: [],
+        selectedQueueID: "",
+        lastLoadedQueueID: "",
+        selectedFeatureSetId: 0,
+        selectedModelsIDs: [],
+
+        selectedOutcomeOptions: createDefaultExplorationOutcomeOptions(),
+        selectedOutcomeOptionsIDs: [0],
+        // Kept in memory only (avoid serializing large variable-importance tables to localStorage)
+        displayVariableImportance: EMPTY_FROZEN_ARRAY,
+
+        activeTabName: "datasetsTab",
+        datasetsTabMapOptions: [],
+    };
+}
+
+function createDefaultEditingState() {
+    return {
+        lastFileId: null,
+        activeTabName: "overviewTab",
+        selectedColumns: [],
+        selectedPreProcess: DEFAULT_EDITING_PREPROCESS.slice(),
+        tabs: {
+            tsne: {
+                mlSettingsForm: { selectedColumns: [], excludedColumns: [], dataset: null },
+                settingsForm: Object.assign({}, DEFAULT_TSNE_SETTINGS, {
+                    excludedColumns: [],
+                    groupingVariables: [],
+                    colorVariables: [],
+                    preProcessDataset: [],
+                    resolution_increments: [0.05, 0.1, 0.2, 0.4],
+                    min_modularities: [0.4, 0.6, 0.8],
+                    target_clusters_range: [3, 6],
+                    selectedColumnsSIMON: [],
+                    weights: { AUROC: 1, modularity: 0, silhouette: 0 },
+                }),
+            },
+        },
+    };
+}
+
+var apps = {
     state: {
         pandora: {
             // Kept in memory only (avoid serializing 239-package metadata arrays to localStorage)
             avaliablePackages: [],
             selectedPackages: [],
-            selectedPackageIds: Array.isArray(savedSelectedPackageIds) ? savedSelectedPackageIds : null,
+            selectedPackageIds: null,
             pendingSimonPanelHandoff: null,
-            analysis: {
-                job_id: estore.get("apps-pandora-analysis-job_id") || "",
-                selectedFilesHash: estore.get("apps-pandora-analysis-selectedFilesHash") || "",
-
-                avaliableFeatures: estore.get("apps-pandora-analysis-avaliableFeatures") || [],
-                selectedFeatures: estore.get("apps-pandora-analysis-selectedFeatures") || [],
-                excludeFeatures: estore.get("apps-pandora-analysis-excludeFeatures") || [],
-                selectedOutcome: estore.get("apps-pandora-analysis-selectedOutcome") || [],
-                selectedClasses: estore.get("apps-pandora-analysis-selectedClasses") || [],
-                selectedFormula: estore.get("apps-pandora-analysis-selectedFormula") || [],
-                timeSeriesDate: estore.get("apps-pandora-analysis-timeSeriesDate") || [],
-                selectedPreProcess: estore.get("apps-pandora-analysis-selectedPreProcess") || ["center", "scale"],
-                selectedPartitionSplit: estore.get("apps-pandora-analysis-selectedPartitionSplit") || 75,
-                outcomeMode: estore.get("apps-pandora-analysis-outcomeMode") || "classification",
-                survivalTimeColumn: estore.get("apps-pandora-analysis-survivalTimeColumn") || [],
-                groupColumn: estore.get("apps-pandora-analysis-groupColumn") || [],
-                imbalanceSampling: estore.get("apps-pandora-analysis-imbalanceSampling") || "none",
-                permuteLabels: estore.get("apps-pandora-analysis-permuteLabels") === true,
-                cvConfig: normalizeCvConfig(savedCvConfig),
-                batchColumn: Array.isArray(savedBatchColumn) ? savedBatchColumn.slice(0, 1) : [],
-                batchAdjustMethod: normalizeBatchAdjustMethod(savedBatchAdjustMethod),
-                residualizeCovariates: Array.isArray(savedResidualizeCovariates) ? savedResidualizeCovariates.slice(0, 8) : [],
-                // Kept in memory only (avoid serializing wide column profiles to localStorage)
-                datasetProfile: null,
-
-                modelProcessingTimeLimit: estore.get("apps-pandora-analysis-modelProcessingTimeLimit") || 5,
-
-                total_samples: estore.get("apps-pandora-analysis-total_samples") || 0,
-                invalid_samples: estore.get("apps-pandora-analysis-invalid_samples") || [],
-                total_na_values: estore.get("apps-pandora-analysis-total_na_values") || 0,
-
-                filter: {
-                    features: estore.get("apps-pandora-analysis-filter-features") || false,
-                    outcome: estore.get("apps-pandora-analysis-filter-outcome") || false,
-                    extraction: estore.get("apps-pandora-analysis-filter-extraction") || false,
-                    backwardSelection: estore.get("apps-pandora-analysis-filter-backwardSelection") || false
-                }
-            },
-            exploration: {
-                queueIDs: estore.get("apps-pandora-exploration-queueIDs") || [],
-                selectedQueueID: estore.get("apps-pandora-exploration-selected-queueID") || "",
-                lastLoadedQueueID: estore.get("apps-pandora-exploration-lastLoadedQueueID") || "",
-                selectedFeatureSetId: estore.get("apps-pandora-exploration-selectedFeatureSetId") || 0,
-                selectedModelsIDs: estore.get("apps-pandora-exploration-selectedModelsIDs") || [],
-
-                selectedOutcomeOptions: estore.get("apps-pandora-exploration-selectedOutcomeOptions") || [{
-                    "id": 0,
-                    "drid": 0,
-                    "class_column": "",
-                    "class_type": 2,
-                    "class_original": "Overall",
-                    "class_remapped": "overall"
-                }],
-                selectedOutcomeOptionsIDs: estore.get("apps-pandora-exploration-selectedOutcomeOptionsIDs") || [0],
-                displayVariableImportance: estore.get("apps-pandora-exploration-displayVariableImportance") || [],
-
-                activeTabName: estore.get("apps-pandora-exploration-activeTabName") || "datasetsTab",
-                datasetsTabMapOptions: estore.get("apps-pandora-exploration-datasetsTabMapOptions") || [],
-            },
-            editing: {
-                lastFileId: typeof estore.get("apps-pandora-editing-lastFileId") !== "undefined" ? estore.get("apps-pandora-editing-lastFileId") : null,
-                activeTabName: estore.get("apps-pandora-editing-activeTabName") || "overviewTab",
-
-                selectedColumns: estore.get("apps-pandora-editing-selectedColumns") || [],
-
-                selectedPreProcess: Array.isArray(savedEditingPreProcess)
-                    ? resolvePreProcessSelection(savedEditingPreProcess, { sort: true })
-                    : DEFAULT_EDITING_PREPROCESS.slice(),
-
-                tabs: {
-                    tsne: {
-                        mlSettingsForm: sanitizeMlSettingsForStorage(savedMlSettings),
-                        settingsForm: Object.assign(
-                            {},
-                            DEFAULT_TSNE_SETTINGS,
-                            savedTsneSettings && typeof savedTsneSettings === "object" ? savedTsneSettings : {}
-                        )
-                    }
-                }
-            },
+            pendingCloneAnalysisConfig: null,
+            analysis: createDefaultAnalysisState(),
+            exploration: createDefaultExplorationState(),
+            editing: createDefaultEditingState(),
         },
     },
 
     mutations: {
-        SET_PANDORA_AVALIABLE_PACKAGES: (state, avaliablePackages) => {
+        RESET_PANDORA_APPS_STATE: function (state) {
+            state.pandora.avaliablePackages = [];
+            state.pandora.selectedPackages = [];
+            state.pandora.selectedPackageIds = null;
+            state.pandora.pendingSimonPanelHandoff = null;
+            state.pandora.pendingCloneAnalysisConfig = null;
+            state.pandora.analysis = createDefaultAnalysisState();
+            state.pandora.exploration = createDefaultExplorationState();
+            state.pandora.editing = createDefaultEditingState();
+        },
+        HYDRATE_PANDORA_APPS_WORKSPACE: function (state, savedApps) {
+            var src = savedApps && typeof savedApps === "object" ? savedApps : {};
+            state.pandora.avaliablePackages = [];
+            state.pandora.selectedPackages = [];
+            state.pandora.selectedPackageIds = Array.isArray(src.selectedPackageIds) ? src.selectedPackageIds.slice() : null;
+            state.pandora.pendingSimonPanelHandoff = null;
+            state.pandora.pendingCloneAnalysisConfig = null;
+
+            var nextAnalysis = createDefaultAnalysisState();
+            var savedAnalysis = src.analysis && typeof src.analysis === "object" ? src.analysis : {};
+            if (typeof savedAnalysis.job_id === "string") {
+                nextAnalysis.job_id = savedAnalysis.job_id;
+            }
+            if (typeof savedAnalysis.selectedFilesHash === "string") {
+                nextAnalysis.selectedFilesHash = savedAnalysis.selectedFilesHash;
+            }
+            if (Array.isArray(savedAnalysis.selectedFeatures)) {
+                nextAnalysis.selectedFeatures = boundFeatureArray(savedAnalysis.selectedFeatures);
+            }
+            if (Array.isArray(savedAnalysis.excludeFeatures)) {
+                nextAnalysis.excludeFeatures = boundFeatureArray(savedAnalysis.excludeFeatures);
+            }
+            if (Array.isArray(savedAnalysis.selectedOutcome)) {
+                nextAnalysis.selectedOutcome = savedAnalysis.selectedOutcome.slice();
+            }
+            if (Array.isArray(savedAnalysis.selectedClasses)) {
+                nextAnalysis.selectedClasses = savedAnalysis.selectedClasses.slice();
+            }
+            if (Array.isArray(savedAnalysis.selectedFormula)) {
+                nextAnalysis.selectedFormula = savedAnalysis.selectedFormula.slice();
+            }
+            if (Array.isArray(savedAnalysis.timeSeriesDate)) {
+                nextAnalysis.timeSeriesDate = savedAnalysis.timeSeriesDate.slice();
+            }
+            if (Array.isArray(savedAnalysis.selectedPreProcess)) {
+                nextAnalysis.selectedPreProcess = savedAnalysis.selectedPreProcess.slice();
+            }
+            if (typeof savedAnalysis.selectedPartitionSplit === "number" && isFinite(savedAnalysis.selectedPartitionSplit) && savedAnalysis.selectedPartitionSplit > 0) {
+                nextAnalysis.selectedPartitionSplit = savedAnalysis.selectedPartitionSplit;
+            }
+            if (typeof savedAnalysis.outcomeMode === "string" && savedAnalysis.outcomeMode !== "") {
+                nextAnalysis.outcomeMode = savedAnalysis.outcomeMode;
+            }
+            if (Array.isArray(savedAnalysis.survivalTimeColumn)) {
+                nextAnalysis.survivalTimeColumn = savedAnalysis.survivalTimeColumn.slice();
+            }
+            if (Array.isArray(savedAnalysis.groupColumn)) {
+                nextAnalysis.groupColumn = savedAnalysis.groupColumn.slice();
+            }
+            if (typeof savedAnalysis.imbalanceSampling === "string" && savedAnalysis.imbalanceSampling !== "") {
+                nextAnalysis.imbalanceSampling = savedAnalysis.imbalanceSampling;
+            }
+            if (typeof savedAnalysis.permuteLabels === "boolean") {
+                nextAnalysis.permuteLabels = savedAnalysis.permuteLabels;
+            }
+            if (savedAnalysis.cvConfig && typeof savedAnalysis.cvConfig === "object") {
+                nextAnalysis.cvConfig = normalizeCvConfig(savedAnalysis.cvConfig);
+            }
+            if (Array.isArray(savedAnalysis.batchColumn)) {
+                nextAnalysis.batchColumn = savedAnalysis.batchColumn.slice(0, 1);
+            }
+            if (typeof savedAnalysis.batchAdjustMethod === "string") {
+                nextAnalysis.batchAdjustMethod = normalizeBatchAdjustMethod(savedAnalysis.batchAdjustMethod);
+            }
+            if (Array.isArray(savedAnalysis.residualizeCovariates)) {
+                nextAnalysis.residualizeCovariates = savedAnalysis.residualizeCovariates.slice(0, 8);
+            }
+            if (typeof savedAnalysis.modelProcessingTimeLimit === "number" && isFinite(savedAnalysis.modelProcessingTimeLimit) && savedAnalysis.modelProcessingTimeLimit > 0) {
+                nextAnalysis.modelProcessingTimeLimit = savedAnalysis.modelProcessingTimeLimit;
+            }
+            if (typeof savedAnalysis.total_samples === "number" && isFinite(savedAnalysis.total_samples) && savedAnalysis.total_samples >= 0) {
+                nextAnalysis.total_samples = savedAnalysis.total_samples;
+            }
+            if (Array.isArray(savedAnalysis.invalid_samples)) {
+                nextAnalysis.invalid_samples = savedAnalysis.invalid_samples.slice();
+            }
+            if (typeof savedAnalysis.total_na_values === "number" && isFinite(savedAnalysis.total_na_values) && savedAnalysis.total_na_values >= 0) {
+                nextAnalysis.total_na_values = savedAnalysis.total_na_values;
+            }
+            if (savedAnalysis.filter && typeof savedAnalysis.filter === "object") {
+                nextAnalysis.filter = {
+                    features: Boolean(savedAnalysis.filter.features),
+                    outcome: Boolean(savedAnalysis.filter.outcome),
+                    extraction: Boolean(savedAnalysis.filter.extraction),
+                    backwardSelection: Boolean(savedAnalysis.filter.backwardSelection),
+                };
+            }
+            if (nextAnalysis.filter.features === true) {
+                nextAnalysis.selectedFeatures = [];
+            }
+            state.pandora.analysis = nextAnalysis;
+
+            var nextExploration = createDefaultExplorationState();
+            var savedExp = src.exploration && typeof src.exploration === "object" ? src.exploration : {};
+            if (Array.isArray(savedExp.queueIDs)) {
+                nextExploration.queueIDs = savedExp.queueIDs.slice();
+            }
+            if (typeof savedExp.selectedQueueID === "string" || typeof savedExp.selectedQueueID === "number") {
+                nextExploration.selectedQueueID = savedExp.selectedQueueID;
+            }
+            if (typeof savedExp.lastLoadedQueueID === "string" || typeof savedExp.lastLoadedQueueID === "number") {
+                nextExploration.lastLoadedQueueID = savedExp.lastLoadedQueueID;
+            }
+            if (typeof savedExp.selectedFeatureSetId === "number" && isFinite(savedExp.selectedFeatureSetId)) {
+                nextExploration.selectedFeatureSetId = savedExp.selectedFeatureSetId;
+            }
+            if (Array.isArray(savedExp.selectedModelsIDs)) {
+                nextExploration.selectedModelsIDs = savedExp.selectedModelsIDs.slice();
+            }
+            if (Array.isArray(savedExp.selectedOutcomeOptions) && savedExp.selectedOutcomeOptions.length > 0) {
+                nextExploration.selectedOutcomeOptions = savedExp.selectedOutcomeOptions.slice();
+            }
+            if (Array.isArray(savedExp.selectedOutcomeOptionsIDs) && savedExp.selectedOutcomeOptionsIDs.length > 0) {
+                nextExploration.selectedOutcomeOptionsIDs = savedExp.selectedOutcomeOptionsIDs.slice();
+            }
+            if (typeof savedExp.activeTabName === "string" && savedExp.activeTabName !== "") {
+                nextExploration.activeTabName = savedExp.activeTabName;
+            }
+            if (Array.isArray(savedExp.datasetsTabMapOptions)) {
+                nextExploration.datasetsTabMapOptions = savedExp.datasetsTabMapOptions.slice();
+            }
+            state.pandora.exploration = nextExploration;
+
+            var nextEditing = createDefaultEditingState();
+            var savedEditing = src.editing && typeof src.editing === "object" ? src.editing : {};
+            if (typeof savedEditing.lastFileId !== "undefined") {
+                nextEditing.lastFileId = savedEditing.lastFileId;
+            }
+            if (typeof savedEditing.activeTabName === "string" && savedEditing.activeTabName !== "") {
+                nextEditing.activeTabName = savedEditing.activeTabName;
+            }
+            if (Array.isArray(savedEditing.selectedColumns)) {
+                nextEditing.selectedColumns = boundFeatureArray(savedEditing.selectedColumns);
+            }
+            if (Array.isArray(savedEditing.selectedPreProcess)) {
+                nextEditing.selectedPreProcess = resolvePreProcessSelection(savedEditing.selectedPreProcess, { sort: true });
+            }
+            var savedTsne =
+                savedEditing.tabs &&
+                typeof savedEditing.tabs === "object" &&
+                savedEditing.tabs.tsne &&
+                typeof savedEditing.tabs.tsne === "object"
+                    ? savedEditing.tabs.tsne
+                    : null;
+            if (savedTsne) {
+                if (savedTsne.mlSettingsForm && typeof savedTsne.mlSettingsForm === "object") {
+                    nextEditing.tabs.tsne.mlSettingsForm = sanitizeMlSettingsForStorage(savedTsne.mlSettingsForm);
+                }
+                if (savedTsne.settingsForm && typeof savedTsne.settingsForm === "object") {
+                    nextEditing.tabs.tsne.settingsForm = Object.assign(
+                        {},
+                        nextEditing.tabs.tsne.settingsForm,
+                        sanitizeTsneSettingsForStorage(savedTsne.settingsForm)
+                    );
+                }
+            }
+            state.pandora.editing = nextEditing;
+        },
+
+        SET_PANDORA_AVALIABLE_PACKAGES: function (state, avaliablePackages) {
             state.pandora.avaliablePackages = freezePackageItems(avaliablePackages);
         },
-        SET_PANDORA_SELECTED_PACKAGES: (state, selectedPackages) => {
+        SET_PANDORA_SELECTED_PACKAGES: function (state, selectedPackages) {
             var frozen = freezePackageItems(selectedPackages);
             state.pandora.selectedPackages = frozen;
             var ids = [];
@@ -287,246 +501,279 @@ const apps = {
                 }
             }
             state.pandora.selectedPackageIds = ids;
-            estore.set("apps-pandora-selectedPackageIds", ids);
+            persistAppsPatch({ selectedPackageIds: ids });
         },
 
         // exploration
-        SET_PANDORA_EXPLORATION_QUEUE_IDS: (state, queueIDs) => {
+        SET_PANDORA_EXPLORATION_QUEUE_IDS: function (state, queueIDs) {
             state.pandora.exploration.queueIDs = queueIDs;
-            estore.set("apps-pandora-exploration-queueIDs", queueIDs);
+            persistAppsPatch({ exploration: { queueIDs: queueIDs } });
         },
-        SET_PANDORA_EXPLORATION_SELECTED_QUEUE_ID: (state, selectedQueueID) => {
+        SET_PANDORA_EXPLORATION_SELECTED_QUEUE_ID: function (state, selectedQueueID) {
             state.pandora.exploration.selectedQueueID = selectedQueueID;
-            estore.set("apps-pandora-exploration-selected-queueID", selectedQueueID);
+            persistAppsPatch({ exploration: { selectedQueueID: selectedQueueID } });
         },
-        SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID: (state, lastLoadedQueueID) => {
+        SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID: function (state, lastLoadedQueueID) {
             state.pandora.exploration.lastLoadedQueueID = lastLoadedQueueID;
-            estore.set("apps-pandora-exploration-lastLoadedQueueID", lastLoadedQueueID);
+            persistAppsPatch({ exploration: { lastLoadedQueueID: lastLoadedQueueID } });
         },
-        SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID: (state, selectedFeatureSetId) => {
+        SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID: function (state, selectedFeatureSetId) {
             state.pandora.exploration.selectedFeatureSetId = selectedFeatureSetId;
-            estore.set("apps-pandora-exploration-selectedFeatureSetId", selectedFeatureSetId);
+            persistAppsPatch({ exploration: { selectedFeatureSetId: selectedFeatureSetId } });
         },
-        SET_PANDORA_EXPLORATION_SELECTED_MODEL_ID: (state, selectedModelsIDs) => {
+        SET_PANDORA_EXPLORATION_SELECTED_MODEL_ID: function (state, selectedModelsIDs) {
             state.pandora.exploration.selectedModelsIDs = selectedModelsIDs;
-            estore.set("apps-pandora-exploration-selectedModelsIDs", selectedModelsIDs);
+            persistAppsPatch({ exploration: { selectedModelsIDs: selectedModelsIDs } });
         },
-        SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS: (state, selectedOutcomeOptions) => {
+        SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS: function (state, selectedOutcomeOptions) {
             state.pandora.exploration.selectedOutcomeOptions = selectedOutcomeOptions;
-            estore.set("apps-pandora-exploration-selectedOutcomeOptions", selectedOutcomeOptions);
+            persistAppsPatch({ exploration: { selectedOutcomeOptions: selectedOutcomeOptions } });
         },
-        SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS_IDS: (state, selectedOutcomeOptionsIDs) => {
+        SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS_IDS: function (state, selectedOutcomeOptionsIDs) {
             state.pandora.exploration.selectedOutcomeOptionsIDs = selectedOutcomeOptionsIDs;
-            estore.set("apps-pandora-exploration-selectedOutcomeOptionsIDs", selectedOutcomeOptionsIDs);
+            persistAppsPatch({ exploration: { selectedOutcomeOptionsIDs: selectedOutcomeOptionsIDs } });
         },
-        SET_PANDORA_EXPLORATION_DISPLAY_VARIABLE_IMPORTANCE: (state, displayVariableImportance) => {
-            state.pandora.exploration.displayVariableImportance = displayVariableImportance;
-            estore.set("apps-pandora-exploration-displayVariableImportance", displayVariableImportance);
+        SET_PANDORA_EXPLORATION_DISPLAY_VARIABLE_IMPORTANCE: function (state, displayVariableImportance) {
+            state.pandora.exploration.displayVariableImportance = freezeReadonlyArray(displayVariableImportance);
         },
-        SET_PANDORA_EXPLORATION_ACTIVE_TAB_NAME: (state, activeTabName) => {
+        SET_PANDORA_EXPLORATION_ACTIVE_TAB_NAME: function (state, activeTabName) {
             state.pandora.exploration.activeTabName = activeTabName;
-            estore.set("apps-pandora-exploration-activeTabName", activeTabName);
+            persistAppsPatch({ exploration: { activeTabName: activeTabName } });
         },
-        SET_PANDORA_EXPLORATION_ACTIVE_DATASETS_TAB_MAP_OPTIONS: (state, datasetsTabMapOptions) => {
+        SET_PANDORA_EXPLORATION_ACTIVE_DATASETS_TAB_MAP_OPTIONS: function (state, datasetsTabMapOptions) {
             state.pandora.exploration.datasetsTabMapOptions = datasetsTabMapOptions;
-            estore.set("apps-pandora-exploration-datasetsTabMapOptions", datasetsTabMapOptions);
+            persistAppsPatch({ exploration: { datasetsTabMapOptions: datasetsTabMapOptions } });
         },
 
         // editing
-        SET_PANDORA_EDITING_LAST_FILE_ID: (state, lastFileId) => {
+        SET_PANDORA_EDITING_LAST_FILE_ID: function (state, lastFileId) {
             state.pandora.editing.lastFileId = lastFileId;
-            estore.set("apps-pandora-editing-lastFileId", lastFileId);
+            persistAppsPatch({ editing: { lastFileId: lastFileId } });
         },
-        SET_PANDORA_EDITING_ACTIVE_TAB_NAME: (state, activeTabName) => {
+        SET_PANDORA_EDITING_ACTIVE_TAB_NAME: function (state, activeTabName) {
             state.pandora.editing.activeTabName = activeTabName;
-            estore.set("apps-pandora-editing-activeTabName", activeTabName);
+            persistAppsPatch({ editing: { activeTabName: activeTabName } });
         },
-        SET_PANDORA_EDITING_SELECTED_PREPROCESS: (state, selectedPreProcess) => {
+        SET_PANDORA_EDITING_SELECTED_PREPROCESS: function (state, selectedPreProcess) {
             var clean = resolvePreProcessSelection(selectedPreProcess, { sort: true });
             state.pandora.editing.selectedPreProcess = clean;
-            estore.set("apps-pandora-editing-selectedPreProcess", clean);
+            persistAppsPatch({ editing: { selectedPreProcess: clean } });
         },
-        SET_PANDORA_EDITING_ML_SETTINGS_FORM: (state, settingsForm) => {
+        SET_PANDORA_EDITING_ML_SETTINGS_FORM: function (state, settingsForm) {
             state.pandora.editing.tabs.tsne.mlSettingsForm = settingsForm;
-            estore.set("apps-pandora-editing-mlSettingsForm", sanitizeMlSettingsForStorage(settingsForm));
+            persistAppsPatch({
+                editing: {
+                    tabs: {
+                        tsne: {
+                            mlSettingsForm: sanitizeMlSettingsForStorage(settingsForm),
+                        },
+                    },
+                },
+            });
         },
-        SET_PANDORA_EDITING_TSNE_SETTINGS_FORM: (state, settingsForm) => {
+        SET_PANDORA_EDITING_TSNE_SETTINGS_FORM: function (state, settingsForm) {
             state.pandora.editing.tabs.tsne.settingsForm = settingsForm;
-            estore.set("apps-pandora-editing-tsne-settingsForm", sanitizeTsneSettingsForStorage(settingsForm));
+            persistAppsPatch({
+                editing: {
+                    tabs: {
+                        tsne: {
+                            settingsForm: sanitizeTsneSettingsForStorage(settingsForm),
+                        },
+                    },
+                },
+            });
         },
-        SET_PANDORA_EDITING_SELECTED_COLUMNS: (state, selectedColumns) => {
+        SET_PANDORA_EDITING_SELECTED_COLUMNS: function (state, selectedColumns) {
             state.pandora.editing.selectedColumns = selectedColumns;
-            estore.set("apps-pandora-editing-selectedColumns", selectedColumns);
+            persistAppsPatch({ editing: { selectedColumns: boundFeatureArray(selectedColumns) } });
         },
+
         // analysis
-        SET_PANDORA_ANALYSIS_JOB_ID: (state, job_id) => {
+        SET_PANDORA_ANALYSIS_JOB_ID: function (state, job_id) {
             state.pandora.analysis.job_id = job_id;
-            estore.set("apps-pandora-analysis-job_id", job_id);
+            persistAppsPatch({ analysis: { job_id: job_id } });
         },
-        SET_PANDORA_ANALYSIS_SELECTED_FILES_HASH: (state, selectedFilesHash) => {
+        SET_PANDORA_ANALYSIS_SELECTED_FILES_HASH: function (state, selectedFilesHash) {
             state.pandora.analysis.selectedFilesHash = selectedFilesHash;
-            estore.set("apps-pandora-analysis-selectedFilesHash", selectedFilesHash);
+            persistAppsPatch({ analysis: { selectedFilesHash: selectedFilesHash } });
         },
-        SET_PANDORA_ANALYSIS_AVALIABLE_FEATURES: (state, avaliableFeatures) => {
-            state.pandora.analysis.avaliableFeatures = avaliableFeatures;
-            estore.set("apps-pandora-analysis-avaliableFeatures", avaliableFeatures);
+        SET_PANDORA_ANALYSIS_AVALIABLE_FEATURES: function (state, avaliableFeatures) {
+            state.pandora.analysis.avaliableFeatures = freezeReadonlyArray(avaliableFeatures);
         },
-        SET_PANDORA_ANALYSIS_SELECTED_FEATURES: (state, selectedFeatures) => {
+        SET_PANDORA_ANALYSIS_SELECTED_FEATURES: function (state, selectedFeatures) {
             state.pandora.analysis.selectedFeatures = selectedFeatures;
-            estore.set("apps-pandora-analysis-selectedFeatures", selectedFeatures);
+            var filterOn = Boolean(state.pandora.analysis.filter && state.pandora.analysis.filter.features === true);
+            persistAppsPatch({ analysis: { selectedFeatures: filterOn ? [] : boundFeatureArray(selectedFeatures) } });
         },
-        SET_PANDORA_ANALYSIS_EXCLUDE_FEATURES: (state, excludeFeatures) => {
+        SET_PANDORA_ANALYSIS_EXCLUDE_FEATURES: function (state, excludeFeatures) {
             state.pandora.analysis.excludeFeatures = excludeFeatures;
-            estore.set("apps-pandora-analysis-excludeFeatures", excludeFeatures);
+            persistAppsPatch({ analysis: { excludeFeatures: boundFeatureArray(excludeFeatures) } });
         },
-        SET_PANDORA_ANALYSIS_SELECTED_OUTCOME: (state, selectedOutcome) => {
+        SET_PANDORA_ANALYSIS_SELECTED_OUTCOME: function (state, selectedOutcome) {
             state.pandora.analysis.selectedOutcome = selectedOutcome;
-            estore.set("apps-pandora-analysis-selectedOutcome", selectedOutcome);
+            persistAppsPatch({ analysis: { selectedOutcome: selectedOutcome } });
         },
-        SET_PANDORA_ANALYSIS_SELECTED_CLASSES: (state, selectedClasses) => {
+        SET_PANDORA_ANALYSIS_SELECTED_CLASSES: function (state, selectedClasses) {
             state.pandora.analysis.selectedClasses = selectedClasses;
-            estore.set("apps-pandora-analysis-selectedClasses", selectedClasses);
+            persistAppsPatch({ analysis: { selectedClasses: selectedClasses } });
         },
-        SET_PANDORA_ANALYSIS_SELECTED_FORMULA: (state, selectedFormula) => {
+        SET_PANDORA_ANALYSIS_SELECTED_FORMULA: function (state, selectedFormula) {
             state.pandora.analysis.selectedFormula = selectedFormula;
-            estore.set("apps-pandora-analysis-selectedFormula", selectedFormula);
+            persistAppsPatch({ analysis: { selectedFormula: selectedFormula } });
         },
-        SET_PANDORA_ANALYSIS_TIME_SERIES_DATE: (state, timeSeriesDate) => {
+        SET_PANDORA_ANALYSIS_TIME_SERIES_DATE: function (state, timeSeriesDate) {
             state.pandora.analysis.timeSeriesDate = timeSeriesDate;
-            estore.set("apps-pandora-analysis-timeSeriesDate", timeSeriesDate);
+            persistAppsPatch({ analysis: { timeSeriesDate: timeSeriesDate } });
         },
-        SET_PANDORA_ANALYSIS_SELECTED_PREPROCESS: (state, selectedPreProcess) => {
+        SET_PANDORA_ANALYSIS_SELECTED_PREPROCESS: function (state, selectedPreProcess) {
             state.pandora.analysis.selectedPreProcess = selectedPreProcess;
-            estore.set("apps-pandora-analysis-selectedPreProcess", selectedPreProcess);
+            persistAppsPatch({ analysis: { selectedPreProcess: selectedPreProcess } });
         },
-        SET_PANDORA_ANALYSIS_SELECTED_PARITTIONSPLIT: (state, selectedPartitionSplit) => {
+        SET_PANDORA_ANALYSIS_SELECTED_PARITTIONSPLIT: function (state, selectedPartitionSplit) {
             state.pandora.analysis.selectedPartitionSplit = selectedPartitionSplit;
-            estore.set("apps-pandora-analysis-selectedPartitionSplit", selectedPartitionSplit);
+            persistAppsPatch({ analysis: { selectedPartitionSplit: selectedPartitionSplit } });
         },
-        SET_PANDORA_ANALYSIS_MODEL_PROCESSING_TIME_LIMIT: (state, modelProcessingTimeLimit) => {
+        SET_PANDORA_ANALYSIS_MODEL_PROCESSING_TIME_LIMIT: function (state, modelProcessingTimeLimit) {
             state.pandora.analysis.modelProcessingTimeLimit = modelProcessingTimeLimit;
-            estore.set("apps-pandora-analysis-modelProcessingTimeLimit", modelProcessingTimeLimit);
+            persistAppsPatch({ analysis: { modelProcessingTimeLimit: modelProcessingTimeLimit } });
         },
-        SET_PANDORA_ANALYSIS_TOTAL_SAMPLES: (state, total_samples) => {
+        SET_PANDORA_ANALYSIS_TOTAL_SAMPLES: function (state, total_samples) {
             state.pandora.analysis.total_samples = total_samples;
-            estore.set("apps-pandora-analysis-total_samples", total_samples);
+            persistAppsPatch({ analysis: { total_samples: total_samples } });
         },
-        SET_PANDORA_ANALYSIS_INVALID_SAMPLES: (state, invalid_samples) => {
+        SET_PANDORA_ANALYSIS_INVALID_SAMPLES: function (state, invalid_samples) {
             state.pandora.analysis.invalid_samples = invalid_samples;
-            estore.set("apps-pandora-analysis-invalid_samples", invalid_samples);
+            persistAppsPatch({ analysis: { invalid_samples: invalid_samples } });
         },
-        SET_PANDORA_ANALYSIS_TOTAL_NA_VALUES: (state, total_na_values) => {
+        SET_PANDORA_ANALYSIS_TOTAL_NA_VALUES: function (state, total_na_values) {
             state.pandora.analysis.total_na_values = total_na_values;
-            estore.set("apps-pandora-analysis-total_na_values", total_na_values);
+            persistAppsPatch({ analysis: { total_na_values: total_na_values } });
         },
-        SET_PANDORA_ANALYSIS_FILTER_FEATURES: (state, filter_features) => {
-            state.pandora.analysis.filter.features = filter_features;
-            estore.set("apps-pandora-analysis-filter-features", filter_features);
+        SET_PANDORA_ANALYSIS_FILTER_FEATURES: function (state, filter_features) {
+            var flag = Boolean(filter_features);
+            state.pandora.analysis.filter.features = flag;
+            var patch = { filter: { features: flag } };
+            if (flag) {
+                patch.selectedFeatures = [];
+            }
+            persistAppsPatch({ analysis: patch });
         },
-        SET_PANDORA_ANALYSIS_FILTER_OUTCOME: (state, filter_outcome) => {
-            state.pandora.analysis.filter.outcome = filter_outcome;
-            estore.set("apps-pandora-analysis-filter-outcome", filter_outcome);
+        SET_PANDORA_ANALYSIS_FILTER_OUTCOME: function (state, filter_outcome) {
+            var flag = Boolean(filter_outcome);
+            state.pandora.analysis.filter.outcome = flag;
+            persistAppsPatch({ analysis: { filter: { outcome: flag } } });
         },
-        SET_PANDORA_ANALYSIS_FILTER_EXTRACTION: (state, filter_extraction) => {
-            state.pandora.analysis.filter.extraction = filter_extraction;
-            estore.set("apps-pandora-analysis-filter-extraction", filter_extraction);
+        SET_PANDORA_ANALYSIS_FILTER_EXTRACTION: function (state, filter_extraction) {
+            var flag = Boolean(filter_extraction);
+            state.pandora.analysis.filter.extraction = flag;
+            persistAppsPatch({ analysis: { filter: { extraction: flag } } });
         },
-        SET_PANDORA_ANALYSIS_BACKWARD_SELECTION: (state, backwardSelection) => {
-            state.pandora.analysis.filter.backwardSelection = backwardSelection;
-            estore.set("apps-pandora-analysis-filter-backwardSelection", backwardSelection);
+        SET_PANDORA_ANALYSIS_BACKWARD_SELECTION: function (state, backwardSelection) {
+            var flag = Boolean(backwardSelection);
+            state.pandora.analysis.filter.backwardSelection = flag;
+            persistAppsPatch({ analysis: { filter: { backwardSelection: flag } } });
         },
-        SET_PANDORA_ANALYSIS_OUTCOME_MODE: (state, outcomeMode) => {
+        SET_PANDORA_ANALYSIS_OUTCOME_MODE: function (state, outcomeMode) {
             state.pandora.analysis.outcomeMode = outcomeMode;
-            estore.set("apps-pandora-analysis-outcomeMode", outcomeMode);
+            persistAppsPatch({ analysis: { outcomeMode: outcomeMode } });
         },
-        SET_PANDORA_ANALYSIS_SURVIVAL_TIME_COLUMN: (state, survivalTimeColumn) => {
+        SET_PANDORA_ANALYSIS_SURVIVAL_TIME_COLUMN: function (state, survivalTimeColumn) {
             state.pandora.analysis.survivalTimeColumn = survivalTimeColumn;
-            estore.set("apps-pandora-analysis-survivalTimeColumn", survivalTimeColumn);
+            persistAppsPatch({ analysis: { survivalTimeColumn: survivalTimeColumn } });
         },
-        SET_PANDORA_ANALYSIS_GROUP_COLUMN: (state, groupColumn) => {
+        SET_PANDORA_ANALYSIS_GROUP_COLUMN: function (state, groupColumn) {
             state.pandora.analysis.groupColumn = groupColumn;
-            estore.set("apps-pandora-analysis-groupColumn", groupColumn);
+            persistAppsPatch({ analysis: { groupColumn: groupColumn } });
         },
-        SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING: (state, imbalanceSampling) => {
+        SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING: function (state, imbalanceSampling) {
             state.pandora.analysis.imbalanceSampling = imbalanceSampling;
-            estore.set("apps-pandora-analysis-imbalanceSampling", imbalanceSampling);
+            persistAppsPatch({ analysis: { imbalanceSampling: imbalanceSampling } });
         },
-        SET_PANDORA_ANALYSIS_PERMUTE_LABELS: (state, permuteLabels) => {
-            state.pandora.analysis.permuteLabels = Boolean(permuteLabels);
-            estore.set("apps-pandora-analysis-permuteLabels", Boolean(permuteLabels));
+        SET_PANDORA_ANALYSIS_PERMUTE_LABELS: function (state, permuteLabels) {
+            var flag = Boolean(permuteLabels);
+            state.pandora.analysis.permuteLabels = flag;
+            persistAppsPatch({ analysis: { permuteLabels: flag } });
         },
-        SET_PANDORA_ANALYSIS_CV_CONFIG: function(state, cvConfig) {
+        SET_PANDORA_ANALYSIS_CV_CONFIG: function (state, cvConfig) {
             var clean = normalizeCvConfig(cvConfig);
             state.pandora.analysis.cvConfig = clean;
-            estore.set("apps-pandora-analysis-cvConfig", clean);
+            persistAppsPatch({ analysis: { cvConfig: clean } });
         },
-        SET_PANDORA_ANALYSIS_BATCH_COLUMN: function(state, batchColumn) {
+        SET_PANDORA_ANALYSIS_BATCH_COLUMN: function (state, batchColumn) {
             var clean = Array.isArray(batchColumn) ? batchColumn.slice(0, 1) : [];
             state.pandora.analysis.batchColumn = clean;
-            estore.set("apps-pandora-analysis-batchColumn", clean);
+            persistAppsPatch({ analysis: { batchColumn: clean } });
         },
-        SET_PANDORA_ANALYSIS_BATCH_ADJUST_METHOD: function(state, batchAdjustMethod) {
+        SET_PANDORA_ANALYSIS_BATCH_ADJUST_METHOD: function (state, batchAdjustMethod) {
             var clean = normalizeBatchAdjustMethod(batchAdjustMethod);
             state.pandora.analysis.batchAdjustMethod = clean;
-            estore.set("apps-pandora-analysis-batchAdjustMethod", clean);
+            persistAppsPatch({ analysis: { batchAdjustMethod: clean } });
         },
-        SET_PANDORA_ANALYSIS_RESIDUALIZE_COVARIATES: function(state, residualizeCovariates) {
+        SET_PANDORA_ANALYSIS_RESIDUALIZE_COVARIATES: function (state, residualizeCovariates) {
             var clean = Array.isArray(residualizeCovariates) ? residualizeCovariates.slice(0, 8) : [];
             state.pandora.analysis.residualizeCovariates = clean;
-            estore.set("apps-pandora-analysis-residualizeCovariates", clean);
+            persistAppsPatch({ analysis: { residualizeCovariates: clean } });
         },
-        SET_PANDORA_ANALYSIS_DATASET_PROFILE: function(state, datasetProfile) {
+        SET_PANDORA_ANALYSIS_DATASET_PROFILE: function (state, datasetProfile) {
             state.pandora.analysis.datasetProfile = datasetProfile && typeof datasetProfile === "object" ? datasetProfile : null;
         },
-        SET_PENDING_SIMON_PANEL_HANDOFF: (state, payload) => {
+        SET_PENDING_SIMON_PANEL_HANDOFF: function (state, payload) {
             state.pandora.pendingSimonPanelHandoff = payload || null;
-        }
+        },
+        SET_PENDING_CLONE_ANALYSIS_CONFIG: function (state, payload) {
+            state.pandora.pendingCloneAnalysisConfig = payload || null;
+        },
     },
 
     actions: {
-        resetPandoraSelectedQueue({ commit, state }) {
+        resetPandoraAppsState: function (context) {
+            context.commit("RESET_PANDORA_APPS_STATE");
+        },
+        hydrateUserWorkspace: function (context, uid) {
+            var envelope = loadUserWorkspace(uid);
+            context.commit("HYDRATE_MAIN_WORKSPACE", envelope && envelope.main ? envelope.main : null);
+            context.commit("HYDRATE_PANDORA_APPS_WORKSPACE", envelope && envelope.apps ? envelope.apps : null);
+            return envelope;
+        },
+        resetPandoraSelectedQueue: function (context) {
+            var commit = context.commit;
             commit("SET_PANDORA_EXPLORATION_QUEUE_IDS", []);
             commit("SET_PANDORA_EXPLORATION_SELECTED_QUEUE_ID", "");
             commit("SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID", "");
             commit("SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID", 0);
             commit("SET_PANDORA_EXPLORATION_SELECTED_MODEL_ID", []);
-            commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS", [{
-                "id": 0,
-                "drid": 0,
-                "class_column": "",
-                "class_type": 2,
-                "class_original": "Overall",
-                "class_remapped": "overall"
-            }]);
+            commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS", createDefaultExplorationOutcomeOptions());
             commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS_IDS", [0]);
             commit("SET_PANDORA_EXPLORATION_DISPLAY_VARIABLE_IMPORTANCE", []);
 
             commit("SET_PANDORA_EXPLORATION_ACTIVE_TAB_NAME", "datasetsTab");
             commit("SET_PANDORA_EXPLORATION_ACTIVE_DATASETS_TAB_MAP_OPTIONS", []);
         },
-        addSimonJobAnalysis({ commit, state }, submitData) {
-            return new Promise((resolve, reject) => {
+        addSimonJobAnalysis: function (context, submitData) {
+            return new Promise(function (resolve) {
                 ApiSubmitDatasetQueueTask(submitData)
-                    .then((response) => {
+                    .then(function (response) {
                         console.log("ApiSubmitDatasetQueueTask reponse:");
-                        if (response.data.success === true) {
+                        if (response && response.data && response.data.success === true) {
                             resolve(true);
                         } else {
                             console.log(response);
                             resolve(false);
                         }
                     })
-                    .catch((error) => {
+                    .catch(function (error) {
                         console.log(error);
                         resolve(false);
                     });
             });
         },
         /** Fetch and set available statistical packages in the Store */
-        setSimonAvailablePackages({ commit, state }, selectedFiles) {
-            return new Promise((resolve, reject) => {
+        setSimonAvailablePackages: function (context, selectedFiles) {
+            var commit = context.commit;
+            var state = context.state;
+            return new Promise(function (resolve, reject) {
                 ApiFetchSimonAvailablePackages(selectedFiles)
-                    .then((response) => {
+                    .then(function (response) {
                         if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
                             var allPkgs = response.data.message;
                             var savedIds = state.pandora.selectedPackageIds;
@@ -563,21 +810,22 @@ const apps = {
                             reject(response ? response.data : null);
                         }
                     })
-                    .catch((error) => {
+                    .catch(function (error) {
                         reject(error);
                     });
             });
         },
 
         /** Read features for desired file from back-end API */
-        setSimonAnalysisFeatures({ commit }, selectedFiles) {
-            return new Promise((resolve, reject) => {
+        setSimonAnalysisFeatures: function (context, selectedFiles) {
+            var commit = context.commit;
+            return new Promise(function (resolve, reject) {
                 ApiSimonHeaderVerify(selectedFiles)
-                    .then(function(response) {
-                        const success = response.data.success;
-                        const message = response.data.message;
+                    .then(function (response) {
+                        var success = response && response.data ? response.data.success : undefined;
+                        var message = response && response.data ? response.data.message : null;
 
-                        let status = true;
+                        var status = true;
 
                         if (success === false) {
                             commit("SET_PANDORA_ANALYSIS_AVALIABLE_FEATURES", []);
@@ -618,159 +866,182 @@ const apps = {
                             reject("Invalid response");
                         }
                     })
-                    .catch((error) => {
+                    .catch(function (error) {
                         reject(error);
                     });
             });
         },
-        setSimonAvaliablePackages({ commit }, packages) {
-            commit("SET_PANDORA_AVALIABLE_PACKAGES", packages);
+        /** Re-hydrate in-memory avaliableFeatures after page reload without resetting saved selections */
+        hydrateSimonAnalysisFeatures: function (context, selectedFiles) {
+            return new Promise(function (resolve, reject) {
+                ApiSimonHeaderVerify(selectedFiles)
+                    .then(function (response) {
+                        var success = response && response.data ? response.data.success : undefined;
+                        var message = response && response.data ? response.data.message : null;
+                        if (success === true && Array.isArray(message)) {
+                            context.commit("SET_PANDORA_ANALYSIS_AVALIABLE_FEATURES", message);
+                            resolve(true);
+                        } else if (success === false) {
+                            context.commit("SET_PANDORA_ANALYSIS_AVALIABLE_FEATURES", []);
+                            resolve(message);
+                        } else {
+                            reject("Invalid response");
+                        }
+                    })
+                    .catch(function (error) {
+                        reject(error);
+                    });
+            });
         },
-        setSimonSelectedPackages({ commit }, packages) {
-            commit("SET_PANDORA_SELECTED_PACKAGES", packages);
+        setSimonAvaliablePackages: function (context, packages) {
+            context.commit("SET_PANDORA_AVALIABLE_PACKAGES", packages);
         },
-        setSimonAnalysisJobId({ commit }, job_id) {
-            commit("SET_PANDORA_ANALYSIS_JOB_ID", job_id);
+        setSimonSelectedPackages: function (context, packages) {
+            context.commit("SET_PANDORA_SELECTED_PACKAGES", packages);
         },
-        setSimonAnalysisSelectedFileHash({ commit }, selectedFilesHash) {
-            commit("SET_PANDORA_ANALYSIS_SELECTED_FILES_HASH", selectedFilesHash);
+        setSimonAnalysisJobId: function (context, job_id) {
+            context.commit("SET_PANDORA_ANALYSIS_JOB_ID", job_id);
         },
-        setSimonAnalysisAvaliableFeatures({ commit }, avaliableFeatures) {
-            commit("SET_PANDORA_ANALYSIS_AVALIABLE_FEATURES", avaliableFeatures);
+        setSimonAnalysisSelectedFileHash: function (context, selectedFilesHash) {
+            context.commit("SET_PANDORA_ANALYSIS_SELECTED_FILES_HASH", selectedFilesHash);
         },
-        setSimonAnalysisSelectedFeatures({ commit }, selectedFeatures) {
-            commit("SET_PANDORA_ANALYSIS_SELECTED_FEATURES", selectedFeatures);
+        setSimonAnalysisAvaliableFeatures: function (context, avaliableFeatures) {
+            context.commit("SET_PANDORA_ANALYSIS_AVALIABLE_FEATURES", avaliableFeatures);
         },
-        setSimonAnalysisExcludeFeatures({ commit }, excludeFeatures) {
-            commit("SET_PANDORA_ANALYSIS_EXCLUDE_FEATURES", excludeFeatures);
+        setSimonAnalysisSelectedFeatures: function (context, selectedFeatures) {
+            context.commit("SET_PANDORA_ANALYSIS_SELECTED_FEATURES", selectedFeatures);
         },
-        setSimonAnalysisSelectedOutcome({ commit }, selectedOutcome) {
-            commit("SET_PANDORA_ANALYSIS_SELECTED_OUTCOME", selectedOutcome);
+        setSimonAnalysisExcludeFeatures: function (context, excludeFeatures) {
+            context.commit("SET_PANDORA_ANALYSIS_EXCLUDE_FEATURES", excludeFeatures);
         },
-        setSimonAnalysisSelectedClasses({ commit }, selectedClasses) {
-            commit("SET_PANDORA_ANALYSIS_SELECTED_CLASSES", selectedClasses);
+        setSimonAnalysisSelectedOutcome: function (context, selectedOutcome) {
+            context.commit("SET_PANDORA_ANALYSIS_SELECTED_OUTCOME", selectedOutcome);
         },
-        setSimonAnalysisSelectedFormula({ commit }, selectedFormula) {
-            commit("SET_PANDORA_ANALYSIS_SELECTED_FORMULA", selectedFormula);
+        setSimonAnalysisSelectedClasses: function (context, selectedClasses) {
+            context.commit("SET_PANDORA_ANALYSIS_SELECTED_CLASSES", selectedClasses);
         },
-        setSimonAnalysisTimeSeriesDate({ commit }, timeSeriesDate) {
-            commit("SET_PANDORA_ANALYSIS_TIME_SERIES_DATE", timeSeriesDate);
+        setSimonAnalysisSelectedFormula: function (context, selectedFormula) {
+            context.commit("SET_PANDORA_ANALYSIS_SELECTED_FORMULA", selectedFormula);
         },
-        setSimonAnalysisSelectedPreProcess({ commit }, selectedPreProcess) {
-            commit("SET_PANDORA_ANALYSIS_SELECTED_PREPROCESS", selectedPreProcess);
+        setSimonAnalysisTimeSeriesDate: function (context, timeSeriesDate) {
+            context.commit("SET_PANDORA_ANALYSIS_TIME_SERIES_DATE", timeSeriesDate);
         },
-        setSimonAnalysisSelectedPartitionSplit({ commit }, selectedPartitionSplit) {
-            commit("SET_PANDORA_ANALYSIS_SELECTED_PARITTIONSPLIT", selectedPartitionSplit);
+        setSimonAnalysisSelectedPreProcess: function (context, selectedPreProcess) {
+            context.commit("SET_PANDORA_ANALYSIS_SELECTED_PREPROCESS", selectedPreProcess);
         },
-        setSimonAnalysisModelProcessingTimeLimit({ commit }, modelProcessingTimeLimit) {
-            commit("SET_PANDORA_ANALYSIS_MODEL_PROCESSING_TIME_LIMIT", modelProcessingTimeLimit);
+        setSimonAnalysisSelectedPartitionSplit: function (context, selectedPartitionSplit) {
+            context.commit("SET_PANDORA_ANALYSIS_SELECTED_PARITTIONSPLIT", selectedPartitionSplit);
         },
-        setSimonAnalysisTotalSamples({ commit }, total_samples) {
-            commit("SET_PANDORA_ANALYSIS_TOTAL_SAMPLES", total_samples);
+        setSimonAnalysisModelProcessingTimeLimit: function (context, modelProcessingTimeLimit) {
+            context.commit("SET_PANDORA_ANALYSIS_MODEL_PROCESSING_TIME_LIMIT", modelProcessingTimeLimit);
         },
-        setSimonAnalysisInvalidSamples({ commit }, total_samples) {
-            commit("SET_PANDORA_ANALYSIS_INVALID_SAMPLES", total_samples);
+        setSimonAnalysisTotalSamples: function (context, total_samples) {
+            context.commit("SET_PANDORA_ANALYSIS_TOTAL_SAMPLES", total_samples);
         },
-        setSimonAnalysisTotalNAValues({ commit }, total_na_values) {
-            commit("SET_PANDORA_ANALYSIS_TOTAL_NA_VALUES", total_na_values);
+        setSimonAnalysisInvalidSamples: function (context, total_samples) {
+            context.commit("SET_PANDORA_ANALYSIS_INVALID_SAMPLES", total_samples);
         },
-        setSimonAnalysisFilterFeatures({ commit }, filter_features) {
-            commit("SET_PANDORA_ANALYSIS_FILTER_FEATURES", filter_features);
+        setSimonAnalysisTotalNAValues: function (context, total_na_values) {
+            context.commit("SET_PANDORA_ANALYSIS_TOTAL_NA_VALUES", total_na_values);
         },
-        setSimonAnalysisFilterOutcome({ commit }, filter_outcome) {
-            commit("SET_PANDORA_ANALYSIS_FILTER_OUTCOME", filter_outcome);
+        setSimonAnalysisFilterFeatures: function (context, filter_features) {
+            context.commit("SET_PANDORA_ANALYSIS_FILTER_FEATURES", filter_features);
         },
-        setSimonAnalysisFilterExtraction({ commit }, filter_extraction) {
-            commit("SET_PANDORA_ANALYSIS_FILTER_EXTRACTION", filter_extraction);
+        setSimonAnalysisFilterOutcome: function (context, filter_outcome) {
+            context.commit("SET_PANDORA_ANALYSIS_FILTER_OUTCOME", filter_outcome);
         },
-        setSimonAnalysisBackwardSelection({ commit }, backwardSelection) {
-            commit("SET_PANDORA_ANALYSIS_BACKWARD_SELECTION", backwardSelection);
+        setSimonAnalysisFilterExtraction: function (context, filter_extraction) {
+            context.commit("SET_PANDORA_ANALYSIS_FILTER_EXTRACTION", filter_extraction);
         },
-        setSimonAnalysisOutcomeMode({ commit }, outcomeMode) {
-            commit("SET_PANDORA_ANALYSIS_OUTCOME_MODE", outcomeMode);
+        setSimonAnalysisBackwardSelection: function (context, backwardSelection) {
+            context.commit("SET_PANDORA_ANALYSIS_BACKWARD_SELECTION", backwardSelection);
         },
-        setSimonAnalysisSurvivalTimeColumn({ commit }, survivalTimeColumn) {
-            commit("SET_PANDORA_ANALYSIS_SURVIVAL_TIME_COLUMN", survivalTimeColumn);
+        setSimonAnalysisOutcomeMode: function (context, outcomeMode) {
+            context.commit("SET_PANDORA_ANALYSIS_OUTCOME_MODE", outcomeMode);
         },
-        setSimonAnalysisGroupColumn({ commit }, groupColumn) {
-            commit("SET_PANDORA_ANALYSIS_GROUP_COLUMN", groupColumn);
+        setSimonAnalysisSurvivalTimeColumn: function (context, survivalTimeColumn) {
+            context.commit("SET_PANDORA_ANALYSIS_SURVIVAL_TIME_COLUMN", survivalTimeColumn);
         },
-        setSimonAnalysisImbalanceSampling({ commit }, imbalanceSampling) {
-            commit("SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING", imbalanceSampling);
+        setSimonAnalysisGroupColumn: function (context, groupColumn) {
+            context.commit("SET_PANDORA_ANALYSIS_GROUP_COLUMN", groupColumn);
         },
-        setSimonAnalysisPermuteLabels({ commit }, permuteLabels) {
-            commit("SET_PANDORA_ANALYSIS_PERMUTE_LABELS", permuteLabels);
+        setSimonAnalysisImbalanceSampling: function (context, imbalanceSampling) {
+            context.commit("SET_PANDORA_ANALYSIS_IMBALANCE_SAMPLING", imbalanceSampling);
         },
-        setSimonCvConfig: function(context, cvConfig) {
+        setSimonAnalysisPermuteLabels: function (context, permuteLabels) {
+            context.commit("SET_PANDORA_ANALYSIS_PERMUTE_LABELS", permuteLabels);
+        },
+        setSimonCvConfig: function (context, cvConfig) {
             context.commit("SET_PANDORA_ANALYSIS_CV_CONFIG", cvConfig);
         },
-        setSimonBatchColumn: function(context, batchColumn) {
+        setSimonBatchColumn: function (context, batchColumn) {
             context.commit("SET_PANDORA_ANALYSIS_BATCH_COLUMN", batchColumn);
         },
-        setSimonBatchAdjustMethod: function(context, batchAdjustMethod) {
+        setSimonBatchAdjustMethod: function (context, batchAdjustMethod) {
             context.commit("SET_PANDORA_ANALYSIS_BATCH_ADJUST_METHOD", batchAdjustMethod);
         },
-        setSimonResidualizeCovariates: function(context, residualizeCovariates) {
+        setSimonResidualizeCovariates: function (context, residualizeCovariates) {
             context.commit("SET_PANDORA_ANALYSIS_RESIDUALIZE_COVARIATES", residualizeCovariates);
         },
-        setSimonDatasetProfile: function(context, datasetProfile) {
+        setSimonDatasetProfile: function (context, datasetProfile) {
             context.commit("SET_PANDORA_ANALYSIS_DATASET_PROFILE", datasetProfile);
         },
-        setPendingSimonPanelHandoff({ commit }, payload) {
-            commit("SET_PENDING_SIMON_PANEL_HANDOFF", payload);
+        setPendingSimonPanelHandoff: function (context, payload) {
+            context.commit("SET_PENDING_SIMON_PANEL_HANDOFF", payload);
+        },
+        setPendingCloneAnalysisConfig: function (context, payload) {
+            context.commit("SET_PENDING_CLONE_ANALYSIS_CONFIG", payload);
         },
         // exploration
-        setSimonExplorationQueueIDs({ commit }, queueIDs) {
-            commit("SET_PANDORA_EXPLORATION_QUEUE_IDS", queueIDs);
+        setSimonExplorationQueueIDs: function (context, queueIDs) {
+            context.commit("SET_PANDORA_EXPLORATION_QUEUE_IDS", queueIDs);
         },
-        setSimonExplorationSelectedQueueID({ commit }, selectedQueueID) {
-            commit("SET_PANDORA_EXPLORATION_SELECTED_QUEUE_ID", selectedQueueID);
+        setSimonExplorationSelectedQueueID: function (context, selectedQueueID) {
+            context.commit("SET_PANDORA_EXPLORATION_SELECTED_QUEUE_ID", selectedQueueID);
         },
-        setPandoraExplorationLastLoadedQueueID({ commit }, lastLoadedQueueID) {
-            commit("SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID", lastLoadedQueueID);
+        setPandoraExplorationLastLoadedQueueID: function (context, lastLoadedQueueID) {
+            context.commit("SET_PANDORA_EXPLORATION_LAST_LOADED_QUEUE_ID", lastLoadedQueueID);
         },
-        setSimonExplorationSelectedFeatureSetId({ commit }, selectedFeatureSetId) {
-            commit("SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID", selectedFeatureSetId);
+        setSimonExplorationSelectedFeatureSetId: function (context, selectedFeatureSetId) {
+            context.commit("SET_PANDORA_EXPLORATION_SELECTED_FEATURE_SET_ID", selectedFeatureSetId);
         },
-        setSimonExplorationSelectedModelId({ commit }, selectedModelsIDs) {
-            commit("SET_PANDORA_EXPLORATION_SELECTED_MODEL_ID", selectedModelsIDs);
+        setSimonExplorationSelectedModelId: function (context, selectedModelsIDs) {
+            context.commit("SET_PANDORA_EXPLORATION_SELECTED_MODEL_ID", selectedModelsIDs);
         },
-
-        setSimonExplorationSelectedOutcomeOptions({ commit }, selectedOutcomeOptions) {
-            commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS", selectedOutcomeOptions);
+        setSimonExplorationSelectedOutcomeOptions: function (context, selectedOutcomeOptions) {
+            context.commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS", selectedOutcomeOptions);
         },
-        setSimonExplorationSelectedOutcomeOptionsIDs({ commit }, selectedOutcomeOptionsIDs) {
-            commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS_IDS", selectedOutcomeOptionsIDs);
+        setSimonExplorationSelectedOutcomeOptionsIDs: function (context, selectedOutcomeOptionsIDs) {
+            context.commit("SET_PANDORA_EXPLORATION_SELECTED_OUTCOME_OPTIONS_IDS", selectedOutcomeOptionsIDs);
         },
-        setSimonExplorationDisplayVariableImportance({ commit }, displayVariableImportance) {
-            commit("SET_PANDORA_EXPLORATION_DISPLAY_VARIABLE_IMPORTANCE", displayVariableImportance);
+        setSimonExplorationDisplayVariableImportance: function (context, displayVariableImportance) {
+            context.commit("SET_PANDORA_EXPLORATION_DISPLAY_VARIABLE_IMPORTANCE", displayVariableImportance);
         },
-
-        setSimonExplorationnActiveTabName({ commit }, activeTabName) {
-            commit("SET_PANDORA_EXPLORATION_ACTIVE_TAB_NAME", activeTabName);
+        setSimonExplorationnActiveTabName: function (context, activeTabName) {
+            context.commit("SET_PANDORA_EXPLORATION_ACTIVE_TAB_NAME", activeTabName);
         },
-        setSimonExplorationDatasetsTabMapOptions({ commit }, datasetsTabMapOptions) {
-            commit("SET_PANDORA_EXPLORATION_ACTIVE_DATASETS_TAB_MAP_OPTIONS", datasetsTabMapOptions);
+        setSimonExplorationDatasetsTabMapOptions: function (context, datasetsTabMapOptions) {
+            context.commit("SET_PANDORA_EXPLORATION_ACTIVE_DATASETS_TAB_MAP_OPTIONS", datasetsTabMapOptions);
         },
         // editing
-        setPandoraEditingLastFileId({ commit }, lastFileId) {
-            commit("SET_PANDORA_EDITING_LAST_FILE_ID", lastFileId);
+        setPandoraEditingLastFileId: function (context, lastFileId) {
+            context.commit("SET_PANDORA_EDITING_LAST_FILE_ID", lastFileId);
         },
-        setSimonEditingActiveTabName({ commit }, activeTabName) {
-            commit("SET_PANDORA_EDITING_ACTIVE_TAB_NAME", activeTabName);
+        setSimonEditingActiveTabName: function (context, activeTabName) {
+            context.commit("SET_PANDORA_EDITING_ACTIVE_TAB_NAME", activeTabName);
         },
-        setSimonEditingSelectedPreProcess({ commit }, selectedPreProcess) {
-            commit("SET_PANDORA_EDITING_SELECTED_PREPROCESS", selectedPreProcess);
+        setSimonEditingSelectedPreProcess: function (context, selectedPreProcess) {
+            context.commit("SET_PANDORA_EDITING_SELECTED_PREPROCESS", selectedPreProcess);
         },
-        setPandoraEditingMLSettingsForm({ commit }, settingsForm) {
-            commit("SET_PANDORA_EDITING_ML_SETTINGS_FORM", settingsForm);
+        setPandoraEditingMLSettingsForm: function (context, settingsForm) {
+            context.commit("SET_PANDORA_EDITING_ML_SETTINGS_FORM", settingsForm);
         },
-        setPandoraEditingTSNESettingsForm({ commit }, settingsForm) {
-            commit("SET_PANDORA_EDITING_TSNE_SETTINGS_FORM", settingsForm);
+        setPandoraEditingTSNESettingsForm: function (context, settingsForm) {
+            context.commit("SET_PANDORA_EDITING_TSNE_SETTINGS_FORM", settingsForm);
         },
-        setPandoraEditingSelectedColumns({ commit }, selectedColumns) {
-            commit("SET_PANDORA_EDITING_SELECTED_COLUMNS", selectedColumns);
-        }
+        setPandoraEditingSelectedColumns: function (context, selectedColumns) {
+            context.commit("SET_PANDORA_EDITING_SELECTED_COLUMNS", selectedColumns);
+        },
     },
 };
 

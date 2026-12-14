@@ -165,14 +165,15 @@
             style="margin-top: 8px"
         />
 
-        <div v-if="heatmapUrl" class="cluster-markers-heatmap-section">
+        <div v-if="heatmapUrl || loading" class="cluster-markers-heatmap-section">
             <h4 class="cluster-markers-heatmap-title">{{ resolvedHeatmapTitle }}</h4>
             <plot-viewer
                 :src="heatmapUrl"
+                :svg-hash="heatmapSvgHash"
                 :title="resolvedHeatmapTitle"
                 :filename="filenameBase + '_' + modeLabel + '_marker_heatmap'"
                 :loading="loading"
-                :show-svg-download="heatmapHasSvg"
+                :show-svg-download="heatmapHasSvg || Boolean(heatmapSvgHash)"
                 :resolve-svg="effectiveResolveSvg"
                 :cached="cached"
                 :cached-at="cachedAt"
@@ -215,6 +216,10 @@ export default {
         heatmapHasSvg: {
             type: Boolean,
             default: false
+        },
+        heatmapSvgHash: {
+            type: String,
+            default: ""
         },
         loading: {
             type: Boolean,

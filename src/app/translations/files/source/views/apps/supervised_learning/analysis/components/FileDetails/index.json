@@ -200,6 +200,13 @@
 								"survival_time_non_positive": "Follow-up time column '{column}' contains non-positive values (min <= 0); Cox survival expects positive durations.",
 								"survival_time_same_as_event": "Follow-up time column must be distinct from the event status column."
 							},
+							"recovery": {
+								"mode_mismatch_title": "Outcome configuration needs adjustment",
+								"mode_mismatch_hint": "Review the selected outcome mode or response column before validating your dataset.",
+								"switch_to_classification": "Switch to Classification",
+								"clear_survival_time": "Clear Follow-up Time",
+								"decrease_partition": "Set 70% / 30% Split"
+							},
 							"handoff": {
 								"donor_id": "Donor ID ({column})",
 								"batch_with_method": "Batch ({column}, {method})",
@@ -233,7 +240,9 @@
 								"training": "Training",
 								"testing": "Testing",
 								"message_1": "Can't select desired variable, ALL switch is on!",
-								"incompatible_hint": "Incompatible with: {methods}"
+								"incompatible_hint": "Incompatible with: {methods}",
+								"formula_more_terms": "+ {count} more",
+								"options_truncated_hint": "Showing {shown} of {total} columns — type to filter"
 							}
 						}
 					}

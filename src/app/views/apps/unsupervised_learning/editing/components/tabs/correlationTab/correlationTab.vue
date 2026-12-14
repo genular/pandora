@@ -529,8 +529,14 @@ import DiscoverySmartGuide from "../../DiscoverySmartGuide";
 import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import DiscoveryInteractiveCharts from "../../DiscoveryInteractiveCharts.vue";
 import { toggleColumnItem } from "../../discoverySuggestions";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    isValidPlotPayload,
+    makePlotSvgResolver,
+    resolvePlotMediaSlot,
+} from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey, deleteCachedPlotResponse } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, sanitizeScalarObject } from "@/utils/viewState";
 import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preprocessing";
 
@@ -872,6 +878,7 @@ export default {
     },
     created() {
         this._blobRegistry = createBlobRegistry();
+        this._renderEpoch = 0;
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
@@ -924,6 +931,7 @@ export default {
     },
     beforeDestroy() {
         this._isDestroyed = true;
+        this._renderEpoch += 1;
         this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
@@ -1251,6 +1259,7 @@ export default {
             return Boolean(this.plot_data && this.plot_data.correlation_plot_url);
         },
         clearPlots() {
+            this._renderEpoch += 1;
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
@@ -1290,7 +1299,7 @@ export default {
         makeSvgResolver(key) {
             var self = this;
             return function () {
-                return self.getSvgKey(key);
+                return makePlotSvgResolver(self.getSvgKey(key))();
             };
         },
         downloadSvgKey(key, filename) {
@@ -1298,10 +1307,12 @@ export default {
             if (!rawSvg) {
                 return;
             }
-            var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
-            if (!ok) {
-                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.export_svg_failed"));
-            }
+            var self = this;
+            downloadPlotSvgAsset(rawSvg, filename || this.$options.name + "_" + key).then(function (ok) {
+                if (!ok && !self._isDestroyed) {
+                    self.$message.error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.correlationTab.messages.export_svg_failed"));
+                }
+            });
         },
         isTabEnabled() {
             if (this.availableColumns.length >= 1 && this.selectedFileId !== null && this.selectedFileId === this.primaryFileId) {
@@ -1381,7 +1392,9 @@ export default {
 
             return { selectedFileID: this.primaryFileId, settings: settingsPayload };
         },
-        applyPlotResponse(responseData, cached, cachedAt, signature, isSilentPeek) {
+        applyPlotResponse(responseData, cached, cachedAt, signature, isSilentPeek, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
             if (
                 !responseData ||
                 responseData.success !== true ||
@@ -1396,59 +1409,76 @@ export default {
                         type: "error",
                     });
                 }
-                return false;
+                return Promise.resolve(false);
             }
 
-            const respData = responseData.message;
-            const rawPng = respData.correlation_plot_png;
-            const rawSvg = respData.correlation_plot;
-            const hasPng = isValidPlotPayload(rawPng) && typeof rawPng === "string" && rawPng.length >= 15;
-            if (isSilentPeek && !hasPng) {
-                return false;
-            }
+            var respData = responseData.message;
+            var rawPng = respData.correlation_plot_png;
+            var rawSvg = respData.correlation_plot;
+            var epoch = ++this._renderEpoch;
+            var nextRegistry = createBlobRegistry();
 
-            this._blobRegistry.revokeAll();
-            this._svgStore = Object.create(null);
-
-            const pngUrl = hasPng ? this._blobRegistry.fromBase64(rawPng, "image/png") : "";
-            const hasSvg = isValidPlotPayload(rawSvg) && typeof rawSvg === "string" && rawSvg.length >= 15;
-            if (hasSvg) {
-                this._svgStore.correlation_plot = rawSvg;
-            }
-            const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                ? respData.saveObjectHash
-                : false;
-
-            var rawInteractive = respData.interactiveData && typeof respData.interactiveData === "object"
-                ? respData.interactiveData
-                : null;
-            this.interactiveData = rawInteractive ? Object.freeze(rawInteractive) : null;
-            this.plot_data = Object.freeze({
-                correlation_plot_url: pngUrl,
-                correlation_plot_has_svg: hasSvg,
-                saveObjectHash: saveHash
-            });
-            this.isPlotCached = Boolean(cached);
-            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
-            this._activePlotKey = signature || "";
-
-            if (!pngUrl) {
-                this.interactiveData = null;
-                this.isPlotCached = false;
-                this.plotCachedAt = 0;
-                this._activePlotKey = "";
-                if (!isSilentPeek) {
-                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                    this.$message({
-                        message: this.plotError,
-                        type: "error",
-                    });
+            return resolvePlotMediaSlot(rawPng, rawSvg, nextRegistry, { cancelToken: options.cancelToken }).then(function (slot) {
+                if (self._isDestroyed || epoch !== self._renderEpoch) {
+                    nextRegistry.revokeAll();
+                    return false;
                 }
-                return false;
-            }
+                if (slot.stale404 && cached && signature) {
+                    nextRegistry.revokeAll();
+                    deleteCachedPlotResponse(signature).catch(function () {});
+                    if (!isSilentPeek && !options.retriedStale404) {
+                        self.fetchRemoteAnalysis(true, { retriedStale404: true });
+                    }
+                    return false;
+                }
 
-            this.plotError = "";
-            return true;
+                var pngUrl = slot.url || "";
+                var rawInteractive = respData.interactiveData && typeof respData.interactiveData === "object"
+                    ? respData.interactiveData
+                    : null;
+
+                if (!pngUrl && !rawInteractive) {
+                    nextRegistry.revokeAll();
+                    if (!isSilentPeek) {
+                        self.clearPlots();
+                        self.plotError = self.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        self.$message({
+                            message: self.plotError,
+                            type: "error",
+                        });
+                    }
+                    return false;
+                }
+
+                if (self._blobRegistry) {
+                    self._blobRegistry.revokeAll(450);
+                }
+                self._blobRegistry = nextRegistry;
+                var nextSvgStore = Object.create(null);
+                if (slot.hasSvg) {
+                    var svgVal = slot.isRef ? slot.svgHash : typeof rawSvg === "string" ? rawSvg : "";
+                    if (svgVal) {
+                        nextSvgStore.correlation_plot = svgVal;
+                    }
+                }
+                self._svgStore = nextSvgStore;
+
+                var saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                    ? respData.saveObjectHash
+                    : false;
+
+                self.interactiveData = rawInteractive ? Object.freeze(rawInteractive) : null;
+                self.plot_data = Object.freeze({
+                    correlation_plot_url: pngUrl,
+                    correlation_plot_has_svg: Boolean(slot.hasSvg),
+                    saveObjectHash: saveHash
+                });
+                self.isPlotCached = Boolean(cached);
+                self.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+                self._activePlotKey = signature || "";
+                self.plotError = "";
+                return true;
+            });
         },
         tryRestoreCachedPlot() {
             if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
@@ -1458,6 +1488,7 @@ export default {
             if (!queryParams) {
                 return;
             }
+            var self = this;
             var targetFileId = this.primaryFileId;
             var reqSeqAtStart = this._reqSeq;
             var peekSeq = ++this._peekSeq;
@@ -1466,42 +1497,44 @@ export default {
                 return;
             }
             getCachedPlotResponse(cacheKey)
-                .then((entry) => {
+                .then(function (entry) {
                     if (
-                        this._isDestroyed ||
-                        this.loadingPlot ||
-                        peekSeq !== this._peekSeq ||
-                        reqSeqAtStart !== this._reqSeq ||
-                        String(this.primaryFileId) !== String(targetFileId)
+                        self._isDestroyed ||
+                        self.loadingPlot ||
+                        peekSeq !== self._peekSeq ||
+                        reqSeqAtStart !== self._reqSeq ||
+                        String(self.primaryFileId) !== String(targetFileId)
                     ) {
                         return;
                     }
                     if (entry && entry.data) {
-                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                        return self.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
                     }
                 })
-                .catch(() => {
+                .catch(function () {
                     // Silent miss — leave empty state untouched
                 });
         },
-        fetchRemoteAnalysis(forceRefresh) {
-            const queryParams = this.buildQueryParams(false);
+        fetchRemoteAnalysis(forceRefresh, opts) {
+            var queryParams = this.buildQueryParams(false);
             if (!queryParams) {
                 return;
             }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
 
-            const userId = this.getCacheUserId();
-            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
-            const explicitForce = forceRefresh === true;
-            const isReclickOnDisplayedCached = Boolean(
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var explicitForce = forceRefresh === true;
+            var isReclickOnDisplayedCached = Boolean(
                 !explicitForce &&
                 this.isPlotCached &&
                 this.hasRenderedPlots() &&
                 cacheKey &&
                 cacheKey === this._activePlotKey
             );
-            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
-            const effectiveParams = shouldForceRefresh
+            var shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            var effectiveParams = shouldForceRefresh
                 ? {
                       selectedFileID: queryParams.selectedFileID,
                       settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
@@ -1509,8 +1542,8 @@ export default {
                 : queryParams;
 
             this.cancelActiveRequest(true);
-            const reqSeq = ++this._reqSeq;
-            const source = axios.CancelToken.source();
+            var reqSeq = ++this._reqSeq;
+            var source = axios.CancelToken.source();
             this._cancelSource = source;
 
             this.loadingPlot = true;
@@ -1519,42 +1552,52 @@ export default {
             withPlotCache(
                 PLOT_CACHE_ENDPOINT,
                 queryParams,
-                () => fetchEditingCorrPlotImage(effectiveParams, { cancelToken: source.token }),
+                function () {
+                    return fetchEditingCorrPlotImage(effectiveParams, { cancelToken: source.token });
+                },
                 { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((cacheResult) => {
-                    if (reqSeq !== this._reqSeq) {
+                .then(function (cacheResult) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
+                    self._cancelSource = null;
 
                     var response = cacheResult && cacheResult.response ? cacheResult.response : null;
                     var responseData = response && response.data ? response.data : null;
                     var isCached = Boolean(cacheResult && cacheResult.cached === true);
                     var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
-                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
-                    this.loadingPlot = false;
+                    return self
+                        .applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false, {
+                            cancelToken: source.token,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && reqSeq === self._reqSeq) {
+                                self.loadingPlot = false;
+                            }
+                        });
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     if (axios.isCancel(error)) {
-                        if (reqSeq === this._reqSeq) {
-                            this._cancelSource = null;
-                            this.loadingPlot = false;
+                        if (reqSeq === self._reqSeq) {
+                            self._cancelSource = null;
+                            self.loadingPlot = false;
                         }
                         return;
                     }
-                    if (reqSeq !== this._reqSeq) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
-                    this.clearPlots();
-                    this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
+                    self._cancelSource = null;
+                    self.clearPlots();
+                    self.plotError = (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
                         type: "error",
                     });
                     console.error(error);
-                    this.loadingPlot = false;
+                    self.loadingPlot = false;
                 });
         },
         resetSettings() {

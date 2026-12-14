@@ -5,6 +5,22 @@
 				"components": {
 					"QueueTelemetryDrawer": {
 						"loading": "Loading live queue telemetry...",
+						"clone": {
+							"button": "Clone & Tweak",
+							"tooltip": "Load this task's dataset, columns, preprocessing, and algorithms into Predictive Setup to modify and re-run."
+						},
+						"recovery": {
+							"title": "1 model failed ({code}) | {count} models failed ({code})",
+							"clone_with_fix": "Clone & Tweak with Suggested Fix",
+							"hint_with_fix": "Suggested fix: {fix}. {hint}",
+							"fix_summary": {
+								"TIMEOUT": "Double per-model time limit (2×)",
+								"ZERO_VARIANCE": "Add near-zero-variance filter (nzv)",
+								"FEATURE_NA": "Add median imputation (medianImpute)",
+								"UNSUPPORTED": "Add median imputation (medianImpute)",
+								"TOO_MANY_FEATURES": "Cap predictors to top 200 features"
+							}
+						},
 						"modes": {
 							"survival_cox": "Survival (Cox)"
 						},

@@ -157,15 +157,42 @@
             </div>
         </div>
 
-        <!-- Chart Canvas or Empty / Truncated State -->
+        <!-- Chart Canvas or Skeleton / Empty / Truncated State -->
         <div
             v-if="canRenderChart"
             :key="canvasWrapperKey"
-            v-loading="loading"
-            :element-loading-text="$t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.updating_chart')"
             class="dic-chart-wrap"
         >
-            <div ref="chartEl" class="dic-chart-host" :style="{ height: resolvedHeight + 'px' }"></div>
+            <div v-if="loading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                <span class="pandora-refresh-pill">
+                    <i class="el-icon-loading" aria-hidden="true"></i>
+                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.updating_chart") }}</span>
+                </span>
+            </div>
+            <div
+                ref="chartEl"
+                class="dic-chart-host"
+                :class="{ 'pandora-stage-refreshing': loading }"
+                :style="{ height: resolvedHeight + 'px' }"
+            ></div>
+        </div>
+        <div
+            v-else-if="loading"
+            key="dic-skeleton-state"
+            class="dic-skeleton-wrap"
+        >
+            <div class="pandora-refresh-overlay" role="status" aria-live="polite">
+                <span class="pandora-refresh-pill">
+                    <i class="el-icon-loading" aria-hidden="true"></i>
+                    <span>{{ $t("views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.updating_chart") }}</span>
+                </span>
+            </div>
+            <pandora-skeleton
+                :variant="mode === 'overview' ? 'chart' : 'scatter'"
+                :min-height="resolvedHeight + 'px'"
+                class="dic-skeleton"
+                :aria-label="$t('views.apps.unsupervised_learning.editing.components.DiscoveryInteractiveCharts.states.updating_chart')"
+            />
         </div>
         <div
             v-else-if="isTruncated"
@@ -179,7 +206,6 @@
         <div
             v-else
             key="dic-empty-state"
-            v-loading="loading"
             class="dic-empty-state"
         >
             <i class="el-icon-data-analysis dic-empty-icon"></i>
@@ -2608,10 +2634,23 @@ export default {
 }
 
 .dic-chart-wrap {
+    position: relative;
     width: 100%;
     min-width: 0;
     padding: 6px 4px;
     box-sizing: border-box;
+}
+
+.dic-skeleton-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+.dic-skeleton >>> .ps-chart-frame,
+.dic-skeleton >>> .ps-scatter-frame {
+    border: none;
+    border-radius: 0;
 }
 
 .dic-chart-host {

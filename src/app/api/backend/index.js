@@ -698,6 +698,19 @@ export function fetchQueueTelemetry(queueId, extraConfig) {
     );
 }
 
+export function fetchQueueConfig(queueId, extraConfig) {
+    var safeId = encodeURIComponent(String(queueId));
+    return request(
+        Object.assign(
+            {
+                url: baseUrlPath + "/queue/" + safeId + "/config",
+                method: "GET",
+            },
+            extraConfig
+        )
+    );
+}
+
 export function submitDatasetQueueTask(submitData, extraConfig) {
     const data = {
         submitData: encodeJsonBase64(submitData),

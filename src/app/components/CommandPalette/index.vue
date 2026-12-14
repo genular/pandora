@@ -1,7 +1,7 @@
 <template>
     <transition name="cp-fade">
         <div
-            v-if="visible"
+            v-show="visible"
             class="cp-backdrop"
             role="dialog"
             aria-modal="true"
@@ -120,14 +120,25 @@
                                 </button>
                             </div>
 
-                            <!-- Status badge for Queue tasks -->
-                            <span
-                                v-else-if="entry.item.group === 'queues' && entry.item.badge"
-                                class="cp-status-badge"
-                                :class="'is-' + entry.item.badgeTone"
-                            >
-                                {{ entry.item.badge }}
-                            </span>
+                            <!-- Inline Clone & Tweak + status badge for Queue tasks -->
+                            <div v-else-if="entry.item.group === 'queues'" class="cp-queue-actions" @click.stop>
+                                <button
+                                    type="button"
+                                    class="cp-mini-btn cp-clone-btn"
+                                    :title="$t('components.CommandPalette.queue.clone_tweak_tooltip')"
+                                    @click.stop="cloneQueueFromPalette(entry.item.queue)"
+                                >
+                                    <i class="el-icon-document-copy" aria-hidden="true"></i>
+                                    <span>{{ $t("components.CommandPalette.queue.clone_tweak") }}</span>
+                                </button>
+                                <span
+                                    v-if="entry.item.badge"
+                                    class="cp-status-badge"
+                                    :class="'is-' + entry.item.badgeTone"
+                                >
+                                    {{ entry.item.badge }}
+                                </span>
+                            </div>
 
                             <!-- Context pill / enter hint -->
                             <span v-else-if="entry.item.tag" class="cp-item-tag">{{ entry.item.tag }}</span>
@@ -142,6 +153,8 @@
                         <span class="cp-hint"><kbd>↑</kbd><kbd>↓</kbd> {{ $t("components.CommandPalette.footer.navigate") }}</span>
                         <span class="cp-hint-sep">·</span>
                         <span class="cp-hint"><kbd>↵</kbd> {{ $t("components.CommandPalette.footer.open") }}</span>
+                        <span class="cp-hint-sep">·</span>
+                        <span class="cp-hint"><kbd>?</kbd> {{ $t("components.CommandPalette.footer.ask_ai") }}</span>
                         <span class="cp-hint-sep">·</span>
                         <span class="cp-hint"><kbd>Esc</kbd> {{ $t("components.CommandPalette.footer.close") }}</span>
                     </div>
@@ -163,6 +176,14 @@ import { requestOpenFigurePack } from "@/utils/closedLoopSession";
 import { getFigureCount } from "@/utils/figurePack";
 import queueWatcherBus from "@/utils/queueWatcherBus";
 import { readSessionState, writeSessionState, parsePositiveInt } from "@/utils/viewState";
+import {
+    getActivePersistenceUser,
+    savePaletteCache,
+    loadPaletteCache,
+} from "@/utils/workspacePersistence";
+import { getLanguageOptions, switchLocale } from "@/utils/localeLoader";
+import { cloneAndTweakQueue } from "@/utils/cloneQueueAction";
+import { requestAskAssistant } from "@/utils/assistantBus";
 
 var DATA_CACHE_TTL_MS = 30000;
 var DEFAULT_DATASET_PREVIEW_LIMIT = 8;
@@ -252,6 +273,14 @@ export default {
     computed: {
         userId: function () {
             return this.$store && this.$store.getters ? this.$store.getters.user_id : 0;
+        },
+        resolvedUid: function () {
+            var fromStore = parsePositiveInt(this.userId);
+            if (fromStore !== null && fromStore > 0) {
+                return fromStore;
+            }
+            var activeUid = getActivePersistenceUser();
+            return typeof activeUid === "number" && isFinite(activeUid) && activeUid > 0 ? activeUid : 0;
         },
         selectedFiles: function () {
             return (this.$store && this.$store.getters && this.$store.getters.selectedFiles) || [];
@@ -382,6 +411,28 @@ export default {
                     subTab: "modelInterpretationTab",
                 },
                 {
+                    id: "view:exp:sam",
+                    group: "views",
+                    icon: "el-icon-s-marketing",
+                    title: this.$t("components.CommandPalette.items.exp_sam.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exp_sam.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exp_sam.keywords") + " sam samr fdr qvalue",
+                    tag: queueTag,
+                    actionType: "exploration",
+                    subTab: "samrAnalysisTab",
+                },
+                {
+                    id: "view:exp:permutation",
+                    group: "views",
+                    icon: "el-icon-data-analysis",
+                    title: this.$t("components.CommandPalette.items.exp_permutation.title"),
+                    subtitle: this.$t("components.CommandPalette.items.exp_permutation.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.exp_permutation.keywords") + " permutation chance null learning curve vip",
+                    tag: queueTag,
+                    actionType: "exploration",
+                    subTab: "permutationChanceTab",
+                },
+                {
                     id: "view:discovery",
                     group: "views",
                     icon: "el-icon-magic-stick",
@@ -457,6 +508,16 @@ export default {
                     tag: fileTag,
                     actionType: "discovery",
                     tab: "umapTab",
+                },
+                {
+                    id: "view:api_docs",
+                    group: "views",
+                    icon: "el-icon-key",
+                    title: this.$t("components.CommandPalette.items.api_docs.title"),
+                    subtitle: this.$t("components.CommandPalette.items.api_docs.subtitle"),
+                    keywords: this.$t("components.CommandPalette.items.api_docs.keywords") + " api key token rest swagger docs",
+                    actionType: "route",
+                    path: "/api/index",
                 },
                 {
                     id: "view:settings",
@@ -602,8 +663,143 @@ export default {
                     actionType: "queue",
                     queueId: String(entry.qid),
                     status: entry.statusCode,
+                    queue: entry,
                 };
             });
+        },
+        contextAiItems: function () {
+            var routePath = this.$route && this.$route.path ? String(this.$route.path) : "/";
+            var noneText = String(this.$t("components.CommandPalette.ai_prompts.none_selected"));
+            var activeFileName =
+                Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 && this.selectedFiles[0]
+                    ? this.selectedFiles[0].basename ||
+                      this.selectedFiles[0].filename ||
+                      String(this.$t("components.CommandPalette.tags.file_fallback", { id: this.selectedFiles[0].id }))
+                    : noneText;
+            var activeQueueText = this.selectedQueueID
+                ? String(this.$t("components.CommandPalette.tags.queue_id", { id: this.selectedQueueID }))
+                : noneText;
+            var quickTag = String(this.$t("components.CommandPalette.ai.quick_tag"));
+
+            var explainPrompt = "";
+            if (routePath.indexOf("/apps/supervised-learning/start-exploration") === 0 && this.selectedQueueID) {
+                explainPrompt = String(
+                    this.$t("components.CommandPalette.ai_prompts.explain_exploration", {
+                        queueId: this.selectedQueueID,
+                    })
+                );
+            } else if (routePath.indexOf("/apps/unsupervised-learning/start-exploration") === 0) {
+                explainPrompt = String(
+                    this.$t("components.CommandPalette.ai_prompts.explain_discovery", {
+                        dataset: activeFileName,
+                    })
+                );
+            } else if (routePath.indexOf("/apps/supervised-learning/start-analysis") === 0) {
+                explainPrompt = String(
+                    this.$t("components.CommandPalette.ai_prompts.explain_analysis", {
+                        dataset: activeFileName,
+                    })
+                );
+            } else if (routePath.indexOf("/workspace") === 0) {
+                explainPrompt = String(
+                    this.$t("components.CommandPalette.ai_prompts.explain_workspace", {
+                        dataset: activeFileName,
+                    })
+                );
+            } else {
+                explainPrompt = String(this.$t("components.CommandPalette.ai_prompts.explain_default"));
+            }
+
+            var nextStepPrompt = String(
+                this.$t("components.CommandPalette.ai_prompts.next_step", {
+                    route: routePath,
+                    dataset: activeFileName,
+                    queue: activeQueueText,
+                })
+            );
+            var auditPrompt = String(
+                this.$t("components.CommandPalette.ai_prompts.audit_risks", {
+                    route: routePath,
+                    dataset: activeFileName,
+                    queue: activeQueueText,
+                })
+            );
+
+            return [
+                {
+                    id: "ai:explain-view",
+                    group: "actions",
+                    icon: "el-icon-magic-stick",
+                    title: this.$t("components.CommandPalette.ai.explain_view.title"),
+                    subtitle: this.$t("components.CommandPalette.ai.explain_view.subtitle"),
+                    keywords: this.$t("components.CommandPalette.ai.explain_view.keywords") + " ai assistant explain interpret",
+                    tag: quickTag,
+                    actionType: "ask-assistant",
+                    prompt: explainPrompt,
+                    autoSend: true,
+                    contextKey: "command_palette_explain_view",
+                },
+                {
+                    id: "ai:next-step",
+                    group: "actions",
+                    icon: "el-icon-magic-stick",
+                    title: this.$t("components.CommandPalette.ai.next_step.title"),
+                    subtitle: this.$t("components.CommandPalette.ai.next_step.subtitle"),
+                    keywords: this.$t("components.CommandPalette.ai.next_step.keywords") + " ai assistant next step workflow",
+                    tag: quickTag,
+                    actionType: "ask-assistant",
+                    prompt: nextStepPrompt,
+                    autoSend: true,
+                    contextKey: "command_palette_next_step",
+                },
+                {
+                    id: "ai:audit-risks",
+                    group: "actions",
+                    icon: "el-icon-magic-stick",
+                    title: this.$t("components.CommandPalette.ai.audit_risks.title"),
+                    subtitle: this.$t("components.CommandPalette.ai.audit_risks.subtitle"),
+                    keywords: this.$t("components.CommandPalette.ai.audit_risks.keywords") + " ai assistant qc batch leakage audit",
+                    tag: quickTag,
+                    actionType: "ask-assistant",
+                    prompt: auditPrompt,
+                    autoSend: true,
+                    contextKey: "command_palette_audit_risks",
+                },
+            ];
+        },
+        languageItems: function () {
+            var activeLocale = (this.$i18n && this.$i18n.locale) || "en";
+            var options = getLanguageOptions(this.$i18n, activeLocale);
+            var activeTag = String(this.$t("components.CommandPalette.languages.active_tag"));
+            var subtitleBase = String(this.$t("components.CommandPalette.languages.subtitle"));
+            var kwBase = String(this.$t("components.CommandPalette.languages.keywords"));
+            var out = [];
+            for (var i = 0; i < options.length; i++) {
+                var opt = options[i];
+                var displayName = opt.showLocalized
+                    ? opt.nativeName + " (" + opt.localizedName + ")"
+                    : opt.nativeName;
+                var isCurrent = opt.code === activeLocale;
+                out.push({
+                    id: "lang:" + opt.code,
+                    group: "languages",
+                    icon: "el-icon-s-flag",
+                    title: this.$t("components.CommandPalette.languages.item_title", { language: displayName }),
+                    subtitle: subtitleBase + " (" + opt.code + ")",
+                    keywords:
+                        kwBase +
+                        " language locale translate " +
+                        opt.code +
+                        " " +
+                        opt.nativeName +
+                        " " +
+                        opt.localizedName,
+                    tag: isCurrent ? activeTag : String(opt.code || "").toUpperCase(),
+                    actionType: "switch-locale",
+                    localeCode: opt.code,
+                });
+            }
+            return out;
         },
         actionItems: function () {
             var figCount = this.figurePackCount;
@@ -709,7 +905,13 @@ export default {
             ];
         },
         allSearchableItems: function () {
-            return this.viewItems.concat(this.datasetItems, this.queueItems, this.actionItems);
+            return this.viewItems.concat(
+                this.datasetItems,
+                this.queueItems,
+                this.actionItems,
+                this.contextAiItems,
+                this.languageItems
+            );
         },
         fuseInstance: function () {
             return new Fuse(this.allSearchableItems, {
@@ -726,34 +928,91 @@ export default {
         },
         groupedSections: function () {
             var trimmed = String(this.query || "").trim();
+            var isAiPrefix = trimmed.length > 0 && (trimmed.charAt(0) === "?" || trimmed.charAt(0) === ">");
+            var aiQuestion = isAiPrefix ? trimmed.slice(1).trim() : "";
+
             var buckets = {
+                ai: [],
                 views: [],
                 datasets: [],
                 queues: [],
                 actions: [],
+                languages: [],
             };
 
-            if (!trimmed) {
+            var sectionBestScore = {
+                ai: -1,
+                views: 99,
+                datasets: 99,
+                queues: 99,
+                actions: 99,
+                languages: 99,
+            };
+
+            if (isAiPrefix) {
+                if (aiQuestion) {
+                    buckets.ai.push({
+                        id: "ai:direct-query",
+                        group: "ai",
+                        icon: "el-icon-magic-stick",
+                        title: this.$t("components.CommandPalette.ai.ask_prompt_title", { question: aiQuestion }),
+                        subtitle: this.$t("components.CommandPalette.ai.ask_prompt_subtitle"),
+                        tag: this.$t("components.CommandPalette.ai.send_tag"),
+                        actionType: "ask-assistant",
+                        prompt: aiQuestion,
+                        autoSend: true,
+                        contextKey: "command_palette_direct_question",
+                    });
+                } else {
+                    buckets.ai.push({
+                        id: "ai:direct-open",
+                        group: "ai",
+                        icon: "el-icon-magic-stick",
+                        title: this.$t("components.CommandPalette.ai.type_question_title"),
+                        subtitle: this.$t("components.CommandPalette.ai.type_question_subtitle"),
+                        tag: this.$t("components.CommandPalette.ai.send_tag"),
+                        actionType: "open-assistant",
+                    });
+                    buckets.actions = this.contextAiItems.slice();
+                }
+            } else if (!trimmed) {
                 buckets.views = this.viewItems.slice();
                 buckets.datasets = this.datasetItems.slice(0, DEFAULT_DATASET_PREVIEW_LIMIT);
                 buckets.queues = this.queueItems.slice(0, DEFAULT_QUEUE_PREVIEW_LIMIT);
-                buckets.actions = this.actionItems.slice();
+                buckets.actions = this.contextAiItems.concat(this.actionItems);
             } else {
                 var hits = this.fuseInstance.search(trimmed);
                 for (var i = 0; i < hits.length; i++) {
-                    var item = hits[i] && hits[i].item ? hits[i].item : null;
+                    var hit = hits[i];
+                    var item = hit && hit.item ? hit.item : null;
                     if (item && buckets[item.group]) {
+                        var score = typeof hit.score === "number" && isFinite(hit.score) ? hit.score : 1;
+                        if (score < sectionBestScore[item.group]) {
+                            sectionBestScore[item.group] = score;
+                        }
                         buckets[item.group].push(item);
                     }
                 }
             }
 
             var defs = [
-                { key: "views", title: this.$t("components.CommandPalette.sections.views"), loading: false },
-                { key: "datasets", title: this.$t("components.CommandPalette.sections.datasets"), loading: this.isFetching && this.rawDatasets.length === 0 },
-                { key: "queues", title: this.$t("components.CommandPalette.sections.queues"), loading: this.isFetching && this.rawQueues.length === 0 },
-                { key: "actions", title: this.$t("components.CommandPalette.sections.actions"), loading: false },
+                { key: "ai", order: 0, title: this.$t("components.CommandPalette.sections.ai_assistant"), loading: false },
+                { key: "views", order: 1, title: this.$t("components.CommandPalette.sections.views"), loading: false },
+                { key: "datasets", order: 2, title: this.$t("components.CommandPalette.sections.datasets"), loading: this.isFetching && this.rawDatasets.length === 0 },
+                { key: "queues", order: 3, title: this.$t("components.CommandPalette.sections.queues"), loading: this.isFetching && this.rawQueues.length === 0 },
+                { key: "actions", order: 4, title: this.$t("components.CommandPalette.sections.actions"), loading: false },
+                { key: "languages", order: 5, title: this.$t("components.CommandPalette.sections.languages"), loading: false },
             ];
+            if (trimmed && !isAiPrefix) {
+                defs.sort(function (a, b) {
+                    var sa = sectionBestScore[a.key];
+                    var sb = sectionBestScore[b.key];
+                    if (sa !== sb) {
+                        return sa - sb;
+                    }
+                    return a.order - b.order;
+                });
+            }
 
             var sections = [];
             var flatIdx = 0;
@@ -811,22 +1070,30 @@ export default {
                 this.activeIndex = items.length > 0 ? items.length - 1 : 0;
             }
         },
-        userId: function () {
+        resolvedUid: function (newUid, oldUid) {
+            if (newUid === oldUid) {
+                return;
+            }
+            this.cancelFetch();
             this._lastFetchedAt = 0;
-            this._lastFetchedUser = null;
+            this._lastFetchedUid = 0;
             this.rawDatasets = [];
             this.rawQueues = [];
+            if (newUid > 0) {
+                this.hydrateInstantCache();
+            }
         },
     },
     created: function () {
         this._lastFetchedAt = 0;
-        this._lastFetchedUser = null;
+        this._lastFetchedUid = 0;
         this._cancelSource = null;
         this._guideTimer = null;
+        this._openRefreshTimer = null;
         this._previousFocus = null;
     },
     mounted: function () {
-        // Handle initial mount when lazy-loaded with visible already true
+        this.hydrateInstantCache();
         if (this.visible) {
             this.onOpen();
         }
@@ -837,25 +1104,181 @@ export default {
             clearTimeout(this._guideTimer);
             this._guideTimer = null;
         }
+        if (this._openRefreshTimer) {
+            clearTimeout(this._openRefreshTimer);
+            this._openRefreshTimer = null;
+        }
     },
     methods: {
+        hydrateInstantCache: function () {
+            var uid = this.resolvedUid;
+            var cached = uid > 0 ? loadPaletteCache(uid) : null;
+            var hasLiveForUid = this._lastFetchedUid === uid && this._lastFetchedAt > 0;
+
+            var seenFiles = Object.create(null);
+            var nextDatasets = [];
+            var i;
+
+            if (hasLiveForUid && this.rawDatasets.length > 0) {
+                for (i = 0; i < this.rawDatasets.length; i++) {
+                    var existingDs = this.rawDatasets[i];
+                    if (existingDs && existingDs.file && existingDs.file.id) {
+                        seenFiles[String(existingDs.file.id)] = true;
+                        nextDatasets.push(existingDs);
+                    }
+                }
+            } else if (cached && Array.isArray(cached.datasets)) {
+                for (i = 0; i < cached.datasets.length; i++) {
+                    var cds = normalizeCsvFile(cached.datasets[i]);
+                    if (!cds || seenFiles[String(cds.id)]) {
+                        continue;
+                    }
+                    seenFiles[String(cds.id)] = true;
+                    nextDatasets.push({
+                        humanSize: formatHumanSize(cds.size),
+                        dirLabel: "",
+                        size: cds.size || 0,
+                        file: {
+                            id: cds.id,
+                            basename: cds.basename,
+                            filename: cds.filename,
+                            extension: cds.extension,
+                            item_type: cds.item_type,
+                        },
+                    });
+                }
+            }
+
+            if (Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0) {
+                for (i = this.selectedFiles.length - 1; i >= 0; i--) {
+                    var selNorm = normalizeCsvFile(this.selectedFiles[i]);
+                    if (!selNorm || seenFiles[String(selNorm.id)]) {
+                        continue;
+                    }
+                    seenFiles[String(selNorm.id)] = true;
+                    nextDatasets.unshift({
+                        humanSize: formatHumanSize(selNorm.size),
+                        dirLabel: "",
+                        size: selNorm.size || 0,
+                        file: {
+                            id: selNorm.id,
+                            basename: selNorm.basename,
+                            filename: selNorm.filename,
+                            extension: selNorm.extension,
+                            item_type: selNorm.item_type,
+                        },
+                    });
+                }
+            }
+
+            if (nextDatasets.length > 0 || !hasLiveForUid) {
+                this.rawDatasets = nextDatasets;
+            }
+
+            var seenQueues = Object.create(null);
+            var nextQueues = [];
+
+            if (hasLiveForUid && this.rawQueues.length > 0) {
+                for (i = 0; i < this.rawQueues.length; i++) {
+                    var existingQ = this.rawQueues[i];
+                    if (existingQ && typeof existingQ.qid !== "undefined" && existingQ.qid !== null) {
+                        seenQueues[String(existingQ.qid)] = true;
+                        nextQueues.push(existingQ);
+                    }
+                }
+            } else if (cached && Array.isArray(cached.queues)) {
+                for (i = 0; i < cached.queues.length; i++) {
+                    var cq = cached.queues[i];
+                    var cqId = cq ? parsePositiveInt(typeof cq.id !== "undefined" ? cq.id : cq.qid) : null;
+                    if (cqId === null || seenQueues[String(cqId)]) {
+                        continue;
+                    }
+                    seenQueues[String(cqId)] = true;
+                    nextQueues.push({
+                        qid: cqId,
+                        statusCode: Number(cq.status) || 0,
+                        queueName: typeof cq.name === "string" ? cq.name : "",
+                        modelsSuccess: Number(cq.completed_models) > 0 ? Number(cq.completed_models) : 0,
+                    });
+                }
+            }
+
+            if (queueWatcherBus && typeof queueWatcherBus.getActiveTaskIds === "function") {
+                var activeIds = queueWatcherBus.getActiveTaskIds();
+                if (Array.isArray(activeIds)) {
+                    for (i = activeIds.length - 1; i >= 0; i--) {
+                        var activeQid = parsePositiveInt(activeIds[i]);
+                        if (activeQid !== null && !seenQueues[String(activeQid)]) {
+                            seenQueues[String(activeQid)] = true;
+                            nextQueues.unshift({
+                                qid: activeQid,
+                                statusCode: 4,
+                                queueName: "",
+                                modelsSuccess: 0,
+                            });
+                        }
+                    }
+                }
+            }
+
+            var selQid = parsePositiveInt(this.selectedQueueID);
+            if (selQid !== null && !seenQueues[String(selQid)]) {
+                seenQueues[String(selQid)] = true;
+                nextQueues.unshift({
+                    qid: selQid,
+                    statusCode: 5,
+                    queueName: "",
+                    modelsSuccess: 0,
+                });
+            }
+
+            if (nextQueues.length > 0 || !hasLiveForUid) {
+                this.rawQueues = nextQueues;
+            }
+        },
         onOpen: function () {
+            var self = this;
             this._previousFocus =
                 typeof document !== "undefined" && document.activeElement ? document.activeElement : null;
-            this.query = "";
-            this.activeIndex = 0;
-            this.figurePackCount = getFigureCount();
+            if (this.query !== "") {
+                this.query = "";
+            }
+            if (this.activeIndex !== 0) {
+                this.activeIndex = 0;
+            }
+            var nextFigCount = getFigureCount();
+            if (this.figurePackCount !== nextFigCount) {
+                this.figurePackCount = nextFigCount;
+            }
             this.$nextTick(function () {
-                if (this.$refs.searchInput && typeof this.$refs.searchInput.focus === "function") {
-                    this.$refs.searchInput.focus();
+                if (self.$refs.searchInput && typeof self.$refs.searchInput.focus === "function") {
+                    self.$refs.searchInput.focus();
+                    if (typeof self.$refs.searchInput.select === "function") {
+                        self.$refs.searchInput.select();
+                    }
                 }
-                if (this.$refs.resultsList) {
-                    this.$refs.resultsList.scrollTop = 0;
+                if (self.$refs.resultsList) {
+                    self.$refs.resultsList.scrollTop = 0;
                 }
             });
-            this.ensureFreshData();
+            if (this._openRefreshTimer) {
+                clearTimeout(this._openRefreshTimer);
+                this._openRefreshTimer = null;
+            }
+            this._openRefreshTimer = setTimeout(function () {
+                self._openRefreshTimer = null;
+                if (!self.visible) {
+                    return;
+                }
+                self.hydrateInstantCache();
+                self.ensureFreshData();
+            }, 0);
         },
         onClose: function () {
+            if (this._openRefreshTimer) {
+                clearTimeout(this._openRefreshTimer);
+                this._openRefreshTimer = null;
+            }
             this.cancelFetch();
             if (this._previousFocus && typeof this._previousFocus.focus === "function") {
                 try {
@@ -890,9 +1313,12 @@ export default {
         },
         ensureFreshData: function () {
             var now = Date.now();
-            var uid = String(this.userId || "anon");
+            var uid = this.resolvedUid;
+            if (uid <= 0) {
+                return;
+            }
             if (
-                this._lastFetchedUser === uid &&
+                this._lastFetchedUid === uid &&
                 this._lastFetchedAt > 0 &&
                 now - this._lastFetchedAt < DATA_CACHE_TTL_MS
             ) {
@@ -950,7 +1376,7 @@ export default {
                     self._cancelSource = null;
                     self.isFetching = false;
                     self._lastFetchedAt = Date.now();
-                    self._lastFetchedUser = uid;
+                    self._lastFetchedUid = uid;
 
                     var uploadsResp = results[0];
                     var extraResp = results[1];
@@ -972,6 +1398,7 @@ export default {
                             csvList.push({
                                 humanSize: formatHumanSize(norm.size),
                                 dirLabel: dirLabel || "",
+                                size: norm.size || 0,
                                 file: {
                                     id: norm.id,
                                     basename: norm.basename,
@@ -1031,6 +1458,28 @@ export default {
                         }
                         self.rawQueues = mappedQueues;
                     }
+
+                    if (uid > 0 && (uploadsResp || extraResp || (queuesResp && queuesResp.data && queuesResp.data.success === true))) {
+                        var cacheDatasets = self.rawDatasets.map(function (entry) {
+                            return {
+                                id: entry.file.id,
+                                basename: entry.file.basename,
+                                filename: entry.file.filename,
+                                extension: entry.file.extension,
+                                item_type: entry.file.item_type,
+                                size: entry.size || 0,
+                            };
+                        });
+                        var cacheQueues = self.rawQueues.map(function (entry) {
+                            return {
+                                id: Number(entry.qid),
+                                name: entry.queueName || "",
+                                status: entry.statusCode,
+                                completed_models: entry.modelsSuccess || 0,
+                            };
+                        });
+                        savePaletteCache(uid, cacheDatasets, cacheQueues);
+                    }
                 })
                 .catch(function (err) {
                     if (axios.isCancel(err)) {
@@ -1089,11 +1538,63 @@ export default {
                 }
             });
         },
+        cloneQueueFromPalette: function (queueEntry) {
+            var qid = queueEntry && typeof queueEntry.qid !== "undefined" ? queueEntry.qid : null;
+            if (qid === null || qid === "") {
+                return;
+            }
+            this.close();
+            cloneAndTweakQueue({
+                queueID: qid,
+                router: this.$router,
+                store: this.$store,
+                message: this.$message,
+            });
+        },
+        buildPaletteContextSnapshot: function () {
+            var routePath = this.$route && this.$route.path ? String(this.$route.path) : "/";
+            var activeFile =
+                Array.isArray(this.selectedFiles) && this.selectedFiles.length > 0 ? this.selectedFiles[0] : null;
+            return {
+                route: routePath,
+                fileId: activeFile ? activeFile.id : null,
+                fileName: activeFile ? activeFile.basename || activeFile.filename || "" : "",
+                queueId: this.selectedQueueID || "",
+                locale: (this.$i18n && this.$i18n.locale) || "en",
+            };
+        },
         executeItem: function (item) {
             if (!item) {
                 return;
             }
             var type = item.actionType;
+
+            if (type === "ask-assistant") {
+                var promptText = item.prompt ? String(item.prompt).trim() : "";
+                var contextKey = item.contextKey || "command_palette";
+                var snapshot = this.buildPaletteContextSnapshot();
+                this.close();
+                if (promptText) {
+                    requestAskAssistant({
+                        prompt: promptText,
+                        autoSend: item.autoSend !== false,
+                        contextKey: contextKey,
+                        contextSnapshot: snapshot,
+                    });
+                } else {
+                    var isCompactVp = typeof window !== "undefined" ? window.innerWidth < 1024 : false;
+                    this.$store.dispatch("openAssistantPanel", { toggle: false, isCompact: isCompactVp });
+                }
+                return;
+            }
+
+            if (type === "switch-locale" && item.localeCode) {
+                this.close();
+                switchLocale(this.$i18n, this.$store, item.localeCode, {
+                    message: this.$message,
+                });
+                return;
+            }
 
             if (type === "route") {
                 this.close();
@@ -1480,6 +1981,18 @@ export default {
         color: #5b21b6;
         border-color: #ede9fe;
     }
+
+    &.is-ai {
+        background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
+        color: #4f46e5;
+        border-color: #c7d2fe;
+    }
+
+    &.is-languages {
+        background: #f0f9ff;
+        color: #0369a1;
+        border-color: #bae6fd;
+    }
 }
 
 .cp-item-main {
@@ -1507,8 +2020,15 @@ export default {
     margin-top: 1px;
 }
 
-.cp-item-actions {
+.cp-item-actions,
+.cp-queue-actions {
     flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.cp-clone-btn {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -1705,7 +2225,8 @@ export default {
         white-space: nowrap;
     }
 
-    .cp-item-actions {
+    .cp-item-actions,
+    .cp-queue-actions {
         width: 100%;
         padding-left: 38px;
         justify-content: flex-start;

@@ -14,7 +14,9 @@
             "queue_pill": "Queue #{id}",
             "split_pill": "Split #{id}",
             "models_selected": "0 models selected | 1 model selected | {count} models selected",
-            "manuscript_report": "Manuscript / Report"
+            "manuscript_report": "Manuscript / Report",
+            "clone_tweak": "Clone & Tweak",
+            "clone_tweak_tooltip": "Re-open this task's dataset, variables, preprocessing, and algorithms in Predictive Setup to adjust settings and run a new job."
           },
           "outcome_modes": {
             "survival": "Survival Analysis",

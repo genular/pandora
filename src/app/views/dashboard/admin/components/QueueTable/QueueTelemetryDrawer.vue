@@ -5,11 +5,13 @@
             <span>{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.loading") }}</span>
         </div>
 
-        <div v-else-if="errorMessage && !telemetry" class="qtd-error-banner">
-            <i class="el-icon-warning-outline" aria-hidden="true"></i>
-            <span>{{ errorMessage }}</span>
-            <el-button size="mini" type="text" @click="$emit('refresh')">{{ $t("globals.common.retry") }}</el-button>
-        </div>
+        <pandora-recovery-card
+            v-else-if="effectiveTelemetryError && !telemetry"
+            :error="effectiveTelemetryError"
+            :context="telemetryErrorContext"
+            :compact="true"
+            @action="handleTelemetryErrorAction"
+        />
 
         <template v-else-if="telemetry">
             <!-- Header bar: Study-design chips + live active model strip + refresh -->
@@ -90,6 +92,24 @@
                             :max-width="250"
                         />
                     </span>
+                    <help-tooltip
+                        v-if="resolvedQueueId"
+                        :content="$t('views.dashboard.admin.components.QueueTelemetryDrawer.clone.tooltip')"
+                        :aria-label="$t('views.dashboard.admin.components.QueueTelemetryDrawer.clone.button')"
+                        placement="top"
+                        :max-width="260"
+                        :wrap-focusable="true"
+                    >
+                        <el-button
+                            size="mini"
+                            type="primary"
+                            plain
+                            icon="el-icon-document-copy"
+                            :loading="isCloning"
+                            :disabled="isCloning"
+                            @click="triggerCloneTweak(null, '')"
+                        >{{ $t("views.dashboard.admin.components.QueueTelemetryDrawer.clone.button") }}</el-button>
+                    </help-tooltip>
                     <el-button
                         size="mini"
                         plain
@@ -223,6 +243,17 @@
                 </div>
             </div>
 
+            <!-- Dominant Failure Recovery Card -->
+            <pandora-recovery-card
+                v-if="dominantFailureDescriptor"
+                class="qtd-failure-recovery"
+                :descriptor="dominantFailureDescriptor"
+                :context="telemetryErrorContext"
+                :compact="true"
+                :busy-action-id="isCloning ? 'clone_with_fix' : ''"
+                @action="handleFailureRecoveryAction"
+            />
+
             <!-- Resample selector when > 1 active split -->
             <div v-if="resamples.length > 1" class="qtd-resample-tabs">
                 <el-radio-group v-model="selectedResampleKey" size="mini">
@@ -345,6 +376,8 @@ import {
     translateTelemetryError,
     translateTelemetryStage
 } from "@/utils/i18n";
+import { cloneAndTweakQueue } from "@/utils/cloneQueueAction";
+import { extractStructuredError } from "@/utils/errorRecovery";
 
 var ALL_RESAMPLES_KEY = "__all__";
 
@@ -357,9 +390,57 @@ var STATUS_ORDER = {
     not_run: 5
 };
 
+var FIXABLE_MODEL_ERROR_MAP = {
+    TIMEOUT: {
+        fixPatch: { timeLimitMultiplier: 2 },
+        fixSummaryKey: "views.dashboard.admin.components.QueueTelemetryDrawer.recovery.fix_summary.TIMEOUT"
+    },
+    ZERO_VARIANCE: {
+        fixPatch: { addPreProcess: ["nzv"] },
+        fixSummaryKey: "views.dashboard.admin.components.QueueTelemetryDrawer.recovery.fix_summary.ZERO_VARIANCE"
+    },
+    FEATURE_NA: {
+        fixPatch: { addPreProcess: ["medianImpute"] },
+        fixSummaryKey: "views.dashboard.admin.components.QueueTelemetryDrawer.recovery.fix_summary.FEATURE_NA"
+    },
+    UNSUPPORTED: {
+        fixPatch: { addPreProcess: ["medianImpute"] },
+        fixSummaryKey: "views.dashboard.admin.components.QueueTelemetryDrawer.recovery.fix_summary.UNSUPPORTED"
+    },
+    TOO_MANY_FEATURES: {
+        fixPatch: { capTopFeatures: 200 },
+        fixSummaryKey: "views.dashboard.admin.components.QueueTelemetryDrawer.recovery.fix_summary.TOO_MANY_FEATURES"
+    },
+    WIDE_MATRIX_CORR_CAP: {
+        fixPatch: { capTopFeatures: 200 },
+        fixSummaryKey: "views.dashboard.admin.components.QueueTelemetryDrawer.recovery.fix_summary.TOO_MANY_FEATURES"
+    },
+    MEMORY: {
+        fixPatch: { capTopFeatures: 200 },
+        fixSummaryKey: "views.dashboard.admin.components.QueueTelemetryDrawer.recovery.fix_summary.TOO_MANY_FEATURES"
+    }
+};
+
+function cloneFixPatchSafe(patch) {
+    if (!patch || typeof patch !== "object") {
+        return null;
+    }
+    var out = {};
+    var keys = Object.keys(patch);
+    for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        out[k] = Array.isArray(patch[k]) ? patch[k].slice() : patch[k];
+    }
+    return out;
+}
+
 export default {
     name: "QueueTelemetryDrawer",
     props: {
+        queueId: {
+            type: [Number, String],
+            default: null
+        },
         telemetry: {
             type: Object,
             default: null
@@ -372,6 +453,9 @@ export default {
             type: String,
             default: ""
         },
+        telemetryError: {
+            default: null
+        },
         fetchedAtMs: {
             type: Number,
             default: 0
@@ -379,6 +463,10 @@ export default {
         serverQueue: {
             type: Object,
             default: null
+        },
+        cloning: {
+            type: Boolean,
+            default: false
         }
     },
     data: function() {
@@ -387,10 +475,150 @@ export default {
             statusFilter: "all",
             selectedResampleKey: ALL_RESAMPLES_KEY,
             expandedRaw: {},
-            nowMs: Date.now()
+            nowMs: Date.now(),
+            localCloning: false
         };
     },
     computed: {
+        resolvedQueueId: function() {
+            if (this.queueId !== null && typeof this.queueId !== "undefined" && String(this.queueId).trim() !== "") {
+                return this.queueId;
+            }
+            if (this.telemetry && (this.telemetry.queueId || this.telemetry.queueID)) {
+                return this.telemetry.queueId || this.telemetry.queueID;
+            }
+            return null;
+        },
+        isCloning: function() {
+            return Boolean(this.cloning || this.localCloning);
+        },
+        effectiveTelemetryError: function() {
+            if (this.telemetryError !== null && typeof this.telemetryError !== "undefined" && this.telemetryError !== "") {
+                return this.telemetryError;
+            }
+            return this.errorMessage || null;
+        },
+        telemetryErrorContext: function() {
+            return {
+                view: "queue_telemetry",
+                queueId: this.resolvedQueueId,
+                allowRetry: true,
+                allowAskAssistant: true
+            };
+        },
+        dominantFailureDescriptor: function() {
+            var models = Array.isArray(this.flatModels) ? this.flatModels : [];
+            if (models.length === 0) {
+                return null;
+            }
+            var buckets = Object.create(null);
+            var order = [];
+            for (var i = 0; i < models.length; i++) {
+                var m = models[i];
+                if (!m || (m.statusLabel !== "failed" && m.statusLabel !== "skipped")) {
+                    continue;
+                }
+                var rawCode = typeof m.errorCode === "string" ? m.errorCode.trim().toUpperCase() : "";
+                if (!rawCode || rawCode === "UNKNOWN") {
+                    var inferred = extractStructuredError(m.rawError || m.errorSummary || "");
+                    if (inferred && inferred.errorCode && inferred.errorCode !== "UNKNOWN") {
+                        rawCode = inferred.errorCode;
+                    }
+                }
+                if (!rawCode || rawCode === "UNKNOWN" || rawCode === "WORKER_INTERRUPTED") {
+                    continue;
+                }
+                if (!buckets[rawCode]) {
+                    buckets[rawCode] = {
+                        code: rawCode,
+                        count: 0,
+                        sampleRow: m,
+                        hasFix: Object.prototype.hasOwnProperty.call(FIXABLE_MODEL_ERROR_MAP, rawCode)
+                    };
+                    order.push(rawCode);
+                }
+                buckets[rawCode].count += 1;
+            }
+            if (order.length === 0) {
+                return null;
+            }
+
+            var best = null;
+            for (var b = 0; b < order.length; b++) {
+                var entry = buckets[order[b]];
+                if (!best) {
+                    best = entry;
+                    continue;
+                }
+                if (entry.hasFix && !best.hasFix) {
+                    best = entry;
+                } else if (entry.hasFix === best.hasFix && entry.count > best.count) {
+                    best = entry;
+                }
+            }
+            if (!best) {
+                return null;
+            }
+
+            var sample = best.sampleRow || {};
+            var diag = translateTelemetryError(best.code, sample.errorSummary || "", sample.remediationHint || "");
+            var fixMeta = FIXABLE_MODEL_ERROR_MAP[best.code] || null;
+            var fixSummary = fixMeta ? this.$t(fixMeta.fixSummaryKey) : "";
+            var hintText = diag.hint || "";
+            if (fixSummary && hintText) {
+                hintText = this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.recovery.hint_with_fix", {
+                    fix: fixSummary,
+                    hint: hintText
+                });
+            } else if (fixSummary) {
+                hintText = fixSummary;
+            }
+
+            var actions = [];
+            if (this.resolvedQueueId && fixMeta) {
+                actions.push({
+                    id: "clone_with_fix",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.recovery.clone_with_fix"),
+                    type: "primary",
+                    icon: "el-icon-magic-stick",
+                    primary: true,
+                    fixPatch: cloneFixPatchSafe(fixMeta.fixPatch),
+                    fixSummary: fixSummary
+                });
+            }
+            if (this.resolvedQueueId) {
+                actions.push({
+                    id: "clone_tweak",
+                    label: this.$t("views.dashboard.admin.components.QueueTelemetryDrawer.clone.button"),
+                    type: fixMeta ? "default" : "primary",
+                    icon: "el-icon-document-copy",
+                    primary: !fixMeta,
+                    fixPatch: null
+                });
+            }
+            actions.push({
+                id: "ask_assistant",
+                label: this.$t("utils.error_recovery.actions.ask_assistant"),
+                type: "default",
+                icon: "el-icon-chat-dot-round",
+                primary: false,
+                fixPatch: null
+            });
+
+            return {
+                code: best.code,
+                severity: "warning",
+                title: this.$tc("views.dashboard.admin.components.QueueTelemetryDrawer.recovery.title", best.count, {
+                    count: best.count,
+                    code: best.code
+                }),
+                message: diag.summary || sample.errorSummary || sample.rawError || "",
+                hint: hintText,
+                rawDetail: sample.rawError && sample.rawError !== diag.summary ? sample.rawError : "",
+                status: 0,
+                actions: actions
+            };
+        },
         studyDesign: function() {
             return (this.telemetry && this.telemetry.studyDesign) ? this.telemetry.studyDesign : {};
         },
@@ -607,6 +835,57 @@ export default {
         }
     },
     methods: {
+        triggerCloneTweak: function(fixPatch, fixSummary) {
+            var qid = this.resolvedQueueId;
+            if (!qid || this.isCloning) {
+                return;
+            }
+            if (this.$listeners && this.$listeners["clone-tweak"]) {
+                this.$emit("clone-tweak", {
+                    queueID: qid,
+                    fixPatch: fixPatch || null,
+                    fixSummary: fixSummary || ""
+                });
+                return;
+            }
+            this.localCloning = true;
+            var self = this;
+            cloneAndTweakQueue({
+                queueID: qid,
+                router: this.$router,
+                store: this.$store,
+                message: this.$message,
+                fixPatch: fixPatch || null,
+                fixSummary: fixSummary || ""
+            })
+                .then(function() {
+                    self.localCloning = false;
+                })
+                .catch(function() {
+                    self.localCloning = false;
+                });
+        },
+        handleTelemetryErrorAction: function(action) {
+            if (!action || !action.id) {
+                return;
+            }
+            if (action.id === "retry") {
+                action.handled = true;
+                this.$emit("refresh");
+            }
+        },
+        handleFailureRecoveryAction: function(action) {
+            if (!action || !action.id) {
+                return;
+            }
+            if (action.id === "clone_with_fix") {
+                action.handled = true;
+                this.triggerCloneTweak(action.fixPatch || null, action.fixSummary || "");
+            } else if (action.id === "clone_tweak") {
+                action.handled = true;
+                this.triggerCloneTweak(null, "");
+            }
+        },
         getRawRowKey: function(row) {
             return row.resampleId + "_" + (row.packageId || row.mpid || row.internalId);
         },

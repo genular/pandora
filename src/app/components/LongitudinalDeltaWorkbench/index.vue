@@ -713,7 +713,15 @@ import {
     subscribeFigurePack,
     renderEchartsOptionToSvg
 } from "@/utils/figurePack";
-import { downloadBase64Svg, downloadTextBlob } from "@/utils/plotMedia";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    downloadTextBlob,
+    fetchPlotAssetSvgText,
+    isValidPlotPayload,
+    readRegisteredBlobAsBase64,
+    resolvePlotMediaSlot,
+} from "@/utils/plotMedia";
 import {
     previewLongitudinalDelta,
     generateLongitudinalDeltaCsv,
@@ -915,6 +923,9 @@ export default {
             previewLoading: false,
             featureLoading: false,
             previewData: null,
+            publicationBlobUrl: "",
+            publicationSvgHash: "",
+            publicationHasSvg: false,
             activeFeature: "",
             viewMode: "interactive",
             showDonorCurves: true,
@@ -1151,13 +1162,16 @@ export default {
             return list[0];
         },
         publicationImgSrc: function() {
+            if (this.publicationBlobUrl) {
+                return this.publicationBlobUrl;
+            }
             if (!this.previewData) {
                 return "";
             }
-            if (this.previewData.plotSvg) {
+            if (typeof this.previewData.plotSvg === "string" && isValidPlotPayload(this.previewData.plotSvg)) {
                 return buildDataUri(this.previewData.plotSvg, "image/svg+xml");
             }
-            if (this.previewData.plotPng) {
+            if (typeof this.previewData.plotPng === "string" && isValidPlotPayload(this.previewData.plotPng)) {
                 return buildDataUri(this.previewData.plotPng, "image/png");
             }
             return "";
@@ -1167,7 +1181,12 @@ export default {
                 return false;
             }
             if (this.viewMode === "publication") {
-                return Boolean(this.previewData.plotSvg || this.previewData.plotPng);
+                return Boolean(
+                    this.publicationBlobUrl ||
+                    this.publicationHasSvg ||
+                    isValidPlotPayload(this.previewData.plotSvg) ||
+                    isValidPlotPayload(this.previewData.plotPng)
+                );
             }
             return Boolean(this.currentTrajectory);
         },
@@ -1288,6 +1307,8 @@ export default {
         }
     },
     created: function() {
+        this._blobRegistry = createBlobRegistry();
+        this._renderEpoch = 0;
         this._chartInst = null;
         this._lastChartOption = null;
         this._resizeTimer = null;
@@ -1305,6 +1326,7 @@ export default {
     },
     beforeDestroy: function() {
         this._isDestroyed = true;
+        this._renderEpoch += 1;
         window.removeEventListener("resize", this.handleWindowResize);
         if (this._resizeTimer) {
             clearTimeout(this._resizeTimer);
@@ -1314,9 +1336,47 @@ export default {
             this._unsubFigurePack();
             this._unsubFigurePack = null;
         }
+        if (this._blobRegistry) {
+            this._blobRegistry.revokeAll();
+        }
         this.disposeChart();
     },
     methods: {
+        clearPublicationBlob: function() {
+            this._renderEpoch += 1;
+            if (this._blobRegistry) {
+                this._blobRegistry.revokeAll();
+            }
+            this.publicationBlobUrl = "";
+            this.publicationSvgHash = "";
+            this.publicationHasSvg = false;
+        },
+        resolvePreviewMedia: function(data) {
+            var self = this;
+            var epoch = ++this._renderEpoch;
+            var nextRegistry = createBlobRegistry();
+            if (!data || typeof data !== "object") {
+                this.clearPublicationBlob();
+                return;
+            }
+            resolvePlotMediaSlot(data.plotPng, data.plotSvg, nextRegistry)
+                .then(function(slot) {
+                    if (self._isDestroyed || epoch !== self._renderEpoch) {
+                        nextRegistry.revokeAll();
+                        return;
+                    }
+                    if (self._blobRegistry) {
+                        self._blobRegistry.revokeAll(450);
+                    }
+                    self._blobRegistry = nextRegistry;
+                    self.publicationBlobUrl = slot.url || "";
+                    self.publicationSvgHash = slot.svgHash || "";
+                    self.publicationHasSvg = Boolean(slot.hasSvg);
+                })
+                .catch(function() {
+                    nextRegistry.revokeAll();
+                });
+        },
         resetAllState: function() {
             this.userTouchedKeys = false;
             this.subjectColumn = "";
@@ -1329,6 +1389,7 @@ export default {
             this.timeLevelCounts = {};
             this.suggestedNumericColumns = [];
             this.previewData = null;
+            this.clearPublicationBlob();
             this.activeFeature = "";
             this.hiddenGroups = {};
             this.savedBanner = "";
@@ -1615,6 +1676,7 @@ export default {
                     }
                     var data = body.message;
                     self.previewData = data;
+                    self.resolvePreviewMedia(data);
                     self.hiddenGroups = {};
                     var trajs = Array.isArray(data.trajectories) ? data.trajectories : [];
                     if (focusFeature) {
@@ -2123,9 +2185,15 @@ export default {
             if (!this.canExportCurrentChart) {
                 return;
             }
+            var self = this;
             var mode = this.previewData && this.previewData.transformMode ? this.previewData.transformMode : this.transformMode;
-            if (this.viewMode === "publication" && this.previewData && this.previewData.plotSvg) {
-                downloadBase64Svg(this.previewData.plotSvg, "longitudinal_" + sanitizeFileSlug(mode) + "_panel.svg");
+            if (this.viewMode === "publication" && this.previewData && (this.publicationSvgHash || this.previewData.plotSvg)) {
+                var svgTarget = this.publicationSvgHash || this.previewData.plotSvg;
+                downloadPlotSvgAsset(svgTarget, "longitudinal_" + sanitizeFileSlug(mode) + "_panel.svg").then(function(ok) {
+                    if (!ok && !self._isDestroyed) {
+                        self.$message.warning(self.$t("components.LongitudinalDeltaWorkbench.messages.svg_export_warning"));
+                    }
+                });
                 return;
             }
             var featSlug = this.currentTrajectory ? sanitizeFileSlug(this.currentTrajectory.feature) : "trajectory";
@@ -2162,19 +2230,43 @@ export default {
                     baseline: this.previewData.baselineLevel || this.baselineLevel
                 })
             };
+            var preparePromise;
             if (!this.isCurrentPinned) {
                 if (isPub) {
-                    if (this.previewData.plotSvg) {
-                        payload.svgBase64 = this.previewData.plotSvg;
-                    }
-                    if (this.previewData.plotPng) {
-                        payload.pngBase64 = this.previewData.plotPng;
-                    }
+                    var svgTask = this.publicationSvgHash
+                        ? fetchPlotAssetSvgText(this.publicationSvgHash).then(function(txt) {
+                              if (txt) {
+                                  payload.svgText = txt;
+                              }
+                          })
+                        : Promise.resolve().then(function() {
+                              if (typeof self.previewData.plotSvg === "string" && self.previewData.plotSvg) {
+                                  payload.svgBase64 = self.previewData.plotSvg;
+                              }
+                          });
+                    var pngTask = this.publicationBlobUrl
+                        ? readRegisteredBlobAsBase64(this.publicationBlobUrl).then(function(b64) {
+                              if (b64) {
+                                  payload.pngBase64 = b64;
+                              }
+                          })
+                        : Promise.resolve().then(function() {
+                              if (typeof self.previewData.plotPng === "string" && self.previewData.plotPng) {
+                                  payload.pngBase64 = self.previewData.plotPng;
+                              }
+                          });
+                    preparePromise = Promise.all([svgTask, pngTask]);
                 } else {
                     payload.svgText = this.buildExportSvgText();
+                    preparePromise = Promise.resolve();
                 }
+            } else {
+                preparePromise = Promise.resolve();
             }
-            togglePinFigure(payload)
+            preparePromise
+                .then(function() {
+                    return togglePinFigure(payload);
+                })
                 .then(function(res) {
                     self.figurePackTick += 1;
                     if (res && res.pinned) {

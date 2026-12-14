@@ -1,0 +1,8 @@
+{
+  "components": {
+    "PandoraRecoveryCard": {
+      "technical_details": "Technical details",
+      "dismiss": "Dismiss"
+    }
+  }
+}

@@ -69,6 +69,7 @@
         "hint": "Low-cardinality columns (2–12 unique values), binary & balanced first",
         "show_top": "Show top {count}",
         "show_all": "Show all ({count})",
+        "show_more": "Show more (+{count})",
         "empty": "No categorical or low-cardinality columns (2–12 unique values) detected for classification.",
         "minority_badge": "Minority n < 5",
         "minority_tooltip": "Smallest class has {count} sample | Smallest class has {count} samples",

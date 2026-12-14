@@ -97,6 +97,8 @@
                 },
                 "drawer": {
                   "title": "Selected Column Details ({count})",
+                  "search_placeholder": "Filter selected columns...",
+                  "showing_count": "Showing {shown} of {total}",
                   "unique_values_label": "Unique values:",
                   "unique_values_tooltip": "Total unique/distinct values in this column.",
                   "valid_numeric_label": "Valid numeric:",

@@ -111,11 +111,11 @@
         </div>
 
         <!-- Inline canvas / empty / error surface -->
-        <div class="plot-viewer-stage" :class="{ 'has-image': hasImage }">
+        <div class="plot-viewer-stage" :class="{ 'has-image': hasImage, 'is-initial-loading': loading && !hasImage }">
             <!-- Non-blocking scoped loading overlay with elapsed timer + Cancel button -->
-            <div v-if="loading" class="plot-viewer-loading" role="status" aria-live="polite">
+            <div v-if="loading" class="plot-viewer-loading" :class="{ 'is-refreshing': hasImage }" role="status" aria-live="polite">
                 <div class="loading-card">
-                    <i class="el-icon-loading loading-spinner"></i>
+                    <i class="el-icon-loading loading-spinner" aria-hidden="true"></i>
                     <div class="loading-title">{{ resolvedLoadingText }}</div>
                     <div class="loading-elapsed">{{ $t("components.PlotViewer.status.elapsed", { time: formattedElapsed }) }}</div>
                     <el-button
@@ -132,45 +132,60 @@
                 </div>
             </div>
 
+            <!-- Initial layout-stable shimmer skeleton before first plot arrives -->
+            <pandora-skeleton
+                v-if="loading && !hasImage"
+                variant="chart"
+                :compact="compact"
+                class="plot-viewer-skeleton"
+                :aria-label="resolvedLoadingText"
+            />
+
             <!-- Error state -->
-            <div v-if="!loading && errorMessage && !hasImage" class="plot-viewer-empty is-error">
-                <div class="empty-icon-tile">
-                    <i class="el-icon-warning-outline empty-icon"></i>
-                </div>
-                <div class="empty-title">{{ $t("components.PlotViewer.status.error_title") }}</div>
-                <div class="empty-desc">{{ errorMessage }}</div>
-                <el-button
-                    v-if="showEmptyAction"
-                    size="small"
-                    type="primary"
-                    round
-                    icon="el-icon-refresh"
-                    class="empty-action-btn"
-                    @click="$emit('generate')"
-                >
-                    {{ $t("globals.common.retry") }}
-                </el-button>
+            <div v-else-if="!loading && hasError && !hasImage" class="plot-viewer-error-wrap">
+                <pandora-recovery-card
+                    :error="resolvedErrorInput"
+                    :context="resolvedErrorContext"
+                    :compact="compact"
+                    @action="handleRecoveryAction"
+                />
             </div>
 
-            <!-- Rendered image -->
+            <!-- Dual-buffered rendered image (dimmed on live refresh, 220ms cross-fade on swap) -->
             <div
                 v-else-if="hasImage"
                 class="plot-image-frame"
+                :class="{ 'is-refreshing': loading }"
                 role="button"
                 tabindex="0"
                 :aria-label="$t('components.PlotViewer.aria.open_fullscreen', { name: title || resolvedAlt })"
                 @click="openLightbox"
                 @keyup.enter="openLightbox"
             >
-                <img
-                    ref="plotImage"
-                    :src="resolvedSrc"
-                    :alt="alt || title || resolvedAlt"
-                    :style="inlineImageStyle"
-                    class="plot-inline-img"
-                    decoding="async"
-                    @load="onImageLoad"
-                />
+                <div class="plot-image-buffer">
+                    <img
+                        ref="plotImage"
+                        :src="displayedSrc"
+                        :alt="alt || title || resolvedAlt"
+                        :style="inlineImageStyle"
+                        class="plot-inline-img"
+                        decoding="async"
+                        @load="onImageLoad"
+                    />
+                    <img
+                        v-if="incomingSrc"
+                        ref="incomingImage"
+                        :key="incomingSrc"
+                        :src="incomingSrc"
+                        :alt="alt || title || resolvedAlt"
+                        :style="inlineImageStyle"
+                        class="plot-inline-img plot-incoming-img"
+                        :class="{ 'is-ready': incomingReady }"
+                        decoding="async"
+                        @load="onIncomingLoad"
+                        @error="onIncomingError"
+                    />
+                </div>
             </div>
 
             <!-- Clean informative empty state -->
@@ -307,6 +322,8 @@ import {
     downloadBase64Svg,
     downloadUrlAsFile,
     stripBase64Prefix,
+    isValidAssetHash,
+    fetchPlotAssetSvgText,
 } from "@/utils/plotMedia";
 import {
     initFigurePack,
@@ -406,6 +423,10 @@ export default {
             type: String,
             default: "",
         },
+        svgHash: {
+            type: String,
+            default: "",
+        },
         filename: {
             type: String,
             default: "pandora_plot",
@@ -461,6 +482,17 @@ export default {
         errorMessage: {
             type: String,
             default: "",
+        },
+        errorCode: {
+            type: String,
+            default: "",
+        },
+        errorObject: {
+            default: null,
+        },
+        errorContext: {
+            type: Object,
+            default: null,
         },
         maxHeight: {
             type: String,
@@ -519,6 +551,9 @@ export default {
             elapsedSec: 0,
             pinBusy: false,
             packVersion: 0,
+            displayedSrc: "",
+            incomingSrc: "",
+            incomingReady: false,
         };
     },
     computed: {
@@ -533,7 +568,46 @@ export default {
             return "";
         },
         hasImage() {
-            return Boolean(this.resolvedSrc);
+            return Boolean(this.displayedSrc || this.resolvedSrc);
+        },
+        hasError: function () {
+            return Boolean(this.errorMessage || this.errorObject || this.errorCode);
+        },
+        resolvedErrorInput: function () {
+            if (this.errorObject) {
+                if (typeof this.errorObject === "object") {
+                    var needsCode = Boolean(this.errorCode && !this.errorObject.errorCode);
+                    var needsMsg = Boolean(this.errorMessage && !this.errorObject.message);
+                    if (needsCode || needsMsg) {
+                        return Object.assign(
+                            {},
+                            this.errorObject,
+                            needsCode ? { errorCode: this.errorCode } : {},
+                            needsMsg ? { message: this.errorMessage } : {}
+                        );
+                    }
+                }
+                return this.errorObject;
+            }
+            if (this.errorCode) {
+                return {
+                    errorCode: this.errorCode,
+                    message: this.errorMessage || "",
+                };
+            }
+            return this.errorMessage || "";
+        },
+        resolvedErrorContext: function () {
+            var base = {
+                view: this.inferredStage,
+                stage: this.inferredStage,
+                plotTitle: this.title || "",
+                allowRetry: Boolean(this.showEmptyAction || (this.$listeners && this.$listeners.generate)),
+            };
+            if (this.errorContext && typeof this.errorContext === "object") {
+                return Object.assign({}, base, this.errorContext);
+            }
+            return base;
         },
         isSvgResolvedSrc() {
             if (!this.resolvedSrc) {
@@ -545,10 +619,21 @@ export default {
             var entry = getRegisteredBlobEntry(this.resolvedSrc);
             return Boolean(entry && typeof entry.mimeType === "string" && entry.mimeType.toLowerCase().indexOf("svg") !== -1);
         },
+        effectiveSvgHash() {
+            if (isValidAssetHash(this.svgHash)) {
+                return this.svgHash.trim().toLowerCase();
+            }
+            var entry = getRegisteredBlobEntry(this.resolvedSrc);
+            if (entry && isValidAssetHash(entry.svgHash)) {
+                return entry.svgHash.trim().toLowerCase();
+            }
+            return "";
+        },
         canDownloadSvg() {
             return (
                 this.showSvgDownload &&
                 (Boolean(this.svgBase64) ||
+                    Boolean(this.effectiveSvgHash) ||
                     typeof this.resolveSvg === "function" ||
                     this.isSvgResolvedSrc ||
                     this.hasSvgListener ||
@@ -562,7 +647,7 @@ export default {
             if (this.pinSignature && String(this.pinSignature).trim()) {
                 return String(this.pinSignature).trim();
             }
-            var hashSource = this.svgBase64 || this.pngBase64 || getRegisteredBlobHash(this.src) || this.src || "";
+            var hashSource = this.svgBase64 || this.effectiveSvgHash || this.pngBase64 || getRegisteredBlobHash(this.src) || this.src || "";
             return (this.filename || "pandora_plot") + "|" + (this.title || "") + "|" + computePayloadHashPrefix(hashSource);
         },
         isPinnedInPack() {
@@ -652,13 +737,42 @@ export default {
                 }
             },
         },
-        resolvedSrc() {
-            this.naturalWidth = 0;
-            this.naturalHeight = 0;
+        resolvedSrc: {
+            immediate: true,
+            handler: function (nextSrc) {
+                this.clearCrossFadeTimer();
+                if (!nextSrc) {
+                    this.displayedSrc = "";
+                    this.incomingSrc = "";
+                    this.incomingReady = false;
+                    this.naturalWidth = 0;
+                    this.naturalHeight = 0;
+                    return;
+                }
+                if (!this.displayedSrc || nextSrc === this.displayedSrc) {
+                    var changedFirst = this.displayedSrc !== nextSrc;
+                    this.displayedSrc = nextSrc;
+                    this.incomingSrc = "";
+                    this.incomingReady = false;
+                    if (changedFirst) {
+                        this.naturalWidth = 0;
+                        this.naturalHeight = 0;
+                    }
+                    return;
+                }
+                if (this.incomingSrc && this.incomingReady) {
+                    this.displayedSrc = this.incomingSrc;
+                }
+                this.incomingReady = false;
+                this.incomingSrc = nextSrc;
+            },
         },
     },
     created() {
+        this._isDestroyed = false;
         this._elapsedTimer = null;
+        this._crossFadeTimer = null;
+        this._crossFadeRaf = null;
         this._dragStartX = 0;
         this._dragStartY = 0;
         this._dragOriginTx = 0;
@@ -680,7 +794,9 @@ export default {
         });
     },
     beforeDestroy() {
+        this._isDestroyed = true;
         this.stopElapsedTimer();
+        this.clearCrossFadeTimer();
         this.detachWindowListeners();
         if (this._unsubFigurePack) {
             this._unsubFigurePack();
@@ -688,6 +804,31 @@ export default {
         }
     },
     methods: {
+        prefersReducedMotion() {
+            try {
+                return Boolean(
+                    typeof window !== "undefined" &&
+                        typeof window.matchMedia === "function" &&
+                        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                );
+            } catch (e) {
+                return false;
+            }
+        },
+        clearCrossFadeTimer() {
+            if (this._crossFadeTimer !== null) {
+                clearTimeout(this._crossFadeTimer);
+                this._crossFadeTimer = null;
+            }
+            if (
+                this._crossFadeRaf !== null &&
+                typeof window !== "undefined" &&
+                typeof window.cancelAnimationFrame === "function"
+            ) {
+                window.cancelAnimationFrame(this._crossFadeRaf);
+                this._crossFadeRaf = null;
+            }
+        },
         stopElapsedTimer() {
             if (this._elapsedTimer !== null) {
                 clearInterval(this._elapsedTimer);
@@ -696,9 +837,57 @@ export default {
         },
         onImageLoad(event) {
             var img = event && event.target;
+            if (img && !this.incomingSrc) {
+                this.naturalWidth = img.naturalWidth || 0;
+                this.naturalHeight = img.naturalHeight || 0;
+            }
+        },
+        onIncomingLoad(event) {
+            var img = event && event.target;
             if (img) {
                 this.naturalWidth = img.naturalWidth || 0;
                 this.naturalHeight = img.naturalHeight || 0;
+            }
+            if (!this.incomingSrc) {
+                return;
+            }
+            this.clearCrossFadeTimer();
+            var expectedSrc = this.incomingSrc;
+            if (this.prefersReducedMotion()) {
+                this.displayedSrc = expectedSrc;
+                this.incomingSrc = "";
+                this.incomingReady = false;
+                return;
+            }
+            var self = this;
+            var startFade = function () {
+                self._crossFadeRaf = null;
+                if (self._isDestroyed || self.incomingSrc !== expectedSrc) {
+                    return;
+                }
+                self.incomingReady = true;
+                self._crossFadeTimer = setTimeout(function () {
+                    self._crossFadeTimer = null;
+                    if (self._isDestroyed || self.incomingSrc !== expectedSrc) {
+                        return;
+                    }
+                    self.displayedSrc = expectedSrc;
+                    self.incomingSrc = "";
+                    self.incomingReady = false;
+                }, 240);
+            };
+            if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+                this._crossFadeRaf = window.requestAnimationFrame(startFade);
+            } else {
+                startFade();
+            }
+        },
+        onIncomingError() {
+            this.clearCrossFadeTimer();
+            if (this.incomingSrc) {
+                this.displayedSrc = this.incomingSrc;
+                this.incomingSrc = "";
+                this.incomingReady = false;
             }
         },
         openLightbox() {
@@ -827,6 +1016,10 @@ export default {
             }
         },
         getActiveImageElement() {
+            var incomingImg = this.$refs && this.$refs.incomingImage;
+            if (incomingImg && incomingImg.complete && incomingImg.naturalWidth > 0) {
+                return incomingImg;
+            }
             var inlineImg = this.$refs && this.$refs.plotImage;
             if (inlineImg && inlineImg.complete && inlineImg.naturalWidth > 0) {
                 return inlineImg;
@@ -835,7 +1028,7 @@ export default {
             if (lightboxImg && lightboxImg.complete && lightboxImg.naturalWidth > 0) {
                 return lightboxImg;
             }
-            return inlineImg || lightboxImg || null;
+            return incomingImg || inlineImg || lightboxImg || null;
         },
         handleDownloadSvg() {
             if (this.$listeners["download-svg"]) {
@@ -862,7 +1055,30 @@ export default {
                     .then(normalizeResolvedSvgResult)
                     .then(function (res) {
                         var payload = res.svgText || res.svgBase64;
-                        if (!payload || !downloadBase64Svg(payload, self.filename)) {
+                        if (payload) {
+                            if (!downloadBase64Svg(payload, self.filename)) {
+                                notifyError();
+                            }
+                            return;
+                        }
+                        if (self.effectiveSvgHash) {
+                            return fetchPlotAssetSvgText(self.effectiveSvgHash).then(function (svgText) {
+                                if (!svgText || !downloadBase64Svg(svgText, self.filename)) {
+                                    notifyError();
+                                }
+                            });
+                        }
+                        notifyError();
+                    })
+                    .catch(function () {
+                        notifyError();
+                    });
+                return;
+            }
+            if (this.effectiveSvgHash) {
+                fetchPlotAssetSvgText(this.effectiveSvgHash)
+                    .then(function (svgText) {
+                        if (!svgText || !downloadBase64Svg(svgText, self.filename)) {
                             notifyError();
                         }
                     })
@@ -942,6 +1158,29 @@ export default {
                     .then(function () {
                         return self.resolveSvg();
                     })
+                    .then(normalizeResolvedSvgResult)
+                    .then(function (res) {
+                        if (res.svgText || res.svgBase64) {
+                            return res;
+                        }
+                        if (self.effectiveSvgHash) {
+                            return fetchPlotAssetSvgText(self.effectiveSvgHash).then(normalizeResolvedSvgResult);
+                        }
+                        if (resolvedSrc.indexOf("data:image/svg+xml") === 0) {
+                            return { svgText: "", svgBase64: resolvedSrc };
+                        }
+                        if (regIsSvg) {
+                            return readRegisteredBlobAsBase64(resolvedSrc).then(function (b64) {
+                                return { svgText: "", svgBase64: b64 || "" };
+                            });
+                        }
+                        return res;
+                    })
+                    .catch(function () {
+                        return { svgText: "", svgBase64: "" };
+                    });
+            } else if (this.effectiveSvgHash) {
+                svgPromise = fetchPlotAssetSvgText(this.effectiveSvgHash)
                     .then(normalizeResolvedSvgResult)
                     .then(function (res) {
                         if (res.svgText || res.svgBase64) {
@@ -1041,6 +1280,12 @@ export default {
                         self.$message.error((err && err.message) || self.$t("components.PlotViewer.messages.pin_error"));
                     }
                 });
+        },
+        handleRecoveryAction: function (action) {
+            if (action && action.id === "retry") {
+                this.$emit("generate");
+            }
+            this.$emit("recovery-action", action);
         },
     },
 };
@@ -1181,6 +1426,12 @@ export default {
     justify-content: center;
     box-sizing: border-box;
 
+    &.is-initial-loading {
+        min-height: 360px;
+        padding: 0;
+        align-items: stretch;
+    }
+
     &.has-image {
         min-height: 140px;
         padding: 12px;
@@ -1189,6 +1440,31 @@ export default {
 
 .is-compact .plot-viewer-stage {
     min-height: 170px;
+
+    &.is-initial-loading {
+        min-height: 240px;
+    }
+}
+
+.plot-viewer-skeleton {
+    width: 100%;
+    flex: 1 1 auto;
+
+    /deep/ .ps-chart-frame {
+        border: none;
+        border-radius: 0;
+    }
+}
+
+.plot-viewer-error-wrap {
+    width: 100%;
+    max-width: 660px;
+    padding: 20px 16px;
+    box-sizing: border-box;
+}
+
+.is-compact .plot-viewer-error-wrap {
+    padding: 12px 10px;
 }
 
 .plot-image-frame {
@@ -1196,6 +1472,13 @@ export default {
     text-align: center;
     cursor: zoom-in;
     outline: none;
+    transition: opacity 180ms ease, filter 180ms ease;
+
+    &.is-refreshing {
+        opacity: 0.48;
+        filter: saturate(0.88);
+        pointer-events: none;
+    }
 
     &:focus-visible {
         box-shadow: 0 0 0 2px #2563eb;
@@ -1203,14 +1486,41 @@ export default {
     }
 }
 
+.plot-image-buffer {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+}
+
 .plot-inline-img {
-    display: inline-block;
+    display: block;
     max-width: 100%;
     height: auto;
     object-fit: contain;
     vertical-align: middle;
     border-radius: 4px;
     transition: opacity 0.18s ease;
+}
+
+.plot-incoming-img {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    margin: auto;
+    background-color: #ffffff;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    &.is-ready {
+        opacity: 1;
+    }
 }
 
 .plot-viewer-loading {
@@ -1220,28 +1530,39 @@ export default {
     bottom: 0;
     left: 0;
     z-index: 15;
-    background: rgba(248, 250, 252, 0.88);
+    background: rgba(248, 250, 252, 0.34);
+    -webkit-backdrop-filter: blur(1.5px);
+    backdrop-filter: blur(1.5px);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 16px;
     box-sizing: border-box;
 
+    &.is-refreshing {
+        background: rgba(248, 250, 252, 0.28);
+        -webkit-backdrop-filter: blur(1.5px);
+        backdrop-filter: blur(1.5px);
+    }
+
     .loading-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 18px 24px;
+        background: rgba(255, 255, 255, 0.9);
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(203, 213, 225, 0.85);
+        border-radius: 12px;
+        padding: 14px 20px;
         text-align: center;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-        max-width: 300px;
-        width: 100%;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.09);
+        max-width: 280px;
+        min-width: 196px;
+        width: auto;
     }
 
     .loading-spinner {
-        font-size: 24px;
+        font-size: 22px;
         color: #2563eb;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
         display: block;
     }
 
@@ -1249,14 +1570,22 @@ export default {
         font-size: 13px;
         font-weight: 600;
         color: #0f172a;
-        margin-bottom: 4px;
+        margin-bottom: 3px;
     }
 
     .loading-elapsed {
         font-size: 12px;
         color: #64748b;
         font-variant-numeric: tabular-nums;
-        margin-bottom: 10px;
+        margin-bottom: 9px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .plot-image-frame,
+    .plot-inline-img,
+    .plot-incoming-img {
+        transition-duration: 0.01ms !important;
     }
 }
 

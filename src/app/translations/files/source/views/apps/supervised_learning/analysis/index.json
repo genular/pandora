@@ -20,8 +20,29 @@
 							"validate_and_queue": "Validate & Queue",
 							"ready": "Ready"
 						},
+						"clone_banner": {
+							"title": "Cloned from Task #{id} ({name})",
+							"title_no_name": "Cloned from Task #{id}",
+							"suggested_fix": "Suggested fix applied: {fix}",
+							"replacement_file": "Applied to replacement dataset: {file}",
+							"cap_notice": "Suggested feature cap ({count}): switch off ALL to select a smaller subset of predictors.",
+							"unmapped_warning": "1 column from the original task was not found in this dataset and was skipped: {columns} | {count} columns from the original task were not found in this dataset and was skipped: {columns}",
+							"dismiss_aria": "Dismiss cloned task notice"
+						},
+						"clone_missing": {
+							"title": "Original dataset for Task #{id} is no longer available",
+							"description": "The original source file ({file}) for cloned task \"{name}\" was deleted or moved from your Workspace. Pick a replacement CSV below to apply the cloned settings, or upload a new dataset in Workspace.",
+							"select_label": "Select replacement CSV from Workspace",
+							"select_placeholder": "Choose a CSV dataset...",
+							"loading_files": "Loading available Workspace CSV datasets...",
+							"no_csv_files": "No CSV datasets were found in your Workspace. Upload or import a CSV dataset first.",
+							"apply_button": "Use CSV & Apply Cloned Settings",
+							"apply_tooltip": "Load the chosen CSV dataset and remap all cloned outcomes, predictors, preprocessing, study design, and algorithms onto its columns.",
+							"dismiss_button": "Cancel clone"
+						},
 						"messages": {
-							"panel_handoff_loaded": "Loaded top-{k} consensus biomarker panel (1 feature) from Exploration. | Loaded top-{k} consensus biomarker panel ({count} features) from Exploration."
+							"panel_handoff_loaded": "Loaded top-{k} consensus biomarker panel (1 feature) from Exploration. | Loaded top-{k} consensus biomarker panel ({count} features) from Exploration.",
+							"clone_load_failed": "Unable to load configuration for Task #{id}."
 						},
 						"dialog": {
 							"title": "Warning",

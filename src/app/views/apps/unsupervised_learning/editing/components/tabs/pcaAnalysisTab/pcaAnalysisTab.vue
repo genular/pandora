@@ -457,10 +457,10 @@
                     <el-tab-pane
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.eigenvalues_variances')"
                         name="tab_eigenvalues"
-                        :disabled="activePCATabName !== 'tab_eigenvalues' && isTabDisabled('plot_scree') && details.eig === false"
+                        :disabled="activePCATabName !== 'tab_eigenvalues' && isTabDisabled('plot_scree') && details.eig === false && !isPanelAvailable('scree')"
                     >
                         <el-tabs
-                            v-if="plot_data.plot_scree_url || details.eig !== false"
+                            v-if="plot_data.plot_scree_url || details.eig !== false || isPanelAvailable('scree')"
                             v-model="activeEigSubTab"
                             :tab-position="responsiveTabPosition('left')"
                         >
@@ -549,7 +549,7 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.variables')"
                         name="tab_variables"
                         :lazy="true"
-                        :disabled="activePCATabName !== 'tab_variables' && isTabDisabled('plot_var_cos2_correlation')"
+                        :disabled="activePCATabName !== 'tab_variables' && isTabDisabled('plot_var_cos2_correlation') && !isPanelAvailable('var_cos2') && !isPanelAvailable('var_contrib')"
                     >
                         <el-tabs v-model="activeVarSubTab" :tab-position="responsiveTabPosition('left')">
                             <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.correlation_circles')" name="tab_variables_correlation_circle">
@@ -766,7 +766,7 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.individuals')"
                         name="tab_individuals"
                         :lazy="true"
-                        :disabled="activePCATabName !== 'tab_individuals' && isTabDisabled('plot_ind_cos2_correlation')"
+                        :disabled="activePCATabName !== 'tab_individuals' && isTabDisabled('plot_ind_cos2_correlation') && !hasInteractiveScatter && !isPanelAvailable('ind_cos2') && !isPanelAvailable('ind_contrib')"
                     >
                         <el-tabs v-model="activeIndSubTab" :tab-position="responsiveTabPosition('left')">
                             <el-tab-pane :label="$t('views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.tabs.individuals_factor_map')" name="tab_individuals_factor_map">
@@ -1275,8 +1275,15 @@ import PreprocessControls from "../../PreprocessControls";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
 import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import { toggleColumnItem, mergeUniqueColumns, removeColumnsByKeys } from "../../discoverySuggestions";
-import { createBlobRegistry, decodeBase64Utf8, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    decodeBase64Utf8,
+    downloadPlotSvgAsset,
+    isValidPlotPayload,
+    makePlotSvgResolver,
+    resolvePlotMediaSlot,
+} from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey, deleteCachedPlotResponse } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preprocessing";
 
@@ -1514,6 +1521,31 @@ const SCALAR_PLOT_KEYS = [
     "plot_ind_contrib_corrplot",
     "plot_ind_contrib_bar_plot",
 ];
+var PCA_PANEL_SCALAR_KEYS = {
+    scree: ["plot_scree"],
+    var_cos2: [
+        "plot_var_cos2_correlation",
+        "plot_var_cos2_correlation_cluster",
+        "plot_var_cos2_corrplot",
+        "plot_var_bar_plot",
+    ],
+    var_contrib: [
+        "plot_var_contrib_correlation",
+        "plot_var_contrib_corrplot",
+        "plot_var_contrib_bar_plot",
+    ],
+    ind_cos2: [
+        "plot_ind_cos2_correlation",
+        "plot_ind_cos2_corrplot",
+        "plot_ind_bar_plot",
+    ],
+    ind_contrib: [
+        "plot_ind_contrib_correlation",
+        "plot_ind_contrib_corrplot",
+        "plot_ind_contrib_bar_plot",
+    ],
+};
+var PCA_ALL_PUBLICATION_PANELS = ["scree", "var_cos2", "var_contrib", "ind_cos2", "ind_contrib"];
 const DETAIL_KEYS = ["pca", "bartlett", "kmo", "eig", "desc_dim_1", "desc_dim_2"];
 const PC_AXIS_OPTIONS = ["PC1", "PC2", "PC3", "PC4", "PC5", "PC6", "PC7", "PC8", "PC9", "PC10"];
 
@@ -1634,6 +1666,8 @@ export default {
             plotCachedAt: 0,
             scatterViewMode: "interactive",
             interactiveData: null,
+            availablePanels: [],
+            hasBaseAnalysis: false,
             plotError: "",
 
             activePCATabName: "tab_eigenvalues",
@@ -1853,6 +1887,13 @@ export default {
     },
     created() {
         this._blobRegistry = createBlobRegistry();
+        this._panelRegistries = Object.create(null);
+        this._loadedPanels = Object.create(null);
+        this._lastAppliedParams = null;
+        this._isFullFetchInFlight = false;
+        this._activeLazyPanel = "";
+        this._renderEpoch = 0;
+        this._panelEpoch = 0;
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
@@ -1910,9 +1951,12 @@ export default {
     },
     beforeDestroy() {
         this._isDestroyed = true;
+        this._renderEpoch += 1;
+        this._panelEpoch += 1;
         this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
+        this.revokeAllPanelRegistries();
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
         }
@@ -2247,6 +2291,8 @@ export default {
         },
         cancelActiveRequest(silent) {
             this._peekSeq += 1;
+            this._isFullFetchInFlight = false;
+            this._activeLazyPanel = "";
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -2256,6 +2302,7 @@ export default {
                     // Ignore cancellation errors
                 }
                 this._reqSeq += 1;
+                this._panelEpoch += 1;
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
@@ -2267,12 +2314,65 @@ export default {
                 }
             }
         },
+        revokeAllPanelRegistries(graceMs) {
+            if (!this._panelRegistries) {
+                this._panelRegistries = Object.create(null);
+                return;
+            }
+            var keys = Object.keys(this._panelRegistries);
+            for (var i = 0; i < keys.length; i++) {
+                if (this._panelRegistries[keys[i]] && typeof this._panelRegistries[keys[i]].revokeAll === "function") {
+                    this._panelRegistries[keys[i]].revokeAll(graceMs);
+                }
+            }
+            this._panelRegistries = Object.create(null);
+        },
         getCacheUserId() {
             return this.$store && this.$store.getters && typeof this.$store.getters.user_id !== "undefined"
                 ? this.$store.getters.user_id
                 : "";
         },
+        isPanelAvailable(panelName) {
+            return Boolean(panelName && Array.isArray(this.availablePanels) && this.availablePanels.indexOf(panelName) !== -1);
+        },
+        resolveTargetPanel() {
+            if (
+                this.activePCATabName === "bartlett" ||
+                this.activePCATabName === "tab_pca_details" ||
+                this.activePCATabName === "tab_batch_audit"
+            ) {
+                return "interactive";
+            }
+            if (this.activePCATabName === "tab_eigenvalues") {
+                return this.activeEigSubTab === "tab_eigenvalues_table" ? "interactive" : "scree";
+            }
+            if (this.activePCATabName === "tab_variables") {
+                return this.activeVarSubTab === "tab_variables_contributions" ? "var_contrib" : "var_cos2";
+            }
+            if (this.activePCATabName === "tab_individuals") {
+                if (this.activeIndSubTab === "tab_individuals_contributions") {
+                    if (
+                        this.activeIndContribTab === "tab_individuals_contributions_map" &&
+                        this.workbenchStageView === "interactive"
+                    ) {
+                        return "interactive";
+                    }
+                    return "ind_contrib";
+                }
+                if (
+                    this.activeIndSubTab === "tab_individuals_factor_map" &&
+                    this.workbenchStageView === "interactive"
+                ) {
+                    return "interactive";
+                }
+                return "ind_cos2";
+            }
+            return "interactive";
+        },
         hasRenderedPlots() {
+            if (this.hasBaseAnalysis || this.hasInteractiveScatter) {
+                return true;
+            }
             if (this.plot_data) {
                 for (var i = 0; i < SCALAR_PLOT_KEYS.length; i++) {
                     if (this.plot_data[SCALAR_PLOT_KEYS[i] + "_url"]) {
@@ -2289,10 +2389,17 @@ export default {
             return Boolean(this.details && (this.details.pca !== false || this.details.bartlett !== false || this.details.kmo !== false || this.details.eig !== false));
         },
         clearPlots() {
+            this._renderEpoch += 1;
+            this._panelEpoch += 1;
+            this.revokeAllPanelRegistries();
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
+            this._loadedPanels = Object.create(null);
+            this._lastAppliedParams = null;
+            this.availablePanels = [];
+            this.hasBaseAnalysis = false;
             this.plot_data = createEmptyPlotData();
             this.details = createEmptyDetails();
             this.interactiveData = null;
@@ -2315,13 +2422,14 @@ export default {
                 return;
             }
             var addon = typeof filenameAddon === "string" ? filenameAddon : "";
-            const downloadFilename = this.getBaseFilename() + addon;
+            var downloadFilename = this.getBaseFilename() + addon;
             downloadSavedObject(downloadHash, downloadFilename).catch(function () {});
         },
         makeSvgResolver(key) {
             var self = this;
             return function () {
-                return (self._svgStore && key && self._svgStore[key]) || "";
+                var raw = (self._svgStore && key && self._svgStore[key]) || "";
+                return makePlotSvgResolver(raw)();
             };
         },
         downloadSvgKey(key, filename) {
@@ -2329,10 +2437,12 @@ export default {
             if (!rawSvg) {
                 return;
             }
-            var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
-            if (!ok) {
-                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.export_svg_failed"));
-            }
+            var self = this;
+            downloadPlotSvgAsset(rawSvg, filename || this.$options.name + "_" + key).then(function (ok) {
+                if (!ok && !self._isDestroyed) {
+                    self.$message.error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.pcaAnalysisTab.messages.export_svg_failed"));
+                }
+            });
         },
         isTabEnabled() {
             if (this.availableColumns.length >= 1 && this.selectedFileId !== null && this.selectedFileId === this.primaryFileId) {
@@ -2351,38 +2461,86 @@ export default {
             }
             return !this.plot_data[plotKey + "_url"];
         },
-        normalizeGroupedArray(rawGroup, prefix) {
-            var list = [];
+        resolveGroupedArrayAsync(rawGroup, prefix, registry, cancelToken) {
             if (!rawGroup || typeof rawGroup !== "object") {
-                return Object.freeze(list);
+                return Promise.resolve({ list: Object.freeze([]), svgEntries: Object.create(null), hasMedia: false, stale404: false });
             }
             var keys = Array.isArray(rawGroup) ? rawGroup.map(function (_, idx) { return idx; }) : Object.keys(rawGroup);
+            var tasks = [];
             for (var i = 0; i < keys.length; i++) {
-                var sub = rawGroup[keys[i]];
-                if (!sub || typeof sub !== "object") {
-                    continue;
-                }
-                var pngUrl = isValidPlotPayload(sub.png) && typeof sub.png === "string"
-                    ? this._blobRegistry.fromBase64(sub.png, "image/png")
-                    : "";
-                var hasSvg = isValidPlotPayload(sub.svg) && typeof sub.svg === "string";
-                var svgKey = prefix + "_" + list.length;
-                if (hasSvg) {
-                    this._svgStore[svgKey] = sub.svg;
-                }
-                if (!pngUrl && !hasSvg) {
-                    continue;
-                }
-                list.push(
-                    Object.freeze({
-                        name: sub.name ? String(sub.name) : String(keys[i]),
-                        pngUrl: pngUrl,
-                        hasSvg: hasSvg,
-                        svgKey: svgKey,
-                    })
-                );
+                (function (k) {
+                    var sub = rawGroup[k];
+                    if (!sub || typeof sub !== "object") {
+                        return;
+                    }
+                    var itemName = sub.name ? String(sub.name) : String(k);
+                    var rawPng = typeof sub.png !== "undefined" ? sub.png : sub;
+                    var rawSvg = typeof sub.svg !== "undefined" ? sub.svg : sub;
+                    if (sub.lazy === true && !isValidPlotPayload(rawPng) && !isValidPlotPayload(rawSvg)) {
+                        tasks.push(
+                            Promise.resolve({
+                                name: itemName,
+                                url: "",
+                                hasSvg: false,
+                                svgStoreVal: "",
+                                lazy: true,
+                                stale404: false,
+                            })
+                        );
+                        return;
+                    }
+                    tasks.push(
+                        resolvePlotMediaSlot(rawPng, rawSvg, registry, { cancelToken: cancelToken }).then(function (slot) {
+                            var svgStoreVal = slot.isRef ? slot.svgHash : slot.hasSvg && typeof rawSvg === "string" ? rawSvg : "";
+                            return {
+                                name: itemName,
+                                url: slot.url || "",
+                                hasSvg: Boolean(slot.hasSvg),
+                                svgStoreVal: svgStoreVal,
+                                lazy: false,
+                                stale404: Boolean(slot.stale404),
+                            };
+                        })
+                    );
+                })(keys[i]);
             }
-            return Object.freeze(list);
+            return Promise.all(tasks).then(function (resolvedItems) {
+                var list = [];
+                var svgEntries = Object.create(null);
+                var hasMedia = false;
+                var anyStale404 = false;
+                for (var j = 0; j < resolvedItems.length; j++) {
+                    var it = resolvedItems[j];
+                    if (it.stale404) {
+                        anyStale404 = true;
+                    }
+                    if (!it.lazy && !it.url && !it.hasSvg) {
+                        continue;
+                    }
+                    var svgKey = prefix + "_" + list.length;
+                    if (it.hasSvg && it.svgStoreVal) {
+                        svgEntries[svgKey] = it.svgStoreVal;
+                    }
+                    if (it.url) {
+                        hasMedia = true;
+                    }
+                    list.push(
+                        Object.freeze({
+                            name: it.name,
+                            pngUrl: it.url,
+                            hasSvg: it.hasSvg,
+                            svgKey: svgKey,
+                            lazy: it.lazy,
+                        })
+                    );
+                }
+                return {
+                    list: Object.freeze(list),
+                    svgEntries: svgEntries,
+                    hasMedia: hasMedia,
+                    stale404: anyStale404,
+                };
+            });
         },
         buildQueryParams(silent) {
             if (this.primaryFileId === null) {
@@ -2543,7 +2701,9 @@ export default {
                 settings: settingsForm,
             };
         },
-        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek) {
+        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
             if (
                 !responseData ||
                 responseData.success !== true ||
@@ -2558,188 +2718,577 @@ export default {
                         type: "error",
                     });
                 }
-                return false;
+                return Promise.resolve(false);
             }
 
-            const respData = responseData.message;
-            const rawDetails = responseData.details && typeof responseData.details === "object" ? responseData.details : {};
+            var respData = responseData.message;
+            var rawDetails = responseData.details && typeof responseData.details === "object" ? responseData.details : {};
+            var epoch = ++this._renderEpoch;
+            var nextRegistry = createBlobRegistry();
+            var cancelToken = options.cancelToken || undefined;
 
-            this._blobRegistry.revokeAll();
-            this._svgStore = Object.create(null);
-
-            var nextPlots = {
-                plot_ind_cos2_correlation_grouped: this.normalizeGroupedArray(respData.plot_ind_cos2_correlation_grouped, "ind_grouped"),
-                plot_ind_cos2_correlation_grouped_biplot: this.normalizeGroupedArray(respData.plot_ind_cos2_correlation_grouped_biplot, "ind_biplot"),
-                saveObjectHash: isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                    ? respData.saveObjectHash
-                    : false,
-                saveDatasetHash: isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
-                    ? respData.saveDatasetHash
-                    : false,
-            };
-
-            var hasAnyPlot = false;
+            var scalarTasks = [];
             for (var sIdx = 0; sIdx < SCALAR_PLOT_KEYS.length; sIdx++) {
-                var pKey = SCALAR_PLOT_KEYS[sIdx];
-                var rawPng = respData[pKey + "_png"];
-                var rawSvg = respData[pKey];
-                var pngUrl = isValidPlotPayload(rawPng) && typeof rawPng === "string"
-                    ? this._blobRegistry.fromBase64(rawPng, "image/png")
-                    : "";
-                var hasSvg = isValidPlotPayload(rawSvg) && typeof rawSvg === "string";
-                if (hasSvg) {
-                    this._svgStore[pKey] = rawSvg;
-                }
-                if (pngUrl) {
-                    hasAnyPlot = true;
-                }
-                nextPlots[pKey + "_url"] = pngUrl;
-                nextPlots[pKey + "_has_svg"] = hasSvg;
+                (function (pKey) {
+                    var rawPng = respData[pKey + "_png"];
+                    var rawSvg = respData[pKey];
+                    scalarTasks.push(
+                        resolvePlotMediaSlot(rawPng, rawSvg, nextRegistry, { cancelToken: cancelToken }).then(function (slot) {
+                            var svgStoreVal = slot.isRef ? slot.svgHash : slot.hasSvg && typeof rawSvg === "string" ? rawSvg : "";
+                            return {
+                                key: pKey,
+                                url: slot.url || "",
+                                hasSvg: Boolean(slot.hasSvg),
+                                svgStoreVal: svgStoreVal,
+                                stale404: Boolean(slot.stale404),
+                            };
+                        })
+                    );
+                })(SCALAR_PLOT_KEYS[sIdx]);
             }
 
-            var nextDetails = {};
-            for (var dIdx = 0; dIdx < DETAIL_KEYS.length; dIdx++) {
-                var dKey = DETAIL_KEYS[dIdx];
-                var rawVal = rawDetails[dKey];
-                if (typeof rawVal === "string" && rawVal.length > 0) {
-                    try {
-                        var decoded = decodeBase64Utf8(rawVal);
-                        nextDetails[dKey] = decoded && decoded.trim().length > 0 ? decoded : false;
-                    } catch (e) {
-                        console.warn("Failed to decode PCA detail key:", dKey, e);
-                        nextDetails[dKey] = false;
-                    }
-                } else {
-                    nextDetails[dKey] = false;
+            var groupedPromise = this.resolveGroupedArrayAsync(
+                respData.plot_ind_cos2_correlation_grouped,
+                "ind_grouped",
+                nextRegistry,
+                cancelToken
+            );
+            var biplotPromise = this.resolveGroupedArrayAsync(
+                respData.plot_ind_cos2_correlation_grouped_biplot,
+                "ind_biplot",
+                nextRegistry,
+                cancelToken
+            );
+
+            return Promise.all([Promise.all(scalarTasks), groupedPromise, biplotPromise]).then(function (resolved) {
+                if (self._isDestroyed || epoch !== self._renderEpoch) {
+                    nextRegistry.revokeAll();
+                    return false;
                 }
-            }
 
-            var structuredEig = normalizeEigenvalueList(rawDetails.eigenvalues);
-            nextDetails.eigenvalues = structuredEig.length > 0
-                ? structuredEig
-                : normalizeEigenvalueList(parseEigenvaluesFromText(nextDetails.eig));
+                var scalarResults = resolved[0];
+                var groupedRes = resolved[1];
+                var biplotRes = resolved[2];
 
-            var rawInteractive = respData.interactiveData;
-            var frozenInteractive = isValidScatterPayload(rawInteractive)
-                ? Object.freeze(Object.assign({}, rawInteractive))
-                : null;
-
-            if (!hasAnyPlot && nextDetails.pca === false && nextDetails.bartlett === false && !frozenInteractive) {
-                if (!isSilentPeek) {
-                    this.plot_data = Object.freeze(nextPlots);
-                    this.details = Object.freeze(nextDetails);
-                    this.interactiveData = null;
-                    this.isPlotCached = false;
-                    this.plotCachedAt = 0;
-                    this._activePlotKey = "";
-                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                    this.$message({
-                        message: this.plotError,
-                        type: "error",
-                    });
-                }
-                return false;
-            }
-
-            this.plot_data = Object.freeze(nextPlots);
-            this.details = Object.freeze(nextDetails);
-            this.interactiveData = frozenInteractive;
-            this.isPlotCached = Boolean(cached);
-            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
-            this._activePlotKey = cacheKey || "";
-            this.plotError = "";
-
-            // Reset grouped sub-tab names if previous selection is out of range
-            if (nextPlots.plot_ind_cos2_correlation_grouped.length > 0) {
-                var grpIdx = parseInt(String(this.activeIndGroupedTab || "").replace("tab_ind_grp_", ""), 10);
-                if (isNaN(grpIdx) || grpIdx < 0 || grpIdx >= nextPlots.plot_ind_cos2_correlation_grouped.length) {
-                    this.activeIndGroupedTab = "tab_ind_grp_0";
-                }
-            } else if (this.activeIndCircleTab === "tab_individuals_factor_map_grouped") {
-                this.activeIndCircleTab = "tab_individuals_factor_map_original";
-            }
-
-            if (nextPlots.plot_ind_cos2_correlation_grouped_biplot.length > 0) {
-                var bpIdx = parseInt(String(this.activeIndBiplotTab || "").replace("tab_ind_biplot_", ""), 10);
-                if (isNaN(bpIdx) || bpIdx < 0 || bpIdx >= nextPlots.plot_ind_cos2_correlation_grouped_biplot.length) {
-                    this.activeIndBiplotTab = "tab_ind_biplot_0";
-                }
-            } else if (this.activeIndCircleTab === "tab_individuals_factor_map_biplot") {
-                this.activeIndCircleTab = "tab_individuals_factor_map_original";
-            }
-
-            // Preserve restored/selected activePCATabName when its content exists; otherwise fall back to first available pane
-            var hasPaneData = {
-                bartlett: nextDetails.bartlett !== false || nextDetails.kmo !== false,
-                tab_eigenvalues: Boolean(nextPlots.plot_scree_url) || nextDetails.eig !== false,
-                tab_variables: Boolean(nextPlots.plot_var_cos2_correlation_url),
-                tab_individuals: Boolean(nextPlots.plot_ind_cos2_correlation_url),
-                tab_pca_details: nextDetails.pca !== false,
-                tab_batch_audit: Boolean(isSilentPeek)
-            };
-            if (!hasPaneData[this.activePCATabName]) {
-                var fallbackOrder = ["tab_eigenvalues", "tab_variables", "tab_individuals", "tab_pca_details", "bartlett"];
-                for (var fIdx = 0; fIdx < fallbackOrder.length; fIdx++) {
-                    if (hasPaneData[fallbackOrder[fIdx]]) {
-                        this.activePCATabName = fallbackOrder[fIdx];
+                var anyStale404 = Boolean(groupedRes.stale404 || biplotRes.stale404);
+                for (var i = 0; i < scalarResults.length; i++) {
+                    if (scalarResults[i].stale404) {
+                        anyStale404 = true;
                         break;
                     }
                 }
+                if (anyStale404 && cached && cacheKey) {
+                    nextRegistry.revokeAll();
+                    deleteCachedPlotResponse(cacheKey).catch(function () {});
+                    if (!isSilentPeek && !options.retriedStale404) {
+                        self.fetchRemoteAnalysis(true, { retriedStale404: true });
+                    }
+                    return false;
+                }
+
+                var nextSvgStore = Object.create(null);
+                var nextPlots = {
+                    plot_ind_cos2_correlation_grouped: groupedRes.list,
+                    plot_ind_cos2_correlation_grouped_biplot: biplotRes.list,
+                    saveObjectHash: isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                        ? respData.saveObjectHash
+                        : false,
+                    saveDatasetHash: isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
+                        ? respData.saveDatasetHash
+                        : false,
+                };
+                var gKeys = Object.keys(groupedRes.svgEntries);
+                for (var gIdx = 0; gIdx < gKeys.length; gIdx++) {
+                    nextSvgStore[gKeys[gIdx]] = groupedRes.svgEntries[gKeys[gIdx]];
+                }
+                var bKeys = Object.keys(biplotRes.svgEntries);
+                for (var bIdx = 0; bIdx < bKeys.length; bIdx++) {
+                    nextSvgStore[bKeys[bIdx]] = biplotRes.svgEntries[bKeys[bIdx]];
+                }
+
+                var hasAnyPlot = Boolean(groupedRes.hasMedia || biplotRes.hasMedia);
+                for (var rIdx = 0; rIdx < scalarResults.length; rIdx++) {
+                    var item = scalarResults[rIdx];
+                    if (item.hasSvg && item.svgStoreVal) {
+                        nextSvgStore[item.key] = item.svgStoreVal;
+                    }
+                    if (item.url) {
+                        hasAnyPlot = true;
+                    }
+                    nextPlots[item.key + "_url"] = item.url;
+                    nextPlots[item.key + "_has_svg"] = item.hasSvg;
+                }
+
+                var nextDetails = {};
+                for (var dIdx = 0; dIdx < DETAIL_KEYS.length; dIdx++) {
+                    var dKey = DETAIL_KEYS[dIdx];
+                    var rawVal = rawDetails[dKey];
+                    if (typeof rawVal === "string" && rawVal.length > 0) {
+                        try {
+                            var decoded = decodeBase64Utf8(rawVal);
+                            nextDetails[dKey] = decoded && decoded.trim().length > 0 ? decoded : false;
+                        } catch (e) {
+                            console.warn("Failed to decode PCA detail key:", dKey, e);
+                            nextDetails[dKey] = false;
+                        }
+                    } else {
+                        nextDetails[dKey] = false;
+                    }
+                }
+
+                var structuredEig = normalizeEigenvalueList(rawDetails.eigenvalues);
+                nextDetails.eigenvalues = structuredEig.length > 0
+                    ? structuredEig
+                    : normalizeEigenvalueList(parseEigenvaluesFromText(nextDetails.eig));
+
+                var rawInteractive = respData.interactiveData;
+                var frozenInteractive = isValidScatterPayload(rawInteractive)
+                    ? Object.freeze(Object.assign({}, rawInteractive))
+                    : null;
+
+                if (!hasAnyPlot && nextDetails.pca === false && nextDetails.bartlett === false && !frozenInteractive) {
+                    nextRegistry.revokeAll();
+                    if (!isSilentPeek) {
+                        self.revokeAllPanelRegistries();
+                        if (self._blobRegistry) {
+                            self._blobRegistry.revokeAll();
+                        }
+                        self._svgStore = Object.create(null);
+                        self._loadedPanels = Object.create(null);
+                        self.availablePanels = [];
+                        self.hasBaseAnalysis = false;
+                        self.plot_data = Object.freeze(nextPlots);
+                        self.details = Object.freeze(nextDetails);
+                        self.interactiveData = null;
+                        self.isPlotCached = false;
+                        self.plotCachedAt = 0;
+                        self._activePlotKey = "";
+                        self.plotError = self.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        self.$message({
+                            message: self.plotError,
+                            type: "error",
+                        });
+                    }
+                    return false;
+                }
+
+                self.revokeAllPanelRegistries(450);
+                if (self._blobRegistry) {
+                    self._blobRegistry.revokeAll(450);
+                }
+                self._blobRegistry = nextRegistry;
+                self._svgStore = nextSvgStore;
+
+                var nextLoaded = Object.create(null);
+                nextLoaded.interactive = true;
+                var requestedPanel = options.requestedPanel || "";
+                if (requestedPanel && requestedPanel !== "all") {
+                    nextLoaded[requestedPanel] = true;
+                }
+                for (var pIdx = 0; pIdx < PCA_ALL_PUBLICATION_PANELS.length; pIdx++) {
+                    var pn = PCA_ALL_PUBLICATION_PANELS[pIdx];
+                    var pKeys = PCA_PANEL_SCALAR_KEYS[pn] || [];
+                    for (var kIdx = 0; kIdx < pKeys.length; kIdx++) {
+                        if (nextPlots[pKeys[kIdx] + "_url"]) {
+                            nextLoaded[pn] = true;
+                            break;
+                        }
+                    }
+                }
+                if (groupedRes.hasMedia || biplotRes.hasMedia) {
+                    nextLoaded.ind_cos2 = true;
+                }
+                self._loadedPanels = nextLoaded;
+
+                var avail = [];
+                if (Array.isArray(respData.availablePanels) && respData.availablePanels.length > 0) {
+                    for (var aIdx = 0; aIdx < respData.availablePanels.length; aIdx++) {
+                        if (typeof respData.availablePanels[aIdx] === "string" && respData.availablePanels[aIdx]) {
+                            avail.push(respData.availablePanels[aIdx]);
+                        }
+                    }
+                } else {
+                    for (var lpIdx = 0; lpIdx < PCA_ALL_PUBLICATION_PANELS.length; lpIdx++) {
+                        if (nextLoaded[PCA_ALL_PUBLICATION_PANELS[lpIdx]]) {
+                            avail.push(PCA_ALL_PUBLICATION_PANELS[lpIdx]);
+                        }
+                    }
+                }
+                self.availablePanels = avail;
+                self.hasBaseAnalysis = true;
+                if (options.baseParams) {
+                    self._lastAppliedParams = options.baseParams;
+                }
+
+                self.plot_data = Object.freeze(nextPlots);
+                self.details = Object.freeze(nextDetails);
+                self.interactiveData = frozenInteractive;
+                self.isPlotCached = Boolean(cached);
+                self.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+                self._activePlotKey = cacheKey || "";
+                self.plotError = "";
+
+                // Reset grouped sub-tab names if previous selection is out of range
+                if (nextPlots.plot_ind_cos2_correlation_grouped.length > 0) {
+                    var grpIdx = parseInt(String(self.activeIndGroupedTab || "").replace("tab_ind_grp_", ""), 10);
+                    if (isNaN(grpIdx) || grpIdx < 0 || grpIdx >= nextPlots.plot_ind_cos2_correlation_grouped.length) {
+                        self.activeIndGroupedTab = "tab_ind_grp_0";
+                    }
+                } else if (self.activeIndCircleTab === "tab_individuals_factor_map_grouped") {
+                    self.activeIndCircleTab = "tab_individuals_factor_map_original";
+                }
+
+                if (nextPlots.plot_ind_cos2_correlation_grouped_biplot.length > 0) {
+                    var bpIdx = parseInt(String(self.activeIndBiplotTab || "").replace("tab_ind_biplot_", ""), 10);
+                    if (isNaN(bpIdx) || bpIdx < 0 || bpIdx >= nextPlots.plot_ind_cos2_correlation_grouped_biplot.length) {
+                        self.activeIndBiplotTab = "tab_ind_biplot_0";
+                    }
+                } else if (self.activeIndCircleTab === "tab_individuals_factor_map_biplot") {
+                    self.activeIndCircleTab = "tab_individuals_factor_map_original";
+                }
+
+                // Preserve restored/selected activePCATabName when its content or available panel exists
+                var hasPaneData = {
+                    bartlett: nextDetails.bartlett !== false || nextDetails.kmo !== false,
+                    tab_eigenvalues: Boolean(nextPlots.plot_scree_url) || nextDetails.eig !== false || avail.indexOf("scree") !== -1,
+                    tab_variables:
+                        Boolean(nextPlots.plot_var_cos2_correlation_url) ||
+                        avail.indexOf("var_cos2") !== -1 ||
+                        avail.indexOf("var_contrib") !== -1,
+                    tab_individuals:
+                        Boolean(nextPlots.plot_ind_cos2_correlation_url) ||
+                        Boolean(frozenInteractive) ||
+                        avail.indexOf("ind_cos2") !== -1 ||
+                        avail.indexOf("ind_contrib") !== -1,
+                    tab_pca_details: nextDetails.pca !== false,
+                    tab_batch_audit: Boolean(isSilentPeek),
+                };
+                if (!hasPaneData[self.activePCATabName]) {
+                    var fallbackOrder = ["tab_eigenvalues", "tab_variables", "tab_individuals", "tab_pca_details", "bartlett"];
+                    for (var fIdx = 0; fIdx < fallbackOrder.length; fIdx++) {
+                        if (hasPaneData[fallbackOrder[fIdx]]) {
+                            self.activePCATabName = fallbackOrder[fIdx];
+                            break;
+                        }
+                    }
+                }
+                return true;
+            });
+        },
+        mergePanelResponse(panelName, responseData, cached, cacheKey, baseEpoch, panelEpoch, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
+                return Promise.resolve(false);
             }
-            return true;
+            var respData = responseData.message;
+            var panelKeys = PCA_PANEL_SCALAR_KEYS[panelName] || [];
+            var panelRegistry = createBlobRegistry();
+            var cancelToken = options.cancelToken || undefined;
+
+            var scalarTasks = [];
+            for (var i = 0; i < panelKeys.length; i++) {
+                (function (pKey) {
+                    var rawPng = respData[pKey + "_png"];
+                    var rawSvg = respData[pKey];
+                    scalarTasks.push(
+                        resolvePlotMediaSlot(rawPng, rawSvg, panelRegistry, { cancelToken: cancelToken }).then(function (slot) {
+                            var svgStoreVal = slot.isRef ? slot.svgHash : slot.hasSvg && typeof rawSvg === "string" ? rawSvg : "";
+                            return {
+                                key: pKey,
+                                url: slot.url || "",
+                                hasSvg: Boolean(slot.hasSvg),
+                                svgStoreVal: svgStoreVal,
+                                stale404: Boolean(slot.stale404),
+                            };
+                        })
+                    );
+                })(panelKeys[i]);
+            }
+
+            var groupedPromise =
+                panelName === "ind_cos2"
+                    ? this.resolveGroupedArrayAsync(respData.plot_ind_cos2_correlation_grouped, "ind_grouped", panelRegistry, cancelToken)
+                    : Promise.resolve(null);
+            var biplotPromise =
+                panelName === "ind_cos2"
+                    ? this.resolveGroupedArrayAsync(
+                          respData.plot_ind_cos2_correlation_grouped_biplot,
+                          "ind_biplot",
+                          panelRegistry,
+                          cancelToken
+                      )
+                    : Promise.resolve(null);
+
+            return Promise.all([Promise.all(scalarTasks), groupedPromise, biplotPromise]).then(function (resolved) {
+                if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                    panelRegistry.revokeAll();
+                    return false;
+                }
+                var scalarResults = resolved[0];
+                var groupedRes = resolved[1];
+                var biplotRes = resolved[2];
+
+                var anyStale404 = Boolean((groupedRes && groupedRes.stale404) || (biplotRes && biplotRes.stale404));
+                for (var s = 0; s < scalarResults.length; s++) {
+                    if (scalarResults[s].stale404) {
+                        anyStale404 = true;
+                        break;
+                    }
+                }
+                if (anyStale404 && cached && cacheKey) {
+                    panelRegistry.revokeAll();
+                    deleteCachedPlotResponse(cacheKey).catch(function () {});
+                    if (!options.retriedStale404) {
+                        self.fetchLazyPanel(panelName, true, { retriedStale404: true });
+                    }
+                    return false;
+                }
+
+                if (self._panelRegistries[panelName] && typeof self._panelRegistries[panelName].revokeAll === "function") {
+                    self._panelRegistries[panelName].revokeAll(450);
+                }
+                self._panelRegistries[panelName] = panelRegistry;
+
+                var mergedPlots = Object.assign({}, self.plot_data);
+                for (var rIdx = 0; rIdx < scalarResults.length; rIdx++) {
+                    var item = scalarResults[rIdx];
+                    mergedPlots[item.key + "_url"] = item.url;
+                    mergedPlots[item.key + "_has_svg"] = item.hasSvg;
+                    if (item.hasSvg && item.svgStoreVal) {
+                        self._svgStore[item.key] = item.svgStoreVal;
+                    } else {
+                        delete self._svgStore[item.key];
+                    }
+                }
+                if (groupedRes) {
+                    mergedPlots.plot_ind_cos2_correlation_grouped = groupedRes.list;
+                    var gKeys = Object.keys(groupedRes.svgEntries);
+                    for (var gIdx = 0; gIdx < gKeys.length; gIdx++) {
+                        self._svgStore[gKeys[gIdx]] = groupedRes.svgEntries[gKeys[gIdx]];
+                    }
+                }
+                if (biplotRes) {
+                    mergedPlots.plot_ind_cos2_correlation_grouped_biplot = biplotRes.list;
+                    var bKeys = Object.keys(biplotRes.svgEntries);
+                    for (var bIdx = 0; bIdx < bKeys.length; bIdx++) {
+                        self._svgStore[bKeys[bIdx]] = biplotRes.svgEntries[bKeys[bIdx]];
+                    }
+                }
+                if (!mergedPlots.saveObjectHash && isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string") {
+                    mergedPlots.saveObjectHash = respData.saveObjectHash;
+                }
+                if (!mergedPlots.saveDatasetHash && isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string") {
+                    mergedPlots.saveDatasetHash = respData.saveDatasetHash;
+                }
+
+                self._loadedPanels[panelName] = true;
+                self.plot_data = Object.freeze(mergedPlots);
+                self.plotError = "";
+                return true;
+            });
+        },
+        ensureActivePanelLoaded() {
+            if (this._isDestroyed || !this.hasBaseAnalysis || !this._lastAppliedParams || this._isFullFetchInFlight) {
+                return;
+            }
+            var targetPanel = this.resolveTargetPanel();
+            if (!targetPanel || targetPanel === "interactive") {
+                return;
+            }
+            if (this._loadedPanels && this._loadedPanels[targetPanel]) {
+                return;
+            }
+            if (this._activeLazyPanel === targetPanel && this.loadingPlot) {
+                return;
+            }
+            this.fetchLazyPanel(targetPanel, false);
+        },
+        fetchLazyPanel(panelName, forceRefresh, opts) {
+            if (!panelName || panelName === "interactive" || !this._lastAppliedParams || this._isDestroyed) {
+                return;
+            }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var baseParams = this._lastAppliedParams;
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: panelName }),
+            };
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var shouldForceRefresh = forceRefresh === true;
+            var effectiveParams = shouldForceRefresh
+                ? {
+                      selectedFileID: queryParams.selectedFileID,
+                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
+                  }
+                : queryParams;
+
+            if (this._cancelSource && !this._isFullFetchInFlight) {
+                var prevSource = this._cancelSource;
+                this._cancelSource = null;
+                try {
+                    prevSource.cancel("SUPERSEDED_PANEL");
+                } catch (e) {
+                    // Ignore
+                }
+            }
+            var baseEpoch = this._renderEpoch;
+            var panelEpoch = ++this._panelEpoch;
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            this._activeLazyPanel = panelName;
+            this.loadingPlot = true;
+            this.plotError = "";
+
+            withPlotCache(
+                PLOT_CACHE_ENDPOINT,
+                queryParams,
+                function () {
+                    return fetchEditingPcaAnalysisPlot(effectiveParams, { cancelToken: source.token });
+                },
+                { forceRefresh: shouldForceRefresh, userId: userId }
+            )
+                .then(function (cacheResult) {
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : null;
+                    var responseData = response && response.data ? response.data : null;
+                    var isCached = Boolean(cacheResult && cacheResult.cached === true);
+                    return self
+                        .mergePanelResponse(panelName, responseData, isCached, cacheKey, baseEpoch, panelEpoch, {
+                            cancelToken: source.token,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                            }
+                        });
+                })
+                .catch(function (error) {
+                    if (axios.isCancel(error)) {
+                        if (panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                            self._cancelSource = null;
+                            self._activeLazyPanel = "";
+                            self.loadingPlot = false;
+                        }
+                        return;
+                    }
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    self.plotError = (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
+                        type: "error",
+                    });
+                    console.error(error);
+                    self.loadingPlot = false;
+                });
         },
         tryRestoreCachedPlot() {
             if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
                 return;
             }
-            var queryParams = this.buildQueryParams(true);
-            if (!queryParams) {
+            var baseParams = this.buildQueryParams(true);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var targetPanel = this.resolveTargetPanel();
             var targetFileId = this.primaryFileId;
             var reqSeqAtStart = this._reqSeq;
             var peekSeq = ++this._peekSeq;
-            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), PLOT_CACHE_ENDPOINT, queryParams);
-            if (cacheKey && cacheKey === this._activePlotKey && this.hasRenderedPlots()) {
+            var userId = this.getCacheUserId();
+            var candidatePanels = [targetPanel];
+            if (candidatePanels.indexOf("interactive") === -1) {
+                candidatePanels.push("interactive");
+            }
+            var candidateParams = [];
+            for (var cIdx = 0; cIdx < candidatePanels.length; cIdx++) {
+                candidateParams.push({
+                    panel: candidatePanels[cIdx],
+                    params: {
+                        selectedFileID: baseParams.selectedFileID,
+                        settings: Object.assign({}, baseParams.settings, { panel: candidatePanels[cIdx] }),
+                    },
+                });
+            }
+            // Also check legacy cache key without `panel`
+            candidateParams.push({ panel: "all", params: baseParams });
+
+            var primaryKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, candidateParams[0].params);
+            if (primaryKey && primaryKey === this._activePlotKey && this.hasRenderedPlots()) {
                 return;
             }
-            getCachedPlotResponse(cacheKey)
-                .then((entry) => {
+
+            var tryCandidate = function (idx) {
+                if (idx >= candidateParams.length) {
+                    return Promise.resolve();
+                }
+                var cand = candidateParams[idx];
+                var cKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, cand.params);
+                return getCachedPlotResponse(cKey).then(function (entry) {
                     if (
-                        this._isDestroyed ||
-                        this.loadingPlot ||
-                        peekSeq !== this._peekSeq ||
-                        reqSeqAtStart !== this._reqSeq ||
-                        String(this.primaryFileId) !== String(targetFileId)
+                        self._isDestroyed ||
+                        self.loadingPlot ||
+                        peekSeq !== self._peekSeq ||
+                        reqSeqAtStart !== self._reqSeq ||
+                        String(self.primaryFileId) !== String(targetFileId)
                     ) {
                         return;
                     }
                     if (entry && entry.data) {
-                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                        return self.applyPlotResponse(entry.data, true, entry.cachedAt, cKey, true, {
+                            requestedPanel: cand.panel,
+                            baseParams: baseParams,
+                        });
                     }
-                })
-                .catch(() => {
-                    // Silent miss — leave empty state untouched
+                    return tryCandidate(idx + 1);
                 });
+            };
+
+            tryCandidate(0).catch(function () {
+                // Silent miss — leave empty state untouched
+            });
         },
-        fetchRemoteAnalysis(forceRefresh) {
-            const queryParams = this.buildQueryParams(false);
-            if (!queryParams) {
+        fetchRemoteAnalysis(forceRefresh, opts) {
+            var baseParams = this.buildQueryParams(false);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var targetPanel = this.resolveTargetPanel();
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: targetPanel }),
+            };
 
-            const userId = this.getCacheUserId();
-            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
-            const explicitForce = forceRefresh === true;
-            const isReclickOnDisplayedCached = Boolean(
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var explicitForce = forceRefresh === true;
+            var isReclickOnDisplayedCached = Boolean(
                 !explicitForce &&
                 this.isPlotCached &&
                 this.hasRenderedPlots() &&
                 cacheKey &&
                 cacheKey === this._activePlotKey
             );
-            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
-            const effectiveParams = shouldForceRefresh
+            var shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            var effectiveParams = shouldForceRefresh
                 ? {
                       selectedFileID: queryParams.selectedFileID,
                       settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
@@ -2747,9 +3296,11 @@ export default {
                 : queryParams;
 
             this.cancelActiveRequest(true);
-            const reqSeq = ++this._reqSeq;
-            const source = axios.CancelToken.source();
+            var reqSeq = ++this._reqSeq;
+            var source = axios.CancelToken.source();
             this._cancelSource = source;
+            this._isFullFetchInFlight = true;
+            this._loadedPanels = Object.create(null);
 
             this.loadingPlot = true;
             this.plotError = "";
@@ -2757,42 +3308,58 @@ export default {
             withPlotCache(
                 PLOT_CACHE_ENDPOINT,
                 queryParams,
-                () => fetchEditingPcaAnalysisPlot(effectiveParams, { cancelToken: source.token }),
+                function () {
+                    return fetchEditingPcaAnalysisPlot(effectiveParams, { cancelToken: source.token });
+                },
                 { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((cacheResult) => {
-                    if (reqSeq !== this._reqSeq) {
+                .then(function (cacheResult) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
 
                     var response = cacheResult && cacheResult.response ? cacheResult.response : null;
                     var responseData = response && response.data ? response.data : null;
                     var isCached = Boolean(cacheResult && cacheResult.cached === true);
                     var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
-                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
-                    this.loadingPlot = false;
+                    return self
+                        .applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false, {
+                            cancelToken: source.token,
+                            requestedPanel: targetPanel,
+                            baseParams: baseParams,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && reqSeq === self._reqSeq && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                                self.ensureActivePanelLoaded();
+                            }
+                        });
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     if (axios.isCancel(error)) {
-                        if (reqSeq === this._reqSeq) {
-                            this._cancelSource = null;
-                            this.loadingPlot = false;
+                        if (reqSeq === self._reqSeq) {
+                            self._cancelSource = null;
+                            self._isFullFetchInFlight = false;
+                            self.loadingPlot = false;
                         }
                         return;
                     }
-                    if (reqSeq !== this._reqSeq) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
-                    this.clearPlots();
-                    this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
+                    self.clearPlots();
+                    self.plotError = (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
                         type: "error",
                     });
                     console.error(error);
-                    this.loadingPlot = false;
+                    self.loadingPlot = false;
                 });
         },
         resetSettings() {
@@ -2831,12 +3398,15 @@ export default {
         activePCATabName() {
             this.saveSubTabChange();
             this.syncSubTabToUrl();
+            this.ensureActivePanelLoaded();
         },
         activeEigSubTab() {
             this.saveSubTabChange();
+            this.ensureActivePanelLoaded();
         },
         activeVarSubTab() {
             this.saveSubTabChange();
+            this.ensureActivePanelLoaded();
         },
         activeVarCircleTab() {
             this.saveSubTabChange();
@@ -2849,9 +3419,11 @@ export default {
         },
         activeIndSubTab() {
             this.saveSubTabChange();
+            this.ensureActivePanelLoaded();
         },
         activeIndCircleTab() {
             this.saveSubTabChange();
+            this.ensureActivePanelLoaded();
         },
         activeIndGroupedTab() {
             this.saveSubTabChange();
@@ -2864,9 +3436,11 @@ export default {
         },
         activeIndContribTab() {
             this.saveSubTabChange();
+            this.ensureActivePanelLoaded();
         },
         scatterViewMode: function() {
             this.saveSubTabChange();
+            this.ensureActivePanelLoaded();
         },
         settingsForm: {
             handler() {

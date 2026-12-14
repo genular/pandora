@@ -12,9 +12,16 @@ import { clearAllSessionViewStates } from "@/utils/viewState";
 import { clearAllCachedPlots } from "@/utils/plotCache";
 import { clearClosedLoopSession } from "@/utils/closedLoopSession";
 import { clearFigurePack } from "@/utils/figurePack";
-import { clearAssistantContext } from "@/utils/assistantScreenContext";
+import { clearAssistantContext } from "@/utils/assistantBus";
 import queueWatcherBus from "@/utils/queueWatcherBus";
 import { tKey } from "@/utils/i18n";
+import {
+    PERSISTENCE_KEY_PREFIX,
+    setActivePersistenceUser,
+    getActivePersistenceUser,
+    flushUserWorkspace,
+    clearGlobalLegacyWorkspaceKeys,
+} from "@/utils/workspacePersistence";
 
 var ALLOWED_SERVER_TYPES = {
     ANALYSIS: true,
@@ -314,12 +321,16 @@ const user = {
                     });
             });
         },
-        getUserDetails({ commit }) {
-            return new Promise((resolve, reject) => {
+        getUserDetails: function (context) {
+            var commit = context.commit;
+            var dispatch = context.dispatch;
+            return new Promise(function (resolve, reject) {
                 ApiBackendUserDetails()
-                    .then(response => {
+                    .then(function (response) {
                         if (response && response.data && response.data.success === true && response.data.message) {
                             var msg = response.data.message;
+                            var prevUid = getActivePersistenceUser();
+                            var nextUid = parseInt(msg.id, 10) || 0;
                             commit("SET_ROLE", msg.account_type);
                             commit("SET_USERID", msg.id);
                             if (typeof msg.username === "string" && msg.username !== "") {
@@ -330,18 +341,40 @@ const user = {
                             commit("SET_LLM_API_KEY_HINT", typeof msg.llm_api_key_hint === "string" ? msg.llm_api_key_hint : "");
                             commit("SET_LLM_PROVIDER", msg.llm_provider);
                             commit("SET_LLM_MODEL", msg.llm_model);
+                            if (nextUid > 0) {
+                                if (prevUid > 0 && prevUid !== nextUid) {
+                                    flushUserWorkspace();
+                                    clearAllSessionViewStates();
+                                }
+                                setActivePersistenceUser(nextUid);
+                                if (prevUid !== nextUid) {
+                                    Promise.resolve(dispatch("hydrateUserWorkspace", nextUid)).then(
+                                        function () {
+                                            resolve(msg);
+                                        },
+                                        function () {
+                                            resolve(msg);
+                                        }
+                                    );
+                                    return;
+                                }
+                            }
                             resolve(msg);
                         } else {
                             resolve(false);
                         }
                     })
-                    .catch(error => {
+                    .catch(function (error) {
                         console.log(error);
                         reject(error);
                     });
             });
         },
-        clearClientSession({ commit, state, dispatch, rootGetters }, options) {
+        clearClientSession: function (context, options) {
+            var commit = context.commit;
+            var state = context.state;
+            var dispatch = context.dispatch;
+            var rootGetters = context.rootGetters;
             var preserveConfig = Boolean(options && options.preserveConfig === true);
             var savedConfig = null;
             if (preserveConfig) {
@@ -354,6 +387,11 @@ const user = {
                     frontend: sanitizeServerUrl(state.settings.server.address.frontend || estore.get("user-settings-server-address-frontend")),
                 };
             }
+            // Flush any debounced writes for the outgoing user and detach before clearing in-memory state
+            // so reset mutations never overwrite pandora_ws_v1_<uid>.
+            flushUserWorkspace();
+            setActivePersistenceUser(0);
+
             commit("SET_AUTH_TOKEN", "");
             commit("SET_ROLE", null);
             commit("SET_USERID", 0);
@@ -365,20 +403,50 @@ const user = {
             commit("SET_LLM_MODEL", null);
             commit("DEL_ALL_VIEWS");
             commit("SET_ROUTERS", { role: 0, extra: [] });
-            dispatch("resetPandoraSelectedFiles");
-            dispatch("resetPandoraSelectedQueue");
-            commit("SET_WORKSPACE_CURRENT_DIRECTORY", "uploads");
-            commit("SET_PENDING_SIMON_PANEL_HANDOFF", null);
-            commit("SET_PANDORA_ANALYSIS_SELECTED_FILES_HASH", "");
+            commit("HYDRATE_MAIN_WORKSPACE", null);
+            dispatch("resetPandoraAppsState");
             clearAllSessionViewStates();
             clearAllCachedPlots();
             clearClosedLoopSession();
             clearFigurePack();
             clearAssistantContext();
             queueWatcherBus.clear();
-            estore.clearAll();
+
+            // Selectively wipe global/auth keys while strictly preserving all per-user pandora_ws_v1_* envelopes
+            clearGlobalLegacyWorkspaceKeys();
+            var preservedKeys = {
+                "main-is_configured": true,
+                "main-language": true,
+                "user-settings-server-address-analysis": true,
+                "user-settings-server-address-backend": true,
+                "user-settings-server-address-plots": true,
+                "user-settings-server-address-frontend": true,
+            };
+            var keysToRemove = [];
+            try {
+                estore.each(function (val, key) {
+                    if (typeof key !== "string" || key === "") {
+                        return;
+                    }
+                    if (key.indexOf(PERSISTENCE_KEY_PREFIX) === 0) {
+                        return;
+                    }
+                    if (preserveConfig && preservedKeys[key] === true) {
+                        return;
+                    }
+                    keysToRemove.push(key);
+                });
+                for (var i = 0; i < keysToRemove.length; i++) {
+                    estore.remove(keysToRemove[i]);
+                }
+            } catch (e) {
+                // Ignore storage iteration errors
+            }
             estore.remove("user-role");
             estore.remove("user-auth_token");
+            estore.remove("user-user_id");
+            estore.remove("user-username");
+
             if (preserveConfig && savedConfig) {
                 if (savedConfig.is_configured) {
                     commit("SET_IS_CONFIGURED", true);

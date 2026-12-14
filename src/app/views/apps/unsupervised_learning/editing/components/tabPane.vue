@@ -7,7 +7,7 @@
 </template>
 
 <script>
-import { overviewTab, correlationTab, clusteringTab, pcaAnalysisTab, tSNETab, umapTab } from "./tabs";
+import { loadAsyncChunk } from "@/utils/chunkRecovery";
 
 export default {
     name: "tabPane",
@@ -18,12 +18,36 @@ export default {
         },
     },
     components: {
-        overviewTab,
-        correlationTab,
-        clusteringTab,
-        pcaAnalysisTab,
-        tSNETab,
-        umapTab,
+        overviewTab: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "disc-overview" */ "./tabs/overviewTab/overviewTab.vue");
+            });
+        },
+        correlationTab: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "disc-correlation" */ "./tabs/correlationTab/correlationTab.vue");
+            });
+        },
+        clusteringTab: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "disc-clustering" */ "./tabs/clusteringTab/clusteringTab.vue");
+            });
+        },
+        pcaAnalysisTab: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "disc-pca" */ "./tabs/pcaAnalysisTab/pcaAnalysisTab.vue");
+            });
+        },
+        tSNETab: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "disc-tsne" */ "./tabs/tSNETab/tSNETab.vue");
+            });
+        },
+        umapTab: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "disc-umap" */ "./tabs/umapTab/umapTab.vue");
+            });
+        },
     },
 };
 </script>

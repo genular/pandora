@@ -107,6 +107,7 @@
 
         <plot-viewer
             :src="plotUrl"
+            :svg-hash="plotSvgHash"
             :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.title')"
             filename="variableImportance-boxplot"
             :alt="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.plot.alt')"
@@ -134,8 +135,8 @@ import axios from "axios";
 import { fetchGraphVariableImportance } from "@/api/plots";
 import responsiveMixin from "@/utils/responsiveMixin";
 import PlotViewer from "@/components/PlotViewer";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache } from "@/utils/plotCache";
+import { createBlobRegistry, downloadPlotSvgAsset, makePlotSvgResolver, resolvePlotMediaSlot } from "@/utils/plotMedia";
+import { deleteCachedPlotResponse, withPlotCache } from "@/utils/plotCache";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -164,6 +165,7 @@ export default {
         return {
             loadingPlot: false,
             plotUrl: "",
+            plotSvgHash: "",
             hasSvg: false,
             isPlotCached: false,
             plotCachedAt: 0,
@@ -215,6 +217,7 @@ export default {
         this._svgStore = "";
         this._cancelSource = null;
         this._reqSeq = 0;
+        this._isDestroyed = false;
         this._renderedSignature = "";
     },
     mounted() {
@@ -223,6 +226,7 @@ export default {
         }
     },
     beforeDestroy() {
+        this._isDestroyed = true;
         this._reqSeq += 1;
         if (this._cancelSource) {
             this._cancelSource.cancel("Component destroyed");
@@ -252,31 +256,36 @@ export default {
             });
         },
         resolvePlotSvg() {
-            return this._svgStore || "";
+            return makePlotSvgResolver(this.plotSvgHash || this._svgStore || "")();
         },
         downloadPlotImage() {
-            if (!this._svgStore) {
+            var self = this;
+            var target = this.plotSvgHash || this._svgStore || "";
+            if (!target) {
                 return;
             }
-            var ok = downloadBase64Svg(this._svgStore, "variableImportance-boxplot.svg");
-            if (!ok) {
-                this.$message.error(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.messages.export_svg_error"));
-            }
+            downloadPlotSvgAsset(target, "variableImportance-boxplot.svg").then(function (ok) {
+                if (!ok && self.$message) {
+                    self.$message.error(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.messages.export_svg_error"));
+                }
+            });
         },
         clearPlotAssets() {
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this.plotUrl = "";
+            this.plotSvgHash = "";
             this._svgStore = "";
             this.hasSvg = false;
             this.isPlotCached = false;
             this.plotCachedAt = 0;
         },
-        handleFetchGraphVariableImportance(forceRefresh) {
+        handleFetchGraphVariableImportance(forceRefresh, _isStaleRetry) {
             if (this._cancelSource) {
                 this._cancelSource.cancel("Superseded by new plot request");
             }
+            var self = this;
             var source = axios.CancelToken.source();
             this._cancelSource = source;
             var reqSeq = this._reqSeq + 1;
@@ -309,48 +318,73 @@ export default {
                 },
                 { forceRefresh: shouldForce, userId: userId }
             )
-                .then((result) => {
-                    if (reqSeq !== this._reqSeq) {
+                .then(function (result) {
+                    if (self._isDestroyed || reqSeq !== self._reqSeq) {
                         return;
                     }
-                    this._cancelSource = null;
                     var response = result && result.response ? result.response : result;
                     var wasCached = Boolean(result && result.cached);
                     var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
                     var data = response ? response.data : null;
-                    var nextPng = data && isValidPlotPayload(data.image_png) ? data.image_png : "";
-                    var nextSvg = data && isValidPlotPayload(data.image) ? data.image : "";
+                    var rawPng = data ? data.image_png : null;
+                    var rawSvg = data ? data.image : null;
+                    var nextRegistry = createBlobRegistry();
 
-                    this.clearPlotAssets();
+                    return resolvePlotMediaSlot(rawPng, rawSvg, nextRegistry, { cancelToken: source.token }).then(function (slot) {
+                        if (self._isDestroyed || reqSeq !== self._reqSeq) {
+                            nextRegistry.revokeAll();
+                            return;
+                        }
+                        if (slot && slot.stale404 && wasCached && _isStaleRetry !== true) {
+                            nextRegistry.revokeAll();
+                            self._cancelSource = null;
+                            return deleteCachedPlotResponse("/plots/variableImportance/render-plot", query, userId)
+                                .then(function () {
+                                    if (!self._isDestroyed && reqSeq === self._reqSeq) {
+                                        self.handleFetchGraphVariableImportance(true, true);
+                                    }
+                                })
+                                .catch(function () {
+                                    if (!self._isDestroyed && reqSeq === self._reqSeq) {
+                                        self.handleFetchGraphVariableImportance(true, true);
+                                    }
+                                });
+                        }
 
-                    if (nextPng) {
-                        this.plotUrl = this._blobRegistry.fromBase64(nextPng, "image/png");
-                    } else if (nextSvg) {
-                        this.plotUrl = this._blobRegistry.fromBase64(nextSvg, "image/svg+xml");
-                    } else {
-                        this.errorMessage = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.messages.empty_payload");
-                    }
+                        self._cancelSource = null;
+                        if (self._blobRegistry) {
+                            self._blobRegistry.revokeAll(450);
+                        }
+                        self._blobRegistry = nextRegistry;
 
-                    this._svgStore = nextSvg;
-                    this.hasSvg = Boolean(nextSvg);
-                    this.isPlotCached = wasCached && Boolean(this.plotUrl);
-                    this.plotCachedAt = this.isPlotCached ? cachedAt : 0;
-                    this._renderedSignature = currentSig;
-                    this.selectionStale = this.selectionSignature !== currentSig;
-                    this.loadingPlot = false;
+                        self.plotUrl = slot && slot.url ? slot.url : "";
+                        self.plotSvgHash = slot && slot.svgHash ? slot.svgHash : "";
+                        self._svgStore = !self.plotSvgHash && typeof rawSvg === "string" ? rawSvg : "";
+                        self.hasSvg = Boolean((slot && slot.hasSvg) || self.plotSvgHash || self._svgStore);
+
+                        if (!self.plotUrl) {
+                            self.errorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.charts.messages.empty_payload");
+                        }
+
+                        self.isPlotCached = wasCached && Boolean(self.plotUrl);
+                        self.plotCachedAt = self.isPlotCached ? cachedAt : 0;
+                        self._renderedSignature = currentSig;
+                        self.selectionStale = self.selectionSignature !== currentSig;
+                        self.loadingPlot = false;
+                    });
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     if (axios.isCancel(error)) {
                         return;
                     }
-                    if (reqSeq !== this._reqSeq) {
+                    if (self._isDestroyed || reqSeq !== self._reqSeq) {
                         return;
                     }
-                    this._cancelSource = null;
+                    self._cancelSource = null;
                     console.log("Server error occurred", error);
-                    this.clearPlotAssets();
-                    this.errorMessage = this.$t("globals.errors.request_general");
-                    this.loadingPlot = false;
+                    self.clearPlotAssets();
+                    self.errorMessage = self.$t("globals.errors.request_general");
+                    self.loadingPlot = false;
                 });
         },
     },

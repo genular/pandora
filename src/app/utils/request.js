@@ -4,7 +4,7 @@ import { Notification } from "element-ui";
 import { store } from "@/store";
 import { isValidServerUrl, sanitizeServerUrl } from "@/utils/sanitize";
 import { buildLoginHashUrl } from "@/utils/viewState";
-import { recordAnalyticsResponse } from "@/utils/assistantScreenContext";
+import { recordAnalyticsResponse } from "@/utils/assistantBus";
 import {
     notifyBackendUnavailable,
     notifyBackendReachable,
@@ -23,6 +23,135 @@ var MAX_CONCURRENT_COMPUTE_REQS = 2;
 
 var activeComputeCount = 0;
 var computeWaitQueue = [];
+var activeDispatchedReqIds = Object.create(null);
+var CANCEL_BEACON_PATH = "/backend/system/plots/cancel";
+var REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+function getCryptoProvider() {
+    if (typeof window !== "undefined" && window.crypto && typeof window.crypto.getRandomValues === "function") {
+        return window.crypto;
+    }
+    if (typeof self !== "undefined" && self.crypto && typeof self.crypto.getRandomValues === "function") {
+        return self.crypto;
+    }
+    return null;
+}
+
+export function generatePandoraRequestId() {
+    var hex = "";
+    var i;
+    var cryptoObj = getCryptoProvider();
+    if (cryptoObj && typeof Uint8Array !== "undefined") {
+        try {
+            var bytes = new Uint8Array(16);
+            cryptoObj.getRandomValues(bytes);
+            for (i = 0; i < bytes.length; i++) {
+                var part = bytes[i].toString(16);
+                hex += part.length === 1 ? "0" + part : part;
+            }
+            return hex;
+        } catch (e) {
+            hex = "";
+        }
+    }
+    for (i = 0; i < 32; i++) {
+        hex += Math.floor(Math.random() * 16).toString(16);
+    }
+    return hex;
+}
+
+export function sendPlotCancelBeacon(requestId) {
+    try {
+        var ids = [];
+        var i;
+        if (typeof requestId === "string") {
+            if (REQUEST_ID_PATTERN.test(requestId)) {
+                ids.push(requestId);
+            }
+        } else if (Array.isArray(requestId)) {
+            for (i = 0; i < requestId.length; i++) {
+                var cand = requestId[i];
+                if (typeof cand === "string" && REQUEST_ID_PATTERN.test(cand) && ids.indexOf(cand) === -1) {
+                    ids.push(cand);
+                    if (ids.length >= 20) {
+                        break;
+                    }
+                }
+            }
+        }
+        if (ids.length === 0) {
+            return;
+        }
+
+        var payload = ids.length === 1 ? { requestId: ids[0] } : { requestIds: ids };
+        var backendBase = sanitizeServerUrl(store && store.getters ? store.getters.user_settings_server_address_backend : "");
+        var cleanBase = backendBase ? backendBase.replace(/\/+$/, "") : "";
+        var allowedOrigin = isAllowedApiOrigin({ url: CANCEL_BEACON_PATH, baseURL: cleanBase });
+        if (!allowedOrigin) {
+            return;
+        }
+
+        var token = store && store.getters ? store.getters.auth_token : "";
+        var cancelUrl = cleanBase + CANCEL_BEACON_PATH;
+
+        if (typeof window !== "undefined" && typeof window.fetch === "function") {
+            var fetchHeaders = {
+                "Content-Type": "application/json",
+            };
+            if (token) {
+                fetchHeaders["X-Token"] = token;
+            }
+            var fetchPromise = window.fetch(cancelUrl, {
+                method: "POST",
+                headers: fetchHeaders,
+                body: JSON.stringify(payload),
+                credentials: "include",
+                keepalive: true,
+            });
+            if (fetchPromise && typeof fetchPromise.catch === "function") {
+                fetchPromise.catch(function () {
+                    // Best-effort cancel beacon must never produce unhandled rejections
+                });
+            }
+            return;
+        }
+
+        service
+            .post(CANCEL_BEACON_PATH, payload, {
+                baseURL: cleanBase || undefined,
+                timeout: 5000,
+                skipQueue: true,
+                skipRetry: true,
+                silentError: true,
+                skipConnectionMonitor: true,
+            })
+            .catch(function () {
+                // Best-effort cancel beacon must never throw or display toasts
+            });
+    } catch (e) {
+        // Never throw from cancel beacon
+    }
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("pagehide", function () {
+        var keys = Object.keys(activeDispatchedReqIds);
+        if (keys.length === 0) {
+            return;
+        }
+        var batch = [];
+        for (var i = 0; i < keys.length; i++) {
+            var id = keys[i];
+            delete activeDispatchedReqIds[id];
+            if (batch.length < 20) {
+                batch.push(id);
+            }
+        }
+        if (batch.length > 0) {
+            sendPlotCancelBeacon(batch);
+        }
+    });
+}
 
 function extractUrlPathname(rawUrl) {
     if (typeof rawUrl !== "string" || rawUrl === "") {
@@ -174,19 +303,88 @@ function createComputeLimitingAdapter(baseAdapter) {
                 releaseOnce();
                 return Promise.reject(new axios.Cancel("REQUEST_ABORTED"));
             }
+
+            var inFlight = false;
+            var reqId = "";
+            var beaconSent = false;
+            var cancelSubscribed = false;
+            var signalListening = false;
+
+            var fireCancelBeaconOnce = function () {
+                if (!inFlight || beaconSent || !reqId || !activeDispatchedReqIds[reqId]) {
+                    return;
+                }
+                beaconSent = true;
+                inFlight = false;
+                delete activeDispatchedReqIds[reqId];
+                sendPlotCancelBeacon(reqId);
+            };
+
+            var cleanupDispatched = function () {
+                inFlight = false;
+                if (reqId) {
+                    delete activeDispatchedReqIds[reqId];
+                }
+                if (cancelSubscribed && config.cancelToken && typeof config.cancelToken.unsubscribe === "function") {
+                    config.cancelToken.unsubscribe(fireCancelBeaconOnce);
+                    cancelSubscribed = false;
+                }
+                if (signalListening && config.signal && typeof config.signal.removeEventListener === "function") {
+                    config.signal.removeEventListener("abort", fireCancelBeaconOnce);
+                    signalListening = false;
+                }
+            };
+
+            reqId = generatePandoraRequestId();
+            if (!config.headers) {
+                config.headers = {};
+            }
+            config.headers["X-Pandora-Request-Id"] = reqId;
+            inFlight = true;
+            activeDispatchedReqIds[reqId] = true;
+
+            if (config.cancelToken) {
+                if (typeof config.cancelToken.subscribe === "function") {
+                    config.cancelToken.subscribe(fireCancelBeaconOnce);
+                    cancelSubscribed = true;
+                } else if (config.cancelToken.promise && typeof config.cancelToken.promise.then === "function") {
+                    config.cancelToken.promise.then(function () {
+                        if (inFlight) {
+                            fireCancelBeaconOnce();
+                        }
+                    });
+                }
+            }
+            if (config.signal && typeof config.signal.addEventListener === "function") {
+                config.signal.addEventListener("abort", fireCancelBeaconOnce);
+                signalListening = true;
+            }
+
             var reqPromise;
             try {
                 reqPromise = baseAdapter(config);
             } catch (syncErr) {
+                cleanupDispatched();
                 releaseOnce();
                 return Promise.reject(syncErr);
             }
             return Promise.resolve(reqPromise).then(
                 function (resp) {
+                    cleanupDispatched();
                     releaseOnce();
                     return resp;
                 },
                 function (err) {
+                    if (
+                        inFlight &&
+                        !beaconSent &&
+                        (axios.isCancel(err) ||
+                            (config.cancelToken && config.cancelToken.reason) ||
+                            (config.signal && config.signal.aborted))
+                    ) {
+                        fireCancelBeaconOnce();
+                    }
+                    cleanupDispatched();
                     releaseOnce();
                     return Promise.reject(err);
                 }
@@ -195,8 +393,31 @@ function createComputeLimitingAdapter(baseAdapter) {
     };
 }
 
+function isClientAbortedError(error) {
+    if (!error) {
+        return false;
+    }
+    if (axios.isCancel(error)) {
+        return true;
+    }
+    if (typeof error.response !== "undefined" && error.response !== null) {
+        if (error.response.status === 499) {
+            return true;
+        }
+        if (
+            error.response.data &&
+            typeof error.response.data === "object" &&
+            typeof error.response.data.errorCode === "string" &&
+            error.response.data.errorCode.trim().toUpperCase() === "CLIENT_ABORTED"
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function isTransientConnectivityError(error) {
-    if (!error || axios.isCancel(error)) {
+    if (!error || isClientAbortedError(error)) {
         return false;
     }
     if (typeof error.response !== "undefined" && error.response !== null) {
@@ -211,7 +432,7 @@ export function isTransientAuthVerifyError(error) {
 }
 
 function shouldTriggerConnectionMonitor(error, reqUrl) {
-    if (!error || axios.isCancel(error)) {
+    if (!error || isClientAbortedError(error)) {
         return false;
     }
     var isCompute = isComputeEndpointUrl(reqUrl);
@@ -232,7 +453,7 @@ function shouldTriggerConnectionMonitor(error, reqUrl) {
 }
 
 function shouldRetryTransientGet(error, cfg) {
-    if (!cfg || cfg.skipRetry === true) {
+    if (!cfg || cfg.skipRetry === true || isClientAbortedError(error)) {
         return false;
     }
     if (String(cfg.method || "get").toLowerCase() !== "get") {
@@ -541,8 +762,8 @@ service.interceptors.response.use(
         return response;
     },
     function (error) {
-        // Silently pass through intentional request cancellations (zero bogus toast)
-        if (axios.isCancel(error)) {
+        // Silently pass through intentional request cancellations and HTTP 499 CLIENT_ABORTED (zero retries, monitor, or toast)
+        if (isClientAbortedError(error)) {
             return Promise.reject(error);
         }
 
@@ -587,7 +808,7 @@ service.interceptors.response.use(
                     : "";
 
             if (error.response.status === 401) {
-                if (isPublicAuthEndpoint(reqUrl)) {
+                if (isPublicAuthEndpoint(reqUrl) || (silent && reqUrl.indexOf(CANCEL_BEACON_PATH) !== -1)) {
                     return Promise.reject(error);
                 }
                 if (!isRedirecting401) {

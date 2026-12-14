@@ -1,0 +1,11 @@
+{
+  "utils": {
+    "clone_queue": {
+      "invalid_queue": "Invalid task ID. Unable to load saved configuration.",
+      "load_failed": "Could not load the saved configuration for task #{id}.",
+      "loaded": "Loaded configuration from task #{id}. Review settings and start when ready.",
+      "loaded_with_fix": "Loaded configuration from task #{id} with suggested fix: {fix}",
+      "source_missing_notice": "The original CSV file for task #{id} is no longer in Workspace. Select a replacement CSV dataset to apply the cloned configuration."
+    }
+  }
+}

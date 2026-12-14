@@ -1,12 +1,19 @@
 import estore from "@/utils/storage/settings";
-import axios from "axios";
+import { sanitizeWorkspaceDir } from "@/utils/viewState";
+import {
+    getActivePersistenceUser,
+    saveUserWorkspacePatch,
+} from "@/utils/workspacePersistence";
 
 import {
-    fetchServerLoad as APIFetchServerLoad
+    fetchServerLoad as APIFetchServerLoad,
 } from "@/api/backend";
 
-const getInitialViewportWidth = () => (typeof window !== "undefined" ? window.innerWidth : 1280);
-const resolveDeviceType = (width) => {
+function getInitialViewportWidth() {
+    return typeof window !== "undefined" ? window.innerWidth : 1280;
+}
+
+function resolveDeviceType(width) {
     if (width < 768) {
         return "mobile";
     }
@@ -14,10 +21,10 @@ const resolveDeviceType = (width) => {
         return "tablet";
     }
     return "desktop";
-};
+}
 
-const initialWidth = getInitialViewportWidth();
-const initialDevice = resolveDeviceType(initialWidth);
+var initialWidth = getInitialViewportWidth();
+var initialDevice = resolveDeviceType(initialWidth);
 
 function clampTerminalWidth(val) {
     if (val === null || typeof val === "undefined" || val === "" || typeof val === "boolean") {
@@ -69,7 +76,30 @@ function normalizeFloatRect(rect) {
     return null;
 }
 
-const main = {
+function createDefaultTerminalState(assistantStatusVersion) {
+    return {
+        isTerminalOpen: false,
+        mainTab: "logs",
+        activeTab: null,
+        llmActiveTab: "output",
+        terminalHeight: 300,
+        isMaximized: false,
+        dockPosition: "bottom",
+        dockCustomized: false,
+        terminalWidth: 440,
+        floatRect: null,
+        assistantStatusVersion: typeof assistantStatusVersion === "number" ? assistantStatusVersion : 0,
+    };
+}
+
+function persistMainPatch(patch) {
+    var uid = getActivePersistenceUser();
+    if (uid > 0) {
+        saveUserWorkspacePatch(uid, "main", patch);
+    }
+}
+
+var main = {
     state: {
         device: initialDevice,
         viewportWidth: initialWidth,
@@ -85,7 +115,7 @@ const main = {
 
         registration_check_counter: estore.get("main-registration_check_counter") || 0,
 
-        selectedFiles: estore.get("main-selectedFiles") || [],
+        selectedFiles: [],
         // Kept in memory only (avoid persisting thousands of column descriptors to localStorage)
         selectedFileDetails: { id: null, columns: Object.freeze([]), summary: Object.freeze([]) },
 
@@ -93,85 +123,131 @@ const main = {
         packageEnviroment: packageInfo.environment || "development",
 
         workspace: {
-            currentDirectory: estore.get("main-workspace-currentDirectory") || "uploads",
+            currentDirectory: "uploads",
         },
 
-        terminal: {
-            isTerminalOpen: estore.get("main-terminal-isTerminalOpen") || false,
-            mainTab: estore.get("main-terminal-mainTab") || 'logs',
-            activeTab: estore.get("main-terminal-activeTab") || null,
-            llmActiveTab: estore.get("main-terminal-llmActiveTab") || 'output',
-            terminalHeight: estore.get("main-terminal-terminalHeight") || 300,
-            isMaximized: estore.get("main-terminal-isMaximized") || false,
-            dockPosition: normalizeDockPosition(estore.get("main-terminal-dockPosition")),
-            dockCustomized: estore.get("main-terminal-dockCustomized") === true,
-            terminalWidth: clampTerminalWidth(estore.get("main-terminal-terminalWidth")),
-            floatRect: normalizeFloatRect(estore.get("main-terminal-floatRect")),
-            assistantStatusVersion: 0
-        }
+        terminal: createDefaultTerminalState(0),
     },
     mutations: {
+        HYDRATE_MAIN_WORKSPACE: function (state, savedMain) {
+            var src = savedMain && typeof savedMain === "object" ? savedMain : null;
+            state.selectedFiles = src && Array.isArray(src.selectedFiles) ? src.selectedFiles.slice() : [];
+            state.selectedFileDetails = { id: null, columns: Object.freeze([]), summary: Object.freeze([]) };
+            state.workspace.currentDirectory = src
+                ? sanitizeWorkspaceDir(src.workspaceDirectory, "uploads")
+                : "uploads";
 
-        SET_WORKSPACE_CURRENT_DIRECTORY: (state, currentDirectory) => {
-            state.workspace.currentDirectory = currentDirectory;
-            estore.set("main-workspace-currentDirectory", currentDirectory);
+            if (src && typeof src.language === "string" && src.language.trim() !== "") {
+                var nextLang = src.language.trim();
+                state.language = nextLang;
+                estore.set("main-language", nextLang);
+            }
+            if (src && state.device === "desktop" && typeof src.sidebarOpened === "boolean") {
+                state.sidebar.opened = src.sidebarOpened;
+                estore.set("main-sidebar-opened", src.sidebarOpened ? 0 : 1);
+            }
+
+            var nextTerminal = createDefaultTerminalState(state.terminal.assistantStatusVersion);
+            var savedTerm = src && src.terminal && typeof src.terminal === "object" ? src.terminal : null;
+            if (savedTerm) {
+                if (typeof savedTerm.isTerminalOpen === "boolean") {
+                    nextTerminal.isTerminalOpen = savedTerm.isTerminalOpen;
+                }
+                if (typeof savedTerm.mainTab === "string" && savedTerm.mainTab !== "") {
+                    nextTerminal.mainTab = savedTerm.mainTab;
+                }
+                if (savedTerm.activeTab === null || typeof savedTerm.activeTab === "string") {
+                    nextTerminal.activeTab = savedTerm.activeTab;
+                }
+                if (typeof savedTerm.llmActiveTab === "string" && savedTerm.llmActiveTab !== "") {
+                    nextTerminal.llmActiveTab = savedTerm.llmActiveTab;
+                }
+                if (typeof savedTerm.terminalHeight === "number" && isFinite(savedTerm.terminalHeight) && savedTerm.terminalHeight > 0) {
+                    nextTerminal.terminalHeight = Math.round(savedTerm.terminalHeight);
+                }
+                if (typeof savedTerm.isMaximized === "boolean") {
+                    nextTerminal.isMaximized = savedTerm.isMaximized;
+                }
+                if (typeof savedTerm.dockPosition === "string") {
+                    nextTerminal.dockPosition = normalizeDockPosition(savedTerm.dockPosition);
+                }
+                if (typeof savedTerm.dockCustomized === "boolean") {
+                    nextTerminal.dockCustomized = savedTerm.dockCustomized;
+                }
+                if (typeof savedTerm.terminalWidth !== "undefined") {
+                    nextTerminal.terminalWidth = clampTerminalWidth(savedTerm.terminalWidth);
+                }
+                if (typeof savedTerm.floatRect !== "undefined") {
+                    nextTerminal.floatRect = normalizeFloatRect(savedTerm.floatRect);
+                }
+            }
+            state.terminal = nextTerminal;
         },
 
-        SET_DEVICE: (state, device) => {
+        SET_WORKSPACE_CURRENT_DIRECTORY: function (state, currentDirectory) {
+            state.workspace.currentDirectory = currentDirectory;
+            persistMainPatch({ workspaceDirectory: currentDirectory });
+        },
+
+        SET_DEVICE: function (state, device) {
             state.device = device;
         },
-        SET_VIEWPORT_WIDTH: (state, width) => {
+        SET_VIEWPORT_WIDTH: function (state, width) {
             state.viewportWidth = width;
             state.device = resolveDeviceType(width);
         },
-        TOGGLE_SIDEBAR: (state) => {
+        TOGGLE_SIDEBAR: function (state) {
             state.sidebar.withoutAnimation = false;
+            var nextOpened = !state.sidebar.opened;
             if (state.device === "desktop") {
-                if (state.sidebar.opened) {
-                    estore.set("main-sidebar-opened", 1);
-                } else {
-                    estore.set("main-sidebar-opened", 0);
-                }
+                estore.set("main-sidebar-opened", nextOpened ? 0 : 1);
+                persistMainPatch({ sidebarOpened: nextOpened });
             }
-            state.sidebar.opened = !state.sidebar.opened;
+            state.sidebar.opened = nextOpened;
         },
-        CLOSE_SIDEBAR: (state, withoutAnimation) => {
+        CLOSE_SIDEBAR: function (state, withoutAnimation) {
             if (state.device === "desktop") {
                 estore.set("main-sidebar-opened", 1);
+                persistMainPatch({ sidebarOpened: false });
             }
             state.sidebar.opened = false;
             state.sidebar.withoutAnimation = !!withoutAnimation;
         },
-        OPEN_SIDEBAR: (state, withoutAnimation) => {
+        OPEN_SIDEBAR: function (state, withoutAnimation) {
+            if (state.device === "desktop") {
+                estore.set("main-sidebar-opened", 0);
+                persistMainPatch({ sidebarOpened: true });
+            }
             state.sidebar.opened = true;
             state.sidebar.withoutAnimation = !!withoutAnimation;
         },
-        SET_IS_ONLINE: (state, is_online) => {
+        SET_IS_ONLINE: function (state, is_online) {
             state.is_online = is_online;
         },
-        SET_BACKEND_SERVER_LOAD: (state, backendServerLoad) => {
+        SET_BACKEND_SERVER_LOAD: function (state, backendServerLoad) {
             state.backendServerLoad = backendServerLoad;
         },
-        SET_BACKEND_SYSTEM_UPDATE: (state, systemUpdate) => {
+        SET_BACKEND_SYSTEM_UPDATE: function (state, systemUpdate) {
             state.systemUpdate = systemUpdate;
         },
-        SET_LANGUAGE: (state, language) => {
+        SET_LANGUAGE: function (state, language) {
             state.language = language;
             estore.set("main-language", language);
+            persistMainPatch({ language: language });
         },
-        SET_IS_CONFIGURED: (state, status) => {
+        SET_IS_CONFIGURED: function (state, status) {
             state.is_configured = status;
             estore.set("main-is_configured", status);
         },
-        SET_REGISTRATION_CHECK_COUNTER: (state, registration_check_counter) => {
+        SET_REGISTRATION_CHECK_COUNTER: function (state, registration_check_counter) {
             state.registration_check_counter = registration_check_counter;
             estore.set("main-registration_check_counter", registration_check_counter);
         },
-        SET_SELECTED_FILES: (state, selectedFiles) => {
+        SET_SELECTED_FILES: function (state, selectedFiles) {
             state.selectedFiles = selectedFiles;
-            estore.set("main-selectedFiles", selectedFiles);
+            persistMainPatch({ selectedFiles: selectedFiles });
         },
-        SET_SELECTED_FILE_DETAILS: (state, selectedFileDetails) => {
+        SET_SELECTED_FILE_DETAILS: function (state, selectedFileDetails) {
             var incoming = selectedFileDetails || { id: null, columns: [], summary: [] };
             var cols = Array.isArray(incoming.columns)
                 ? Object.freeze(incoming.columns.map(function (c) { return c && typeof c === "object" ? Object.freeze(c) : c; }))
@@ -185,90 +261,92 @@ const main = {
                 summary: summary,
             };
         },
-        SET_TERMINAL_OPEN: (state, isTerminalOpen) => {
+        SET_TERMINAL_OPEN: function (state, isTerminalOpen) {
+            var termPatch = { isTerminalOpen: isTerminalOpen };
             if (isTerminalOpen === true && !state.terminal.dockCustomized && state.terminal.mainTab !== "assistant") {
                 state.terminal.dockPosition = "bottom";
-                estore.set("main-terminal-dockPosition", "bottom");
+                termPatch.dockPosition = "bottom";
             }
             state.terminal.isTerminalOpen = isTerminalOpen;
-            estore.set("main-terminal-isTerminalOpen", isTerminalOpen);
+            persistMainPatch({ terminal: termPatch });
         },
-        SET_TERMINAL_MAIN_TAB: (state, mainTab) => {
+        SET_TERMINAL_MAIN_TAB: function (state, mainTab) {
             state.terminal.mainTab = mainTab;
-            estore.set("main-terminal-mainTab", mainTab);
+            persistMainPatch({ terminal: { mainTab: mainTab } });
         },
-        SET_TERMINAL_ACTIVE_TAB: (state, activeTab) => {
+        SET_TERMINAL_ACTIVE_TAB: function (state, activeTab) {
             state.terminal.activeTab = activeTab;
-            estore.set("main-terminal-activeTab", activeTab);
+            persistMainPatch({ terminal: { activeTab: activeTab } });
         },
-        SET_TERMINAL_LLM_ACTIVE_TAB: (state, llmActiveTab) => {
+        SET_TERMINAL_LLM_ACTIVE_TAB: function (state, llmActiveTab) {
             state.terminal.llmActiveTab = llmActiveTab;
-            estore.set("main-terminal-llmActiveTab", llmActiveTab);
+            persistMainPatch({ terminal: { llmActiveTab: llmActiveTab } });
         },
-        SET_TERMINAL_HEIGHT: (state, terminalHeight) => {
+        SET_TERMINAL_HEIGHT: function (state, terminalHeight) {
             state.terminal.terminalHeight = terminalHeight;
-            estore.set("main-terminal-terminalHeight", terminalHeight);
+            persistMainPatch({ terminal: { terminalHeight: terminalHeight } });
         },
-        SET_TERMINAL_MAXIMIZED: (state, isMaximized) => {
+        SET_TERMINAL_MAXIMIZED: function (state, isMaximized) {
             state.terminal.isMaximized = isMaximized;
-            estore.set("main-terminal-isMaximized", isMaximized);
+            persistMainPatch({ terminal: { isMaximized: isMaximized } });
         },
-        SET_TERMINAL_DOCK_POSITION: (state, payload) => {
+        SET_TERMINAL_DOCK_POSITION: function (state, payload) {
             var isString = typeof payload === "string";
             var rawPosition = isString
                 ? payload
                 : (payload && typeof payload === "object" ? payload.position : undefined);
             var pos = normalizeDockPosition(rawPosition);
             state.terminal.dockPosition = pos;
-            estore.set("main-terminal-dockPosition", pos);
+            var termPatch = { dockPosition: pos };
             if (isString || (payload && typeof payload === "object" && payload.markCustomized !== false)) {
                 state.terminal.dockCustomized = true;
-                estore.set("main-terminal-dockCustomized", true);
+                termPatch.dockCustomized = true;
             }
+            persistMainPatch({ terminal: termPatch });
         },
-        SET_TERMINAL_WIDTH: (state, terminalWidth) => {
+        SET_TERMINAL_WIDTH: function (state, terminalWidth) {
             var width = clampTerminalWidth(terminalWidth);
             state.terminal.terminalWidth = width;
-            estore.set("main-terminal-terminalWidth", width);
+            persistMainPatch({ terminal: { terminalWidth: width } });
         },
-        SET_TERMINAL_FLOAT_RECT: (state, rect) => {
+        SET_TERMINAL_FLOAT_RECT: function (state, rect) {
             var normalized = normalizeFloatRect(rect);
             state.terminal.floatRect = normalized;
-            if (normalized === null) {
-                estore.remove("main-terminal-floatRect");
-            } else {
-                estore.set("main-terminal-floatRect", normalized);
-            }
+            persistMainPatch({ terminal: { floatRect: normalized } });
         },
-        BUMP_ASSISTANT_STATUS_VERSION: (state) => {
+        BUMP_ASSISTANT_STATUS_VERSION: function (state) {
             state.terminal.assistantStatusVersion += 1;
         },
     },
     actions: {
-        setWorkspaceDirectory({ commit }, currentDirectory) {
-            commit("SET_WORKSPACE_CURRENT_DIRECTORY", currentDirectory);
+        setWorkspaceDirectory: function (context, currentDirectory) {
+            context.commit("SET_WORKSPACE_CURRENT_DIRECTORY", currentDirectory);
         },
-        resetPandoraSelectedFiles({ commit, state }) {
-            commit("SET_SELECTED_FILES", []);
-            commit("SET_SELECTED_FILE_DETAILS", { id: null, columns: [], summary: [] });
+        resetPandoraSelectedFiles: function (context) {
+            context.commit("SET_SELECTED_FILES", []);
+            context.commit("SET_SELECTED_FILE_DETAILS", { id: null, columns: [], summary: [] });
         },
-        toggleSideBar({ commit }) {
-            commit("TOGGLE_SIDEBAR");
+        toggleSideBar: function (context) {
+            context.commit("TOGGLE_SIDEBAR");
         },
-        closeSideBar({ commit }, { withoutAnimation = false } = {}) {
-            commit("CLOSE_SIDEBAR", withoutAnimation);
+        closeSideBar: function (context, options) {
+            var withoutAnimation = Boolean(options && options.withoutAnimation);
+            context.commit("CLOSE_SIDEBAR", withoutAnimation);
         },
-        openSideBar({ commit }, { withoutAnimation = false } = {}) {
-            commit("OPEN_SIDEBAR", withoutAnimation);
+        openSideBar: function (context, options) {
+            var withoutAnimation = Boolean(options && options.withoutAnimation);
+            context.commit("OPEN_SIDEBAR", withoutAnimation);
         },
-        setViewportWidth({ commit, state }, width) {
-            const prevDevice = state.device;
-            const nextDevice = resolveDeviceType(width);
+        setViewportWidth: function (context, width) {
+            var state = context.state;
+            var commit = context.commit;
+            var prevDevice = state.device;
+            var nextDevice = resolveDeviceType(width);
             commit("SET_VIEWPORT_WIDTH", width);
             if (prevDevice === "desktop" && nextDevice !== "desktop" && state.sidebar.opened) {
                 commit("CLOSE_SIDEBAR", true);
             } else if (prevDevice !== "desktop" && nextDevice === "desktop") {
-                const desktopOpened = !+estore.get("main-sidebar-opened");
+                var desktopOpened = !+estore.get("main-sidebar-opened");
                 if (desktopOpened) {
                     commit("OPEN_SIDEBAR", true);
                 } else {
@@ -276,32 +354,33 @@ const main = {
                 }
             }
         },
-        setIsOnline({ commit }, is_online) {
-            commit("SET_IS_ONLINE", is_online);
+        setIsOnline: function (context, is_online) {
+            context.commit("SET_IS_ONLINE", is_online);
         },
-        setLanguage({ commit }, language) {
+        setLanguage: function (context, language) {
             console.log("setting language: " + language);
-            commit("SET_LANGUAGE", language);
+            context.commit("SET_LANGUAGE", language);
         },
-        setRegistrationCheckCounter({ commit }, registration_check_counter) {
-            commit("SET_REGISTRATION_CHECK_COUNTER", registration_check_counter);
+        setRegistrationCheckCounter: function (context, registration_check_counter) {
+            context.commit("SET_REGISTRATION_CHECK_COUNTER", registration_check_counter);
         },
-        setIsConfigured({ commit }, status) {
-            commit("SET_IS_CONFIGURED", status);
+        setIsConfigured: function (context, status) {
+            context.commit("SET_IS_CONFIGURED", status);
         },
-        setSystemUpdate({ commit }, systemUpdate) {
-            commit("SET_BACKEND_SYSTEM_UPDATE", systemUpdate);
+        setSystemUpdate: function (context, systemUpdate) {
+            context.commit("SET_BACKEND_SYSTEM_UPDATE", systemUpdate);
         },
-        setSelectedFiles({ commit }, selectedFiles) {
-            commit("SET_SELECTED_FILES", selectedFiles);
+        setSelectedFiles: function (context, selectedFiles) {
+            context.commit("SET_SELECTED_FILES", selectedFiles);
         },
-        setSelectedFileDetails({ commit }, selectedFileDetails) {
-            commit("SET_SELECTED_FILE_DETAILS", selectedFileDetails);
+        setSelectedFileDetails: function (context, selectedFileDetails) {
+            context.commit("SET_SELECTED_FILE_DETAILS", selectedFileDetails);
         },
-        setBackendServerLoad({ commit, state }) {
-            return new Promise((resolve, reject) => {
+        setBackendServerLoad: function (context) {
+            var commit = context.commit;
+            return new Promise(function (resolve, reject) {
                 APIFetchServerLoad({ silentError: true })
-                    .then(response => {
+                    .then(function (response) {
                         if (response && response.data && response.data.success === true) {
                             commit("SET_BACKEND_SERVER_LOAD", response.data.message);
 
@@ -314,42 +393,44 @@ const main = {
                             resolve(false);
                         }
                     })
-                    .catch(error => {
+                    .catch(function (error) {
                         reject(error);
                     });
             });
         },
-        setTerminalOpen({ commit }, isTerminalOpen) {
-            commit("SET_TERMINAL_OPEN", isTerminalOpen);
+        setTerminalOpen: function (context, isTerminalOpen) {
+            context.commit("SET_TERMINAL_OPEN", isTerminalOpen);
         },
-        setTerminalMainTab({ commit }, mainTab) {
-            commit("SET_TERMINAL_MAIN_TAB", mainTab);
+        setTerminalMainTab: function (context, mainTab) {
+            context.commit("SET_TERMINAL_MAIN_TAB", mainTab);
         },
-        setTerminalActiveTab({ commit }, activeTab) {
-            commit("SET_TERMINAL_ACTIVE_TAB", activeTab);
+        setTerminalActiveTab: function (context, activeTab) {
+            context.commit("SET_TERMINAL_ACTIVE_TAB", activeTab);
         },
-        setTerminalLlmActiveTab({ commit }, llmActiveTab) {
-            commit("SET_TERMINAL_LLM_ACTIVE_TAB", llmActiveTab);
+        setTerminalLlmActiveTab: function (context, llmActiveTab) {
+            context.commit("SET_TERMINAL_LLM_ACTIVE_TAB", llmActiveTab);
         },
-        setTerminalHeight({ commit }, terminalHeight) {
-            commit("SET_TERMINAL_HEIGHT", terminalHeight);
+        setTerminalHeight: function (context, terminalHeight) {
+            context.commit("SET_TERMINAL_HEIGHT", terminalHeight);
         },
-        setTerminalMaximized({ commit }, isMaximized) {
-            commit("SET_TERMINAL_MAXIMIZED", isMaximized);
+        setTerminalMaximized: function (context, isMaximized) {
+            context.commit("SET_TERMINAL_MAXIMIZED", isMaximized);
         },
-        setTerminalDockPosition({ commit }, payload) {
-            commit("SET_TERMINAL_DOCK_POSITION", payload);
+        setTerminalDockPosition: function (context, payload) {
+            context.commit("SET_TERMINAL_DOCK_POSITION", payload);
         },
-        setTerminalWidth({ commit }, terminalWidth) {
-            commit("SET_TERMINAL_WIDTH", terminalWidth);
+        setTerminalWidth: function (context, terminalWidth) {
+            context.commit("SET_TERMINAL_WIDTH", terminalWidth);
         },
-        setTerminalFloatRect({ commit }, rect) {
-            commit("SET_TERMINAL_FLOAT_RECT", rect);
+        setTerminalFloatRect: function (context, rect) {
+            context.commit("SET_TERMINAL_FLOAT_RECT", rect);
         },
-        bumpAssistantStatusVersion({ commit }) {
-            commit("BUMP_ASSISTANT_STATUS_VERSION");
+        bumpAssistantStatusVersion: function (context) {
+            context.commit("BUMP_ASSISTANT_STATUS_VERSION");
         },
-        openAssistantPanel({ state, commit }, options) {
+        openAssistantPanel: function (context, options) {
+            var state = context.state;
+            var commit = context.commit;
             var opts = options && typeof options === "object" ? options : {};
             if (opts.toggle && state.terminal.isTerminalOpen && state.terminal.mainTab === "assistant") {
                 commit("SET_TERMINAL_OPEN", false);
@@ -360,7 +441,7 @@ const main = {
                 commit("SET_TERMINAL_DOCK_POSITION", { position: "right", markCustomized: false });
             }
             commit("SET_TERMINAL_OPEN", true);
-        }
+        },
     },
 };
 

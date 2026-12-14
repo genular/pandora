@@ -18,7 +18,9 @@
         "views": "Views & Analysis Tabs",
         "datasets": "Workspace Datasets",
         "queues": "Analysis Queue Tasks",
-        "actions": "Quick Actions"
+        "actions": "Quick Actions",
+        "ai_assistant": "AI Assistant",
+        "languages": "Languages"
       },
       "dataset_actions": {
         "discovery": "Discovery",
@@ -36,7 +38,9 @@
         "models_succeeded": "{count} model succeeded | {count} models succeeded",
         "click_explore": "Click to explore results",
         "click_inspect": "Click to inspect on Dashboard",
-        "keywords": "queue job task"
+        "keywords": "queue job task",
+        "clone_tweak": "Clone & Tweak",
+        "clone_tweak_tooltip": "Clone this queue's configuration into Predictive Analysis to tweak settings and re-run"
       },
       "status": {
         "created": "Created",
@@ -68,6 +72,7 @@
         "navigate": "Navigate",
         "open": "Open",
         "close": "Close",
+        "ask_ai": "Ask AI",
         "result_count": "{count} result | {count} results"
       },
       "items": {
@@ -115,6 +120,21 @@
           "title": "Exploration: Model Interpretation",
           "subtitle": "SHAP, feature effects, and explainability diagnostics",
           "keywords": "exploration interpretation shap explainability dalex pdp"
+        },
+        "exp_sam": {
+          "title": "Exploration: SAM Analysis",
+          "subtitle": "Significance Analysis of Microarrays, delta tuning, and FDR tables",
+          "keywords": "exploration sam samr significance microarrays fdr q-value differential"
+        },
+        "exp_permutation": {
+          "title": "Exploration: Permutation & Chance",
+          "subtitle": "Permutation null distributions, chance benchmarks, and learning curves",
+          "keywords": "exploration permutation chance null distribution p-value learning curve vip"
+        },
+        "api_docs": {
+          "title": "API & Keys",
+          "subtitle": "REST API documentation, endpoints, and personal access keys",
+          "keywords": "api keys tokens rest endpoints documentation swagger"
         },
         "discovery": {
           "title": "Data Discovery",
@@ -232,6 +252,45 @@
           "subtitle": "Manage user profile, keys, and system configuration",
           "keywords": "action system settings preferences profile"
         }
+      },
+      "languages": {
+        "item_title": "Switch Language: {language}",
+        "subtitle": "Change interface language",
+        "keywords": "language locale translation interface switch",
+        "active_tag": "Active"
+      },
+      "ai": {
+        "ask_prompt_title": "Ask AI Assistant: \"{question}\"",
+        "ask_prompt_subtitle": "Send this question with your current screen, dataset, and queue context",
+        "send_tag": "Ask AI",
+        "type_question_title": "Ask AI Assistant anything...",
+        "type_question_subtitle": "Type your question after ? or >, or press Enter to open the AI Assistant",
+        "quick_tag": "AI Prompt",
+        "explain_view": {
+          "title": "AI: Explain Current View & Results",
+          "subtitle": "Interpret active plots, metrics, and key takeaways on this screen",
+          "keywords": "ai assistant explain interpret summary results current view"
+        },
+        "next_step": {
+          "title": "AI: Suggest Next Analysis Step",
+          "subtitle": "Get workflow recommendations based on your active dataset or queue",
+          "keywords": "ai assistant recommend next step workflow guidance"
+        },
+        "audit_risks": {
+          "title": "AI: Audit QC, Batch & Leakage Risks",
+          "subtitle": "Check for missingness, confounding, class imbalance, or overfitting",
+          "keywords": "ai assistant qc quality batch confounder leakage overfitting audit"
+        }
+      },
+      "ai_prompts": {
+        "explain_exploration": "Interpret the current Results Exploration view for queue #{queueId}. Highlight the strongest models, key predictors, ROC/calibration signals, and any overfitting risks.",
+        "explain_discovery": "Interpret the current Data Discovery view for dataset {dataset}. Summarize structure, clustering/variance patterns, outliers, and possible batch effects.",
+        "explain_analysis": "Review my current Predictive Analysis setup for dataset {dataset}. Comment on preprocessing, feature filtering, resampling, and algorithm choices.",
+        "explain_workspace": "Assess data readiness for dataset {dataset} in Workspace and suggest the most important quality-control checks before modeling.",
+        "explain_default": "Summarize my current PANDORA workspace context and highlight the most important findings or statuses to review.",
+        "next_step": "Based on my current screen ({route}), active dataset ({dataset}), and queue ({queue}), what are the top 3 concrete next steps I should take in PANDORA?",
+        "audit_risks": "Audit the current context ({route}, dataset: {dataset}, queue: {queue}) for potential data quality issues, batch confounding, class imbalance, or data leakage.",
+        "none_selected": "none"
       },
       "messages": {
         "select_csv_analysis": "Select a CSV dataset in Workspace first to start predictive analysis.",

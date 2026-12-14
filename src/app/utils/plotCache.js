@@ -3,7 +3,8 @@
  * Strictly Babel-6 / ES5-compatible (no optional chaining, nullish coalescing, or object spread).
  */
 
-import { recordAnalyticsResponse } from "@/utils/assistantScreenContext";
+import { recordAnalyticsResponse } from "@/utils/assistantBus";
+import { clearPlotAssetMemoryCache } from "@/utils/plotMedia";
 
 var DB_NAME = "pandora_plot_cache_v1";
 var DB_VERSION = 1;
@@ -516,6 +517,7 @@ export function deleteCachedPlotResponse(key) {
 export function clearAllCachedPlots() {
     _memoryStore = Object.create(null);
     inFlightMap = Object.create(null);
+    clearPlotAssetMemoryCache();
     return openCacheDB().then(function (db) {
         if (!db) {
             return undefined;

@@ -100,6 +100,9 @@ const getters = {
         return state.apps.pandora.analysis.datasetProfile;
     },
     pendingSimonPanelHandoff: (state) => state.apps.pandora.pendingSimonPanelHandoff,
+    pendingCloneAnalysisConfig: function (state) {
+        return state.apps.pandora.pendingCloneAnalysisConfig;
+    },
     // exploration
     pandoraExplorationQueueIDs: (state) => state.apps.pandora.exploration.queueIDs,
     pandoraExplorationSelectedQueueID: (state) => state.apps.pandora.exploration.selectedQueueID,

@@ -2,13 +2,35 @@
  * Shared lightweight view-state restoration helpers:
  *   1. URL query parameter syncing (highest priority — reload, deep-link, multi-tab safe)
  *   2. Per-tab sessionStorage fallback (pandora:vs:* — survives F5 without cross-tab clobbering)
- *   3. Safe internal redirect validation (prevents open-redirect vulnerabilities)
+ *   3. Per-user durable workspace envelope mirroring (pandora_ws_v1_<uid>) for durable scopes
+ *   4. Safe internal redirect validation (prevents open-redirect vulnerabilities)
  *
  * Kept strictly ES5/Babel-6 compatible (no optional chaining, nullish coalescing, or object spread).
  */
 
+import {
+    getActivePersistenceUser,
+    readDurableViewState,
+    writeDurableViewState,
+    removeDurableViewState,
+} from "@/utils/workspacePersistence";
+
 var SESSION_PREFIX = "pandora:vs:";
 var ALLOWED_AUTH_ACTIONS = ["login", "register", "reset"];
+
+export function isDurableScope(scope) {
+    if (!scope || typeof scope !== "string") {
+        return false;
+    }
+    return (
+        scope === "ws" ||
+        scope === "dash" ||
+        scope.indexOf("disc:") === 0 ||
+        scope.indexOf("exp:") === 0 ||
+        scope.indexOf("analysis:") === 0 ||
+        scope.indexOf("queue:") === 0
+    );
+}
 
 function getSessionStorageSafe() {
     try {
@@ -27,38 +49,59 @@ export function readSessionState(scope, fallback) {
         return defaultVal;
     }
     var storage = getSessionStorageSafe();
-    if (!storage) {
-        return defaultVal;
-    }
-    try {
-        var raw = storage.getItem(SESSION_PREFIX + scope);
-        if (raw === null || typeof raw === "undefined" || raw === "") {
-            return defaultVal;
+    if (storage) {
+        try {
+            var raw = storage.getItem(SESSION_PREFIX + scope);
+            if (raw !== null && typeof raw !== "undefined" && raw !== "") {
+                return JSON.parse(raw);
+            }
+        } catch (e) {
+            // Fall through to durable store or default
         }
-        return JSON.parse(raw);
-    } catch (e) {
-        return defaultVal;
     }
+    if (isDurableScope(scope) && getActivePersistenceUser() > 0) {
+        var durableVal = readDurableViewState(scope);
+        if (durableVal !== null && typeof durableVal !== "undefined") {
+            if (storage) {
+                try {
+                    storage.setItem(SESSION_PREFIX + scope, JSON.stringify(durableVal));
+                } catch (seedErr) {
+                    // Ignore sessionStorage quota/security errors
+                }
+            }
+            return durableVal;
+        }
+    }
+    return defaultVal;
 }
 
 export function writeSessionState(scope, value) {
     if (!scope || typeof scope !== "string") {
         return false;
     }
+    var wroteSession = false;
     var storage = getSessionStorageSafe();
-    if (!storage) {
-        return false;
-    }
-    try {
-        if (value === null || typeof value === "undefined") {
-            storage.removeItem(SESSION_PREFIX + scope);
-        } else {
-            storage.setItem(SESSION_PREFIX + scope, JSON.stringify(value));
+    if (storage) {
+        try {
+            if (value === null || typeof value === "undefined") {
+                storage.removeItem(SESSION_PREFIX + scope);
+            } else {
+                storage.setItem(SESSION_PREFIX + scope, JSON.stringify(value));
+            }
+            wroteSession = true;
+        } catch (e) {
+            wroteSession = false;
         }
-        return true;
-    } catch (e) {
-        return false;
     }
+    var wroteDurable = false;
+    if (isDurableScope(scope) && getActivePersistenceUser() > 0) {
+        if (value === null || typeof value === "undefined") {
+            wroteDurable = removeDurableViewState(scope);
+        } else {
+            wroteDurable = writeDurableViewState(scope, value);
+        }
+    }
+    return wroteSession || wroteDurable;
 }
 
 export function removeSessionState(scope) {
@@ -66,13 +109,15 @@ export function removeSessionState(scope) {
         return;
     }
     var storage = getSessionStorageSafe();
-    if (!storage) {
-        return;
+    if (storage) {
+        try {
+            storage.removeItem(SESSION_PREFIX + scope);
+        } catch (e) {
+            // Ignore storage errors
+        }
     }
-    try {
-        storage.removeItem(SESSION_PREFIX + scope);
-    } catch (e) {
-        // Ignore storage errors
+    if (isDurableScope(scope) && getActivePersistenceUser() > 0) {
+        removeDurableViewState(scope);
     }
 }
 

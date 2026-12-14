@@ -390,7 +390,7 @@ import {
     downloadTextBlob,
     stripBase64Prefix,
 } from "@/utils/plotMedia";
-import { rasterizeFigureToPng, requestAskAssistant } from "@/utils/assistantScreenContext";
+import { requestAskAssistant } from "@/utils/assistantBus";
 
 var MAX_DATA_URI_SVG_CHARS = 1500000;
 
@@ -705,13 +705,22 @@ export default {
                 }
             };
 
-            var task = src ? rasterizeFigureToPng(src, 1280, title) : Promise.resolve(null);
-            task.then(function (img) {
-                if (!img && fig.svgText && src !== fig.svgText) {
-                    return rasterizeFigureToPng(fig.svgText, 1280, title);
-                }
-                return img;
-            }).then(
+            var task = src
+                ? import(/* webpackChunkName: "assistant-context" */ "@/utils/assistantScreenContext").then(function (mod) {
+                      var rasterize =
+                          mod && typeof mod.rasterizeFigureToPng === "function" ? mod.rasterizeFigureToPng : null;
+                      if (!rasterize) {
+                          return null;
+                      }
+                      return rasterize(src, 1280, title).then(function (img) {
+                          if (!img && fig.svgText && src !== fig.svgText) {
+                              return rasterize(fig.svgText, 1280, title);
+                          }
+                          return img;
+                      });
+                  })
+                : Promise.resolve(null);
+            task.then(
                 function (img) {
                     finish(img || null, false);
                 },

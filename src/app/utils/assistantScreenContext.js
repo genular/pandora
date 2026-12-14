@@ -7,6 +7,32 @@
  * NEVER imports `echarts`, `xlsx`, `axios`, or Vuex to keep vendor bundles slim.
  */
 import { getSessionState } from "@/utils/closedLoopSession";
+import {
+    recordAnalyticsResponse,
+    publishAssistantContext,
+    clearAssistantContext,
+    getRecentAnalyticsSummary,
+    subscribeAssistantContext,
+    requestAskAssistant,
+    consumePendingAskAssistant,
+    subscribeAskAssistant,
+    __getAssistantBusState,
+    __notifyAssistantContextListeners,
+    __registerAssistantBusProcessors,
+    __getCurrentHashRoute,
+    __isBinaryLikeObject,
+} from "@/utils/assistantBus";
+
+export {
+    recordAnalyticsResponse,
+    publishAssistantContext,
+    clearAssistantContext,
+    getRecentAnalyticsSummary,
+    subscribeAssistantContext,
+    requestAskAssistant,
+    consumePendingAskAssistant,
+    subscribeAskAssistant,
+};
 
 var MAX_RING_ENTRIES = 3;
 var MAX_ENTRY_CHARS = 4500;
@@ -26,30 +52,6 @@ var THUMB_MAX_DIM = 180;
 var OVERLAP_TOLERANCE_PX = 12;
 var MIN_PLOT_WIDTH = 160;
 var MIN_PLOT_HEIGHT = 120;
-
-var INCLUDE_PATH_PATTERNS = [
-    "/plots/",
-    "/queue/exploration/",
-    "/backend/models/",
-    "/backend/queue/",
-];
-
-var IGNORE_PATH_PATTERNS = [
-    "/plots/status/",
-    "/render-options",
-    "/getavaliablecolumns",
-    "/getavailablecolumns",
-    "/model-interpretation/samples",
-    "/backend/queue/list",
-    "/download",
-    "/get-temp-file-path",
-    "/export-csv",
-    "/assistant/",
-    "/authenticate",
-    "/user/",
-    "/api-keys",
-    "/logs",
-];
 
 var LABEL_RULES = [
     { match: "longitudinal/preview", label: "Longitudinal delta & trajectories" },
@@ -162,43 +164,15 @@ var PRIORITY_RANK = Object.create(null);
     }
 })();
 
-var _recentAnalytics = [];
-var _customSnapshots = Object.create(null);
-var _customSnapshotOrder = [];
-var _contextListeners = [];
-var _askListeners = [];
-var _pendingAsk = null;
+var _busState = __getAssistantBusState();
 var _plotSeq = 0;
 
-function notifyList(list, payload) {
-    var snapshot = list.slice();
-    for (var i = 0; i < snapshot.length; i++) {
-        try {
-            snapshot[i](payload);
-        } catch (e) {
-            // Isolate subscriber failures
-        }
-    }
+function getCurrentHashRoute() {
+    return __getCurrentHashRoute();
 }
 
-function addListener(list, fn) {
-    if (typeof fn !== "function") {
-        return function () {};
-    }
-    if (list.indexOf(fn) === -1) {
-        list.push(fn);
-    }
-    var active = true;
-    return function unsubscribe() {
-        if (!active) {
-            return;
-        }
-        active = false;
-        var idx = list.indexOf(fn);
-        if (idx !== -1) {
-            list.splice(idx, 1);
-        }
-    };
+function isBinaryLikeObject(val) {
+    return __isBinaryLikeObject(val);
 }
 
 function roundNumber(n) {
@@ -249,50 +223,6 @@ function extractBasename(raw) {
     return "";
 }
 
-function extractUrlPath(url) {
-    if (typeof url !== "string") {
-        return "";
-    }
-    var stripped = url.trim();
-    if (!stripped) {
-        return "";
-    }
-    stripped = stripped.replace(/^https?:\/\/[^/?#]+/i, "");
-    var cutIdx = stripped.search(/[?#]/);
-    if (cutIdx !== -1) {
-        stripped = stripped.slice(0, cutIdx);
-    }
-    return stripped.replace(/\/{2,}/g, "/");
-}
-
-function shouldRecordPath(path) {
-    if (!path || typeof path !== "string") {
-        return false;
-    }
-    var lower = path.toLowerCase();
-    var normalized = lower.replace(/\/+$/, "");
-    if (normalized === "/plots/status") {
-        return false;
-    }
-    var matched = false;
-    var i;
-    for (i = 0; i < INCLUDE_PATH_PATTERNS.length; i++) {
-        if (lower.indexOf(INCLUDE_PATH_PATTERNS[i]) !== -1) {
-            matched = true;
-            break;
-        }
-    }
-    if (!matched) {
-        return false;
-    }
-    for (i = 0; i < IGNORE_PATH_PATTERNS.length; i++) {
-        if (lower.indexOf(IGNORE_PATH_PATTERNS[i]) !== -1) {
-            return false;
-        }
-    }
-    return true;
-}
-
 function inferAnalyticsLabel(path) {
     var lower = String(path || "").toLowerCase();
     var i;
@@ -316,30 +246,6 @@ function inferAnalyticsLabel(path) {
         }
     }
     return "Analytics snapshot";
-}
-
-function getCurrentHashRoute() {
-    try {
-        if (typeof window === "undefined" || !window.location) {
-            return "/";
-        }
-        var hash = typeof window.location.hash === "string" ? window.location.hash : "";
-        if (hash.indexOf("#") === 0) {
-            hash = hash.slice(1);
-        }
-        var qIdx = hash.indexOf("?");
-        if (qIdx !== -1) {
-            hash = hash.slice(0, qIdx);
-        }
-        hash = hash.trim();
-        if (hash) {
-            return hash.charAt(0) === "/" ? hash.slice(0, 200) : ("/" + hash).slice(0, 200);
-        }
-        var pathname = typeof window.location.pathname === "string" ? window.location.pathname.trim() : "";
-        return pathname ? pathname.slice(0, 200) : "/";
-    } catch (e) {
-        return "/";
-    }
 }
 
 function cleanStringValue(raw, maxKeep, maxProseTrim) {
@@ -367,20 +273,6 @@ function cleanStringValue(raw, maxKeep, maxProseTrim) {
         return trimmed.slice(0, maxProseTrim).trim();
     }
     return undefined;
-}
-
-function isBinaryLikeObject(val) {
-    if (!val || typeof val !== "object") {
-        return false;
-    }
-    var tag = Object.prototype.toString.call(val);
-    return (
-        tag === "[object Blob]" ||
-        tag === "[object File]" ||
-        tag === "[object ArrayBuffer]" ||
-        tag === "[object DataView]" ||
-        (typeof ArrayBuffer !== "undefined" && typeof ArrayBuffer.isView === "function" && ArrayBuffer.isView(val))
-    );
 }
 
 function isNumericArray(arr) {
@@ -769,31 +661,13 @@ function fitAnalyticsEntry(entry, maxChars) {
     return safeJsonLength(toWireAnalyticsEntry(entry)) <= maxChars;
 }
 
-/**
- * Passively tap and record compacted analytics JSON responses in an in-memory ring buffer.
- * @param {string} url
- * @param {*} params
- * @param {*} responseData
- */
-export function recordAnalyticsResponse(url, params, responseData) {
-    var path = extractUrlPath(url);
-    if (!shouldRecordPath(path)) {
-        return;
-    }
-    if (!responseData || typeof responseData !== "object" || isBinaryLikeObject(responseData)) {
-        return;
-    }
-    if (responseData.success === false) {
-        return;
-    }
+function processRecordAnalytics(path, route, nowMs, params, responseData, silent) {
     var stats = compactAnalyticsPayload(responseData, 0, "");
     if (!stats || typeof stats !== "object" || Object.keys(stats).length === 0) {
         return;
     }
     var label = inferAnalyticsLabel(path);
-    var route = getCurrentHashRoute();
     var dedupeKey = label + "|" + route;
-    var nowMs = Date.now();
     var entry = {
         key: dedupeKey,
         label: label,
@@ -812,111 +686,105 @@ export function recordAnalyticsResponse(url, params, responseData) {
         return;
     }
 
-    for (var i = _recentAnalytics.length - 1; i >= 0; i--) {
-        if (_recentAnalytics[i].key === dedupeKey) {
-            _recentAnalytics.splice(i, 1);
+    var recent = _busState.recentAnalytics;
+    for (var i = recent.length - 1; i >= 0; i--) {
+        if (recent[i].key === dedupeKey) {
+            recent.splice(i, 1);
         }
     }
-    _recentAnalytics.unshift(entry);
-    if (_recentAnalytics.length > MAX_RING_ENTRIES) {
-        _recentAnalytics.length = MAX_RING_ENTRIES;
+    recent.unshift(entry);
+    if (recent.length > MAX_RING_ENTRIES) {
+        recent.length = MAX_RING_ENTRIES;
     }
-    notifyList(_contextListeners, getRecentAnalyticsSummary());
+    if (!silent) {
+        __notifyAssistantContextListeners();
+    }
 }
 
-/**
- * Store a custom compacted client-side context snapshot keyed by a non-empty string.
- * @param {string} key
- * @param {*} snapshot
- */
-export function publishAssistantContext(key, snapshot) {
-    if (typeof key !== "string" || key.trim() === "") {
-        return;
-    }
-    var cleanKey = key.replace(CONTROL_CHARS_RE, "").trim().slice(0, 64);
-    if (!cleanKey) {
-        return;
-    }
-    if (snapshot === null || typeof snapshot === "undefined") {
-        clearAssistantContext(cleanKey);
-        return;
-    }
+function processPublishSnapshot(cleanKey, snapshot, silent) {
     var compacted = compactAnalyticsPayload(snapshot, 0, cleanKey);
     if (typeof compacted === "undefined") {
-        return;
+        return false;
     }
     if (typeof compacted === "object" && compacted !== null) {
         compacted = shrinkObjectToBudget(compacted, MAX_CUSTOM_SNAPSHOT_CHARS);
         if (!compacted || Object.keys(compacted).length === 0) {
-            return;
+            return false;
         }
     } else if (safeJsonLength(compacted) > MAX_CUSTOM_SNAPSHOT_CHARS) {
-        return;
+        return false;
     }
-    var existingIdx = _customSnapshotOrder.indexOf(cleanKey);
+    var order = _busState.customSnapshotOrder;
+    var existingIdx = order.indexOf(cleanKey);
     if (existingIdx !== -1) {
-        _customSnapshotOrder.splice(existingIdx, 1);
+        order.splice(existingIdx, 1);
     }
-    _customSnapshots[cleanKey] = compacted;
-    _customSnapshotOrder.push(cleanKey);
-    while (_customSnapshotOrder.length > MAX_CUSTOM_SNAPSHOT_KEYS) {
-        var oldest = _customSnapshotOrder.shift();
-        delete _customSnapshots[oldest];
+    _busState.customSnapshots[cleanKey] = compacted;
+    delete _busState.pendingCustomSnapshots[cleanKey];
+    order.push(cleanKey);
+    while (order.length > MAX_CUSTOM_SNAPSHOT_KEYS) {
+        var oldest = order.shift();
+        delete _busState.customSnapshots[oldest];
+        delete _busState.pendingCustomSnapshots[oldest];
     }
-    notifyList(_contextListeners, getRecentAnalyticsSummary());
+    if (!silent) {
+        __notifyAssistantContextListeners();
+    }
+    return true;
 }
 
-/**
- * Clear a single published snapshot key, or reset all captured context on logout.
- * @param {string} [key]
- */
-export function clearAssistantContext(key) {
-    if (typeof key === "string" && key.trim() !== "") {
-        var cleanKey = key.trim();
-        if (Object.prototype.hasOwnProperty.call(_customSnapshots, cleanKey)) {
-            delete _customSnapshots[cleanKey];
-            var idx = _customSnapshotOrder.indexOf(cleanKey);
-            if (idx !== -1) {
-                _customSnapshotOrder.splice(idx, 1);
+function flushPendingBusEntries() {
+    var i;
+    if (_busState.pendingAnalytics.length > 0) {
+        var pending = _busState.pendingAnalytics;
+        _busState.pendingAnalytics = [];
+        for (i = pending.length - 1; i >= 0; i--) {
+            var item = pending[i];
+            if (item) {
+                processRecordAnalytics(
+                    item.path,
+                    item.route,
+                    item.capturedAt,
+                    item.params,
+                    item.responseData,
+                    true
+                );
             }
-            notifyList(_contextListeners, getRecentAnalyticsSummary());
         }
-        return;
     }
-    _recentAnalytics = [];
-    _customSnapshots = Object.create(null);
-    _customSnapshotOrder = [];
-    _pendingAsk = null;
-    notifyList(_contextListeners, []);
+
+    var pendingCustom = _busState.pendingCustomSnapshots;
+    var pendingKeys = Object.keys(pendingCustom);
+    if (pendingKeys.length > 0) {
+        _busState.pendingCustomSnapshots = Object.create(null);
+        var orderSnapshot = _busState.customSnapshotOrder.slice();
+        var processed = Object.create(null);
+        for (i = 0; i < orderSnapshot.length; i++) {
+            var k = orderSnapshot[i];
+            if (Object.prototype.hasOwnProperty.call(pendingCustom, k)) {
+                processed[k] = true;
+                if (!processPublishSnapshot(k, pendingCustom[k], true)) {
+                    var dropIdx = _busState.customSnapshotOrder.indexOf(k);
+                    if (dropIdx !== -1) {
+                        _busState.customSnapshotOrder.splice(dropIdx, 1);
+                    }
+                }
+            }
+        }
+        for (i = 0; i < pendingKeys.length; i++) {
+            var extraKey = pendingKeys[i];
+            if (!processed[extraKey]) {
+                processPublishSnapshot(extraKey, pendingCustom[extraKey], true);
+            }
+        }
+    }
 }
 
-/**
- * Return lightweight summary entries for UI Context popover badges/chips.
- * @returns {Array<{ key: string, label: string, endpoint: string, route: string, capturedAt: number }>}
- */
-export function getRecentAnalyticsSummary() {
-    var out = [];
-    for (var i = 0; i < _recentAnalytics.length; i++) {
-        var item = _recentAnalytics[i];
-        out.push({
-            key: item.key,
-            label: item.label,
-            endpoint: item.endpoint,
-            route: item.route,
-            capturedAt: item.capturedAt,
-        });
-    }
-    return out;
-}
-
-/**
- * Subscribe to context registry changes. Returns an idempotent unsubscribe function.
- * @param {Function} listener
- * @returns {Function}
- */
-export function subscribeAssistantContext(listener) {
-    return addListener(_contextListeners, listener);
-}
+__registerAssistantBusProcessors({
+    recordAnalytics: processRecordAnalytics,
+    publishSnapshot: processPublishSnapshot,
+    flushPending: flushPendingBusEntries,
+});
 
 function normalizeOutcomeText(raw) {
     if (!raw) {
@@ -1419,14 +1287,16 @@ function extractVisibleViewDigest() {
 }
 
 function selectRecentAnalyticsForRoute(routePath) {
-    if (_recentAnalytics.length === 0) {
+    flushPendingBusEntries();
+    var recent = _busState.recentAnalytics;
+    if (recent.length === 0) {
         return [];
     }
     var matching = [];
     var others = [];
     var i;
-    for (i = 0; i < _recentAnalytics.length; i++) {
-        var entry = _recentAnalytics[i];
+    for (i = 0; i < recent.length; i++) {
+        var entry = recent[i];
         if (entry.route === routePath) {
             matching.push(entry);
         } else {
@@ -1678,9 +1548,10 @@ export function buildRichWorkspaceContext(vm, options) {
                 ctx.recent_analytics = recent;
             }
         }
-        var customKeys = Object.keys(_customSnapshots);
+        flushPendingBusEntries();
+        var customKeys = Object.keys(_busState.customSnapshots);
         if (customKeys.length > 0) {
-            var published = cloneJsonSafe(_customSnapshots);
+            var published = cloneJsonSafe(_busState.customSnapshots);
             if (published && Object.keys(published).length > 0) {
                 ctx.published = published;
             }
@@ -2324,89 +2195,4 @@ export function promptMentionsVisualPlot(text) {
         return false;
     }
     return VISUAL_PLOT_PROMPT_RE.test(text);
-}
-
-function cloneAskImageEntry(img) {
-    if (typeof img === "string" && img.trim() !== "") {
-        return img.trim();
-    }
-    if (img && typeof img === "object" && typeof img.dataUrl === "string" && img.dataUrl.trim() !== "") {
-        return Object.assign({}, img);
-    }
-    return null;
-}
-
-function cloneAskRecord(record) {
-    if (!record) {
-        return null;
-    }
-    var imagesCopy = [];
-    for (var i = 0; i < record.images.length; i++) {
-        var cloned = cloneAskImageEntry(record.images[i]);
-        if (cloned) {
-            imagesCopy.push(cloned);
-        }
-    }
-    return {
-        prompt: record.prompt,
-        images: imagesCopy,
-        autoSend: record.autoSend,
-        contextKey: record.contextKey,
-        contextSnapshot: record.contextSnapshot,
-    };
-}
-
-/**
- * Queue an "Ask AI" handoff payload (publishing any paired context snapshot) and notify subscribers.
- * @param {object} payload
- * @returns {object}
- */
-export function requestAskAssistant(payload) {
-    var p = payload && typeof payload === "object" ? payload : {};
-    var prompt = typeof p.prompt === "string" ? p.prompt.trim().slice(0, 8000) : "";
-    var rawImages = Array.isArray(p.images) ? p.images : [];
-    var images = [];
-    for (var i = 0; i < rawImages.length && images.length < 4; i++) {
-        var normalizedImg = cloneAskImageEntry(rawImages[i]);
-        if (normalizedImg) {
-            images.push(normalizedImg);
-        }
-    }
-    var contextKey = typeof p.contextKey === "string" ? p.contextKey.replace(CONTROL_CHARS_RE, "").trim().slice(0, 64) : "";
-    var hasSnapshot = typeof p.contextSnapshot !== "undefined" && p.contextSnapshot !== null;
-    if (contextKey && hasSnapshot) {
-        publishAssistantContext(contextKey, p.contextSnapshot);
-    }
-    _pendingAsk = {
-        prompt: prompt,
-        images: images,
-        autoSend: Boolean(p.autoSend),
-        contextKey: contextKey,
-        contextSnapshot: hasSnapshot ? p.contextSnapshot : null,
-    };
-    var emitted = cloneAskRecord(_pendingAsk);
-    notifyList(_askListeners, emitted);
-    return cloneAskRecord(emitted);
-}
-
-/**
- * Pop and return the pending queued "Ask AI" request, if any.
- * @returns {object|null}
- */
-export function consumePendingAskAssistant() {
-    if (!_pendingAsk) {
-        return null;
-    }
-    var next = cloneAskRecord(_pendingAsk);
-    _pendingAsk = null;
-    return next;
-}
-
-/**
- * Subscribe to `requestAskAssistant` handoff notifications. Returns an idempotent unsubscribe function.
- * @param {Function} listener
- * @returns {Function}
- */
-export function subscribeAskAssistant(listener) {
-    return addListener(_askListeners, listener);
 }

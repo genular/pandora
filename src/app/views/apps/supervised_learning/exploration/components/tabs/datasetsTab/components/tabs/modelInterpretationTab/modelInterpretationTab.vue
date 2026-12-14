@@ -164,33 +164,39 @@
             <div
                 class="workbench-stage-grid"
                 :class="{ 'is-split': stageView === 'split' }"
-                v-loading="loadingPlot && stageView === 'interactive'"
-                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.loading_profiles')"
             >
                 <!-- Interactive ECharts Panel -->
                 <div v-if="stageView === 'interactive' || stageView === 'split'" class="stage-col">
-                    <interpretation-interactive-chart
-                        v-if="activeStructured"
-                        :active-mode="activeMode"
-                        :active-model="activeModel"
-                        :compare-models="compareModels"
-                        :effect-type="effectType"
-                        :surface-type="surfaceType"
-                        :global-sub-view="globalSubView"
-                        :local-view="localView"
-                        :active-feature="activeFeature"
-                        :active-sample-id="activeSampleId"
-                        :compare-sample-id="compareSampleId"
-                        :initial-layer-flags="layerFlags"
-                        :y-axis-label="effectiveYAxisLabel"
-                        :structured="activeStructured"
-                        :ranked-models="rankedModels"
-                        :queue-id="effectiveQueueId"
-                        :resample-id="selectedFeatureSetId"
-                        @select-pair="handleInteractionPairChange"
-                        @inspect-feature-effect="handleJumpToFeatureEffect"
-                        @layer-change="handleLayerFlagsChange"
-                    ></interpretation-interactive-chart>
+                    <div v-if="activeStructured" class="iml-interactive-stage">
+                        <div v-if="loadingPlot" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                            <span class="pandora-refresh-pill">
+                                <i class="el-icon-loading" aria-hidden="true"></i>
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.loading_profiles") }}</span>
+                            </span>
+                        </div>
+                        <interpretation-interactive-chart
+                            :class="{ 'pandora-stage-refreshing': loadingPlot }"
+                            :active-mode="activeMode"
+                            :active-model="activeModel"
+                            :compare-models="compareModels"
+                            :effect-type="effectType"
+                            :surface-type="surfaceType"
+                            :global-sub-view="globalSubView"
+                            :local-view="localView"
+                            :active-feature="activeFeature"
+                            :active-sample-id="activeSampleId"
+                            :compare-sample-id="compareSampleId"
+                            :initial-layer-flags="layerFlags"
+                            :y-axis-label="effectiveYAxisLabel"
+                            :structured="activeStructured"
+                            :ranked-models="rankedModels"
+                            :queue-id="effectiveQueueId"
+                            :resample-id="selectedFeatureSetId"
+                            @select-pair="handleInteractionPairChange"
+                            @inspect-feature-effect="handleJumpToFeatureEffect"
+                            @layer-change="handleLayerFlagsChange"
+                        ></interpretation-interactive-chart>
+                    </div>
 
                     <plot-viewer
                         v-else
@@ -213,6 +219,7 @@
                 <div v-if="stageView === 'publication' || stageView === 'split'" class="stage-col">
                     <plot-viewer
                         :src="activePublicationUrl"
+                        :svg-hash="activePublicationSvgHash"
                         :title="activePublicationTitle"
                         :caption="activePublicationCaption"
                         :filename="activePublicationFilename"
@@ -224,7 +231,7 @@
                         stage="exploration_interpretation"
                         :pin-signature="activePublicationPinSig"
                         :resolve-svg="resolveActivePublicationSvg"
-                        :show-svg-download="Boolean(activePublicationSvgB64)"
+                        :show-svg-download="Boolean(activePublicationSvgHash || activePublicationSvgB64)"
                         :has-svg-listener="true"
                         :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_publication_title')"
                         :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.stage.empty_publication_desc')"
@@ -260,8 +267,15 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, parsePositiveInt } from "@/utils/viewState";
 import PlotViewer from "@/components/PlotViewer";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    isPlotAssetRef,
+    isValidPlotPayload,
+    makePlotSvgResolver,
+    resolvePlotMediaSlot
+} from "@/utils/plotMedia";
+import { deleteCachedPlotResponse, withPlotCache } from "@/utils/plotCache";
 
 import InterpretationToolbar from "./components/InterpretationToolbar";
 import SamplePickerBar from "./components/SamplePickerBar";
@@ -417,10 +431,10 @@ export default {
 
             // Per-mode structured + publication cache
             modeStates: {
-                effects: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 },
-                interactions: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 },
-                global: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 },
-                local: { structured: null, urls: {}, svgs: {}, saveHash: "", cached: false, cachedAt: 0 }
+                effects: { structured: null, urls: {}, svgs: {}, svgHashes: {}, saveHash: "", cached: false, cachedAt: 0 },
+                interactions: { structured: null, urls: {}, svgs: {}, svgHashes: {}, saveHash: "", cached: false, cachedAt: 0 },
+                global: { structured: null, urls: {}, svgs: {}, svgHashes: {}, saveHash: "", cached: false, cachedAt: 0 },
+                local: { structured: null, urls: {}, svgs: {}, svgHashes: {}, saveHash: "", cached: false, cachedAt: 0 }
             },
 
             styleSettings: Object.assign({}, DEFAULT_STYLE_SETTINGS)
@@ -636,6 +650,7 @@ export default {
             var st = this.currentModeState;
             var urls = st.urls || {};
             var svgs = st.svgs || {};
+            var svgHashes = st.svgHashes || {};
             var methodKey = this.activeModel || (this.rankedModels[0] ? this.rankedModels[0].method : "");
 
             var pickFirstInSlot = function(slotName, mKey, preferredItemKey) {
@@ -648,12 +663,14 @@ export default {
                     return null;
                 }
                 var chosen = preferredItemKey && byM[preferredItemKey] ? preferredItemKey : keys[0];
+                var assetKey = buildAssetKey(this.activeMode, slotName, mKey, chosen);
                 return {
                     slot: slotName,
                     method: mKey,
                     item: chosen,
                     url: byM[chosen],
-                    svgB64: svgs[buildAssetKey(this.activeMode, slotName, mKey, chosen)] || ""
+                    svgB64: svgs[assetKey] || "",
+                    svgHash: svgHashes[assetKey] || ""
                 };
             }.bind(this);
 
@@ -698,6 +715,9 @@ export default {
         activePublicationSvgB64: function() {
             return this.activePublicationDescriptor ? this.activePublicationDescriptor.svgB64 : "";
         },
+        activePublicationSvgHash: function() {
+            return this.activePublicationDescriptor ? this.activePublicationDescriptor.svgHash : "";
+        },
         activePublicationTitle: function() {
             var d = this.activePublicationDescriptor;
             if (!d) {
@@ -740,6 +760,13 @@ export default {
             global: createBlobRegistry(),
             local: createBlobRegistry()
         };
+        this._modeRenderEpochs = {
+            effects: 0,
+            interactions: 0,
+            global: 0,
+            local: 0
+        };
+        this._isDestroyed = false;
         this._cancelSource = null;
         this._samplesCancelSource = null;
         this._fallbackCancelSource = null;
@@ -774,12 +801,16 @@ export default {
         this.cancelAllRequests();
     },
     beforeDestroy: function() {
+        this._isDestroyed = true;
         if (this._debouncedPersist && this._debouncedPersist.cancel) {
             this._debouncedPersist.cancel();
         }
         this.cancelAllRequests();
         var modes = ["effects", "interactions", "global", "local"];
         for (var i = 0; i < modes.length; i++) {
+            if (this._modeRenderEpochs) {
+                this._modeRenderEpochs[modes[i]] = (this._modeRenderEpochs[modes[i]] || 0) + 1;
+            }
             if (this._blobRegistries && this._blobRegistries[modes[i]]) {
                 this._blobRegistries[modes[i]].revokeAll();
             }
@@ -876,6 +907,9 @@ export default {
             var modes = ["effects", "interactions", "global", "local"];
             for (var i = 0; i < modes.length; i++) {
                 var mk = modes[i];
+                if (this._modeRenderEpochs) {
+                    this._modeRenderEpochs[mk] = (this._modeRenderEpochs[mk] || 0) + 1;
+                }
                 if (this._blobRegistries && this._blobRegistries[mk]) {
                     this._blobRegistries[mk].revokeAll();
                 }
@@ -883,6 +917,7 @@ export default {
                     structured: null,
                     urls: {},
                     svgs: {},
+                    svgHashes: {},
                     saveHash: "",
                     cached: false,
                     cachedAt: 0
@@ -899,13 +934,15 @@ export default {
             return sanitizeKeyJs(featRemapped);
         },
         resolveActivePublicationSvg: function() {
-            return this.activePublicationSvgB64 || "";
+            var target = this.activePublicationSvgHash || this.activePublicationSvgB64 || "";
+            return makePlotSvgResolver(target)();
         },
         downloadActivePublicationSvg: function() {
-            if (!this.activePublicationSvgB64) {
+            var target = this.activePublicationSvgHash || this.activePublicationSvgB64 || "";
+            if (!target) {
                 return;
             }
-            downloadBase64Svg(this.activePublicationSvgB64, this.activePublicationFilename + ".svg");
+            downloadPlotSvgAsset(target, this.activePublicationFilename + ".svg");
         },
         ensureValidSelectionsFromOverview: function(ov) {
             if (!ov || typeof ov !== "object") {
@@ -1130,7 +1167,7 @@ export default {
                 settings: settingsPayload
             };
         },
-        fetchActiveMode: function(forceRefresh) {
+        fetchActiveMode: function(forceRefresh, _isStaleRetry) {
             if (this.isTabDisabled || !this.selectedFeatureSetId || this.selectedModelsIDs.length === 0) {
                 return;
             }
@@ -1163,41 +1200,53 @@ export default {
                 { forceRefresh: shouldForce, userId: userId }
             )
                 .then(function(result) {
-                    if (reqSeq !== self._reqSeq) return;
-                    self._cancelSource = null;
+                    if (self._isDestroyed || reqSeq !== self._reqSeq) return;
                     var response = result && result.response ? result.response : result;
                     var wasCached = Boolean(result && result.cached);
                     var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
-                    self.applyModeResponse(modeKey, response, wasCached, cachedAt);
-                    self.loadingPlot = false;
+                    return self.applyModeResponse(modeKey, response, wasCached, cachedAt, source.token).then(function(applyRes) {
+                        if (self._isDestroyed || reqSeq !== self._reqSeq) return;
+                        if (applyRes && applyRes.stale404 && wasCached && _isStaleRetry !== true) {
+                            self._cancelSource = null;
+                            return deleteCachedPlotResponse("/plots/model-interpretation/render-plot", cacheQuery, userId)
+                                .then(function() {
+                                    if (!self._isDestroyed && reqSeq === self._reqSeq) {
+                                        self.fetchActiveMode(true, true);
+                                    }
+                                })
+                                .catch(function() {
+                                    if (!self._isDestroyed && reqSeq === self._reqSeq) {
+                                        self.fetchActiveMode(true, true);
+                                    }
+                                });
+                        }
+                        self._cancelSource = null;
+                        self.loadingPlot = false;
+                    });
                 })
                 .catch(function(err) {
                     if (axios.isCancel(err)) return;
-                    if (reqSeq !== self._reqSeq) return;
+                    if (self._isDestroyed || reqSeq !== self._reqSeq) return;
                     self._cancelSource = null;
                     self.loadingPlot = false;
                     self.plotErrorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.errors.compute_failed");
                 });
         },
-        applyModeResponse: function(modeKey, response, wasCached, cachedAt) {
+        applyModeResponse: function(modeKey, response, wasCached, cachedAt, cancelToken) {
+            var self = this;
             var msg = response && response.data ? response.data.message : null;
             if (!msg || typeof msg !== "object") {
                 this.plotErrorMessage = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.modelInterpretationTab.errors.empty_response");
-                return;
+                return Promise.resolve({ stale404: false });
             }
 
-            if (msg.overview && typeof msg.overview === "object") {
-                this.overview = Object.freeze(msg.overview);
-                this.ensureValidSelectionsFromOverview(this.overview);
+            if (!this._modeRenderEpochs) {
+                this._modeRenderEpochs = { effects: 0, interactions: 0, global: 0, local: 0 };
             }
+            var epoch = (this._modeRenderEpochs[modeKey] || 0) + 1;
+            this._modeRenderEpochs[modeKey] = epoch;
 
-            var registry = this._blobRegistries[modeKey];
-            if (registry) {
-                registry.revokeAll();
-            }
-
-            var nextUrls = {};
-            var nextSvgs = {};
+            var nextRegistry = createBlobRegistry();
             var plotSlots = [
                 "iml_featureeffect_pdp_ice",
                 "multimodel_effect",
@@ -1214,6 +1263,7 @@ export default {
                 "iml_featureeffect_ale"
             ];
 
+            var pendingTasks = [];
             for (var s = 0; s < plotSlots.length; s++) {
                 var slot = plotSlots[s];
                 var svgSec = msg[slot];
@@ -1222,12 +1272,12 @@ export default {
                     continue;
                 }
                 var mMap = Object.create(null);
-                if (pngSec && typeof pngSec === "object") {
+                if (pngSec && typeof pngSec === "object" && !isPlotAssetRef(pngSec)) {
                     Object.keys(pngSec).forEach(function(k) {
                         mMap[k] = true;
                     });
                 }
-                if (svgSec && typeof svgSec === "object") {
+                if (svgSec && typeof svgSec === "object" && !isPlotAssetRef(svgSec)) {
                     Object.keys(svgSec).forEach(function(k) {
                         mMap[k] = true;
                     });
@@ -1238,12 +1288,12 @@ export default {
                     var sFeats = svgSec && svgSec[method];
                     var pFeats = pngSec && pngSec[method];
                     var fSet = Object.create(null);
-                    if (pFeats && typeof pFeats === "object") {
+                    if (pFeats && typeof pFeats === "object" && !isPlotAssetRef(pFeats)) {
                         Object.keys(pFeats).forEach(function(fk) {
                             fSet[fk] = true;
                         });
                     }
-                    if (sFeats && typeof sFeats === "object") {
+                    if (sFeats && typeof sFeats === "object" && !isPlotAssetRef(sFeats)) {
                         Object.keys(sFeats).forEach(function(fk) {
                             fSet[fk] = true;
                         });
@@ -1251,74 +1301,128 @@ export default {
                     var fKeys = Object.keys(fSet);
                     for (var f = 0; f < fKeys.length; f++) {
                         var itemKey = fKeys[f];
-                        var rawPng = pFeats && typeof pFeats[itemKey] === "string" && isValidPlotPayload(pFeats[itemKey]) ? pFeats[itemKey] : "";
-                        var rawSvg = sFeats && typeof sFeats[itemKey] === "string" && isValidPlotPayload(sFeats[itemKey]) ? sFeats[itemKey] : "";
-                        var blobUrl = "";
-                        if (rawPng && registry) {
-                            blobUrl = registry.fromBase64(rawPng, "image/png");
-                        } else if (rawSvg && registry) {
-                            blobUrl = registry.fromBase64(rawSvg, "image/svg+xml");
+                        var rawPng = pFeats && isValidPlotPayload(pFeats[itemKey]) ? pFeats[itemKey] : "";
+                        var rawSvg = sFeats && isValidPlotPayload(sFeats[itemKey]) ? sFeats[itemKey] : "";
+                        if (!rawPng && !rawSvg) {
+                            continue;
                         }
-                        if (!blobUrl) continue;
-                        if (!nextUrls[slot]) nextUrls[slot] = {};
-                        if (!nextUrls[slot][method]) nextUrls[slot][method] = {};
-                        nextUrls[slot][method][itemKey] = blobUrl;
-                        if (rawSvg) {
-                            nextSvgs[buildAssetKey(modeKey, slot, method, itemKey)] = rawSvg;
-                        }
+                        (function(slotName, methodName, itemName, pngVal, svgVal) {
+                            pendingTasks.push(
+                                resolvePlotMediaSlot(pngVal, svgVal, nextRegistry, { cancelToken: cancelToken }).then(function(resolved) {
+                                    return {
+                                        slot: slotName,
+                                        method: methodName,
+                                        itemKey: itemName,
+                                        rawSvg: svgVal,
+                                        resolved: resolved
+                                    };
+                                })
+                            );
+                        })(slot, method, itemKey, rawPng, rawSvg);
                     }
                 }
             }
 
-            // Sync interactionPair state with backend's resolved pair if needed
-            var struct = msg.structured || null;
-            if (modeKey === "interactions" && struct && struct.interactions) {
-                var iaModel = struct.interactions[this.activeModel] || struct.interactions[Object.keys(struct.interactions)[0]];
-                if (iaModel && iaModel.focalFeature && iaModel.partnerFeature) {
-                    this.interactionPair = [iaModel.focalFeature.remapped, iaModel.partnerFeature.remapped];
+            return Promise.all(pendingTasks).then(function(entries) {
+                if (self._isDestroyed || epoch !== self._modeRenderEpochs[modeKey]) {
+                    nextRegistry.revokeAll();
+                    return { stale404: false };
                 }
-            }
-            if (modeKey === "local" && struct && struct.local) {
-                // Preserve any previously evaluated sample explanations so browsing/swapping samples stays instant
-                var prevLocalStruct = this.modeStates.local && this.modeStates.local.structured;
-                if (prevLocalStruct && prevLocalStruct.local && typeof prevLocalStruct.local === "object") {
-                    var locMethods = Object.keys(struct.local);
-                    for (var lmIdx = 0; lmIdx < locMethods.length; lmIdx++) {
-                        var lmKey = locMethods[lmIdx];
-                        var prevByM = prevLocalStruct.local[lmKey];
-                        var nextByM = struct.local[lmKey];
-                        if (prevByM && prevByM.samples && nextByM && nextByM.samples) {
-                            var prevSampleKeys = Object.keys(prevByM.samples);
-                            for (var psIdx = 0; psIdx < prevSampleKeys.length; psIdx++) {
-                                var pSid = prevSampleKeys[psIdx];
-                                if (!nextByM.samples[pSid]) {
-                                    nextByM.samples[pSid] = prevByM.samples[pSid];
+
+                for (var c = 0; c < entries.length; c++) {
+                    if (entries[c].resolved && entries[c].resolved.stale404) {
+                        nextRegistry.revokeAll();
+                        return { stale404: true };
+                    }
+                }
+
+                if (msg.overview && typeof msg.overview === "object") {
+                    self.overview = Object.freeze(msg.overview);
+                    self.ensureValidSelectionsFromOverview(self.overview);
+                }
+
+                if (self._blobRegistries && self._blobRegistries[modeKey]) {
+                    self._blobRegistries[modeKey].revokeAll(450);
+                }
+                if (!self._blobRegistries) {
+                    self._blobRegistries = {};
+                }
+                self._blobRegistries[modeKey] = nextRegistry;
+
+                var nextUrls = {};
+                var nextSvgs = {};
+                var nextSvgHashes = {};
+
+                for (var idx = 0; idx < entries.length; idx++) {
+                    var item = entries[idx];
+                    var res = item.resolved;
+                    if (!res || !res.url) {
+                        continue;
+                    }
+                    if (!nextUrls[item.slot]) nextUrls[item.slot] = {};
+                    if (!nextUrls[item.slot][item.method]) nextUrls[item.slot][item.method] = {};
+                    nextUrls[item.slot][item.method][item.itemKey] = res.url;
+
+                    var aKey = buildAssetKey(modeKey, item.slot, item.method, item.itemKey);
+                    if (res.svgHash) {
+                        nextSvgHashes[aKey] = res.svgHash;
+                    } else if (typeof item.rawSvg === "string" && item.rawSvg) {
+                        nextSvgs[aKey] = item.rawSvg;
+                    }
+                }
+
+                // Sync interactionPair state with backend's resolved pair if needed
+                var struct = msg.structured || null;
+                if (modeKey === "interactions" && struct && struct.interactions) {
+                    var iaModel = struct.interactions[self.activeModel] || struct.interactions[Object.keys(struct.interactions)[0]];
+                    if (iaModel && iaModel.focalFeature && iaModel.partnerFeature) {
+                        self.interactionPair = [iaModel.focalFeature.remapped, iaModel.partnerFeature.remapped];
+                    }
+                }
+                if (modeKey === "local" && struct && struct.local) {
+                    // Preserve any previously evaluated sample explanations so browsing/swapping samples stays instant
+                    var prevLocalStruct = self.modeStates.local && self.modeStates.local.structured;
+                    if (prevLocalStruct && prevLocalStruct.local && typeof prevLocalStruct.local === "object") {
+                        var locMethods = Object.keys(struct.local);
+                        for (var lmIdx = 0; lmIdx < locMethods.length; lmIdx++) {
+                            var lmKey = locMethods[lmIdx];
+                            var prevByM = prevLocalStruct.local[lmKey];
+                            var nextByM = struct.local[lmKey];
+                            if (prevByM && prevByM.samples && nextByM && nextByM.samples) {
+                                var prevSampleKeys = Object.keys(prevByM.samples);
+                                for (var psIdx = 0; psIdx < prevSampleKeys.length; psIdx++) {
+                                    var pSid = prevSampleKeys[psIdx];
+                                    if (!nextByM.samples[pSid]) {
+                                        nextByM.samples[pSid] = prevByM.samples[pSid];
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                var locModel = struct.local[this.activeModel] || struct.local[Object.keys(struct.local)[0]];
-                if (locModel && Array.isArray(locModel.selectedSampleIds) && locModel.selectedSampleIds.length > 0) {
-                    if (!this.activeSampleId || !locModel.samples || !locModel.samples[this.activeSampleId]) {
-                        this.activeSampleId = locModel.selectedSampleIds[0];
+                    var locModel = struct.local[self.activeModel] || struct.local[Object.keys(struct.local)[0]];
+                    if (locModel && Array.isArray(locModel.selectedSampleIds) && locModel.selectedSampleIds.length > 0) {
+                        if (!self.activeSampleId || !locModel.samples || !locModel.samples[self.activeSampleId]) {
+                            self.activeSampleId = locModel.selectedSampleIds[0];
+                        }
                     }
                 }
-            }
 
-            if (modeKey === this.activeMode) {
-                this.pubLayerStale = false;
-            }
+                if (modeKey === self.activeMode) {
+                    self.pubLayerStale = false;
+                }
 
-            this.$set(this.modeStates, modeKey, {
-                structured: struct ? Object.freeze(struct) : null,
-                urls: Object.freeze(nextUrls),
-                svgs: nextSvgs,
-                saveHash: typeof msg.saveObjectHash === "string" ? msg.saveObjectHash : "",
-                cached: Boolean(wasCached),
-                cachedAt: cachedAt || 0
+                self.$set(self.modeStates, modeKey, {
+                    structured: struct ? Object.freeze(struct) : null,
+                    urls: Object.freeze(nextUrls),
+                    svgs: nextSvgs,
+                    svgHashes: nextSvgHashes,
+                    saveHash: typeof msg.saveObjectHash === "string" ? msg.saveObjectHash : "",
+                    cached: Boolean(wasCached),
+                    cachedAt: cachedAt || 0
+                });
+                self.persistState();
+                return { stale404: false };
             });
-            this.persistState();
         },
         cancelPlotRequest: function() {
             this._reqSeq += 1;
@@ -1878,6 +1982,10 @@ export default {
 .stage-col {
     min-width: 0;
     max-width: 100%;
+}
+
+.iml-interactive-stage {
+    position: relative;
 }
 
 @media (max-width: 1100px) {

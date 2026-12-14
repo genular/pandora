@@ -408,25 +408,27 @@
                 </div>
             </div>
 
-            <el-alert
-                v-if="activeInteractiveView !== 'learningCurve' && errorMessage"
-                :title="errorMessage"
-                type="error"
-                show-icon
-                :closable="true"
+            <pandora-recovery-card
+                v-if="activeInteractiveView !== 'learningCurve' && (errorObj || errorMessage)"
+                :error="errorObj || errorMessage"
+                :context="permRecoveryContext"
+                :compact="true"
+                :dismissible="true"
                 style="margin-bottom: 12px"
-                @close="errorMessage = ''"
-            ></el-alert>
+                @dismiss="clearPermError"
+                @action="handlePermRecoveryAction"
+            />
 
-            <el-alert
-                v-if="activeInteractiveView === 'learningCurve' && lcError"
-                :title="lcError"
-                type="error"
-                show-icon
-                :closable="true"
+            <pandora-recovery-card
+                v-if="activeInteractiveView === 'learningCurve' && (lcErrorObj || lcError)"
+                :error="lcErrorObj || lcError"
+                :context="lcRecoveryContext"
+                :compact="true"
+                :dismissible="true"
                 style="margin-bottom: 12px"
-                @close="lcError = ''"
-            ></el-alert>
+                @dismiss="clearLcError"
+                @action="handleLcRecoveryAction"
+            />
 
             <el-alert
                 v-if="activeInteractiveView === 'learningCurve' && lcResult && lcResult.truncatedByBudget"
@@ -477,10 +479,20 @@
                 key="stage-grid-learning-curve"
                 class="perm-stage-grid"
                 :class="{ 'is-split': Boolean(lcResult && lcPublicationSrc) && stageView === 'split' }"
-                v-loading="lcLoading"
-                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_loading')"
             >
-                <div v-if="!lcResult" key="lc-empty-stage" class="lc-empty-card">
+                <div v-if="lcLoading && !lcResult" key="lc-loading-stage" class="stage-col perm-interactive-stage">
+                    <div class="pandora-refresh-overlay" role="status" aria-live="polite">
+                        <span class="pandora-refresh-pill">
+                            <i class="el-icon-loading" aria-hidden="true"></i>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_loading") }}</span>
+                        </span>
+                    </div>
+                    <pandora-skeleton
+                        variant="chart"
+                        :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_loading')"
+                    />
+                </div>
+                <div v-else-if="!lcResult" key="lc-empty-stage" class="lc-empty-card">
                     <i class="el-icon-s-marketing lc-empty-icon" aria-hidden="true"></i>
                     <div class="lc-empty-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_empty_title") }}</div>
                     <p class="lc-empty-desc">
@@ -503,10 +515,17 @@
                     <div
                         v-if="!lcPublicationSrc || stageView === 'interactive' || stageView === 'split'"
                         key="lc-stage-interactive"
-                        class="stage-col"
+                        class="stage-col perm-interactive-stage"
                     >
+                        <div v-if="lcLoading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                            <span class="pandora-refresh-pill">
+                                <i class="el-icon-loading" aria-hidden="true"></i>
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_loading") }}</span>
+                            </span>
+                        </div>
                         <permutation-interactive-chart
                             key="perm-chart-lc"
+                            :class="{ 'pandora-stage-refreshing': lcLoading }"
                             active-view="learningCurve"
                             :outcome-mode="resolvedMode"
                             :learning-curve="lcResult"
@@ -519,13 +538,19 @@
                     <div
                         v-if="lcPublicationSrc && (stageView === 'publication' || stageView === 'split')"
                         key="lc-stage-pub"
-                        class="stage-col"
+                        class="stage-col perm-interactive-stage"
                     >
-                        <div class="lc-pub-card">
+                        <div v-if="lcLoading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                            <span class="pandora-refresh-pill">
+                                <i class="el-icon-loading" aria-hidden="true"></i>
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_loading") }}</span>
+                            </span>
+                        </div>
+                        <div class="lc-pub-card" :class="{ 'pandora-stage-refreshing': lcLoading }">
                             <div class="lc-pub-header">
                                 <span class="lc-pub-title">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.lc_pub_title", { metric: lcResult.metric }) }}</span>
                                 <el-button
-                                    v-if="lcResult.plotSvgHash || (lcResult.plots && lcResult.plots.learningCurve)"
+                                    v-if="lcPublicationSvgHash || lcResult.plotSvgHash || (lcResult.plots && lcResult.plots.learningCurve) || lcResult.plotSvg"
                                     size="mini"
                                     plain
                                     icon="el-icon-download"
@@ -551,12 +576,17 @@
                 key="stage-grid-permutation"
                 class="perm-stage-grid"
                 :class="{ 'is-split': Boolean(result) && stageView === 'split' }"
-                v-loading="loading"
-                :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.perm_loading')"
             >
-                <div v-if="!result || stageView === 'interactive' || stageView === 'split'" key="perm-stage-interactive" class="stage-col">
+                <div v-if="!result || stageView === 'interactive' || stageView === 'split'" key="perm-stage-interactive" class="stage-col perm-interactive-stage">
+                    <div v-if="loading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                        <span class="pandora-refresh-pill">
+                            <i class="el-icon-loading" aria-hidden="true"></i>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.perm_loading") }}</span>
+                        </span>
+                    </div>
                     <permutation-interactive-chart
                         key="perm-chart-main"
+                        :class="{ 'pandora-stage-refreshing': loading }"
                         :active-view="activeInteractiveView"
                         :outcome-mode="resolvedMode"
                         :analytical-spec="analyticalSpec"
@@ -569,31 +599,52 @@
                     ></permutation-interactive-chart>
                 </div>
 
-                <div v-if="result && (stageView === 'publication' || stageView === 'split')" key="perm-stage-pub" class="stage-col">
-                    <div class="permutation-plot-grid" :class="{ 'is-single-col': stageView === 'split' }">
-                        <div
-                            v-for="plotItem in plotCards"
-                            :key="plotItem.key"
-                            class="perm-plot-card"
-                        >
-                            <plot-viewer
-                                :src="plotItem.src"
-                                :title="plotItem.title"
-                                :filename="plotItem.filename"
-                                :loading="loading"
-                                :show-svg-download="Boolean(plotItem.svgRaw)"
-                                :has-svg-listener="true"
-                                stage="exploration_permutation"
-                                :pin-signature="'perm_pub|' + resampleID + '|' + plotItem.key"
-                                :svg-base64="plotItem.svgRaw"
-                                :cached="isCached"
-                                :cached-at="cachedAt"
-                                compact
-                                @rerender="runValidation(true)"
-                                @download-svg="downloadSvg(plotItem.svgRaw, plotItem.filename)"
-                            ></plot-viewer>
+                <div v-if="result && (stageView === 'publication' || stageView === 'split')" key="perm-stage-pub" class="stage-col perm-interactive-stage">
+                    <template v-if="plotCards.length > 0">
+                        <div class="permutation-plot-grid" :class="{ 'is-single-col': stageView === 'split' }">
+                            <div
+                                v-for="plotItem in plotCards"
+                                :key="plotItem.key"
+                                class="perm-plot-card"
+                            >
+                                <plot-viewer
+                                    :src="plotItem.src"
+                                    :svg-hash="plotItem.svgHash"
+                                    :title="plotItem.title"
+                                    :filename="plotItem.filename"
+                                    :loading="loading"
+                                    :error-message="errorMessage"
+                                    :error-object="errorObj"
+                                    :error-context="permRecoveryContext"
+                                    :show-svg-download="Boolean(plotItem.svgHash || plotItem.svgRaw)"
+                                    :has-svg-listener="true"
+                                    stage="exploration_permutation"
+                                    :pin-signature="'perm_pub|' + resampleID + '|' + plotItem.key"
+                                    :svg-base64="plotItem.svgRaw"
+                                    :cached="isCached"
+                                    :cached-at="cachedAt"
+                                    compact
+                                    @generate="runValidation(false)"
+                                    @recovery-action="handlePermRecoveryAction"
+                                    @rerender="runValidation(true)"
+                                    @download-svg="downloadSvg(plotItem.svgHash || plotItem.svgRaw, plotItem.filename)"
+                                ></plot-viewer>
+                            </div>
                         </div>
-                    </div>
+                    </template>
+                    <template v-else-if="loading">
+                        <div class="pandora-refresh-overlay" role="status" aria-live="polite">
+                            <span class="pandora-refresh-pill">
+                                <i class="el-icon-loading" aria-hidden="true"></i>
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.perm_loading") }}</span>
+                            </span>
+                        </div>
+                        <pandora-skeleton
+                            variant="chart"
+                            compact
+                            :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.stages.perm_loading')"
+                        />
+                    </template>
                 </div>
             </div>
 
@@ -854,14 +905,15 @@
                     </div>
 
                     <el-table
-                        :data="vipRows"
+                        :data="pagedVipRows"
                         size="mini"
                         border
                         stripe
                         max-height="380"
                         style="width: 100%"
+                        @sort-change="handleVipSortChange"
                     >
-                        <el-table-column prop="rank" :label="$t('globals.common.rank')" width="72" align="center" sortable></el-table-column>
+                        <el-table-column prop="rank" :label="$t('globals.common.rank')" width="72" align="center" sortable="custom"></el-table-column>
                         <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_biomarker')" min-width="190">
                             <template slot-scope="scope">
                                 <help-tooltip :content="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.tooltips.inspect_vip_pdp')" placement="top">
@@ -875,17 +927,17 @@
                                 </help-tooltip>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="vipMean" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_vip_mean_sd')" min-width="145" align="center" sortable>
+                        <el-table-column prop="vipMean" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_vip_mean_sd')" min-width="145" align="center" sortable="custom">
                             <template slot-scope="scope">
                                 {{ formatMeanSd(scope.row.vipMean, scope.row.vipSD) }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="vipMedian" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_vip_median_iqr')" min-width="148" align="center" sortable>
+                        <el-table-column prop="vipMedian" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_vip_median_iqr')" min-width="148" align="center" sortable="custom">
                             <template slot-scope="scope">
                                 {{ formatMedianIqr(scope.row.vipMedian, scope.row.vipIQR) }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="pctAbove1" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_pct_above_1')" width="145" align="center" sortable>
+                        <el-table-column prop="pctAbove1" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.emp_results.col_pct_above_1')" width="145" align="center" sortable="custom">
                             <template slot-scope="scope">
                                 <el-tag size="mini" :type="Number(scope.row.pctAbove1) >= 80 ? 'success' : 'info'">
                                     {{ formatPercent(scope.row.pctAbove1) }}
@@ -893,6 +945,18 @@
                             </template>
                         </el-table-column>
                     </el-table>
+                    <div v-if="vipRows.length > 25" class="vip-table-pagination">
+                        <el-pagination
+                            background
+                            small
+                            :current-page.sync="vipPage"
+                            :page-size.sync="vipPageSize"
+                            :page-sizes="[25, 50, 100]"
+                            :total="vipRows.length"
+                            :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                            @size-change="vipPage = 1"
+                        ></el-pagination>
+                    </div>
                 </el-card>
             </div>
         </template>
@@ -908,12 +972,14 @@ var LC_TARGET_PRESETS = {
     clinical: [100, 200, 350, 500, 750, 1000],
     pilot: [30, 50, 80, 120, 180, 250]
 };
-import { normalizeArray } from "@/utils/helpers";
-import { parsePositiveInt } from "@/utils/viewState";
-import { withPlotCache } from "@/utils/plotCache";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { normalizeArray, debounce } from "@/utils/helpers";
+import { parsePositiveInt, readSessionState, writeSessionState } from "@/utils/viewState";
+import { extractStructuredError } from "@/utils/errorRecovery";
+import { deleteCachedPlotResponse, withPlotCache } from "@/utils/plotCache";
+import { createBlobRegistry, downloadPlotSvgAsset, isValidPlotPayload, resolvePlotMediaSlot } from "@/utils/plotMedia";
 import PlotViewer from "@/components/PlotViewer";
 import PermutationInteractiveChart from "./components/PermutationInteractiveChart";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 function computeClientBinomialStats(nInt, p0, obsAcc) {
     var N = Math.max(2, Math.min(1200, Math.round(Number(nInt) || 20)));
@@ -968,6 +1034,7 @@ function computeClientBinomialStats(nInt, p0, obsAcc) {
 
 export default {
     name: "permutationChanceTab",
+    mixins: [responsiveMixin],
     components: {
         PlotViewer: PlotViewer,
         PermutationInteractiveChart: PermutationInteractiveChart
@@ -1026,6 +1093,7 @@ export default {
             helpOpen: [],
             loading: false,
             errorMessage: "",
+            errorObj: null,
             result: null,
             isCached: false,
             cachedAt: 0,
@@ -1035,6 +1103,14 @@ export default {
                 stabilityTrace: "",
                 vipStability: ""
             },
+            plotSvgHashes: {
+                distributions: "",
+                chanceCurve: "",
+                stabilityTrace: "",
+                vipStability: ""
+            },
+            lcPublicationBlobUrl: "",
+            lcPublicationSvgHash: "",
             lcForm: {
                 metric: "auto",
                 repeats: 10,
@@ -1045,15 +1121,45 @@ export default {
             lcLoading: false,
             lcResult: null,
             lcError: "",
+            lcErrorObj: null,
             lcIsCached: false,
             lcCachedAt: 0,
-            lcUnitMode: "total"
+            lcUnitMode: "total",
+            vipPage: 1,
+            vipPageSize: 25,
+            vipSortProp: "",
+            vipSortOrder: ""
         };
     },
     computed: {
         effectiveQueueId: function() {
             var qdId = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails.id : null;
             return parsePositiveInt(qdId) || parsePositiveInt(this.$store.getters.pandoraExplorationSelectedQueueID) || 0;
+        },
+        permStateScope: function() {
+            return this.effectiveQueueId > 0 ? "exp:q" + String(this.effectiveQueueId) + ":perm" : "";
+        },
+        permRecoveryContext: function() {
+            return {
+                view: "exploration_permutation",
+                queueId: this.effectiveQueueId,
+                resampleId: this.resampleID,
+                outcomeMode: this.resolvedMode,
+                iter: this.form ? this.form.iter : 5,
+                iter2: this.form ? this.form.iter2 : 50,
+                allowRetry: Boolean(this.canRun)
+            };
+        },
+        lcRecoveryContext: function() {
+            return {
+                view: "exploration_learning_curve",
+                queueId: this.effectiveQueueId,
+                resampleId: this.resampleID,
+                outcomeMode: this.resolvedMode,
+                metric: this.lcForm ? this.lcForm.metric : "auto",
+                repeats: this.lcForm ? this.lcForm.repeats : 10,
+                allowRetry: Boolean(this.canRun)
+            };
         },
         resolvedMode: function() {
             if (this.result && this.result.outcomeMode) {
@@ -1340,14 +1446,17 @@ export default {
             return true;
         },
         lcPublicationSrc: function() {
+            if (this.lcPublicationBlobUrl) {
+                return this.lcPublicationBlobUrl;
+            }
             if (!this.lcResult) {
                 return "";
             }
-            if (this.lcResult.plotPngDataUri) {
-                return String(this.lcResult.plotPngDataUri);
+            if (typeof this.lcResult.plotPngDataUri === "string" && this.lcResult.plotPngDataUri) {
+                return this.lcResult.plotPngDataUri;
             }
-            if (this.lcResult.plots && this.lcResult.plots.learningCurvePngDataUri) {
-                return String(this.lcResult.plots.learningCurvePngDataUri);
+            if (this.lcResult.plots && typeof this.lcResult.plots.learningCurvePngDataUri === "string" && this.lcResult.plots.learningCurvePngDataUri) {
+                return this.lcResult.plots.learningCurvePngDataUri;
             }
             return "";
         },
@@ -1723,6 +1832,33 @@ export default {
             }
             return normalizeArray(this.result.vipSummary);
         },
+        sortedVipRows: function() {
+            var rows = this.vipRows;
+            var prop = this.vipSortProp;
+            var order = this.vipSortOrder;
+            if (!prop || !order || rows.length <= 1) {
+                return rows;
+            }
+            var dir = order === "descending" ? -1 : 1;
+            return rows.slice().sort(function(a, b) {
+                var raw1 = a ? a[prop] : null;
+                var raw2 = b ? b[prop] : null;
+                var n1 = raw1 !== null && typeof raw1 !== "undefined" && raw1 !== "" ? Number(raw1) : NaN;
+                var n2 = raw2 !== null && typeof raw2 !== "undefined" && raw2 !== "" ? Number(raw2) : NaN;
+                var f1 = isFinite(n1);
+                var f2 = isFinite(n2);
+                if (!f1 && !f2) return 0;
+                if (!f1) return 1;
+                if (!f2) return -1;
+                if (n1 === n2) return 0;
+                return (n1 < n2 ? -1 : 1) * dir;
+            });
+        },
+        pagedVipRows: function() {
+            var rows = this.sortedVipRows;
+            var start = (this.vipPage - 1) * this.vipPageSize;
+            return rows.slice(start, start + this.vipPageSize);
+        },
         plotCards: function() {
             if (!this.result || !this.result.plots) {
                 return [];
@@ -1758,15 +1894,17 @@ export default {
             var cards = [];
             for (var i = 0; i < defs.length; i++) {
                 var def = defs[i];
-                var svgRaw = isValidPlotPayload(plots[def.key]) ? plots[def.key] : "";
+                var svgHash = this.plotSvgHashes[def.key] || "";
+                var svgRaw = !svgHash && typeof plots[def.key] === "string" && isValidPlotPayload(plots[def.key]) ? plots[def.key] : "";
                 var src = this.plotUrls[def.key] || "";
-                if (src || svgRaw) {
+                if (src || svgHash || svgRaw) {
                     cards.push({
                         key: def.key,
                         title: def.title,
                         filename: def.filename + "_r" + String(this.resampleID),
                         src: src,
-                        svgRaw: svgRaw
+                        svgRaw: svgRaw,
+                        svgHash: svgHash
                     });
                 }
             }
@@ -1774,6 +1912,44 @@ export default {
         }
     },
     watch: {
+        effectiveQueueId: function(newVal, oldVal) {
+            if (newVal !== oldVal && newVal > 0) {
+                this.hydratePermState();
+            }
+        },
+        form: {
+            deep: true,
+            handler: function() {
+                this.schedulePersistPermState();
+            }
+        },
+        lcForm: {
+            deep: true,
+            handler: function() {
+                this.schedulePersistPermState();
+            }
+        },
+        activeInteractiveView: function() {
+            this.schedulePersistPermState();
+        },
+        stageView: function() {
+            this.schedulePersistPermState();
+        },
+        lcUnitMode: function() {
+            this.schedulePersistPermState();
+        },
+        vipSortProp: function() {
+            this.schedulePersistPermState();
+        },
+        vipSortOrder: function() {
+            this.schedulePersistPermState();
+        },
+        vipPageSize: function() {
+            this.schedulePersistPermState();
+        },
+        vipRows: function() {
+            this.vipPage = 1;
+        },
         isActive: function(active) {
             if (!active) {
                 this.cancelValidation();
@@ -1789,22 +1965,173 @@ export default {
     },
     created: function() {
         this._blobRegistry = createBlobRegistry();
+        this._lcBlobRegistry = createBlobRegistry();
+        this._permRenderEpoch = 0;
+        this._lcRenderEpoch = 0;
+        this._isDestroyed = false;
+        this._isHydratingPerm = false;
         this._permCancelSource = null;
         this._permReqSeq = 0;
         this._lcCancelSource = null;
+        var self = this;
+        this._debouncedPersistPerm = debounce(function() {
+            self.persistPermState();
+        }, 200);
+        this.hydratePermState();
     },
     deactivated: function() {
         this.cancelValidation();
         this.cancelLearningCurve();
     },
     beforeDestroy: function() {
+        this._isDestroyed = true;
+        this._permRenderEpoch += 1;
+        this._lcRenderEpoch += 1;
         this.cancelValidation();
         this.cancelLearningCurve();
+        if (this._debouncedPersistPerm && typeof this._debouncedPersistPerm.clear === "function") {
+            this._debouncedPersistPerm.clear();
+        }
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
         }
+        if (this._lcBlobRegistry) {
+            this._lcBlobRegistry.revokeAll();
+        }
     },
     methods: {
+        hydratePermState: function() {
+            var scope = this.permStateScope;
+            if (!scope) {
+                return;
+            }
+            var saved = readSessionState(scope, null);
+            if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+                return;
+            }
+            this._isHydratingPerm = true;
+            if (saved.form && typeof saved.form === "object") {
+                var sf = saved.form;
+                if (typeof sf.iter === "number" && isFinite(sf.iter) && sf.iter >= 2 && sf.iter <= 100) {
+                    this.form.iter = Math.round(sf.iter);
+                }
+                if (typeof sf.iter2 === "number" && isFinite(sf.iter2) && sf.iter2 >= 10 && sf.iter2 <= 2000) {
+                    this.form.iter2 = Math.round(sf.iter2);
+                }
+                if (typeof sf.permMode === "string" && sf.permMode.trim() !== "") {
+                    this.form.permMode = sf.permMode.trim();
+                }
+                if (typeof sf.scaleMode === "string" && sf.scaleMode.trim() !== "") {
+                    this.form.scaleMode = sf.scaleMode.trim();
+                }
+                if (typeof sf.includePlsda === "boolean") {
+                    this.form.includePlsda = sf.includePlsda;
+                }
+                if (typeof sf.ncomp === "number" && isFinite(sf.ncomp) && sf.ncomp >= 1 && sf.ncomp <= 20) {
+                    this.form.ncomp = Math.round(sf.ncomp);
+                }
+                if (typeof sf.seed === "number" && isFinite(sf.seed)) {
+                    this.form.seed = Math.round(sf.seed);
+                }
+            }
+            if (saved.lcForm && typeof saved.lcForm === "object") {
+                var slc = saved.lcForm;
+                if (typeof slc.metric === "string" && slc.metric.trim() !== "") {
+                    this.lcForm.metric = slc.metric.trim();
+                }
+                if (typeof slc.repeats === "number" && isFinite(slc.repeats) && slc.repeats >= 2 && slc.repeats <= 100) {
+                    this.lcForm.repeats = Math.round(slc.repeats);
+                }
+                if (typeof slc.alpha === "number" && isFinite(slc.alpha) && slc.alpha > 0 && slc.alpha < 0.5) {
+                    this.lcForm.alpha = slc.alpha;
+                }
+                if (typeof slc.targetSizesPreset === "string" && LC_TARGET_PRESETS[slc.targetSizesPreset]) {
+                    this.lcForm.targetSizesPreset = slc.targetSizesPreset;
+                }
+                if (typeof slc.scaleMode === "string" && slc.scaleMode.trim() !== "") {
+                    this.lcForm.scaleMode = slc.scaleMode.trim();
+                }
+            }
+            if (saved.activeInteractiveView === "analytical" || saved.activeInteractiveView === "learningCurve") {
+                this.activeInteractiveView = saved.activeInteractiveView;
+            }
+            if (saved.stageView === "interactive" || saved.stageView === "publication" || saved.stageView === "split") {
+                this.stageView = saved.stageView;
+            }
+            if (typeof saved.lcUnitMode === "string" && saved.lcUnitMode.trim() !== "") {
+                this.lcUnitMode = saved.lcUnitMode.trim();
+            }
+            if (typeof saved.vipSortProp === "string") {
+                this.vipSortProp = saved.vipSortProp;
+            }
+            if (saved.vipSortOrder === "ascending" || saved.vipSortOrder === "descending" || saved.vipSortOrder === "") {
+                this.vipSortOrder = saved.vipSortOrder;
+            }
+            if (saved.vipPageSize === 25 || saved.vipPageSize === 50 || saved.vipPageSize === 100) {
+                this.vipPageSize = saved.vipPageSize;
+            }
+            var self = this;
+            this.$nextTick(function() {
+                self._isHydratingPerm = false;
+            });
+        },
+        schedulePersistPermState: function() {
+            if (this._isHydratingPerm || !this.permStateScope) {
+                return;
+            }
+            if (this._debouncedPersistPerm) {
+                this._debouncedPersistPerm();
+            } else {
+                this.persistPermState();
+            }
+        },
+        persistPermState: function() {
+            if (this._isHydratingPerm || !this.permStateScope) {
+                return;
+            }
+            writeSessionState(this.permStateScope, {
+                form: {
+                    iter: Number(this.form.iter) || 5,
+                    iter2: Number(this.form.iter2) || 50,
+                    permMode: this.form.permMode || "permute",
+                    scaleMode: this.form.scaleMode || "standard",
+                    includePlsda: Boolean(this.form.includePlsda),
+                    ncomp: Number(this.form.ncomp) || 2,
+                    seed: Number(this.form.seed) || 34
+                },
+                lcForm: {
+                    metric: this.lcForm.metric || "auto",
+                    repeats: Number(this.lcForm.repeats) || 10,
+                    alpha: Number(this.lcForm.alpha) || 0.05,
+                    targetSizesPreset: this.lcForm.targetSizesPreset || "standard",
+                    scaleMode: this.lcForm.scaleMode || "standard"
+                },
+                activeInteractiveView: this.activeInteractiveView || "analytical",
+                stageView: this.stageView || "interactive",
+                lcUnitMode: this.lcUnitMode || "total",
+                vipSortProp: this.vipSortProp || "",
+                vipSortOrder: this.vipSortOrder || "",
+                vipPageSize: Number(this.vipPageSize) || 25
+            });
+        },
+        clearPermError: function() {
+            this.errorMessage = "";
+            this.errorObj = null;
+        },
+        clearLcError: function() {
+            this.lcError = "";
+            this.lcErrorObj = null;
+        },
+        handlePermRecoveryAction: function(action) {
+            if (action && action.id === "retry") {
+                this.runValidation(false);
+            }
+        },
+        handleLcRecoveryAction: function(action) {
+            if (action && action.id === "retry") {
+                this.runLearningCurve(false);
+            }
+        },
         cancelValidation: function() {
             this._permReqSeq += 1;
             if (this._permCancelSource) {
@@ -1834,24 +2161,37 @@ export default {
             }
             this.activeInteractiveView = vItem.key;
         },
+        handleVipSortChange: function(sortEvent) {
+            this.vipSortProp = sortEvent && sortEvent.order ? sortEvent.prop : "";
+            this.vipSortOrder = sortEvent && sortEvent.order ? sortEvent.order : "";
+            this.vipPage = 1;
+        },
         resetState: function() {
             this.cancelValidation();
             this.cancelLearningCurve();
             this.result = null;
+            this.vipPage = 1;
+            this.vipSortProp = "";
+            this.vipSortOrder = "";
             this.errorMessage = "";
+            this.errorObj = null;
             this.isCached = false;
             this.cachedAt = 0;
             this.lcLoading = false;
             this.lcResult = null;
             this.lcError = "";
+            this.lcErrorObj = null;
             this.lcIsCached = false;
             this.lcCachedAt = 0;
             this.lcForm.metric = "auto";
-            this.activeInteractiveView = "analytical";
-            this.stageView = "interactive";
+            if (this.activeInteractiveView !== "learningCurve") {
+                this.activeInteractiveView = "analytical";
+            }
             this.clearPlotUrls();
+            this.clearLearningCurvePlot();
         },
         clearPlotUrls: function() {
+            this._permRenderEpoch = (this._permRenderEpoch || 0) + 1;
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
@@ -1861,31 +2201,113 @@ export default {
                 stabilityTrace: "",
                 vipStability: ""
             };
-        },
-        hydratePlotUrls: function(plots) {
-            this.clearPlotUrls();
-            if (!plots || typeof plots !== "object" || !this._blobRegistry) {
-                return;
-            }
-            var keys = ["distributions", "chanceCurve", "stabilityTrace", "vipStability"];
-            var next = {
+            this.plotSvgHashes = {
                 distributions: "",
                 chanceCurve: "",
                 stabilityTrace: "",
                 vipStability: ""
             };
-            for (var i = 0; i < keys.length; i++) {
-                var k = keys[i];
-                var pngKey = k + "_png";
-                if (isValidPlotPayload(plots[pngKey])) {
-                    next[k] = this._blobRegistry.fromBase64(plots[pngKey], "image/png");
-                } else if (isValidPlotPayload(plots[k])) {
-                    next[k] = this._blobRegistry.fromBase64(plots[k], "image/svg+xml");
-                }
-            }
-            this.plotUrls = next;
         },
-        runValidation: function(forceRefresh) {
+        clearLearningCurvePlot: function() {
+            this._lcRenderEpoch = (this._lcRenderEpoch || 0) + 1;
+            if (this._lcBlobRegistry) {
+                this._lcBlobRegistry.revokeAll();
+            }
+            this.lcPublicationBlobUrl = "";
+            this.lcPublicationSvgHash = "";
+        },
+        hydratePlotUrls: function(plots, cancelToken) {
+            var self = this;
+            var epoch = (this._permRenderEpoch || 0) + 1;
+            this._permRenderEpoch = epoch;
+            if (!plots || typeof plots !== "object") {
+                this.clearPlotUrls();
+                return Promise.resolve({ stale404: false });
+            }
+            var keys = ["distributions", "chanceCurve", "stabilityTrace", "vipStability"];
+            var nextRegistry = createBlobRegistry();
+            var tasks = keys.map(function(k) {
+                return resolvePlotMediaSlot(plots[k + "_png"], plots[k], nextRegistry, { cancelToken: cancelToken }).then(function(slot) {
+                    return { key: k, slot: slot };
+                });
+            });
+            return Promise.all(tasks).then(function(entries) {
+                if (self._isDestroyed || epoch !== self._permRenderEpoch) {
+                    nextRegistry.revokeAll();
+                    return { stale404: false };
+                }
+                for (var c = 0; c < entries.length; c++) {
+                    if (entries[c].slot && entries[c].slot.stale404) {
+                        nextRegistry.revokeAll();
+                        return { stale404: true };
+                    }
+                }
+                if (self._blobRegistry) {
+                    self._blobRegistry.revokeAll(450);
+                }
+                self._blobRegistry = nextRegistry;
+                var nextUrls = {
+                    distributions: "",
+                    chanceCurve: "",
+                    stabilityTrace: "",
+                    vipStability: ""
+                };
+                var nextSvgHashes = {
+                    distributions: "",
+                    chanceCurve: "",
+                    stabilityTrace: "",
+                    vipStability: ""
+                };
+                for (var i = 0; i < entries.length; i++) {
+                    var item = entries[i];
+                    nextUrls[item.key] = item.slot && item.slot.url ? item.slot.url : "";
+                    nextSvgHashes[item.key] = item.slot && item.slot.svgHash ? item.slot.svgHash : "";
+                }
+                self.plotUrls = nextUrls;
+                self.plotSvgHashes = nextSvgHashes;
+                return { stale404: false };
+            });
+        },
+        hydrateLearningCurvePlot: function(msg, cancelToken) {
+            var self = this;
+            var epoch = (this._lcRenderEpoch || 0) + 1;
+            this._lcRenderEpoch = epoch;
+            if (!msg || typeof msg !== "object") {
+                this.clearLearningCurvePlot();
+                return Promise.resolve({ stale404: false });
+            }
+            var rawPng =
+                msg.plotPng !== undefined && msg.plotPng !== null
+                    ? msg.plotPng
+                    : msg.plots && msg.plots.learningCurve_png
+                    ? msg.plots.learningCurve_png
+                    : msg.plotPngDataUri || (msg.plots && msg.plots.learningCurvePngDataUri) || null;
+            var rawSvg =
+                msg.plotSvg !== undefined && msg.plotSvg !== null
+                    ? msg.plotSvg
+                    : msg.plots && msg.plots.learningCurve
+                    ? msg.plots.learningCurve
+                    : null;
+            var nextRegistry = createBlobRegistry();
+            return resolvePlotMediaSlot(rawPng, rawSvg, nextRegistry, { cancelToken: cancelToken }).then(function(slot) {
+                if (self._isDestroyed || epoch !== self._lcRenderEpoch) {
+                    nextRegistry.revokeAll();
+                    return { stale404: false };
+                }
+                if (slot && slot.stale404) {
+                    nextRegistry.revokeAll();
+                    return { stale404: true };
+                }
+                if (self._lcBlobRegistry) {
+                    self._lcBlobRegistry.revokeAll(450);
+                }
+                self._lcBlobRegistry = nextRegistry;
+                self.lcPublicationBlobUrl = slot && slot.url ? slot.url : "";
+                self.lcPublicationSvgHash = slot && slot.svgHash ? slot.svgHash : "";
+                return { stale404: false };
+            });
+        },
+        runValidation: function(forceRefresh, _isStaleRetry) {
             if (!this.canRun) {
                 return;
             }
@@ -1918,6 +2340,7 @@ export default {
             };
             this.loading = true;
             this.errorMessage = "";
+            this.errorObj = null;
             var userId = (this.$store && this.$store.getters && this.$store.getters.user_id) || "anon";
             var cacheParams = Object.assign({ v: 3, mode: this.resolvedMode }, payload);
             delete cacheParams.forceRefresh;
@@ -1934,34 +2357,62 @@ export default {
                 }
             )
                 .then(function(cacheRes) {
-                    if (reqSeq !== self._permReqSeq || self._permCancelSource !== cancelSrc) {
+                    if (self._isDestroyed || reqSeq !== self._permReqSeq || self._permCancelSource !== cancelSrc) {
                         return;
                     }
-                    self._permCancelSource = null;
                     var resp = cacheRes && cacheRes.response ? cacheRes.response : null;
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
                     if (!msg || typeof msg !== "object" || (data && data.success === false)) {
-                        self.errorMessage = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.perm_failed");
+                        self._permCancelSource = null;
+                        var failText = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.perm_failed");
+                        self.errorObj = extractStructuredError(
+                            { response: resp, message: failText },
+                            self.permRecoveryContext
+                        );
+                        self.errorMessage = self.errorObj.message || failText;
                         self.loading = false;
                         return;
                     }
+                    self.errorObj = null;
+                    var wasCached = Boolean(cacheRes && cacheRes.cached);
                     self.result = msg;
-                    self.isCached = Boolean(cacheRes && cacheRes.cached);
+                    self.isCached = wasCached;
                     self.cachedAt = cacheRes && cacheRes.cachedAt ? cacheRes.cachedAt : Date.now();
-                    self.hydratePlotUrls(msg.plots || {});
                     if (Array.isArray(msg.empiricalDistributions) && msg.empiricalDistributions.length > 0) {
                         self.activeInteractiveView = "density";
                     }
-                    self.loading = false;
+                    return self.hydratePlotUrls(msg.plots || {}, cancelSrc.token).then(function(hRes) {
+                        if (self._isDestroyed || reqSeq !== self._permReqSeq || self._permCancelSource !== cancelSrc) {
+                            return;
+                        }
+                        if (hRes && hRes.stale404 && wasCached && _isStaleRetry !== true) {
+                            self._permCancelSource = null;
+                            return deleteCachedPlotResponse("plots/exploration/permutation-chance", cacheParams, userId)
+                                .then(function() {
+                                    if (!self._isDestroyed && reqSeq === self._permReqSeq) {
+                                        self.runValidation(true, true);
+                                    }
+                                })
+                                .catch(function() {
+                                    if (!self._isDestroyed && reqSeq === self._permReqSeq) {
+                                        self.runValidation(true, true);
+                                    }
+                                });
+                        }
+                        self._permCancelSource = null;
+                        self.loading = false;
+                    });
                 })
                 .catch(function(err) {
-                    if (axios.isCancel(err) || reqSeq !== self._permReqSeq || self._permCancelSource !== cancelSrc) {
+                    if (axios.isCancel(err) || self._isDestroyed || reqSeq !== self._permReqSeq || self._permCancelSource !== cancelSrc) {
                         return;
                     }
                     self._permCancelSource = null;
+                    var errObj = extractStructuredError(err, self.permRecoveryContext);
+                    self.errorObj = errObj;
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.errorMessage = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.perm_request_failed");
+                    self.errorMessage = errObj.message || errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.perm_request_failed");
                     self.loading = false;
                 });
         },
@@ -2001,13 +2452,13 @@ export default {
                 source: "Permutation VIP"
             });
         },
-        downloadSvg: function(svgRaw, filename) {
-            if (!svgRaw) {
+        downloadSvg: function(svgTarget, filename) {
+            if (!svgTarget) {
                 return;
             }
-            downloadBase64Svg(svgRaw, (filename || "permutation_plot") + ".svg");
+            downloadPlotSvgAsset(svgTarget, (filename || "permutation_plot") + ".svg");
         },
-        runLearningCurve: function(forceRefresh) {
+        runLearningCurve: function(forceRefresh, _isStaleRetry) {
             if (!this.canRun) {
                 return;
             }
@@ -2044,6 +2495,7 @@ export default {
 
             this.lcLoading = true;
             this.lcError = "";
+            this.lcErrorObj = null;
             var userId = (this.$store && this.$store.getters && this.$store.getters.user_id) || "anon";
             var cacheParams = Object.assign({ v: 1, mode: this.resolvedMode }, payload);
             delete cacheParams.forceRefresh;
@@ -2060,28 +2512,59 @@ export default {
                 }
             )
                 .then(function(cacheRes) {
-                    if (self._lcCancelSource !== cancelSrc) {
+                    if (self._isDestroyed || self._lcCancelSource !== cancelSrc) {
                         return;
                     }
                     var resp = cacheRes && cacheRes.response ? cacheRes.response : null;
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
                     if (!msg || typeof msg !== "object" || (data && data.success === false)) {
-                        self.lcError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.lc_failed");
+                        self._lcCancelSource = null;
+                        var lcFailText = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.lc_failed");
+                        self.lcErrorObj = extractStructuredError(
+                            { response: resp, message: lcFailText },
+                            self.lcRecoveryContext
+                        );
+                        self.lcError = self.lcErrorObj.message || lcFailText;
                         self.lcLoading = false;
                         return;
                     }
+                    self.lcErrorObj = null;
+                    var wasCached = Boolean(cacheRes && cacheRes.cached);
                     self.lcResult = msg;
-                    self.lcIsCached = Boolean(cacheRes && cacheRes.cached);
+                    self.lcIsCached = wasCached;
                     self.lcCachedAt = cacheRes && cacheRes.cachedAt ? cacheRes.cachedAt : Date.now();
-                    self.lcLoading = false;
+                    return self.hydrateLearningCurvePlot(msg, cancelSrc.token).then(function(hRes) {
+                        if (self._isDestroyed || self._lcCancelSource !== cancelSrc) {
+                            return;
+                        }
+                        if (hRes && hRes.stale404 && wasCached && _isStaleRetry !== true) {
+                            self._lcCancelSource = null;
+                            return deleteCachedPlotResponse("plots/exploration/learning-curve", cacheParams, userId)
+                                .then(function() {
+                                    if (!self._isDestroyed) {
+                                        self.runLearningCurve(true, true);
+                                    }
+                                })
+                                .catch(function() {
+                                    if (!self._isDestroyed) {
+                                        self.runLearningCurve(true, true);
+                                    }
+                                });
+                        }
+                        self._lcCancelSource = null;
+                        self.lcLoading = false;
+                    });
                 })
                 .catch(function(err) {
-                    if (axios.isCancel(err) || self._lcCancelSource !== cancelSrc) {
+                    if (axios.isCancel(err) || self._isDestroyed || self._lcCancelSource !== cancelSrc) {
                         return;
                     }
+                    self._lcCancelSource = null;
+                    var lcErrObj = extractStructuredError(err, self.lcRecoveryContext);
+                    self.lcErrorObj = lcErrObj;
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.lcError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.lc_request_failed");
+                    self.lcError = lcErrObj.message || errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.permutationChanceTab.messages.lc_request_failed");
                     self.lcLoading = false;
                 });
         },
@@ -2090,10 +2573,14 @@ export default {
                 return;
             }
             var fname = "pandora_r" + String(this.resampleID) + "_learning_curve.svg";
-            if (this.lcResult.plotSvgHash) {
+            if (this.lcPublicationSvgHash) {
+                downloadPlotSvgAsset(this.lcPublicationSvgHash, fname);
+            } else if (this.lcResult.plots && isValidPlotPayload(this.lcResult.plots.learningCurve)) {
+                downloadPlotSvgAsset(this.lcResult.plots.learningCurve, fname);
+            } else if (this.lcResult.plotSvg && isValidPlotPayload(this.lcResult.plotSvg)) {
+                downloadPlotSvgAsset(this.lcResult.plotSvg, fname);
+            } else if (this.lcResult.plotSvgHash) {
                 downloadSavedObject(this.lcResult.plotSvgHash, fname).catch(function() {});
-            } else if (this.lcResult.plots && this.lcResult.plots.learningCurve) {
-                downloadBase64Svg(this.lcResult.plots.learningCurve, fname);
             }
         },
         lcFitTagType: function(fit) {
@@ -2602,6 +3089,10 @@ export default {
     max-width: 100%;
 }
 
+.perm-interactive-stage {
+    position: relative;
+}
+
 .permutation-plot-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2853,6 +3344,12 @@ export default {
     font-size: 12.5px;
     line-height: 1.55;
     color: #1e293b;
+}
+
+.vip-table-pagination {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
 }
 
 @media (max-width: 600px) {

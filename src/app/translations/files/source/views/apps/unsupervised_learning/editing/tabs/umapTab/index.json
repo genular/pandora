@@ -273,7 +273,10 @@
                   "grouping_na_error": "NA values detected in 'grouping variables'. Please enable 'Remove NA'.",
                   "feature_na_error": "NA values detected in selected columns. Enable 'Remove NA' or select an imputation method (medianImpute, knnImpute, or bagImpute).",
                   "simon_columns_required": "Please select at least one column for SIMON cluster analysis.",
-                  "simon_weights_invalid": "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize)."
+                  "simon_weights_invalid": "Weights for SIMON analysis must sum to 1.00 (click 'Balance' to normalize).",
+                  "recovery_neighbors_applied": "Set UMAP neighbors (k) to {value} and re-running.",
+                  "recovery_preprocess_applied": "Added {method} preprocessing and re-running UMAP.",
+                  "recovery_feature_cap_applied": "Capped input features to top {count} columns and re-running UMAP."
                 }
               }
             }

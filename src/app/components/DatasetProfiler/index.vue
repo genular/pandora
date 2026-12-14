@@ -366,15 +366,30 @@
                         <span class="section-count tabular-num">{{ $t("components.DatasetProfiler.candidates.found_count", { count: candidateTargets.length }) }}</span>
                         <span class="section-hint">{{ $t("components.DatasetProfiler.candidates.hint") }}</span>
                     </div>
-                    <el-button
-                        v-if="candidateTargets.length > 6"
-                        size="mini"
-                        type="text"
-                        class="section-toggle-btn"
-                        @click="showAllCandidates = !showAllCandidates"
-                    >
-                        {{ showAllCandidates ? $t("components.DatasetProfiler.candidates.show_top", { count: 6 }) : $t("components.DatasetProfiler.candidates.show_all", { count: candidateTargets.length }) }}
-                    </el-button>
+                    <div v-if="candidateTargets.length > 6" class="section-head-actions">
+                        <el-button
+                            v-if="visibleCandidates.length < candidateTargets.length"
+                            size="mini"
+                            type="text"
+                            class="section-toggle-btn"
+                            @click="expandCandidates"
+                        >
+                            {{
+                                candidateTargets.length <= candidatesDisplayLimit + 24 && candidatesDisplayLimit === 6
+                                    ? $t("components.DatasetProfiler.candidates.show_all", { count: candidateTargets.length })
+                                    : $t("components.DatasetProfiler.candidates.show_more", { count: Math.min(24, candidateTargets.length - visibleCandidates.length) })
+                            }}
+                        </el-button>
+                        <el-button
+                            v-if="candidatesDisplayLimit > 6"
+                            size="mini"
+                            type="text"
+                            class="section-toggle-btn"
+                            @click="collapseCandidates"
+                        >
+                            {{ $t("components.DatasetProfiler.candidates.show_top", { count: 6 }) }}
+                        </el-button>
+                    </div>
                 </div>
 
                 <div v-if="candidateTargets.length === 0" class="profiler-empty-inline">
@@ -521,7 +536,39 @@
                     </div>
 
                     <div v-else class="hygiene-pills-area">
-                        <div class="hygiene-pills-wrap">
+                        <virtual-list
+                            v-if="useVirtualizedFlaggedList"
+                            :items="unDismissedFlaggedColumns"
+                            :item-height="34"
+                            :overscan="8"
+                            :max-height="220"
+                            key-field="position"
+                            class="hygiene-virtual-list"
+                        >
+                            <template slot-scope="row">
+                                <div class="hygiene-virtual-row" :class="getFlagPillClass(row.item)">
+                                    <span class="hp-tag">{{ getPrimaryFlagLabel(row.item) }}</span>
+                                    <span class="hp-name" :title="getFlagTooltip(row.item)">{{ row.item.original }}</span>
+                                    <span class="hp-pos tabular-num">#{{ row.item.position }}</span>
+                                    <span
+                                        v-if="showAnalysisActions && isColumnExcluded(row.item.position)"
+                                        class="hp-done"
+                                        :title="$t('components.DatasetProfiler.hygiene.already_excluded')"
+                                    >&check;</span>
+                                    <button
+                                        v-else-if="showAnalysisActions"
+                                        type="button"
+                                        class="hp-dismiss"
+                                        :title="$t('components.DatasetProfiler.hygiene.keep_tooltip', { column: row.item.original })"
+                                        :aria-label="$t('components.DatasetProfiler.hygiene.keep_aria', { column: row.item.original })"
+                                        @click="dismissFlaggedColumn(row.item.position)"
+                                    >
+                                        &times;
+                                    </button>
+                                </div>
+                            </template>
+                        </virtual-list>
+                        <div v-else class="hygiene-pills-wrap">
                             <el-tooltip
                                 v-for="col in visibleFlaggedColumns"
                                 :key="'flag_' + col.position"
@@ -563,12 +610,12 @@
                         </div>
                         <div class="hygiene-footer-links">
                             <el-button
-                                v-if="unDismissedFlaggedColumns.length > 12"
+                                v-if="unDismissedFlaggedColumns.length > flaggedInitialLimit"
                                 size="mini"
                                 type="text"
                                 @click="showAllFlagged = !showAllFlagged"
                             >
-                                {{ showAllFlagged ? $t("components.DatasetProfiler.hygiene.show_fewer") : $t("components.DatasetProfiler.hygiene.more_flagged", { count: unDismissedFlaggedColumns.length - 12 }) }}
+                                {{ showAllFlagged ? $t("components.DatasetProfiler.hygiene.show_fewer") : $t("components.DatasetProfiler.hygiene.more_flagged", { count: unDismissedFlaggedColumns.length - flaggedInitialLimit }) }}
                             </el-button>
                             <el-button
                                 v-if="dismissedFlagCount > 0"
@@ -790,7 +837,7 @@
                     </el-table>
                 </div>
 
-                <div v-if="filteredColumns.length > pageSize" class="profiler-pagination">
+                <div v-if="filteredColumns.length > 25" class="profiler-pagination">
                     <el-pagination
                         background
                         small
@@ -798,7 +845,7 @@
                         :page-size.sync="pageSize"
                         :page-sizes="[25, 50, 100]"
                         :total="filteredColumns.length"
-                        :layout="compactPaginationLayout"
+                        :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
                         @size-change="handlePageSizeChange"
                     ></el-pagination>
                 </div>
@@ -823,6 +870,12 @@ const PANDORA_PALETTE = [
     "#64748b",
 ];
 import responsiveMixin from "@/utils/responsiveMixin";
+import VirtualList from "@/components/VirtualList";
+
+var ID_COL_NAME_RE = /^(sample|patient|subject|case|row|record|donor)?[_\-. ]?id$/i;
+var DECIMAL_LABEL_RE = /\.\d+/;
+var FLAGGED_PILL_INITIAL_LIMIT = 24;
+var FLAGGED_VIRTUAL_THRESHOLD = 72;
 
 var FALLBACK_PALETTE = [
     "#4f46e5",
@@ -941,6 +994,9 @@ function unwrapSummaryObject(raw) {
 
 export default {
     name: "DatasetProfiler",
+    components: {
+        VirtualList: VirtualList,
+    },
     mixins: [responsiveMixin],
     props: {
         columns: {
@@ -1008,8 +1064,9 @@ export default {
         return {
             isCompactCollapsed: !this.defaultExpanded,
             showFullInline: false,
-            showAllCandidates: false,
+            candidatesDisplayLimit: 6,
             showAllFlagged: false,
+            flaggedInitialLimit: FLAGGED_PILL_INITIAL_LIMIT,
             searchInput: "",
             searchQuery: "",
             typeFilter: "all",
@@ -1050,16 +1107,28 @@ export default {
             }
             return map;
         },
-        /** Single-pass normalization & summary stats so wide omics CSVs (10k+ cols) stay fast */
+        /** Single-pass normalization & summary stats so wide omics CSVs (30k+ cols) stay fast */
         profileBundle() {
             var rawCols = Array.isArray(this.columns) ? this.columns : [];
             var rawSum = this.rawSummaryObj;
             var knownTotalRows = rawSum ? toFiniteNumber(rawSum.total_rows) : null;
 
+            // Hoist i18n lookups outside the 30k-column loop
+            var lblCategorical = this.$t("components.DatasetProfiler.types.categorical");
+            var lblConstant = this.$t("components.DatasetProfiler.types.constant");
+            var lblTextId = this.$t("components.DatasetProfiler.types.text_id");
+            var lblBinary = this.$t("components.DatasetProfiler.types.binary");
+            var lblInteger = this.$t("components.DatasetProfiler.types.integer");
+            var lblNumeric = this.$t("components.DatasetProfiler.types.numeric");
+            var lblDate = this.$t("components.DatasetProfiler.types.date");
+            var lblBlankValue = this.$t("components.DatasetProfiler.table.blank_value");
+            var lblEmptyValue = this.$t("components.DatasetProfiler.table.empty_value");
+
             var normalized = [];
             var numCount = 0;
             var catCount = 0;
             var binCount = 0;
+            var catOrBinCount = 0;
             var idCount = 0;
             var constCount = 0;
             var highNaCount = 0;
@@ -1116,24 +1185,22 @@ export default {
                 var isBinary = rawType === "binary" || rawType === "logical" || uniqueCount === 2;
 
                 var typeBadgeKey = "categorical";
-                var typeBadgeLabel = this.$t("components.DatasetProfiler.types.categorical");
+                var typeBadgeLabel = lblCategorical;
                 if (rawType === "constant") {
                     typeBadgeKey = "constant";
-                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.constant");
+                    typeBadgeLabel = lblConstant;
                 } else if (rawType === "text_id") {
                     typeBadgeKey = "text-id";
-                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.text_id");
+                    typeBadgeLabel = lblTextId;
                 } else if (isBinary) {
                     typeBadgeKey = "binary";
-                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.binary");
+                    typeBadgeLabel = lblBinary;
                 } else if (isNumeric) {
                     typeBadgeKey = "numeric";
-                    typeBadgeLabel = rawType === "integer"
-                        ? this.$t("components.DatasetProfiler.types.integer")
-                        : this.$t("components.DatasetProfiler.types.numeric");
+                    typeBadgeLabel = rawType === "integer" ? lblInteger : lblNumeric;
                 } else if (rawType === "date" || rawType === "datetime") {
                     typeBadgeKey = "categorical";
-                    typeBadgeLabel = this.$t("components.DatasetProfiler.types.date");
+                    typeBadgeLabel = lblDate;
                 }
 
                 if (isNumeric) {
@@ -1143,6 +1210,9 @@ export default {
                 }
                 if (isBinary) {
                     binCount += 1;
+                }
+                if (!isNumeric || isBinary) {
+                    catOrBinCount += 1;
                 }
 
                 var isHighNa = naRatio > 0.3;
@@ -1168,7 +1238,7 @@ export default {
                     isIdLike = false;
                 } else if (!isNumeric && knownTotalRows && knownTotalRows >= 15 && uniqueCount !== null && uniqueCount >= knownTotalRows * 0.95) {
                     isIdLike = true;
-                } else if (!isBinary && uniqueCount !== null && uniqueCount >= 15 && /^(sample|patient|subject|case|row|record|donor)?[_\-. ]?id$/i.test(original.trim())) {
+                } else if (!isBinary && uniqueCount !== null && uniqueCount >= 15 && ID_COL_NAME_RE.test(original.trim())) {
                     isIdLike = true;
                 }
 
@@ -1182,11 +1252,13 @@ export default {
                     highNaCount += 1;
                 }
 
-                var topLevels = normalizeTopLevels(
-                    c.top_levels,
-                    this.$t("components.DatasetProfiler.table.blank_value"),
-                    this.$t("components.DatasetProfiler.table.empty_value")
-                );
+                var hasRawTopLevels =
+                    c.top_levels !== null &&
+                    typeof c.top_levels !== "undefined" &&
+                    (!Array.isArray(c.top_levels) || c.top_levels.length > 0);
+                var topLevels = hasRawTopLevels
+                    ? normalizeTopLevels(c.top_levels, lblBlankValue, lblEmptyValue)
+                    : [];
                 var topLevelsSummary = "";
                 if (topLevels.length > 0) {
                     var parts = [];
@@ -1268,13 +1340,15 @@ export default {
                     idOrConst.push(entry);
                 }
 
-                var isSparseFloat =
-                    entry.isNumeric &&
-                    naRatio > 0.5 &&
-                    Array.isArray(topLevels) &&
-                    topLevels.some(function (lv) {
-                        return lv && typeof lv.label === "string" && /\.\d+/.test(lv.label);
-                    });
+                var isSparseFloat = false;
+                if (entry.isNumeric && naRatio > 0.5 && topLevels.length > 0) {
+                    for (var sf = 0; sf < topLevels.length; sf++) {
+                        if (topLevels[sf] && typeof topLevels[sf].label === "string" && DECIMAL_LABEL_RE.test(topLevels[sf].label)) {
+                            isSparseFloat = true;
+                            break;
+                        }
+                    }
+                }
 
                 if (
                     uniqueCount !== null &&
@@ -1382,7 +1456,7 @@ export default {
                 counts: {
                     all: normalized.length,
                     numeric: numCount,
-                    catOrBin: normalized.filter(function (x) { return !x.isNumeric || x.isBinary; }).length,
+                    catOrBin: catOrBinCount,
                     flagged: flaggedAll.length,
                 },
                 summary: {
@@ -1412,10 +1486,7 @@ export default {
             return this.profileBundle.candidates;
         },
         visibleCandidates() {
-            if (this.showAllCandidates) {
-                return this.candidateTargets;
-            }
-            return this.candidateTargets.slice(0, 6);
+            return this.candidateTargets.slice(0, this.candidatesDisplayLimit);
         },
         topCompactCandidates() {
             return this.candidateTargets.slice(0, 4);
@@ -1440,11 +1511,14 @@ export default {
                 return !dismissed[String(c.position)];
             });
         },
+        useVirtualizedFlaggedList() {
+            return this.showAllFlagged && this.unDismissedFlaggedColumns.length > FLAGGED_VIRTUAL_THRESHOLD;
+        },
         visibleFlaggedColumns() {
             if (this.showAllFlagged) {
-                return this.unDismissedFlaggedColumns;
+                return this.unDismissedFlaggedColumns.slice(0, FLAGGED_VIRTUAL_THRESHOLD);
             }
-            return this.unDismissedFlaggedColumns.slice(0, 12);
+            return this.unDismissedFlaggedColumns.slice(0, this.flaggedInitialLimit);
         },
         activePendingExcludeColumns() {
             var excluded = this.excludedPosMap;
@@ -1698,7 +1772,7 @@ export default {
     watch: {
         columns() {
             this.currentPage = 1;
-            this.showAllCandidates = false;
+            this.candidatesDisplayLimit = 6;
             this.showAllFlagged = false;
             this.dismissedPositions = {};
         },
@@ -1720,6 +1794,12 @@ export default {
             if (this.showFullInline) {
                 this.isCompactCollapsed = false;
             }
+        },
+        expandCandidates() {
+            this.candidatesDisplayLimit = Math.min(this.candidateTargets.length, this.candidatesDisplayLimit + 24);
+        },
+        collapseCandidates() {
+            this.candidatesDisplayLimit = 6;
         },
         getPaletteColor(idx) {
             return this.palette[idx % this.palette.length];
@@ -2998,6 +3078,88 @@ export default {
             color: #dc2626;
         }
     }
+}
+
+.hygiene-virtual-list {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+    padding: 2px 4px;
+}
+
+.hygiene-virtual-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 6px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 11.5px;
+
+    &.is-id .hp-tag {
+        color: #4338ca;
+        background: #eef2ff;
+    }
+    &.is-const .hp-tag {
+        color: #b45309;
+        background: #fffbeb;
+    }
+    &.is-high-na .hp-tag {
+        color: #b91c1c;
+        background: #fef2f2;
+    }
+
+    .hp-tag {
+        font-size: 9.5px;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 999px;
+        text-transform: uppercase;
+        flex: 0 0 auto;
+    }
+
+    .hp-name {
+        font-weight: 600;
+        color: #1e293b;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .hp-pos {
+        font-size: 10.5px;
+        color: #94a3b8;
+        flex: 0 0 auto;
+    }
+
+    .hp-done {
+        color: #059669;
+        font-weight: 700;
+        flex: 0 0 auto;
+    }
+
+    .hp-dismiss {
+        border: 0;
+        background: transparent;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 13px;
+        line-height: 1;
+        padding: 0 2px;
+        flex: 0 0 auto;
+
+        &:hover {
+            color: #dc2626;
+        }
+    }
+}
+
+.section-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .hygiene-footer-links {

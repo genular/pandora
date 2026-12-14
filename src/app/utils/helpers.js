@@ -263,16 +263,37 @@ export function findObjectIndexByKey(dataArray, key, value) {
  * Example: const allPackagesUnique = removeDuplicateObjectsByKey(allPackages, "internal_id")
  */
 export function removeDuplicateObjectsByKey(dataArray, objKey) {
+    if (!Array.isArray(dataArray) || dataArray.length === 0) {
+        return [];
+    }
     var trimmedArray = [];
-    var values = [];
-    var value;
+    var seen = Object.create(null);
+    var seenObjects = null;
 
     for (var i = 0; i < dataArray.length; i++) {
-        value = dataArray[i][objKey];
+        var item = dataArray[i];
+        var value = item !== null && typeof item !== "undefined" ? item[objKey] : undefined;
+        var valType = typeof value;
 
-        if (values.indexOf(value) === -1) {
-            trimmedArray.push(dataArray[i]);
-            values.push(value);
+        if (value === null) {
+            if (!seen["null:"]) {
+                seen["null:"] = true;
+                trimmedArray.push(item);
+            }
+        } else if (valType === "string" || valType === "number" || valType === "boolean" || valType === "undefined") {
+            var mapKey = valType + ":" + String(value);
+            if (!seen[mapKey]) {
+                seen[mapKey] = true;
+                trimmedArray.push(item);
+            }
+        } else {
+            if (!seenObjects) {
+                seenObjects = [];
+            }
+            if (seenObjects.indexOf(value) === -1) {
+                seenObjects.push(value);
+                trimmedArray.push(item);
+            }
         }
     }
 

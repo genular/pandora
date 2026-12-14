@@ -1,0 +1,123 @@
+{
+  "utils": {
+    "error_recovery": {
+      "assistant_prompt": "Help me diagnose and fix this PANDORA error ({code}): {message}",
+      "assistant_prompt_with_detail": "Help me diagnose and fix this PANDORA error ({code}): {message}\n\nDiagnostic detail: {detail}",
+      "actions": {
+        "open_dashboard": "Open Dashboard",
+        "open_workspace": "Open Workspace",
+        "focus_outcome": "Review outcome & columns",
+        "switch_to_regression": "Switch to Regression mode",
+        "reduce_cv_folds": "Use 3-fold CV & retry",
+        "clear_group_column": "Clear blocking group column",
+        "reset_predictor_filters": "Include all predictors",
+        "apply_top_variance_cap": "Cap to top {count} highest-variance features",
+        "fix_perplexity": "Set perplexity to {value} & retry",
+        "fix_neighbors": "Set neighbors to {value} & retry",
+        "apply_median_impute": "Add medianImpute & retry",
+        "apply_nzv": "Add nzv filter & retry",
+        "increase_time_limit": "Double time limit & retry",
+        "ask_assistant": "Ask AI Assistant"
+      },
+      "codes": {
+        "DISK_FULL": {
+          "title": "Server storage is nearly full",
+          "message": "The PANDORA server does not have enough free disk space to complete this operation safely.",
+          "hint": "Delete completed tasks in the Dashboard or unused large files in Workspace, then try again."
+        },
+        "FILE_IN_ACTIVE_QUEUE": {
+          "title": "Dataset is locked by an active analysis task",
+          "hint": "Open the Dashboard to monitor, pause, or cancel the active task before modifying or removing this file."
+        },
+        "OUTCOME_SINGLE_CLASS": {
+          "title": "Outcome column has only one class",
+          "message": "The selected outcome column contains only a single unique value, so classification cannot separate groups.",
+          "hint": "Select an outcome column with at least 2 distinct classes, or inspect missing rows that may have dropped the second class."
+        },
+        "OUTCOME_TOO_MANY_CLASSES": {
+          "title": "Outcome has too many classes for classification",
+          "message": "The selected outcome column has too many distinct values for categorical classification.",
+          "hint": "If this variable is a continuous measurement, switch Outcome Mode to Continuous Regression; otherwise select a categorical grouping column."
+        },
+        "OUTCOME_RARE_CLASS_UNSPLITABLE": {
+          "title": "A rare outcome class cannot be split across folds",
+          "message": "At least one outcome class has too few samples to appear in both training and test or cross-validation folds.",
+          "hint": "Reduce cross-validation folds (for example, 3-fold CV), adjust the train/test split ratio, or merge rare classes before training."
+        },
+        "GROUP_OUTCOME_CONFOUNDED": {
+          "title": "Blocking group column is confounded with the outcome",
+          "message": "Every sample inside one or more Subject / Donor groups shares the same outcome, or too few distinct groups remain per class.",
+          "hint": "Verify that the Subject / Donor ID identifies repeated biological replicates rather than cohort labels, or clear the blocking group column."
+        },
+        "NO_VALID_PREDICTORS": {
+          "title": "No valid predictor columns remain",
+          "message": "All candidate predictor columns were excluded, constant, or non-numeric after filtering.",
+          "hint": "Include all predictors, clear overly broad exclusions, or inspect column types in the Dataset Profiler."
+        },
+        "WIDE_MATRIX_CORR_CAP": {
+          "title": "Dataset is too wide for dense correlation or ICA steps",
+          "message": "Computing full pairwise correlation or ICA matrices across thousands of features exceeds safe memory and runtime limits.",
+          "hint": "Cap predictors to the top highest-variance features or remove corr/ica from preprocessing before running."
+        },
+        "TOO_MANY_FEATURES": {
+          "title": "Feature count exceeds safe limit for this operation",
+          "message": "This dataset contains more predictor columns than this visualization or modeling step can compute interactively.",
+          "hint": "Restrict to the top highest-variance features, select a targeted feature subset, or enable zero/near-zero variance filtering."
+        },
+        "PERPLEXITY_TOO_LARGE": {
+          "title": "t-SNE perplexity is too large for this sample count",
+          "message": "Perplexity must be strictly smaller than roughly one-third of the complete sample count.",
+          "hint": "Lower perplexity to {value} (safe bound for your cohort size) or enable Auto-Tune and render again."
+        },
+        "NEIGHBORS_TOO_LARGE": {
+          "title": "UMAP neighborhood size is too large for this sample count",
+          "message": "The number of nearest neighbors must be smaller than the number of complete rows in the dataset.",
+          "hint": "Lower n_neighbors to {value} (safe bound for your cohort size) and render again."
+        },
+        "FEATURE_NA": {
+          "title": "Missing (NA) values detected in predictors",
+          "message": "One or more selected predictor columns contain missing values that this algorithm or visualization cannot handle directly.",
+          "hint": "Enable medianImpute preprocessing (fitted strictly on training folds) or exclude sparse columns."
+        },
+        "UNSUPPORTED": {
+          "title": "Input data format is unsupported by this step",
+          "message": "Non-numeric values, missing entries, or incompatible feature types prevented this analysis from running.",
+          "hint": "Add medianImpute preprocessing, exclude non-numeric metadata columns, or inspect the dataset in Data Discovery."
+        },
+        "ZERO_VARIANCE": {
+          "title": "Constant or near-zero-variance predictors detected",
+          "message": "One or more features have zero or near-zero variance, causing scaling or matrix inversion to fail.",
+          "hint": "Add nzv (near-zero-variance) filtering to preprocessing or exclude constant columns."
+        },
+        "TIMEOUT": {
+          "title": "Computation exceeded the time limit",
+          "message": "This operation did not finish within its configured per-model or request runtime budget.",
+          "hint": "Double the per-model time limit, reduce cross-validation folds/repeats, or select a smaller predictor subset."
+        },
+        "CLIENT_ABORTED": {
+          "title": "Request was cancelled",
+          "message": "The previous calculation was cancelled before finishing.",
+          "hint": "Click Retry whenever you are ready to run this calculation again."
+        },
+        "RATE_LIMITED": {
+          "title": "Server is momentarily busy",
+          "hint": "Wait a few seconds for active classroom or multi-user jobs to settle, then click Retry."
+        },
+        "NETWORK_UNREACHABLE": {
+          "title": "Unable to reach the PANDORA server",
+          "hint": "Check your network connection or server status, then click Retry."
+        },
+        "WORKER_CRASH": {
+          "title": "Compute worker stopped unexpectedly",
+          "message": "The isolated R compute worker exited unexpectedly (often due to high memory pressure or a native library crash).",
+          "hint": "Retry with fewer features, simpler preprocessing, or ask the AI Assistant to review the diagnostic detail."
+        },
+        "UNKNOWN": {
+          "title": "Operation could not be completed",
+          "message": "An unexpected error occurred while processing this request.",
+          "hint": "Expand Technical details for diagnostics, click Retry, or ask the AI Assistant for help."
+        }
+      }
+    }
+  }
+}

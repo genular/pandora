@@ -38,7 +38,7 @@
                 :summary="profileSummary"
                 :file-name="primarySelectedFileName"
                 :loading="profileLoading"
-                :error-message="profileError"
+                :error-message="''"
                 :selected-outcome-positions="selectedOutcomePositions"
                 :excluded-positions="excludedFeaturePositions"
                 :current-pre-process="selectedPreProcess"
@@ -47,6 +47,14 @@
                 @exclude-columns="handleProfileExcludeColumns"
                 @apply-preprocess="handleProfileApplyPreprocess"
             ></dataset-profiler>
+            <pandora-recovery-card
+                v-if="profileError"
+                class="file-details-recovery-card"
+                :error="profileErrorObj || profileError"
+                :context="profileRecoveryContext"
+                :compact="true"
+                @action="handleProfileRecoveryAction"
+            />
 
             <div class="setup-mode-strip">
                 <div class="mode-selector-group">
@@ -118,16 +126,12 @@
                                 popper-class="multipleDropdownSelect"
                                 v-model="selectedFeatures"
                                 multiple
+                                :collapse-tags="shouldCollapseTags(selectedFeatures)"
                                 filterable
-                                remote
                                 clearable
                                 :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor.placeholder')"
                                 value-key="position"
-                                :remote-method="
-                                    (userInput) => {
-                                        filterAvaliableFeaturesDisplay(userInput, 'selectedFeatures');
-                                    }
-                                "
+                                :filter-method="fieldFilterHandlers.selectedFeatures"
                                 :loading="loading['selectedFeatures']"
                                 @change="
                                     (selection) => {
@@ -135,12 +139,22 @@
                                     }
                                 "
                                 @focus="selectAvaliableFeaturesDisplay('selectedFeatures')"
+                                @visible-change="fieldVisibleHandlers.selectedFeatures"
                             >
                                 <el-option v-for="item in optionsByField.selectedFeatures" :key="item.position + '_selectedFeatures'" :label="item.original" :value="item">
                                     <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                                     <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                         {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                                     </span>
+                                </el-option>
+                                <el-option
+                                    v-if="truncatedMetaByField.selectedFeatures.truncated > 0"
+                                    :value="'__pandora_truncated_selectedFeatures'"
+                                    :label="''"
+                                    disabled
+                                    class="feature-opt-hint"
+                                >
+                                    <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.selectedFeatures.shown, total: truncatedMetaByField.selectedFeatures.total }) }}</span>
                                 </el-option>
                             </el-select>
                         </div>
@@ -159,17 +173,13 @@
                         popper-class="multipleDropdownSelect"
                         v-model="excludeFeatures"
                         multiple
+                        :collapse-tags="shouldCollapseTags(excludeFeatures)"
                         filterable
-                        remote
                         clearable
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.predictor_exclude.placeholder')"
                         value-key="position"
                         :disabled="!filterFeatures"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'excludeFeatures');
-                            }
-                        "
+                        :filter-method="fieldFilterHandlers.excludeFeatures"
                         :loading="loading['excludeFeatures']"
                         @change="
                             (selection) => {
@@ -177,12 +187,22 @@
                             }
                         "
                         @focus="selectAvaliableFeaturesDisplay('excludeFeatures')"
+                        @visible-change="fieldVisibleHandlers.excludeFeatures"
                     >
                         <el-option v-for="item in optionsByField.excludeFeatures" :key="item.position + '_excludeFeatures'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                             </span>
+                        </el-option>
+                        <el-option
+                            v-if="truncatedMetaByField.excludeFeatures.truncated > 0"
+                            :value="'__pandora_truncated_excludeFeatures'"
+                            :label="''"
+                            disabled
+                            class="feature-opt-hint"
+                        >
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.excludeFeatures.shown, total: truncatedMetaByField.excludeFeatures.total }) }}</span>
                         </el-option>
                     </el-select>
                 </el-col>
@@ -218,19 +238,16 @@
                         ></help-tooltip>
                     </span>
                     <el-select
+                        ref="outcomeSelect"
                         class="flud-selects"
                         v-model="selectedOutcome"
                         multiple
+                        :collapse-tags="shouldCollapseTags(selectedOutcome)"
                         filterable
-                        remote
                         clearable
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.response.placeholder')"
                         value-key="position"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'selectedOutcome');
-                            }
-                        "
+                        :filter-method="fieldFilterHandlers.selectedOutcome"
                         :loading="loading['selectedOutcome']"
                         @change="
                             (selection) => {
@@ -238,12 +255,22 @@
                             }
                         "
                         @focus="selectAvaliableFeaturesDisplay('selectedOutcome')"
+                        @visible-change="fieldVisibleHandlers.selectedOutcome"
                     >
                         <el-option v-for="item in optionsByField.selectedOutcome" :key="item.position + '_selectedOutcome'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                             </span>
+                        </el-option>
+                        <el-option
+                            v-if="truncatedMetaByField.selectedOutcome.truncated > 0"
+                            :value="'__pandora_truncated_selectedOutcome'"
+                            :label="''"
+                            disabled
+                            class="feature-opt-hint"
+                        >
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.selectedOutcome.shown, total: truncatedMetaByField.selectedOutcome.total }) }}</span>
                         </el-option>
                     </el-select>
                 </el-col>
@@ -266,16 +293,12 @@
                         v-model="selectedFormula"
                         :disabled="true"
                         multiple
+                        :collapse-tags="shouldCollapseTags(selectedFormula)"
                         filterable
-                        remote
                         clearable
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.regression.placeholder')"
                         value-key="position"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'selectedFormula');
-                            }
-                        "
+                        :filter-method="fieldFilterHandlers.selectedFormula"
                         :loading="loading['selectedFormula']"
                         @change="
                             (selection) => {
@@ -283,12 +306,22 @@
                             }
                         "
                         @focus="selectAvaliableFeaturesDisplay('selectedFormula')"
+                        @visible-change="fieldVisibleHandlers.selectedFormula"
                     >
                         <el-option v-for="item in optionsByField.selectedFormula" :key="item.position + '_selectedFormula'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                             </span>
+                        </el-option>
+                        <el-option
+                            v-if="truncatedMetaByField.selectedFormula.truncated > 0"
+                            :value="'__pandora_truncated_selectedFormula'"
+                            :label="''"
+                            disabled
+                            class="feature-opt-hint"
+                        >
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.selectedFormula.shown, total: truncatedMetaByField.selectedFormula.total }) }}</span>
                         </el-option>
                     </el-select>
                 </el-col>
@@ -310,20 +343,29 @@
                         multiple
                         :multiple-limit="1"
                         filterable
-                        remote
                         clearable
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.time_series.placeholder')"
                         value-key="position"
-                        :remote-method="handleTimeSeriesRemote"
+                        :filter-method="fieldFilterHandlers.timeSeriesDate"
                         :loading="loading['timeSeriesDate']"
                         @change="handleTimeSeriesChange"
                         @focus="selectAvaliableFeaturesDisplay('timeSeriesDate')"
+                        @visible-change="fieldVisibleHandlers.timeSeriesDate"
                     >
                         <el-option v-for="item in optionsByField.timeSeriesDate" :key="item.position + '_timeSeriesDate'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                             </span>
+                        </el-option>
+                        <el-option
+                            v-if="truncatedMetaByField.timeSeriesDate.truncated > 0"
+                            :value="'__pandora_truncated_timeSeriesDate'"
+                            :label="''"
+                            disabled
+                            class="feature-opt-hint"
+                        >
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.timeSeriesDate.shown, total: truncatedMetaByField.timeSeriesDate.total }) }}</span>
                         </el-option>
                     </el-select>
                 </el-col>
@@ -340,16 +382,12 @@
                         class="flud-selects"
                         v-model="selectedClasses"
                         multiple
+                        :collapse-tags="shouldCollapseTags(selectedClasses)"
                         filterable
-                        remote
                         clearable
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.classes.placeholder')"
                         value-key="position"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'selectedClasses');
-                            }
-                        "
+                        :filter-method="fieldFilterHandlers.selectedClasses"
                         :loading="loading['selectedClasses']"
                         @change="
                             (selection) => {
@@ -357,12 +395,22 @@
                             }
                         "
                         @focus="selectAvaliableFeaturesDisplay('selectedClasses')"
+                        @visible-change="fieldVisibleHandlers.selectedClasses"
                     >
                         <el-option v-for="item in optionsByField.selectedClasses" :key="item.position + '_selectedClasses'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                             </span>
+                        </el-option>
+                        <el-option
+                            v-if="truncatedMetaByField.selectedClasses.truncated > 0"
+                            :value="'__pandora_truncated_selectedClasses'"
+                            :label="''"
+                            disabled
+                            class="feature-opt-hint"
+                        >
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.selectedClasses.shown, total: truncatedMetaByField.selectedClasses.total }) }}</span>
                         </el-option>
                     </el-select>
                 </el-col>
@@ -423,15 +471,10 @@
                         multiple
                         :multiple-limit="1"
                         filterable
-                        remote
                         clearable
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.survival_time.placeholder')"
                         value-key="position"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'survivalTimeColumn');
-                            }
-                        "
+                        :filter-method="fieldFilterHandlers.survivalTimeColumn"
                         :loading="loading['survivalTimeColumn']"
                         @change="
                             (selection) => {
@@ -439,12 +482,22 @@
                             }
                         "
                         @focus="selectAvaliableFeaturesDisplay('survivalTimeColumn')"
+                        @visible-change="fieldVisibleHandlers.survivalTimeColumn"
                     >
                         <el-option v-for="item in optionsByField.survivalTimeColumn" :key="item.position + '_survivalTimeColumn'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                             </span>
+                        </el-option>
+                        <el-option
+                            v-if="truncatedMetaByField.survivalTimeColumn.truncated > 0"
+                            :value="'__pandora_truncated_survivalTimeColumn'"
+                            :label="''"
+                            disabled
+                            class="feature-opt-hint"
+                        >
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.survivalTimeColumn.shown, total: truncatedMetaByField.survivalTimeColumn.total }) }}</span>
                         </el-option>
                     </el-select>
                 </el-col>
@@ -466,15 +519,10 @@
                         multiple
                         :multiple-limit="1"
                         filterable
-                        remote
                         clearable
                         :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.group_column.placeholder')"
                         value-key="position"
-                        :remote-method="
-                            (userInput) => {
-                                filterAvaliableFeaturesDisplay(userInput, 'groupColumn');
-                            }
-                        "
+                        :filter-method="fieldFilterHandlers.groupColumn"
                         :loading="loading['groupColumn']"
                         @change="
                             (selection) => {
@@ -482,12 +530,22 @@
                             }
                         "
                         @focus="selectAvaliableFeaturesDisplay('groupColumn')"
+                        @visible-change="fieldVisibleHandlers.groupColumn"
                     >
                         <el-option v-for="item in optionsByField.groupColumn" :key="item.position + '_groupColumn'" :label="item.original" :value="item">
                             <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                             <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                 {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                             </span>
+                        </el-option>
+                        <el-option
+                            v-if="truncatedMetaByField.groupColumn.truncated > 0"
+                            :value="'__pandora_truncated_groupColumn'"
+                            :label="''"
+                            disabled
+                            class="feature-opt-hint"
+                        >
+                            <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.groupColumn.shown, total: truncatedMetaByField.groupColumn.total }) }}</span>
                         </el-option>
                     </el-select>
                 </el-col>
@@ -629,20 +687,29 @@
                                     multiple
                                     :multiple-limit="1"
                                     filterable
-                                    remote
                                     clearable
                                     :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.batch_column.placeholder')"
                                     value-key="position"
-                                    :remote-method="handleBatchRemote"
+                                    :filter-method="fieldFilterHandlers.batchColumn"
                                     :loading="loading['batchColumn']"
                                     @change="handleBatchChange"
                                     @focus="selectAvaliableFeaturesDisplay('batchColumn')"
+                                    @visible-change="fieldVisibleHandlers.batchColumn"
                                 >
                                     <el-option v-for="item in optionsByField.batchColumn" :key="item.position + '_batchColumn'" :label="item.original" :value="item">
                                         <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                                         <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                             {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                                         </span>
+                                    </el-option>
+                                    <el-option
+                                        v-if="truncatedMetaByField.batchColumn.truncated > 0"
+                                        :value="'__pandora_truncated_batchColumn'"
+                                        :label="''"
+                                        disabled
+                                        class="feature-opt-hint"
+                                    >
+                                        <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.batchColumn.shown, total: truncatedMetaByField.batchColumn.total }) }}</span>
                                     </el-option>
                                 </el-select>
                             </el-col>
@@ -691,22 +758,32 @@
                                     class="flud-selects"
                                     v-model="residualizeCovariates"
                                     multiple
+                                    :collapse-tags="shouldCollapseTags(residualizeCovariates)"
                                     :multiple-limit="8"
                                     filterable
-                                    remote
                                     clearable
                                     :placeholder="$t('views.apps.supervised_learning.analysis.components.FileDetails.body.nuisance_covariates.placeholder')"
                                     value-key="position"
-                                    :remote-method="handleCovariatesRemote"
+                                    :filter-method="fieldFilterHandlers.residualizeCovariates"
                                     :loading="loading['residualizeCovariates']"
                                     @change="handleCovariatesChange"
                                     @focus="selectAvaliableFeaturesDisplay('residualizeCovariates')"
+                                    @visible-change="fieldVisibleHandlers.residualizeCovariates"
                                 >
                                     <el-option v-for="item in optionsByField.residualizeCovariates" :key="item.position + '_residualizeCovariates'" :label="item.original" :value="item">
                                         <span style="float: left; padding-left: 5px">{{ item.original }}</span>
                                         <span style="float: right; color: #8492a6; font-size: 13px; padding-right: 15px">
                                             {{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.column") }}: {{ item.position }}
                                         </span>
+                                    </el-option>
+                                    <el-option
+                                        v-if="truncatedMetaByField.residualizeCovariates.truncated > 0"
+                                        :value="'__pandora_truncated_residualizeCovariates'"
+                                        :label="''"
+                                        disabled
+                                        class="feature-opt-hint"
+                                    >
+                                        <span>{{ $t("views.apps.supervised_learning.analysis.components.FileDetails.other.options_truncated_hint", { shown: truncatedMetaByField.residualizeCovariates.shown, total: truncatedMetaByField.residualizeCovariates.total }) }}</span>
                                     </el-option>
                                 </el-select>
                             </el-col>
@@ -800,17 +877,14 @@
                 </el-collapse-item>
             </el-collapse>
 
-            <div v-if="modeValidationWarnings.length > 0" class="mode-validation-warnings">
-                <el-alert
-                    v-for="(warn, wIdx) in modeValidationWarnings"
-                    :key="'mvw_' + wIdx"
-                    :title="warn"
-                    type="warning"
-                    show-icon
-                    :closable="false"
-                    class="mode-warn-alert"
-                ></el-alert>
-            </div>
+            <pandora-recovery-card
+                v-if="modeValidationRecoveryDescriptor"
+                class="mode-validation-warnings"
+                :descriptor="modeValidationRecoveryDescriptor"
+                :context="profileRecoveryContext"
+                :compact="true"
+                @action="handleModeRecoveryAction"
+            />
         </el-card>
 
         <el-dialog
@@ -846,6 +920,14 @@ import { createHashFromArrayID, findObjectIndexByKey, removeDuplicateObjectsByKe
 import { getSimonHeaderSuggest as ApiGetSimonHeaderSuggest } from "@/api/backend";
 import { getOverViewAavailableColumns } from "@/api/plots";
 import { withPlotCache } from "@/utils/plotCache";
+import { readSessionState, writeSessionState } from "@/utils/viewState";
+import {
+    getActivePersistenceUser,
+    loadUserWorkspace,
+    saveUserWorkspacePatch,
+    savePredictiveDraft,
+    clearPredictiveDraft
+} from "@/utils/workspacePersistence";
 import {
     ASSAY_PRESETS,
     buildAssayPresetMethods as buildCanonicalAssayPresetMethods,
@@ -854,6 +936,55 @@ import {
 
 var PENDING_OUTCOME_STORAGE_KEY = "pandora:pendingAnalysisOutcome";
 var PENDING_OUTCOME_TTL_MS = 60000;
+var ADVANCED_COLLAPSE_SCOPE = "analysis:advanced";
+var VALID_ADVANCED_SECTIONS = { batch: true, cv: true };
+
+function sanitizeAdvancedCollapseNames(raw) {
+    if (!Array.isArray(raw)) {
+        return [];
+    }
+    var out = [];
+    var seen = Object.create(null);
+    for (var i = 0; i < raw.length; i++) {
+        var name = typeof raw[i] === "string" ? raw[i].trim() : "";
+        if (name && VALID_ADVANCED_SECTIONS[name] && !seen[name]) {
+            seen[name] = true;
+            out.push(name);
+        }
+    }
+    return out;
+}
+
+function serializeDraftColumnNames(list, maxLen) {
+    if (!Array.isArray(list) || list.length === 0) {
+        return [];
+    }
+    var limit = typeof maxLen === "number" && maxLen > 0 ? maxLen : 500;
+    var out = [];
+    var seen = Object.create(null);
+    for (var i = 0; i < list.length && out.length < limit; i++) {
+        var item = list[i];
+        var label = "";
+        if (typeof item === "string") {
+            label = item.trim();
+        } else if (item && typeof item === "object") {
+            if (typeof item.remapped === "string" && item.remapped.toUpperCase() === "ALL") {
+                continue;
+            }
+            label =
+                typeof item.original === "string" && item.original.trim() !== ""
+                    ? item.original.trim()
+                    : typeof item.remapped === "string"
+                    ? item.remapped.trim()
+                    : "";
+        }
+        if (label && !seen[label]) {
+            seen[label] = true;
+            out.push(label);
+        }
+    }
+    return out;
+}
 
 var FEATURE_FIELDS = [
     "selectedFeatures",
@@ -915,6 +1046,10 @@ function areSameColumn(a, b) {
         Number(a.position) === Number(b.position);
 }
 
+var MAX_FEATURE_OPTIONS = 60;
+var MAX_SELECTED_ANCHORS = 15;
+var MAX_FORMULA_TERMS = 15;
+
 function createEmptyOptionsByField() {
     return {
         selectedFeatures: [],
@@ -930,8 +1065,22 @@ function createEmptyOptionsByField() {
     };
 }
 
+function createEmptyTruncatedMetaByField() {
+    var out = {};
+    for (var i = 0; i < FEATURE_FIELDS.length; i++) {
+        out[FEATURE_FIELDS[i]] = { shown: 0, total: 0, truncated: 0 };
+    }
+    return out;
+}
+
 export default {
     name: "FileDetails",
+    props: {
+        hydrating: {
+            type: Boolean,
+            default: false
+        }
+    },
     components: {
         DatasetProfiler,
         LongitudinalDeltaWorkbench: function() {
@@ -945,6 +1094,7 @@ export default {
             profileSummary: null,
             profileLoading: false,
             profileError: "",
+            profileErrorObj: null,
             showLongitudinalDialog: false,
             advancedCollapseNames: [],
             lastRepeatedCvRepeats: 2,
@@ -963,6 +1113,7 @@ export default {
             },
             /** Per-selector option arrays so searching one field never overwrites others */
             optionsByField: createEmptyOptionsByField(),
+            truncatedMetaByField: createEmptyTruncatedMetaByField(),
             regressionFormula: "",
             classificationFormula: [],
             selectedPreProcessOptions: [
@@ -1415,6 +1566,171 @@ export default {
         backwardSelection() {
             return Boolean(this.$store.getters.pandoraAnalysisBackwardSelection);
         },
+        extraction: function () {
+            return Boolean(this.$store.getters.pandoraAnalysisFilterExtraction);
+        },
+        isHydratingSetupState: function () {
+            if (this.hydrating || this._isHydratingFileDetails) {
+                return true;
+            }
+            if (
+                this.$parent &&
+                (this.$parent.isLoading ||
+                    this.$parent._isLoadingFeatures ||
+                    this.$parent.hydratingFile ||
+                    this.$parent.isHydratingSetup)
+            ) {
+                return true;
+            }
+            return false;
+        },
+        profileRecoveryContext: function () {
+            return {
+                view: "predictive_setup",
+                surface: "dataset_profile",
+                fileId: this.primarySelectedFileId,
+                allowRetry: true,
+                allowAskAssistant: true
+            };
+        },
+        modeValidationRecoveryDescriptor: function () {
+            var warnings = this.modeValidationWarnings;
+            if (!Array.isArray(warnings) || warnings.length === 0) {
+                return null;
+            }
+            var actions = [];
+            var hasRegressionModeIssue = false;
+            var hasRegressionSmallTest = false;
+            var hasSurvivalTimeConflict = false;
+            var map = this.profileColumnsMap;
+            var findProf = function (colObj) {
+                if (!colObj || typeof colObj !== "object") {
+                    return null;
+                }
+                return (
+                    map["pos:" + String(colObj.position)] ||
+                    (colObj.remapped ? map["rem:" + String(colObj.remapped)] : null) ||
+                    (colObj.original ? map["orig:" + String(colObj.original)] : null) ||
+                    null
+                );
+            };
+            var isNumericProf = function (prof) {
+                if (!prof) {
+                    return true;
+                }
+                var t = typeof prof.data_type === "string" ? prof.data_type.toLowerCase().trim() : "";
+                return t === "numeric" || t === "integer" || t === "double" || t === "float" || t === "binary" || Number(prof.valid_numeric) === 1;
+            };
+
+            if (this.outcomeMode === "regression") {
+                var outCol = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0 ? this.selectedOutcome[0] : null;
+                if (outCol) {
+                    var outProf = findProf(outCol);
+                    var uniq = outProf && typeof outProf.unique_count !== "undefined" ? Number(outProf.unique_count) : Number(outCol.unique_count);
+                    if ((outProf && !isNumericProf(outProf)) || (isFinite(uniq) && uniq > 0 && uniq < 5)) {
+                        hasRegressionModeIssue = true;
+                    }
+                }
+                if (this.profileSummary && typeof this.profileSummary.total_rows !== "undefined") {
+                    var totalRows = Number(this.profileSummary.total_rows);
+                    if (isFinite(totalRows) && totalRows > 0) {
+                        var estTest = Math.round((totalRows * (100 - Number(this.selectedPartitionSplit || 75))) / 100);
+                        if (estTest < 5 && Number(this.selectedPartitionSplit || 75) > 70) {
+                            hasRegressionSmallTest = true;
+                        }
+                    }
+                }
+            } else if (this.outcomeMode === "survival") {
+                var evCol = Array.isArray(this.selectedOutcome) && this.selectedOutcome.length > 0 ? this.selectedOutcome[0] : null;
+                var tCol = Array.isArray(this.survivalTimeColumn) && this.survivalTimeColumn.length > 0 ? this.survivalTimeColumn[0] : null;
+                if (evCol && tCol && evCol.position === tCol.position) {
+                    hasSurvivalTimeConflict = true;
+                }
+            }
+
+            if (hasRegressionModeIssue) {
+                actions.push({
+                    id: "switch_to_classification",
+                    label: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.recovery.switch_to_classification"),
+                    type: "primary",
+                    icon: "el-icon-magic-stick",
+                    primary: true
+                });
+            }
+            if (hasSurvivalTimeConflict) {
+                actions.push({
+                    id: "clear_survival_time",
+                    label: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.recovery.clear_survival_time"),
+                    type: "primary",
+                    icon: "el-icon-magic-stick",
+                    primary: true
+                });
+            }
+            if (hasRegressionSmallTest) {
+                actions.push({
+                    id: "decrease_partition",
+                    label: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.recovery.decrease_partition"),
+                    type: actions.length === 0 ? "primary" : "default",
+                    icon: "el-icon-s-operation",
+                    primary: actions.length === 0
+                });
+            }
+            actions.push({
+                id: "focus_outcome",
+                label: this.$t("utils.error_recovery.actions.focus_outcome"),
+                type: actions.length === 0 ? "primary" : "default",
+                icon: "el-icon-edit",
+                primary: actions.length === 0
+            });
+
+            return {
+                code: this.outcomeMode === "regression" ? "OUTCOME_MODE_MISMATCH" : "SURVIVAL_CONFIG_CHECK",
+                severity: "warning",
+                title: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.recovery.mode_mismatch_title"),
+                message: warnings.join(" "),
+                hint: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.recovery.mode_mismatch_hint"),
+                rawDetail: "",
+                status: 0,
+                actions: actions
+            };
+        },
+        draftPayload: function () {
+            var filterOn = Boolean(this.filterFeatures);
+            return {
+                filterFeatures: filterOn,
+                selectedFeatures: filterOn ? [] : serializeDraftColumnNames(this.selectedFeatures, 500),
+                excludeFeatures: serializeDraftColumnNames(this.excludeFeatures, 500),
+                selectedOutcome: serializeDraftColumnNames(this.selectedOutcome, 20),
+                selectedClasses: serializeDraftColumnNames(this.selectedClasses, 50),
+                selectedFormula: serializeDraftColumnNames(this.selectedFormula, 20),
+                timeSeriesDate: serializeDraftColumnNames(this.timeSeriesDate, 1),
+                survivalTimeColumn: serializeDraftColumnNames(this.survivalTimeColumn, 1),
+                groupColumn: serializeDraftColumnNames(this.groupColumn, 1),
+                batchColumn: serializeDraftColumnNames(this.batchColumn, 1),
+                batchAdjustMethod: this.batchAdjustMethod || "none",
+                residualizeCovariates: serializeDraftColumnNames(this.residualizeCovariates, 8),
+                selectedPreProcess: Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [],
+                selectedPartitionSplit: Number(this.selectedPartitionSplit) || 75,
+                modelProcessingTimeLimit: Number(this.modelProcessingTimeLimit) || 5,
+                outcomeMode: this.outcomeMode || "classification",
+                imbalanceSampling: this.imbalanceSampling || "none",
+                permuteLabels: Boolean(this.permuteLabels),
+                cvConfig: {
+                    method: this.cvMethod,
+                    folds: this.cvFolds,
+                    repeats: this.cvRepeats
+                },
+                extraction: Boolean(this.extraction),
+                backwardSelection: Boolean(this.backwardSelection)
+            };
+        },
+        draftSignature: function () {
+            try {
+                return JSON.stringify(this.draftPayload);
+            } catch (e) {
+                return "";
+            }
+        },
         permuteLabelsDisabled() {
             return this.outcomeMode !== "classification" || this.backwardSelection;
         },
@@ -1658,20 +1974,38 @@ export default {
         }
     },
     created() {
+        this._isHydratingFileDetails = true;
         this._profileCancelSource = null;
         this._profileReqSeq = 0;
         this._suggestCancelSources = Object.create(null);
         this._suggestSeq = Object.create(null);
         this._debouncedSuggest = Object.create(null);
+        this._fieldQueries = Object.create(null);
+        this._availIdxRef = null;
+        this._availIdxLen = 0;
+        this._availIdx = null;
+        this.fieldFilterHandlers = Object.create(null);
+        this.fieldVisibleHandlers = Object.create(null);
         var self = this;
+        this._debouncedSaveDraft = debounce(function () {
+            self.persistCurrentFileDraft();
+        }, 300);
         for (var i = 0; i < FEATURE_FIELDS.length; i++) {
             (function (field) {
                 self._suggestSeq[field] = 0;
+                self._fieldQueries[field] = "";
                 self._debouncedSuggest[field] = debounce(function (userInput) {
                     self.fetchHeaderSuggestions(userInput, field);
                 }, 300);
+                self.fieldFilterHandlers[field] = function (userInput) {
+                    self.filterFeatureField(userInput, field);
+                };
+                self.fieldVisibleHandlers[field] = function (visible) {
+                    self.handleFeatureDropdownVisible(visible, field);
+                };
             })(FEATURE_FIELDS[i]);
         }
+        this.hydrateAdvancedCollapseNames();
     },
     mounted() {
         this.seedAllFieldOptions();
@@ -1680,8 +2014,15 @@ export default {
         if (this.primarySelectedFileId !== null) {
             this.loadDatasetProfile(this.primarySelectedFileId);
         }
+        var self = this;
+        this.$nextTick(function () {
+            self._isHydratingFileDetails = false;
+        });
     },
     beforeDestroy() {
+        if (this._debouncedSaveDraft && typeof this._debouncedSaveDraft.clear === "function") {
+            this._debouncedSaveDraft.clear();
+        }
         if (this._profileCancelSource) {
             this._profileCancelSource.cancel("Component destroyed");
             this._profileCancelSource = null;
@@ -1698,6 +2039,120 @@ export default {
         }
     },
     methods: {
+        hydrateAdvancedCollapseNames: function () {
+            var fromSession = readSessionState(ADVANCED_COLLAPSE_SCOPE, null);
+            if (Array.isArray(fromSession)) {
+                this.advancedCollapseNames = sanitizeAdvancedCollapseNames(fromSession);
+                return;
+            }
+            var uid = getActivePersistenceUser();
+            if (uid > 0) {
+                var env = loadUserWorkspace(uid);
+                var savedNames =
+                    env &&
+                    env.predictiveSetup &&
+                    Array.isArray(env.predictiveSetup.advancedCollapseNames)
+                        ? env.predictiveSetup.advancedCollapseNames
+                        : [];
+                this.advancedCollapseNames = sanitizeAdvancedCollapseNames(savedNames);
+            }
+        },
+        expandAdvancedForStudyDesign: function (sectionNames) {
+            var requested = sanitizeAdvancedCollapseNames(sectionNames);
+            if (requested.length === 0) {
+                var hasBatch =
+                    (Array.isArray(this.batchColumn) && this.batchColumn.length > 0) ||
+                    (this.batchAdjustMethod && this.batchAdjustMethod !== "none") ||
+                    (Array.isArray(this.residualizeCovariates) && this.residualizeCovariates.length > 0);
+                var hasCustomCv =
+                    this.cvMethod !== "repeatedcv" ||
+                    Number(this.cvFolds) !== 10 ||
+                    Number(this.cvRepeats) !== 2;
+                var hasOther =
+                    (Array.isArray(this.groupColumn) && this.groupColumn.length > 0) ||
+                    (Array.isArray(this.timeSeriesDate) && this.timeSeriesDate.length > 0) ||
+                    Boolean(this.permuteLabels) ||
+                    (this.imbalanceSampling && this.imbalanceSampling !== "none");
+                if (hasBatch) {
+                    requested.push("batch");
+                }
+                if (hasCustomCv) {
+                    requested.push("cv");
+                }
+                if (hasOther && requested.length === 0) {
+                    requested = ["batch", "cv"];
+                }
+            }
+            if (requested.length === 0) {
+                return;
+            }
+            var merged = sanitizeAdvancedCollapseNames((this.advancedCollapseNames || []).concat(requested));
+            this.advancedCollapseNames = merged;
+        },
+        focusOutcomeSelect: function () {
+            var sel = this.$refs && this.$refs.outcomeSelect ? this.$refs.outcomeSelect : null;
+            if (!sel) {
+                return;
+            }
+            var el = sel.$el || sel;
+            if (el && typeof el.scrollIntoView === "function") {
+                try {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" });
+                } catch (e) {
+                    el.scrollIntoView(true);
+                }
+            }
+            if (typeof sel.focus === "function") {
+                sel.focus();
+            }
+        },
+        persistCurrentFileDraft: function () {
+            if (this.isHydratingSetupState) {
+                return;
+            }
+            var fileId = this.primarySelectedFileId;
+            var uid = getActivePersistenceUser();
+            if (!fileId || uid <= 0) {
+                return;
+            }
+            var avail = Array.isArray(this.avaliableFeatures) ? this.avaliableFeatures : [];
+            if (avail.length === 0) {
+                return;
+            }
+            var expectedHash = createHashFromArrayID(this.selectedFiles);
+            var loadedHash = this.$store.getters.pandoraAnalysisSelectedFileHash;
+            if (!expectedHash || loadedHash !== expectedHash) {
+                return;
+            }
+            savePredictiveDraft(uid, fileId, this.draftPayload);
+        },
+        handleProfileRecoveryAction: function (action) {
+            if (!action || !action.id) {
+                return;
+            }
+            if (action.id === "retry" && this.primarySelectedFileId !== null) {
+                action.handled = true;
+                this.loadDatasetProfile(this.primarySelectedFileId);
+            }
+        },
+        handleModeRecoveryAction: function (action) {
+            if (!action || !action.id) {
+                return;
+            }
+            if (action.id === "switch_to_classification") {
+                action.handled = true;
+                this.outcomeMode = "classification";
+            } else if (action.id === "clear_survival_time") {
+                action.handled = true;
+                this.survivalTimeColumn = [];
+            } else if (action.id === "decrease_partition") {
+                action.handled = true;
+                this.selectedPartitionSplit = 70;
+            } else if (action.id === "focus_outcome") {
+                action.handled = true;
+                this.focusOutcomeSelect();
+            }
+        },
         getBatchMethodShortLabel: function(method) {
             if (method === "none") {
                 return this.$t("globals.common.off");
@@ -1925,6 +2380,7 @@ export default {
                 this.profileColumns = [];
                 this.profileSummary = null;
                 this.profileError = "";
+                this.profileErrorObj = null;
                 this.profileLoading = false;
                 this.publishDatasetProfile(null, [], null);
                 return;
@@ -1947,6 +2403,7 @@ export default {
                 this.profileColumns = cachedDetails.columns;
                 this.profileSummary = cachedDetails.summary;
                 this.profileError = "";
+                this.profileErrorObj = null;
                 this.profileLoading = false;
                 this.publishDatasetProfile(fileId, cachedDetails.columns, cachedDetails.summary);
                 return;
@@ -1963,6 +2420,7 @@ export default {
 
             this.profileLoading = true;
             this.profileError = "";
+            this.profileErrorObj = null;
             var self = this;
 
             withPlotCache(
@@ -1997,6 +2455,7 @@ export default {
                         var rawSummary = response.data.message.summary || null;
                         self.profileColumns = frozenCols;
                         self.profileSummary = rawSummary && typeof rawSummary === "object" ? Object.freeze(rawSummary) : null;
+                        self.profileErrorObj = null;
                         self.publishDatasetProfile(fileId, frozenCols, self.profileSummary);
                         self.$store.dispatch("setSelectedFileDetails", {
                             id: fileId,
@@ -2006,6 +2465,7 @@ export default {
                         });
                     } else {
                         self.profileError = self.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.profile_unavailable");
+                        self.profileErrorObj = { response: response, message: self.profileError };
                     }
                     self.profileLoading = false;
                 })
@@ -2019,6 +2479,7 @@ export default {
                     self._profileCancelSource = null;
                     self.profileLoading = false;
                     self.profileError = self.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.profile_load_failed");
+                    self.profileErrorObj = error;
                 });
         },
         clearPendingOutcomeHint() {
@@ -2380,15 +2841,128 @@ export default {
                 })
             );
         },
-        seedFieldOptions(field) {
-            var currentSelected = Array.isArray(this[field]) ? this[field] : [];
-            var existing = Array.isArray(this.optionsByField[field]) ? this.optionsByField[field] : [];
-            var base = existing.length > 0 ? existing : (Array.isArray(this.avaliableFeatures) ? this.avaliableFeatures.slice(0, 50) : []);
-            var combined = currentSelected.concat(base);
-            var unique = combined.length > 0 ? removeDuplicateObjectsByKey(combined, "position") : [];
-            this.$set(this.optionsByField, field, unique);
+        shouldCollapseTags: function (list) {
+            return Array.isArray(list) && list.length > 6;
         },
-        seedAllFieldOptions() {
+        getAvailableFeaturesIndex: function () {
+            var avail = Array.isArray(this.avaliableFeatures) ? this.avaliableFeatures : [];
+            if (this._availIdxRef === avail && this._availIdxLen === avail.length && this._availIdx) {
+                return this._availIdx;
+            }
+            var len = avail.length;
+            var lowerOrig = new Array(len);
+            var lowerRem = new Array(len);
+            var posStr = new Array(len);
+            for (var i = 0; i < len; i++) {
+                var item = avail[i];
+                var orig = item && typeof item.original !== "undefined" && item.original !== null ? String(item.original).toLowerCase() : "";
+                var rem = item && typeof item.remapped !== "undefined" && item.remapped !== null ? String(item.remapped).toLowerCase() : orig;
+                lowerOrig[i] = orig;
+                lowerRem[i] = rem;
+                posStr[i] = item && typeof item.position !== "undefined" && item.position !== null ? String(item.position) : "";
+            }
+            this._availIdxRef = avail;
+            this._availIdxLen = len;
+            this._availIdx = {
+                list: avail,
+                lowerOrig: lowerOrig,
+                lowerRem: lowerRem,
+                posStr: posStr,
+            };
+            return this._availIdx;
+        },
+        buildFieldOptionWindow: function (field, query) {
+            var idx = this.getAvailableFeaturesIndex();
+            var avail = idx.list;
+            var currentSelected = Array.isArray(this[field]) ? this[field] : [];
+            var trimmed = String(query || "").trim();
+
+            if (avail.length === 0) {
+                var existing = Array.isArray(this.optionsByField[field]) ? this.optionsByField[field] : [];
+                var fallbackSelected = currentSelected.slice(0, MAX_SELECTED_ANCHORS);
+                var fallbackCombined = removeDuplicateObjectsByKey(fallbackSelected.concat(existing.slice(0, MAX_FEATURE_OPTIONS)), "position");
+                this.$set(this.optionsByField, field, fallbackCombined);
+                this.$set(this.truncatedMetaByField, field, { shown: fallbackCombined.length, total: fallbackCombined.length, truncated: 0 });
+                return false;
+            }
+
+            var matched = [];
+            var totalMatched = 0;
+            if (!trimmed) {
+                totalMatched = avail.length;
+                matched = avail.slice(0, MAX_FEATURE_OPTIONS);
+            } else {
+                var lower = trimmed.toLowerCase();
+                var lowerOrig = idx.lowerOrig;
+                var lowerRem = idx.lowerRem;
+                var posStr = idx.posStr;
+                var exactHits = [];
+                var prefixHits = [];
+                var substrHits = [];
+                for (var i = 0; i < avail.length; i++) {
+                    var origL = lowerOrig[i];
+                    var remL = lowerRem[i];
+                    var posO = origL.indexOf(lower);
+                    var posR = posO === -1 && remL !== origL ? remL.indexOf(lower) : -1;
+                    var posMatch = posO === -1 && posR === -1 && posStr[i] === lower;
+                    if (posO === -1 && posR === -1 && !posMatch) {
+                        continue;
+                    }
+                    totalMatched += 1;
+                    if (origL === lower || remL === lower || posMatch) {
+                        if (exactHits.length < MAX_FEATURE_OPTIONS) {
+                            exactHits.push(avail[i]);
+                        }
+                    } else if (posO === 0 || posR === 0) {
+                        if (prefixHits.length < MAX_FEATURE_OPTIONS) {
+                            prefixHits.push(avail[i]);
+                        }
+                    } else if (substrHits.length < MAX_FEATURE_OPTIONS) {
+                        substrHits.push(avail[i]);
+                    }
+                }
+                matched = exactHits.concat(prefixHits, substrHits);
+                if (matched.length > MAX_FEATURE_OPTIONS) {
+                    matched = matched.slice(0, MAX_FEATURE_OPTIONS);
+                }
+            }
+
+            var anchoredSelected = currentSelected.length > MAX_SELECTED_ANCHORS
+                ? currentSelected.slice(0, MAX_SELECTED_ANCHORS)
+                : currentSelected;
+            var combined = anchoredSelected.length > 0
+                ? removeDuplicateObjectsByKey(anchoredSelected.concat(matched), "position")
+                : matched;
+
+            this.$set(this.optionsByField, field, combined);
+            this.$set(this.truncatedMetaByField, field, {
+                shown: matched.length,
+                total: totalMatched,
+                truncated: Math.max(0, totalMatched - matched.length),
+            });
+            return true;
+        },
+        filterFeatureField: function (userInput, field) {
+            var q = typeof userInput === "string" ? userInput : "";
+            if (this._fieldQueries) {
+                this._fieldQueries[field] = q;
+            }
+            if (this.buildFieldOptionWindow(field, q)) {
+                return;
+            }
+            this.filterAvaliableFeaturesDisplay(q, field);
+        },
+        handleFeatureDropdownVisible: function (visible, field) {
+            if (!visible && this._fieldQueries && this._fieldQueries[field]) {
+                this._fieldQueries[field] = "";
+                this.buildFieldOptionWindow(field, "");
+            }
+        },
+        seedFieldOptions: function (field) {
+            var activeQuery = this._fieldQueries && this._fieldQueries[field] ? this._fieldQueries[field] : "";
+            this.buildFieldOptionWindow(field, activeQuery);
+        },
+        seedAllFieldOptions: function () {
             for (var i = 0; i < FEATURE_FIELDS.length; i++) {
                 this.seedFieldOptions(FEATURE_FIELDS[i]);
             }
@@ -2449,9 +3023,16 @@ export default {
                         return;
                     }
                     if (response && response.data && response.data.success === true && Array.isArray(response.data.message)) {
-                        var currentSelected = Array.isArray(this[inputType]) ? this[inputType] : [];
-                        var merged = response.data.message.concat(currentSelected);
-                        this.$set(this.optionsByField, inputType, removeDuplicateObjectsByKey(merged, "position"));
+                        var currentSelected = Array.isArray(this[inputType]) ? this[inputType].slice(0, MAX_SELECTED_ANCHORS) : [];
+                        var remoteList = response.data.message;
+                        var remoteCapped = remoteList.slice(0, MAX_FEATURE_OPTIONS);
+                        var merged = removeDuplicateObjectsByKey(currentSelected.concat(remoteCapped), "position");
+                        this.$set(this.optionsByField, inputType, merged);
+                        this.$set(this.truncatedMetaByField, inputType, {
+                            shown: remoteCapped.length,
+                            total: remoteList.length,
+                            truncated: Math.max(0, remoteList.length - remoteCapped.length),
+                        });
                     }
                     this.loading[inputType] = false;
                 })
@@ -2473,8 +3054,15 @@ export default {
                 this.fetchHeaderSuggestions(userInput, inputType);
             }
         },
-        /** On user focus display first rand 50 Features in drop-down */
+        /** On user focus display first capped features in drop-down */
         selectAvaliableFeaturesDisplay(inputType) {
+            if (Array.isArray(this.avaliableFeatures) && this.avaliableFeatures.length > 0) {
+                var curOpts = this.optionsByField[inputType] || [];
+                if (curOpts.length === 0) {
+                    this.buildFieldOptionWindow(inputType, "");
+                }
+                return;
+            }
             var currentOpts = this.optionsByField[inputType] || [];
             if (currentOpts.length <= 1) {
                 this.fetchHeaderSuggestions("", inputType);
@@ -2513,9 +3101,13 @@ export default {
                 }
                 return item;
             };
-            const selectedKeys = (selected || []).map(getFeatureKey);
+            var selectedKeySet = Object.create(null);
+            var selList = Array.isArray(selected) ? selected : [];
+            for (var sk = 0; sk < selList.length; sk++) {
+                selectedKeySet[String(getFeatureKey(selList[sk]))] = true;
+            }
 
-            for (let i = 0, l = selectors.length; i < l; i++) {
+            for (var i = 0, l = selectors.length; i < l; i++) {
                 if (selectors[i] !== variable) {
                     if (variable === "selectedOutcome" && selectors[i] === "selectedFormula") {
                         continue;
@@ -2526,10 +3118,17 @@ export default {
                     } else if (variable === "groupColumn" && selectors[i] === "batchColumn") {
                         continue;
                     }
-                    const currentList = this[selectors[i]] || [];
-                    const remaining = currentList.filter((item) => selectedKeys.indexOf(getFeatureKey(item)) === -1);
+                    var currentList = this[selectors[i]] || [];
+                    var remaining = [];
+                    for (var r = 0; r < currentList.length; r++) {
+                        if (!selectedKeySet[String(getFeatureKey(currentList[r]))]) {
+                            remaining.push(currentList[r]);
+                        }
+                    }
                     if (remaining.length !== currentList.length) {
-                        const allObjectsWithPos = remaining.every((item) => item !== null && typeof item === "object" && "position" in item);
+                        var allObjectsWithPos = remaining.every(function (item) {
+                            return item !== null && typeof item === "object" && "position" in item;
+                        });
                         this[selectors[i]] = allObjectsWithPos ? removeDuplicateObjectsByKey(remaining, "position") : remaining;
                     }
                 }
@@ -2537,8 +3136,31 @@ export default {
 
             this.checkFormula();
         },
+        formatFormulaTerms: function (list, sep, maxTerms) {
+            if (!Array.isArray(list) || list.length === 0) {
+                return "";
+            }
+            var limit = typeof maxTerms === "number" && maxTerms > 0 ? maxTerms : MAX_FORMULA_TERMS;
+            var count = Math.min(list.length, limit);
+            var parts = [];
+            for (var i = 0; i < count; i++) {
+                var item = list[i];
+                if (item && typeof item === "object") {
+                    parts.push(item.original || item.remapped || "");
+                } else if (item !== null && typeof item !== "undefined") {
+                    parts.push(String(item));
+                }
+            }
+            var joined = parts.join(sep);
+            if (list.length > limit) {
+                joined += " " + this.$t("views.apps.supervised_learning.analysis.components.FileDetails.other.formula_more_terms", {
+                    count: (list.length - limit).toLocaleString(),
+                });
+            }
+            return joined;
+        },
         checkFormula() {
-            const allExcludeFeatures = [].concat(
+            var allExcludeFeatures = [].concat(
                 this.excludeFeatures,
                 this.selectedOutcome,
                 this.selectedFormula,
@@ -2549,30 +3171,33 @@ export default {
                 this.batchColumn,
                 this.residualizeCovariates
             );
-            const allExcludeFeaturesUnique = removeDuplicateObjectsByKey(allExcludeFeatures, "position");
+            var allExcludeFeaturesUnique = removeDuplicateObjectsByKey(allExcludeFeatures, "position");
+            var rhsPredictors = this.formatFormulaTerms(this.selectedFeatures, " + ", MAX_FORMULA_TERMS);
+            var excludeSuffix =
+                this.filterFeatures === true && allExcludeFeaturesUnique.length > 0
+                    ? " - (-" + this.formatFormulaTerms(allExcludeFeaturesUnique, ", -", MAX_FORMULA_TERMS) + ")"
+                    : "";
+
             // Construct regression formula if any regression fields are selected
             if (this.selectedFeatures.length > 0 && this.selectedFormula.length > 0) {
-                this.regressionFormula = this.selectedFormula.map((i) => i.original).join(" + ") + " ~ " + this.selectedFeatures.map((i) => i.original).join(" + ");
+                this.regressionFormula =
+                    this.formatFormulaTerms(this.selectedFormula, " + ", MAX_FORMULA_TERMS) +
+                    " ~ " +
+                    rhsPredictors +
+                    excludeSuffix;
             } else {
                 this.regressionFormula = "";
             }
 
-            if (this.filterFeatures === true && allExcludeFeaturesUnique.length > 0 && this.regressionFormula !== "") {
-                this.regressionFormula += " - (-" + allExcludeFeaturesUnique.map((i) => i.original).join(", -") + ")";
-            }
-
             // Construct classification formula if any classification fields are selected
             if (this.selectedFeatures.length > 0 && this.selectedOutcome.length > 0) {
-                this.classificationFormula = [];
-                let i = 0;
-                this.selectedOutcome.forEach((outcome) => {
-                    this.classificationFormula[i] = outcome.original + " ~ " + this.selectedFeatures.map((f) => f.original).join(" + ");
-
-                    if (this.filterFeatures === true && allExcludeFeaturesUnique.length > 0) {
-                        this.classificationFormula[i] += " - (-" + allExcludeFeaturesUnique.map((f) => f.original).join(", -") + ")";
-                    }
-                    i++;
-                });
+                var clsFormulas = [];
+                for (var oi = 0; oi < this.selectedOutcome.length; oi++) {
+                    var outcome = this.selectedOutcome[oi];
+                    var outcomeLabel = outcome && outcome.original ? outcome.original : "";
+                    clsFormulas.push(outcomeLabel + " ~ " + rhsPredictors + excludeSuffix);
+                }
+                this.classificationFormula = clsFormulas;
             } else {
                 this.classificationFormula = [];
             }
@@ -2580,6 +3205,14 @@ export default {
         /** On Clear button click clear all selections (aligned with store/modules/apps.js defaults) */
         clearSelection() {
             this.clearPendingOutcomeHint();
+            if (this._debouncedSaveDraft && typeof this._debouncedSaveDraft.clear === "function") {
+                this._debouncedSaveDraft.clear();
+            }
+            var uid = getActivePersistenceUser();
+            if (uid > 0 && this.primarySelectedFileId !== null) {
+                clearPredictiveDraft(uid, this.primarySelectedFileId);
+            }
+            this._isHydratingFileDetails = true;
             this.selectedFeatures = [];
             this.excludeFeatures = [];
             this.selectedPartitionSplit = 75;
@@ -2601,8 +3234,16 @@ export default {
             this.regressionFormula = "";
             this.classificationFormula = [];
             this.optionsByField = createEmptyOptionsByField();
+            this.truncatedMetaByField = createEmptyTruncatedMetaByField();
+            this._fieldQueries = Object.create(null);
 
             this.filterFeatures = false;
+            this.seedAllFieldOptions();
+
+            var self = this;
+            this.$nextTick(function () {
+                self._isHydratingFileDetails = false;
+            });
 
             this.$message({
                 message: this.$t("views.apps.supervised_learning.analysis.components.FileDetails.messages.cleared"),
@@ -2615,6 +3256,25 @@ export default {
         }
     },
     watch: {
+        advancedCollapseNames: function (newVal) {
+            if (this._isHydratingFileDetails) {
+                return;
+            }
+            var clean = sanitizeAdvancedCollapseNames(newVal);
+            writeSessionState(ADVANCED_COLLAPSE_SCOPE, clean);
+            var uid = getActivePersistenceUser();
+            if (uid > 0) {
+                saveUserWorkspacePatch(uid, "predictiveSetup", { advancedCollapseNames: clean });
+            }
+        },
+        draftSignature: function () {
+            if (this.isHydratingSetupState) {
+                return;
+            }
+            if (this._debouncedSaveDraft) {
+                this._debouncedSaveDraft();
+            }
+        },
         backwardSelection: function(newVal) {
             if (newVal === true && this.permuteLabels) {
                 this.permuteLabels = false;
@@ -2653,9 +3313,13 @@ export default {
         },
         primarySelectedFileId: function(newId, oldId) {
             if (newId !== oldId) {
+                if (this._debouncedSaveDraft && typeof this._debouncedSaveDraft.clear === "function") {
+                    this._debouncedSaveDraft.clear();
+                }
                 this.profileColumns = [];
                 this.profileSummary = null;
                 this.profileError = "";
+                this.profileErrorObj = null;
                 this.showLongitudinalDialog = false;
                 this.publishDatasetProfile(null, [], null);
                 if (oldId !== null && newId !== null) {
@@ -2670,7 +3334,11 @@ export default {
             }
         },
         avaliableFeatures: function () {
+            this._availIdxRef = null;
+            this._availIdx = null;
+            this._fieldQueries = Object.create(null);
             this.optionsByField = createEmptyOptionsByField();
+            this.truncatedMetaByField = createEmptyTruncatedMetaByField();
             this.seedAllFieldOptions();
             var self = this;
             this.$nextTick(function () {
@@ -2827,11 +3495,12 @@ export default {
     }
 }
 
+.file-details-recovery-card {
+    margin-bottom: 12px;
+}
+
 .mode-validation-warnings {
     margin-top: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
 }
 
 .donor-leakage-banner {
@@ -3261,6 +3930,15 @@ export default {
     .el-select-dropdown__wrap {
         max-height: 471px;
     }
+}
+
+.el-select-dropdown__item.feature-opt-hint {
+    font-size: 11px;
+    color: #909399 !important;
+    text-align: center;
+    border-top: 1px solid #ebeef5;
+    margin-top: 2px;
+    cursor: default;
 }
 
 @media only screen and (max-width: 767px) {

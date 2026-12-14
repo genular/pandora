@@ -57,14 +57,32 @@ module.exports = (environment) => {
             rules: [
                 {
                     test: /\.css$/,
-                    loaders: ["style-loader", "css-loader", "resolve-url-loader"],
+                    use: [
+                        environment === "production"
+                            ? {
+                                  loader: MiniCssExtractPlugin.loader,
+                                  options: {
+                                      publicPath: "",
+                                  },
+                              }
+                            : "vue-style-loader",
+                        "css-loader",
+                        "resolve-url-loader",
+                    ],
                 },
                 {
                     test: /\.scss$/,
                     use: [
-                        {
-                            loader: "style-loader",
-                        },
+                        environment === "production"
+                            ? {
+                                  loader: MiniCssExtractPlugin.loader,
+                                  options: {
+                                      publicPath: "",
+                                  },
+                              }
+                            : {
+                                  loader: "vue-style-loader",
+                              },
                         {
                             loader: "css-loader",
                             options: {
@@ -90,13 +108,7 @@ module.exports = (environment) => {
                     loader: "vue-loader",
                     options: {
                         hotReload: false,
-                        extractCSS: environment === "production",
-                        cssSourceMap: environment === "development",
-                        loaders: {
-                            scss: ["vue-style-loader", "css-loader", "resolve-url-loader", "sass-loader"],
-                            sass: ["vue-style-loader", "css-loader", "resolve-url-loader", "sass-loader?indentedSyntax"],
-                        },
-                        transformToRequire: {
+                        transformAssetUrls: {
                             video: ["src", "poster"],
                             source: "src",
                             img: "src",
@@ -104,6 +116,11 @@ module.exports = (environment) => {
                         },
                         compilerOptions: { preserveWhitespace: false, whitespace: "condense" },
                     },
+                },
+                {
+                    test: /src[\\/]app[\\/]translations[\\/]files[\\/]translated[\\/][^\\/]+\.json$/,
+                    type: "json",
+                    use: [path.resolve(__dirname, "../src/app/translations/plugins/locale-delta-loader.js")],
                 },
                 {
                     test: /\.(js|jsx)$/,
@@ -162,8 +179,9 @@ module.exports = (environment) => {
             new MiniCssExtractPlugin({
                 // Options similar to the same options in webpackOptions.output
                 // both options are optional
-                filename: environment == "development" ? "[name].css" : "[name].[hash].css",
-                chunkFilename: environment == "development" ? "[id].css" : "[id].[hash].css",
+                filename: environment === "development" ? "[name].css" : "[name].[contenthash:8].css",
+                chunkFilename: environment === "development" ? "[name].css" : "[name].[contenthash:8].css",
+                ignoreOrder: true,
             }),
             // Prepare translations files
             new prepareMessagesPlugin(),

@@ -142,7 +142,16 @@
                 "exclude_resolve_manual": "Could not resolve column positions automatically. Please exclude them manually in the Exclude dropdown.",
                 "all_predictors_excluded": "All explicitly selected predictors were excluded. Please select at least one valid predictor column.",
                 "excluded_columns_revalidating": "Excluded 1 column. Re-validating dataset... | Excluded {count} columns. Re-validating dataset...",
-                "exclude_resolve_failed": "Failed to resolve invalid columns for exclusion."
+                "exclude_resolve_failed": "Failed to resolve invalid columns for exclusion.",
+                "switched_regression_revalidating": "Switched Outcome Mode to Continuous Regression. Re-validating dataset...",
+                "switched_regression_pick_models": "Switched Outcome Mode to Continuous Regression. Select regression-compatible algorithms in Step 2, then validate again.",
+                "reduced_cv_folds_revalidating": "Reduced cross-validation to {folds}-fold CV. Re-validating dataset...",
+                "cleared_group_column_revalidating": "Cleared Subject / Donor Group ID column. Re-validating dataset...",
+                "reset_predictors_revalidating": "Cleared excluded predictors and enabled ALL predictors. Re-validating dataset...",
+                "added_nzv_revalidating": "Added near-zero-variance filtering (nzv). Re-validating dataset...",
+                "increased_time_limit_revalidating": "Increased per-model time limit to {minutes} min. Re-validating dataset...",
+                "applied_feature_cap_revalidating": "Applied predictor cap ({count} features). Re-validating dataset...",
+                "removed_wide_corr_revalidating": "Removed wide-matrix correlation/ICA preprocessing. Re-validating dataset..."
               },
               "warnings": {
                 "incompatible_models": "Selected model(s) are incompatible with {mode} mode or outcome classes ({models}). Remove or replace disabled models in Step 2.",

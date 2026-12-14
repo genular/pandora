@@ -268,25 +268,27 @@
             class="cap-alert"
         ></el-alert>
 
-        <el-alert
-            v-if="covariatesError"
-            type="error"
-            :title="covariatesError"
-            show-icon
-            :closable="true"
+        <pandora-recovery-card
+            v-if="covariatesErrorObj || covariatesError"
+            :error="covariatesErrorObj || covariatesError"
+            :context="confCovariatesRecoveryContext"
+            :compact="true"
+            :dismissible="true"
             class="cap-alert"
-            @close="covariatesError = ''"
-        ></el-alert>
+            @dismiss="clearCovariatesError"
+            @action="handleCovariatesRecoveryAction"
+        />
 
-        <el-alert
-            v-if="auditError"
-            type="error"
-            :title="auditError"
-            show-icon
-            :closable="true"
+        <pandora-recovery-card
+            v-if="auditErrorObj || auditError"
+            :error="auditErrorObj || auditError"
+            :context="confAuditRecoveryContext"
+            :compact="true"
+            :dismissible="true"
             class="cap-alert"
-            @close="auditError = ''"
-        ></el-alert>
+            @dismiss="clearAuditError"
+            @action="handleAuditRecoveryAction"
+        />
 
         <!-- Empty / Loading / Flat-Score Diagnostic States -->
         <div
@@ -488,7 +490,7 @@
                     </div>
                     <div class="cap-chart-actions">
                         <el-button
-                            v-if="auditResult.plotSvgHash || auditResult.plotSvg"
+                            v-if="publicationHasSvg || auditResult.plotSvgHash || auditResult.plotSvg"
                             size="mini"
                             plain
                             icon="el-icon-download"
@@ -656,7 +658,7 @@
                     >
                         <div class="cap-table-scroll">
                             <el-table
-                                :data="proxyRows"
+                                :data="pagedProxyRows"
                                 size="mini"
                                 border
                                 stripe
@@ -773,6 +775,18 @@
                                     </template>
                                 </el-table-column>
                             </el-table>
+                        </div>
+                        <div v-if="proxyRows.length > 25" class="cap-table-pagination">
+                            <el-pagination
+                                background
+                                small
+                                :current-page.sync="proxyPage"
+                                :page-size.sync="proxyPageSize"
+                                :page-sizes="[25, 50, 100]"
+                                :total="proxyRows.length"
+                                :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                                @size-change="proxyPage = 1"
+                            ></el-pagination>
                         </div>
                     </el-tab-pane>
 
@@ -891,7 +905,13 @@
 import axios from "axios";
 import echarts, { PANDORA_PALETTE } from "@/utils/echartsCore";
 import { fetchConfounderAudit, downloadSavedObject } from "@/api/plots";
-import { triggerBlobDownload, downloadBase64Svg } from "@/utils/plotMedia";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    isValidPlotPayload,
+    resolvePlotMediaSlot,
+    triggerBlobDownload,
+} from "@/utils/plotMedia";
 import {
     isFigurePinned,
     togglePinFigure,
@@ -899,6 +919,10 @@ import {
     renderEchartsOptionToSvg
 } from "@/utils/figurePack";
 import { translateEstimator } from "@/utils/i18n";
+import { debounce } from "@/utils/helpers";
+import { readSessionState, writeSessionState, parsePositiveInt } from "@/utils/viewState";
+import { extractStructuredError } from "@/utils/errorRecovery";
+import responsiveMixin from "@/utils/responsiveMixin";
 
 var LOG_CLAMP_MIN = 0.02;
 var LOG_CLAMP_MAX = 50;
@@ -968,6 +992,7 @@ function clampLogVal(val) {
 
 export default {
     name: "ConfounderAuditPanel",
+    mixins: [responsiveMixin],
     props: {
         source: {
             type: String,
@@ -1023,12 +1048,19 @@ export default {
             activeTableTab: "regression",
             covariatesLoading: false,
             covariatesError: "",
+            covariatesErrorObj: null,
             covariatesMeta: null,
             auditLoading: false,
             auditError: "",
+            auditErrorObj: null,
             auditResult: null,
+            publicationBlobUrl: "",
+            publicationSvgHash: "",
+            publicationHasSvg: false,
             forestHasClamped: false,
-            packTick: 0
+            packTick: 0,
+            proxyPage: 1,
+            proxyPageSize: 25
         };
     },
     computed: {
@@ -1202,13 +1234,16 @@ export default {
             return Boolean(this.auditResult && !this.isFlatAudit);
         },
         publicationImageSrc: function() {
+            if (this.publicationBlobUrl) {
+                return this.publicationBlobUrl;
+            }
             if (!this.auditResult) {
                 return "";
             }
-            if (this.auditResult.plotPngDataUri) {
+            if (typeof this.auditResult.plotPngDataUri === "string" && isValidPlotPayload(this.auditResult.plotPngDataUri)) {
                 return String(this.auditResult.plotPngDataUri);
             }
-            if (this.auditResult.plotSvg) {
+            if (typeof this.auditResult.plotSvg === "string" && isValidPlotPayload(this.auditResult.plotSvg)) {
                 var raw = String(this.auditResult.plotSvg);
                 return raw.indexOf("data:") === 0 ? raw : "data:image/svg+xml;base64," + raw;
             }
@@ -1272,6 +1307,11 @@ export default {
                 return [];
             }
             return this.auditResult.proxyChecks;
+        },
+        pagedProxyRows: function() {
+            var rows = this.proxyRows;
+            var start = (this.proxyPage - 1) * this.proxyPageSize;
+            return rows.slice(start, start + this.proxyPageSize);
         },
         subgroupRows: function() {
             if (!this.auditResult || !Array.isArray(this.auditResult.subgroups)) {
@@ -1513,9 +1553,76 @@ export default {
         isNestedPinned: function() {
             void this.packTick;
             return isFigurePinned(this.pinBaseSignature + "|nested");
+        },
+        effectiveQueueId: function() {
+            var storeQid = this.$store && this.$store.getters ? this.$store.getters.pandoraExplorationSelectedQueueID : null;
+            var routeQid = this.$route && this.$route.query ? this.$route.query.queue : null;
+            return parsePositiveInt(storeQid) || parsePositiveInt(routeQid) || 0;
+        },
+        confStateScope: function() {
+            if (this.effectiveQueueId > 0) {
+                return "exp:q" + String(this.effectiveQueueId) + ":conf";
+            }
+            var rid = parsePositiveInt(this.resampleId);
+            if (rid !== null && rid > 0) {
+                return "exp:r" + String(rid) + ":conf";
+            }
+            return "exp:ext:conf";
+        },
+        confCovariatesRecoveryContext: function() {
+            return {
+                view: "exploration_confounder_covariates",
+                queueId: this.effectiveQueueId,
+                resampleId: Number(this.resampleId) || 0,
+                modelId: this.resolvedModelId,
+                source: this.source,
+                outcomeMode: this.resolvedOutcomeMode,
+                allowRetry: Boolean(this.isInputReady)
+            };
+        },
+        confAuditRecoveryContext: function() {
+            return {
+                view: "exploration_confounder_audit",
+                queueId: this.effectiveQueueId,
+                resampleId: Number(this.resampleId) || 0,
+                modelId: this.resolvedModelId,
+                source: this.source,
+                outcomeMode: this.resolvedOutcomeMode,
+                covariates: this.selectedCovariates.slice(0, 8),
+                allowRetry: Boolean(this.canRunAudit)
+            };
         }
     },
     watch: {
+        confStateScope: function(newScope, oldScope) {
+            if (newScope && newScope !== oldScope) {
+                this.hydrateConfState();
+            }
+        },
+        selectedCovariates: function() {
+            this.schedulePersistConfState();
+        },
+        includePredictors: function() {
+            this.schedulePersistConfState();
+        },
+        scoreScale: function() {
+            this.schedulePersistConfState();
+        },
+        robustSE: function() {
+            this.schedulePersistConfState();
+        },
+        stratifyNumeric: function() {
+            this.schedulePersistConfState();
+        },
+        viewMode: function() {
+            this.schedulePersistConfState();
+        },
+        activeTableTab: function() {
+            this.schedulePersistConfState();
+        },
+        proxyRows: function() {
+            this.proxyPage = 1;
+        },
         modelId: function(nextVal) {
             if (isFiniteNumber(nextVal) && Number(nextVal) > 0) {
                 this.activeModelId = Number(nextVal);
@@ -1537,12 +1644,22 @@ export default {
         }
     },
     created: function() {
+        this._blobRegistry = createBlobRegistry();
+        this._renderEpoch = 0;
+        this._isDestroyed = false;
+        this._isHydratingConf = false;
+        this._restoredCovariates = [];
         this._covCancelSource = null;
         this._auditCancelSource = null;
         this._forestChart = null;
         this._nestedChart = null;
         this._forestOption = null;
         this._nestedOption = null;
+        var self = this;
+        this._debouncedPersistConf = debounce(function() {
+            self.persistConfState();
+        }, 200);
+        this.hydrateConfState();
         this.syncActiveModelId();
     },
     mounted: function() {
@@ -1563,7 +1680,15 @@ export default {
         this.loadCovariates();
     },
     beforeDestroy: function() {
+        this._isDestroyed = true;
+        this._renderEpoch += 1;
         this.cancelRequests();
+        if (this._debouncedPersistConf && typeof this._debouncedPersistConf.clear === "function") {
+            this._debouncedPersistConf.clear();
+        }
+        if (this._blobRegistry) {
+            this._blobRegistry.revokeAll();
+        }
         if (this._unsubPack) {
             this._unsubPack();
             this._unsubPack = null;
@@ -1579,6 +1704,90 @@ export default {
         this.disposeCharts();
     },
     methods: {
+        hydrateConfState: function() {
+            var scope = this.confStateScope;
+            if (!scope) {
+                return;
+            }
+            var saved = readSessionState(scope, null);
+            if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+                return;
+            }
+            this._isHydratingConf = true;
+            if (Array.isArray(saved.selectedCovariates)) {
+                var cleanCovs = saved.selectedCovariates
+                    .filter(function(item) {
+                        return typeof item === "string" && item.trim() !== "";
+                    })
+                    .slice(0, 8);
+                this._restoredCovariates = cleanCovs.slice();
+                this.selectedCovariates = cleanCovs;
+            }
+            if (typeof saved.includePredictors === "boolean") {
+                this.includePredictors = saved.includePredictors;
+            }
+            if (typeof saved.scoreScale === "string" && saved.scoreScale.trim() !== "") {
+                this.scoreScale = saved.scoreScale.trim();
+            }
+            if (typeof saved.robustSE === "boolean") {
+                this.robustSE = saved.robustSE;
+            }
+            if (typeof saved.stratifyNumeric === "string" && saved.stratifyNumeric.trim() !== "") {
+                this.stratifyNumeric = saved.stratifyNumeric.trim();
+            }
+            if (saved.viewMode === "interactive" || saved.viewMode === "publication") {
+                this.viewMode = saved.viewMode;
+            }
+            if (saved.activeTableTab === "regression" || saved.activeTableTab === "proxy" || saved.activeTableTab === "subgroups") {
+                this.activeTableTab = saved.activeTableTab;
+            }
+            var self = this;
+            this.$nextTick(function() {
+                self._isHydratingConf = false;
+            });
+        },
+        schedulePersistConfState: function() {
+            if (this._isHydratingConf || !this.confStateScope) {
+                return;
+            }
+            if (this._debouncedPersistConf) {
+                this._debouncedPersistConf();
+            } else {
+                this.persistConfState();
+            }
+        },
+        persistConfState: function() {
+            if (this._isHydratingConf || !this.confStateScope) {
+                return;
+            }
+            writeSessionState(this.confStateScope, {
+                selectedCovariates: Array.isArray(this.selectedCovariates) ? this.selectedCovariates.slice(0, 8) : [],
+                includePredictors: Boolean(this.includePredictors),
+                scoreScale: this.scoreScale || "sd",
+                robustSE: Boolean(this.robustSE),
+                stratifyNumeric: this.stratifyNumeric || "median",
+                viewMode: this.viewMode === "publication" ? "publication" : "interactive",
+                activeTableTab: this.activeTableTab || "regression"
+            });
+        },
+        clearCovariatesError: function() {
+            this.covariatesError = "";
+            this.covariatesErrorObj = null;
+        },
+        clearAuditError: function() {
+            this.auditError = "";
+            this.auditErrorObj = null;
+        },
+        handleCovariatesRecoveryAction: function(action) {
+            if (action && action.id === "retry") {
+                this.loadCovariates();
+            }
+        },
+        handleAuditRecoveryAction: function(action) {
+            if (action && action.id === "retry") {
+                this.runAudit(false);
+            }
+        },
         isFiniteNum: isFiniteNumber,
         formatFixed: fmtFixed,
         formatP: fmtPValue,
@@ -1752,16 +1961,60 @@ export default {
         handleScoreColumnChange: function() {
             this.loadCovariates();
         },
+        clearPublicationBlob: function() {
+            this._renderEpoch += 1;
+            if (this._blobRegistry) {
+                this._blobRegistry.revokeAll();
+            }
+            this.publicationBlobUrl = "";
+            this.publicationSvgHash = "";
+            this.publicationHasSvg = false;
+        },
+        resolveAuditMedia: function(msg) {
+            var self = this;
+            var epoch = ++this._renderEpoch;
+            var nextRegistry = createBlobRegistry();
+            if (!msg || typeof msg !== "object") {
+                this.clearPublicationBlob();
+                return;
+            }
+            var rawPng = typeof msg.plotPng !== "undefined" ? msg.plotPng : msg.plotPngDataUri;
+            resolvePlotMediaSlot(rawPng, msg.plotSvg, nextRegistry)
+                .then(function(slot) {
+                    if (self._isDestroyed || epoch !== self._renderEpoch) {
+                        nextRegistry.revokeAll();
+                        return;
+                    }
+                    if (self._blobRegistry) {
+                        self._blobRegistry.revokeAll(450);
+                    }
+                    self._blobRegistry = nextRegistry;
+                    self.publicationBlobUrl = slot.url || "";
+                    self.publicationSvgHash = slot.svgHash || "";
+                    self.publicationHasSvg = Boolean(slot.hasSvg);
+                })
+                .catch(function() {
+                    nextRegistry.revokeAll();
+                });
+        },
         loadCovariates: function() {
             this.cancelRequests();
             this.auditResult = null;
+            this.clearPublicationBlob();
             this.auditError = "";
+            this.auditErrorObj = null;
             this.covariatesError = "";
+            this.covariatesErrorObj = null;
             this.disposeCharts();
 
             if (!this.isInputReady) {
                 this.covariatesMeta = null;
+                this._isHydratingConf = true;
                 this.selectedCovariates = [];
+                var selfNotReady = this;
+                this.$nextTick(function() {
+                    selfNotReady._isHydratingConf = false;
+                });
                 this.covariatesLoading = false;
                 return;
             }
@@ -1808,9 +2061,15 @@ export default {
                     if (!data || data.success === false || !data.message || typeof data.message !== "object") {
                         self.covariatesMeta = null;
                         self.selectedCovariates = [];
-                        self.covariatesError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.load_covariates_failed");
+                        var covFailMsg = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.load_covariates_failed");
+                        self.covariatesErrorObj = extractStructuredError(
+                            { response: resp, message: covFailMsg },
+                            self.confCovariatesRecoveryContext
+                        );
+                        self.covariatesError = self.covariatesErrorObj.message || covFailMsg;
                         return;
                     }
+                    self.covariatesErrorObj = null;
                     var msg = data.message;
                     self.covariatesMeta = msg;
 
@@ -1841,7 +2100,13 @@ export default {
                         }
                     }
 
-                    var retained = self.selectedCovariates.filter(function(k) {
+                    var candidatePrev =
+                        Array.isArray(self.selectedCovariates) && self.selectedCovariates.length > 0
+                            ? self.selectedCovariates
+                            : Array.isArray(self._restoredCovariates)
+                            ? self._restoredCovariates
+                            : [];
+                    var retained = candidatePrev.filter(function(k) {
                         return Boolean(eligibleMap[k]);
                     });
                     if (retained.length > 0) {
@@ -1849,6 +2114,7 @@ export default {
                     } else {
                         self.selectedCovariates = recommendedKeys.slice(0, 3);
                     }
+                    self._restoredCovariates = [];
                 })
                 .catch(function(err) {
                     if (self._covCancelSource === cancelSrc) {
@@ -1857,8 +2123,10 @@ export default {
                     if (axios.isCancel(err) || self._covCancelSource !== cancelSrc) {
                         return;
                     }
+                    var covErrObj = extractStructuredError(err, self.confCovariatesRecoveryContext);
+                    self.covariatesErrorObj = covErrObj;
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.covariatesError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.fetch_covariates_failed");
+                    self.covariatesError = covErrObj.message || errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.fetch_covariates_failed");
                 });
         },
         runAudit: function(forceRefresh) {
@@ -1877,6 +2145,7 @@ export default {
             this._auditCancelSource = cancelSrc;
             this.auditLoading = true;
             this.auditError = "";
+            this.auditErrorObj = null;
 
             var payload = {
                 action: "audit",
@@ -1921,10 +2190,17 @@ export default {
                     self.auditLoading = false;
                     var data = resp && resp.data ? resp.data : null;
                     if (!data || data.success === false || !data.message || typeof data.message !== "object") {
-                        self.auditError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.audit_failed");
+                        var audFailMsg = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.audit_failed");
+                        self.auditErrorObj = extractStructuredError(
+                            { response: resp, message: audFailMsg },
+                            self.confAuditRecoveryContext
+                        );
+                        self.auditError = self.auditErrorObj.message || audFailMsg;
                         return;
                     }
+                    self.auditErrorObj = null;
                     self.auditResult = data.message;
+                    self.resolveAuditMedia(data.message);
                     self.viewMode = "interactive";
                     self.$nextTick(function() {
                         if (self.hasNonFlatAudit) {
@@ -1941,8 +2217,10 @@ export default {
                     if (axios.isCancel(err) || self._auditCancelSource !== cancelSrc) {
                         return;
                     }
+                    var audErrObj = extractStructuredError(err, self.confAuditRecoveryContext);
+                    self.auditErrorObj = audErrObj;
                     var errMsg = err && err.response && err.response.data && (err.response.data.error || err.response.data.message);
-                    self.auditError = errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.execute_audit_failed");
+                    self.auditError = audErrObj.message || errMsg || (err && err.message) || self.$t("views.apps.supervised_learning.exploration.components.ConfounderAuditPanel.messages.execute_audit_failed");
                 });
         },
         ensureChartInstance: function(propName, el) {
@@ -2546,10 +2824,12 @@ export default {
             }
             var suffix = this.source === "external" ? "external" : "r" + String(this.resampleId || 0);
             var fname = "pandora_confounder_audit_" + suffix + ".svg";
-            if (this.auditResult.plotSvgHash) {
+            if (this.publicationSvgHash) {
+                downloadPlotSvgAsset(this.publicationSvgHash, fname);
+            } else if (this.auditResult.plotSvg && isValidPlotPayload(this.auditResult.plotSvg)) {
+                downloadPlotSvgAsset(this.auditResult.plotSvg, fname);
+            } else if (this.auditResult.plotSvgHash) {
                 downloadSavedObject(this.auditResult.plotSvgHash, fname).catch(function() {});
-            } else if (this.auditResult.plotSvg) {
-                downloadBase64Svg(this.auditResult.plotSvg, fname);
             }
         }
     }
@@ -3067,6 +3347,12 @@ export default {
 
 .confounder-audit-panel /deep/ .cap-row-proxy-flag td {
     background-color: #fffbeb !important;
+}
+
+.cap-table-pagination {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
 }
 
 @media (max-width: 1024px) {

@@ -184,15 +184,16 @@
                 </el-button>
             </div>
 
-            <el-alert
-                v-if="errorMessage"
+            <pandora-recovery-card
+                v-if="errorObj || errorMessage"
                 key="bva-error-alert"
-                :title="errorMessage"
-                type="error"
-                show-icon
-                closable
+                :error="errorObj || errorMessage"
+                :context="bvaRecoveryContext"
+                :compact="true"
+                :dismissible="true"
                 class="bva-alert-gap"
-                @close="errorMessage = ''"
+                @dismiss="clearAuditError"
+                @action="handleRecoveryAction"
             />
         </div>
 
@@ -567,6 +568,8 @@ import {
 import { downloadTextBlob } from "@/utils/plotMedia";
 import { fetchBatchVarianceAudit } from "@/api/plots";
 import { translateBatchMethod } from "@/utils/i18n";
+import { readSessionState, writeSessionState, parsePositiveInt } from "@/utils/viewState";
+import { extractStructuredError } from "@/utils/errorRecovery";
 
 var PENDING_OUTCOME_KEY = "pandora:pendingAnalysisOutcome";
 var RESIDUAL_COLOR = "#cbd5e1";
@@ -717,6 +720,7 @@ export default {
 
             loading: false,
             errorMessage: "",
+            errorObj: null,
             result: null,
             figurePackTick: 0
         };
@@ -1221,6 +1225,22 @@ export default {
                 return false;
             }
             return isFigurePinned(this.pcaSignature);
+        },
+        bvaStateScope: function() {
+            var fid = parsePositiveInt(this.fileId);
+            return fid !== null ? "disc:bva:f" + String(fid) : "";
+        },
+        bvaRecoveryContext: function() {
+            return {
+                view: "discovery_batch_variance_audit",
+                fileId: this.fileId,
+                fileName: this.fileName || "",
+                selectedFactors: this.selectedFactors.slice(),
+                batchColumn: this.batchColumn || "",
+                outcomeColumn: this.outcomeColumn || "",
+                previewMethod: this.previewMethod,
+                allowRetry: Boolean(this.canRunAudit)
+            };
         }
     },
     watch: {
@@ -1236,14 +1256,43 @@ export default {
         fileId: function(newVal, oldVal) {
             if (newVal !== oldVal) {
                 this.cancelAuditRequest();
+                this._isHydratingState = true;
                 this.selectedFactors = [];
                 this.batchColumn = "";
                 this.outcomeColumn = "";
+                this.previewMethod = "eb_combat";
+                this.permutations = 199;
                 this.pcaColorBy = "batch";
                 this.result = null;
                 this.errorMessage = "";
+                this.errorObj = null;
                 this.disposeAllCharts();
+                this.hydrateAuditState();
             }
+        },
+        factorCandidateColumns: function(cols) {
+            if (!Array.isArray(cols) || cols.length === 0) {
+                return;
+            }
+            this.pruneSelectionsToCandidates(cols);
+        },
+        selectedFactors: function() {
+            this.persistAuditState();
+        },
+        batchColumn: function() {
+            this.persistAuditState();
+        },
+        outcomeColumn: function() {
+            this.persistAuditState();
+        },
+        previewMethod: function() {
+            this.persistAuditState();
+        },
+        permutations: function() {
+            this.persistAuditState();
+        },
+        pcaColorBy: function() {
+            this.persistAuditState();
         }
     },
     created: function() {
@@ -1254,10 +1303,12 @@ export default {
         this._cancelSource = null;
         this._reqSeq = 0;
         this._isDestroyed = false;
+        this._isHydratingState = false;
         var self = this;
         this._unsubFigurePack = subscribeFigurePack(function() {
             self.figurePackTick += 1;
         });
+        this.hydrateAuditState();
     },
     mounted: function() {
         window.addEventListener("resize", this.handleWindowResize);
@@ -1280,6 +1331,85 @@ export default {
         this.disposeAllCharts();
     },
     methods: {
+        hydrateAuditState: function() {
+            this._isHydratingState = true;
+            var scope = this.bvaStateScope;
+            var saved = scope ? readSessionState(scope, null) : null;
+            if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+                if (Array.isArray(saved.selectedFactors)) {
+                    this.selectedFactors = saved.selectedFactors
+                        .filter(function(item) {
+                            return typeof item === "string" && item.trim() !== "";
+                        })
+                        .slice(0, 8);
+                }
+                if (typeof saved.batchColumn === "string") {
+                    this.batchColumn = saved.batchColumn;
+                }
+                if (typeof saved.outcomeColumn === "string") {
+                    this.outcomeColumn = saved.outcomeColumn;
+                }
+                if (typeof saved.previewMethod === "string" && METHOD_CODES.indexOf(saved.previewMethod) !== -1) {
+                    this.previewMethod = saved.previewMethod;
+                }
+                var savedPerms = toFiniteNumber(saved.permutations);
+                if (savedPerms !== null && savedPerms >= 19 && savedPerms <= 999) {
+                    this.permutations = Math.round(savedPerms);
+                }
+                if (saved.pcaColorBy === "batch" || saved.pcaColorBy === "outcome") {
+                    this.pcaColorBy = saved.pcaColorBy;
+                }
+                if (Array.isArray(this.factorCandidateColumns) && this.factorCandidateColumns.length > 0) {
+                    this.pruneSelectionsToCandidates(this.factorCandidateColumns);
+                }
+            }
+            var self = this;
+            this.$nextTick(function() {
+                self._isHydratingState = false;
+            });
+        },
+        pruneSelectionsToCandidates: function(cols) {
+            var validSet = Object.create(null);
+            for (var i = 0; i < cols.length; i++) {
+                if (cols[i] && cols[i].name) {
+                    validSet[cols[i].name] = true;
+                }
+            }
+            var filteredFactors = this.selectedFactors.filter(function(f) {
+                return Boolean(validSet[f]);
+            });
+            if (filteredFactors.length !== this.selectedFactors.length) {
+                this.selectedFactors = filteredFactors;
+            }
+            if (this.batchColumn && !validSet[this.batchColumn]) {
+                this.batchColumn = "";
+            }
+            if (this.outcomeColumn && !validSet[this.outcomeColumn]) {
+                this.outcomeColumn = "";
+            }
+        },
+        persistAuditState: function() {
+            if (this._isHydratingState || !this.bvaStateScope) {
+                return;
+            }
+            writeSessionState(this.bvaStateScope, {
+                selectedFactors: this.selectedFactors.slice(0, 8),
+                batchColumn: this.batchColumn || "",
+                outcomeColumn: this.outcomeColumn || "",
+                previewMethod: this.previewMethod,
+                permutations: Number(this.permutations) || 199,
+                pcaColorBy: this.pcaColorBy === "outcome" ? "outcome" : "batch"
+            });
+        },
+        clearAuditError: function() {
+            this.errorMessage = "";
+            this.errorObj = null;
+        },
+        handleRecoveryAction: function(action) {
+            if (action && action.id === "retry") {
+                this.runAudit();
+            }
+        },
         ensureFactorIncluded: function(colName) {
             if (!colName) {
                 return;
@@ -1317,6 +1447,7 @@ export default {
             var reqId = this._reqSeq;
             this.loading = true;
             this.errorMessage = "";
+            this.errorObj = null;
 
             var payload = {
                 selectedFileID: this.fileId,
@@ -1341,8 +1472,13 @@ export default {
                         self.errorMessage = body && typeof body.message === "string"
                             ? body.message
                             : self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.compute_failed");
+                        self.errorObj = extractStructuredError(
+                            { response: resp, message: self.errorMessage },
+                            self.bvaRecoveryContext
+                        );
                         return;
                     }
+                    self.errorObj = null;
                     self.result = body.message;
                     if (!self.hasOutcomeColors) {
                         self.pcaColorBy = "batch";
@@ -1360,6 +1496,7 @@ export default {
                     self._cancelSource = null;
                     self.loading = false;
                     self.errorMessage = extractApiError(err, self.$t("views.apps.unsupervised_learning.editing.components.BatchVarianceAuditPanel.messages.compute_error"));
+                    self.errorObj = extractStructuredError(err, self.bvaRecoveryContext);
                 });
         },
         openInSimon: function() {

@@ -285,38 +285,59 @@
                     :loading="loadingPlot"
                     :loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.loading_text')"
                     :error-message="plotErrorMessage"
+                    :error-object="plotErrorObj"
+                    :error-context="rocRecoveryContext"
                     :empty-title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.title')"
                     :empty-description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.description')"
                     :show-empty-action="true"
                     :empty-action-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.action')"
                     @cancel="cancelPlotRequest"
                     @generate="redrawImage(false)"
+                    @recovery-action="handlePlotRecoveryAction"
                 ></plot-viewer>
             </div>
 
             <!-- Main Visual Diagnostic Stage -->
-            <div v-else key="roc-main-stage" v-loading="loadingPlot" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.updating_text')">
+            <div v-else key="roc-main-stage">
+                <pandora-recovery-card
+                    v-if="(plotErrorObj || plotErrorMessage) && !loadingPlot"
+                    :error="plotErrorObj || plotErrorMessage"
+                    :context="rocRecoveryContext"
+                    :compact="true"
+                    :dismissible="true"
+                    style="margin-bottom: 12px;"
+                    @dismiss="clearRocPlotError"
+                    @action="handlePlotRecoveryAction"
+                />
                 <!-- Interactive Stage (Single Partition or Side-by-Side Testing vs Training) -->
-                <div v-if="effectiveStageMode !== 'publication'" key="roc-stage-interactive" class="roc-interactive-grid" :class="{ 'is-dual': evalViewMode === 'side-by-side' }">
-                    <div v-for="partKey in visiblePartitions" :key="'ic-part-' + partKey" class="roc-stage-col">
-                        <roc-interactive-chart
-                            :mode="resolvedPlotMode"
-                            :sub-view="activeDiagnosticView"
-                            :partition="partKey"
-                            :structured="structuredData"
-                            :pr-curves-raw="rawResponseData ? rawResponseData.prCurves : null"
-                            :threshold-raw="rawResponseData ? rawResponseData.thresholdExplorer : null"
-                            :delong-raw="rawResponseData ? rawResponseData.delongCI : null"
-                            :active-model="activeModelKey"
-                            :overlay-models="overlayModels && activeDiagnosticView !== 'cutoff'"
-                            :target-class="activeTargetClass"
-                            :cutoff-threshold="cutoffThreshold"
-                            :queue-id="effectiveQueueId"
-                            :resample-id="Number(selectedFeatureSetId) || 0"
-                            @select-threshold="handleInteractiveThresholdSelect"
-                            @explain-sample="handleExplainSampleInShapley"
-                            @explain-feature="handleExplainFeatureInPdp"
-                        ></roc-interactive-chart>
+                <div v-if="effectiveStageMode !== 'publication'" key="roc-stage-interactive" class="roc-interactive-stage">
+                    <div v-if="loadingPlot" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                        <span class="pandora-refresh-pill">
+                            <i class="el-icon-loading" aria-hidden="true"></i>
+                            <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.empty.updating_text") }}</span>
+                        </span>
+                    </div>
+                    <div class="roc-interactive-grid" :class="{ 'is-dual': evalViewMode === 'side-by-side', 'pandora-stage-refreshing': loadingPlot }">
+                        <div v-for="partKey in visiblePartitions" :key="'ic-part-' + partKey" class="roc-stage-col">
+                            <roc-interactive-chart
+                                :mode="resolvedPlotMode"
+                                :sub-view="activeDiagnosticView"
+                                :partition="partKey"
+                                :structured="structuredData"
+                                :pr-curves-raw="rawResponseData ? rawResponseData.prCurves : null"
+                                :threshold-raw="rawResponseData ? rawResponseData.thresholdExplorer : null"
+                                :delong-raw="rawResponseData ? rawResponseData.delongCI : null"
+                                :active-model="activeModelKey"
+                                :overlay-models="overlayModels && activeDiagnosticView !== 'cutoff'"
+                                :target-class="activeTargetClass"
+                                :cutoff-threshold="cutoffThreshold"
+                                :queue-id="effectiveQueueId"
+                                :resample-id="Number(selectedFeatureSetId) || 0"
+                                @select-threshold="handleInteractiveThresholdSelect"
+                                @explain-sample="handleExplainSampleInShapley"
+                                @explain-feature="handleExplainFeatureInPdp"
+                            ></roc-interactive-chart>
+                        </div>
                     </div>
                 </div>
 
@@ -344,6 +365,9 @@
                             :title="getPublicationViewerTitle(partKey)"
                             :filename="'eval_' + resolvedPlotMode + '_' + partKey + '_' + (overlayModels ? 'comparison' : activeModelKey)"
                             :loading="loadingPlot"
+                            :error-message="plotErrorMessage"
+                            :error-object="plotErrorObj"
+                            :error-context="rocRecoveryContext"
                             :show-svg-download="Boolean(resolvePublicationSvg(partKey))"
                             :resolve-svg="buildPublicationSvgGetter(partKey)"
                             stage="exploration"
@@ -351,6 +375,8 @@
                             :cached-at="plotCachedAt"
                             compact
                             @cancel="cancelPlotRequest"
+                            @generate="redrawImage(true)"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="redrawImage(true)"
                             @download-svg="downloadPublicationSvg(partKey)"
                         ></plot-viewer>
@@ -452,10 +478,10 @@
                             </span>
                         </div>
 
-                        <el-table :data="filteredHoldoutSampleRows" size="mini" border stripe max-height="260" style="width: 100%;">
-                            <el-table-column prop="sampleId" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sample_id')" width="120" sortable></el-table-column>
-                            <el-table-column prop="trueClass" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.observed_class')" min-width="115" sortable></el-table-column>
-                            <el-table-column prop="predProb" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.p_positive')" width="115" align="center" sortable>
+                        <el-table :data="pagedHoldoutSampleRows" size="mini" border stripe max-height="260" style="width: 100%;" @sort-change="handleHoldoutSortChange">
+                            <el-table-column prop="sampleId" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sample_id')" width="120" sortable="custom"></el-table-column>
+                            <el-table-column prop="trueClass" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.observed_class')" min-width="115" sortable="custom"></el-table-column>
+                            <el-table-column prop="predProb" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.p_positive')" width="115" align="center" sortable="custom">
                                 <template slot-scope="scope">
                                     <strong>{{ formatEvalNum(scope.row.predProb, 3) }}</strong>
                                 </template>
@@ -482,6 +508,18 @@
                                 </template>
                             </el-table-column>
                         </el-table>
+                        <div v-if="filteredHoldoutSampleRows.length > 25" class="roc-table-pagination">
+                            <el-pagination
+                                background
+                                small
+                                :current-page.sync="holdoutPage"
+                                :page-size.sync="holdoutPageSize"
+                                :page-sizes="[25, 50, 100]"
+                                :total="filteredHoldoutSampleRows.length"
+                                :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                                @size-change="holdoutPage = 1"
+                            ></el-pagination>
+                        </div>
                     </div>
                 </div>
 
@@ -492,7 +530,7 @@
                             <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.pairwise_delong_header", { partition: getPartitionLabel(primaryEvalPartition) }) }}</span>
                             <el-tag size="mini" type="info" effect="plain">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.positive_tag", { className: activeTargetClass }) }}</el-tag>
                         </div>
-                        <el-table :data="pairwiseDeLongRows" size="mini" border stripe max-height="240" style="width: 100%;">
+                        <el-table :data="pagedPairwiseDeLongRows" size="mini" border stripe max-height="240" style="width: 100%;">
                             <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.model_comparison')" min-width="165">
                                 <template slot-scope="scope">
                                     <strong>{{ scope.row.modelA }}</strong> {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.vs_label") }} <span>{{ scope.row.modelB }}</span>
@@ -534,13 +572,25 @@
                                 </template>
                             </el-table-column>
                         </el-table>
+                        <div v-if="pairwiseDeLongRows.length > 25" class="roc-table-pagination">
+                            <el-pagination
+                                background
+                                small
+                                :current-page.sync="pairwiseDeLongPage"
+                                :page-size.sync="pairwiseDeLongPageSize"
+                                :page-sizes="[25, 50, 100]"
+                                :total="pairwiseDeLongRows.length"
+                                :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                                @size-change="pairwiseDeLongPage = 1"
+                            ></el-pagination>
+                        </div>
                     </el-card>
 
                     <el-card v-if="deduplicatedDelongRows.length > 0" shadow="never" class="mode-metrics-card">
                         <div slot="header" class="mode-metrics-header">
                             <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.delong_summary_header") }}</span>
                         </div>
-                        <el-table :data="deduplicatedDelongRows" size="mini" border stripe max-height="240" style="width: 100%;">
+                        <el-table :data="pagedDeduplicatedDelongRows" size="mini" border stripe max-height="240" style="width: 100%;">
                             <el-table-column prop="split" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.partition')" width="92"></el-table-column>
                             <el-table-column prop="model" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.model')" min-width="110">
                                 <template slot-scope="scope">
@@ -566,6 +616,18 @@
                             </el-table-column>
                             <el-table-column prop="countsLabel" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.pos_neg')" width="92" align="center"></el-table-column>
                         </el-table>
+                        <div v-if="deduplicatedDelongRows.length > 25" class="roc-table-pagination">
+                            <el-pagination
+                                background
+                                small
+                                :current-page.sync="delongSummaryPage"
+                                :page-size.sync="delongSummaryPageSize"
+                                :page-sizes="[25, 50, 100]"
+                                :total="deduplicatedDelongRows.length"
+                                :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                                @size-change="delongSummaryPage = 1"
+                            ></el-pagination>
+                        </div>
                     </el-card>
                 </div>
 
@@ -600,7 +662,7 @@
                             <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.regression_residuals_header", { model: activeModelKey }) }}</span>
                             <el-tag size="mini" type="info" effect="plain">{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sorted_by_std_resid") }}</el-tag>
                         </div>
-                        <el-table :data="regressionHoldoutSampleRows" size="mini" border stripe max-height="240" style="width: 100%;">
+                        <el-table :data="pagedRegressionHoldoutRows" size="mini" border stripe max-height="240" style="width: 100%;">
                             <el-table-column prop="sampleId" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.sample_id')" width="118"></el-table-column>
                             <el-table-column :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.tables.observed')" width="96" align="center">
                                 <template slot-scope="scope">{{ formatEvalNum(scope.row.observed, 3) }}</template>
@@ -632,6 +694,18 @@
                                 </template>
                             </el-table-column>
                         </el-table>
+                        <div v-if="regressionHoldoutSampleRows.length > 25" class="roc-table-pagination">
+                            <el-pagination
+                                background
+                                small
+                                :current-page.sync="regHoldoutPage"
+                                :page-size.sync="regHoldoutPageSize"
+                                :page-sizes="[25, 50, 100]"
+                                :total="regressionHoldoutSampleRows.length"
+                                :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                                @size-change="regHoldoutPage = 1"
+                            ></el-pagination>
+                        </div>
                     </el-card>
                 </div>
 
@@ -788,8 +862,17 @@ import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveIn
 import PlotViewer from "@/components/PlotViewer";
 import RocInteractiveChart from "./components/RocInteractiveChart";
 import ConfounderAuditPanel from "@/views/apps/supervised_learning/exploration/components/ConfounderAuditPanel.vue";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload, stripBase64Prefix } from "@/utils/plotMedia";
-import { withPlotCache } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    isValidPlotPayload,
+    makePlotSvgResolver,
+    readRegisteredBlobAsBase64,
+    resolvePlotMediaSlot,
+    stripBase64Prefix,
+} from "@/utils/plotMedia";
+import { withPlotCache, buildPlotCacheKey, deleteCachedPlotResponse } from "@/utils/plotCache";
+import { extractStructuredError } from "@/utils/errorRecovery";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -881,6 +964,7 @@ export default {
         return {
             loadingPlot: false,
             plotErrorMessage: "",
+            plotErrorObj: null,
             isPlotCached: false,
             plotCachedAt: 0,
 
@@ -902,9 +986,20 @@ export default {
 
             cutoffThreshold: 0.5,
             sampleFilterMode: "all",
+            holdoutPage: 1,
+            holdoutPageSize: 25,
+            holdoutSortProp: "",
+            holdoutSortOrder: "",
+            regHoldoutPage: 1,
+            regHoldoutPageSize: 25,
+            pairwiseDeLongPage: 1,
+            pairwiseDeLongPageSize: 25,
+            delongSummaryPage: 1,
+            delongSummaryPageSize: 25,
 
             plotUrls: EMPTY_PLOT_URLS,
             svgAvailability: Object.freeze({}),
+            publicationLoaded: false,
             trainingModelKeys: [],
             testingModelKeys: [],
             saveObjectHash: "",
@@ -1189,6 +1284,16 @@ export default {
         hasAnyRenderedPlot: function() {
             return this.trainingModelKeys.length > 0 || this.testingModelKeys.length > 0 || Boolean(this.structuredData);
         },
+        rocRecoveryContext: function() {
+            return {
+                view: "exploration_roc",
+                queueId: this.effectiveQueueId,
+                resampleId: Number(this.selectedFeatureSetId) || 0,
+                outcomeMode: this.resolvedPlotMode,
+                diagnosticView: this.activeDiagnosticView,
+                allowRetry: true
+            };
+        },
         activeCutoffConfig: function() {
             if (!this.rawResponseData || !this.rawResponseData.thresholdExplorer) {
                 return null;
@@ -1408,6 +1513,11 @@ export default {
             }
             return sec.pairs;
         },
+        pagedPairwiseDeLongRows: function() {
+            var rows = this.pairwiseDeLongRows;
+            var start = (this.pairwiseDeLongPage - 1) * this.pairwiseDeLongPageSize;
+            return rows.slice(start, start + this.pairwiseDeLongPageSize);
+        },
         deduplicatedDelongRows: function() {
             if (!this.rawResponseData || !this.rawResponseData.delongCI) {
                 return [];
@@ -1474,6 +1584,11 @@ export default {
                 }
             }
             return rows;
+        },
+        pagedDeduplicatedDelongRows: function() {
+            var rows = this.deduplicatedDelongRows;
+            var start = (this.delongSummaryPage - 1) * this.delongSummaryPageSize;
+            return rows.slice(start, start + this.delongSummaryPageSize);
         },
         holdoutSampleRows: function() {
             if (!this.structuredData || !this.structuredData.partitions || !this.structuredData.partitions.testing) {
@@ -1546,6 +1661,37 @@ export default {
             }
             return this.holdoutSampleRows;
         },
+        sortedHoldoutSampleRows: function() {
+            var rows = this.filteredHoldoutSampleRows;
+            var prop = this.holdoutSortProp;
+            var order = this.holdoutSortOrder;
+            if (!prop || !order || rows.length <= 1) {
+                return rows;
+            }
+            var dir = order === "descending" ? -1 : 1;
+            return rows.slice().sort(function(a, b) {
+                if (prop === "predProb") {
+                    var n1 = a && a.predProb !== null && typeof a.predProb !== "undefined" ? Number(a.predProb) : NaN;
+                    var n2 = b && b.predProb !== null && typeof b.predProb !== "undefined" ? Number(b.predProb) : NaN;
+                    var f1 = isFinite(n1);
+                    var f2 = isFinite(n2);
+                    if (!f1 && !f2) return 0;
+                    if (!f1) return 1;
+                    if (!f2) return -1;
+                    if (n1 === n2) return 0;
+                    return (n1 < n2 ? -1 : 1) * dir;
+                }
+                var s1 = String((a && a[prop]) || "").toLowerCase();
+                var s2 = String((b && b[prop]) || "").toLowerCase();
+                if (s1 === s2) return 0;
+                return (s1 < s2 ? -1 : 1) * dir;
+            });
+        },
+        pagedHoldoutSampleRows: function() {
+            var rows = this.sortedHoldoutSampleRows;
+            var start = (this.holdoutPage - 1) * this.holdoutPageSize;
+            return rows.slice(start, start + this.holdoutPageSize);
+        },
         regressionMetricsRows: function() {
             if (!this.rawResponseData || !this.rawResponseData.regressionMetrics) {
                 return [];
@@ -1588,6 +1734,11 @@ export default {
             return mObj.points.slice().sort(function(a, b) {
                 return Math.abs(Number(b.stdResidual || 0)) - Math.abs(Number(a.stdResidual || 0));
             });
+        },
+        pagedRegressionHoldoutRows: function() {
+            var rows = this.regressionHoldoutSampleRows;
+            var start = (this.regHoldoutPage - 1) * this.regHoldoutPageSize;
+            return rows.slice(start, start + this.regHoldoutPageSize);
         },
         regressionOutlierCount: function() {
             var c = 0;
@@ -1644,9 +1795,14 @@ export default {
     created: function() {
         this._isViewActive = Boolean(this.isActive);
         this._isDirty = false;
+        this._isDestroyed = false;
         this._cancelSource = null;
         this._describeCancelSource = null;
         this._reqSeq = 0;
+        this._renderEpoch = 0;
+        this._pubEpoch = 0;
+        this._isFullFetchInFlight = false;
+        this._pubFetchInFlight = false;
         this._blobRegistry = createBlobRegistry();
         this._svgStore = Object.create(null);
         this._pngStore = Object.create(null);
@@ -1705,6 +1861,9 @@ export default {
         this.cancelDescribeRequest();
     },
     beforeDestroy: function() {
+        this._isDestroyed = true;
+        this._renderEpoch += 1;
+        this._pubEpoch += 1;
         if (this._debouncedFetch && typeof this._debouncedFetch.clear === "function") {
             this._debouncedFetch.clear();
         }
@@ -1825,7 +1984,14 @@ export default {
             if (!modelId) return;
             this.overlayModels = false;
             this.activeModelKey = String(modelId);
+            this.holdoutPage = 1;
+            this.regHoldoutPage = 1;
             this.persistRocState();
+        },
+        handleHoldoutSortChange: function(sortEvent) {
+            this.holdoutSortProp = sortEvent && sortEvent.order ? sortEvent.prop : "";
+            this.holdoutSortOrder = sortEvent && sortEvent.order ? sortEvent.order : "";
+            this.holdoutPage = 1;
         },
         toggleOverlayModels: function(val) {
             this.overlayModels = Boolean(val);
@@ -1932,20 +2098,29 @@ export default {
         buildPublicationSvgGetter: function(partKey) {
             var self = this;
             return function() {
-                return self.resolvePublicationSvg(partKey);
+                var raw = self.resolvePublicationSvg(partKey);
+                return makePlotSvgResolver(raw)();
             };
         },
         downloadPublicationSvg: function(partKey) {
-            var svgB64 = this.resolvePublicationSvg(partKey);
-            if (!svgB64) {
+            var svgRaw = this.resolvePublicationSvg(partKey);
+            if (!svgRaw) {
                 this.$message.warning(this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.svg_unavailable"));
                 return;
             }
             var slot = this.resolvePublicationSlot(partKey);
-            downloadBase64Svg(svgB64, "pandora_" + partKey + "_" + slot.kind + "_" + slot.key + ".svg");
+            var self = this;
+            downloadPlotSvgAsset(svgRaw, "pandora_" + partKey + "_" + slot.kind + "_" + slot.key + ".svg").then(function(ok) {
+                if (!ok && !self._isDestroyed) {
+                    self.$message.warning(self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.svg_unavailable"));
+                }
+            });
         },
         cancelPlotRequest: function() {
             this._reqSeq += 1;
+            this._pubEpoch += 1;
+            this._isFullFetchInFlight = false;
+            this._pubFetchInFlight = false;
             if (this._cancelSource) {
                 this._cancelSource.cancel("Evaluation plot request cancelled");
                 this._cancelSource = null;
@@ -1960,6 +2135,8 @@ export default {
             this.describeLoading = false;
         },
         clearPlotAssets: function() {
+            this._renderEpoch += 1;
+            this._pubEpoch += 1;
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
@@ -1968,6 +2145,7 @@ export default {
             this._svgResolvers = Object.create(null);
             this.plotUrls = EMPTY_PLOT_URLS;
             this.svgAvailability = Object.freeze({});
+            this.publicationLoaded = false;
             this.trainingModelKeys = [];
             this.testingModelKeys = [];
             this.saveObjectHash = "";
@@ -1975,8 +2153,18 @@ export default {
             this.isPlotCached = false;
             this.plotCachedAt = 0;
         },
+        clearRocPlotError: function() {
+            this.plotErrorMessage = "";
+            this.plotErrorObj = null;
+        },
+        handlePlotRecoveryAction: function(action) {
+            if (action && action.id === "retry") {
+                this.redrawImage(true);
+            }
+        },
         scheduleDirtyOrRefresh: function() {
             this.plotErrorMessage = "";
+            this.plotErrorObj = null;
             if (this.isTabDisabled || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
                 this.cancelPlotRequest();
                 this.clearPlotAssets();
@@ -1989,7 +2177,7 @@ export default {
             }
             this._debouncedFetch();
         },
-        parseSectionPlots: function(sectionName, sectionObj, svgAvailMap) {
+        parseSectionPlotsAsync: function(sectionName, sectionObj, registry, cancelToken) {
             var kindUrls = {
                 auc_roc: {},
                 auc_roc_multiclass: {},
@@ -2002,7 +2190,15 @@ export default {
                 hr_forest: {}
             };
             if (!sectionObj || typeof sectionObj !== "object") {
-                return { urls: kindUrls, modelKeys: [] };
+                return Promise.resolve({
+                    urls: kindUrls,
+                    modelKeys: [],
+                    svgEntries: Object.create(null),
+                    pngEntries: Object.create(null),
+                    svgAvail: Object.create(null),
+                    hasAnyPlot: false,
+                    stale404: false
+                });
             }
             var kindNames = [
                 "auc_roc",
@@ -2015,72 +2211,132 @@ export default {
                 "km_curve",
                 "hr_forest"
             ];
+            var tasks = [];
             for (var k = 0; k < kindNames.length; k++) {
                 var baseKind = kindNames[k];
                 var svgGroup = sectionObj[baseKind];
                 var pngGroup = sectionObj[baseKind + "_png"];
-
-                if (svgGroup && typeof svgGroup === "object") {
-                    var svgKeys = Object.keys(svgGroup);
-                    for (var s = 0; s < svgKeys.length; s++) {
-                        var sk = svgKeys[s];
-                        var svgVal = svgGroup[sk];
-                        if (typeof svgVal === "string" && isValidPlotPayload(svgVal)) {
-                            var aKey = buildAssetKey(sectionName, baseKind, sk);
-                            this._svgStore[aKey] = svgVal;
-                            svgAvailMap[aKey] = true;
-                        }
-                    }
-                }
+                var keySet = Object.create(null);
+                var allKeys = [];
                 if (pngGroup && typeof pngGroup === "object") {
-                    var pngKeys = Object.keys(pngGroup);
-                    for (var p = 0; p < pngKeys.length; p++) {
-                        var pk = pngKeys[p];
-                        var pngVal = pngGroup[pk];
-                        if (typeof pngVal === "string" && isValidPlotPayload(pngVal)) {
-                            var pKey = buildAssetKey(sectionName, baseKind, pk);
-                            this._pngStore[pKey] = pngVal;
-                            kindUrls[baseKind][pk] = this._blobRegistry.fromBase64(pngVal, "image/png");
+                    var pkList = Object.keys(pngGroup);
+                    for (var p = 0; p < pkList.length; p++) {
+                        if (!keySet[pkList[p]]) {
+                            keySet[pkList[p]] = true;
+                            allKeys.push(pkList[p]);
                         }
                     }
                 }
                 if (svgGroup && typeof svgGroup === "object") {
-                    var fallbackKeys = Object.keys(svgGroup);
-                    for (var f = 0; f < fallbackKeys.length; f++) {
-                        var fk = fallbackKeys[f];
-                        if (!kindUrls[baseKind][fk] && this._svgStore[buildAssetKey(sectionName, baseKind, fk)]) {
-                            kindUrls[baseKind][fk] = this._blobRegistry.fromBase64(this._svgStore[buildAssetKey(sectionName, baseKind, fk)], "image/svg+xml");
+                    var skList = Object.keys(svgGroup);
+                    for (var s = 0; s < skList.length; s++) {
+                        if (!keySet[skList[s]]) {
+                            keySet[skList[s]] = true;
+                            allKeys.push(skList[s]);
                         }
                     }
+                }
+                for (var idx = 0; idx < allKeys.length; idx++) {
+                    (function(bKind, mKey, rawPng, rawSvg) {
+                        tasks.push(
+                            resolvePlotMediaSlot(rawPng, rawSvg, registry, { cancelToken: cancelToken }).then(function(slot) {
+                                var svgVal = slot.isRef ? slot.svgHash : slot.hasSvg && typeof rawSvg === "string" ? rawSvg : "";
+                                var pngLegacy = !slot.isRef && typeof rawPng === "string" && isValidPlotPayload(rawPng) ? rawPng : "";
+                                return {
+                                    baseKind: bKind,
+                                    modelKey: mKey,
+                                    url: slot.url || "",
+                                    hasSvg: Boolean(slot.hasSvg),
+                                    svgVal: svgVal,
+                                    pngLegacy: pngLegacy,
+                                    stale404: Boolean(slot.stale404)
+                                };
+                            })
+                        );
+                    })(
+                        baseKind,
+                        allKeys[idx],
+                        pngGroup && typeof pngGroup === "object" ? pngGroup[allKeys[idx]] : undefined,
+                        svgGroup && typeof svgGroup === "object" ? svgGroup[allKeys[idx]] : undefined
+                    );
                 }
             }
 
-            var modelKeySet = Object.create(null);
-            var modelKeys = [];
-            var pushKeys = function(obj) {
-                if (!obj || typeof obj !== "object") return;
-                var ks = Object.keys(obj);
-                for (var i = 0; i < ks.length; i++) {
-                    if (ks[i] !== "comparison" && !modelKeySet[ks[i]]) {
-                        modelKeySet[ks[i]] = true;
-                        modelKeys.push(ks[i]);
+            return Promise.all(tasks).then(function(results) {
+                var svgEntries = Object.create(null);
+                var pngEntries = Object.create(null);
+                var svgAvail = Object.create(null);
+                var hasAnyPlot = false;
+                var anyStale404 = false;
+
+                for (var i = 0; i < results.length; i++) {
+                    var item = results[i];
+                    if (item.stale404) {
+                        anyStale404 = true;
+                    }
+                    var aKey = buildAssetKey(sectionName, item.baseKind, item.modelKey);
+                    if (item.url) {
+                        kindUrls[item.baseKind][item.modelKey] = item.url;
+                        hasAnyPlot = true;
+                    }
+                    if (item.hasSvg && item.svgVal) {
+                        svgEntries[aKey] = item.svgVal;
+                        svgAvail[aKey] = true;
+                    }
+                    if (item.pngLegacy) {
+                        pngEntries[aKey] = item.pngLegacy;
                     }
                 }
-            };
-            pushKeys(kindUrls.auc_roc);
-            pushKeys(kindUrls.auc_roc_multiclass);
-            pushKeys(kindUrls.pr_curves);
-            pushKeys(kindUrls.obs_pred);
-            pushKeys(kindUrls.residuals_pred);
-            pushKeys(kindUrls.km_curve);
-            pushKeys(kindUrls.hr_forest);
 
-            return { urls: kindUrls, modelKeys: modelKeys };
+                var modelKeySet = Object.create(null);
+                var modelKeys = [];
+                var pushKeys = function(obj) {
+                    if (!obj || typeof obj !== "object") return;
+                    var ks = Object.keys(obj);
+                    for (var j = 0; j < ks.length; j++) {
+                        if (ks[j] !== "comparison" && !modelKeySet[ks[j]]) {
+                            modelKeySet[ks[j]] = true;
+                            modelKeys.push(ks[j]);
+                        }
+                    }
+                };
+                pushKeys(kindUrls.auc_roc);
+                pushKeys(kindUrls.auc_roc_multiclass);
+                pushKeys(kindUrls.pr_curves);
+                pushKeys(kindUrls.obs_pred);
+                pushKeys(kindUrls.residuals_pred);
+                pushKeys(kindUrls.km_curve);
+                pushKeys(kindUrls.hr_forest);
+
+                return {
+                    urls: kindUrls,
+                    modelKeys: modelKeys,
+                    svgEntries: svgEntries,
+                    pngEntries: pngEntries,
+                    svgAvail: svgAvail,
+                    hasAnyPlot: hasAnyPlot,
+                    stale404: anyStale404
+                };
+            });
         },
-        handleFetchSummaryPlots: function(forceRefresh) {
+        buildSummaryQuery: function(panelName) {
+            return {
+                resampleID: this.selectedFeatureSetId,
+                modelsIDs: JSON.stringify(this.selectedModelsIDs),
+                settings: Object.assign({}, this.settingsForm, {
+                    showCiRibbon: Boolean(this.settingsForm.showCiRibbon),
+                    selectedOutcomeOptionsIDs: Array.isArray(this.settingsForm.selectedOutcomeOptionsIDs)
+                        ? this.settingsForm.selectedOutcomeOptionsIDs.slice()
+                        : [],
+                    panel: panelName
+                })
+            };
+        },
+        handleFetchSummaryPlots: function(forceRefresh, opts) {
             if (!this.selectedFeatureSetId || !Array.isArray(this.selectedModelsIDs) || this.selectedModelsIDs.length === 0) {
                 return;
             }
+            var options = opts && typeof opts === "object" ? opts : {};
             if (this._cancelSource) {
                 this._cancelSource.cancel("Superseded evaluation plot request");
             }
@@ -2088,21 +2344,17 @@ export default {
             this._cancelSource = source;
             var reqSeq = this._reqSeq + 1;
             this._reqSeq = reqSeq;
+            var epoch = ++this._renderEpoch;
+            this._isFullFetchInFlight = true;
+            this._pubFetchInFlight = false;
 
             this.loadingPlot = true;
             this.plotErrorMessage = "";
+            this.plotErrorObj = null;
 
+            var targetPanel = this.effectiveStageMode === "interactive" ? "interactive" : "publication";
             var shouldForce = forceRefresh === true;
-            var query = {
-                resampleID: this.selectedFeatureSetId,
-                modelsIDs: JSON.stringify(this.selectedModelsIDs),
-                settings: Object.assign({}, this.settingsForm, {
-                    showCiRibbon: Boolean(this.settingsForm.showCiRibbon),
-                    selectedOutcomeOptionsIDs: Array.isArray(this.settingsForm.selectedOutcomeOptionsIDs)
-                        ? this.settingsForm.selectedOutcomeOptionsIDs.slice()
-                        : []
-                })
-            };
+            var query = this.buildSummaryQuery(targetPanel);
             var requestQuery = shouldForce
                 ? Object.assign({}, query, {
                     forceRefresh: true,
@@ -2110,6 +2362,7 @@ export default {
                 })
                 : query;
             var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+            var cacheKey = buildPlotCacheKey(userId, "/plots/model-summary/render-plot/multi-class", query);
             var self = this;
 
             withPlotCache(
@@ -2121,23 +2374,61 @@ export default {
                 { forceRefresh: shouldForce, userId: userId }
             )
                 .then(function(result) {
-                    if (reqSeq !== self._reqSeq) return;
+                    if (reqSeq !== self._reqSeq || self._isDestroyed || epoch !== self._renderEpoch) return;
                     self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
                     var response = result && result.response ? result.response : result;
                     var wasCached = Boolean(result && result.cached);
                     var cachedAt = result && typeof result.cachedAt === "number" ? result.cachedAt : 0;
                     var respData = response && response.data ? response.data.message : null;
 
+                    if (!respData || typeof respData !== "object") {
+                        self.clearPlotAssets();
+                        var noDataMsg = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.no_data_returned");
+                        self.plotErrorObj = extractStructuredError(
+                            { response: response, message: noDataMsg },
+                            self.rocRecoveryContext
+                        );
+                        self.plotErrorMessage = self.plotErrorObj.message || noDataMsg;
+                        self.loadingPlot = false;
+                        return;
+                    }
+
                     var prevModel = self.activeModelKey;
                     var prevClass = self.activeTargetClass;
-                    self.clearPlotAssets();
+                    var nextRegistry = createBlobRegistry();
 
-                    var svgAvailMap = {};
-                    if (respData && typeof respData === "object") {
+                    return Promise.all([
+                        self.parseSectionPlotsAsync("training", respData.training, nextRegistry, source.token),
+                        self.parseSectionPlotsAsync("testing", respData.testing, nextRegistry, source.token)
+                    ]).then(function(parsedPair) {
+                        if (self._isDestroyed || epoch !== self._renderEpoch || reqSeq !== self._reqSeq) {
+                            nextRegistry.revokeAll();
+                            return;
+                        }
+                        var trParsed = parsedPair[0];
+                        var teParsed = parsedPair[1];
+                        if ((trParsed.stale404 || teParsed.stale404) && wasCached && cacheKey) {
+                            nextRegistry.revokeAll();
+                            deleteCachedPlotResponse(cacheKey).catch(function() {});
+                            if (!options.retriedStale404) {
+                                self.handleFetchSummaryPlots(true, { retriedStale404: true });
+                                return;
+                            }
+                        }
+
+                        if (self._blobRegistry) {
+                            self._blobRegistry.revokeAll(450);
+                        }
+                        self._blobRegistry = nextRegistry;
+                        var nextSvgStore = Object.assign(Object.create(null), trParsed.svgEntries, teParsed.svgEntries);
+                        var nextPngStore = Object.assign(Object.create(null), trParsed.pngEntries, teParsed.pngEntries);
+                        var svgAvailMap = Object.assign({}, trParsed.svgAvail, teParsed.svgAvail);
+                        self._svgStore = nextSvgStore;
+                        self._pngStore = nextPngStore;
+                        self._svgResolvers = Object.create(null);
+
                         self.rawResponseData = respData;
-                        var trParsed = self.parseSectionPlots("training", respData.training, svgAvailMap);
-                        var teParsed = self.parseSectionPlots("testing", respData.testing, svgAvailMap);
-
                         self.plotUrls = Object.freeze({
                             training: Object.freeze(trParsed.urls),
                             testing: Object.freeze(teParsed.urls)
@@ -2146,7 +2437,14 @@ export default {
                         self.trainingModelKeys = trParsed.modelKeys;
                         self.testingModelKeys = teParsed.modelKeys;
                         self.saveObjectHash = typeof respData.saveObjectHash === "string" ? respData.saveObjectHash : "";
-                        self.isPlotCached = wasCached && (trParsed.modelKeys.length > 0 || teParsed.modelKeys.length > 0);
+                        var hasPubData = Boolean(
+                            respData.publicationReady === true ||
+                            trParsed.hasAnyPlot ||
+                            teParsed.hasAnyPlot ||
+                            (targetPanel === "publication" && respData.publicationReady !== false)
+                        );
+                        self.publicationLoaded = hasPubData;
+                        self.isPlotCached = wasCached && (trParsed.modelKeys.length > 0 || teParsed.modelKeys.length > 0 || Boolean(respData.structured));
                         self.plotCachedAt = self.isPlotCached ? cachedAt : 0;
 
                         // Ensure best non-flat model is selected first (NEVER default to flat rpart stump!)
@@ -2155,7 +2453,6 @@ export default {
                             return p.id;
                         });
                         if (prevModel && validIds.indexOf(prevModel) !== -1) {
-                            // If previously selected model was a flat stump and a non-flat model exists, upgrade only if not explicitly chosen
                             self.activeModelKey = prevModel;
                         } else {
                             self.activeModelKey = self.bestNonFlatModelId || (validIds[0] || "");
@@ -2176,19 +2473,175 @@ export default {
 
                         self.persistRocState();
                         if (validIds.length === 0 && !respData.structured) {
-                            self.plotErrorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.no_diagnostics_generated");
+                            var noDiagMsg = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.no_diagnostics_generated");
+                            self.plotErrorObj = extractStructuredError(
+                                { response: response, message: noDiagMsg },
+                                self.rocRecoveryContext
+                            );
+                            self.plotErrorMessage = self.plotErrorObj.message || noDiagMsg;
+                        } else {
+                            self.plotErrorObj = null;
                         }
-                    } else {
-                        self.plotErrorMessage = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.messages.no_data_returned");
-                    }
-                    self.loadingPlot = false;
+                        self.loadingPlot = false;
+                        self.ensurePublicationLoaded();
+                    });
                 })
                 .catch(function(error) {
-                    if (axios.isCancel(error)) return;
-                    if (reqSeq !== self._reqSeq) return;
+                    if (axios.isCancel(error)) {
+                        if (reqSeq === self._reqSeq) {
+                            self._cancelSource = null;
+                            self._isFullFetchInFlight = false;
+                            self.loadingPlot = false;
+                        }
+                        return;
+                    }
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) return;
                     self._cancelSource = null;
-                    self.plotErrorMessage = self.$t("globals.errors.request_general");
+                    self._isFullFetchInFlight = false;
+                    var errObj = extractStructuredError(error, self.rocRecoveryContext);
+                    self.plotErrorObj = errObj;
+                    self.plotErrorMessage = errObj.message || self.$t("globals.errors.request_general");
                     self.loadingPlot = false;
+                });
+        },
+        ensurePublicationLoaded: function() {
+            if (
+                this._isDestroyed ||
+                this.isTabDisabled ||
+                this._isFullFetchInFlight ||
+                this._pubFetchInFlight ||
+                this.publicationLoaded ||
+                !this.rawResponseData ||
+                this.effectiveStageMode === "interactive"
+            ) {
+                return;
+            }
+            this.fetchLazyPublication(false);
+        },
+        fetchLazyPublication: function(forceRefresh, opts) {
+            if (
+                this._isDestroyed ||
+                !this.selectedFeatureSetId ||
+                !Array.isArray(this.selectedModelsIDs) ||
+                this.selectedModelsIDs.length === 0
+            ) {
+                return Promise.resolve(false);
+            }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            if (this._cancelSource && !this._isFullFetchInFlight) {
+                this._cancelSource.cancel("Superseded publication plot request");
+                this._cancelSource = null;
+            }
+            var baseEpoch = this._renderEpoch;
+            var pubEpoch = ++this._pubEpoch;
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            this._pubFetchInFlight = true;
+            this.loadingPlot = true;
+            this.plotErrorMessage = "";
+            this.plotErrorObj = null;
+
+            var shouldForce = forceRefresh === true;
+            var query = this.buildSummaryQuery("publication");
+            var requestQuery = shouldForce
+                ? Object.assign({}, query, {
+                    forceRefresh: true,
+                    settings: Object.assign({}, query.settings, { forceRefresh: true })
+                })
+                : query;
+            var userId = this.$store && this.$store.getters ? this.$store.getters.user_id : undefined;
+            var cacheKey = buildPlotCacheKey(userId, "/plots/model-summary/render-plot/multi-class", query);
+
+            return withPlotCache(
+                "/plots/model-summary/render-plot/multi-class",
+                query,
+                function() {
+                    return fetchGraphModelSummaryMultiClass(requestQuery, { cancelToken: source.token });
+                },
+                { forceRefresh: shouldForce, userId: userId }
+            )
+                .then(function(result) {
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || pubEpoch !== self._pubEpoch) {
+                        return false;
+                    }
+                    self._cancelSource = null;
+                    var response = result && result.response ? result.response : result;
+                    var wasCached = Boolean(result && result.cached);
+                    var respData = response && response.data ? response.data.message : null;
+                    if (!respData || typeof respData !== "object") {
+                        self._pubFetchInFlight = false;
+                        self.loadingPlot = false;
+                        return false;
+                    }
+                    var nextRegistry = createBlobRegistry();
+                    return Promise.all([
+                        self.parseSectionPlotsAsync("training", respData.training, nextRegistry, source.token),
+                        self.parseSectionPlotsAsync("testing", respData.testing, nextRegistry, source.token)
+                    ]).then(function(parsedPair) {
+                        if (self._isDestroyed || baseEpoch !== self._renderEpoch || pubEpoch !== self._pubEpoch) {
+                            nextRegistry.revokeAll();
+                            return false;
+                        }
+                        var trParsed = parsedPair[0];
+                        var teParsed = parsedPair[1];
+                        if ((trParsed.stale404 || teParsed.stale404) && wasCached && cacheKey) {
+                            nextRegistry.revokeAll();
+                            deleteCachedPlotResponse(cacheKey).catch(function() {});
+                            if (!options.retriedStale404) {
+                                self._pubFetchInFlight = false;
+                                return self.fetchLazyPublication(true, { retriedStale404: true });
+                            }
+                            self._pubFetchInFlight = false;
+                            self.loadingPlot = false;
+                            return false;
+                        }
+
+                        if (self._blobRegistry) {
+                            self._blobRegistry.revokeAll(450);
+                        }
+                        self._blobRegistry = nextRegistry;
+                        self._svgStore = Object.assign(Object.create(null), trParsed.svgEntries, teParsed.svgEntries);
+                        self._pngStore = Object.assign(Object.create(null), trParsed.pngEntries, teParsed.pngEntries);
+                        self.plotUrls = Object.freeze({
+                            training: Object.freeze(trParsed.urls),
+                            testing: Object.freeze(teParsed.urls)
+                        });
+                        self.svgAvailability = Object.freeze(Object.assign({}, trParsed.svgAvail, teParsed.svgAvail));
+                        if (trParsed.modelKeys.length > 0) {
+                            self.trainingModelKeys = trParsed.modelKeys;
+                        }
+                        if (teParsed.modelKeys.length > 0) {
+                            self.testingModelKeys = teParsed.modelKeys;
+                        }
+                        if (!self.saveObjectHash && typeof respData.saveObjectHash === "string" && respData.saveObjectHash) {
+                            self.saveObjectHash = respData.saveObjectHash;
+                        }
+                        self.publicationLoaded = true;
+                        self._pubFetchInFlight = false;
+                        self.loadingPlot = false;
+                        return true;
+                    });
+                })
+                .catch(function(error) {
+                    if (axios.isCancel(error)) {
+                        if (pubEpoch === self._pubEpoch && !self._isFullFetchInFlight) {
+                            self._cancelSource = null;
+                            self._pubFetchInFlight = false;
+                            self.loadingPlot = false;
+                        }
+                        return false;
+                    }
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || pubEpoch !== self._pubEpoch) {
+                        return false;
+                    }
+                    self._cancelSource = null;
+                    self._pubFetchInFlight = false;
+                    var pubErrObj = extractStructuredError(error, self.rocRecoveryContext);
+                    self.plotErrorObj = pubErrObj;
+                    self.plotErrorMessage = pubErrObj.message || self.$t("globals.errors.request_general");
+                    self.loadingPlot = false;
+                    return false;
                 });
         },
         applyCutoffPreset: function(presetKey) {
@@ -2223,25 +2676,38 @@ export default {
                 clipboard(textToCopy, event);
             }
         },
-        collectActiveModelImages: function() {
-            var images = [];
-            var seen = Object.create(null);
+        collectActiveModelImagesAsync: function() {
             var self = this;
-            var addPart = function(partKey) {
-                var slot = self.resolvePublicationSlot(partKey);
-                var k = buildAssetKey(partKey, slot.kind, slot.key);
-                var raw = self._pngStore ? self._pngStore[k] : "";
-                if (typeof raw === "string" && raw.length > 0 && !seen[k]) {
-                    var clean = stripBase64Prefix(raw);
-                    if (clean) {
-                        seen[k] = true;
-                        images.push(clean);
+            var seen = Object.create(null);
+            var parts = ["testing", "training"];
+            var tasks = [];
+            for (var i = 0; i < parts.length; i++) {
+                (function(partKey) {
+                    var slot = self.resolvePublicationSlot(partKey);
+                    var k = buildAssetKey(partKey, slot.kind, slot.key);
+                    if (seen[k]) {
+                        return;
                     }
-                }
-            };
-            addPart("testing");
-            addPart("training");
-            return images;
+                    seen[k] = true;
+                    var raw = self._pngStore ? self._pngStore[k] : "";
+                    if (typeof raw === "string" && raw.length > 0) {
+                        var clean = stripBase64Prefix(raw);
+                        if (clean) {
+                            tasks.push(Promise.resolve(clean));
+                            return;
+                        }
+                    }
+                    var url = self.resolvePublicationUrl(partKey);
+                    if (url) {
+                        tasks.push(readRegisteredBlobAsBase64(url).catch(function() { return ""; }));
+                    }
+                })(parts[i]);
+            }
+            return Promise.all(tasks).then(function(list) {
+                return list.filter(function(b64) {
+                    return typeof b64 === "string" && b64.length > 0;
+                });
+            });
         },
         openDescribeDialog: function() {
             if (!this.hasAnyRenderedPlot || this.loadingPlot) return;
@@ -2252,62 +2718,77 @@ export default {
         },
         describeOpenAI: function() {
             this.cancelDescribeRequest();
-            var images = this.collectActiveModelImages();
-            if (images.length === 0) {
-                this.describeError = this.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.describe_dialog.no_png_error");
-                return;
-            }
-            var modelsList = this.jobDetailsData && Array.isArray(this.jobDetailsData.modelsList) ? this.jobDetailsData.modelsList : [];
-            var activeModelName = this.activeModelKey || "";
-            var selectedIds = this.selectedModelsIDs;
-            var selectedModels = modelsList.filter(function(item) {
-                return selectedIds.indexOf(item.modelID) !== -1;
-            });
-            var activeOnly = selectedModels.filter(function(item) {
-                return item && item.modelName === activeModelName;
-            });
-            var targetModels = activeOnly.length > 0 ? activeOnly : selectedModels;
-
-            var selectedModelsText = "Diagnostic Evaluation Context:\n- Active Model: " + (activeModelName || "Comparison") + "\n---\n";
-            var varImpList = Array.isArray(this.displayVariableImportance) ? this.displayVariableImportance : [];
-            targetModels.forEach(function(model) {
-                selectedModelsText += "Model: " + model.modelName + "\n";
-                if (model.performance) {
-                    Object.keys(model.performance).forEach(function(mk) {
-                        selectedModelsText += "- " + mk + ": " + model.performance[mk] + "\n";
-                    });
-                }
-                var topVars = varImpList
-                    .filter(function(v) {
-                        return v.model_id === model.modelID;
-                    })
-                    .slice(0, 8);
-                if (topVars.length > 0) {
-                    selectedModelsText += "Top Variables:\n";
-                    topVars.forEach(function(v) {
-                        selectedModelsText += "- " + v.original + " (" + v.score_perc + "%)\n";
-                    });
-                }
-                selectedModelsText += "\n---\n";
-            });
-
-            var source = axios.CancelToken.source();
-            this._describeCancelSource = source;
+            var self = this;
+            var ensurePub = !this.publicationLoaded ? this.fetchLazyPublication(false) : Promise.resolve(true);
             this.describeLoading = true;
             this.describeError = "";
-            var self = this;
-
-            openaiApi({ type: "AUCROC", value: selectedModelsText, images: images }, { cancelToken: source.token })
-                .then(function(response) {
-                    self._describeCancelSource = null;
-                    self.describeLoading = false;
-                    self.describeResult = response && response.data ? response.data.message : "";
+            ensurePub
+                .then(function() {
+                    if (self._isDestroyed) return [];
+                    return self.collectActiveModelImagesAsync();
                 })
-                .catch(function(error) {
-                    if (axios.isCancel(error)) return;
-                    self._describeCancelSource = null;
-                    self.describeLoading = false;
-                    self.describeError = self.$t("globals.errors.request_general");
+                .then(function(images) {
+                    if (self._isDestroyed) return;
+                    if (!images || images.length === 0) {
+                        self.describeLoading = false;
+                        self.describeError = self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.rocAnalysisTab.describe_dialog.no_png_error");
+                        return;
+                    }
+                    var modelsList = self.jobDetailsData && Array.isArray(self.jobDetailsData.modelsList) ? self.jobDetailsData.modelsList : [];
+                    var activeModelName = self.activeModelKey || "";
+                    var selectedIds = self.selectedModelsIDs;
+                    var selectedModels = modelsList.filter(function(item) {
+                        return selectedIds.indexOf(item.modelID) !== -1;
+                    });
+                    var activeOnly = selectedModels.filter(function(item) {
+                        return item && item.modelName === activeModelName;
+                    });
+                    var targetModels = activeOnly.length > 0 ? activeOnly : selectedModels;
+
+                    var selectedModelsText = "Diagnostic Evaluation Context:\n- Active Model: " + (activeModelName || "Comparison") + "\n---\n";
+                    var varImpList = Array.isArray(self.displayVariableImportance) ? self.displayVariableImportance : [];
+                    targetModels.forEach(function(model) {
+                        selectedModelsText += "Model: " + model.modelName + "\n";
+                        if (model.performance) {
+                            Object.keys(model.performance).forEach(function(mk) {
+                                selectedModelsText += "- " + mk + ": " + model.performance[mk] + "\n";
+                            });
+                        }
+                        var topVars = varImpList
+                            .filter(function(v) {
+                                return v.model_id === model.modelID;
+                            })
+                            .slice(0, 8);
+                        if (topVars.length > 0) {
+                            selectedModelsText += "Top Variables:\n";
+                            topVars.forEach(function(v) {
+                                selectedModelsText += "- " + v.original + " (" + v.score_perc + "%)\n";
+                            });
+                        }
+                        selectedModelsText += "\n---\n";
+                    });
+
+                    var source = axios.CancelToken.source();
+                    self._describeCancelSource = source;
+
+                    return openaiApi({ type: "AUCROC", value: selectedModelsText, images: images }, { cancelToken: source.token })
+                        .then(function(response) {
+                            self._describeCancelSource = null;
+                            self.describeLoading = false;
+                            self.describeResult = response && response.data ? response.data.message : "";
+                        })
+                        .catch(function(error) {
+                            if (axios.isCancel(error)) return;
+                            self._describeCancelSource = null;
+                            self.describeLoading = false;
+                            self.describeError = self.$t("globals.errors.request_general");
+                        });
+                })
+                .catch(function() {
+                    if (!self._isDestroyed) {
+                        self.describeLoading = false;
+                        self.describeError = self.$t("globals.errors.request_general");
+                    }
                 });
         },
         redrawImage: function(forceRefresh) {
@@ -2357,6 +2838,29 @@ export default {
         }
     },
     watch: {
+        sampleFilterMode: function() {
+            this.holdoutPage = 1;
+        },
+        activeModelKey: function() {
+            this.holdoutPage = 1;
+            this.regHoldoutPage = 1;
+        },
+        activeTargetClass: function() {
+            this.holdoutPage = 1;
+            this.pairwiseDeLongPage = 1;
+            this.delongSummaryPage = 1;
+        },
+        cutoffThreshold: function() {
+            if (this.sampleFilterMode !== "all") {
+                this.holdoutPage = 1;
+            }
+        },
+        rawResponseData: function() {
+            this.holdoutPage = 1;
+            this.regHoldoutPage = 1;
+            this.pairwiseDeLongPage = 1;
+            this.delongSummaryPage = 1;
+        },
         isActive: function(active) {
             this._isViewActive = Boolean(active);
             if (!active) {
@@ -2377,6 +2881,8 @@ export default {
             }
         },
         evalViewMode: function() {
+            this.pairwiseDeLongPage = 1;
+            this.delongSummaryPage = 1;
             if (!this._isHydratingRoc) {
                 this.persistRocState();
                 this.syncViewRouteQuery();
@@ -2385,6 +2891,12 @@ export default {
         stageMode: function() {
             if (!this._isHydratingRoc) {
                 this.persistRocState();
+            }
+            this.ensurePublicationLoaded();
+        },
+        effectiveStageMode: function(nextMode) {
+            if (nextMode && nextMode !== "interactive") {
+                this.ensurePublicationLoaded();
             }
         },
         settingsForm: {
@@ -2713,6 +3225,10 @@ export default {
     }
 }
 
+.roc-interactive-stage {
+    position: relative;
+}
+
 .roc-interactive-grid,
 .roc-pub-grid {
     display: grid;
@@ -2986,6 +3502,12 @@ export default {
     .desc-para {
         margin: 0 0 10px;
     }
+}
+
+.roc-table-pagination {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
 }
 
 @media only screen and (max-width: 1199px) {

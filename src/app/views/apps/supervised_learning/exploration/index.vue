@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container" v-loading="explorationLoading" :element-loading-text="$t('globals.page_loading')">
+    <div class="app-container">
         <div class="exploration-context-bar">
             <div class="context-bar-top">
                 <div class="context-title-block">
@@ -37,6 +37,25 @@
                     <span v-else-if="selectedFeatureSetId > 0" class="context-pill is-neutral">
                         {{ $tc("views.apps.supervised_learning.exploration.header.models_selected", 0, { count: 0 }) }}
                     </span>
+                    <help-tooltip
+                        v-if="hasSelectedQueue && !loadError"
+                        :content="$t('views.apps.supervised_learning.exploration.header.clone_tweak_tooltip')"
+                        :aria-label="$t('views.apps.supervised_learning.exploration.header.clone_tweak')"
+                        placement="top"
+                        :max-width="280"
+                        :wrap-focusable="true"
+                    >
+                        <el-button
+                            size="mini"
+                            plain
+                            icon="el-icon-document-copy"
+                            :loading="cloningQueue"
+                            :disabled="cloningQueue"
+                            @click="handleCloneAndTweak"
+                        >
+                            {{ $t("views.apps.supervised_learning.exploration.header.clone_tweak") }}
+                        </el-button>
+                    </help-tooltip>
                     <el-button
                         v-if="hasSelectedQueue && !loadError"
                         size="mini"
@@ -123,39 +142,52 @@
             </el-alert>
         </div>
 
-        <template v-else>
-            <div v-if="tabMapOptions.length <= 1" class="exploration-single-pane">
-                <keep-alive>
-                    <tab-pane
-                        v-if="tabMapOptions.length === 1"
-                        :currentView="tabMapOptions[0].key"
-                        :jobDetailsData="jobDetailsData"
-                        :outcomeMode="outcomeMode"
-                        @refresh-queue="getDatasetResamples"
-                        @external-cohort-complete="handleExternalCohortComplete"
-                    ></tab-pane>
-                </keep-alive>
+        <div v-else-if="showInitialSkeleton" class="exploration-skeleton-stack">
+            <pandora-skeleton variant="table" :rows="4" :columns="6" :aria-label="$t('globals.page_loading')" />
+            <pandora-skeleton variant="panel" :rows="4" :aria-label="$t('globals.page_loading')" />
+        </div>
+
+        <div v-else class="exploration-stage-wrap">
+            <div v-if="explorationLoading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                <span class="pandora-refresh-pill">
+                    <i class="el-icon-loading" aria-hidden="true"></i>
+                    <span>{{ $t("globals.page_loading") }}</span>
+                </span>
             </div>
-            <el-tabs v-else v-model="activeTabName" type="border-card" class="tab-container">
-                <el-tab-pane v-for="item in tabMapOptions" :label="$t(item.labelKey)" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
-                    <span slot="label">
-                        <i :class="item.icon"></i>
-                        {{ $t(item.labelKey) }}
-                    </span>
+            <div :class="{ 'pandora-stage-refreshing': explorationLoading }">
+                <div v-if="tabMapOptions.length <= 1" class="exploration-single-pane">
                     <keep-alive>
                         <tab-pane
-                            v-if="activeTabName == item.key"
-                            :currentView="item.key"
+                            v-if="tabMapOptions.length === 1"
+                            :currentView="tabMapOptions[0].key"
                             :jobDetailsData="jobDetailsData"
                             :outcomeMode="outcomeMode"
                             @refresh-queue="getDatasetResamples"
                             @external-cohort-complete="handleExternalCohortComplete"
                         ></tab-pane>
-                        <!-- inactive components will be cached! -->
                     </keep-alive>
-                </el-tab-pane>
-            </el-tabs>
-        </template>
+                </div>
+                <el-tabs v-else v-model="activeTabName" type="border-card" class="tab-container">
+                    <el-tab-pane v-for="item in tabMapOptions" :label="$t(item.labelKey)" :key="item.key" :name="item.key" :disabled="isTabDisabled(item)">
+                        <span slot="label">
+                            <i :class="item.icon"></i>
+                            {{ $t(item.labelKey) }}
+                        </span>
+                        <keep-alive>
+                            <tab-pane
+                                v-if="activeTabName == item.key"
+                                :currentView="item.key"
+                                :jobDetailsData="jobDetailsData"
+                                :outcomeMode="outcomeMode"
+                                @refresh-queue="getDatasetResamples"
+                                @external-cohort-complete="handleExternalCohortComplete"
+                            ></tab-pane>
+                            <!-- inactive components will be cached! -->
+                        </keep-alive>
+                    </el-tab-pane>
+                </el-tabs>
+            </div>
+        </div>
 
         <manuscript-modal
             :visible.sync="manuscriptDialogVisible"
@@ -170,6 +202,7 @@
 import axios from "axios";
 import clipboard from "@/utils/clipboard";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, parseIntList } from "@/utils/viewState";
+import { cloneAndTweakQueue } from "@/utils/cloneQueueAction";
 
 import { fetchQueueExplorationDetails as ApiFetchQueueExplorationDetails } from "@/api/backend";
 
@@ -223,6 +256,7 @@ export default {
         return {
             explorationLoading: true,
             loadError: "",
+            cloningQueue: false,
             manuscriptDialogVisible: false,
             lastExternalCohortResult: null,
             tabMapOptions: [
@@ -237,6 +271,16 @@ export default {
     computed: {
         hasSelectedQueue() {
             return Boolean(this.selectedQueueID && String(this.selectedQueueID).trim() !== "");
+        },
+        hasLoadedExplorationData() {
+            return Boolean(
+                this.jobDetailsData &&
+                    Array.isArray(this.jobDetailsData.resamplesList) &&
+                    this.jobDetailsData.resamplesList.length > 0
+            );
+        },
+        showInitialSkeleton() {
+            return Boolean(this.explorationLoading && !this.hasLoadedExplorationData);
         },
         outcomeMode() {
             var qd = this.jobDetailsData && this.jobDetailsData.queueDetails ? this.jobDetailsData.queueDetails : null;
@@ -381,6 +425,25 @@ export default {
             if (this.$router) {
                 this.$router.push({ path: "/dashboard" });
             }
+        },
+        handleCloneAndTweak: function () {
+            if (!this.hasSelectedQueue || this.cloningQueue) {
+                return;
+            }
+            this.cloningQueue = true;
+            var self = this;
+            cloneAndTweakQueue({
+                queueID: this.selectedQueueID,
+                router: this.$router,
+                store: this.$store,
+                message: this.$message,
+            })
+                .then(function () {
+                    self.cloningQueue = false;
+                })
+                .catch(function () {
+                    self.cloningQueue = false;
+                });
         },
         resolveQueueFromRoute() {
             var rawQueue = this.$route && this.$route.query ? firstQueryScalar(this.$route.query.queue) : null;
@@ -1099,6 +1162,16 @@ export default {
     .alert-action-row {
         margin-top: 10px;
     }
+}
+
+.exploration-skeleton-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.exploration-stage-wrap {
+    position: relative;
 }
 
 .exploration-single-pane {

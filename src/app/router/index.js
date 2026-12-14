@@ -1,9 +1,6 @@
 import Vue from "vue";
 import Router from "vue-router";
-import { attemptChunkReload } from "@/utils/chunkRecovery";
-
-// Views loader
-import _import from "./_import.js";
+import { attemptChunkReload, loadAsyncChunk } from "@/utils/chunkRecovery";
 
 Vue.use(Router);
 
@@ -66,12 +63,32 @@ import Layout from "../views/layout/Layout";
 **/
 
 export const constantRouterMap = [
-    { path: "/404", component: _import("errorPage/404"), hidden: true },
-    { path: "/401", component: _import("errorPage/401"), hidden: true },
+    {
+        path: "/404",
+        component: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "view-404" */ "@/views/errorPage/404.vue");
+            });
+        },
+        hidden: true,
+    },
+    {
+        path: "/401",
+        component: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "view-401" */ "@/views/errorPage/401.vue");
+            });
+        },
+        hidden: true,
+    },
     {
         path: "/authenticate",
         name: "authenticate",
-        component: _import("authenticate/index"),
+        component: function () {
+            return loadAsyncChunk(function () {
+                return import(/* webpackChunkName: "view-authenticate" */ "@/views/authenticate/index.vue");
+            });
+        },
         hidden: true,
         props: (route) => ({
             action: route.query.action || "login", // login  or register
@@ -86,7 +103,11 @@ export const constantRouterMap = [
         children: [
             {
                 path: "dashboard",
-                component: _import("dashboard/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-dashboard" */ "@/views/dashboard/index.vue");
+                    });
+                },
                 name: "dashboard",
                 meta: {
                     title: "dashboard",
@@ -104,7 +125,11 @@ export const constantRouterMap = [
         children: [
             {
                 path: "index",
-                component: _import("settings/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-settings" */ "@/views/settings/index.vue");
+                    });
+                },
                 name: "settings",
                 props: (route) => ({ startIndex: parseInt(route.query.startIndex, 10) || 0 }),
                 meta: {
@@ -122,7 +147,11 @@ export const constantRouterMap = [
         children: [
             {
                 path: "index",
-                component: _import("workspace/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-workspace" */ "@/views/workspace/index.vue");
+                    });
+                },
                 name: "workspace",
                 meta: {
                     title: "workspace",
@@ -145,7 +174,11 @@ export const constantRouterMap = [
         children: [
             {
                 path: "start-analysis",
-                component: _import("apps/supervised_learning/analysis/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-analysis" */ "@/views/apps/supervised_learning/analysis/index.vue");
+                    });
+                },
                 name: "analysis",
                 meta: {
                     title: "supervised_learning_analysis",
@@ -156,7 +189,11 @@ export const constantRouterMap = [
             },
             {
                 path: "start-exploration",
-                component: _import("apps/supervised_learning/exploration/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-exploration" */ "@/views/apps/supervised_learning/exploration/index.vue");
+                    });
+                },
                 name: "exploration",
                 meta: {
                     title: "supervised_learning_analysis_exploratory",
@@ -179,7 +216,11 @@ export const constantRouterMap = [
         children: [
             {
                 path: "start-exploration",
-                component: _import("apps/unsupervised_learning/editing/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-discovery" */ "@/views/apps/unsupervised_learning/editing/index.vue");
+                    });
+                },
                 name: "unsupervised_learning_exploration",
                 meta: {
                     title: "unsupervised_learning_exploration",
@@ -198,7 +239,11 @@ export const constantRouterMap = [
         children: [
             {
                 path: "index",
-                component: _import("apiDocs/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-api" */ "@/views/apiDocs/index.vue");
+                    });
+                },
                 name: "api_docs",
                 meta: {
                     title: "api_docs",
@@ -220,7 +265,11 @@ export const constantRouterMap = [
         children: [
             {
                 path: "index",
-                component: _import("admin/index"),
+                component: function () {
+                    return loadAsyncChunk(function () {
+                        return import(/* webpackChunkName: "view-admin" */ "@/views/admin/index.vue");
+                    });
+                },
                 name: "administration",
                 meta: {
                     title: "administration",

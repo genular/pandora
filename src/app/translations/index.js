@@ -10,23 +10,21 @@ import estore from "@/utils/storage/settings";
 
 import elementEnLocale from "element-ui/lib/locale/lang/en";
 import sourceTranslations from "@/translations/files/translations.json";
-import translatedEn from "@/translations/files/translated/en.json";
 
 Vue.use(VueI18n);
 
 /**
- * Layer canonical compiled English source keys (`translations.json`) over the
- * Crowdin-synced `translated/en.json` file so newly added or refined source
- * strings render immediately in English — and serve as `fallbackLocale` for
- * every partially translated locale — without ever editing Crowdin-managed
- * files under `src/app/translations/files/translated/`.
+ * Use the canonical compiled English source (`translations.json`) directly so
+ * newly added or refined source strings render immediately in English — and
+ * serve as `fallbackLocale` for every partially translated locale — without
+ * duplicating `translated/en.json` inside `main.js` or editing Crowdin files.
  */
 const i18n = new VueI18n({
 	locale: estore.get("main-language") || "en",
 	fallbackLocale: "en",
 	silentFallbackWarn: process.env.NODE_ENV === "production",
 	messages: {
-		en: Object.assign({}, translatedEn, sourceTranslations, elementEnLocale),
+		en: Object.assign({}, sourceTranslations, elementEnLocale),
 	},
 });
 

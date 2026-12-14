@@ -46,7 +46,9 @@
                         "count_for_dotplot": "{count} selected for dotplot",
                         "plot_pdp": "Plot PDP / ICE →",
                         "plot_pdp_tooltip": "Plot Partial Dependence & ICE curves for up to 5 selected features",
-                        "clear": "Clear"
+                        "clear": "Clear",
+                        "more_tags": "+ {count} more",
+                        "show_fewer_tags": "Show fewer"
                       },
                       "table": {
                         "model": "Model",

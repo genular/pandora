@@ -631,11 +631,15 @@
                                                     :loading="loadingPlot"
                                                     :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                                                     :error-message="plotError"
+                                                    :error-object="plotErrorObj"
+                                                    :error-context="plotRecoveryContext"
                                                     :show-svg-download="Boolean(plotData.trainHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.trainSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
+                                                    @generate="redrawImage"
+                                                    @recovery-action="handlePlotRecoveryAction"
                                                     @rerender="handleForceRerender"
                                                     @cancel="cancelActiveRequest(false)"
                                                     @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
@@ -650,11 +654,16 @@
                                                     :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
                                                     :loading="loadingPlot"
                                                     :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
+                                                    :error-message="plotError"
+                                                    :error-object="plotErrorObj"
+                                                    :error-context="plotRecoveryContext"
                                                     :show-svg-download="Boolean(plotData.testHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.testSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
+                                                    @generate="redrawImage"
+                                                    @recovery-action="handlePlotRecoveryAction"
                                                     @rerender="handleForceRerender"
                                                     @cancel="cancelActiveRequest(false)"
                                                     @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
@@ -693,11 +702,15 @@
                                                     :loading="loadingPlot"
                                                     :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                                                     :error-message="plotError"
+                                                    :error-object="plotErrorObj"
+                                                    :error-context="plotRecoveryContext"
                                                     :show-svg-download="Boolean(plotData.trainHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.trainSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
+                                                    @generate="redrawImage"
+                                                    @recovery-action="handlePlotRecoveryAction"
                                                     @rerender="handleForceRerender"
                                                     @cancel="cancelActiveRequest(false)"
                                                     @download-svg="downloadSvgKey(plotData.trainSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_train')"
@@ -713,11 +726,16 @@
                                                     :filename="getBaseFilename() + '_umap_' + plotIndex + '_test'"
                                                     :loading="loadingPlot"
                                                     :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
+                                                    :error-message="plotError"
+                                                    :error-object="plotErrorObj"
+                                                    :error-context="plotRecoveryContext"
                                                     :show-svg-download="Boolean(plotData.testHasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotData.testSvgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
                                                     :show-empty-action="false"
+                                                    @generate="redrawImage"
+                                                    @recovery-action="handlePlotRecoveryAction"
                                                     @rerender="handleForceRerender"
                                                     @cancel="cancelActiveRequest(false)"
                                                     @download-svg="downloadSvgKey(plotData.testSvgKey, getBaseFilename() + '_umap_' + plotIndex + '_test')"
@@ -736,6 +754,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_embedding')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-flag"
@@ -745,6 +765,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
@@ -755,9 +776,9 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.clustered')"
                         name="umap_cluster_plot"
                         :lazy="true"
-                        :disabled="activeTab !== 'umap_cluster_plot' && !plot_data.umap_cluster_plot_url"
+                        :disabled="activeTab !== 'umap_cluster_plot' && !hasClusterTabAvailable"
                     >
-                        <div v-if="plot_data.umap_cluster_plot_url">
+                        <div v-if="hasClusterTabAvailable">
                             <div class="tab_intro_text_umap">
                                 <span>
                                     {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.intro_prefix") }} <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.cluster_summary.intro_suffix") }}
@@ -808,7 +829,7 @@
                                 type="card"
                                 class="tab-container-third-vertical"
                             >
-                                <el-tab-pane v-if="plot_data.umap_cluster_plot_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.clusters')" name="c_umap_clusters">
+                                <el-tab-pane v-if="hasClusterTabAvailable" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.clusters')" name="c_umap_clusters">
                                     <div
                                         v-if="stage.effectiveView === 'split' && getClusteredInteractiveData()"
                                         key="umap-split-cluster"
@@ -834,10 +855,15 @@
                                                 :filename="getBaseFilename() + '_umap_clusters'"
                                                 :loading="loadingPlot"
                                                 :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
+                                                :error-message="plotError"
+                                                :error-object="plotErrorObj"
+                                                :error-context="plotRecoveryContext"
                                                 :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
                                                 :resolve-svg="makeSvgResolver('umap_cluster_plot')"
                                                 :cached="isPlotCached"
                                                 :cached-at="plotCachedAt"
+                                                @generate="redrawImage"
+                                                @recovery-action="handlePlotRecoveryAction"
                                                 @rerender="handleForceRerender"
                                                 @cancel="cancelActiveRequest(false)"
                                                 @download-svg="downloadSvgKey('umap_cluster_plot', getBaseFilename() + '_umap_clusters')"
@@ -867,42 +893,57 @@
                                         :filename="getBaseFilename() + '_umap_clusters'"
                                         :loading="loadingPlot"
                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
+                                        :error-message="plotError"
+                                        :error-object="plotErrorObj"
+                                        :error-context="plotRecoveryContext"
                                         :show-svg-download="Boolean(plot_data.umap_cluster_plot_has_svg)"
                                         :resolve-svg="makeSvgResolver('umap_cluster_plot')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
+                                        @generate="redrawImage"
+                                        @recovery-action="handlePlotRecoveryAction"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey('umap_cluster_plot', getBaseFilename() + '_umap_clusters')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.features')" name="c_umap_features" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_url || (hasClusterTabAvailable && !clusterPanelLoaded)" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.features')" name="c_umap_features" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_url"
                                         :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.feature_means_title')"
                                         :filename="getBaseFilename() + '_umap_cluster_feature_means'"
                                         :loading="loadingPlot"
                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
+                                        :error-message="plotError"
+                                        :error-object="plotErrorObj"
+                                        :error-context="plotRecoveryContext"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
+                                        @generate="redrawImage"
+                                        @recovery-action="handlePlotRecoveryAction"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey('cluster_features_means', getBaseFilename() + '_umap_cluster_feature_means')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.fold_change')" name="c_umap_fold_change" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url || (hasClusterTabAvailable && !clusterPanelLoaded)" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.fold_change')" name="c_umap_fold_change" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_separated_url"
                                         :title="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.fold_change_title')"
                                         :filename="getBaseFilename() + '_umap_cluster_fold_change'"
                                         :loading="loadingPlot"
                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.computing_clustering')"
+                                        :error-message="plotError"
+                                        :error-object="plotErrorObj"
+                                        :error-context="plotRecoveryContext"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_separated_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means_separated')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
+                                        @generate="redrawImage"
+                                        @recovery-action="handlePlotRecoveryAction"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey('cluster_features_means_separated', getBaseFilename() + '_umap_cluster_fold_change')"
@@ -917,6 +958,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.running_umap')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-share"
@@ -924,6 +967,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
@@ -934,10 +978,10 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.markers')"
                         name="umap_markers"
                         :lazy="true"
-                        :disabled="activeTab !== 'umap_markers' && !hasMarkerResults"
+                        :disabled="activeTab !== 'umap_markers' && !hasMarkerResults && !hasClusterTabAvailable"
                     >
                         <cluster-markers-panel
-                            v-if="hasMarkerResults"
+                            v-if="hasMarkerResults || hasClusterTabAvailable"
                             :marker-table="plot_data.markerTable"
                             :marker-summary="plot_data.markerSummary"
                             :save-marker-table-hash="plot_data.saveMarkerTableHash"
@@ -961,6 +1005,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.empty_markers.loading')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-data"
@@ -969,6 +1015,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
@@ -979,7 +1026,7 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.tabs.dataset_analysis')"
                         name="umap_cluster_heatmap_plot"
                         :lazy="true"
-                        :disabled="activeTab !== 'umap_cluster_heatmap_plot' && !plot_data.umap_cluster_heatmap_plot_url"
+                        :disabled="activeTab !== 'umap_cluster_heatmap_plot' && !plot_data.umap_cluster_heatmap_plot_url && !hasClusterTabAvailable"
                     >
                         <plot-viewer
                             :src="plot_data.umap_cluster_heatmap_plot_url"
@@ -988,6 +1035,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.viewer.heatmap.loading')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :show-svg-download="Boolean(plot_data.umap_cluster_heatmap_plot_has_svg)"
                             :resolve-svg="makeSvgResolver('umap_cluster_heatmap_plot')"
                             :cached="isPlotCached"
@@ -998,6 +1047,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.umapTab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                             @download-svg="downloadSvgKey('umap_cluster_heatmap_plot', getBaseFilename() + '_umap_cluster_heatmap')"
@@ -1042,10 +1092,17 @@ import DiscoverySmartGuide from "../../DiscoverySmartGuide";
 import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import { toggleColumnItem, mergeUniqueColumns, removeColumnsByKeys } from "../../discoverySuggestions";
 import ClusterMarkersPanel from "../../ClusterMarkersPanel";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    isValidPlotPayload,
+    makePlotSvgResolver,
+    resolvePlotMediaSlot,
+} from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey, deleteCachedPlotResponse } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preprocessing";
+import { extractStructuredError, computeSafeEmbeddingParam } from "@/utils/errorRecovery";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -1299,7 +1356,10 @@ export default {
             plotCachedAt: 0,
             scatterViewMode: "interactive",
             interactiveData: null,
+            hasBaseAnalysis: false,
+            clusterPanelLoaded: false,
             plotError: "",
+            plotErrorObj: null,
             activeTab: "umap_plot",
             activeUmapGroupTab: "tab_umap_grouped_0",
             cUmapActiveTab: "c_umap_clusters",
@@ -1452,7 +1512,23 @@ export default {
             return Array.isArray(this.settingsForm.groupingVariables) && this.settingsForm.groupingVariables.length > 0;
         },
         hasUmapPlots() {
-            return Boolean(this.plot_data && Array.isArray(this.plot_data.umap_plot) && this.plot_data.umap_plot.length > 0);
+            return Boolean(
+                this.hasInteractiveScatter ||
+                (this.plot_data && Array.isArray(this.plot_data.umap_plot) && this.plot_data.umap_plot.length > 0)
+            );
+        },
+        hasClusterTabAvailable() {
+            if (!this.plot_data) {
+                return false;
+            }
+            if (this.plot_data.umap_cluster_plot_url) {
+                return true;
+            }
+            var nClust = toFiniteNumber(this.plot_data.num_clusters);
+            if (nClust !== null && nClust > 0) {
+                return true;
+            }
+            return Boolean(this.hasBaseAnalysis && this.hasInteractiveScatter);
         },
         hasMarkerResults() {
             return Boolean(
@@ -1500,10 +1576,38 @@ export default {
                 }
             }
             return out;
+        },
+        plotRecoveryContext: function () {
+            var summary = this.selectedFileDetails && this.selectedFileDetails.summary ? this.selectedFileDetails.summary : null;
+            var nRows =
+                summary && typeof summary.complete_rows === "number" && summary.complete_rows > 0
+                    ? summary.complete_rows
+                    : summary && typeof summary.total_rows === "number" && summary.total_rows > 0
+                    ? summary.total_rows
+                    : 0;
+            return {
+                view: "discovery_umap",
+                tab: "umap",
+                kind: "umap",
+                fileId: this.selectedFileId,
+                sampleCount: nRows,
+                nSamples: nRows,
+                featureCount: Array.isArray(this.availableColumns) ? this.availableColumns.length : 0,
+                knn_clusters: this.settingsForm ? this.settingsForm.knn_clusters : 30,
+                preProcess: Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [],
+                allowRetry: true
+            };
         }
     },
     created() {
         this._blobRegistry = createBlobRegistry();
+        this._panelRegistries = Object.create(null);
+        this._loadedPanels = Object.create(null);
+        this._lastAppliedParams = null;
+        this._isFullFetchInFlight = false;
+        this._activeLazyPanel = "";
+        this._renderEpoch = 0;
+        this._panelEpoch = 0;
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
@@ -1563,9 +1667,12 @@ export default {
     },
     beforeDestroy() {
         this._isDestroyed = true;
+        this._renderEpoch += 1;
+        this._panelEpoch += 1;
         this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
+        this.revokeAllPanelRegistries();
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
         }
@@ -1972,6 +2079,8 @@ export default {
         },
         cancelActiveRequest(silent) {
             this._peekSeq += 1;
+            this._isFullFetchInFlight = false;
+            this._activeLazyPanel = "";
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -1981,6 +2090,7 @@ export default {
                     // Ignore cancellation errors
                 }
                 this._reqSeq += 1;
+                this._panelEpoch += 1;
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
@@ -1992,6 +2102,37 @@ export default {
                 }
             }
         },
+        revokeAllPanelRegistries(graceMs) {
+            if (!this._panelRegistries) {
+                this._panelRegistries = Object.create(null);
+                return;
+            }
+            var keys = Object.keys(this._panelRegistries);
+            for (var i = 0; i < keys.length; i++) {
+                if (this._panelRegistries[keys[i]] && typeof this._panelRegistries[keys[i]].revokeAll === "function") {
+                    this._panelRegistries[keys[i]].revokeAll(graceMs);
+                }
+            }
+            this._panelRegistries = Object.create(null);
+        },
+        resolveTargetPanel() {
+            if (this.activeTab === "umap_cluster_heatmap_plot") {
+                return "umap_cluster_heatmap_plot";
+            }
+            if (this.activeTab === "umap_markers") {
+                return "umap_markers";
+            }
+            if (this.activeTab === "umap_cluster_plot") {
+                if (this.cUmapActiveTab === "c_umap_clusters" && this.workbenchStageView === "interactive") {
+                    return "interactive";
+                }
+                return "umap_cluster_plot";
+            }
+            if (this.workbenchStageView === "interactive") {
+                return "interactive";
+            }
+            return "umap_plot";
+        },
         getCacheUserId() {
             return this.$store && this.$store.getters && typeof this.$store.getters.user_id !== "undefined"
                 ? this.$store.getters.user_id
@@ -1999,12 +2140,14 @@ export default {
         },
         hasRenderedPlots() {
             return Boolean(
-                this.plot_data &&
-                (this.hasUmapPlots ||
-                    this.plot_data.umap_cluster_plot_url ||
-                    this.plot_data.umap_cluster_heatmap_plot_url ||
-                    this.plot_data.cluster_marker_heatmap_url ||
-                    (Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0))
+                this.hasBaseAnalysis ||
+                this.hasInteractiveScatter ||
+                (this.plot_data &&
+                    (this.hasUmapPlots ||
+                        this.plot_data.umap_cluster_plot_url ||
+                        this.plot_data.umap_cluster_heatmap_plot_url ||
+                        this.plot_data.cluster_marker_heatmap_url ||
+                        (Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0)))
             );
         },
         getUmapInteractiveData(plotData) {
@@ -2046,10 +2189,17 @@ export default {
             return plotData.isMain ? "" : (plotData.name || "");
         },
         clearPlots() {
+            this._renderEpoch += 1;
+            this._panelEpoch += 1;
+            this.revokeAllPanelRegistries();
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
+            this._loadedPanels = Object.create(null);
+            this._lastAppliedParams = null;
+            this.hasBaseAnalysis = false;
+            this.clusterPanelLoaded = false;
             this.plot_data = createEmptyPlotData();
             this.interactiveData = null;
             this.isPlotCached = false;
@@ -2077,6 +2227,84 @@ export default {
         redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
                 this.fetchRemoteAnalysis(forceRefresh === true);
+            }
+        },
+        handlePlotRecoveryAction(action) {
+            if (!action || !action.id) {
+                return;
+            }
+            if (action.id === "fix_embedding_params") {
+                var patch = action.fixPatch && typeof action.fixPatch === "object" ? action.fixPatch : null;
+                var rawSafe =
+                    typeof action.value === "number" && isFinite(action.value)
+                        ? action.value
+                        : patch && typeof patch.n_neighbors === "number" && isFinite(patch.n_neighbors)
+                        ? patch.n_neighbors
+                        : patch && typeof patch.knn_clusters === "number" && isFinite(patch.knn_clusters)
+                        ? patch.knn_clusters
+                        : patch && typeof patch.safeValue === "number" && isFinite(patch.safeValue)
+                        ? patch.safeValue
+                        : computeSafeEmbeddingParam(this.plotRecoveryContext, this.plotErrorObj);
+                var safeVal = Math.max(2, Math.floor(Number(rawSafe) || 5));
+                this.settingsForm.knn_clusters = safeVal;
+                if (typeof this.settingsForm.n_neighbors !== "undefined") {
+                    this.settingsForm.n_neighbors = safeVal;
+                }
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.recovery_neighbors_applied",
+                        { value: safeVal }
+                    )
+                );
+                this.redrawImage(true);
+                return;
+            }
+            if (action.id === "apply_median_impute") {
+                var curPre = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+                if (curPre.indexOf("medianImpute") === -1) {
+                    curPre.push("medianImpute");
+                }
+                this.selectedPreProcess = resolvePreProcessSelection(curPre, { sort: true });
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.recovery_preprocess_applied",
+                        { method: "medianImpute" }
+                    )
+                );
+                this.redrawImage(true);
+                return;
+            }
+            if (action.id === "apply_nzv") {
+                var curPreNzv = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+                if (curPreNzv.indexOf("nzv") === -1) {
+                    curPreNzv.push("nzv");
+                }
+                this.selectedPreProcess = resolvePreProcessSelection(curPreNzv, { sort: true });
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.recovery_preprocess_applied",
+                        { method: "nzv" }
+                    )
+                );
+                this.redrawImage(true);
+                return;
+            }
+            if (action.id === "apply_top_variance_cap") {
+                var capVal =
+                    action.fixPatch && typeof action.fixPatch.capTopFeatures === "number" && action.fixPatch.capTopFeatures >= 2
+                        ? Math.floor(action.fixPatch.capTopFeatures)
+                        : 200;
+                this.settingsForm.cutOffColumnSize = capVal;
+                if (Array.isArray(this.settingsForm.selectedColumns) && this.settingsForm.selectedColumns.length > capVal) {
+                    this.settingsForm.selectedColumns = this.settingsForm.selectedColumns.slice(0, capVal);
+                }
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.recovery_feature_cap_applied",
+                        { count: capVal }
+                    )
+                );
+                this.redrawImage(true);
             }
         },
         handleForceRerender() {
@@ -2233,39 +2461,67 @@ export default {
                                 return formatted[k];
                             })
                             : []);
+                    var HANDOFF_WIDE_COLUMN_LIMIT = 500;
+                    var isWideDataset = entries.length > HANDOFF_WIDE_COLUMN_LIMIT;
                     var outcomeEntry = null;
                     var numericFeatureEntries = [];
+                    var nonPredictorEntries = [];
                     for (var fi = 0; fi < entries.length; fi++) {
                         var entry = entries[fi];
                         if (!entry || typeof entry !== "object") {
                             continue;
                         }
-                        var colObj = {
-                            original: String(entry.original || entry.remapped || ""),
-                            remapped: String(entry.remapped || entry.original || ""),
-                            position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
-                        };
-                        if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
-                            colObj.unique_count = entry.unique_count;
+                        var origName = String(entry.original || entry.remapped || "");
+                        if (origName === "pandora_cluster") {
+                            outcomeEntry = {
+                                original: origName,
+                                remapped: String(entry.remapped || entry.original || ""),
+                                position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                            };
+                            if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
+                                outcomeEntry.unique_count = entry.unique_count;
+                            }
+                        } else if (numericOrigSet[origName]) {
+                            if (!isWideDataset && numericFeatureEntries.length <= HANDOFF_WIDE_COLUMN_LIMIT) {
+                                var featObj = {
+                                    original: origName,
+                                    remapped: String(entry.remapped || entry.original || ""),
+                                    position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                                };
+                                if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
+                                    featObj.unique_count = entry.unique_count;
+                                }
+                                numericFeatureEntries.push(featObj);
+                            }
+                        } else if (nonPredictorEntries.length <= HANDOFF_WIDE_COLUMN_LIMIT) {
+                            nonPredictorEntries.push({
+                                original: origName,
+                                remapped: String(entry.remapped || entry.original || ""),
+                                position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                            });
                         }
-                        if (colObj.original === "pandora_cluster") {
-                            outcomeEntry = colObj;
-                        } else if (numericOrigSet[colObj.original]) {
-                            numericFeatureEntries.push(colObj);
-                        }
+                    }
+                    var useAllPredictors =
+                        isWideDataset ||
+                        numericFeatureEntries.length === 0 ||
+                        numericFeatureEntries.length > HANDOFF_WIDE_COLUMN_LIMIT;
+                    var handoffPayload = {
+                        fileId: fileRecord.id,
+                        outcomeMode: "classification",
+                        outcome: outcomeEntry,
+                        enableAllPredictors: useAllPredictors,
+                        preProcess: preProcessSnap,
+                        ts: Date.now()
+                    };
+                    if (!useAllPredictors) {
+                        handoffPayload.selectedFeatures = numericFeatureEntries;
+                    } else if (nonPredictorEntries.length > 0 && nonPredictorEntries.length <= HANDOFF_WIDE_COLUMN_LIMIT) {
+                        handoffPayload.excludeFeatures = nonPredictorEntries;
                     }
                     try {
                         window.sessionStorage.setItem(
                             PENDING_OUTCOME_STORAGE_KEY,
-                            JSON.stringify({
-                                fileId: fileRecord.id,
-                                outcomeMode: "classification",
-                                outcome: outcomeEntry,
-                                selectedFeatures: numericFeatureEntries,
-                                enableAllPredictors: numericFeatureEntries.length === 0,
-                                preProcess: preProcessSnap,
-                                ts: Date.now()
-                            })
+                            JSON.stringify(handoffPayload)
                         );
                     } catch (e) {
                         // Ignore storage errors
@@ -2289,7 +2545,8 @@ export default {
         makeSvgResolver(key) {
             var self = this;
             return function () {
-                return (self._svgStore && key && self._svgStore[key]) || "";
+                var raw = (self._svgStore && key && self._svgStore[key]) || "";
+                return makePlotSvgResolver(raw)();
             };
         },
         downloadSvgKey(key, filename) {
@@ -2297,10 +2554,12 @@ export default {
             if (!rawSvg) {
                 return;
             }
-            var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
-            if (!ok) {
-                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.export_svg_failed"));
-            }
+            var self = this;
+            downloadPlotSvgAsset(rawSvg, filename || this.$options.name + "_" + key).then(function (ok) {
+                if (!ok && !self._isDestroyed) {
+                    self.$message.error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.umapTab.messages.export_svg_failed"));
+                }
+            });
         },
         buildQueryParams(silent) {
             if (this.primaryFileId === null) {
@@ -2478,7 +2737,139 @@ export default {
                 settings: settingsForm
             };
         },
-        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek) {
+        resolveUmapGroupListAsync(rawMap, registry, cancelToken) {
+            if (!rawMap || typeof rawMap !== "object") {
+                return Promise.resolve({
+                    list: Object.freeze([]),
+                    svgEntries: Object.create(null),
+                    hasMedia: false,
+                    stale404: false,
+                });
+            }
+            var keys = Array.isArray(rawMap) ? rawMap.map(function (_, idx) { return idx; }) : Object.keys(rawMap);
+            var tasks = [];
+            for (var kIdx = 0; kIdx < keys.length; kIdx++) {
+                (function (key) {
+                    var sub = rawMap[key];
+                    if (!sub || typeof sub !== "object") {
+                        return;
+                    }
+                    var label = sub.name ? String(sub.name) : String(key);
+                    var isMain = key === "main_plot" || label === "Main Plot" || label === "Main plot";
+                    var textStr = typeof sub.text === "string" ? sub.text : "";
+
+                    var trainRawPng = sub.train && typeof sub.train.png !== "undefined" ? sub.train.png : sub.train;
+                    var trainRawSvg = sub.train && typeof sub.train.svg !== "undefined" ? sub.train.svg : sub.train;
+                    var testRawPng = sub.test && typeof sub.test.png !== "undefined" ? sub.test.png : sub.test;
+                    var testRawSvg = sub.test && typeof sub.test.svg !== "undefined" ? sub.test.svg : sub.test;
+
+                    var isLazy = Boolean(
+                        sub.lazy === true &&
+                        !isValidPlotPayload(trainRawPng) &&
+                        !isValidPlotPayload(trainRawSvg) &&
+                        !isValidPlotPayload(testRawPng) &&
+                        !isValidPlotPayload(testRawSvg)
+                    );
+                    if (isLazy) {
+                        tasks.push(
+                            Promise.resolve({
+                                key: String(key),
+                                name: label,
+                                isMain: isMain,
+                                text: textStr,
+                                trainUrl: "",
+                                trainHasSvg: false,
+                                trainSvgVal: "",
+                                testUrl: "",
+                                testHasSvg: false,
+                                testSvgVal: "",
+                                lazy: true,
+                                stale404: false,
+                            })
+                        );
+                        return;
+                    }
+
+                    tasks.push(
+                        Promise.all([
+                            resolvePlotMediaSlot(trainRawPng, trainRawSvg, registry, { cancelToken: cancelToken }),
+                            resolvePlotMediaSlot(testRawPng, testRawSvg, registry, { cancelToken: cancelToken }),
+                        ]).then(function (pair) {
+                            var trainSlot = pair[0];
+                            var testSlot = pair[1];
+                            var trainSvgVal = trainSlot.isRef ? trainSlot.svgHash : trainSlot.hasSvg && typeof trainRawSvg === "string" ? trainRawSvg : "";
+                            var testSvgVal = testSlot.isRef ? testSlot.svgHash : testSlot.hasSvg && typeof testRawSvg === "string" ? testRawSvg : "";
+                            return {
+                                key: String(key),
+                                name: label,
+                                isMain: isMain,
+                                text: textStr,
+                                trainUrl: trainSlot.url || "",
+                                trainHasSvg: Boolean(trainSlot.hasSvg),
+                                trainSvgVal: trainSvgVal,
+                                testUrl: testSlot.url || "",
+                                testHasSvg: Boolean(testSlot.hasSvg),
+                                testSvgVal: testSvgVal,
+                                lazy: false,
+                                stale404: Boolean(trainSlot.stale404 || testSlot.stale404),
+                            };
+                        })
+                    );
+                })(keys[kIdx]);
+            }
+
+            return Promise.all(tasks).then(function (items) {
+                var normalizedPlots = [];
+                var svgEntries = Object.create(null);
+                var hasMedia = false;
+                var anyStale404 = false;
+                for (var i = 0; i < items.length; i++) {
+                    var it = items[i];
+                    if (it.stale404) {
+                        anyStale404 = true;
+                    }
+                    if (!it.lazy && !it.trainUrl && !it.testUrl) {
+                        continue;
+                    }
+                    var idx = normalizedPlots.length;
+                    var trainSvgKey = "umap_" + idx + "_train";
+                    var testSvgKey = "umap_" + idx + "_test";
+                    if (it.trainHasSvg && it.trainSvgVal) {
+                        svgEntries[trainSvgKey] = it.trainSvgVal;
+                    }
+                    if (it.testHasSvg && it.testSvgVal) {
+                        svgEntries[testSvgKey] = it.testSvgVal;
+                    }
+                    if (it.trainUrl || it.testUrl) {
+                        hasMedia = true;
+                    }
+                    normalizedPlots.push(
+                        Object.freeze({
+                            key: it.key,
+                            name: it.name,
+                            isMain: it.isMain,
+                            text: it.text,
+                            lazy: it.lazy,
+                            trainUrl: it.trainUrl,
+                            trainHasSvg: it.trainHasSvg,
+                            trainSvgKey: trainSvgKey,
+                            testUrl: it.testUrl,
+                            testHasSvg: it.testHasSvg,
+                            testSvgKey: testSvgKey,
+                        })
+                    );
+                }
+                return {
+                    list: Object.freeze(normalizedPlots),
+                    svgEntries: svgEntries,
+                    hasMedia: hasMedia,
+                    stale404: anyStale404,
+                };
+            });
+        },
+        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
             if (
                 !responseData ||
                 responseData.success !== true ||
@@ -2487,16 +2878,24 @@ export default {
             ) {
                 if (!isSilentPeek) {
                     this.clearPlots();
-                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    var respErr = extractStructuredError(
+                        {
+                            response: { data: responseData },
+                            message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title")
+                        },
+                        this.plotRecoveryContext
+                    );
+                    this.plotErrorObj = respErr;
+                    this.plotError = respErr.message || this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
                     this.$message({
                         message: this.plotError,
                         type: "error"
                     });
                 }
-                return false;
+                return Promise.resolve(false);
             }
 
-            const respData = responseData.message;
+            var respData = responseData.message;
             var rawInteractive = respData.interactiveData;
             var frozenInteractiveMap = null;
             if (isValidScatterPayload(rawInteractive)) {
@@ -2519,236 +2918,559 @@ export default {
                 }
             }
 
-            this._blobRegistry.revokeAll();
-            this._svgStore = Object.create(null);
+            var epoch = ++this._renderEpoch;
+            var nextRegistry = createBlobRegistry();
+            var cancelToken = options.cancelToken || undefined;
 
-            const rawMap = respData.umap_plot;
-            const normalizedPlots = [];
-            if (rawMap && typeof rawMap === "object") {
-                const keys = Array.isArray(rawMap) ? rawMap.map(function(_, idx) { return idx; }) : Object.keys(rawMap);
-                for (var kIdx = 0; kIdx < keys.length; kIdx++) {
-                    var key = keys[kIdx];
-                    var sub = rawMap[key];
-                    if (!sub || typeof sub !== "object") {
-                        continue;
-                    }
-                    var trainPng = sub.train && typeof sub.train.png === "string" ? sub.train.png : "";
-                    var trainSvg = sub.train && typeof sub.train.svg === "string" ? sub.train.svg : "";
-                    var testPng = sub.test && typeof sub.test.png === "string" ? sub.test.png : "";
-                    var testSvg = sub.test && typeof sub.test.svg === "string" ? sub.test.svg : "";
+            return Promise.all([
+                this.resolveUmapGroupListAsync(respData.umap_plot, nextRegistry, cancelToken),
+                resolvePlotMediaSlot(respData.umap_cluster_plot_png, respData.umap_cluster_plot, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.cluster_features_means_png, respData.cluster_features_means, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.cluster_features_means_separated_png, respData.cluster_features_means_separated, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.umap_cluster_heatmap_plot_png, respData.umap_cluster_heatmap_plot, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.cluster_marker_heatmap_png, respData.cluster_marker_heatmap, nextRegistry, { cancelToken: cancelToken }),
+            ]).then(function (res) {
+                if (self._isDestroyed || epoch !== self._renderEpoch) {
+                    nextRegistry.revokeAll();
+                    return false;
+                }
+                var umapRes = res[0];
+                var clustSlot = res[1];
+                var meansSlot = res[2];
+                var sepSlot = res[3];
+                var heatSlot = res[4];
+                var markerHeatSlot = res[5];
 
-                    var trainUrl = isValidPlotPayload(trainPng) ? this._blobRegistry.fromBase64(trainPng, "image/png") : "";
-                    var testUrl = isValidPlotPayload(testPng) ? this._blobRegistry.fromBase64(testPng, "image/png") : "";
-                    var trainSvgKey = "umap_" + normalizedPlots.length + "_train";
-                    var testSvgKey = "umap_" + normalizedPlots.length + "_test";
-                    var trainHasSvg = isValidPlotPayload(trainSvg);
-                    var testHasSvg = isValidPlotPayload(testSvg);
-                    if (trainHasSvg) {
-                        this._svgStore[trainSvgKey] = trainSvg;
+                var anyStale404 = Boolean(
+                    umapRes.stale404 ||
+                    clustSlot.stale404 ||
+                    meansSlot.stale404 ||
+                    sepSlot.stale404 ||
+                    heatSlot.stale404 ||
+                    markerHeatSlot.stale404
+                );
+                if (anyStale404 && cached && cacheKey) {
+                    nextRegistry.revokeAll();
+                    deleteCachedPlotResponse(cacheKey).catch(function () {});
+                    if (!isSilentPeek && !options.retriedStale404) {
+                        self.fetchRemoteAnalysis(true, { retriedStale404: true });
                     }
-                    if (testHasSvg) {
-                        this._svgStore[testSvgKey] = testSvg;
+                    return false;
+                }
+
+                var normalizedPlots = umapRes.list;
+                if (normalizedPlots.length === 0 && frozenInteractiveMap) {
+                    var synth = [];
+                    var fmKeys = Object.keys(frozenInteractiveMap);
+                    for (var sIdx = 0; sIdx < fmKeys.length; sIdx++) {
+                        var fmKey = fmKeys[sIdx];
+                        synth.push(
+                            Object.freeze({
+                                key: fmKey,
+                                name: fmKey === "main_plot" ? "Main Plot" : fmKey,
+                                isMain: fmKey === "main_plot",
+                                text: "",
+                                lazy: true,
+                                trainUrl: "",
+                                trainHasSvg: false,
+                                trainSvgKey: "umap_" + sIdx + "_train",
+                                testUrl: "",
+                                testHasSvg: false,
+                                testSvgKey: "umap_" + sIdx + "_test",
+                            })
+                        );
                     }
-                    if (!trainUrl && !testUrl) {
-                        continue;
+                    normalizedPlots = Object.freeze(synth);
+                }
+
+                var markerRows = Array.isArray(respData.markerTable) ? Object.freeze(respData.markerTable.slice()) : Object.freeze([]);
+                var markerSummaryObj =
+                    respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)
+                        ? Object.freeze(Object.assign({}, respData.markerSummary))
+                        : null;
+                var hasMarkersPayload = markerRows.length > 0 || Boolean(markerHeatSlot.url);
+
+                if (
+                    normalizedPlots.length === 0 &&
+                    !clustSlot.url &&
+                    !heatSlot.url &&
+                    !markerHeatSlot.url &&
+                    !frozenInteractiveMap &&
+                    markerRows.length === 0
+                ) {
+                    nextRegistry.revokeAll();
+                    if (!isSilentPeek) {
+                        self.clearPlots();
+                        var emptyRespErr = extractStructuredError(
+                            {
+                                response: { data: responseData },
+                                message: self.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title")
+                            },
+                            self.plotRecoveryContext
+                        );
+                        self.plotErrorObj = emptyRespErr;
+                        self.plotError = emptyRespErr.message || self.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        self.$message({
+                            message: self.plotError,
+                            type: "error"
+                        });
                     }
-                    var label = sub.name ? String(sub.name) : String(key);
-                    normalizedPlots.push(
-                        Object.freeze({
-                            key: String(key),
-                            name: label,
-                            isMain: key === "main_plot" || label === "Main Plot",
-                            text: typeof sub.text === "string" ? sub.text : "",
-                            trainUrl: trainUrl,
-                            trainHasSvg: trainHasSvg,
-                            trainSvgKey: trainSvgKey,
-                            testUrl: testUrl,
-                            testHasSvg: testHasSvg,
-                            testSvgKey: testSvgKey
-                        })
-                    );
+                    return false;
+                }
+
+                self.revokeAllPanelRegistries(450);
+                if (self._blobRegistry) {
+                    self._blobRegistry.revokeAll(450);
+                }
+                self._blobRegistry = nextRegistry;
+
+                var nextSvgStore = Object.create(null);
+                var uSvgKeys = Object.keys(umapRes.svgEntries);
+                for (var uIdx = 0; uIdx < uSvgKeys.length; uIdx++) {
+                    nextSvgStore[uSvgKeys[uIdx]] = umapRes.svgEntries[uSvgKeys[uIdx]];
+                }
+                var storeOne = function (slotKey, slot, rawSvg) {
+                    if (!slot.hasSvg) {
+                        return;
+                    }
+                    var val = slot.isRef ? slot.svgHash : typeof rawSvg === "string" ? rawSvg : "";
+                    if (val) {
+                        nextSvgStore[slotKey] = val;
+                    }
+                };
+                storeOne("umap_cluster_plot", clustSlot, respData.umap_cluster_plot);
+                storeOne("cluster_features_means", meansSlot, respData.cluster_features_means);
+                storeOne("cluster_features_means_separated", sepSlot, respData.cluster_features_means_separated);
+                storeOne("umap_cluster_heatmap_plot", heatSlot, respData.umap_cluster_heatmap_plot);
+                storeOne("cluster_marker_heatmap", markerHeatSlot, respData.cluster_marker_heatmap);
+                self._svgStore = nextSvgStore;
+
+                var validScalar = function (v) {
+                    return typeof v !== "undefined" && v !== null && v !== false && v !== "NA" && !(typeof v === "object" && Object.keys(v).length === 0)
+                        ? v
+                        : false;
+                };
+
+                var nextLoaded = Object.create(null);
+                nextLoaded.interactive = true;
+                if (umapRes.hasMedia) {
+                    nextLoaded.umap_plot = true;
+                }
+                if (clustSlot.url || meansSlot.url || sepSlot.url) {
+                    nextLoaded.umap_cluster_plot = true;
+                }
+                if (markerHeatSlot.url) {
+                    nextLoaded.umap_markers = true;
+                }
+                if (heatSlot.url) {
+                    nextLoaded.umap_cluster_heatmap_plot = true;
+                }
+                if (options.requestedPanel && options.requestedPanel !== "all") {
+                    nextLoaded[options.requestedPanel] = true;
+                }
+                self._loadedPanels = nextLoaded;
+                self.clusterPanelLoaded = Boolean(nextLoaded.umap_cluster_plot);
+                self.hasBaseAnalysis = true;
+                if (options.baseParams) {
+                    self._lastAppliedParams = options.baseParams;
+                }
+
+                var saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                    ? respData.saveObjectHash
+                    : false;
+                var saveDatasetHash = isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
+                    ? respData.saveDatasetHash
+                    : false;
+                var saveMarkerTableHash = isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string"
+                    ? respData.saveMarkerTableHash
+                    : false;
+
+                self.plot_data = Object.freeze({
+                    umap_plot: normalizedPlots,
+                    umap_cluster_plot_url: clustSlot.url || "",
+                    umap_cluster_plot_has_svg: Boolean(clustSlot.hasSvg),
+                    cluster_features_means_url: meansSlot.url || "",
+                    cluster_features_means_has_svg: Boolean(meansSlot.hasSvg),
+                    cluster_features_means_separated_url: sepSlot.url || "",
+                    cluster_features_means_separated_has_svg: Boolean(sepSlot.hasSvg),
+                    umap_cluster_heatmap_plot_url: heatSlot.url || "",
+                    umap_cluster_heatmap_plot_has_svg: Boolean(heatSlot.hasSvg),
+                    cluster_marker_heatmap_url: markerHeatSlot.url || "",
+                    cluster_marker_heatmap_has_svg: Boolean(markerHeatSlot.hasSvg),
+                    markerTable: markerRows,
+                    markerSummary: markerSummaryObj,
+                    avg_silhouette_score: validScalar(respData.avg_silhouette_score),
+                    modularity: validScalar(respData.modularity),
+                    num_clusters: validScalar(respData.num_clusters),
+                    clusterSpace: validScalar(respData.clusterSpace),
+                    clusteringMethod: validScalar(respData.clusteringMethod),
+                    saveObjectHash: saveHash,
+                    saveDatasetHash: saveDatasetHash,
+                    saveMarkerTableHash: saveMarkerTableHash
+                });
+                self.interactiveData = frozenInteractiveMap;
+                self.isPlotCached = Boolean(cached);
+                self.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+                self._activePlotKey = cacheKey || "";
+                self.plotError = "";
+                self.plotErrorObj = null;
+
+                var currentIdx = parseInt(String(self.activeUmapGroupTab || "").replace("tab_umap_grouped_", ""), 10);
+                if (isNaN(currentIdx) || currentIdx < 0 || currentIdx >= normalizedPlots.length) {
+                    self.activeUmapGroupTab = "tab_umap_grouped_0";
+                }
+
+                if (
+                    self.clusterPanelLoaded &&
+                    ((self.cUmapActiveTab === "c_umap_features" && !meansSlot.url) ||
+                        (self.cUmapActiveTab === "c_umap_fold_change" && !sepSlot.url))
+                ) {
+                    self.cUmapActiveTab = "c_umap_clusters";
+                }
+
+                var hasClust = Boolean(clustSlot.url || frozenInteractiveMap || (toFiniteNumber(respData.num_clusters) || 0) > 0);
+                var hasActivePlot =
+                    (self.activeTab === "umap_plot" && normalizedPlots.length > 0) ||
+                    (self.activeTab === "umap_cluster_plot" && hasClust) ||
+                    (self.activeTab === "umap_markers" && (hasMarkersPayload || hasClust)) ||
+                    (self.activeTab === "umap_cluster_heatmap_plot" && (Boolean(heatSlot.url) || hasClust));
+                if (!hasActivePlot) {
+                    self.activeTab = normalizedPlots.length > 0
+                        ? "umap_plot"
+                        : hasClust
+                        ? "umap_cluster_plot"
+                        : hasMarkersPayload
+                        ? "umap_markers"
+                        : "umap_cluster_heatmap_plot";
+                }
+                return true;
+            });
+        },
+        mergePanelResponse(panelName, responseData, cached, cacheKey, baseEpoch, panelEpoch, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
+                return Promise.resolve(false);
+            }
+            var respData = responseData.message;
+            var panelRegistry = createBlobRegistry();
+            var cancelToken = options.cancelToken || undefined;
+
+            var resolvePromise;
+            if (panelName === "umap_plot") {
+                resolvePromise = this.resolveUmapGroupListAsync(respData.umap_plot, panelRegistry, cancelToken).then(function (umapRes) {
+                    return { kind: "umap_plot", umapRes: umapRes, stale404: umapRes.stale404 };
+                });
+            } else if (panelName === "umap_cluster_plot") {
+                resolvePromise = Promise.all([
+                    resolvePlotMediaSlot(respData.umap_cluster_plot_png, respData.umap_cluster_plot, panelRegistry, { cancelToken: cancelToken }),
+                    resolvePlotMediaSlot(respData.cluster_features_means_png, respData.cluster_features_means, panelRegistry, { cancelToken: cancelToken }),
+                    resolvePlotMediaSlot(respData.cluster_features_means_separated_png, respData.cluster_features_means_separated, panelRegistry, { cancelToken: cancelToken }),
+                ]).then(function (slots) {
+                    return {
+                        kind: "umap_cluster_plot",
+                        clustSlot: slots[0],
+                        meansSlot: slots[1],
+                        sepSlot: slots[2],
+                        stale404: Boolean(slots[0].stale404 || slots[1].stale404 || slots[2].stale404),
+                    };
+                });
+            } else if (panelName === "umap_markers") {
+                resolvePromise = resolvePlotMediaSlot(respData.cluster_marker_heatmap_png, respData.cluster_marker_heatmap, panelRegistry, { cancelToken: cancelToken }).then(function (slot) {
+                    return { kind: "umap_markers", markerHeatSlot: slot, stale404: Boolean(slot.stale404) };
+                });
+            } else {
+                resolvePromise = resolvePlotMediaSlot(respData.umap_cluster_heatmap_plot_png, respData.umap_cluster_heatmap_plot, panelRegistry, { cancelToken: cancelToken }).then(function (slot) {
+                    return { kind: "umap_cluster_heatmap_plot", heatSlot: slot, stale404: Boolean(slot.stale404) };
+                });
+            }
+
+            return resolvePromise.then(function (payload) {
+                if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                    panelRegistry.revokeAll();
+                    return false;
+                }
+                if (payload.stale404 && cached && cacheKey) {
+                    panelRegistry.revokeAll();
+                    deleteCachedPlotResponse(cacheKey).catch(function () {});
+                    if (!options.retriedStale404) {
+                        self.fetchLazyPanel(panelName, true, { retriedStale404: true });
+                    }
+                    return false;
+                }
+
+                if (self._panelRegistries[panelName] && typeof self._panelRegistries[panelName].revokeAll === "function") {
+                    self._panelRegistries[panelName].revokeAll(450);
+                }
+                self._panelRegistries[panelName] = panelRegistry;
+
+                var merged = Object.assign({}, self.plot_data);
+                var storeOne = function (key, slot, rawSvg) {
+                    if (slot.hasSvg) {
+                        var val = slot.isRef ? slot.svgHash : typeof rawSvg === "string" ? rawSvg : "";
+                        if (val) {
+                            self._svgStore[key] = val;
+                        }
+                    } else {
+                        delete self._svgStore[key];
+                    }
+                };
+
+                if (payload.kind === "umap_plot") {
+                    if (payload.umapRes.list.length > 0) {
+                        merged.umap_plot = payload.umapRes.list;
+                    }
+                    var skeys = Object.keys(payload.umapRes.svgEntries);
+                    for (var s = 0; s < skeys.length; s++) {
+                        self._svgStore[skeys[s]] = payload.umapRes.svgEntries[skeys[s]];
+                    }
+                } else if (payload.kind === "umap_cluster_plot") {
+                    merged.umap_cluster_plot_url = payload.clustSlot.url || "";
+                    merged.umap_cluster_plot_has_svg = Boolean(payload.clustSlot.hasSvg);
+                    merged.cluster_features_means_url = payload.meansSlot.url || "";
+                    merged.cluster_features_means_has_svg = Boolean(payload.meansSlot.hasSvg);
+                    merged.cluster_features_means_separated_url = payload.sepSlot.url || "";
+                    merged.cluster_features_means_separated_has_svg = Boolean(payload.sepSlot.hasSvg);
+                    storeOne("umap_cluster_plot", payload.clustSlot, respData.umap_cluster_plot);
+                    storeOne("cluster_features_means", payload.meansSlot, respData.cluster_features_means);
+                    storeOne("cluster_features_means_separated", payload.sepSlot, respData.cluster_features_means_separated);
+                    self.clusterPanelLoaded = true;
+                } else if (payload.kind === "umap_markers") {
+                    merged.cluster_marker_heatmap_url = payload.markerHeatSlot.url || "";
+                    merged.cluster_marker_heatmap_has_svg = Boolean(payload.markerHeatSlot.hasSvg);
+                    storeOne("cluster_marker_heatmap", payload.markerHeatSlot, respData.cluster_marker_heatmap);
+                    if (Array.isArray(respData.markerTable) && respData.markerTable.length > 0) {
+                        merged.markerTable = Object.freeze(respData.markerTable.slice());
+                    }
+                    if (respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)) {
+                        merged.markerSummary = Object.freeze(Object.assign({}, respData.markerSummary));
+                    }
+                    if (!merged.saveMarkerTableHash && isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string") {
+                        merged.saveMarkerTableHash = respData.saveMarkerTableHash;
+                    }
+                } else if (payload.kind === "umap_cluster_heatmap_plot") {
+                    merged.umap_cluster_heatmap_plot_url = payload.heatSlot.url || "";
+                    merged.umap_cluster_heatmap_plot_has_svg = Boolean(payload.heatSlot.hasSvg);
+                    storeOne("umap_cluster_heatmap_plot", payload.heatSlot, respData.umap_cluster_heatmap_plot);
+                }
+
+                if (!merged.saveObjectHash && isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string") {
+                    merged.saveObjectHash = respData.saveObjectHash;
+                }
+                if (!merged.saveDatasetHash && isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string") {
+                    merged.saveDatasetHash = respData.saveDatasetHash;
+                }
+
+                self._loadedPanels[panelName] = true;
+                self.plot_data = Object.freeze(merged);
+                self.plotError = "";
+                self.plotErrorObj = null;
+                return true;
+            });
+        },
+        ensureActivePanelLoaded() {
+            if (this._isDestroyed || !this.hasBaseAnalysis || !this._lastAppliedParams || this._isFullFetchInFlight) {
+                return;
+            }
+            var targetPanel = this.resolveTargetPanel();
+            if (!targetPanel || targetPanel === "interactive") {
+                return;
+            }
+            if (this._loadedPanels && this._loadedPanels[targetPanel]) {
+                return;
+            }
+            if (this._activeLazyPanel === targetPanel && this.loadingPlot) {
+                return;
+            }
+            this.fetchLazyPanel(targetPanel, false);
+        },
+        fetchLazyPanel(panelName, forceRefresh, opts) {
+            if (!panelName || panelName === "interactive" || !this._lastAppliedParams || this._isDestroyed) {
+                return;
+            }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var baseParams = this._lastAppliedParams;
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: panelName }),
+            };
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var shouldForceRefresh = forceRefresh === true;
+            var effectiveParams = shouldForceRefresh
+                ? {
+                      selectedFileID: queryParams.selectedFileID,
+                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
+                  }
+                : queryParams;
+
+            if (this._cancelSource && !this._isFullFetchInFlight) {
+                var prevSource = this._cancelSource;
+                this._cancelSource = null;
+                try {
+                    prevSource.cancel("SUPERSEDED_PANEL");
+                } catch (e) {
+                    // Ignore
                 }
             }
+            var baseEpoch = this._renderEpoch;
+            var panelEpoch = ++this._panelEpoch;
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            this._activeLazyPanel = panelName;
+            this.loadingPlot = true;
+            this.plotError = "";
+            this.plotErrorObj = null;
 
-            const clustUrl = isValidPlotPayload(respData.umap_cluster_plot_png) && typeof respData.umap_cluster_plot_png === "string"
-                ? this._blobRegistry.fromBase64(respData.umap_cluster_plot_png, "image/png")
-                : "";
-            const clustHasSvg = isValidPlotPayload(respData.umap_cluster_plot) && typeof respData.umap_cluster_plot === "string";
-            if (clustHasSvg) {
-                this._svgStore.umap_cluster_plot = respData.umap_cluster_plot;
-            }
-
-            const meansUrl = isValidPlotPayload(respData.cluster_features_means_png) && typeof respData.cluster_features_means_png === "string"
-                ? this._blobRegistry.fromBase64(respData.cluster_features_means_png, "image/png")
-                : "";
-            const meansHasSvg = isValidPlotPayload(respData.cluster_features_means) && typeof respData.cluster_features_means === "string";
-            if (meansHasSvg) {
-                this._svgStore.cluster_features_means = respData.cluster_features_means;
-            }
-
-            const sepUrl = isValidPlotPayload(respData.cluster_features_means_separated_png) && typeof respData.cluster_features_means_separated_png === "string"
-                ? this._blobRegistry.fromBase64(respData.cluster_features_means_separated_png, "image/png")
-                : "";
-            const sepHasSvg = isValidPlotPayload(respData.cluster_features_means_separated) && typeof respData.cluster_features_means_separated === "string";
-            if (sepHasSvg) {
-                this._svgStore.cluster_features_means_separated = respData.cluster_features_means_separated;
-            }
-
-            const heatUrl = isValidPlotPayload(respData.umap_cluster_heatmap_plot_png) && typeof respData.umap_cluster_heatmap_plot_png === "string"
-                ? this._blobRegistry.fromBase64(respData.umap_cluster_heatmap_plot_png, "image/png")
-                : "";
-            const heatHasSvg = isValidPlotPayload(respData.umap_cluster_heatmap_plot) && typeof respData.umap_cluster_heatmap_plot === "string";
-            if (heatHasSvg) {
-                this._svgStore.umap_cluster_heatmap_plot = respData.umap_cluster_heatmap_plot;
-            }
-
-            const markerHeatUrl = isValidPlotPayload(respData.cluster_marker_heatmap_png) && typeof respData.cluster_marker_heatmap_png === "string"
-                ? this._blobRegistry.fromBase64(respData.cluster_marker_heatmap_png, "image/png")
-                : "";
-            const markerHeatHasSvg = isValidPlotPayload(respData.cluster_marker_heatmap) && typeof respData.cluster_marker_heatmap === "string";
-            if (markerHeatHasSvg) {
-                this._svgStore.cluster_marker_heatmap = respData.cluster_marker_heatmap;
-            }
-
-            const markerRows = Array.isArray(respData.markerTable) ? Object.freeze(respData.markerTable.slice()) : Object.freeze([]);
-            const markerSummaryObj = respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)
-                ? Object.freeze(Object.assign({}, respData.markerSummary))
-                : null;
-            const hasMarkersPayload = markerRows.length > 0 || Boolean(markerHeatUrl);
-
-            if (normalizedPlots.length === 0 && !clustUrl && !heatUrl && !markerHeatUrl) {
-                if (!isSilentPeek) {
-                    this.clearPlots();
-                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                    this.$message({
-                        message: this.plotError,
+            withPlotCache(
+                PLOT_CACHE_ENDPOINT,
+                queryParams,
+                function () {
+                    return fetchUmapPlot(effectiveParams, { cancelToken: source.token });
+                },
+                { forceRefresh: shouldForceRefresh, userId: userId }
+            )
+                .then(function (cacheResult) {
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : null;
+                    var responseData = response && response.data ? response.data : null;
+                    var isCached = Boolean(cacheResult && cacheResult.cached === true);
+                    return self
+                        .mergePanelResponse(panelName, responseData, isCached, cacheKey, baseEpoch, panelEpoch, {
+                            cancelToken: source.token,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                            }
+                        });
+                })
+                .catch(function (error) {
+                    if (axios.isCancel(error)) {
+                        if (panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                            self._cancelSource = null;
+                            self._activeLazyPanel = "";
+                            self.loadingPlot = false;
+                        }
+                        return;
+                    }
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    var lazyErrObj = extractStructuredError(error, self.plotRecoveryContext);
+                    self.plotErrorObj = lazyErrObj;
+                    self.plotError = lazyErrObj.message || (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
                         type: "error"
                     });
-                }
-                return false;
-            }
-
-            const validScalar = function(v) {
-                return typeof v !== "undefined" && v !== null && v !== false && v !== "NA" && !(typeof v === "object" && Object.keys(v).length === 0)
-                    ? v
-                    : false;
-            };
-
-            const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                ? respData.saveObjectHash
-                : false;
-            const saveDatasetHash = isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
-                ? respData.saveDatasetHash
-                : false;
-            const saveMarkerTableHash = isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string"
-                ? respData.saveMarkerTableHash
-                : false;
-
-            this.plot_data = Object.freeze({
-                umap_plot: Object.freeze(normalizedPlots),
-                umap_cluster_plot_url: clustUrl,
-                umap_cluster_plot_has_svg: clustHasSvg,
-                cluster_features_means_url: meansUrl,
-                cluster_features_means_has_svg: meansHasSvg,
-                cluster_features_means_separated_url: sepUrl,
-                cluster_features_means_separated_has_svg: sepHasSvg,
-                umap_cluster_heatmap_plot_url: heatUrl,
-                umap_cluster_heatmap_plot_has_svg: heatHasSvg,
-                cluster_marker_heatmap_url: markerHeatUrl,
-                cluster_marker_heatmap_has_svg: markerHeatHasSvg,
-                markerTable: markerRows,
-                markerSummary: markerSummaryObj,
-                avg_silhouette_score: validScalar(respData.avg_silhouette_score),
-                modularity: validScalar(respData.modularity),
-                num_clusters: validScalar(respData.num_clusters),
-                clusterSpace: validScalar(respData.clusterSpace),
-                clusteringMethod: validScalar(respData.clusteringMethod),
-                saveObjectHash: saveHash,
-                saveDatasetHash: saveDatasetHash,
-                saveMarkerTableHash: saveMarkerTableHash
-            });
-            this.interactiveData = frozenInteractiveMap;
-            this.isPlotCached = Boolean(cached);
-            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
-            this._activePlotKey = cacheKey || "";
-            this.plotError = "";
-
-            var currentIdx = parseInt(String(this.activeUmapGroupTab || "").replace("tab_umap_grouped_", ""), 10);
-            if (isNaN(currentIdx) || currentIdx < 0 || currentIdx >= normalizedPlots.length) {
-                this.activeUmapGroupTab = "tab_umap_grouped_0";
-            }
-
-            if (
-                (this.cUmapActiveTab === "c_umap_features" && !meansUrl) ||
-                (this.cUmapActiveTab === "c_umap_fold_change" && !sepUrl)
-            ) {
-                this.cUmapActiveTab = "c_umap_clusters";
-            }
-
-            var hasActivePlot =
-                (this.activeTab === "umap_plot" && normalizedPlots.length > 0) ||
-                (this.activeTab === "umap_cluster_plot" && Boolean(clustUrl)) ||
-                (this.activeTab === "umap_markers" && hasMarkersPayload) ||
-                (this.activeTab === "umap_cluster_heatmap_plot" && Boolean(heatUrl));
-            if (!hasActivePlot) {
-                this.activeTab = normalizedPlots.length > 0
-                    ? "umap_plot"
-                    : (clustUrl ? "umap_cluster_plot" : (hasMarkersPayload ? "umap_markers" : "umap_cluster_heatmap_plot"));
-            }
-            return true;
+                    console.error(error);
+                    self.loadingPlot = false;
+                });
         },
         tryRestoreCachedPlot() {
             if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
                 return;
             }
-            var queryParams = this.buildQueryParams(true);
-            if (!queryParams) {
+            var baseParams = this.buildQueryParams(true);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var targetPanel = this.resolveTargetPanel();
             var targetFileId = this.primaryFileId;
             var reqSeqAtStart = this._reqSeq;
             var peekSeq = ++this._peekSeq;
-            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), PLOT_CACHE_ENDPOINT, queryParams);
-            if (cacheKey && cacheKey === this._activePlotKey && this.hasRenderedPlots()) {
+            var userId = this.getCacheUserId();
+            var candidatePanels = [targetPanel];
+            if (candidatePanels.indexOf("interactive") === -1) {
+                candidatePanels.push("interactive");
+            }
+            var candidateParams = [];
+            for (var cIdx = 0; cIdx < candidatePanels.length; cIdx++) {
+                candidateParams.push({
+                    panel: candidatePanels[cIdx],
+                    params: {
+                        selectedFileID: baseParams.selectedFileID,
+                        settings: Object.assign({}, baseParams.settings, { panel: candidatePanels[cIdx] }),
+                    },
+                });
+            }
+            candidateParams.push({ panel: "all", params: baseParams });
+
+            var primaryKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, candidateParams[0].params);
+            if (primaryKey && primaryKey === this._activePlotKey && this.hasRenderedPlots()) {
                 return;
             }
-            getCachedPlotResponse(cacheKey)
-                .then((entry) => {
+
+            var tryCandidate = function (idx) {
+                if (idx >= candidateParams.length) {
+                    return Promise.resolve();
+                }
+                var cand = candidateParams[idx];
+                var cKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, cand.params);
+                return getCachedPlotResponse(cKey).then(function (entry) {
                     if (
-                        this._isDestroyed ||
-                        this.loadingPlot ||
-                        peekSeq !== this._peekSeq ||
-                        reqSeqAtStart !== this._reqSeq ||
-                        String(this.primaryFileId) !== String(targetFileId)
+                        self._isDestroyed ||
+                        self.loadingPlot ||
+                        peekSeq !== self._peekSeq ||
+                        reqSeqAtStart !== self._reqSeq ||
+                        String(self.primaryFileId) !== String(targetFileId)
                     ) {
                         return;
                     }
                     if (entry && entry.data) {
-                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                        return self.applyPlotResponse(entry.data, true, entry.cachedAt, cKey, true, {
+                            requestedPanel: cand.panel,
+                            baseParams: baseParams,
+                        });
                     }
-                })
-                .catch(() => {
-                    // Silent miss — leave empty state untouched
+                    return tryCandidate(idx + 1);
                 });
+            };
+
+            tryCandidate(0).catch(function () {
+                // Silent miss — leave empty state untouched
+            });
         },
-        fetchRemoteAnalysis(forceRefresh) {
-            const queryParams = this.buildQueryParams(false);
-            if (!queryParams) {
+        fetchRemoteAnalysis(forceRefresh, opts) {
+            var baseParams = this.buildQueryParams(false);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var targetPanel = this.resolveTargetPanel();
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: targetPanel }),
+            };
 
-            const userId = this.getCacheUserId();
-            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
-            const explicitForce = forceRefresh === true;
-            const isReclickOnDisplayedCached = Boolean(
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var explicitForce = forceRefresh === true;
+            var isReclickOnDisplayedCached = Boolean(
                 !explicitForce &&
                 this.isPlotCached &&
                 this.hasRenderedPlots() &&
                 cacheKey &&
                 cacheKey === this._activePlotKey
             );
-            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
-            const effectiveParams = shouldForceRefresh
+            var shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            var effectiveParams = shouldForceRefresh
                 ? {
                     selectedFileID: queryParams.selectedFileID,
                     settings: Object.assign({}, queryParams.settings, { forceRefresh: true })
@@ -2756,52 +3478,73 @@ export default {
                 : queryParams;
 
             this.cancelActiveRequest(true);
-            const reqSeq = ++this._reqSeq;
-            const source = axios.CancelToken.source();
+            var reqSeq = ++this._reqSeq;
+            var source = axios.CancelToken.source();
             this._cancelSource = source;
+            this._isFullFetchInFlight = true;
+            this._loadedPanels = Object.create(null);
 
             this.loadingPlot = true;
             this.plotError = "";
+            this.plotErrorObj = null;
 
             withPlotCache(
                 PLOT_CACHE_ENDPOINT,
                 queryParams,
-                () => fetchUmapPlot(effectiveParams, { cancelToken: source.token }),
+                function () {
+                    return fetchUmapPlot(effectiveParams, { cancelToken: source.token });
+                },
                 { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((cacheResult) => {
-                    if (reqSeq !== this._reqSeq) {
+                .then(function (cacheResult) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
 
                     var response = cacheResult && cacheResult.response ? cacheResult.response : null;
                     var responseData = response && response.data ? response.data : null;
                     var isCached = Boolean(cacheResult && cacheResult.cached === true);
                     var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
-                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
-                    this.loadingPlot = false;
+                    return self
+                        .applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false, {
+                            cancelToken: source.token,
+                            requestedPanel: targetPanel,
+                            baseParams: baseParams,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && reqSeq === self._reqSeq && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                                self.ensureActivePanelLoaded();
+                            }
+                        });
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     if (axios.isCancel(error)) {
-                        if (reqSeq === this._reqSeq) {
-                            this._cancelSource = null;
-                            this.loadingPlot = false;
+                        if (reqSeq === self._reqSeq) {
+                            self._cancelSource = null;
+                            self._isFullFetchInFlight = false;
+                            self.loadingPlot = false;
                         }
                         return;
                     }
-                    if (reqSeq !== this._reqSeq) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
-                    this.clearPlots();
-                    this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
+                    self.clearPlots();
+                    var remoteErrObj = extractStructuredError(error, self.plotRecoveryContext);
+                    self.plotErrorObj = remoteErrObj;
+                    self.plotError = remoteErrObj.message || (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
                         type: "error"
                     });
                     console.error(error);
-                    this.loadingPlot = false;
+                    self.loadingPlot = false;
                 });
         },
         resetSettings() {
@@ -2822,6 +3565,7 @@ export default {
             this.cUmapActiveTab = "c_umap_clusters";
             this.scatterViewMode = "interactive";
             this.plotError = "";
+            this.plotErrorObj = null;
             this._clusterSpaceTouched = false;
             this.settingsForm = createDefaultSettings();
             this.clearPlots();
@@ -2833,6 +3577,7 @@ export default {
                 this.persistTabStateNow(this._lastFileId);
             }
             this.syncSubTabToUrl();
+            this.ensureActivePanelLoaded();
         },
         activeUmapGroupTab() {
             if (!this._suppressSave && this._lastFileId !== null) {
@@ -2843,11 +3588,13 @@ export default {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
             }
+            this.ensureActivePanelLoaded();
         },
         scatterViewMode: function() {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
             }
+            this.ensureActivePanelLoaded();
         },
         "settingsForm.clusterType"(nextType) {
             if (this._suppressSave || this._clusterSpaceTouched) {

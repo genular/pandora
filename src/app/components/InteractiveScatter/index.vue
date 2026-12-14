@@ -189,12 +189,28 @@
 
         <!-- Chart Canvas Stage -->
         <div ref="stageEl" class="scatter-stage" :style="{ height: resolvedHeight }">
-            <div v-if="loading" class="scatter-loading-overlay" role="status" aria-live="polite">
-                <i class="el-icon-loading scatter-loading-spinner" aria-hidden="true"></i>
-                <span>{{ $t("components.InteractiveScatter.stage.loading") }}</span>
+            <div
+                v-if="loading"
+                class="scatter-loading-overlay"
+                :class="{ 'is-refresh': hasValidData }"
+                role="status"
+                aria-live="polite"
+            >
+                <span class="pandora-refresh-pill">
+                    <i class="el-icon-loading" aria-hidden="true"></i>
+                    <span>{{ $t("components.InteractiveScatter.stage.loading") }}</span>
+                </span>
             </div>
 
-            <div v-if="!hasValidData && !loading" class="scatter-empty">
+            <pandora-skeleton
+                v-if="loading && !hasValidData"
+                variant="scatter"
+                :min-height="resolvedHeight"
+                class="scatter-skeleton"
+                :aria-label="$t('components.InteractiveScatter.stage.loading')"
+            />
+
+            <div v-else-if="!hasValidData && !loading" class="scatter-empty">
                 <i class="el-icon-data-analysis scatter-empty-icon" aria-hidden="true"></i>
                 <div class="scatter-empty-title">{{ $t("components.InteractiveScatter.stage.empty_title") }}</div>
                 <div class="scatter-empty-desc">{{ $t("components.InteractiveScatter.stage.empty_desc") }}</div>
@@ -204,7 +220,7 @@
                 v-show="hasValidData"
                 ref="chartCanvas"
                 class="scatter-canvas"
-                :class="'mode-' + lassoMode"
+                :class="['mode-' + lassoMode, { 'pandora-stage-refreshing': loading && hasValidData }]"
             ></div>
         </div>
 
@@ -770,7 +786,7 @@ import echarts, { PANDORA_PALETTE } from "@/utils/echartsCore";
 import { exportCohortCsv, getDatasetTempPath, inspectCohortSelection, downloadSavedObject, resolveTempArtifactToken } from "@/api/plots";
 import { uploadTempToWorkspace } from "@/api/backend";
 import { updateDiscoveryStage } from "@/utils/closedLoopSession";
-import { publishAssistantContext } from "@/utils/assistantScreenContext";
+import { publishAssistantContext } from "@/utils/assistantBus";
 import {
     togglePinFigure,
     isFigurePinned,
@@ -4631,6 +4647,17 @@ export default {
     }
 }
 
+.scatter-skeleton {
+    width: 100%;
+    height: 100%;
+
+    /deep/ .ps-scatter-frame {
+        border: none;
+        border-radius: 0;
+        height: 100%;
+    }
+}
+
 .scatter-loading-overlay {
     position: absolute;
     top: 0;
@@ -4638,19 +4665,19 @@ export default {
     bottom: 0;
     left: 0;
     z-index: 5;
-    background: rgba(255, 255, 255, 0.82);
+    background: rgba(248, 250, 252, 0.28);
+    -webkit-backdrop-filter: blur(1.5px);
+    backdrop-filter: blur(1.5px);
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    color: #334155;
-    font-size: 13px;
-    font-weight: 600;
+    padding: 12px;
+    pointer-events: none;
 
-    .scatter-loading-spinner {
-        font-size: 26px;
-        color: #4f46e5;
+    &.is-refresh {
+        background: rgba(248, 250, 252, 0.2);
+        -webkit-backdrop-filter: blur(1px);
+        backdrop-filter: blur(1px);
     }
 }
 

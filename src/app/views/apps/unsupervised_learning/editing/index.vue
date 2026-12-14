@@ -1,5 +1,5 @@
 <template>
-    <div class="app-container" v-loading="pageLoading" :element-loading-text="$t('globals.page_loading')">
+    <div class="app-container">
         <el-alert
             v-if="missingDeepLinkFileId !== null && !pageLoading"
             :title="$t('views.apps.unsupervised_learning.editing.index.empty.missing_dataset_title', { id: missingDeepLinkFileId })"
@@ -45,24 +45,41 @@
             </div>
             <p class="discovery-subtitle">{{ activeTabDescription }}</p>
         </div>
-        <el-tabs v-model="activeEditingTabName" type="border-card" class="tab-container-first">
-            <el-tab-pane
-                v-for="item in tabMapOptions"
-                :label="item.label"
-                :key="item.key"
-                :name="item.key"
-                :disabled="isTabDisabled(item) || !hasAvailableColumns"
-            >
-                <span slot="label" class="discovery-tab-label">
-                    <i :class="item.icon" class="discovery-tab-icon" aria-hidden="true"></i>
-                    <span>{{ item.label }}</span>
+        <div class="discovery-tabs-stage">
+            <div v-if="pageLoading && hasAvailableColumns" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                <span class="pandora-refresh-pill">
+                    <i class="el-icon-loading" aria-hidden="true"></i>
+                    <span>{{ $t("globals.page_loading") }}</span>
                 </span>
-                <keep-alive>
-                    <tab-pane v-if="activeEditingTabName == item.key && hasAvailableColumns" :currentView="item.key"></tab-pane>
-                    <!-- inactive components will be cached! -->
-                </keep-alive>
-            </el-tab-pane>
-        </el-tabs>
+            </div>
+            <el-tabs
+                v-model="activeEditingTabName"
+                type="border-card"
+                class="tab-container-first"
+                :class="{ 'pandora-stage-refreshing': pageLoading && hasAvailableColumns }"
+            >
+                <el-tab-pane
+                    v-for="item in tabMapOptions"
+                    :label="item.label"
+                    :key="item.key"
+                    :name="item.key"
+                    :disabled="isTabDisabled(item) || !hasAvailableColumns"
+                >
+                    <span slot="label" class="discovery-tab-label">
+                        <i :class="item.icon" class="discovery-tab-icon" aria-hidden="true"></i>
+                        <span>{{ item.label }}</span>
+                    </span>
+                    <div v-if="activeEditingTabName == item.key && !hasAvailableColumns && pageLoading" class="discovery-initial-skeleton">
+                        <pandora-skeleton variant="panel" :rows="3" :aria-label="$t('globals.page_loading')" />
+                        <pandora-skeleton variant="chart" :aria-label="$t('globals.page_loading')" />
+                    </div>
+                    <keep-alive v-else>
+                        <tab-pane v-if="activeEditingTabName == item.key && hasAvailableColumns" :currentView="item.key"></tab-pane>
+                        <!-- inactive components will be cached! -->
+                    </keep-alive>
+                </el-tab-pane>
+            </el-tabs>
+        </div>
     </div>
 </template>
 <script>
@@ -797,6 +814,16 @@ export default {
         display: inline-flex;
         align-items: center;
         gap: 5px;
+    }
+
+    .discovery-tabs-stage {
+        position: relative;
+    }
+
+    .discovery-initial-skeleton {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
     }
 
     .discovery-tab-icon {

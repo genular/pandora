@@ -1,5 +1,5 @@
 <template>
-    <div class="queue-list-container" v-loading="queueListLoading" :element-loading-text="$t('globals.page_loading')">
+    <div class="queue-list-container">
         <div class="queue-card-shell">
         <div class="filter-container queue-filter-container">
             <div class="queue-filter-controls">
@@ -53,8 +53,24 @@
                 <slot name="toolbar-extra"></slot>
             </div>
         </div>
+        <div class="queue-table-stage">
+        <pandora-skeleton
+            v-if="queueListLoading && queueList.length === 0"
+            variant="table"
+            :rows="6"
+            :columns="6"
+            class="queue-initial-skeleton"
+            :aria-label="$t('globals.page_loading')"
+        />
+        <template v-else>
+        <div v-if="queueListLoading && queueList.length > 0" class="pandora-refresh-overlay" role="status" aria-live="polite">
+            <span class="pandora-refresh-pill">
+                <i class="el-icon-loading" aria-hidden="true"></i>
+                <span>{{ $t("globals.page_loading") }}</span>
+            </span>
+        </div>
         <!-- Mobile Card View (< 768px) -->
-        <div v-if="isMobile" class="mobile-queue-cards">
+        <div v-if="isMobile" class="mobile-queue-cards" :class="{ 'pandora-stage-refreshing': queueListLoading && queueList.length > 0 }">
             <div v-if="selectedQueueIDs.length > 0" class="mqc-selection-bar">
                 <span>{{ $t("views.dashboard.admin.components.QueueTable.mobile.selected_count", { count: selectedQueueIDs.length }) }}</span>
                 <button type="button" class="mqc-clear-sel-btn" @click="clearMobileSelection">{{ $t("globals.common.clear") }}</button>
@@ -229,6 +245,25 @@
                         icon="el-icon-data-analysis"
                         @click.stop="handleOperations('explore', row)"
                     >{{ $t("views.dashboard.admin.components.QueueTable.mobile.actions.explore") }}</el-button>
+                    <help-tooltip
+                        class="mqc-btn-help"
+                        :content="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.tooltip')"
+                        :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.title')"
+                        placement="top"
+                        :max-width="260"
+                        :wrap-focusable="true"
+                    >
+                        <el-button
+                            size="mini"
+                            type="primary"
+                            plain
+                            class="mqc-btn"
+                            icon="el-icon-document-copy"
+                            :loading="isCloningQueue(row.queueID)"
+                            :disabled="cloningQueueId !== null && !isCloningQueue(row.queueID)"
+                            @click.stop="handleCloneQueue(row)"
+                        >{{ $t("views.dashboard.admin.components.QueueTable.mobile.actions.clone") }}</el-button>
+                    </help-tooltip>
                     <el-button
                         v-if="canPauseRow(row)"
                         size="mini"
@@ -292,12 +327,16 @@
                 </div>
                 <div v-if="isQueueExpanded(row.queueID)" class="mqc-telemetry-wrap" @click.stop>
                     <queue-telemetry-drawer
+                        :queue-id="row.queueID"
                         :telemetry="getTelemetryEntry(row.queueID).data"
                         :loading="getTelemetryEntry(row.queueID).loading"
                         :error-message="getTelemetryEntry(row.queueID).error"
+                        :telemetry-error="getTelemetryEntry(row.queueID).errorObj || getTelemetryEntry(row.queueID).error"
                         :fetched-at-ms="getTelemetryEntry(row.queueID).fetchedAtMs"
                         :server-queue="row.serverQueue || null"
+                        :cloning="isCloningQueue(row.queueID)"
                         @refresh="loadQueueTelemetry(row.queueID, { silent: false })"
+                        @clone-tweak="handleDrawerCloneTweak(row.queueID, $event)"
                     />
                 </div>
             </article>
@@ -314,6 +353,7 @@
             size="small"
             fit
             class="queue-list-container-table"
+            :class="{ 'pandora-stage-refreshing': queueListLoading && queueList.length > 0 }"
             highlight-current-row
             @current-change="selectWorkingQueueID"
             @selection-change="selectQueueSelection"
@@ -340,12 +380,16 @@
                 <template slot-scope="scope">
                     <div class="queue-telemetry-expand-wrap">
                         <queue-telemetry-drawer
+                            :queue-id="scope.row.queueID"
                             :telemetry="getTelemetryEntry(scope.row.queueID).data"
                             :loading="getTelemetryEntry(scope.row.queueID).loading"
                             :error-message="getTelemetryEntry(scope.row.queueID).error"
+                            :telemetry-error="getTelemetryEntry(scope.row.queueID).errorObj || getTelemetryEntry(scope.row.queueID).error"
                             :fetched-at-ms="getTelemetryEntry(scope.row.queueID).fetchedAtMs"
                             :server-queue="scope.row.serverQueue || null"
+                            :cloning="isCloningQueue(scope.row.queueID)"
                             @refresh="loadQueueTelemetry(scope.row.queueID, { silent: false })"
+                            @clone-tweak="handleDrawerCloneTweak(scope.row.queueID, $event)"
                         />
                     </div>
                 </template>
@@ -588,7 +632,7 @@
                     <span class="queue-tabular-val">{{ scope.row.modelsSuccess }}</span>
                 </template>
             </el-table-column>
-            <el-table-column class-name="settings" :fixed="isCompact ? false : 'right'" :label="$t('views.dashboard.admin.components.QueueTable.table.header.operations')" width="148" align="center">
+            <el-table-column class-name="settings" :fixed="isCompact ? false : 'right'" :label="$t('views.dashboard.admin.components.QueueTable.table.header.operations')" width="174" align="center">
                 <template slot-scope="scope">
                     <div class="queue-ops-group">
                         <el-button
@@ -602,6 +646,26 @@
                             icon="el-icon-data-analysis"
                             @click.stop="handleOperations('explore', scope.row)"
                         ></el-button>
+                        <help-tooltip
+                            :title="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.title')"
+                            :content="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.tooltip')"
+                            :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.title')"
+                            placement="top"
+                            :max-width="260"
+                            :wrap-focusable="true"
+                        >
+                            <el-button
+                                size="mini"
+                                :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.title')"
+                                type="primary"
+                                plain
+                                circle
+                                icon="el-icon-document-copy"
+                                :loading="isCloningQueue(scope.row.queueID)"
+                                :disabled="cloningQueueId !== null && !isCloningQueue(scope.row.queueID)"
+                                @click.stop="handleCloneQueue(scope.row)"
+                            ></el-button>
+                        </help-tooltip>
                         <el-button
                             size="mini"
                             :title="$t('views.dashboard.admin.components.QueueTable.table.operations.info.title')"
@@ -667,6 +731,8 @@
                 </template>
             </el-table-column>
         </el-table>
+        </template>
+        </div>
         <div class="pagination-container queue-pagination-container">
             <el-pagination
                 ref="queuePagination"
@@ -1001,7 +1067,7 @@
                         </div>
 
                         <!-- 1-Tap Quick Metric Chips + Optional Search -->
-                        <div v-if="quickMetricChips.length > 0 || modelsList.length > 5" class="qdd-models-toolbar__sub">
+                        <div v-if="quickMetricChips.length > 0 || modelsList.length > 1" class="qdd-models-toolbar__sub">
                             <div v-if="quickMetricChips.length > 0" class="qdd-quick-chips">
                                 <button
                                     v-for="mKey in quickMetricChips"
@@ -1018,7 +1084,7 @@
                                 </button>
                             </div>
                             <el-input
-                                v-if="modelsList.length > 5"
+                                v-if="modelsList.length > 1"
                                 v-model="modelSearchQuery"
                                 size="mini"
                                 clearable
@@ -1046,7 +1112,7 @@
                         class="qdd-mobile-models"
                     >
                         <article
-                            v-for="(mRow, mIdx) in displayedModelsList"
+                            v-for="(mRow, mIdx) in pagedModelsList"
                             :key="'mcard-' + mRow.modelID + '-' + mIdx"
                             class="qdd-model-card"
                             :class="{
@@ -1063,8 +1129,8 @@
                                     <span v-else-if="mRow.isPermutedNull" class="qdd-rank-badge is-null" :title="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.permuted_null_control')">
                                         NULL
                                     </span>
-                                    <span v-else class="qdd-rank-badge" :class="{ 'is-first': (mRow.rank || (mIdx + 1)) === 1 }">
-                                        #{{ mRow.rank || (mIdx + 1) }}
+                                    <span v-else class="qdd-rank-badge" :class="{ 'is-first': (mRow.rank || (modelsPageOffset + mIdx + 1)) === 1 }">
+                                        #{{ mRow.rank || (modelsPageOffset + mIdx + 1) }}
                                     </span>
                                     <div class="qdd-model-card__names">
                                         <span class="qdd-model-card__label">{{ getModelDisplayLabel(mRow) }}</span>
@@ -1140,12 +1206,8 @@
                         v-else
                         ref="modelDetailsTable"
                         v-loading="modelsListLoading"
-                        @sort-change="
-                            ({ column, prop, order }) => {
-                                deepSort({ column, prop, order }, 'modelsList', null, null, null);
-                            }
-                        "
-                        :data="displayedModelsList"
+                        @sort-change="handleModelsTableSort"
+                        :data="pagedModelsList"
                         :empty-text="$t('views.dashboard.admin.components.QueueTable.dialog.no_data')"
                         :row-class-name="modelDetailsTableRowClassName"
                         row-key="modelID"
@@ -1169,8 +1231,8 @@
                                     </el-tooltip>
                                 </div>
                                 <span v-else-if="scope.row.isPermutedNull" class="qdd-rank-badge is-null" :title="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.permuted_null_control')">NULL</span>
-                                <span v-else class="qdd-rank-badge" :class="{ 'is-first': (scope.row.rank || (scope.$index + 1)) === 1 }">
-                                    #{{ scope.row.rank || (scope.$index + 1) }}
+                                <span v-else class="qdd-rank-badge" :class="{ 'is-first': (scope.row.rank || (modelsPageOffset + scope.$index + 1)) === 1 }">
+                                    #{{ scope.row.rank || (modelsPageOffset + scope.$index + 1) }}
                                 </span>
                             </template>
                         </el-table-column>
@@ -1179,7 +1241,7 @@
                             align="left"
                             min-width="220"
                             prop="modelName"
-                            sortable
+                            sortable="custom"
                             :label="$t('views.dashboard.admin.components.QueueTable.dialog.models_table.header.analasys_method')"
                         >
                             <template slot-scope="scope">
@@ -1224,7 +1286,7 @@
                             align="center"
                             width="112"
                             prop="training_time"
-                            sortable
+                            sortable="custom"
                             :label="$t('views.dashboard.admin.components.QueueTable.dialog.leaderboard.col_runtime')"
                         >
                             <template slot-scope="scope">
@@ -1268,6 +1330,19 @@
                             </template>
                         </el-table-column>
                     </el-table>
+
+                    <div v-if="!modelsListLoading && displayedModelsList.length > 25" class="qdd-models-pagination">
+                        <el-pagination
+                            background
+                            small
+                            :current-page.sync="modelsPage"
+                            :page-size.sync="modelsPageSize"
+                            :page-sizes="[25, 50, 100]"
+                            :total="displayedModelsList.length"
+                            :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                            @size-change="modelsPage = 1"
+                        ></el-pagination>
+                    </div>
                 </section>
             </div>
 
@@ -1296,6 +1371,24 @@
                     </button>
                 </div>
                 <div class="qdd-footer__actions">
+                    <help-tooltip
+                        v-if="hasMetricValue(activeQueueDisplay.queueID)"
+                        :content="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.tooltip')"
+                        :aria-label="$t('views.dashboard.admin.components.QueueTable.table.operations.clone.title')"
+                        placement="top"
+                        :max-width="260"
+                        :wrap-focusable="true"
+                    >
+                        <el-button
+                            size="small"
+                            type="primary"
+                            plain
+                            icon="el-icon-document-copy"
+                            :loading="isCloningQueue(activeQueueDisplay.queueID)"
+                            :disabled="cloningQueueId !== null && !isCloningQueue(activeQueueDisplay.queueID)"
+                            @click="handleDialogOperation('clone')"
+                        >{{ $t("views.dashboard.admin.components.QueueTable.table.operations.clone.title") }}</el-button>
+                    </help-tooltip>
                     <el-button
                         v-if="activeQueueRow"
                         size="small"
@@ -1346,6 +1439,7 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
 import queueWatcherBus from "@/utils/queueWatcherBus";
 import { translateTelemetryError, translateTelemetryStage } from "@/utils/i18n";
+import { cloneAndTweakQueue } from "@/utils/cloneQueueAction";
 import QueueTelemetryDrawer from "./QueueTelemetryDrawer.vue";
 
 var TERMINAL_TELEMETRY_STATUSES = [2, 5, 6, 7];
@@ -1353,6 +1447,7 @@ var EMPTY_TELEMETRY_ENTRY = Object.freeze({
     data: null,
     loading: false,
     error: "",
+    errorObj: null,
     fetchedAtMs: 0
 });
 
@@ -1416,6 +1511,8 @@ export default {
             selectedPerformace: [],
             modelStatusFilter: "all",
             modelSearchQuery: "",
+            modelsPage: 1,
+            modelsPageSize: 25,
 
             selectedQueueRows: [],
             lastUpdatedAt: 0,
@@ -1430,6 +1527,7 @@ export default {
             },
 
             downloadLoading: false,
+            cloningQueueId: null,
         };
     },
     computed: {
@@ -1785,15 +1883,30 @@ export default {
                     continue;
                 }
                 if (query) {
-                    const code = m.modelName ? String(m.modelName).toLowerCase() : "";
-                    const lbl = this.getModelDisplayLabel(m).toLowerCase();
-                    if (code.indexOf(query) === -1 && lbl.indexOf(query) === -1) {
+                    var code = m.modelName ? String(m.modelName).toLowerCase() : "";
+                    var lbl = this.getModelDisplayLabel(m).toLowerCase();
+                    var idStr = m.modelID !== null && typeof m.modelID !== "undefined" ? String(m.modelID) : "";
+                    var splitStr = m.resampleID !== null && typeof m.resampleID !== "undefined" ? String(m.resampleID) : "";
+                    if (
+                        code.indexOf(query) === -1 &&
+                        lbl.indexOf(query) === -1 &&
+                        idStr.indexOf(query) === -1 &&
+                        splitStr.indexOf(query) === -1
+                    ) {
                         continue;
                     }
                 }
                 out.push(m);
             }
             return out;
+        },
+        modelsPageOffset: function () {
+            return (this.modelsPage - 1) * this.modelsPageSize;
+        },
+        pagedModelsList: function () {
+            var list = this.displayedModelsList;
+            var start = this.modelsPageOffset;
+            return list.slice(start, start + this.modelsPageSize);
         },
         dialogKpiSummary() {
             const d = this.activeQueueDisplay;
@@ -2387,6 +2500,7 @@ export default {
                     data: prev.data,
                     loading: true,
                     error: isSilent ? prev.error : "",
+                    errorObj: isSilent ? prev.errorObj : null,
                     fetchedAtMs: prev.fetchedAtMs
                 });
             }
@@ -2412,6 +2526,7 @@ export default {
                             data: payload.message,
                             loading: false,
                             error: "",
+                            errorObj: null,
                             fetchedAtMs: Date.now()
                         });
                         return;
@@ -2425,6 +2540,7 @@ export default {
                         data: current.data,
                         loading: false,
                         error: isSilent && current.data ? current.error : errMsg,
+                        errorObj: isSilent && current.data ? current.errorObj : { response: response, message: errMsg },
                         fetchedAtMs: current.fetchedAtMs
                     });
                 })
@@ -2444,6 +2560,7 @@ export default {
                         data: current.data,
                         loading: false,
                         error: isSilent && current.data ? current.error : errMsg,
+                        errorObj: isSilent && current.data ? current.errorObj : err,
                         fetchedAtMs: current.fetchedAtMs
                     });
                 });
@@ -2927,11 +3044,59 @@ export default {
                 done();
             }
         },
+        isCloningQueue: function (queueId) {
+            return this.cloningQueueId !== null && String(this.cloningQueueId) === String(queueId);
+        },
+        handleCloneQueue: function (rowOrId, extraOpts) {
+            var qid = typeof rowOrId === "object" && rowOrId !== null ? this.getRowQueueID(rowOrId) : rowOrId;
+            if (!this.hasMetricValue(qid)) {
+                return Promise.resolve({ ok: false });
+            }
+            if (this.cloningQueueId !== null) {
+                return Promise.resolve({ ok: false });
+            }
+            var opts = extraOpts && typeof extraOpts === "object" ? extraOpts : {};
+            this.cloningQueueId = String(qid);
+            var self = this;
+            return cloneAndTweakQueue({
+                queueID: qid,
+                router: this.$router,
+                store: this.$store,
+                message: this.$message,
+                fixPatch: opts.fixPatch || null,
+                fixSummary: opts.fixSummary || "",
+            })
+                .then(function (result) {
+                    self.cloningQueueId = null;
+                    return result;
+                })
+                .catch(function (err) {
+                    self.cloningQueueId = null;
+                    return { ok: false, error: err };
+                });
+        },
+        handleDrawerCloneTweak: function (queueId, payload) {
+            var opts = payload && typeof payload === "object" ? payload : {};
+            var targetId = this.hasMetricValue(opts.queueID) ? opts.queueID : queueId;
+            this.handleCloneQueue(targetId, {
+                fixPatch: opts.fixPatch || null,
+                fixSummary: opts.fixSummary || "",
+            });
+        },
         handleDialogOperation(action) {
             const row = this.activeQueueRow || {
                 queueID: this.selectedQueueID,
                 status: this.activeQueueDisplay.status,
             };
+            if (action === "clone") {
+                var self = this;
+                this.handleCloneQueue(row).then(function (res) {
+                    if (res && res.ok) {
+                        self.closeQueueDetailsDialog();
+                    }
+                });
+                return;
+            }
             if (action === "explore") {
                 this.closeQueueDetailsDialog();
             }
@@ -3240,6 +3405,42 @@ export default {
             } else {
                 this.selectedPerformace = this.selectedPerformace.concat([metricKey]);
             }
+        },
+        handleModelsTableSort: function (sortEvent) {
+            var prop = sortEvent ? sortEvent.prop : null;
+            var order = sortEvent ? sortEvent.order : null;
+            this.modelsPage = 1;
+            if (!prop || !order) {
+                return;
+            }
+            if (typeof prop === "string" && prop.indexOf("performance|") === 0) {
+                this.deepSort({ prop: prop, order: order }, "modelsList", null, null, null);
+                return;
+            }
+            if (!Array.isArray(this.modelsList) || this.modelsList.length <= 1) {
+                return;
+            }
+            var isDesc = order === "descending";
+            var self = this;
+            var sorted = this.modelsList.slice().sort(function (a, b) {
+                if (prop === "modelName") {
+                    var s1 = String(self.getModelDisplayLabel(a) || (a && a.modelName) || "").toLowerCase();
+                    var s2 = String(self.getModelDisplayLabel(b) || (b && b.modelName) || "").toLowerCase();
+                    if (s1 === s2) return 0;
+                    return isDesc ? (s1 > s2 ? -1 : 1) : (s1 < s2 ? -1 : 1);
+                }
+                if (prop === "training_time") {
+                    var t1 = parseNumericMetric(a && a.training_time > 0 ? a.training_time : (a ? a.processing_time : null));
+                    var t2 = parseNumericMetric(b && b.training_time > 0 ? b.training_time : (b ? b.processing_time : null));
+                    if (t1 === null && t2 === null) return 0;
+                    if (t1 === null) return 1;
+                    if (t2 === null) return -1;
+                    if (t1 === t2) return 0;
+                    return isDesc ? (t1 > t2 ? -1 : 1) : (t1 < t2 ? -1 : 1);
+                }
+                return 0;
+            });
+            this.modelsList = Object.freeze(sorted);
         },
         deepSort({ prop, order }, dataArray, dataArrayID, dataProp, dataPropID) {
             if (prop !== null && typeof prop === "string" && prop.indexOf("performance|") === 0) {
@@ -3572,6 +3773,8 @@ export default {
                         query: { queue: String(qid) },
                     });
                 });
+            } else if (clickAction === "clone") {
+                this.handleCloneQueue(rowInfo);
             } else if (clickAction === "download") {
                 this.queueListLoading = true;
                 ApiGenarateFileDownloadLink({ downloadType: "queue", recordID: qid })
@@ -4256,6 +4459,20 @@ export default {
         "$i18n.locale": function () {
             this.syncExpandToggleA11y();
         },
+        modelStatusFilter: function () {
+            this.modelsPage = 1;
+        },
+        modelSearchQuery: function () {
+            this.modelsPage = 1;
+        },
+        modelsList: function () {
+            this.modelsPage = 1;
+        },
+        dialogQueueDetails: function (isOpen) {
+            if (!isOpen) {
+                this.modelsPage = 1;
+            }
+        },
 
         selectedQueueID: function (newVal) {
             if (newVal === "" && this.$refs.queueTable) {
@@ -4345,6 +4562,15 @@ export default {
         padding: 14px 16px;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
         transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .queue-table-stage {
+        position: relative;
+        min-height: 220px;
+    }
+
+    .queue-initial-skeleton {
+        margin-bottom: 4px;
     }
 
     .queue-filter-container {
@@ -4779,6 +5005,15 @@ export default {
         gap: 6px;
         padding-top: 8px;
         border-top: 1px solid #f1f5f9;
+
+        .mqc-btn-help {
+            flex: 1 1 auto;
+            display: inline-flex;
+
+            .mqc-btn {
+                width: 100%;
+            }
+        }
 
         .mqc-btn {
             margin-left: 0 !important;
@@ -6391,6 +6626,12 @@ export default {
                 flex: 1 1 auto;
             }
         }
+    }
+
+    .qdd-models-pagination {
+        margin-top: 10px;
+        display: flex;
+        justify-content: flex-end;
     }
 }
 </style>

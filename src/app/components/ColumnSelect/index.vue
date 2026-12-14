@@ -50,6 +50,106 @@
 import Fuse from "fuse.js";
 import { debounce } from "@/utils/helpers";
 
+var LARGE_COLUMN_THRESHOLD = 2500;
+var MAX_COLLAPSED_SELECTED_ANCHORS = 20;
+var MAX_EXPANDED_SELECTED_ANCHORS = 60;
+var EMPTY_KEY_MAP = Object.freeze(Object.create(null));
+var EMPTY_INDEX_ENTRY = Object.freeze({
+    length: 0,
+    isLarge: false,
+    lowerOriginal: Object.freeze([]),
+    lowerRemapped: Object.freeze([]),
+    byValueKey: EMPTY_KEY_MAP,
+    fuse: null,
+    fuseBuilt: true,
+});
+
+var columnIndexCache = typeof WeakMap === "function" ? new WeakMap() : null;
+var fallbackCacheRef = null;
+var fallbackCacheEntry = null;
+
+function buildSharedEntry(cols) {
+    var len = cols.length;
+    var lowerOriginal = new Array(len);
+    var lowerRemapped = new Array(len);
+    for (var i = 0; i < len; i++) {
+        var item = cols[i];
+        var orig = item && typeof item.original !== "undefined" && item.original !== null ? String(item.original).toLowerCase() : "";
+        var rem = item && typeof item.remapped !== "undefined" && item.remapped !== null ? String(item.remapped).toLowerCase() : orig;
+        lowerOriginal[i] = orig;
+        lowerRemapped[i] = rem;
+    }
+    return {
+        length: len,
+        isLarge: len > LARGE_COLUMN_THRESHOLD,
+        lowerOriginal: lowerOriginal,
+        lowerRemapped: lowerRemapped,
+        byValueKey: Object.create(null),
+        fuse: null,
+        fuseBuilt: len === 0 || len > LARGE_COLUMN_THRESHOLD,
+    };
+}
+
+function getSharedColumnIndex(cols) {
+    if (!Array.isArray(cols) || cols.length === 0) {
+        return EMPTY_INDEX_ENTRY;
+    }
+    var entry = null;
+    if (columnIndexCache) {
+        entry = columnIndexCache.get(cols);
+        if (!entry || entry.length !== cols.length) {
+            entry = buildSharedEntry(cols);
+            columnIndexCache.set(cols, entry);
+        }
+        return entry;
+    }
+    if (fallbackCacheRef === cols && fallbackCacheEntry && fallbackCacheEntry.length === cols.length) {
+        return fallbackCacheEntry;
+    }
+    entry = buildSharedEntry(cols);
+    fallbackCacheRef = cols;
+    fallbackCacheEntry = entry;
+    return entry;
+}
+
+function getSharedKeyMap(cols, entry, valueKey) {
+    if (!entry || entry.length === 0) {
+        return EMPTY_KEY_MAP;
+    }
+    var keyName = valueKey || "remapped";
+    var map = entry.byValueKey[keyName];
+    if (map) {
+        return map;
+    }
+    map = Object.create(null);
+    for (var i = 0; i < cols.length; i++) {
+        var item = cols[i];
+        if (item && typeof item[keyName] !== "undefined" && item[keyName] !== null) {
+            map[item[keyName]] = item;
+        }
+    }
+    entry.byValueKey[keyName] = map;
+    return map;
+}
+
+function getSharedFuse(cols, entry) {
+    if (!entry || entry.isLarge || entry.length === 0) {
+        return null;
+    }
+    if (!entry.fuseBuilt) {
+        entry.fuseBuilt = true;
+        entry.fuse = new Fuse(cols, {
+            shouldSort: true,
+            threshold: 0.35,
+            location: 0,
+            distance: 100,
+            minMatchCharLength: 1,
+            keys: ["original", "remapped"],
+        });
+    }
+    return entry.fuse;
+}
+
 export default {
     name: "ColumnSelect",
     props: {
@@ -114,7 +214,7 @@ export default {
             default: "",
         },
     },
-    data() {
+    data: function () {
         return {
             query: "",
             displayItems: [],
@@ -126,7 +226,8 @@ export default {
             return this.placeholder || this.$t("components.ColumnSelect.placeholder");
         },
         renderedOptions: function () {
-            // Keep currently selected items in option list so Element UI always displays labels cleanly
+            // Keep currently selected items anchored in option list so Element UI always displays labels cleanly,
+            // while bounding DOM option count when thousands of columns are selected
             var selected = [];
             if (Array.isArray(this.value)) {
                 selected = this.value;
@@ -143,13 +244,16 @@ export default {
                 seen[k] = true;
                 out.push(this.displayItems[i]);
             }
-            for (var j = 0; j < selected.length; j++) {
+            var colByKey = this._colByKey || EMPTY_KEY_MAP;
+            var anchorLimit = this.collapseTags ? MAX_COLLAPSED_SELECTED_ANCHORS : MAX_EXPANDED_SELECTED_ANCHORS;
+            var maxScan = Math.min(selected.length, anchorLimit);
+            for (var j = 0; j < maxScan; j++) {
                 var sel = selected[j];
                 var sk = this.emitObject && sel && typeof sel === "object" ? sel[this.valueKey] : sel;
                 if (typeof sk === "undefined" || sk === null || seen[sk]) {
                     continue;
                 }
-                var full = this._colByKey ? this._colByKey[sk] : null;
+                var full = colByKey[sk];
                 if (full) {
                     seen[sk] = true;
                     out.push(full);
@@ -160,123 +264,165 @@ export default {
             }
             return out;
         },
-        truncatedCount() {
+        truncatedCount: function () {
             return Math.max(0, this.totalMatched - this.displayItems.length);
         },
     },
     watch: {
         columns: {
             immediate: true,
-            handler(cols) {
+            handler: function (cols) {
                 this.rebuildIndex(cols);
                 this.applyQuery(this.query);
             },
         },
+        valueKey: function () {
+            this.rebuildIndex(this.columns);
+        },
     },
-    created() {
-        this._fuse = null;
-        this._colByKey = Object.create(null);
+    created: function () {
+        if (!this._indexEntry) {
+            this._indexEntry = EMPTY_INDEX_ENTRY;
+        }
+        if (!this._colByKey) {
+            this._colByKey = EMPTY_KEY_MAP;
+        }
         var self = this;
         this._debouncedSearch = debounce(function (q) {
             self.applyQuery(q);
-        }, 150);
+        }, 120);
     },
-    deactivated() {
+    deactivated: function () {
         this.blur();
     },
-    beforeDestroy() {
+    beforeDestroy: function () {
         this.blur();
         if (this._debouncedSearch && this._debouncedSearch.clear) {
             this._debouncedSearch.clear();
         }
-        this._fuse = null;
+        this._indexEntry = null;
         this._colByKey = null;
     },
     methods: {
-        rebuildIndex(cols) {
+        rebuildIndex: function (cols) {
             var list = Array.isArray(cols) ? cols : [];
-            var map = Object.create(null);
-            for (var i = 0; i < list.length; i++) {
-                if (list[i] && typeof list[i][this.valueKey] !== "undefined") {
-                    map[list[i][this.valueKey]] = list[i];
-                }
-            }
-            this._colByKey = map;
-            this._fuse = list.length
-                ? new Fuse(list, {
-                      shouldSort: true,
-                      threshold: 0.35,
-                      location: 0,
-                      distance: 100,
-                      minMatchCharLength: 1,
-                      keys: ["original", "remapped"],
-                  })
-                : null;
+            var entry = getSharedColumnIndex(list);
+            this._indexEntry = entry;
+            this._colByKey = getSharedKeyMap(list, entry, this.valueKey);
         },
-        handleSearch(q) {
+        handleSearch: function (q) {
             this.query = q || "";
             if (!this.query.trim()) {
-                this._debouncedSearch.clear();
+                if (this._debouncedSearch && this._debouncedSearch.clear) {
+                    this._debouncedSearch.clear();
+                }
                 this.applyQuery("");
                 return;
             }
-            this._debouncedSearch(this.query);
+            if (this._debouncedSearch) {
+                this._debouncedSearch(this.query);
+            } else {
+                this.applyQuery(this.query);
+            }
         },
-        applyQuery(q) {
+        applyQuery: function (q) {
             var list = Array.isArray(this.columns) ? this.columns : [];
+            var limit = this.limit > 0 ? this.limit : 60;
             var trimmed = String(q || "").trim();
             if (!trimmed) {
                 this.totalMatched = list.length;
-                this.displayItems = list.slice(0, this.limit);
+                this.displayItems = list.slice(0, limit);
                 return;
             }
+            var entry = this._indexEntry;
+            if (!entry || entry.length !== list.length) {
+                entry = getSharedColumnIndex(list);
+                this._indexEntry = entry;
+                this._colByKey = getSharedKeyMap(list, entry, this.valueKey);
+            }
+
             var lower = trimmed.toLowerCase();
-            // Fast exact/substring matches first, followed by Fuse fuzzy hits
-            var exact = [];
-            var seen = Object.create(null);
+            var lowerOrig = entry.lowerOriginal;
+            var lowerRem = entry.lowerRemapped;
+            var exactHits = [];
+            var prefixHits = [];
+            var substrHits = [];
+            var totalMatched = 0;
+
             for (var i = 0; i < list.length; i++) {
-                var orig = String(list[i].original || "").toLowerCase();
-                if (orig.indexOf(lower) !== -1) {
-                    exact.push(list[i]);
-                    seen[list[i][this.valueKey]] = true;
+                var origL = lowerOrig[i];
+                var remL = lowerRem[i];
+                var posO = origL.indexOf(lower);
+                var posR = posO === -1 && remL !== origL ? remL.indexOf(lower) : -1;
+                if (posO === -1 && posR === -1) {
+                    continue;
+                }
+                totalMatched += 1;
+                if (origL === lower || remL === lower) {
+                    if (exactHits.length < limit) {
+                        exactHits.push(list[i]);
+                    }
+                } else if (posO === 0 || posR === 0) {
+                    if (prefixHits.length < limit) {
+                        prefixHits.push(list[i]);
+                    }
+                } else if (substrHits.length < limit) {
+                    substrHits.push(list[i]);
                 }
             }
-            var fuzzy = [];
-            if (this._fuse && exact.length < this.limit) {
-                var hits = this._fuse.search(trimmed);
-                for (var h = 0; h < hits.length; h++) {
-                    var item = hits[h].item;
-                    var key = item[this.valueKey];
-                    if (!seen[key]) {
-                        seen[key] = true;
-                        fuzzy.push(item);
+
+            var merged = exactHits.concat(prefixHits, substrHits);
+            if (merged.length > limit) {
+                merged = merged.slice(0, limit);
+            }
+
+            // Bypass Fuse completely on wide-omics datasets (> 2,500 columns)
+            if (!entry.isLarge && merged.length < limit) {
+                var fuse = getSharedFuse(list, entry);
+                if (fuse) {
+                    var seen = Object.create(null);
+                    var keyName = this.valueKey;
+                    for (var s = 0; s < merged.length; s++) {
+                        seen[merged[s][keyName]] = true;
+                    }
+                    var hits = fuse.search(trimmed);
+                    for (var h = 0; h < hits.length; h++) {
+                        var item = hits[h].item;
+                        var key = item[keyName];
+                        if (!seen[key]) {
+                            seen[key] = true;
+                            totalMatched += 1;
+                            if (merged.length < limit) {
+                                merged.push(item);
+                            }
+                        }
                     }
                 }
             }
-            var merged = exact.concat(fuzzy);
-            this.totalMatched = merged.length;
-            this.displayItems = merged.slice(0, this.limit);
+
+            this.totalMatched = totalMatched;
+            this.displayItems = merged;
         },
-        handleVisibleChange(visible) {
+        handleVisibleChange: function (visible) {
             if (!visible && this.query) {
                 this.query = "";
                 this.applyQuery("");
             }
             this.$emit("visible-change", visible);
         },
-        handleInput(val) {
+        handleInput: function (val) {
             this.$emit("input", val);
         },
-        handleChange(val) {
+        handleChange: function (val) {
             this.$emit("change", val);
         },
-        isOptionDisabled(item) {
+        isOptionDisabled: function (item) {
             if (typeof this.optionDisabledFn === "function") {
                 return Boolean(this.optionDisabledFn(item));
             }
             return false;
         },
-        formatNaBadge(item) {
+        formatNaBadge: function (item) {
             if (!item || typeof item.na_percentage === "undefined" || item.na_percentage === null) {
                 return "";
             }
@@ -291,7 +437,7 @@ export default {
             }
             return this.$t("components.ColumnSelect.na_percent", { pct: pct });
         },
-        blur() {
+        blur: function () {
             if (this.$refs.innerSelect) {
                 if (this.$refs.innerSelect.visible) {
                     this.$refs.innerSelect.visible = false;

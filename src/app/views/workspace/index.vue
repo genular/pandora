@@ -105,6 +105,16 @@
                     ></dropzone>
                 </el-col>
             </el-row>
+            <pandora-recovery-card
+                v-if="lastUploadRecoveryError"
+                :error="lastUploadRecoveryError"
+                :context="lastUploadRecoveryContext"
+                :compact="true"
+                :dismissible="true"
+                class="workspace-upload-recovery"
+                @dismiss="clearUploadRecoveryError"
+                @action="handleUploadRecoveryAction"
+            />
             <div v-if="lastRejectedUpload" class="workspace-rejected-banner" role="alert">
                 <i class="el-icon-warning rejected-icon" aria-hidden="true"></i>
                 <div class="rejected-body">
@@ -430,6 +440,7 @@ import { md5String } from "@/utils";
 import { downloadItemsTemplate } from "@/utils/templates.js";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { readSessionState, writeSessionState, replaceRouteQuery, sanitizeWorkspaceDir } from "@/utils/viewState";
+import { extractStructuredError } from "@/utils/errorRecovery";
 
 const DELETE_BATCH_SIZE = 50;
 const ALLOWED_SORT_BY = ["display_filename", "created", "size", "item_type"];
@@ -526,6 +537,8 @@ export default {
             doctorSaving: false,
             doctorExternalError: "",
             lastRejectedUpload: null,
+            lastUploadRecoveryError: null,
+            lastUploadRecoveryContext: null,
 
             fetchSettings: {
                 args: {
@@ -1259,6 +1272,8 @@ export default {
         },
         handleBeforeDropzoneAccept(file, done, dzComponent) {
             this.lastRejectedUpload = null;
+            this.lastUploadRecoveryError = null;
+            this.lastUploadRecoveryContext = null;
             if (
                 !this.inspectUploadsEnabled ||
                 (this.$config && this.$config.isDemoServer) ||
@@ -1679,6 +1694,8 @@ export default {
         dropzoneUploaded(uploadResponse, element) {
             // If we have file info than upload is successful
             if (typeof uploadResponse.remote_message === "undefined") {
+                this.lastUploadRecoveryError = null;
+                this.lastUploadRecoveryContext = null;
                 var pendingServer = uploadResponse.name ? this._pendingServerCleanByName[uploadResponse.name] : null;
                 if (pendingServer) {
                     delete this._pendingServerCleanByName[uploadResponse.name];
@@ -1747,6 +1764,27 @@ export default {
                         rawFile: uploadResponse._originalRawFile || null,
                     };
                 }
+                if (uploadResponse.errorCode || !this.lastRejectedUpload) {
+                    var rejCtx = {
+                        view: "workspace",
+                        fileName: uploadResponse.name || "",
+                        allowRetry: true,
+                    };
+                    var rejText =
+                        remoteDiag && typeof remoteDiag.summary_text === "string" && remoteDiag.summary_text.trim() !== ""
+                            ? remoteDiag.summary_text.trim()
+                            : plainLines.join("; ");
+                    this.lastUploadRecoveryContext = rejCtx;
+                    this.lastUploadRecoveryError = extractStructuredError(
+                        {
+                            errorCode: uploadResponse.errorCode || "",
+                            message: plainLines.join("; ") || rejText,
+                            rawDetail: rejText,
+                            data: uploadResponse,
+                        },
+                        rejCtx
+                    );
+                }
 
                 this.$message({
                     showClose: true,
@@ -1755,6 +1793,27 @@ export default {
                     duration: 10000,
                     type: "error",
                 });
+            }
+        },
+        clearUploadRecoveryError() {
+            this.lastUploadRecoveryError = null;
+            this.lastUploadRecoveryContext = null;
+        },
+        handleUploadRecoveryAction(action) {
+            if (!action) {
+                return;
+            }
+            if (action.id === "retry") {
+                this.clearUploadRecoveryError();
+                if (this.lastRejectedUpload && this.lastRejectedUpload.rawFile && !(this.$config && this.$config.isDemoServer)) {
+                    this.reopenRejectedInDoctor();
+                    return;
+                }
+                var dzComp = this.$refs.workspaceDropzone;
+                var dzEl = dzComp && dzComp.$el ? dzComp.$el : null;
+                if (dzEl && typeof dzEl.click === "function") {
+                    dzEl.click();
+                }
             }
         },
         dropzoneError(file, errorMessage, xhr) {
@@ -1785,6 +1844,31 @@ export default {
             if (!detail) {
                 detail = this.$t("views.workspace.components.dropzone.messages.upload_unsucessfull");
             }
+            var xhrStatus = xhr && typeof xhr.status === "number" ? xhr.status : 0;
+            var rawPayloadData = null;
+            if (errorMessage && typeof errorMessage === "object") {
+                rawPayloadData = errorMessage;
+            } else if (xhr && typeof xhr.responseText === "string" && xhr.responseText.trim() !== "") {
+                rawPayloadData = xhr.responseText;
+            } else {
+                rawPayloadData = errorMessage;
+            }
+            var errCtx = {
+                view: "workspace",
+                fileName: fileName,
+                allowRetry: true,
+            };
+            this.lastUploadRecoveryContext = errCtx;
+            this.lastUploadRecoveryError = extractStructuredError(
+                {
+                    response: {
+                        status: xhrStatus,
+                        data: rawPayloadData,
+                    },
+                    message: detail,
+                },
+                errCtx
+            );
             this.$message({
                 showClose: true,
                 type: "error",
@@ -1847,8 +1931,14 @@ export default {
                         var bodyCode = response && response.data && typeof response.data.errorCode === "string"
                             ? response.data.errorCode.trim().toUpperCase()
                             : "";
-                        if (bodyCode === "FILE_IN_ACTIVE_QUEUE" || bodyCode === "RATE_LIMITED") {
-                            // Handled by global localized warning notification in request.js
+                        if (bodyCode === "FILE_IN_ACTIVE_QUEUE" || bodyCode === "RATE_LIMITED" || bodyCode === "DISK_FULL") {
+                            var delBodyCtx = {
+                                view: "workspace",
+                                fileName: file.name || "",
+                                allowRetry: false,
+                            };
+                            this.lastUploadRecoveryContext = delBodyCtx;
+                            this.lastUploadRecoveryError = extractStructuredError({ response: response }, delBodyCtx);
                         } else if (compactItem.item_type === 3) {
                             this.$message({
                                 type: "info",
@@ -1870,6 +1960,15 @@ export default {
                         error && error.response && error.response.data && typeof error.response.data.errorCode === "string"
                             ? error.response.data.errorCode.trim().toUpperCase()
                             : "";
+                    if (errStatus === 409 || errStatus === 507 || errCode === "FILE_IN_ACTIVE_QUEUE" || errCode === "DISK_FULL") {
+                        var delErrCtx = {
+                            view: "workspace",
+                            fileName: file.name || "",
+                            allowRetry: false,
+                        };
+                        this.lastUploadRecoveryContext = delErrCtx;
+                        this.lastUploadRecoveryError = extractStructuredError(error, delErrCtx);
+                    }
                     if (errStatus !== 429 && errCode !== "FILE_IN_ACTIVE_QUEUE") {
                         this.$message({ message: this.$t("globals.errors.request_general"), type: "warning" });
                     }
@@ -2286,6 +2385,10 @@ export default {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
     }
+}
+
+.workspace-upload-recovery {
+    margin-top: 10px;
 }
 
 .workspace-rejected-banner {

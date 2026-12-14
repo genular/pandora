@@ -19,7 +19,7 @@
 </template>
 
 <script>
-import { variableImportanceTab, summaryTab, rocAnalysisTab, samrAnalysisTab, modelInterpretationTab, permutationChanceTab } from "./tabs";
+import { loadAsyncChunk } from "@/utils/chunkRecovery";
 
 export default {
     name: "subTabPane",
@@ -74,12 +74,42 @@ export default {
         }
     },
     components: {
-        variableImportanceTab,
-        summaryTab,
-        rocAnalysisTab,
-        samrAnalysisTab,
-        modelInterpretationTab,
-        permutationChanceTab
+        variableImportanceTab: function() {
+            return loadAsyncChunk(function() {
+                return import(
+                    /* webpackChunkName: "expl-var-importance" */ "./tabs/variableImportanceTab/variableImportanceTab.vue"
+                );
+            });
+        },
+        summaryTab: function() {
+            return loadAsyncChunk(function() {
+                return import(/* webpackChunkName: "expl-summary" */ "./tabs/summaryTab/summaryTab.vue");
+            });
+        },
+        rocAnalysisTab: function() {
+            return loadAsyncChunk(function() {
+                return import(/* webpackChunkName: "expl-roc" */ "./tabs/rocAnalysisTab/rocAnalysisTab.vue");
+            });
+        },
+        samrAnalysisTab: function() {
+            return loadAsyncChunk(function() {
+                return import(/* webpackChunkName: "expl-samr" */ "./tabs/samrAnalysisTab/samrAnalysisTab.vue");
+            });
+        },
+        modelInterpretationTab: function() {
+            return loadAsyncChunk(function() {
+                return import(
+                    /* webpackChunkName: "expl-interpretation" */ "./tabs/modelInterpretationTab/modelInterpretationTab.vue"
+                );
+            });
+        },
+        permutationChanceTab: function() {
+            return loadAsyncChunk(function() {
+                return import(
+                    /* webpackChunkName: "expl-permutation" */ "./tabs/permutationChanceTab/permutationChanceTab.vue"
+                );
+            });
+        }
     },
     data() {
         return {};

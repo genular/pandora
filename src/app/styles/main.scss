@@ -1377,4 +1377,96 @@ div:focus {
     word-break: break-word;
 }
 
+/* ==========================================================================
+   Layout-Stable Skeleton Shimmers & Dimmed Refresh Primitives
+   ========================================================================== */
+
+@keyframes pandoraShimmer {
+    0% {
+        background-position: 115% 0;
+    }
+    100% {
+        background-position: -15% 0;
+    }
+}
+
+.pandora-shimmer {
+    background-color: #f1f5f9;
+    background-image: linear-gradient(
+        90deg,
+        #f1f5f9 0%,
+        #f8fafc 38%,
+        #ffffff 50%,
+        #f8fafc 62%,
+        #f1f5f9 100%
+    );
+    background-size: 240% 100%;
+    background-repeat: no-repeat;
+    animation: pandoraShimmer 1.55s ease-in-out infinite;
+}
+
+.pandora-stage-refreshing {
+    opacity: 0.48;
+    filter: saturate(0.88);
+    pointer-events: none;
+    transition: opacity 180ms ease, filter 180ms ease;
+}
+
+.pandora-refresh-overlay {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    pointer-events: none;
+    background: rgba(248, 250, 252, 0.22);
+    -webkit-backdrop-filter: blur(1.5px);
+    backdrop-filter: blur(1.5px);
+    box-sizing: border-box;
+}
+
+.pandora-refresh-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(248, 250, 252, 0.88);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    pointer-events: auto;
+    max-width: 100%;
+
+    i {
+        color: #2563eb;
+        font-size: 14px;
+        flex-shrink: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pandora-shimmer {
+        animation: none !important;
+        background: #f1f5f9 !important;
+    }
+
+    .pandora-stage-refreshing,
+    .pandora-plot-viewer .plot-image-frame,
+    .pandora-plot-viewer .plot-inline-img,
+    .pandora-plot-viewer .plot-incoming-img {
+        transition-duration: 0.01ms !important;
+    }
+}
+
 @import "./responsive.scss";

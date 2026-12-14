@@ -31,7 +31,7 @@
             </div>
         </div>
         <command-palette
-            v-if="commandPaletteLoaded"
+            v-if="isAuthenticated"
             :visible.sync="commandPaletteVisible"
             @close="closeCommandPalette"
         ></command-palette>
@@ -47,10 +47,11 @@
 import { mapGetters, mapMutations } from "vuex";
 import { Navbar, Sidebar, AppMain, TagsView } from "./components";
 import SelectedFiles from "@/components/SelectedFiles";
+import CommandPalette from "@/components/CommandPalette";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { loadAsyncChunk } from "@/utils/chunkRecovery";
 import { subscribeFigurePackUI } from "@/utils/closedLoopSession";
-import { subscribeAskAssistant } from "@/utils/assistantScreenContext";
+import { subscribeAskAssistant } from "@/utils/assistantBus";
 
 export default {
     name: "layout",
@@ -61,20 +62,19 @@ export default {
         AppMain,
         TagsView,
         SelectedFiles,
+        CommandPalette,
         ClosedLoopBar: () =>
             loadAsyncChunk(() => import(/* webpackChunkName: "closed-loop-bar" */ "@/components/ClosedLoopBar")),
         FigurePackDrawer: () =>
             loadAsyncChunk(() => import(/* webpackChunkName: "figure-pack-drawer" */ "@/components/FigurePackDrawer")),
         QueueCompletionWatcher: () =>
             loadAsyncChunk(() => import(/* webpackChunkName: "queue-watcher" */ "@/components/QueueCompletionWatcher")),
-        CommandPalette: () =>
-            loadAsyncChunk(() => import(/* webpackChunkName: "command-palette" */ "@/components/CommandPalette")),
-        TerminalComponent: () => loadAsyncChunk(() => import("@/components/TerminalComponent")),
+        TerminalComponent: () =>
+            loadAsyncChunk(() => import(/* webpackChunkName: "terminal-component" */ "@/components/TerminalComponent")),
     },
     data() {
         return {
             commandPaletteVisible: false,
-            commandPaletteLoaded: false,
             figurePackVisible: false,
             figurePackLoaded: false,
         };
@@ -112,6 +112,11 @@ export default {
         },
     },
     watch: {
+        isAuthenticated(authed) {
+            if (!authed) {
+                this.commandPaletteVisible = false;
+            }
+        },
         $route() {
             if (this.isCompact && this.sidebar.opened) {
                 this.$store.dispatch("closeSideBar", { withoutAnimation: false });
@@ -216,16 +221,21 @@ export default {
             this.figurePackVisible = false;
         },
         openCommandPalette() {
+            if (!this.isAuthenticated) {
+                return;
+            }
             if (this.isCompact && this.sidebar && this.sidebar.opened) {
                 this.$store.dispatch("closeSideBar", { withoutAnimation: false });
             }
-            this.commandPaletteLoaded = true;
             this.commandPaletteVisible = true;
         },
         closeCommandPalette() {
             this.commandPaletteVisible = false;
         },
         toggleCommandPalette() {
+            if (!this.isAuthenticated) {
+                return;
+            }
             if (this.commandPaletteVisible) {
                 this.closeCommandPalette();
             } else {
@@ -240,6 +250,7 @@ export default {
         },
         handleKeydown(event) {
             if (
+                this.isAuthenticated &&
                 event &&
                 (event.ctrlKey || event.metaKey) &&
                 !event.altKey &&

@@ -700,10 +700,15 @@
                                                     :filename="getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name"
                                                     :loading="loadingPlot"
                                                     :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
+                                                    :error-message="plotError"
+                                                    :error-object="plotErrorObj"
+                                                    :error-context="plotRecoveryContext"
                                                     :show-svg-download="Boolean(plotDataColor.hasSvg)"
                                                     :resolve-svg="makeSvgResolver(plotDataColor.svgKey)"
                                                     :cached="isPlotCached"
                                                     :cached-at="plotCachedAt"
+                                                    @generate="redrawImage"
+                                                    @recovery-action="handlePlotRecoveryAction"
                                                     @rerender="handleForceRerender"
                                                     @cancel="cancelActiveRequest(false)"
                                                     @download-svg="downloadSvgKey(plotDataColor.svgKey, getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name)"
@@ -720,10 +725,14 @@
                                             :loading="loadingPlot"
                                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
                                             :error-message="plotError"
+                                            :error-object="plotErrorObj"
+                                            :error-context="plotRecoveryContext"
                                             :show-svg-download="Boolean(plotData.hasSvg)"
                                             :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                             :cached="isPlotCached"
                                             :cached-at="plotCachedAt"
+                                            @generate="redrawImage"
+                                            @recovery-action="handlePlotRecoveryAction"
                                             @rerender="handleForceRerender"
                                             @cancel="cancelActiveRequest(false)"
                                             @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_tsne_' + plotData.name)"
@@ -772,10 +781,15 @@
                                                         :filename="getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name"
                                                         :loading="loadingPlot"
                                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
+                                                        :error-message="plotError"
+                                                        :error-object="plotErrorObj"
+                                                        :error-context="plotRecoveryContext"
                                                         :show-svg-download="Boolean(plotDataColor.hasSvg)"
                                                         :resolve-svg="makeSvgResolver(plotDataColor.svgKey)"
                                                         :cached="isPlotCached"
                                                         :cached-at="plotCachedAt"
+                                                        @generate="redrawImage"
+                                                        @recovery-action="handlePlotRecoveryAction"
                                                         @rerender="handleForceRerender"
                                                         @cancel="cancelActiveRequest(false)"
                                                         @download-svg="downloadSvgKey(plotDataColor.svgKey, getBaseFilename() + '_tsne_' + plotIndex + '_' + plotDataColor.name)"
@@ -790,10 +804,15 @@
                                                         :filename="getBaseFilename() + '_tsne_' + plotData.name"
                                                         :loading="loadingPlot"
                                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
+                                                        :error-message="plotError"
+                                                        :error-object="plotErrorObj"
+                                                        :error-context="plotRecoveryContext"
                                                         :show-svg-download="Boolean(plotData.hasSvg)"
                                                         :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                                         :cached="isPlotCached"
                                                         :cached-at="plotCachedAt"
+                                                        @generate="redrawImage"
+                                                        @recovery-action="handlePlotRecoveryAction"
                                                         @rerender="handleForceRerender"
                                                         @cancel="cancelActiveRequest(false)"
                                                         @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_tsne_' + plotData.name)"
@@ -814,10 +833,14 @@
                                         :loading="loadingPlot"
                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_embedding')"
                                         :error-message="plotError"
+                                        :error-object="plotErrorObj"
+                                        :error-context="plotRecoveryContext"
                                         :show-svg-download="Boolean(plotData.hasSvg)"
                                         :resolve-svg="makeSvgResolver(plotData.svgKey)"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
+                                        @generate="redrawImage"
+                                        @recovery-action="handlePlotRecoveryAction"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey(plotData.svgKey, getBaseFilename() + '_tsne_' + plotData.name)"
@@ -833,6 +856,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.running_tsne')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-promotion"
@@ -842,6 +867,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
@@ -852,9 +878,9 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.clustered')"
                         name="tsne_cluster_plot"
                         :lazy="true"
-                        :disabled="activeTab !== 'tsne_cluster_plot' && !plot_data.tsne_cluster_plot_url"
+                        :disabled="activeTab !== 'tsne_cluster_plot' && !hasClusterTabAvailable"
                     >
-                        <div v-if="plot_data.tsne_cluster_plot_url">
+                        <div v-if="hasClusterTabAvailable">
                             <div class="tab_intro_text_tsne">
                                 <span>
                                     {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.intro_prefix") }} <strong>{{ plot_data.clusteringMethod || settingsForm.clusterType }}</strong> {{ $t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.cluster_summary.intro_suffix") }}
@@ -904,7 +930,7 @@
                                 type="card"
                                 class="tab-container-third-vertical"
                             >
-                                <el-tab-pane v-if="plot_data.tsne_cluster_plot_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.clusters')" name="c_tsne_clusters">
+                                <el-tab-pane v-if="hasClusterTabAvailable" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.clusters')" name="c_tsne_clusters">
                                     <div
                                         v-if="stage.effectiveView === 'split' && interactiveScatterData"
                                         key="tsne-split-cluster"
@@ -930,10 +956,15 @@
                                                 :filename="getBaseFilename() + '_tsne_clusters'"
                                                 :loading="loadingPlot"
                                                 :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
+                                                :error-message="plotError"
+                                                :error-object="plotErrorObj"
+                                                :error-context="plotRecoveryContext"
                                                 :show-svg-download="Boolean(plot_data.tsne_cluster_plot_has_svg)"
                                                 :resolve-svg="makeSvgResolver('tsne_cluster_plot')"
                                                 :cached="isPlotCached"
                                                 :cached-at="plotCachedAt"
+                                                @generate="redrawImage"
+                                                @recovery-action="handlePlotRecoveryAction"
                                                 @rerender="handleForceRerender"
                                                 @cancel="cancelActiveRequest(false)"
                                                 @download-svg="downloadSvgKey('tsne_cluster_plot', getBaseFilename() + '_tsne_clusters')"
@@ -963,42 +994,57 @@
                                         :filename="getBaseFilename() + '_tsne_clusters'"
                                         :loading="loadingPlot"
                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
+                                        :error-message="plotError"
+                                        :error-object="plotErrorObj"
+                                        :error-context="plotRecoveryContext"
                                         :show-svg-download="Boolean(plot_data.tsne_cluster_plot_has_svg)"
                                         :resolve-svg="makeSvgResolver('tsne_cluster_plot')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
+                                        @generate="redrawImage"
+                                        @recovery-action="handlePlotRecoveryAction"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey('tsne_cluster_plot', getBaseFilename() + '_tsne_clusters')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.features')" name="c_tsne_features" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_url || (hasClusterTabAvailable && !clusterPanelLoaded)" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.features')" name="c_tsne_features" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_url"
                                         :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.feature_means_title')"
                                         :filename="getBaseFilename() + '_tsne_cluster_feature_means'"
                                         :loading="loadingPlot"
                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
+                                        :error-message="plotError"
+                                        :error-object="plotErrorObj"
+                                        :error-context="plotRecoveryContext"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
+                                        @generate="redrawImage"
+                                        @recovery-action="handlePlotRecoveryAction"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey('cluster_features_means', getBaseFilename() + '_tsne_cluster_feature_means')"
                                     />
                                 </el-tab-pane>
-                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.fold_change')" name="c_tsne_fold_change" :lazy="true">
+                                <el-tab-pane v-if="plot_data.cluster_features_means_separated_url || (hasClusterTabAvailable && !clusterPanelLoaded)" :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.fold_change')" name="c_tsne_fold_change" :lazy="true">
                                     <plot-viewer
                                         :src="plot_data.cluster_features_means_separated_url"
                                         :title="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.fold_change_title')"
                                         :filename="getBaseFilename() + '_tsne_cluster_fold_change'"
                                         :loading="loadingPlot"
                                         :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.computing_clustering')"
+                                        :error-message="plotError"
+                                        :error-object="plotErrorObj"
+                                        :error-context="plotRecoveryContext"
                                         :show-svg-download="Boolean(plot_data.cluster_features_means_separated_has_svg)"
                                         :resolve-svg="makeSvgResolver('cluster_features_means_separated')"
                                         :cached="isPlotCached"
                                         :cached-at="plotCachedAt"
+                                        @generate="redrawImage"
+                                        @recovery-action="handlePlotRecoveryAction"
                                         @rerender="handleForceRerender"
                                         @cancel="cancelActiveRequest(false)"
                                         @download-svg="downloadSvgKey('cluster_features_means_separated', getBaseFilename() + '_tsne_cluster_fold_change')"
@@ -1013,6 +1059,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.running_tsne')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-share"
@@ -1020,6 +1068,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
@@ -1030,10 +1079,10 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.markers')"
                         name="tsne_markers"
                         :lazy="true"
-                        :disabled="activeTab !== 'tsne_markers' && !hasMarkerResults"
+                        :disabled="activeTab !== 'tsne_markers' && !hasMarkerResults && !hasClusterTabAvailable"
                     >
                         <cluster-markers-panel
-                            v-if="hasMarkerResults"
+                            v-if="hasMarkerResults || hasClusterTabAvailable"
                             :marker-table="plot_data.markerTable"
                             :marker-summary="plot_data.markerSummary"
                             :save-marker-table-hash="plot_data.saveMarkerTableHash"
@@ -1057,6 +1106,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.empty_markers.loading')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :cached="isPlotCached"
                             :cached-at="plotCachedAt"
                             empty-icon="el-icon-s-data"
@@ -1065,6 +1116,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                         />
@@ -1075,7 +1127,7 @@
                         :label="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.tabs.dataset_analysis')"
                         name="tsne_cluster_heatmap_plot_png"
                         :lazy="true"
-                        :disabled="activeTab !== 'tsne_cluster_heatmap_plot_png' && !plot_data.tsne_cluster_heatmap_plot_url"
+                        :disabled="activeTab !== 'tsne_cluster_heatmap_plot_png' && !plot_data.tsne_cluster_heatmap_plot_url && !hasClusterTabAvailable"
                     >
                         <plot-viewer
                             :src="plot_data.tsne_cluster_heatmap_plot_url"
@@ -1084,6 +1136,8 @@
                             :loading="loadingPlot"
                             :loading-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.viewer.heatmap.loading')"
                             :error-message="plotError"
+                            :error-object="plotErrorObj"
+                            :error-context="plotRecoveryContext"
                             :show-svg-download="Boolean(plot_data.tsne_cluster_heatmap_plot_has_svg)"
                             :resolve-svg="makeSvgResolver('tsne_cluster_heatmap_plot')"
                             :cached="isPlotCached"
@@ -1094,6 +1148,7 @@
                             :show-empty-action="true"
                             :empty-action-text="$t('views.apps.unsupervised_learning.editing.components.tabs.tSNETab.buttons.plot_image')"
                             @generate="redrawImage"
+                            @recovery-action="handlePlotRecoveryAction"
                             @rerender="handleForceRerender"
                             @cancel="cancelActiveRequest(false)"
                             @download-svg="downloadSvgKey('tsne_cluster_heatmap_plot', getBaseFilename() + '_tsne_cluster_heatmap')"
@@ -1253,11 +1308,18 @@ import DiscoverySmartGuide from "../../DiscoverySmartGuide";
 import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import { toggleColumnItem, mergeUniqueColumns, removeColumnsByKeys } from "../../discoverySuggestions";
 import ClusterMarkersPanel from "../../ClusterMarkersPanel";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    isValidPlotPayload,
+    makePlotSvgResolver,
+    resolvePlotMediaSlot,
+} from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey, deleteCachedPlotResponse } from "@/utils/plotCache";
 import { debounce } from "@/utils/helpers";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 import { hasImputationMethod, resolvePreProcessSelection } from "@/utils/preprocessing";
+import { extractStructuredError, computeSafeEmbeddingParam } from "@/utils/errorRecovery";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
 import plotThemes from "@/assets/plots/themes.json";
@@ -1631,8 +1693,11 @@ export default {
             plotCachedAt: 0,
             scatterViewMode: "interactive",
             interactiveData: null,
+            hasBaseAnalysis: false,
+            clusterPanelLoaded: false,
             mlActionLoading: false,
             plotError: "",
+            plotErrorObj: null,
 
             activeTab: "tsne_plot",
             activeTsneGroupTab: "tab_tsne_grouped_0",
@@ -1807,7 +1872,23 @@ export default {
             return this.selectedColumns.slice().reverse();
         },
         hasTsnePlots() {
-            return Boolean(this.plot_data && Array.isArray(this.plot_data.tsne_plot) && this.plot_data.tsne_plot.length > 0);
+            return Boolean(
+                this.hasInteractiveScatter ||
+                (this.plot_data && Array.isArray(this.plot_data.tsne_plot) && this.plot_data.tsne_plot.length > 0)
+            );
+        },
+        hasClusterTabAvailable() {
+            if (!this.plot_data) {
+                return false;
+            }
+            if (this.plot_data.tsne_cluster_plot_url) {
+                return true;
+            }
+            var nClust = toFiniteNumber(this.plot_data.num_clusters);
+            if (nClust !== null && nClust > 0) {
+                return true;
+            }
+            return Boolean(this.hasBaseAnalysis && this.hasInteractiveScatter);
         },
         hasInteractiveScatter() {
             return isValidScatterPayload(this.interactiveData);
@@ -1874,9 +1955,38 @@ export default {
                 return c && typeof c === "object" && c.original !== "pandora_cluster";
             });
         },
+        plotRecoveryContext: function () {
+            var summary = this.selectedFileDetails && this.selectedFileDetails.summary ? this.selectedFileDetails.summary : null;
+            var nRows =
+                summary && typeof summary.complete_rows === "number" && summary.complete_rows > 0
+                    ? summary.complete_rows
+                    : summary && typeof summary.total_rows === "number" && summary.total_rows > 0
+                    ? summary.total_rows
+                    : 0;
+            return {
+                view: "discovery_tsne",
+                tab: "tsne",
+                kind: "tsne",
+                fileId: this.selectedFileId,
+                sampleCount: nRows,
+                nSamples: nRows,
+                featureCount: Array.isArray(this.availableColumns) ? this.availableColumns.length : 0,
+                perplexity: this.settingsForm ? this.settingsForm.perplexity : 0,
+                autoTune: Boolean(this.settingsForm && this.settingsForm.autoTune),
+                preProcess: Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [],
+                allowRetry: true,
+            };
+        },
     },
     created() {
         this._blobRegistry = createBlobRegistry();
+        this._panelRegistries = Object.create(null);
+        this._loadedPanels = Object.create(null);
+        this._lastAppliedParams = null;
+        this._isFullFetchInFlight = false;
+        this._activeLazyPanel = "";
+        this._renderEpoch = 0;
+        this._panelEpoch = 0;
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
@@ -1943,12 +2053,15 @@ export default {
     },
     beforeDestroy() {
         this._isDestroyed = true;
+        this._renderEpoch += 1;
+        this._panelEpoch += 1;
         this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
         if (this._debouncedSaveSettings && this._debouncedSaveSettings.clear) {
             this._debouncedSaveSettings.clear();
         }
+        this.revokeAllPanelRegistries();
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
         }
@@ -2350,6 +2463,8 @@ export default {
         },
         cancelActiveRequest(silent) {
             this._peekSeq += 1;
+            this._isFullFetchInFlight = false;
+            this._activeLazyPanel = "";
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -2359,6 +2474,7 @@ export default {
                     // Ignore cancellation errors
                 }
                 this._reqSeq += 1;
+                this._panelEpoch += 1;
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
@@ -2370,6 +2486,37 @@ export default {
                 }
             }
         },
+        revokeAllPanelRegistries(graceMs) {
+            if (!this._panelRegistries) {
+                this._panelRegistries = Object.create(null);
+                return;
+            }
+            var keys = Object.keys(this._panelRegistries);
+            for (var i = 0; i < keys.length; i++) {
+                if (this._panelRegistries[keys[i]] && typeof this._panelRegistries[keys[i]].revokeAll === "function") {
+                    this._panelRegistries[keys[i]].revokeAll(graceMs);
+                }
+            }
+            this._panelRegistries = Object.create(null);
+        },
+        resolveTargetPanel() {
+            if (this.activeTab === "tsne_cluster_heatmap_plot_png") {
+                return "tsne_cluster_heatmap_plot";
+            }
+            if (this.activeTab === "tsne_markers") {
+                return "tsne_markers";
+            }
+            if (this.activeTab === "tsne_cluster_plot") {
+                if (this.cTsneActiveTab === "c_tsne_clusters" && this.workbenchStageView === "interactive") {
+                    return "interactive";
+                }
+                return "tsne_cluster_plot";
+            }
+            if (this.workbenchStageView === "interactive") {
+                return "interactive";
+            }
+            return "tsne_plot";
+        },
         getCacheUserId() {
             return this.$store && this.$store.getters && typeof this.$store.getters.user_id !== "undefined"
                 ? this.$store.getters.user_id
@@ -2377,12 +2524,14 @@ export default {
         },
         hasRenderedPlots() {
             return Boolean(
-                this.plot_data &&
-                ((Array.isArray(this.plot_data.tsne_plot) && this.plot_data.tsne_plot.length > 0) ||
-                    this.plot_data.tsne_cluster_plot_url ||
-                    this.plot_data.tsne_cluster_heatmap_plot_url ||
-                    this.plot_data.cluster_marker_heatmap_url ||
-                    (Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0))
+                this.hasBaseAnalysis ||
+                this.hasInteractiveScatter ||
+                (this.plot_data &&
+                    ((Array.isArray(this.plot_data.tsne_plot) && this.plot_data.tsne_plot.length > 0) ||
+                        this.plot_data.tsne_cluster_plot_url ||
+                        this.plot_data.tsne_cluster_heatmap_plot_url ||
+                        this.plot_data.cluster_marker_heatmap_url ||
+                        (Array.isArray(this.plot_data.markerTable) && this.plot_data.markerTable.length > 0)))
             );
         },
         isMainTsnePlot(plotData) {
@@ -2408,10 +2557,17 @@ export default {
             return "";
         },
         clearPlots() {
+            this._renderEpoch += 1;
+            this._panelEpoch += 1;
+            this.revokeAllPanelRegistries();
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
+            this._loadedPanels = Object.create(null);
+            this._lastAppliedParams = null;
+            this.hasBaseAnalysis = false;
+            this.clusterPanelLoaded = false;
             this.plot_data = createEmptyPlotData();
             this.interactiveData = null;
             this.isPlotCached = false;
@@ -2431,6 +2587,80 @@ export default {
         redrawImage(forceRefresh) {
             if (this.tabEnabled === true) {
                 this.fetchRemoteAnalysis(forceRefresh === true);
+            }
+        },
+        handlePlotRecoveryAction(action) {
+            if (!action || !action.id) {
+                return;
+            }
+            if (action.id === "fix_embedding_params") {
+                var patch = action.fixPatch && typeof action.fixPatch === "object" ? action.fixPatch : null;
+                var rawSafe =
+                    typeof action.value === "number" && isFinite(action.value)
+                        ? action.value
+                        : patch && typeof patch.perplexity === "number" && isFinite(patch.perplexity)
+                        ? patch.perplexity
+                        : patch && typeof patch.safeValue === "number" && isFinite(patch.safeValue)
+                        ? patch.safeValue
+                        : computeSafeEmbeddingParam(this.plotRecoveryContext, this.plotErrorObj);
+                var safeVal = Math.max(2, Math.floor(Number(rawSafe) || 5));
+                this.settingsForm.autoTune = false;
+                this.settingsForm.perplexity = safeVal;
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.recovery_perplexity_applied",
+                        { value: safeVal }
+                    )
+                );
+                this.redrawImage(true);
+                return;
+            }
+            if (action.id === "apply_median_impute") {
+                var curPre = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+                if (curPre.indexOf("medianImpute") === -1) {
+                    curPre.push("medianImpute");
+                }
+                this.selectedPreProcess = resolvePreProcessSelection(curPre, { sort: true });
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.recovery_preprocess_applied",
+                        { method: "medianImpute" }
+                    )
+                );
+                this.redrawImage(true);
+                return;
+            }
+            if (action.id === "apply_nzv") {
+                var curPreNzv = Array.isArray(this.selectedPreProcess) ? this.selectedPreProcess.slice() : [];
+                if (curPreNzv.indexOf("nzv") === -1) {
+                    curPreNzv.push("nzv");
+                }
+                this.selectedPreProcess = resolvePreProcessSelection(curPreNzv, { sort: true });
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.recovery_preprocess_applied",
+                        { method: "nzv" }
+                    )
+                );
+                this.redrawImage(true);
+                return;
+            }
+            if (action.id === "apply_top_variance_cap") {
+                var capVal =
+                    action.fixPatch && typeof action.fixPatch.capTopFeatures === "number" && action.fixPatch.capTopFeatures >= 2
+                        ? Math.floor(action.fixPatch.capTopFeatures)
+                        : 200;
+                this.settingsForm.cutOffColumnSize = capVal;
+                if (Array.isArray(this.selectedColumns) && this.selectedColumns.length > capVal) {
+                    this.selectedColumns = this.selectedColumns.slice(0, capVal);
+                }
+                this.$message.success(
+                    this.$t(
+                        "views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.recovery_feature_cap_applied",
+                        { count: capVal }
+                    )
+                );
+                this.redrawImage(true);
             }
         },
         handleForceRerender() {
@@ -2520,39 +2750,67 @@ export default {
                                 return formatted[k];
                             })
                             : []);
+                    var HANDOFF_WIDE_COLUMN_LIMIT = 500;
+                    var isWideDataset = entries.length > HANDOFF_WIDE_COLUMN_LIMIT;
                     var outcomeEntry = null;
                     var numericFeatureEntries = [];
+                    var nonPredictorEntries = [];
                     for (var fi = 0; fi < entries.length; fi++) {
                         var entry = entries[fi];
                         if (!entry || typeof entry !== "object") {
                             continue;
                         }
-                        var colObj = {
-                            original: String(entry.original || entry.remapped || ""),
-                            remapped: String(entry.remapped || entry.original || ""),
-                            position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
-                        };
-                        if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
-                            colObj.unique_count = entry.unique_count;
+                        var origName = String(entry.original || entry.remapped || "");
+                        if (origName === "pandora_cluster") {
+                            outcomeEntry = {
+                                original: origName,
+                                remapped: String(entry.remapped || entry.original || ""),
+                                position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                            };
+                            if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
+                                outcomeEntry.unique_count = entry.unique_count;
+                            }
+                        } else if (numericOrigSet[origName]) {
+                            if (!isWideDataset && numericFeatureEntries.length <= HANDOFF_WIDE_COLUMN_LIMIT) {
+                                var featObj = {
+                                    original: origName,
+                                    remapped: String(entry.remapped || entry.original || ""),
+                                    position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                                };
+                                if (typeof entry.unique_count === "number" && isFinite(entry.unique_count)) {
+                                    featObj.unique_count = entry.unique_count;
+                                }
+                                numericFeatureEntries.push(featObj);
+                            }
+                        } else if (nonPredictorEntries.length <= HANDOFF_WIDE_COLUMN_LIMIT) {
+                            nonPredictorEntries.push({
+                                original: origName,
+                                remapped: String(entry.remapped || entry.original || ""),
+                                position: isFinite(Number(entry.position)) ? Number(entry.position) : fi + 1
+                            });
                         }
-                        if (colObj.original === "pandora_cluster") {
-                            outcomeEntry = colObj;
-                        } else if (numericOrigSet[colObj.original]) {
-                            numericFeatureEntries.push(colObj);
-                        }
+                    }
+                    var useAllPredictors =
+                        isWideDataset ||
+                        numericFeatureEntries.length === 0 ||
+                        numericFeatureEntries.length > HANDOFF_WIDE_COLUMN_LIMIT;
+                    var handoffPayload = {
+                        fileId: fileRecord.id,
+                        outcomeMode: "classification",
+                        outcome: outcomeEntry,
+                        enableAllPredictors: useAllPredictors,
+                        preProcess: preProcessSnap,
+                        ts: Date.now()
+                    };
+                    if (!useAllPredictors) {
+                        handoffPayload.selectedFeatures = numericFeatureEntries;
+                    } else if (nonPredictorEntries.length > 0 && nonPredictorEntries.length <= HANDOFF_WIDE_COLUMN_LIMIT) {
+                        handoffPayload.excludeFeatures = nonPredictorEntries;
                     }
                     try {
                         window.sessionStorage.setItem(
                             PENDING_OUTCOME_STORAGE_KEY,
-                            JSON.stringify({
-                                fileId: fileRecord.id,
-                                outcomeMode: "classification",
-                                outcome: outcomeEntry,
-                                selectedFeatures: numericFeatureEntries,
-                                enableAllPredictors: numericFeatureEntries.length === 0,
-                                preProcess: preProcessSnap,
-                                ts: Date.now()
-                            })
+                            JSON.stringify(handoffPayload)
                         );
                     } catch (e) {
                         // Ignore storage errors
@@ -2591,7 +2849,8 @@ export default {
         makeSvgResolver(key) {
             var self = this;
             return function () {
-                return (self._svgStore && key && self._svgStore[key]) || "";
+                var raw = (self._svgStore && key && self._svgStore[key]) || "";
+                return makePlotSvgResolver(raw)();
             };
         },
         downloadSvgKey(key, filename) {
@@ -2599,10 +2858,12 @@ export default {
             if (!rawSvg) {
                 return;
             }
-            var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
-            if (!ok) {
-                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.export_svg_failed"));
-            }
+            var self = this;
+            downloadPlotSvgAsset(rawSvg, filename || this.$options.name + "_" + key).then(function (ok) {
+                if (!ok && !self._isDestroyed) {
+                    self.$message.error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.tSNETab.messages.export_svg_failed"));
+                }
+            });
         },
         startSIMONAnalysis() {
             const datasetDetails = this.mlSettingsForm.dataset;
@@ -2614,18 +2875,36 @@ export default {
             const headerEntries = Object.values(datasetDetails.details.header.formatted);
             const outcome_column = headerEntries.filter((x) => x && x.original === "pandora_cluster");
 
-            var selectedRemapped = Array.isArray(this.mlSettingsForm.selectedColumns)
-                ? this.mlSettingsForm.selectedColumns.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
-                : [];
-            var selectedFeatures = selectedRemapped.length > 0
-                ? headerEntries.filter((x) => x && selectedRemapped.indexOf(x.remapped) !== -1)
+            var selectedRemappedSet = Object.create(null);
+            var selectedCount = 0;
+            if (Array.isArray(this.mlSettingsForm.selectedColumns)) {
+                for (var si = 0; si < this.mlSettingsForm.selectedColumns.length; si++) {
+                    var sCol = this.mlSettingsForm.selectedColumns[si];
+                    var sKey = sCol && sCol.remapped ? sCol.remapped : sCol;
+                    if (sKey) {
+                        selectedRemappedSet[String(sKey)] = true;
+                        selectedCount += 1;
+                    }
+                }
+            }
+            var selectedFeatures = selectedCount > 0
+                ? headerEntries.filter(function (x) { return x && selectedRemappedSet[String(x.remapped)]; })
                 : [{ original: "All columns", position: -1, remapped: "ALL" }];
 
-            var excludedRemapped = Array.isArray(this.mlSettingsForm.excludedColumns)
-                ? this.mlSettingsForm.excludedColumns.map((x) => (x && x.remapped ? x.remapped : x)).filter(Boolean)
-                : [];
-            var excludeFeatures = excludedRemapped.length > 0
-                ? headerEntries.filter((x) => x && excludedRemapped.indexOf(x.remapped) !== -1)
+            var excludedRemappedSet = Object.create(null);
+            var excludedCount = 0;
+            if (Array.isArray(this.mlSettingsForm.excludedColumns)) {
+                for (var xi = 0; xi < this.mlSettingsForm.excludedColumns.length; xi++) {
+                    var xCol = this.mlSettingsForm.excludedColumns[xi];
+                    var xKey = xCol && xCol.remapped ? xCol.remapped : xCol;
+                    if (xKey) {
+                        excludedRemappedSet[String(xKey)] = true;
+                        excludedCount += 1;
+                    }
+                }
+            }
+            var excludeFeatures = excludedCount > 0
+                ? headerEntries.filter(function (x) { return x && excludedRemappedSet[String(x.remapped)]; })
                 : [];
 
             this.$store.dispatch("setPandoraEditingMLSettingsForm", {
@@ -2964,93 +3243,153 @@ export default {
                 settings: settingsForm,
             };
         },
-        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek) {
-            if (
-                !responseData ||
-                responseData.success !== true ||
-                !responseData.message ||
-                typeof responseData.message !== "object"
-            ) {
-                if (!isSilentPeek) {
-                    this.clearPlots();
-                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                    this.$message({
-                        message: this.plotError,
-                        type: "error",
-                    });
-                }
-                return false;
+        resolveTsneGroupListAsync(rawTsneMap, registry, cancelToken) {
+            if (!rawTsneMap || typeof rawTsneMap !== "object") {
+                return Promise.resolve({
+                    list: Object.freeze([]),
+                    svgEntries: Object.create(null),
+                    colorTabMap: {},
+                    hasMedia: false,
+                    stale404: false,
+                });
             }
-
-            const respData = responseData.message;
-            var rawInteractive = respData.interactiveData;
-            var frozenInteractive = isValidScatterPayload(rawInteractive)
-                ? Object.freeze(Object.assign({}, rawInteractive))
-                : null;
-
-            this._blobRegistry.revokeAll();
-            this._svgStore = Object.create(null);
-
-            const rawTsneMap = respData.tsne_plot;
-            const normalizedTsne = [];
-            const nextColorTabMap = {};
-
-            if (rawTsneMap && typeof rawTsneMap === "object") {
-                const groupKeys = Array.isArray(rawTsneMap)
-                    ? rawTsneMap.map(function (_, idx) { return idx; })
-                    : Object.keys(rawTsneMap);
-                for (var gIdx = 0; gIdx < groupKeys.length; gIdx++) {
-                    var sub = rawTsneMap[groupKeys[gIdx]];
+            var groupKeys = Array.isArray(rawTsneMap)
+                ? rawTsneMap.map(function (_, idx) { return idx; })
+                : Object.keys(rawTsneMap);
+            var groupTasks = [];
+            for (var gIdx = 0; gIdx < groupKeys.length; gIdx++) {
+                (function (gKey, orderIdx) {
+                    var sub = rawTsneMap[gKey];
                     if (!sub || typeof sub !== "object") {
-                        continue;
+                        return;
                     }
-                    var pIdx = normalizedTsne.length;
-                    var mainPngUrl = isValidPlotPayload(sub.png) && typeof sub.png === "string"
-                        ? this._blobRegistry.fromBase64(sub.png, "image/png")
-                        : "";
-                    var mainSvgKey = "tsne_plot_" + pIdx;
-                    var mainHasSvg = isValidPlotPayload(sub.svg) && typeof sub.svg === "string";
-                    if (mainHasSvg) {
-                        this._svgStore[mainSvgKey] = sub.svg;
-                    }
+                    var groupName = sub.name ? String(sub.name) : String(gKey);
+                    var rawMainPng = typeof sub.png !== "undefined" ? sub.png : sub;
+                    var rawMainSvg = typeof sub.svg !== "undefined" ? sub.svg : sub;
+                    var isMainLazy = Boolean(sub.lazy === true && !isValidPlotPayload(rawMainPng) && !isValidPlotPayload(rawMainSvg));
+                    var mainPromise = isMainLazy
+                        ? Promise.resolve({ url: "", hasSvg: false, svgHash: "", isRef: false, stale404: false })
+                        : resolvePlotMediaSlot(rawMainPng, rawMainSvg, registry, { cancelToken: cancelToken });
 
-                    var colorbyList = [];
+                    var colorTasks = [];
                     if (sub.colorby && typeof sub.colorby === "object") {
                         var cKeys = Array.isArray(sub.colorby)
                             ? sub.colorby.map(function (_, idx) { return idx; })
                             : Object.keys(sub.colorby);
                         for (var cIdx = 0; cIdx < cKeys.length; cIdx++) {
-                            var cSub = sub.colorby[cKeys[cIdx]];
-                            if (!cSub || typeof cSub !== "object") {
-                                continue;
-                            }
-                            var cPngUrl = isValidPlotPayload(cSub.png) && typeof cSub.png === "string"
-                                ? this._blobRegistry.fromBase64(cSub.png, "image/png")
-                                : "";
-                            var cSvgKey = "tsne_plot_" + pIdx + "_c_" + colorbyList.length;
-                            var cHasSvg = isValidPlotPayload(cSub.svg) && typeof cSub.svg === "string";
-                            if (cHasSvg) {
-                                this._svgStore[cSvgKey] = cSub.svg;
-                            }
-                            if (cPngUrl || cHasSvg) {
-                                colorbyList.push(
-                                    Object.freeze({
-                                        name: cSub.name ? String(cSub.name) : String(cKeys[cIdx]),
-                                        pngUrl: cPngUrl,
-                                        hasSvg: cHasSvg,
-                                        svgKey: cSvgKey,
+                            (function (cKey) {
+                                var cSub = sub.colorby[cKey];
+                                if (!cSub || typeof cSub !== "object") {
+                                    return;
+                                }
+                                var cName = cSub.name ? String(cSub.name) : String(cKey);
+                                var rawCPng = typeof cSub.png !== "undefined" ? cSub.png : cSub;
+                                var rawCSvg = typeof cSub.svg !== "undefined" ? cSub.svg : cSub;
+                                var isCLazy = Boolean(cSub.lazy === true && !isValidPlotPayload(rawCPng) && !isValidPlotPayload(rawCSvg));
+                                if (isCLazy) {
+                                    colorTasks.push(
+                                        Promise.resolve({
+                                            name: cName,
+                                            url: "",
+                                            hasSvg: false,
+                                            svgStoreVal: "",
+                                            lazy: true,
+                                            stale404: false,
+                                        })
+                                    );
+                                    return;
+                                }
+                                colorTasks.push(
+                                    resolvePlotMediaSlot(rawCPng, rawCSvg, registry, { cancelToken: cancelToken }).then(function (cSlot) {
+                                        var cSvgVal = cSlot.isRef ? cSlot.svgHash : cSlot.hasSvg && typeof rawCSvg === "string" ? rawCSvg : "";
+                                        return {
+                                            name: cName,
+                                            url: cSlot.url || "",
+                                            hasSvg: Boolean(cSlot.hasSvg),
+                                            svgStoreVal: cSvgVal,
+                                            lazy: false,
+                                            stale404: Boolean(cSlot.stale404),
+                                        };
                                     })
                                 );
-                            }
+                            })(cKeys[cIdx]);
                         }
                     }
-                    if (mainPngUrl || colorbyList.length > 0) {
+
+                    groupTasks.push(
+                        Promise.all([mainPromise, Promise.all(colorTasks)]).then(function (pair) {
+                            var mainSlot = pair[0];
+                            var colorRes = pair[1];
+                            var mainSvgVal = mainSlot.isRef ? mainSlot.svgHash : mainSlot.hasSvg && typeof rawMainSvg === "string" ? rawMainSvg : "";
+                            return {
+                                orderIdx: orderIdx,
+                                name: groupName,
+                                url: mainSlot.url || "",
+                                hasSvg: Boolean(mainSlot.hasSvg),
+                                svgStoreVal: mainSvgVal,
+                                lazy: isMainLazy,
+                                stale404: Boolean(mainSlot.stale404),
+                                colorItems: colorRes,
+                            };
+                        })
+                    );
+                })(groupKeys[gIdx], gIdx);
+            }
+
+            return Promise.all(groupTasks).then(function (groups) {
+                var normalizedTsne = [];
+                var svgEntries = Object.create(null);
+                var nextColorTabMap = {};
+                var hasMedia = false;
+                var anyStale404 = false;
+
+                for (var i = 0; i < groups.length; i++) {
+                    var g = groups[i];
+                    if (g.stale404) {
+                        anyStale404 = true;
+                    }
+                    var pIdx = normalizedTsne.length;
+                    var mainSvgKey = "tsne_plot_" + pIdx;
+                    var colorbyList = [];
+                    for (var j = 0; j < g.colorItems.length; j++) {
+                        var cIt = g.colorItems[j];
+                        if (cIt.stale404) {
+                            anyStale404 = true;
+                        }
+                        if (!cIt.lazy && !cIt.url && !cIt.hasSvg) {
+                            continue;
+                        }
+                        var cSvgKey = "tsne_plot_" + pIdx + "_c_" + colorbyList.length;
+                        if (cIt.hasSvg && cIt.svgStoreVal) {
+                            svgEntries[cSvgKey] = cIt.svgStoreVal;
+                        }
+                        if (cIt.url) {
+                            hasMedia = true;
+                        }
+                        colorbyList.push(
+                            Object.freeze({
+                                name: cIt.name,
+                                pngUrl: cIt.url,
+                                hasSvg: cIt.hasSvg,
+                                svgKey: cSvgKey,
+                                lazy: cIt.lazy,
+                            })
+                        );
+                    }
+                    if (g.lazy || g.url || colorbyList.length > 0) {
+                        if (g.hasSvg && g.svgStoreVal) {
+                            svgEntries[mainSvgKey] = g.svgStoreVal;
+                        }
+                        if (g.url) {
+                            hasMedia = true;
+                        }
                         normalizedTsne.push(
                             Object.freeze({
-                                name: sub.name ? String(sub.name) : String(groupKeys[gIdx]),
-                                pngUrl: mainPngUrl,
-                                hasSvg: mainHasSvg,
+                                name: g.name,
+                                pngUrl: g.url,
+                                hasSvg: g.hasSvg,
                                 svgKey: mainSvgKey,
+                                lazy: g.lazy,
                                 colorby: Object.freeze(colorbyList),
                             })
                         );
@@ -3059,191 +3398,596 @@ export default {
                         }
                     }
                 }
-            }
-
-            const clustUrl = isValidPlotPayload(respData.tsne_cluster_plot_png) && typeof respData.tsne_cluster_plot_png === "string"
-                ? this._blobRegistry.fromBase64(respData.tsne_cluster_plot_png, "image/png")
-                : "";
-            const clustHasSvg = isValidPlotPayload(respData.tsne_cluster_plot) && typeof respData.tsne_cluster_plot === "string";
-            if (clustHasSvg) {
-                this._svgStore.tsne_cluster_plot = respData.tsne_cluster_plot;
-            }
-
-            const meansUrl = isValidPlotPayload(respData.cluster_features_means_png) && typeof respData.cluster_features_means_png === "string"
-                ? this._blobRegistry.fromBase64(respData.cluster_features_means_png, "image/png")
-                : "";
-            const meansHasSvg = isValidPlotPayload(respData.cluster_features_means) && typeof respData.cluster_features_means === "string";
-            if (meansHasSvg) {
-                this._svgStore.cluster_features_means = respData.cluster_features_means;
-            }
-
-            const sepUrl = isValidPlotPayload(respData.cluster_features_means_separated_png) && typeof respData.cluster_features_means_separated_png === "string"
-                ? this._blobRegistry.fromBase64(respData.cluster_features_means_separated_png, "image/png")
-                : "";
-            const sepHasSvg = isValidPlotPayload(respData.cluster_features_means_separated) && typeof respData.cluster_features_means_separated === "string";
-            if (sepHasSvg) {
-                this._svgStore.cluster_features_means_separated = respData.cluster_features_means_separated;
-            }
-
-            const heatUrl = isValidPlotPayload(respData.tsne_cluster_heatmap_plot_png) && typeof respData.tsne_cluster_heatmap_plot_png === "string"
-                ? this._blobRegistry.fromBase64(respData.tsne_cluster_heatmap_plot_png, "image/png")
-                : "";
-            const heatHasSvg = isValidPlotPayload(respData.tsne_cluster_heatmap_plot) && typeof respData.tsne_cluster_heatmap_plot === "string";
-            if (heatHasSvg) {
-                this._svgStore.tsne_cluster_heatmap_plot = respData.tsne_cluster_heatmap_plot;
-            }
-
-            const markerHeatUrl = isValidPlotPayload(respData.cluster_marker_heatmap_png) && typeof respData.cluster_marker_heatmap_png === "string"
-                ? this._blobRegistry.fromBase64(respData.cluster_marker_heatmap_png, "image/png")
-                : "";
-            const markerHeatHasSvg = isValidPlotPayload(respData.cluster_marker_heatmap) && typeof respData.cluster_marker_heatmap === "string";
-            if (markerHeatHasSvg) {
-                this._svgStore.cluster_marker_heatmap = respData.cluster_marker_heatmap;
-            }
-
-            const markerRows = Array.isArray(respData.markerTable) ? Object.freeze(respData.markerTable.slice()) : Object.freeze([]);
-            const markerSummaryObj = respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)
-                ? Object.freeze(Object.assign({}, respData.markerSummary))
-                : null;
-            const hasMarkersPayload = markerRows.length > 0 || Boolean(markerHeatUrl);
-
-            if (normalizedTsne.length === 0 && !clustUrl && !heatUrl && !markerHeatUrl) {
+                return {
+                    list: Object.freeze(normalizedTsne),
+                    svgEntries: svgEntries,
+                    colorTabMap: nextColorTabMap,
+                    hasMedia: hasMedia,
+                    stale404: anyStale404,
+                };
+            });
+        },
+        applyPlotResponse(responseData, cached, cachedAt, cacheKey, isSilentPeek, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
                 if (!isSilentPeek) {
                     this.clearPlots();
-                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                    var respErr = extractStructuredError(
+                        {
+                            response: { data: responseData },
+                            message: this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
+                        },
+                        this.plotRecoveryContext
+                    );
+                    this.plotErrorObj = respErr;
+                    this.plotError = respErr.message || this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
                     this.$message({
                         message: this.plotError,
                         type: "error",
                     });
                 }
-                return false;
+                return Promise.resolve(false);
             }
 
-            const validScalar = function(v) {
-                return typeof v !== "undefined" && v !== null && v !== false && v !== "NA" && !(typeof v === "object" && Object.keys(v).length === 0)
-                    ? v
-                    : false;
-            };
+            var respData = responseData.message;
+            var rawInteractive = respData.interactiveData;
+            var frozenInteractive = isValidScatterPayload(rawInteractive)
+                ? Object.freeze(Object.assign({}, rawInteractive))
+                : null;
+            var epoch = ++this._renderEpoch;
+            var nextRegistry = createBlobRegistry();
+            var cancelToken = options.cancelToken || undefined;
 
-            this.plot_data = Object.freeze({
-                tsne_plot: Object.freeze(normalizedTsne),
-                tsne_cluster_plot_url: clustUrl,
-                tsne_cluster_plot_has_svg: clustHasSvg,
-                cluster_features_means_url: meansUrl,
-                cluster_features_means_has_svg: meansHasSvg,
-                cluster_features_means_separated_url: sepUrl,
-                cluster_features_means_separated_has_svg: sepHasSvg,
-                tsne_cluster_heatmap_plot_url: heatUrl,
-                tsne_cluster_heatmap_plot_has_svg: heatHasSvg,
-                cluster_marker_heatmap_url: markerHeatUrl,
-                cluster_marker_heatmap_has_svg: markerHeatHasSvg,
-                markerTable: markerRows,
-                markerSummary: markerSummaryObj,
-                avg_silhouette_score: validScalar(respData.avg_silhouette_score),
-                modularity: validScalar(respData.modularity),
-                num_clusters: validScalar(respData.num_clusters),
-                clusterSpace: validScalar(respData.clusterSpace),
-                clusteringMethod: validScalar(respData.clusteringMethod),
-                tsne_perplexity: validScalar(respData.tsne_perplexity),
-                tsne_exaggeration_factor: validScalar(respData.tsne_exaggeration_factor),
-                tsne_max_iter: validScalar(respData.tsne_max_iter),
-                tsne_theta: validScalar(respData.tsne_theta),
-                tsne_eta: validScalar(respData.tsne_eta),
-                saveObjectHash: isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                    ? respData.saveObjectHash
-                    : false,
-                saveDatasetHash: isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
-                    ? respData.saveDatasetHash
-                    : false,
-                saveMarkerTableHash: isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string"
-                    ? respData.saveMarkerTableHash
-                    : false
+            return Promise.all([
+                this.resolveTsneGroupListAsync(respData.tsne_plot, nextRegistry, cancelToken),
+                resolvePlotMediaSlot(respData.tsne_cluster_plot_png, respData.tsne_cluster_plot, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.cluster_features_means_png, respData.cluster_features_means, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.cluster_features_means_separated_png, respData.cluster_features_means_separated, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.tsne_cluster_heatmap_plot_png, respData.tsne_cluster_heatmap_plot, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.cluster_marker_heatmap_png, respData.cluster_marker_heatmap, nextRegistry, { cancelToken: cancelToken }),
+            ]).then(function (res) {
+                if (self._isDestroyed || epoch !== self._renderEpoch) {
+                    nextRegistry.revokeAll();
+                    return false;
+                }
+                var tsneRes = res[0];
+                var clustSlot = res[1];
+                var meansSlot = res[2];
+                var sepSlot = res[3];
+                var heatSlot = res[4];
+                var markerHeatSlot = res[5];
+
+                var anyStale404 = Boolean(
+                    tsneRes.stale404 ||
+                    clustSlot.stale404 ||
+                    meansSlot.stale404 ||
+                    sepSlot.stale404 ||
+                    heatSlot.stale404 ||
+                    markerHeatSlot.stale404
+                );
+                if (anyStale404 && cached && cacheKey) {
+                    nextRegistry.revokeAll();
+                    deleteCachedPlotResponse(cacheKey).catch(function () {});
+                    if (!isSilentPeek && !options.retriedStale404) {
+                        self.fetchRemoteAnalysis(true, { retriedStale404: true });
+                    }
+                    return false;
+                }
+
+                var normalizedTsne = tsneRes.list;
+                if (normalizedTsne.length === 0 && frozenInteractive) {
+                    normalizedTsne = Object.freeze([
+                        Object.freeze({
+                            name: "Main plot",
+                            pngUrl: "",
+                            hasSvg: false,
+                            svgKey: "tsne_plot_0",
+                            lazy: true,
+                            colorby: Object.freeze([]),
+                        }),
+                    ]);
+                }
+
+                var markerRows = Array.isArray(respData.markerTable) ? Object.freeze(respData.markerTable.slice()) : Object.freeze([]);
+                var markerSummaryObj =
+                    respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)
+                        ? Object.freeze(Object.assign({}, respData.markerSummary))
+                        : null;
+                var hasMarkersPayload = markerRows.length > 0 || Boolean(markerHeatSlot.url);
+
+                if (
+                    normalizedTsne.length === 0 &&
+                    !clustSlot.url &&
+                    !heatSlot.url &&
+                    !markerHeatSlot.url &&
+                    !frozenInteractive &&
+                    markerRows.length === 0
+                ) {
+                    nextRegistry.revokeAll();
+                    if (!isSilentPeek) {
+                        self.clearPlots();
+                        var emptyRespErr = extractStructuredError(
+                            {
+                                response: { data: responseData },
+                                message: self.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title"),
+                            },
+                            self.plotRecoveryContext
+                        );
+                        self.plotErrorObj = emptyRespErr;
+                        self.plotError = emptyRespErr.message || self.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        self.$message({
+                            message: self.plotError,
+                            type: "error",
+                        });
+                    }
+                    return false;
+                }
+
+                self.revokeAllPanelRegistries(450);
+                if (self._blobRegistry) {
+                    self._blobRegistry.revokeAll(450);
+                }
+                self._blobRegistry = nextRegistry;
+
+                var nextSvgStore = Object.create(null);
+                var tsneSvgKeys = Object.keys(tsneRes.svgEntries);
+                for (var sIdx = 0; sIdx < tsneSvgKeys.length; sIdx++) {
+                    nextSvgStore[tsneSvgKeys[sIdx]] = tsneRes.svgEntries[tsneSvgKeys[sIdx]];
+                }
+                var storeSingleSvg = function (slotKey, slot, rawSvg) {
+                    if (!slot.hasSvg) {
+                        return;
+                    }
+                    var val = slot.isRef ? slot.svgHash : typeof rawSvg === "string" ? rawSvg : "";
+                    if (val) {
+                        nextSvgStore[slotKey] = val;
+                    }
+                };
+                storeSingleSvg("tsne_cluster_plot", clustSlot, respData.tsne_cluster_plot);
+                storeSingleSvg("cluster_features_means", meansSlot, respData.cluster_features_means);
+                storeSingleSvg("cluster_features_means_separated", sepSlot, respData.cluster_features_means_separated);
+                storeSingleSvg("tsne_cluster_heatmap_plot", heatSlot, respData.tsne_cluster_heatmap_plot);
+                storeSingleSvg("cluster_marker_heatmap", markerHeatSlot, respData.cluster_marker_heatmap);
+                self._svgStore = nextSvgStore;
+
+                var validScalar = function (v) {
+                    return typeof v !== "undefined" && v !== null && v !== false && v !== "NA" && !(typeof v === "object" && Object.keys(v).length === 0)
+                        ? v
+                        : false;
+                };
+
+                var nextLoaded = Object.create(null);
+                nextLoaded.interactive = true;
+                if (tsneRes.hasMedia) {
+                    nextLoaded.tsne_plot = true;
+                }
+                if (clustSlot.url || meansSlot.url || sepSlot.url) {
+                    nextLoaded.tsne_cluster_plot = true;
+                }
+                if (markerHeatSlot.url) {
+                    nextLoaded.tsne_markers = true;
+                }
+                if (heatSlot.url) {
+                    nextLoaded.tsne_cluster_heatmap_plot = true;
+                }
+                if (options.requestedPanel && options.requestedPanel !== "all") {
+                    nextLoaded[options.requestedPanel] = true;
+                }
+                self._loadedPanels = nextLoaded;
+                self.clusterPanelLoaded = Boolean(nextLoaded.tsne_cluster_plot);
+                self.hasBaseAnalysis = true;
+                if (options.baseParams) {
+                    self._lastAppliedParams = options.baseParams;
+                }
+
+                self.plot_data = Object.freeze({
+                    tsne_plot: normalizedTsne,
+                    tsne_cluster_plot_url: clustSlot.url || "",
+                    tsne_cluster_plot_has_svg: Boolean(clustSlot.hasSvg),
+                    cluster_features_means_url: meansSlot.url || "",
+                    cluster_features_means_has_svg: Boolean(meansSlot.hasSvg),
+                    cluster_features_means_separated_url: sepSlot.url || "",
+                    cluster_features_means_separated_has_svg: Boolean(sepSlot.hasSvg),
+                    tsne_cluster_heatmap_plot_url: heatSlot.url || "",
+                    tsne_cluster_heatmap_plot_has_svg: Boolean(heatSlot.hasSvg),
+                    cluster_marker_heatmap_url: markerHeatSlot.url || "",
+                    cluster_marker_heatmap_has_svg: Boolean(markerHeatSlot.hasSvg),
+                    markerTable: markerRows,
+                    markerSummary: markerSummaryObj,
+                    avg_silhouette_score: validScalar(respData.avg_silhouette_score),
+                    modularity: validScalar(respData.modularity),
+                    num_clusters: validScalar(respData.num_clusters),
+                    clusterSpace: validScalar(respData.clusterSpace),
+                    clusteringMethod: validScalar(respData.clusteringMethod),
+                    tsne_perplexity: validScalar(respData.tsne_perplexity),
+                    tsne_exaggeration_factor: validScalar(respData.tsne_exaggeration_factor),
+                    tsne_max_iter: validScalar(respData.tsne_max_iter),
+                    tsne_theta: validScalar(respData.tsne_theta),
+                    tsne_eta: validScalar(respData.tsne_eta),
+                    saveObjectHash: isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                        ? respData.saveObjectHash
+                        : false,
+                    saveDatasetHash: isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string"
+                        ? respData.saveDatasetHash
+                        : false,
+                    saveMarkerTableHash: isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string"
+                        ? respData.saveMarkerTableHash
+                        : false,
+                });
+                self.interactiveData = frozenInteractive;
+                self.isPlotCached = Boolean(cached);
+                self.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+                self._activePlotKey = cacheKey || "";
+                self.plotError = "";
+                self.plotErrorObj = null;
+                self.activeTsneColorTabMap = tsneRes.colorTabMap;
+
+                if (normalizedTsne.length > 0) {
+                    var curGrpIdx = parseInt(String(self.activeTsneGroupTab || "").replace("tab_tsne_grouped_", ""), 10);
+                    if (isNaN(curGrpIdx) || curGrpIdx < 0 || curGrpIdx >= normalizedTsne.length) {
+                        self.activeTsneGroupTab = "tab_tsne_grouped_0";
+                    }
+                }
+
+                if (
+                    self.clusterPanelLoaded &&
+                    ((self.cTsneActiveTab === "c_tsne_features" && !meansSlot.url) ||
+                        (self.cTsneActiveTab === "c_tsne_fold_change" && !sepSlot.url))
+                ) {
+                    self.cTsneActiveTab = "c_tsne_clusters";
+                }
+
+                var hasClust = Boolean(clustSlot.url || frozenInteractive || (toFiniteNumber(respData.num_clusters) || 0) > 0);
+                var hasActivePlot =
+                    (self.activeTab === "tsne_plot" && normalizedTsne.length > 0) ||
+                    (self.activeTab === "tsne_cluster_plot" && hasClust) ||
+                    (self.activeTab === "tsne_markers" && (hasMarkersPayload || hasClust)) ||
+                    (self.activeTab === "tsne_cluster_heatmap_plot_png" && (Boolean(heatSlot.url) || hasClust));
+                if (!hasActivePlot) {
+                    self.activeTab = normalizedTsne.length > 0
+                        ? "tsne_plot"
+                        : hasClust
+                        ? "tsne_cluster_plot"
+                        : hasMarkersPayload
+                        ? "tsne_markers"
+                        : "tsne_cluster_heatmap_plot_png";
+                }
+                return true;
             });
-            this.interactiveData = frozenInteractive;
-            this.isPlotCached = Boolean(cached);
-            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
-            this._activePlotKey = cacheKey || "";
-            this.plotError = "";
-            this.activeTsneColorTabMap = nextColorTabMap;
+        },
+        mergePanelResponse(panelName, responseData, cached, cacheKey, baseEpoch, panelEpoch, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
+                return Promise.resolve(false);
+            }
+            var respData = responseData.message;
+            var panelRegistry = createBlobRegistry();
+            var cancelToken = options.cancelToken || undefined;
 
-            if (normalizedTsne.length > 0) {
-                var curGrpIdx = parseInt(String(this.activeTsneGroupTab || "").replace("tab_tsne_grouped_", ""), 10);
-                if (isNaN(curGrpIdx) || curGrpIdx < 0 || curGrpIdx >= normalizedTsne.length) {
-                    this.activeTsneGroupTab = "tab_tsne_grouped_0";
+            var resolvePromise;
+            if (panelName === "tsne_plot") {
+                resolvePromise = this.resolveTsneGroupListAsync(respData.tsne_plot, panelRegistry, cancelToken).then(function (tsneRes) {
+                    return { kind: "tsne_plot", tsneRes: tsneRes, stale404: tsneRes.stale404 };
+                });
+            } else if (panelName === "tsne_cluster_plot") {
+                resolvePromise = Promise.all([
+                    resolvePlotMediaSlot(respData.tsne_cluster_plot_png, respData.tsne_cluster_plot, panelRegistry, { cancelToken: cancelToken }),
+                    resolvePlotMediaSlot(respData.cluster_features_means_png, respData.cluster_features_means, panelRegistry, { cancelToken: cancelToken }),
+                    resolvePlotMediaSlot(respData.cluster_features_means_separated_png, respData.cluster_features_means_separated, panelRegistry, { cancelToken: cancelToken }),
+                ]).then(function (slots) {
+                    return {
+                        kind: "tsne_cluster_plot",
+                        clustSlot: slots[0],
+                        meansSlot: slots[1],
+                        sepSlot: slots[2],
+                        stale404: Boolean(slots[0].stale404 || slots[1].stale404 || slots[2].stale404),
+                    };
+                });
+            } else if (panelName === "tsne_markers") {
+                resolvePromise = resolvePlotMediaSlot(respData.cluster_marker_heatmap_png, respData.cluster_marker_heatmap, panelRegistry, { cancelToken: cancelToken }).then(function (slot) {
+                    return { kind: "tsne_markers", markerHeatSlot: slot, stale404: Boolean(slot.stale404) };
+                });
+            } else {
+                resolvePromise = resolvePlotMediaSlot(respData.tsne_cluster_heatmap_plot_png, respData.tsne_cluster_heatmap_plot, panelRegistry, { cancelToken: cancelToken }).then(function (slot) {
+                    return { kind: "tsne_cluster_heatmap_plot", heatSlot: slot, stale404: Boolean(slot.stale404) };
+                });
+            }
+
+            return resolvePromise.then(function (payload) {
+                if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                    panelRegistry.revokeAll();
+                    return false;
+                }
+                if (payload.stale404 && cached && cacheKey) {
+                    panelRegistry.revokeAll();
+                    deleteCachedPlotResponse(cacheKey).catch(function () {});
+                    if (!options.retriedStale404) {
+                        self.fetchLazyPanel(panelName, true, { retriedStale404: true });
+                    }
+                    return false;
+                }
+
+                if (self._panelRegistries[panelName] && typeof self._panelRegistries[panelName].revokeAll === "function") {
+                    self._panelRegistries[panelName].revokeAll(450);
+                }
+                self._panelRegistries[panelName] = panelRegistry;
+
+                var merged = Object.assign({}, self.plot_data);
+                var storeOne = function (key, slot, rawSvg) {
+                    if (slot.hasSvg) {
+                        var val = slot.isRef ? slot.svgHash : typeof rawSvg === "string" ? rawSvg : "";
+                        if (val) {
+                            self._svgStore[key] = val;
+                        }
+                    } else {
+                        delete self._svgStore[key];
+                    }
+                };
+
+                if (payload.kind === "tsne_plot") {
+                    if (payload.tsneRes.list.length > 0) {
+                        merged.tsne_plot = payload.tsneRes.list;
+                    }
+                    var skeys = Object.keys(payload.tsneRes.svgEntries);
+                    for (var s = 0; s < skeys.length; s++) {
+                        self._svgStore[skeys[s]] = payload.tsneRes.svgEntries[skeys[s]];
+                    }
+                    var nextColorMap = Object.assign({}, payload.tsneRes.colorTabMap, self.activeTsneColorTabMap || {});
+                    self.activeTsneColorTabMap = nextColorMap;
+                } else if (payload.kind === "tsne_cluster_plot") {
+                    merged.tsne_cluster_plot_url = payload.clustSlot.url || "";
+                    merged.tsne_cluster_plot_has_svg = Boolean(payload.clustSlot.hasSvg);
+                    merged.cluster_features_means_url = payload.meansSlot.url || "";
+                    merged.cluster_features_means_has_svg = Boolean(payload.meansSlot.hasSvg);
+                    merged.cluster_features_means_separated_url = payload.sepSlot.url || "";
+                    merged.cluster_features_means_separated_has_svg = Boolean(payload.sepSlot.hasSvg);
+                    storeOne("tsne_cluster_plot", payload.clustSlot, respData.tsne_cluster_plot);
+                    storeOne("cluster_features_means", payload.meansSlot, respData.cluster_features_means);
+                    storeOne("cluster_features_means_separated", payload.sepSlot, respData.cluster_features_means_separated);
+                    self.clusterPanelLoaded = true;
+                } else if (payload.kind === "tsne_markers") {
+                    merged.cluster_marker_heatmap_url = payload.markerHeatSlot.url || "";
+                    merged.cluster_marker_heatmap_has_svg = Boolean(payload.markerHeatSlot.hasSvg);
+                    storeOne("cluster_marker_heatmap", payload.markerHeatSlot, respData.cluster_marker_heatmap);
+                    if (Array.isArray(respData.markerTable) && respData.markerTable.length > 0) {
+                        merged.markerTable = Object.freeze(respData.markerTable.slice());
+                    }
+                    if (respData.markerSummary && typeof respData.markerSummary === "object" && !Array.isArray(respData.markerSummary)) {
+                        merged.markerSummary = Object.freeze(Object.assign({}, respData.markerSummary));
+                    }
+                    if (!merged.saveMarkerTableHash && isValidPlotPayload(respData.saveMarkerTableHash) && typeof respData.saveMarkerTableHash === "string") {
+                        merged.saveMarkerTableHash = respData.saveMarkerTableHash;
+                    }
+                } else if (payload.kind === "tsne_cluster_heatmap_plot") {
+                    merged.tsne_cluster_heatmap_plot_url = payload.heatSlot.url || "";
+                    merged.tsne_cluster_heatmap_plot_has_svg = Boolean(payload.heatSlot.hasSvg);
+                    storeOne("tsne_cluster_heatmap_plot", payload.heatSlot, respData.tsne_cluster_heatmap_plot);
+                }
+
+                if (!merged.saveObjectHash && isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string") {
+                    merged.saveObjectHash = respData.saveObjectHash;
+                }
+                if (!merged.saveDatasetHash && isValidPlotPayload(respData.saveDatasetHash) && typeof respData.saveDatasetHash === "string") {
+                    merged.saveDatasetHash = respData.saveDatasetHash;
+                }
+
+                self._loadedPanels[panelName] = true;
+                self.plot_data = Object.freeze(merged);
+                self.plotError = "";
+                self.plotErrorObj = null;
+                return true;
+            });
+        },
+        ensureActivePanelLoaded() {
+            if (this._isDestroyed || !this.hasBaseAnalysis || !this._lastAppliedParams || this._isFullFetchInFlight) {
+                return;
+            }
+            var targetPanel = this.resolveTargetPanel();
+            if (!targetPanel || targetPanel === "interactive") {
+                return;
+            }
+            if (this._loadedPanels && this._loadedPanels[targetPanel]) {
+                return;
+            }
+            if (this._activeLazyPanel === targetPanel && this.loadingPlot) {
+                return;
+            }
+            this.fetchLazyPanel(targetPanel, false);
+        },
+        fetchLazyPanel(panelName, forceRefresh, opts) {
+            if (!panelName || panelName === "interactive" || !this._lastAppliedParams || this._isDestroyed) {
+                return;
+            }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var baseParams = this._lastAppliedParams;
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: panelName }),
+            };
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var shouldForceRefresh = forceRefresh === true;
+            var effectiveParams = shouldForceRefresh
+                ? {
+                      selectedFileID: queryParams.selectedFileID,
+                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
+                  }
+                : queryParams;
+
+            if (this._cancelSource && !this._isFullFetchInFlight) {
+                var prevSource = this._cancelSource;
+                this._cancelSource = null;
+                try {
+                    prevSource.cancel("SUPERSEDED_PANEL");
+                } catch (e) {
+                    // Ignore
                 }
             }
+            var baseEpoch = this._renderEpoch;
+            var panelEpoch = ++this._panelEpoch;
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            this._activeLazyPanel = panelName;
+            this.loadingPlot = true;
+            this.plotError = "";
+            this.plotErrorObj = null;
 
-            if (
-                (this.cTsneActiveTab === "c_tsne_features" && !meansUrl) ||
-                (this.cTsneActiveTab === "c_tsne_fold_change" && !sepUrl)
-            ) {
-                this.cTsneActiveTab = "c_tsne_clusters";
-            }
-
-            var hasActivePlot =
-                (this.activeTab === "tsne_plot" && normalizedTsne.length > 0) ||
-                (this.activeTab === "tsne_cluster_plot" && Boolean(clustUrl)) ||
-                (this.activeTab === "tsne_markers" && hasMarkersPayload) ||
-                (this.activeTab === "tsne_cluster_heatmap_plot_png" && Boolean(heatUrl));
-            if (!hasActivePlot) {
-                this.activeTab = normalizedTsne.length > 0
-                    ? "tsne_plot"
-                    : (clustUrl ? "tsne_cluster_plot" : (hasMarkersPayload ? "tsne_markers" : "tsne_cluster_heatmap_plot_png"));
-            }
-            return true;
+            withPlotCache(
+                PLOT_CACHE_ENDPOINT,
+                queryParams,
+                function () {
+                    return fetchTsnePlot(effectiveParams, { cancelToken: source.token });
+                },
+                { forceRefresh: shouldForceRefresh, userId: userId }
+            )
+                .then(function (cacheResult) {
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : null;
+                    var responseData = response && response.data ? response.data : null;
+                    var isCached = Boolean(cacheResult && cacheResult.cached === true);
+                    return self
+                        .mergePanelResponse(panelName, responseData, isCached, cacheKey, baseEpoch, panelEpoch, {
+                            cancelToken: source.token,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                            }
+                        });
+                })
+                .catch(function (error) {
+                    if (axios.isCancel(error)) {
+                        if (panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                            self._cancelSource = null;
+                            self._activeLazyPanel = "";
+                            self.loadingPlot = false;
+                        }
+                        return;
+                    }
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    var lazyErrObj = extractStructuredError(error, self.plotRecoveryContext);
+                    self.plotErrorObj = lazyErrObj;
+                    self.plotError = lazyErrObj.message || (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
+                        type: "error",
+                    });
+                    console.error(error);
+                    self.loadingPlot = false;
+                });
         },
         tryRestoreCachedPlot() {
             if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
                 return;
             }
-            var queryParams = this.buildQueryParams(true);
-            if (!queryParams) {
+            var baseParams = this.buildQueryParams(true);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var targetPanel = this.resolveTargetPanel();
             var targetFileId = this.primaryFileId;
             var reqSeqAtStart = this._reqSeq;
             var peekSeq = ++this._peekSeq;
-            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), PLOT_CACHE_ENDPOINT, queryParams);
-            if (cacheKey && cacheKey === this._activePlotKey && this.hasRenderedPlots()) {
+            var userId = this.getCacheUserId();
+            var candidatePanels = [targetPanel];
+            if (candidatePanels.indexOf("interactive") === -1) {
+                candidatePanels.push("interactive");
+            }
+            var candidateParams = [];
+            for (var cIdx = 0; cIdx < candidatePanels.length; cIdx++) {
+                candidateParams.push({
+                    panel: candidatePanels[cIdx],
+                    params: {
+                        selectedFileID: baseParams.selectedFileID,
+                        settings: Object.assign({}, baseParams.settings, { panel: candidatePanels[cIdx] }),
+                    },
+                });
+            }
+            candidateParams.push({ panel: "all", params: baseParams });
+
+            var primaryKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, candidateParams[0].params);
+            if (primaryKey && primaryKey === this._activePlotKey && this.hasRenderedPlots()) {
                 return;
             }
-            getCachedPlotResponse(cacheKey)
-                .then((entry) => {
+
+            var tryCandidate = function (idx) {
+                if (idx >= candidateParams.length) {
+                    return Promise.resolve();
+                }
+                var cand = candidateParams[idx];
+                var cKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, cand.params);
+                return getCachedPlotResponse(cKey).then(function (entry) {
                     if (
-                        this._isDestroyed ||
-                        this.loadingPlot ||
-                        peekSeq !== this._peekSeq ||
-                        reqSeqAtStart !== this._reqSeq ||
-                        String(this.primaryFileId) !== String(targetFileId)
+                        self._isDestroyed ||
+                        self.loadingPlot ||
+                        peekSeq !== self._peekSeq ||
+                        reqSeqAtStart !== self._reqSeq ||
+                        String(self.primaryFileId) !== String(targetFileId)
                     ) {
                         return;
                     }
                     if (entry && entry.data) {
-                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                        return self.applyPlotResponse(entry.data, true, entry.cachedAt, cKey, true, {
+                            requestedPanel: cand.panel,
+                            baseParams: baseParams,
+                        });
                     }
-                })
-                .catch(() => {
-                    // Silent miss — leave empty state untouched
+                    return tryCandidate(idx + 1);
                 });
+            };
+
+            tryCandidate(0).catch(function () {
+                // Silent miss — leave empty state untouched
+            });
         },
-        fetchRemoteAnalysis(forceRefresh) {
-            const queryParams = this.buildQueryParams(false);
-            if (!queryParams) {
+        fetchRemoteAnalysis(forceRefresh, opts) {
+            var baseParams = this.buildQueryParams(false);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var targetPanel = this.resolveTargetPanel();
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: targetPanel }),
+            };
 
-            const userId = this.getCacheUserId();
-            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
-            const explicitForce = forceRefresh === true;
-            const isReclickOnDisplayedCached = Boolean(
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var explicitForce = forceRefresh === true;
+            var isReclickOnDisplayedCached = Boolean(
                 !explicitForce &&
                 this.isPlotCached &&
                 this.hasRenderedPlots() &&
                 cacheKey &&
                 cacheKey === this._activePlotKey
             );
-            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
-            const effectiveParams = shouldForceRefresh
+            var shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            var effectiveParams = shouldForceRefresh
                 ? {
                       selectedFileID: queryParams.selectedFileID,
                       settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
@@ -3251,52 +3995,73 @@ export default {
                 : queryParams;
 
             this.cancelActiveRequest(true);
-            const reqSeq = ++this._reqSeq;
-            const source = axios.CancelToken.source();
+            var reqSeq = ++this._reqSeq;
+            var source = axios.CancelToken.source();
             this._cancelSource = source;
+            this._isFullFetchInFlight = true;
+            this._loadedPanels = Object.create(null);
 
             this.loadingPlot = true;
             this.plotError = "";
+            this.plotErrorObj = null;
 
             withPlotCache(
                 PLOT_CACHE_ENDPOINT,
                 queryParams,
-                () => fetchTsnePlot(effectiveParams, { cancelToken: source.token }),
+                function () {
+                    return fetchTsnePlot(effectiveParams, { cancelToken: source.token });
+                },
                 { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((cacheResult) => {
-                    if (reqSeq !== this._reqSeq) {
+                .then(function (cacheResult) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
 
                     var response = cacheResult && cacheResult.response ? cacheResult.response : null;
                     var responseData = response && response.data ? response.data : null;
                     var isCached = Boolean(cacheResult && cacheResult.cached === true);
                     var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
-                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
-                    this.loadingPlot = false;
+                    return self
+                        .applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false, {
+                            cancelToken: source.token,
+                            requestedPanel: targetPanel,
+                            baseParams: baseParams,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && reqSeq === self._reqSeq && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                                self.ensureActivePanelLoaded();
+                            }
+                        });
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     if (axios.isCancel(error)) {
-                        if (reqSeq === this._reqSeq) {
-                            this._cancelSource = null;
-                            this.loadingPlot = false;
+                        if (reqSeq === self._reqSeq) {
+                            self._cancelSource = null;
+                            self._isFullFetchInFlight = false;
+                            self.loadingPlot = false;
                         }
                         return;
                     }
-                    if (reqSeq !== this._reqSeq) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
-                    this.clearPlots();
-                    this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
+                    self.clearPlots();
+                    var remoteErrObj = extractStructuredError(error, self.plotRecoveryContext);
+                    self.plotErrorObj = remoteErrObj;
+                    self.plotError = remoteErrObj.message || (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
                         type: "error",
                     });
                     console.error(error);
-                    this.loadingPlot = false;
+                    self.loadingPlot = false;
                 });
         },
         resetSettings() {
@@ -3325,6 +4090,7 @@ export default {
             this.cTsneActiveTab = "c_tsne_clusters";
             this.scatterViewMode = "interactive";
             this.plotError = "";
+            this.plotErrorObj = null;
             this.selectedColumns = [];
             this.settingsForm.excludedColumns = [];
             this.settingsForm.groupingVariables = [];
@@ -3347,6 +4113,7 @@ export default {
                 this.persistTabStateNow(this._lastFileId);
             }
             this.syncSubTabToUrl();
+            this.ensureActivePanelLoaded();
         },
         activeTsneGroupTab() {
             if (!this._suppressSave && this._lastFileId !== null) {
@@ -3357,11 +4124,13 @@ export default {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
             }
+            this.ensureActivePanelLoaded();
         },
         scatterViewMode: function() {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
             }
+            this.ensureActivePanelLoaded();
         },
         selectedColumns() {
             this.scheduleSaveTabState();

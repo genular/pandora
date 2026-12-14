@@ -1,8 +1,13 @@
 <template>
-    <div class="variableImportanceTab-container" v-loading="listLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading')">
+    <div class="variableImportanceTab-container">
         <div v-if="!isTabDisabled">
             <!-- 4-Card Quantitative Biomarker & Multi-Model Consensus KPI Strip -->
-            <div v-if="varImpKpiCards.length > 0" class="varimp-kpi-strip">
+            <pandora-skeleton
+                v-if="listLoading && varImpKpiCards.length === 0"
+                variant="kpi"
+                :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading')"
+            />
+            <div v-else-if="varImpKpiCards.length > 0" class="varimp-kpi-strip" :class="{ 'pandora-stage-refreshing': listLoading }">
                 <div
                     v-for="(card, kIdx) in varImpKpiCards"
                     :key="'vkpi-' + kIdx"
@@ -100,7 +105,7 @@
                             <el-tag
                                 size="mini"
                                 :key="feature.id"
-                                v-for="feature in selectedVariableImp"
+                                v-for="feature in visibleSelectedFeatureTags"
                                 :disable-transitions="true"
                                 type="success"
                                 closable
@@ -109,13 +114,58 @@
                             >
                                 {{ feature.original | truncateString(18) }}
                             </el-tag>
+                            <el-tag
+                                v-if="hiddenSelectedFeatureCount > 0 && !showAllSelectedTags"
+                                size="mini"
+                                type="info"
+                                effect="plain"
+                                :disable-transitions="true"
+                                class="more-selected-tags-pill is-clickable"
+                                @click="showAllSelectedTags = true"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.more_tags", { count: hiddenSelectedFeatureCount }) }}
+                            </el-tag>
+                            <el-tag
+                                v-else-if="hiddenSelectedFeatureCount > 0"
+                                size="mini"
+                                type="info"
+                                effect="plain"
+                                :disable-transitions="true"
+                                class="more-selected-tags-pill"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.more_tags", { count: hiddenSelectedFeatureCount }) }}
+                            </el-tag>
+                            <el-button
+                                v-if="showAllSelectedTags && selectedVariableImp.length > maxCollapsedSelectedTags"
+                                type="text"
+                                size="mini"
+                                class="clear-features-btn"
+                                @click="showAllSelectedTags = false"
+                            >
+                                {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.selection.show_fewer_tags") }}
+                            </el-button>
                         </div>
                     </div>
 
                     <div class="var-imp-table-wrap">
+                        <pandora-skeleton
+                            v-if="listLoading && displayVariableImportance.length === 0"
+                            variant="table"
+                            :rows="6"
+                            :columns="5"
+                            :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading')"
+                        />
+                        <template v-else>
+                        <div v-if="listLoading && displayVariableImportance.length > 0" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                            <span class="pandora-refresh-pill">
+                                <i class="el-icon-loading" aria-hidden="true"></i>
+                                <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading") }}</span>
+                            </span>
+                        </div>
                         <el-table
                             ref="variableImpTable"
                             class="var-imp-table"
+                            :class="{ 'pandora-stage-refreshing': listLoading && displayVariableImportance.length > 0 }"
                             :data="displayVariableImportance"
                             :row-class-name="tableVariableImpClass"
                             row-key="id"
@@ -193,6 +243,7 @@
                                 </template>
                             </el-table-column>
                         </el-table>
+                        </template>
                         <div
                             v-if="paginateVariableImpData.total_items > paginateVariableImpData.page_size"
                             class="pagination-container"
@@ -212,7 +263,12 @@
                     </div>
                 </el-col>
                 <el-col :xs="24" :lg="14" class="varimp-chart-col">
-                    <div v-if="displayVariableImportance.length > 0 || consensusResult || consensusLoading">
+                    <pandora-skeleton
+                        v-if="listLoading && displayVariableImportance.length === 0 && !consensusResult && !consensusLoading"
+                        variant="chart"
+                        :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading')"
+                    />
+                    <div v-else-if="displayVariableImportance.length > 0 || consensusResult || consensusLoading">
                         <!-- Full-Visibility Responsive 6-Mode Pill Bar + Inline Consensus Settings Popover -->
                         <div class="varimp-mode-bar">
                             <div class="varimp-mode-pills" role="tablist" :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.modes.tablist_aria')">
@@ -373,10 +429,22 @@
                                     {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.bars.feature_count_note", { visible: visibleChartFeatureCount, total: totalChartFeatureCount }) }}
                                 </span>
                             </div>
-                            <div v-loading="chartLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_chart')" class="varimp-chart-surface">
+                            <div class="varimp-chart-surface">
+                                <div v-if="chartLoading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                                    <span class="pandora-refresh-pill">
+                                        <i class="el-icon-loading" aria-hidden="true"></i>
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_chart") }}</span>
+                                    </span>
+                                </div>
+                                <pandora-skeleton
+                                    v-if="chartLoading && visibleChartFeatureCount === 0"
+                                    variant="chart"
+                                    :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_chart')"
+                                />
                                 <category-stack
-                                    v-if="visibleChartFeatureCount > 0"
+                                    v-else-if="visibleChartFeatureCount > 0"
                                     className="variable-importance-features-chart"
+                                    :class="{ 'pandora-stage-refreshing': chartLoading }"
                                     :categoryStackData="categoryStackData"
                                     :exportFilename="'varImp_resample_' + selectedFeatureSetId"
                                     width="100%"
@@ -393,9 +461,21 @@
                         </div>
 
                         <!-- Mode 3: Cross-Model Biomarker x Model Concordance Heatmap -->
-                        <div v-else-if="activeChartTab === 'crossModelHeatmap'" key="vi-pane-heatmap" v-loading="consensusLoading">
+                        <div v-else-if="activeChartTab === 'crossModelHeatmap'" key="vi-pane-heatmap" class="varimp-consensus-stage">
+                            <div v-if="consensusLoading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                                <span class="pandora-refresh-pill">
+                                    <i class="el-icon-loading" aria-hidden="true"></i>
+                                    <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_consensus") }}</span>
+                                </span>
+                            </div>
+                            <pandora-skeleton
+                                v-if="consensusLoading && !(consensusResult && consensusResult.crossModelMatrix)"
+                                variant="chart"
+                                :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_consensus')"
+                            />
                             <cross-model-heatmap
-                                v-if="consensusResult && consensusResult.crossModelMatrix"
+                                v-else-if="consensusResult && consensusResult.crossModelMatrix"
+                                :class="{ 'pandora-stage-refreshing': consensusLoading }"
                                 :matrix="consensusResult.crossModelMatrix"
                                 :queue-id="effectiveQueueId"
                                 :resample-id="selectedFeatureSetId"
@@ -409,8 +489,21 @@
                             <div v-if="consensusError" class="consensus-error-box">
                                 <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
                             </div>
-                            <div v-loading="consensusLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_consensus')">
-                                <div v-if="consensusResult">
+                            <div class="varimp-consensus-stage">
+                                <div v-if="consensusLoading" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                                    <span class="pandora-refresh-pill">
+                                        <i class="el-icon-loading" aria-hidden="true"></i>
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_consensus") }}</span>
+                                    </span>
+                                </div>
+                                <pandora-skeleton
+                                    v-if="consensusLoading && !consensusResult"
+                                    variant="table"
+                                    :rows="6"
+                                    :columns="6"
+                                    :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_consensus')"
+                                />
+                                <div v-else-if="consensusResult" :class="{ 'pandora-stage-refreshing': consensusLoading }">
                                     <div class="consensus-table-actions">
                                         <el-input
                                             v-model="consensusSearch"
@@ -436,41 +529,42 @@
                                         </div>
                                     </div>
                                     <el-table
-                                        :data="filteredConsensusLeaderboard"
+                                        :data="pagedConsensusLeaderboard"
                                         size="mini"
                                         border
                                         stripe
                                         max-height="420"
                                         style="width: 100%;"
+                                        @sort-change="handleConsensusSortChange"
                                     >
-                                        <el-table-column prop="consensusRank" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.rank')" width="66" align="center" sortable>
+                                        <el-table-column prop="consensusRank" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.rank')" width="66" align="center" sortable="custom">
                                             <template slot-scope="scope">
                                                 {{ scope.row.consensusRank != null ? scope.row.consensusRank : (scope.row.rank != null ? scope.row.rank : "-") }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="original" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.feature')" min-width="155" show-overflow-tooltip sortable>
+                                        <el-table-column prop="original" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.feature')" min-width="155" show-overflow-tooltip sortable="custom">
                                             <template slot-scope="scope">
                                                 <span :title="scope.row.original && scope.row.feature && scope.row.original !== scope.row.feature ? (scope.row.original + ' (' + scope.row.feature + ')') : (scope.row.original || scope.row.feature)">
                                                     {{ scope.row.original || scope.row.feature || "-" }}
                                                 </span>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="consensusScore" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.consensus')" width="98" align="center" sortable>
+                                        <el-table-column prop="consensusScore" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.consensus')" width="98" align="center" sortable="custom">
                                             <template slot-scope="scope">
                                                 <strong>{{ formatConsensusNumber(scope.row.consensusScore, 2) }}</strong>
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="medianRank" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.median_rank')" width="92" align="center" sortable>
+                                        <el-table-column prop="medianRank" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.median_rank')" width="92" align="center" sortable="custom">
                                             <template slot-scope="scope">
                                                 {{ formatConsensusNumber(scope.row.medianRank, 1) }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="nModelsPresent" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.models')" width="84" align="center" sortable>
+                                        <el-table-column prop="nModelsPresent" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.models')" width="84" align="center" sortable="custom">
                                             <template slot-scope="scope">
                                                 {{ formatConsensusModelsCount(scope.row) }}
                                             </template>
                                         </el-table-column>
-                                        <el-table-column prop="top20AgreementPct" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.stability_pct')" width="98" align="center" sortable>
+                                        <el-table-column prop="top20AgreementPct" :label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.columns.stability_pct')" width="98" align="center" sortable="custom">
                                             <template slot-scope="scope">
                                                 {{ formatConsensusStability(scope.row) }}
                                             </template>
@@ -518,6 +612,18 @@
                                             </template>
                                         </el-table-column>
                                     </el-table>
+                                    <div v-if="filteredConsensusLeaderboard.length > 25" class="pagination-container consensus-pagination">
+                                        <el-pagination
+                                            background
+                                            small
+                                            :current-page.sync="consensusPage"
+                                            :page-size.sync="consensusPageSize"
+                                            :page-sizes="[25, 50, 100]"
+                                            :total="filteredConsensusLeaderboard.length"
+                                            :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next'"
+                                            @size-change="handleConsensusPageSizeChange"
+                                        ></el-pagination>
+                                    </div>
                                 </div>
                                 <el-empty v-else-if="!consensusLoading" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.consensus.empty')"></el-empty>
                             </div>
@@ -528,9 +634,20 @@
                             <div v-if="consensusError" class="consensus-error-box">
                                 <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
                             </div>
-                            <div v-loading="consensusLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_pareto')">
-                                <div v-if="consensusResult && consensusResult.pareto">
-                                    <div class="pareto-summary-strip">
+                            <div class="varimp-consensus-stage">
+                                <div v-if="consensusLoading && !(consensusResult && consensusResult.pareto)" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                                    <span class="pandora-refresh-pill">
+                                        <i class="el-icon-loading" aria-hidden="true"></i>
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_pareto") }}</span>
+                                    </span>
+                                </div>
+                                <pandora-skeleton
+                                    v-if="consensusLoading && !(consensusResult && consensusResult.pareto)"
+                                    variant="chart"
+                                    :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_pareto')"
+                                />
+                                <div v-else-if="consensusResult && consensusResult.pareto">
+                                    <div class="pareto-summary-strip" :class="{ 'pandora-stage-refreshing': consensusLoading }">
                                         <el-tag size="small" type="success" effect="plain">
                                             {{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.optimal_k", { value: consensusResult.pareto.optimalK1SE || "-" }) }}
                                         </el-tag>
@@ -578,18 +695,19 @@
                                         </el-tag>
                                     </div>
                                     <plot-viewer
-                                        v-if="paretoPlotUrl || paretoSvgRaw"
+                                        v-if="paretoPlotUrl || paretoSvgHash || paretoSvgRaw"
                                         :src="paretoPlotUrl"
+                                        :svg-hash="paretoSvgHash"
                                         :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.plot_title')"
                                         :filename="'pareto_panel_r' + selectedFeatureSetId"
                                         :loading="consensusLoading"
-                                        :show-svg-download="Boolean(paretoSvgRaw)"
+                                        :show-svg-download="Boolean(paretoSvgHash || paretoSvgRaw)"
                                         :resolve-svg="resolveParetoSvg"
                                         :cached="consensusCached"
                                         :cached-at="consensusCachedAt"
                                         compact
                                         @rerender="loadConsensus(true)"
-                                        @download-svg="downloadSvgRaw(paretoSvgRaw, 'pareto_panel_r' + selectedFeatureSetId)"
+                                        @download-svg="downloadSvgRaw(paretoSvgHash || paretoSvgRaw, 'pareto_panel_r' + selectedFeatureSetId)"
                                     ></plot-viewer>
                                 </div>
                                 <el-empty v-else-if="!consensusLoading" :description="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.pareto.empty')"></el-empty>
@@ -601,8 +719,21 @@
                             <div v-if="consensusError" class="consensus-error-box">
                                 <el-alert :title="consensusError" type="error" show-icon :closable="false"></el-alert>
                             </div>
-                            <div v-loading="consensusLoading" :element-loading-text="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_btm')">
-                                <div v-if="consensusResult && consensusResult.btmEnrichment">
+                            <div class="varimp-consensus-stage">
+                                <div v-if="consensusLoading && !(consensusResult && consensusResult.btmEnrichment)" class="pandora-refresh-overlay" role="status" aria-live="polite">
+                                    <span class="pandora-refresh-pill">
+                                        <i class="el-icon-loading" aria-hidden="true"></i>
+                                        <span>{{ $t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_btm") }}</span>
+                                    </span>
+                                </div>
+                                <pandora-skeleton
+                                    v-if="consensusLoading && !(consensusResult && consensusResult.btmEnrichment)"
+                                    variant="table"
+                                    :rows="5"
+                                    :columns="5"
+                                    :aria-label="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.loading_btm')"
+                                />
+                                <div v-else-if="consensusResult && consensusResult.btmEnrichment">
                                     <el-alert
                                         v-if="consensusResult.btmEnrichment.status !== 'ok'"
                                         type="info"
@@ -622,6 +753,7 @@
                                         </div>
                                         <el-table
                                             :data="btmModulesRows"
+                                            :class="{ 'pandora-stage-refreshing': consensusLoading }"
                                             size="mini"
                                             border
                                             stripe
@@ -643,18 +775,19 @@
                                             </el-table-column>
                                         </el-table>
                                         <plot-viewer
-                                            v-if="btmPlotUrl || btmSvgRaw"
+                                            v-if="btmPlotUrl || btmSvgHash || btmSvgRaw"
                                             :src="btmPlotUrl"
+                                            :svg-hash="btmSvgHash"
                                             :title="$t('views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.btm.plot_title')"
                                             :filename="'btm_enrichment_r' + selectedFeatureSetId"
                                             :loading="consensusLoading"
-                                            :show-svg-download="Boolean(btmSvgRaw)"
+                                            :show-svg-download="Boolean(btmSvgHash || btmSvgRaw)"
                                             :resolve-svg="resolveBtmSvg"
                                             :cached="consensusCached"
                                             :cached-at="consensusCachedAt"
                                             compact
                                             @rerender="loadConsensus(true)"
-                                            @download-svg="downloadSvgRaw(btmSvgRaw, 'btm_enrichment_r' + selectedFeatureSetId)"
+                                            @download-svg="downloadSvgRaw(btmSvgHash || btmSvgRaw, 'btm_enrichment_r' + selectedFeatureSetId)"
                                         ></plot-viewer>
                                     </template>
                                 </div>
@@ -681,8 +814,8 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { debounce, normalizeArray } from "@/utils/helpers";
 import { parseTime } from "@/filters";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
-import { withPlotCache } from "@/utils/plotCache";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
+import { deleteCachedPlotResponse, withPlotCache } from "@/utils/plotCache";
+import { createBlobRegistry, downloadPlotSvgAsset, makePlotSvgResolver, resolvePlotMediaSlot } from "@/utils/plotMedia";
 import { updateExplorationStage } from "@/utils/closedLoopSession";
 
 import varImpChart from "./charts/varImpChart";
@@ -787,6 +920,9 @@ export default {
             listLoading: false,
             chartLoading: false,
             selectedVariableImp: [],
+            showAllSelectedTags: false,
+            maxCollapsedSelectedTags: 12,
+            maxExpandedSelectedTags: 50,
 
             chartTopN: 20,
             chartGroupBy: "model",
@@ -808,10 +944,16 @@ export default {
             consensusCachedAt: 0,
             consensusLoadedSig: "",
             consensusSearch: "",
+            consensusPage: 1,
+            consensusPageSize: 25,
+            consensusSortProp: "",
+            consensusSortOrder: "",
             selectedParetoK: null,
             paretoPlotUrl: "",
+            paretoSvgHash: "",
             paretoSvgRaw: "",
             btmPlotUrl: "",
+            btmSvgHash: "",
             btmSvgRaw: "",
 
             paginateVariableImpData: {
@@ -1110,6 +1252,15 @@ export default {
             }
             return normalizeArray(this.consensusResult.leaderboard);
         },
+        visibleSelectedFeatureTags: function () {
+            var list = Array.isArray(this.selectedVariableImp) ? this.selectedVariableImp : [];
+            var cap = this.showAllSelectedTags ? this.maxExpandedSelectedTags : this.maxCollapsedSelectedTags;
+            return list.length > cap ? list.slice(0, cap) : list;
+        },
+        hiddenSelectedFeatureCount: function () {
+            var list = Array.isArray(this.selectedVariableImp) ? this.selectedVariableImp : [];
+            return Math.max(0, list.length - this.visibleSelectedFeatureTags.length);
+        },
         filteredConsensusLeaderboard() {
             var q = (this.consensusSearch || "").trim().toLowerCase();
             if (!q) {
@@ -1123,6 +1274,43 @@ export default {
                 var oname = String(row.original || "").toLowerCase();
                 return fname.indexOf(q) !== -1 || oname.indexOf(q) !== -1;
             });
+        },
+        sortedConsensusLeaderboard: function () {
+            var rows = this.filteredConsensusLeaderboard;
+            var prop = this.consensusSortProp;
+            var order = this.consensusSortOrder;
+            if (!prop || !order || rows.length <= 1) {
+                return rows;
+            }
+            var dir = order === "descending" ? -1 : 1;
+            return rows.slice().sort(function (a, b) {
+                if (prop === "original") {
+                    var s1 = String((a && (a.original || a.feature)) || "").toLowerCase();
+                    var s2 = String((b && (b.original || b.feature)) || "").toLowerCase();
+                    if (s1 === s2) return 0;
+                    return s1 < s2 ? -1 * dir : 1 * dir;
+                }
+                var raw1 = prop === "consensusRank"
+                    ? (a && a.consensusRank != null ? a.consensusRank : (a ? a.rank : null))
+                    : (a ? a[prop] : null);
+                var raw2 = prop === "consensusRank"
+                    ? (b && b.consensusRank != null ? b.consensusRank : (b ? b.rank : null))
+                    : (b ? b[prop] : null);
+                var n1 = raw1 !== null && typeof raw1 !== "undefined" && raw1 !== "" ? Number(raw1) : NaN;
+                var n2 = raw2 !== null && typeof raw2 !== "undefined" && raw2 !== "" ? Number(raw2) : NaN;
+                var f1 = isFinite(n1);
+                var f2 = isFinite(n2);
+                if (!f1 && !f2) return 0;
+                if (!f1) return 1;
+                if (!f2) return -1;
+                if (n1 === n2) return 0;
+                return (n1 < n2 ? -1 : 1) * dir;
+            });
+        },
+        pagedConsensusLeaderboard: function () {
+            var rows = this.sortedConsensusLeaderboard;
+            var start = (this.consensusPage - 1) * this.consensusPageSize;
+            return rows.slice(start, start + this.consensusPageSize);
         },
         paretoCurveChoices() {
             if (!this.consensusResult || !this.consensusResult.pareto) {
@@ -1244,6 +1432,8 @@ export default {
         this._chartCancelSource = null;
         this._consensusCancelSource = null;
         this._consensusBlobRegistry = createBlobRegistry();
+        this._consensusRenderEpoch = 0;
+        this._isDestroyed = false;
         this._tableSeq = 0;
         this._chartSeq = 0;
         this._consensusSeq = 0;
@@ -1323,6 +1513,8 @@ export default {
         this.cancelConsensusRequest();
     },
     beforeDestroy() {
+        this._isDestroyed = true;
+        this._consensusRenderEpoch += 1;
         if (this._debouncedRefresh && typeof this._debouncedRefresh.clear === "function") {
             this._debouncedRefresh.clear();
         }
@@ -1666,6 +1858,14 @@ export default {
                 return;
             }
             this._debouncedRefresh();
+        },
+        handleConsensusPageSizeChange: function () {
+            this.consensusPage = 1;
+        },
+        handleConsensusSortChange: function (sortEvent) {
+            this.consensusSortProp = sortEvent && sortEvent.order ? sortEvent.prop : "";
+            this.consensusSortOrder = sortEvent && sortEvent.order ? sortEvent.order : "";
+            this.consensusPage = 1;
         },
         deselectVariableImp(feature) {
             this._pendingFeatureIds = [];
@@ -2338,7 +2538,7 @@ export default {
             }
             this.loadConsensus(false);
         },
-        loadConsensus(forceRefresh) {
+        loadConsensus(forceRefresh, _isStaleRetry) {
             if (!this.selectedFeatureSetId || normalizeArray(this.selectedModelsIDs).length < 1) {
                 return;
             }
@@ -2386,35 +2586,57 @@ export default {
                 }
             )
                 .then(function(cacheRes) {
-                    if (reqSeq !== self._consensusSeq) {
+                    if (self._isDestroyed || reqSeq !== self._consensusSeq) {
                         return;
                     }
-                    self._consensusCancelSource = null;
-                    self._consensusInFlightSig = "";
                     var resp = cacheRes && cacheRes.response ? cacheRes.response : null;
                     var data = resp && resp.data ? resp.data : null;
                     var msg = data && data.message ? data.message : data;
                     if (!msg || typeof msg !== "object" || (data && data.success === false)) {
+                        self._consensusCancelSource = null;
+                        self._consensusInFlightSig = "";
                         self.consensusError = (data && (data.error || data.message)) || self.$t("views.apps.supervised_learning.exploration.components.tabs.datasetsTab.components.tabs.variableImportanceTab.messages.consensus_compute_failed");
                         self.consensusLoading = false;
                         return;
                     }
+                    var wasCached = Boolean(cacheRes && cacheRes.cached);
                     self.consensusResult = msg;
                     self.consensusLoadedSig = sig;
-                    self.consensusCached = Boolean(cacheRes && cacheRes.cached);
+                    self.consensusCached = wasCached;
                     self.consensusCachedAt = cacheRes && cacheRes.cachedAt ? cacheRes.cachedAt : Date.now();
                     if (msg.pareto) {
                         var defaultK = msg.pareto.optimalK1SE || msg.pareto.bestK || null;
                         self.selectedParetoK = defaultK ? Number(defaultK) : null;
                     }
-                    self.hydrateConsensusPlots(msg);
                     if (Array.isArray(msg.leaderboard) && msg.leaderboard.length > 0) {
                         self.syncTopFeaturesToSession(normalizeArray(msg.leaderboard), true);
                     }
-                    self.consensusLoading = false;
+                    return self.hydrateConsensusPlots(msg, source.token).then(function(hydrateRes) {
+                        if (self._isDestroyed || reqSeq !== self._consensusSeq) {
+                            return;
+                        }
+                        if (hydrateRes && hydrateRes.stale404 && wasCached && _isStaleRetry !== true) {
+                            self._consensusCancelSource = null;
+                            self._consensusInFlightSig = "";
+                            return deleteCachedPlotResponse("plots/exploration/variable-importance/consensus", cacheParams, userId)
+                                .then(function() {
+                                    if (!self._isDestroyed && reqSeq === self._consensusSeq) {
+                                        self.loadConsensus(true, true);
+                                    }
+                                })
+                                .catch(function() {
+                                    if (!self._isDestroyed && reqSeq === self._consensusSeq) {
+                                        self.loadConsensus(true, true);
+                                    }
+                                });
+                        }
+                        self._consensusCancelSource = null;
+                        self._consensusInFlightSig = "";
+                        self.consensusLoading = false;
+                    });
                 })
                 .catch(function(err) {
-                    if (axios.isCancel(err) || reqSeq !== self._consensusSeq) {
+                    if (axios.isCancel(err) || self._isDestroyed || reqSeq !== self._consensusSeq) {
                         return;
                     }
                     self._consensusCancelSource = null;
@@ -2424,39 +2646,60 @@ export default {
                     self.consensusLoading = false;
                 });
         },
-        hydrateConsensusPlots(msg) {
-            if (this._consensusBlobRegistry) {
-                this._consensusBlobRegistry.revokeAll();
-            }
-            this.paretoPlotUrl = "";
-            this.paretoSvgRaw = "";
-            this.btmPlotUrl = "";
-            this.btmSvgRaw = "";
-            if (!msg || !this._consensusBlobRegistry) {
-                return;
-            }
-            if (msg.pareto) {
-                if (isValidPlotPayload(msg.pareto.plot)) {
-                    this.paretoSvgRaw = msg.pareto.plot;
+        hydrateConsensusPlots(msg, cancelToken) {
+            var self = this;
+            var epoch = (this._consensusRenderEpoch || 0) + 1;
+            this._consensusRenderEpoch = epoch;
+            if (!msg) {
+                if (this._consensusBlobRegistry) {
+                    this._consensusBlobRegistry.revokeAll();
                 }
-                if (isValidPlotPayload(msg.pareto.plot_png)) {
-                    this.paretoPlotUrl = this._consensusBlobRegistry.fromBase64(msg.pareto.plot_png, "image/png");
-                } else if (this.paretoSvgRaw) {
-                    this.paretoPlotUrl = this._consensusBlobRegistry.fromBase64(this.paretoSvgRaw, "image/svg+xml");
-                }
+                this.paretoPlotUrl = "";
+                this.paretoSvgHash = "";
+                this.paretoSvgRaw = "";
+                this.btmPlotUrl = "";
+                this.btmSvgHash = "";
+                this.btmSvgRaw = "";
+                return Promise.resolve({ stale404: false });
             }
-            if (msg.btmEnrichment) {
-                if (isValidPlotPayload(msg.btmEnrichment.plot)) {
-                    this.btmSvgRaw = msg.btmEnrichment.plot;
+            var nextRegistry = createBlobRegistry();
+            var paretoPng = msg.pareto ? msg.pareto.plot_png : null;
+            var paretoSvg = msg.pareto ? msg.pareto.plot : null;
+            var btmPng = msg.btmEnrichment ? msg.btmEnrichment.plot_png : null;
+            var btmSvg = msg.btmEnrichment ? msg.btmEnrichment.plot : null;
+
+            return Promise.all([
+                resolvePlotMediaSlot(paretoPng, paretoSvg, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(btmPng, btmSvg, nextRegistry, { cancelToken: cancelToken })
+            ]).then(function(slots) {
+                if (self._isDestroyed || epoch !== self._consensusRenderEpoch) {
+                    nextRegistry.revokeAll();
+                    return { stale404: false };
                 }
-                if (isValidPlotPayload(msg.btmEnrichment.plot_png)) {
-                    this.btmPlotUrl = this._consensusBlobRegistry.fromBase64(msg.btmEnrichment.plot_png, "image/png");
-                } else if (this.btmSvgRaw) {
-                    this.btmPlotUrl = this._consensusBlobRegistry.fromBase64(this.btmSvgRaw, "image/svg+xml");
+                var pSlot = slots[0];
+                var bSlot = slots[1];
+                if ((pSlot && pSlot.stale404) || (bSlot && bSlot.stale404)) {
+                    nextRegistry.revokeAll();
+                    return { stale404: true };
                 }
-            }
+                if (self._consensusBlobRegistry) {
+                    self._consensusBlobRegistry.revokeAll(450);
+                }
+                self._consensusBlobRegistry = nextRegistry;
+
+                self.paretoPlotUrl = pSlot && pSlot.url ? pSlot.url : "";
+                self.paretoSvgHash = pSlot && pSlot.svgHash ? pSlot.svgHash : "";
+                self.paretoSvgRaw = !self.paretoSvgHash && typeof paretoSvg === "string" ? paretoSvg : "";
+
+                self.btmPlotUrl = bSlot && bSlot.url ? bSlot.url : "";
+                self.btmSvgHash = bSlot && bSlot.svgHash ? bSlot.svgHash : "";
+                self.btmSvgRaw = !self.btmSvgHash && typeof btmSvg === "string" ? btmSvg : "";
+
+                return { stale404: false };
+            });
         },
         resetConsensusState() {
+            this._consensusRenderEpoch = (this._consensusRenderEpoch || 0) + 1;
             this.cancelConsensusRequest();
             if (this._consensusBlobRegistry) {
                 this._consensusBlobRegistry.revokeAll();
@@ -2465,8 +2708,10 @@ export default {
             this.consensusError = "";
             this.consensusLoadedSig = "";
             this.paretoPlotUrl = "";
+            this.paretoSvgHash = "";
             this.paretoSvgRaw = "";
             this.btmPlotUrl = "";
+            this.btmSvgHash = "";
             this.btmSvgRaw = "";
         },
         downloadConsensusCsv() {
@@ -2479,16 +2724,16 @@ export default {
             );
         },
         resolveParetoSvg() {
-            return this.paretoSvgRaw || "";
+            return makePlotSvgResolver(this.paretoSvgHash || this.paretoSvgRaw || "")();
         },
         resolveBtmSvg() {
-            return this.btmSvgRaw || "";
+            return makePlotSvgResolver(this.btmSvgHash || this.btmSvgRaw || "")();
         },
-        downloadSvgRaw(svgRaw, filename) {
-            if (!svgRaw) {
+        downloadSvgRaw(svgTarget, filename) {
+            if (!svgTarget) {
                 return;
             }
-            downloadBase64Svg(svgRaw, (filename || "consensus_plot") + ".svg");
+            downloadPlotSvgAsset(svgTarget, (filename || "consensus_plot") + ".svg");
         },
         handoffPanelToSimon() {
             var base = this.consensusResult && this.consensusResult.simonHandoff ? this.consensusResult.simonHandoff : {};
@@ -2665,6 +2910,17 @@ export default {
         }
     },
     watch: {
+        consensusSearch: function () {
+            this.consensusPage = 1;
+        },
+        consensusLeaderboardRows: function () {
+            this.consensusPage = 1;
+        },
+        selectedVariableImp: function (nextList) {
+            if (!Array.isArray(nextList) || nextList.length <= this.maxCollapsedSelectedTags) {
+                this.showAllSelectedTags = false;
+            }
+        },
         "$i18n.locale": function() {
             if (Array.isArray(this._rawChartRows)) {
                 this.rebuildChartFromCache();
@@ -3074,6 +3330,7 @@ export default {
 }
 
 .var-imp-table-wrap {
+    position: relative;
     margin-top: 10px;
 }
 
@@ -3222,12 +3479,17 @@ export default {
 }
 
 .varimp-chart-surface {
+    position: relative;
     min-height: 260px;
     background: #ffffff;
     border: 1px solid #e6e8f0;
     border-radius: 8px;
     padding: 8px;
     box-sizing: border-box;
+}
+
+.varimp-consensus-stage {
+    position: relative;
 }
 
 @media only screen and (max-width: 1199px) {
@@ -3334,5 +3596,15 @@ export default {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 6px;
+}
+
+.more-selected-tags-pill.is-clickable {
+    cursor: pointer;
+}
+
+.consensus-pagination {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
 }
 </style>

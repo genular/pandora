@@ -436,42 +436,88 @@
             :append-to-body="true"
             custom-class="pandora-column-details-drawer"
         >
-            <div class="drawer-cards-grid">
-                <el-card
-                    v-for="item in reverseSelectedColumns"
-                    :key="item.remapped"
-                    class="box-card box-column-item"
-                    shadow="never"
-                >
-                    <div slot="header" class="clearfix drawer-card-header" :title="item.original">
-                        <span>{{ item.original }}</span>
-                    </div>
-                    <div class="box-column-item-text">
+            <div v-if="bottomBarOpen" class="drawer-virtual-wrap">
+                <div class="drawer-toolbar">
+                    <el-input
+                        v-model="drawerSearchQuery"
+                        size="mini"
+                        clearable
+                        prefix-icon="el-icon-search"
+                        :placeholder="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.search_placeholder')"
+                        class="drawer-search-input"
+                    ></el-input>
+                    <span class="drawer-match-count">
+                        {{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.showing_count", { shown: filteredDrawerColumns.length, total: reverseSelectedColumns.length }) }}
+                    </span>
+                </div>
+                <div class="drawer-legend-row">
+                    <span class="drawer-legend-item">
                         <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_values_tooltip')" />
                         <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_values_label") }}</span>
-                        <div class="box-column-item-details">{{ item.unique_count }}</div>
-                    </div>
-                    <div class="box-column-item-text">
+                    </span>
+                    <span class="drawer-legend-item">
                         <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.valid_numeric_tooltip')" />
                         <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.valid_numeric_label") }}</span>
-                        <div class="box-column-item-details">{{ item.valid_numeric === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</div>
-                    </div>
-                    <div class="box-column-item-text">
+                    </span>
+                    <span class="drawer-legend-item">
                         <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.zero_variance_tooltip')" />
                         <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.zero_variance_label") }}</span>
-                        <div class="box-column-item-details">{{ item.valid_zv === 1 ? $t("globals.common.no") : $t("globals.common.yes") }}</div>
-                    </div>
-                    <div class="box-column-item-text">
+                    </span>
+                    <span class="drawer-legend-item">
                         <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_10p_tooltip')" />
                         <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_10p_label") }}</span>
-                        <div class="box-column-item-details">{{ item.valid_10p === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</div>
-                    </div>
-                    <div class="box-column-item-text">
+                    </span>
+                    <span class="drawer-legend-item">
                         <help-tooltip :content="$t('views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.na_values_tooltip')" />
                         <span>{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.na_values_label") }}</span>
-                        <div class="box-column-item-details">{{ formatNaPercent(item.na_percentage) }}</div>
-                    </div>
-                </el-card>
+                    </span>
+                </div>
+                <div v-if="filteredDrawerColumns.length === 0" class="drawer-empty-state">
+                    {{ $t("globals.common.no_results") }}
+                </div>
+                <virtual-list
+                    v-else
+                    :items="filteredDrawerColumns"
+                    :item-height="84"
+                    :overscan="8"
+                    max-height="calc(65vh - 156px)"
+                    key-field="remapped"
+                    class="drawer-virtual-list"
+                >
+                    <template slot-scope="row">
+                        <div class="drawer-col-row">
+                            <div class="drawer-col-row__head" :title="row.item.original">
+                                <span class="drawer-col-row__name">{{ row.item.original }}</span>
+                                <span
+                                    v-if="row.item.remapped && row.item.remapped !== row.item.original"
+                                    class="drawer-col-row__remapped"
+                                >{{ row.item.remapped }}</span>
+                            </div>
+                            <div class="drawer-col-row__metrics">
+                                <span class="drawer-metric-chip">
+                                    <span class="drawer-metric-label">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_values_label") }}</span>
+                                    <strong>{{ row.item.unique_count }}</strong>
+                                </span>
+                                <span class="drawer-metric-chip">
+                                    <span class="drawer-metric-label">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.valid_numeric_label") }}</span>
+                                    <strong>{{ row.item.valid_numeric === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</strong>
+                                </span>
+                                <span class="drawer-metric-chip">
+                                    <span class="drawer-metric-label">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.zero_variance_label") }}</span>
+                                    <strong>{{ row.item.valid_zv === 1 ? $t("globals.common.no") : $t("globals.common.yes") }}</strong>
+                                </span>
+                                <span class="drawer-metric-chip">
+                                    <span class="drawer-metric-label">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.unique_10p_label") }}</span>
+                                    <strong>{{ row.item.valid_10p === 1 ? $t("globals.common.yes") : $t("globals.common.no") }}</strong>
+                                </span>
+                                <span class="drawer-metric-chip">
+                                    <span class="drawer-metric-label">{{ $t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.drawer.na_values_label") }}</span>
+                                    <strong>{{ formatNaPercent(row.item.na_percentage) }}</strong>
+                                </span>
+                            </div>
+                        </div>
+                    </template>
+                </virtual-list>
             </div>
         </el-drawer>
     </div>
@@ -482,12 +528,19 @@ import { fetchOverViewPlot, downloadSavedObject } from "@/api/plots";
 import { sanitizeHtml } from "@/utils/sanitize";
 import PlotViewer from "@/components/PlotViewer";
 import ColumnSelect from "@/components/ColumnSelect";
+import VirtualList from "@/components/VirtualList";
 import DiscoverySmartGuide from "../../DiscoverySmartGuide";
 import DiscoveryWorkbenchShell from "../../DiscoveryWorkbenchShell.vue";
 import DiscoveryInteractiveCharts from "../../DiscoveryInteractiveCharts.vue";
 import { toggleColumnItem, removeColumnsByKeys } from "../../discoverySuggestions";
-import { createBlobRegistry, downloadBase64Svg, isValidPlotPayload } from "@/utils/plotMedia";
-import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey } from "@/utils/plotCache";
+import {
+    createBlobRegistry,
+    downloadPlotSvgAsset,
+    isValidPlotPayload,
+    makePlotSvgResolver,
+    resolvePlotMediaSlot,
+} from "@/utils/plotMedia";
+import { withPlotCache, getCachedPlotResponse, buildPlotCacheKey, deleteCachedPlotResponse } from "@/utils/plotCache";
 import { readSessionState, writeSessionState, removeSessionState, replaceRouteQuery, sanitizeScalarObject } from "@/utils/viewState";
 
 import plotColorPalettes from "@/assets/plots/color_palettes.json";
@@ -601,6 +654,7 @@ export default {
     components: {
         PlotViewer: PlotViewer,
         ColumnSelect: ColumnSelect,
+        VirtualList: VirtualList,
         DiscoverySmartGuide: DiscoverySmartGuide,
         DiscoveryWorkbenchShell: DiscoveryWorkbenchShell,
         DiscoveryInteractiveCharts: DiscoveryInteractiveCharts,
@@ -615,6 +669,7 @@ export default {
         return {
             activeSections: ["columnSelection"],
             bottomBarOpen: false,
+            drawerSearchQuery: "",
             tabEnabled: false,
             loadingPlot: false,
             isPlotCached: false,
@@ -623,6 +678,7 @@ export default {
             activeTab: "table_plot",
             stageView: "interactive",
             interactiveData: null,
+            hasBaseAnalysis: false,
 
             settingsOptions: {
                 theme: plotThemes,
@@ -676,6 +732,26 @@ export default {
         },
         reverseSelectedColumns() {
             return Array.isArray(this.settingsForm.selectedColumns) ? this.settingsForm.selectedColumns.slice().reverse() : [];
+        },
+        filteredDrawerColumns: function () {
+            var list = this.reverseSelectedColumns;
+            var q = typeof this.drawerSearchQuery === "string" ? this.drawerSearchQuery.trim().toLowerCase() : "";
+            if (!q) {
+                return list;
+            }
+            var out = [];
+            for (var i = 0; i < list.length; i++) {
+                var item = list[i];
+                if (!item) {
+                    continue;
+                }
+                var orig = item.original ? String(item.original).toLowerCase() : "";
+                var rem = item.remapped ? String(item.remapped).toLowerCase() : "";
+                if (orig.indexOf(q) !== -1 || rem.indexOf(q) !== -1) {
+                    out.push(item);
+                }
+            }
+            return out;
         },
         hasOverviewInteractive: function() {
             var d = this.interactiveData;
@@ -770,6 +846,13 @@ export default {
     },
     created() {
         this._blobRegistry = createBlobRegistry();
+        this._panelRegistries = Object.create(null);
+        this._loadedPanels = Object.create(null);
+        this._lastAppliedParams = null;
+        this._isFullFetchInFlight = false;
+        this._activeLazyPanel = "";
+        this._renderEpoch = 0;
+        this._panelEpoch = 0;
         this._svgStore = Object.create(null);
         this._cancelSource = null;
         this._reqSeq = 0;
@@ -827,9 +910,12 @@ export default {
     },
     beforeDestroy() {
         this._isDestroyed = true;
+        this._renderEpoch += 1;
+        this._panelEpoch += 1;
         this._peekSeq += 1;
         this.clearSaveTimer();
         this.cancelActiveRequest(true);
+        this.revokeAllPanelRegistries();
         if (this._blobRegistry) {
             this._blobRegistry.revokeAll();
         }
@@ -1137,7 +1223,7 @@ export default {
             if (tabName === "longitudinal_plot") {
                 return false;
             }
-            if (this.hasOverviewInteractive && (tabName === "table_plot" || tabName === "distribution_plot")) {
+            if ((this.hasOverviewInteractive || this.hasBaseAnalysis) && (tabName === "table_plot" || tabName === "distribution_plot")) {
                 return false;
             }
             if (!this.plot_data || !tabName) {
@@ -1145,8 +1231,32 @@ export default {
             }
             return !this.plot_data[tabName + "_url"];
         },
+        revokeAllPanelRegistries(graceMs) {
+            if (!this._panelRegistries) {
+                this._panelRegistries = Object.create(null);
+                return;
+            }
+            var keys = Object.keys(this._panelRegistries);
+            for (var i = 0; i < keys.length; i++) {
+                if (this._panelRegistries[keys[i]] && typeof this._panelRegistries[keys[i]].revokeAll === "function") {
+                    this._panelRegistries[keys[i]].revokeAll(graceMs);
+                }
+            }
+            this._panelRegistries = Object.create(null);
+        },
+        resolveTargetPanel() {
+            if (this.stageView === "interactive" || this.activeTab === "longitudinal_plot") {
+                return "interactive";
+            }
+            if (this.activeTab === "distribution_plot") {
+                return "distribution_plot";
+            }
+            return "table_plot";
+        },
         cancelActiveRequest(silent) {
             this._peekSeq += 1;
+            this._isFullFetchInFlight = false;
+            this._activeLazyPanel = "";
             if (this._cancelSource) {
                 var source = this._cancelSource;
                 this._cancelSource = null;
@@ -1156,6 +1266,7 @@ export default {
                     // Ignore cancellation errors
                 }
                 this._reqSeq += 1;
+                this._panelEpoch += 1;
                 this.loadingPlot = false;
                 if (!silent) {
                     this.$message({
@@ -1173,13 +1284,23 @@ export default {
                 : "";
         },
         hasRenderedPlots() {
-            return Boolean(this.plot_data && (this.plot_data.table_plot_url || this.plot_data.distribution_plot_url));
+            return Boolean(
+                this.hasBaseAnalysis ||
+                this.hasOverviewInteractive ||
+                (this.plot_data && (this.plot_data.table_plot_url || this.plot_data.distribution_plot_url))
+            );
         },
         clearPlots() {
+            this._renderEpoch += 1;
+            this._panelEpoch += 1;
+            this.revokeAllPanelRegistries();
             if (this._blobRegistry) {
                 this._blobRegistry.revokeAll();
             }
             this._svgStore = Object.create(null);
+            this._loadedPanels = Object.create(null);
+            this._lastAppliedParams = null;
+            this.hasBaseAnalysis = false;
             this.plot_data = createEmptyPlotData();
             this.interactiveData = null;
             this.isPlotCached = false;
@@ -1209,7 +1330,7 @@ export default {
             if (!this.plot_data.saveObjectHash) {
                 return;
             }
-            const downloadFilename = this.getBaseFilename() + "_overview";
+            var downloadFilename = this.getBaseFilename() + "_overview";
             downloadSavedObject(this.plot_data.saveObjectHash, downloadFilename).catch(function () {});
         },
         getSvgKey(key) {
@@ -1218,7 +1339,7 @@ export default {
         makeSvgResolver(key) {
             var self = this;
             return function () {
-                return self.getSvgKey(key);
+                return makePlotSvgResolver(self.getSvgKey(key))();
             };
         },
         downloadSvgKey(key, filename) {
@@ -1226,10 +1347,12 @@ export default {
             if (!rawSvg) {
                 return;
             }
-            var ok = downloadBase64Svg(rawSvg, filename || this.$options.name + "_" + key);
-            if (!ok) {
-                this.$message.error(this.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.export_svg_failed"));
-            }
+            var self = this;
+            downloadPlotSvgAsset(rawSvg, filename || this.$options.name + "_" + key).then(function (ok) {
+                if (!ok && !self._isDestroyed) {
+                    self.$message.error(self.$t("views.apps.unsupervised_learning.editing.components.tabs.overviewTab.messages.export_svg_failed"));
+                }
+            });
         },
         buildQueryParams(silent) {
             if (this.primaryFileId === null) {
@@ -1283,7 +1406,9 @@ export default {
                 settings: settingsPayload,
             };
         },
-        applyPlotResponse(responseData, cached, cachedAt, signature, isSilentPeek) {
+        applyPlotResponse(responseData, cached, cachedAt, signature, isSilentPeek, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
             if (
                 !responseData ||
                 responseData.success !== true ||
@@ -1298,136 +1423,375 @@ export default {
                         type: "error",
                     });
                 }
-                return false;
+                return Promise.resolve(false);
             }
 
-            const respData = responseData.message;
-            const tableValid = isValidPlotPayload(respData.table_plot_png) && typeof respData.table_plot_png === "string";
-            const distValid = isValidPlotPayload(respData.distribution_plot_png) && typeof respData.distribution_plot_png === "string";
-
-            if (isSilentPeek && !tableValid && !distValid) {
-                return false;
-            }
-
-            this._blobRegistry.revokeAll();
-            this._svgStore = Object.create(null);
-
-            const tablePngUrl = tableValid
-                ? this._blobRegistry.fromBase64(respData.table_plot_png, "image/png")
-                : "";
-            const tableHasSvg = isValidPlotPayload(respData.table_plot) && typeof respData.table_plot === "string";
-            if (tableHasSvg) {
-                this._svgStore.table_plot = respData.table_plot;
-            }
-
-            const distPngUrl = distValid
-                ? this._blobRegistry.fromBase64(respData.distribution_plot_png, "image/png")
-                : "";
-            const distHasSvg = isValidPlotPayload(respData.distribution_plot) && typeof respData.distribution_plot === "string";
-            if (distHasSvg) {
-                this._svgStore.distribution_plot = respData.distribution_plot;
-            }
-
-            const saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
-                ? respData.saveObjectHash
-                : false;
-
+            var respData = responseData.message;
             var rawInteractive = respData.interactiveData && typeof respData.interactiveData === "object"
                 ? respData.interactiveData
                 : null;
-            this.interactiveData = rawInteractive ? Object.freeze(rawInteractive) : null;
-            this.plot_data = Object.freeze({
-                table_plot_url: tablePngUrl,
-                table_plot_has_svg: tableHasSvg,
-                distribution_plot_url: distPngUrl,
-                distribution_plot_has_svg: distHasSvg,
-                saveObjectHash: saveHash
-            });
-            this.isPlotCached = Boolean(cached);
-            this.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
-            this._activePlotKey = signature || "";
+            var hasInteractive = Boolean(
+                rawInteractive &&
+                ((Array.isArray(rawInteractive.missingness) && rawInteractive.missingness.length > 0) ||
+                    (Array.isArray(rawInteractive.distributions) && rawInteractive.distributions.length > 0))
+            );
+            var epoch = ++this._renderEpoch;
+            var nextRegistry = createBlobRegistry();
+            var cancelToken = options.cancelToken || undefined;
 
-            if (!tablePngUrl && !distPngUrl) {
-                this.interactiveData = null;
-                this.isPlotCached = false;
-                this.plotCachedAt = 0;
-                this._activePlotKey = "";
-                if (!isSilentPeek) {
-                    this.plotError = this.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
-                    this.$message({
-                        message: this.plotError,
-                        type: "error"
+            return Promise.all([
+                resolvePlotMediaSlot(respData.table_plot_png, respData.table_plot, nextRegistry, { cancelToken: cancelToken }),
+                resolvePlotMediaSlot(respData.distribution_plot_png, respData.distribution_plot, nextRegistry, { cancelToken: cancelToken }),
+            ]).then(function (slots) {
+                if (self._isDestroyed || epoch !== self._renderEpoch) {
+                    nextRegistry.revokeAll();
+                    return false;
+                }
+                var tableSlot = slots[0];
+                var distSlot = slots[1];
+                var anyStale404 = Boolean(tableSlot.stale404 || distSlot.stale404);
+                if (anyStale404 && cached && signature) {
+                    nextRegistry.revokeAll();
+                    deleteCachedPlotResponse(signature).catch(function () {});
+                    if (!isSilentPeek && !options.retriedStale404) {
+                        self.fetchRemoteAnalysis(true, { retriedStale404: true });
+                    }
+                    return false;
+                }
+
+                var tablePngUrl = tableSlot.url || "";
+                var distPngUrl = distSlot.url || "";
+                if (!tablePngUrl && !distPngUrl && !hasInteractive) {
+                    nextRegistry.revokeAll();
+                    if (!isSilentPeek) {
+                        self.clearPlots();
+                        self.plotError = self.$t("views.apps.unsupervised_learning.editing.index.errors.plot_response.title");
+                        self.$message({
+                            message: self.plotError,
+                            type: "error",
+                        });
+                    }
+                    return false;
+                }
+
+                self.revokeAllPanelRegistries(450);
+                if (self._blobRegistry) {
+                    self._blobRegistry.revokeAll(450);
+                }
+                self._blobRegistry = nextRegistry;
+                var nextSvgStore = Object.create(null);
+                if (tableSlot.hasSvg) {
+                    var tableSvgVal = tableSlot.isRef ? tableSlot.svgHash : typeof respData.table_plot === "string" ? respData.table_plot : "";
+                    if (tableSvgVal) {
+                        nextSvgStore.table_plot = tableSvgVal;
+                    }
+                }
+                if (distSlot.hasSvg) {
+                    var distSvgVal = distSlot.isRef ? distSlot.svgHash : typeof respData.distribution_plot === "string" ? respData.distribution_plot : "";
+                    if (distSvgVal) {
+                        nextSvgStore.distribution_plot = distSvgVal;
+                    }
+                }
+                self._svgStore = nextSvgStore;
+
+                var saveHash = isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string"
+                    ? respData.saveObjectHash
+                    : false;
+
+                var nextLoaded = Object.create(null);
+                nextLoaded.interactive = true;
+                if (tablePngUrl) {
+                    nextLoaded.table_plot = true;
+                }
+                if (distPngUrl) {
+                    nextLoaded.distribution_plot = true;
+                }
+                if (options.requestedPanel && options.requestedPanel !== "all") {
+                    nextLoaded[options.requestedPanel] = true;
+                }
+                self._loadedPanels = nextLoaded;
+                if (options.baseParams) {
+                    self._lastAppliedParams = options.baseParams;
+                }
+                self.hasBaseAnalysis = true;
+                self.interactiveData = rawInteractive ? Object.freeze(rawInteractive) : null;
+                self.plot_data = Object.freeze({
+                    table_plot_url: tablePngUrl,
+                    table_plot_has_svg: Boolean(tableSlot.hasSvg),
+                    distribution_plot_url: distPngUrl,
+                    distribution_plot_has_svg: Boolean(distSlot.hasSvg),
+                    saveObjectHash: saveHash,
+                });
+                self.isPlotCached = Boolean(cached);
+                self.plotCachedAt = typeof cachedAt === "number" && isFinite(cachedAt) ? cachedAt : 0;
+                self._activePlotKey = signature || "";
+                self.plotError = "";
+
+                // Preserve user's chosen sub-tab (including Longitudinal Trajectories) if valid; otherwise fall back
+                var currentHasPlot =
+                    self.activeTab === "longitudinal_plot" ||
+                    hasInteractive ||
+                    (self.activeTab === "table_plot" && Boolean(tablePngUrl)) ||
+                    (self.activeTab === "distribution_plot" && Boolean(distPngUrl));
+                if (!currentHasPlot) {
+                    self.$nextTick(function () {
+                        self.activeTab = tablePngUrl ? "table_plot" : "distribution_plot";
                     });
                 }
-                return false;
+                return true;
+            });
+        },
+        mergePanelResponse(panelName, responseData, cached, cacheKey, baseEpoch, panelEpoch, opts) {
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            if (
+                !responseData ||
+                responseData.success !== true ||
+                !responseData.message ||
+                typeof responseData.message !== "object"
+            ) {
+                return Promise.resolve(false);
             }
+            var respData = responseData.message;
+            var rawPng = panelName === "distribution_plot" ? respData.distribution_plot_png : respData.table_plot_png;
+            var rawSvg = panelName === "distribution_plot" ? respData.distribution_plot : respData.table_plot;
+            var panelRegistry = createBlobRegistry();
 
-            this.plotError = "";
-            // Preserve user's chosen sub-tab (including Longitudinal Trajectories) if valid; otherwise fall back
-            var currentHasPlot =
-                this.activeTab === "longitudinal_plot" ||
-                (this.activeTab === "table_plot" && Boolean(tablePngUrl)) ||
-                (this.activeTab === "distribution_plot" && Boolean(distPngUrl));
-            if (!currentHasPlot) {
-                var self = this;
-                this.$nextTick(function() {
-                    self.activeTab = tablePngUrl ? "table_plot" : "distribution_plot";
-                });
+            return resolvePlotMediaSlot(rawPng, rawSvg, panelRegistry, { cancelToken: options.cancelToken }).then(function (slot) {
+                if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                    panelRegistry.revokeAll();
+                    return false;
+                }
+                if (slot.stale404 && cached && cacheKey) {
+                    panelRegistry.revokeAll();
+                    deleteCachedPlotResponse(cacheKey).catch(function () {});
+                    if (!options.retriedStale404) {
+                        self.fetchLazyPanel(panelName, true, { retriedStale404: true });
+                    }
+                    return false;
+                }
+
+                if (self._panelRegistries[panelName] && typeof self._panelRegistries[panelName].revokeAll === "function") {
+                    self._panelRegistries[panelName].revokeAll(450);
+                }
+                self._panelRegistries[panelName] = panelRegistry;
+
+                var merged = Object.assign({}, self.plot_data);
+                merged[panelName + "_url"] = slot.url || "";
+                merged[panelName + "_has_svg"] = Boolean(slot.hasSvg);
+                if (slot.hasSvg) {
+                    var svgVal = slot.isRef ? slot.svgHash : typeof rawSvg === "string" ? rawSvg : "";
+                    if (svgVal) {
+                        self._svgStore[panelName] = svgVal;
+                    }
+                } else {
+                    delete self._svgStore[panelName];
+                }
+                if (!merged.saveObjectHash && isValidPlotPayload(respData.saveObjectHash) && typeof respData.saveObjectHash === "string") {
+                    merged.saveObjectHash = respData.saveObjectHash;
+                }
+
+                self._loadedPanels[panelName] = true;
+                self.plot_data = Object.freeze(merged);
+                self.plotError = "";
+                return true;
+            });
+        },
+        ensureActivePanelLoaded() {
+            if (this._isDestroyed || !this.hasBaseAnalysis || !this._lastAppliedParams || this._isFullFetchInFlight) {
+                return;
             }
-            return true;
+            var targetPanel = this.resolveTargetPanel();
+            if (!targetPanel || targetPanel === "interactive") {
+                return;
+            }
+            if (this._loadedPanels && this._loadedPanels[targetPanel]) {
+                return;
+            }
+            if (this._activeLazyPanel === targetPanel && this.loadingPlot) {
+                return;
+            }
+            this.fetchLazyPanel(targetPanel, false);
+        },
+        fetchLazyPanel(panelName, forceRefresh, opts) {
+            if (!panelName || panelName === "interactive" || !this._lastAppliedParams || this._isDestroyed) {
+                return;
+            }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var baseParams = this._lastAppliedParams;
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: panelName }),
+            };
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var shouldForceRefresh = forceRefresh === true;
+            var effectiveParams = shouldForceRefresh
+                ? {
+                      selectedFileID: queryParams.selectedFileID,
+                      settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
+                  }
+                : queryParams;
+
+            if (this._cancelSource && !this._isFullFetchInFlight) {
+                var prevSource = this._cancelSource;
+                this._cancelSource = null;
+                try {
+                    prevSource.cancel("SUPERSEDED_PANEL");
+                } catch (e) {
+                    // Ignore
+                }
+            }
+            var baseEpoch = this._renderEpoch;
+            var panelEpoch = ++this._panelEpoch;
+            var source = axios.CancelToken.source();
+            this._cancelSource = source;
+            this._activeLazyPanel = panelName;
+            this.loadingPlot = true;
+            this.plotError = "";
+
+            withPlotCache(
+                PLOT_CACHE_ENDPOINT,
+                queryParams,
+                function () {
+                    return fetchOverViewPlot(effectiveParams, { cancelToken: source.token });
+                },
+                { forceRefresh: shouldForceRefresh, userId: userId }
+            )
+                .then(function (cacheResult) {
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    var response = cacheResult && cacheResult.response ? cacheResult.response : null;
+                    var responseData = response && response.data ? response.data : null;
+                    var isCached = Boolean(cacheResult && cacheResult.cached === true);
+                    return self
+                        .mergePanelResponse(panelName, responseData, isCached, cacheKey, baseEpoch, panelEpoch, {
+                            cancelToken: source.token,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                            }
+                        });
+                })
+                .catch(function (error) {
+                    if (axios.isCancel(error)) {
+                        if (panelEpoch === self._panelEpoch && !self._isFullFetchInFlight) {
+                            self._cancelSource = null;
+                            self._activeLazyPanel = "";
+                            self.loadingPlot = false;
+                        }
+                        return;
+                    }
+                    if (self._isDestroyed || baseEpoch !== self._renderEpoch || panelEpoch !== self._panelEpoch) {
+                        return;
+                    }
+                    self._cancelSource = null;
+                    self._activeLazyPanel = "";
+                    self.plotError = (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
+                        type: "error",
+                    });
+                    console.error(error);
+                    self.loadingPlot = false;
+                });
         },
         tryRestoreCachedPlot() {
             if (this._isDestroyed || this.loadingPlot || !this.tabEnabled || this.primaryFileId === null) {
                 return;
             }
-            var queryParams = this.buildQueryParams(true);
-            if (!queryParams) {
+            var baseParams = this.buildQueryParams(true);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var targetPanel = this.resolveTargetPanel();
             var targetFileId = this.primaryFileId;
             var reqSeqAtStart = this._reqSeq;
             var peekSeq = ++this._peekSeq;
-            var cacheKey = buildPlotCacheKey(this.getCacheUserId(), PLOT_CACHE_ENDPOINT, queryParams);
-            if (cacheKey && cacheKey === this._activePlotKey && this.hasRenderedPlots()) {
+            var userId = this.getCacheUserId();
+            var candidatePanels = [targetPanel];
+            if (candidatePanels.indexOf("interactive") === -1) {
+                candidatePanels.push("interactive");
+            }
+            var candidateParams = [];
+            for (var cIdx = 0; cIdx < candidatePanels.length; cIdx++) {
+                candidateParams.push({
+                    panel: candidatePanels[cIdx],
+                    params: {
+                        selectedFileID: baseParams.selectedFileID,
+                        settings: Object.assign({}, baseParams.settings, { panel: candidatePanels[cIdx] }),
+                    },
+                });
+            }
+            candidateParams.push({ panel: "all", params: baseParams });
+
+            var primaryKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, candidateParams[0].params);
+            if (primaryKey && primaryKey === this._activePlotKey && this.hasRenderedPlots()) {
                 return;
             }
-            getCachedPlotResponse(cacheKey)
-                .then((entry) => {
+
+            var tryCandidate = function (idx) {
+                if (idx >= candidateParams.length) {
+                    return Promise.resolve();
+                }
+                var cand = candidateParams[idx];
+                var cKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, cand.params);
+                return getCachedPlotResponse(cKey).then(function (entry) {
                     if (
-                        this._isDestroyed ||
-                        this.loadingPlot ||
-                        peekSeq !== this._peekSeq ||
-                        reqSeqAtStart !== this._reqSeq ||
-                        String(this.primaryFileId) !== String(targetFileId)
+                        self._isDestroyed ||
+                        self.loadingPlot ||
+                        peekSeq !== self._peekSeq ||
+                        reqSeqAtStart !== self._reqSeq ||
+                        String(self.primaryFileId) !== String(targetFileId)
                     ) {
                         return;
                     }
                     if (entry && entry.data) {
-                        this.applyPlotResponse(entry.data, true, entry.cachedAt, cacheKey, true);
+                        return self.applyPlotResponse(entry.data, true, entry.cachedAt, cKey, true, {
+                            requestedPanel: cand.panel,
+                            baseParams: baseParams,
+                        });
                     }
-                })
-                .catch(() => {
-                    // Silent miss — leave empty state untouched
+                    return tryCandidate(idx + 1);
                 });
+            };
+
+            tryCandidate(0).catch(function () {
+                // Silent miss — leave empty state untouched
+            });
         },
-        fetchRemoteAnalysis(forceRefresh) {
-            const queryParams = this.buildQueryParams(false);
-            if (!queryParams) {
+        fetchRemoteAnalysis(forceRefresh, opts) {
+            var baseParams = this.buildQueryParams(false);
+            if (!baseParams) {
                 return;
             }
+            var self = this;
+            var options = opts && typeof opts === "object" ? opts : {};
+            var targetPanel = this.resolveTargetPanel();
+            var queryParams = {
+                selectedFileID: baseParams.selectedFileID,
+                settings: Object.assign({}, baseParams.settings, { panel: targetPanel }),
+            };
 
-            const userId = this.getCacheUserId();
-            const cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
-            const explicitForce = forceRefresh === true;
-            const isReclickOnDisplayedCached = Boolean(
+            var userId = this.getCacheUserId();
+            var cacheKey = buildPlotCacheKey(userId, PLOT_CACHE_ENDPOINT, queryParams);
+            var explicitForce = forceRefresh === true;
+            var isReclickOnDisplayedCached = Boolean(
                 !explicitForce &&
                 this.isPlotCached &&
                 this.hasRenderedPlots() &&
                 cacheKey &&
                 cacheKey === this._activePlotKey
             );
-            const shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
-            const effectiveParams = shouldForceRefresh
+            var shouldForceRefresh = explicitForce || isReclickOnDisplayedCached;
+            var effectiveParams = shouldForceRefresh
                 ? {
                       selectedFileID: queryParams.selectedFileID,
                       settings: Object.assign({}, queryParams.settings, { forceRefresh: true }),
@@ -1435,9 +1799,11 @@ export default {
                 : queryParams;
 
             this.cancelActiveRequest(true);
-            const reqSeq = ++this._reqSeq;
-            const source = axios.CancelToken.source();
+            var reqSeq = ++this._reqSeq;
+            var source = axios.CancelToken.source();
             this._cancelSource = source;
+            this._isFullFetchInFlight = true;
+            this._loadedPanels = Object.create(null);
 
             this.loadingPlot = true;
             this.plotError = "";
@@ -1445,42 +1811,58 @@ export default {
             withPlotCache(
                 PLOT_CACHE_ENDPOINT,
                 queryParams,
-                () => fetchOverViewPlot(effectiveParams, { cancelToken: source.token }),
+                function () {
+                    return fetchOverViewPlot(effectiveParams, { cancelToken: source.token });
+                },
                 { forceRefresh: shouldForceRefresh, userId: userId }
             )
-                .then((cacheResult) => {
-                    if (reqSeq !== this._reqSeq) {
+                .then(function (cacheResult) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
 
                     var response = cacheResult && cacheResult.response ? cacheResult.response : null;
                     var responseData = response && response.data ? response.data : null;
                     var isCached = Boolean(cacheResult && cacheResult.cached === true);
                     var cachedAt = cacheResult && typeof cacheResult.cachedAt === "number" ? cacheResult.cachedAt : 0;
-                    this.applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false);
-                    this.loadingPlot = false;
+                    return self
+                        .applyPlotResponse(responseData, isCached, cachedAt, cacheKey, false, {
+                            cancelToken: source.token,
+                            requestedPanel: targetPanel,
+                            baseParams: baseParams,
+                            retriedStale404: Boolean(options.retriedStale404),
+                        })
+                        .then(function () {
+                            if (!self._isDestroyed && reqSeq === self._reqSeq && !self._isFullFetchInFlight) {
+                                self.loadingPlot = false;
+                                self.ensureActivePanelLoaded();
+                            }
+                        });
                 })
-                .catch((error) => {
+                .catch(function (error) {
                     if (axios.isCancel(error)) {
-                        if (reqSeq === this._reqSeq) {
-                            this._cancelSource = null;
-                            this.loadingPlot = false;
+                        if (reqSeq === self._reqSeq) {
+                            self._cancelSource = null;
+                            self._isFullFetchInFlight = false;
+                            self.loadingPlot = false;
                         }
                         return;
                     }
-                    if (reqSeq !== this._reqSeq) {
+                    if (reqSeq !== self._reqSeq || self._isDestroyed) {
                         return;
                     }
-                    this._cancelSource = null;
-                    this.clearPlots();
-                    this.plotError = (error && error.message) || this.$t("globals.errors.request_general");
-                    this.$message({
-                        message: this.$t("globals.errors.request_general"),
+                    self._cancelSource = null;
+                    self._isFullFetchInFlight = false;
+                    self.clearPlots();
+                    self.plotError = (error && error.message) || self.$t("globals.errors.request_general");
+                    self.$message({
+                        message: self.$t("globals.errors.request_general"),
                         type: "error",
                     });
                     console.error(error);
-                    this.loadingPlot = false;
+                    self.loadingPlot = false;
                 });
         },
         resetSettings() {
@@ -1506,14 +1888,21 @@ export default {
         },
     },
     watch: {
+        bottomBarOpen: function (isOpen) {
+            if (!isOpen && this.drawerSearchQuery) {
+                this.drawerSearchQuery = "";
+            }
+        },
         stageView: function() {
             this.scheduleSaveTabState();
+            this.ensureActivePanelLoaded();
         },
         activeTab() {
             if (!this._suppressSave && this._lastFileId !== null) {
                 this.persistTabStateNow(this._lastFileId);
             }
             this.syncSubTabToUrl();
+            this.ensureActivePanelLoaded();
         },
         settingsForm: {
             handler() {
@@ -1608,6 +1997,120 @@ export default {
         border-top-left-radius: 5px;
         border-top-right-radius: 5px;
     }
+}
+
+.drawer-virtual-wrap {
+    padding: 0 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.drawer-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.drawer-search-input {
+    max-width: 300px;
+}
+
+.drawer-match-count {
+    font-size: 12px;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+}
+
+.drawer-legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 11.5px;
+    color: #475569;
+}
+
+.drawer-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.drawer-empty-state {
+    padding: 28px 16px;
+    text-align: center;
+    color: #909399;
+    font-size: 13px;
+}
+
+.drawer-virtual-list {
+    border: 1px solid #ebeef5;
+    border-radius: 6px;
+    background: #ffffff;
+}
+
+.drawer-col-row {
+    padding: 8px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    box-sizing: border-box;
+    min-height: 84px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+}
+
+.drawer-col-row__head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.drawer-col-row__name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.drawer-col-row__remapped {
+    font-size: 11px;
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+.drawer-col-row__metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+
+.drawer-metric-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 11.5px;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+}
+
+.drawer-metric-label {
+    color: #64748b;
 }
 
 .drawer-cards-grid {
