@@ -89,6 +89,7 @@ import clipboard from "@/utils/clipboard";
 import { readFilesInUserDirectory as ApiReadFilesInUserDirectory } from "@/api/backend";
 import { getOverViewAavailableColumns } from "@/api/plots";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt } from "@/utils/viewState";
+import { dismissAllTooltips } from "@/utils/tooltipGuard";
 
 import tabPane from "./components/tabPane";
 
@@ -250,6 +251,7 @@ export default {
     },
     watch: {
         activeEditingTabName() {
+            dismissAllTooltips();
             if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
                 document.activeElement.blur();
             }
@@ -337,6 +339,7 @@ export default {
         this.syncFromRouteAndLoad();
     },
     deactivated() {
+        dismissAllTooltips();
         this._isActive = false;
         this._skipNextActivate = false;
     },

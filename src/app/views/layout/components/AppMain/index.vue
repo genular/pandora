@@ -13,6 +13,7 @@
 import { mapGetters } from "vuex";
 import { readSessionState, writeSessionState } from "@/utils/viewState";
 import { debounce } from "@/utils/helpers";
+import { dismissAllTooltips, dismissOrphanedTooltips } from "@/utils/tooltipGuard";
 
 var SCROLL_RESTORE_DELAYS = [0, 120, 350, 700, 1200, 1800];
 var SCROLL_CANCEL_KEYS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Spacebar", "Home", "End"];
@@ -45,6 +46,7 @@ export default {
         this.scheduleScrollRestore(this._activeScrollPath, false);
     },
     beforeDestroy() {
+        dismissAllTooltips();
         this.unbindScrollPersistence();
         this.closeLoadingSpinner();
     },
@@ -143,6 +145,7 @@ export default {
             }
             this._scrollEl = el;
             this._onContainerScroll = () => {
+                dismissOrphanedTooltips();
                 if (this._isRestoringScroll) {
                     return;
                 }
@@ -241,6 +244,7 @@ export default {
             if (newPath === oldPath) {
                 return;
             }
+            dismissAllTooltips();
             if (this._debouncedSaveScroll && typeof this._debouncedSaveScroll.clear === "function") {
                 this._debouncedSaveScroll.clear();
             }

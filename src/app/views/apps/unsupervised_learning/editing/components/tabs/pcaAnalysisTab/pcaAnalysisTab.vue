@@ -1292,6 +1292,7 @@ import plotThemes from "@/assets/plots/themes.json";
 
 import waves from "@/directive/waves";
 import responsiveMixin from "@/utils/responsiveMixin";
+import { dismissAllTooltips } from "@/utils/tooltipGuard";
 
 const PLOT_CACHE_ENDPOINT = "/plots/editing/pcaAnalysis/render-plot";
 const EDITING_ROUTE_PATH = "/apps/unsupervised-learning/start-exploration";
@@ -3396,6 +3397,7 @@ export default {
     },
     watch: {
         activePCATabName() {
+            dismissAllTooltips();
             this.saveSubTabChange();
             this.syncSubTabToUrl();
             this.ensureActivePanelLoaded();

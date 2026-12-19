@@ -203,6 +203,7 @@ import axios from "axios";
 import clipboard from "@/utils/clipboard";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, parseIntList } from "@/utils/viewState";
 import { cloneAndTweakQueue } from "@/utils/cloneQueueAction";
+import { dismissAllTooltips } from "@/utils/tooltipGuard";
 
 import { fetchQueueExplorationDetails as ApiFetchQueueExplorationDetails } from "@/api/backend";
 
@@ -406,6 +407,7 @@ export default {
         this.resetExploration();
     },
     deactivated() {
+        dismissAllTooltips();
         this._hasMounted = false;
         this._isActiveView = false;
     },
@@ -958,6 +960,9 @@ export default {
         }
     },
     watch: {
+        activeTabName: function () {
+            dismissAllTooltips();
+        },
         "$route.query.queue": function () {
             if (!this._isActiveView || !this.isOnExplorationRoute()) {
                 return;

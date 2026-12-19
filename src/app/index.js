@@ -31,6 +31,7 @@ import "./routeguard"; // permission control
 import { attemptChunkReload } from "./utils/chunkRecovery";
 import { initTouchScrollableTabs } from "./utils/touchTabs";
 import { initAuthenticatedDownloadHandler } from "./utils/templates";
+import { installTooltipLifecycleGuard } from "./utils/tooltipGuard";
 
 if (typeof window !== "undefined") {
 	if (typeof navigator !== "undefined" && typeof document !== "undefined" && /Android.+Firefox\//i.test(navigator.userAgent)) {
@@ -54,6 +55,7 @@ Vue.use(Element, {
 	size: "small", // set element-ui default size
 	i18n: (key, value) => i18n.t(key, value),
 });
+installTooltipLifecycleGuard(Vue);
 
 Vue.config.productionTip = env_vars.name == "production";
 

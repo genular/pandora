@@ -471,6 +471,7 @@ import { parseTime } from "@/filters";
 import { tableSorting } from "@/utils/helpers";
 import { readSessionState, writeSessionState, replaceRouteQuery, parsePositiveInt, parseIntList } from "@/utils/viewState";
 import { updateExplorationStage, consumePendingExplainFeatures } from "@/utils/closedLoopSession";
+import { dismissAllTooltips } from "@/utils/tooltipGuard";
 
 import subTabPane from "./components/subTabPane";
 import { downloadItemsTemplate } from "@/utils/templates.js";
@@ -1077,6 +1078,7 @@ export default {
         }
     },
     deactivated() {
+        dismissAllTooltips();
         this._isDeactivated = true;
     },
     methods: {
@@ -2868,6 +2870,7 @@ export default {
             }
         },
         activeDatasetSubTabName() {
+            dismissAllTooltips();
             if (this._isHydratingQueue || this._isDeactivated || !this.getActiveQueueId()) {
                 return;
             }
