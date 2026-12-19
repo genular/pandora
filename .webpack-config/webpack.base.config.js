@@ -38,6 +38,26 @@ const prepareMessagesPlugin = require(path.resolve(__dirname, `../src/app/transl
 module.exports = (environment) => {
     // Try to copy env template and add ENV variables to it
     const envTemplateFinal = _.configureEnvironment(environment, argv);
+    let configuredFrontendUrl = "";
+    try {
+        const resolvedEnv = require(path.resolve(envTemplateFinal));
+        if (resolvedEnv && resolvedEnv.server && typeof resolvedEnv.server.frontend === "string") {
+            configuredFrontendUrl = resolvedEnv.server.frontend.trim();
+        }
+    } catch (e) {
+        configuredFrontendUrl = "";
+    }
+    const isPublicFrontendUrl =
+        /^https?:\/\/[^/\s]+/i.test(configuredFrontendUrl) &&
+        !/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(\/|$)/i.test(configuredFrontendUrl);
+    const normalizedPublicOrigin = isPublicFrontendUrl ? configuredFrontendUrl.replace(/\/+$/, "") : "";
+    const socialSiteUrl = normalizedPublicOrigin ? normalizedPublicOrigin + "/" : "https://atomic-lab.org";
+    const socialOgImage = normalizedPublicOrigin
+        ? normalizedPublicOrigin + "/static/favicon/og-card.png?v=3"
+        : "https://raw.githubusercontent.com/genular/pandora/master/static/favicon/og-card.png";
+    const socialTwitterImage = normalizedPublicOrigin
+        ? normalizedPublicOrigin + "/static/favicon/twitter-card.png?v=3"
+        : "https://raw.githubusercontent.com/genular/pandora/master/static/favicon/twitter-card.png";
 
     const config = {
         resolve: {
@@ -189,6 +209,9 @@ module.exports = (environment) => {
             new HtmlWebpackPlugin({
                 title: "PANDORA",
                 template: SRC_DIR + "/index.html",
+                socialSiteUrl: socialSiteUrl,
+                socialOgImage: socialOgImage,
+                socialTwitterImage: socialTwitterImage,
                 minify: {
                     collapseWhitespace: true,
                     removeAttributeQuotes: false,
@@ -214,6 +237,10 @@ module.exports = (environment) => {
                     {
                         from: SRC_DIR + "/../static",
                         to: SRC_DIR + "/../" + output + "/static",
+                    },
+                    {
+                        from: SRC_DIR + "/../static/favicon/favicon.ico",
+                        to: SRC_DIR + "/../" + output + "/favicon.ico",
                     },
                     {
                         from: SRC_DIR + "/humans.txt",

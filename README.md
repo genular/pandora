@@ -1,10 +1,9 @@
 <div align="center">
-    <!-- 
     <p align="center">
-        <a href="https://genular.org" target="_blank">
-            <img width="200" src="https://github.com/genular/pandora/raw/master/.github/static/favicon.png"></a>
+        <a href="https://atomic-lab.org" target="_blank">
+            <img width="160" src="https://github.com/genular/pandora/raw/master/.github/static/favicon.png" alt="PANDORA Logo" />
+        </a>
     </p>
-    -->
     <h1>PANDORA</h1>
     <p align="center">
         <a href="https://crowdin.com/project/genular" alt="Help us translate">

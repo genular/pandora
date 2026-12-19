@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="p-clip">
+      <circle cx="256" cy="256" r="246.0"/>
+    </clipPath>
+    <radialGradient id="p-bg" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#691573"/>
+      <stop offset="100%" stop-color="#4d1063"/>
+    </radialGradient>
+    <linearGradient id="g-tl" x1="15%" y1="15%" x2="90%" y2="95%">
+      <stop offset="0%" stop-color="#fa940d"/>
+      <stop offset="100%" stop-color="#f27222"/>
+    </linearGradient>
+    <linearGradient id="g-tr" x1="85%" y1="15%" x2="10%" y2="95%">
+      <stop offset="0%" stop-color="#f37224"/>
+      <stop offset="100%" stop-color="#fa970a"/>
+    </linearGradient>
+    <linearGradient id="g-ml" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#ef652c"/>
+      <stop offset="100%" stop-color="#f88d15"/>
+    </linearGradient>
+    <linearGradient id="g-mr" x1="100%" y1="50%" x2="0%" y2="50%">
+      <stop offset="0%" stop-color="#ee612d"/>
+      <stop offset="100%" stop-color="#f98e13"/>
+    </linearGradient>
+    <linearGradient id="g-bl" x1="10%" y1="90%" x2="90%" y2="10%">
+      <stop offset="0%" stop-color="#f06829"/>
+      <stop offset="100%" stop-color="#fa9a07"/>
+    </linearGradient>
+    <linearGradient id="g-br" x1="90%" y1="90%" x2="10%" y2="10%">
+      <stop offset="0%" stop-color="#ed602b"/>
+      <stop offset="100%" stop-color="#f9920d"/>
+    </linearGradient>
+    <radialGradient id="g-core-glow" cx="256" cy="256" r="90" gradientUnits="userSpaceOnUse" fx="256" fy="256">
+      <stop offset="0%" stop-color="#ffb300"/>
+      <stop offset="50%" stop-color="#f98c0b"/>
+      <stop offset="100%" stop-color="#ec6824"/>
+    </radialGradient>
+    <radialGradient id="g-core-floor" cx="50%" cy="18%" r="85%">
+      <stop offset="0%" stop-color="#ffb600"/>
+      <stop offset="100%" stop-color="#fa9604"/>
+    </radialGradient>
+  </defs>
+  <g clip-path="url(#p-clip)">
+    <circle cx="256" cy="256" r="246.0" fill="url(#p-bg)"/>
+    <polygon points="256.00,11.23 467.98,133.62 467.98,378.38 256.00,500.77 44.02,378.38 44.02,133.61" fill="#66146e" fill-opacity="0.92"/>
+    <polygon points="230.80,34.80 434.96,123.57 460.17,344.77 281.20,477.20 77.04,388.43 51.83,167.23" fill="#801768" fill-opacity="0.93"/>
+    <polygon points="210.62,59.45 403.53,118.43 448.91,314.98 301.38,452.55 108.47,393.57 63.09,197.02" fill="#9d1862" fill-opacity="0.94"/>
+    <polygon points="194.82,83.24 375.02,116.64 436.20,289.40 317.18,428.76 136.98,395.36 75.80,222.60" fill="#bb1a5e" fill-opacity="0.95"/>
+    <polygon points="182.67,105.65 349.54,117.32 422.87,267.67 329.33,406.35 162.46,394.68 89.13,244.33" fill="#d11d5b" fill-opacity="0.95"/>
+    <polygon points="174.52,125.61 328.18,120.25 409.66,250.63 337.48,386.39 183.82,391.75 102.34,261.37" fill="#df3251" fill-opacity="0.95"/>
+    <polygon points="168.46,143.95 309.26,124.17 396.80,236.21 343.54,368.05 202.74,387.83 115.20,275.79" fill="#e94b45" fill-opacity="0.96"/>
+    <polygon points="143.09,190.81 256.00,125.62 256.00,194.01 202.31,225.00" fill="url(#g-tl)"/>
+    <polygon points="256.00,125.62 368.91,190.81 309.69,225.00 256.00,194.01" fill="url(#g-tr)"/>
+    <polygon points="143.09,321.19 143.09,190.81 202.31,225.00 202.31,287.00" fill="url(#g-ml)"/>
+    <polygon points="368.91,190.81 368.91,321.19 309.69,287.00 309.69,225.00" fill="url(#g-mr)"/>
+    <polygon points="256.00,386.38 143.09,321.19 202.31,287.00 256.00,317.99" fill="url(#g-bl)"/>
+    <polygon points="368.91,321.19 256.00,386.38 256.00,317.99 309.69,287.00" fill="url(#g-br)"/>
+    <polygon points="256.00,194.01 309.69,225.00 309.69,287.00 256.00,317.99 202.31,287.00 202.31,225.00" fill="url(#g-core-glow)"/>
+    <polygon points="202.31,287.00 202.31,225.00 256.00,194.01 256.00,256.00" fill="#000000" fill-opacity="0.06"/>
+    <polygon points="256.00,194.01 309.69,225.00 309.69,287.00 256.00,256.00" fill="#000000" fill-opacity="0.09"/>
+    <polygon points="309.69,287.00 256.00,317.99 202.31,287.00 256.00,256.00" fill="url(#g-core-floor)"/>
+  </g>
+</svg>

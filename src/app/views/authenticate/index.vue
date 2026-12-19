@@ -21,8 +21,11 @@
         <lang-select class="set-language"></lang-select>
         <div class="tabs-container" :class="containerSizeClass">
             <header class="brand-header">
-                <span class="logo-text">PANDORA</span>
-                <p class="logo-subtitle">{{ $t("views.authenticate.index.subtitle") }}</p>
+                <img :src="brandLogo" alt="" class="brand-logo" width="58" height="58" aria-hidden="true" />
+                <div class="brand-header__copy">
+                    <span class="logo-text">PANDORA</span>
+                    <p class="logo-subtitle">{{ $t("views.authenticate.index.subtitle") }}</p>
+                </div>
             </header>
             <div class="action-views">
                 <div
@@ -146,6 +149,7 @@ import responsiveMixin from "@/utils/responsiveMixin";
 import { getSafeRedirect } from "@/utils/viewState";
 import { translateReadinessStage } from "@/utils/i18n";
 import { systemReady as ApiBackendSystemReady } from "@/api/backend";
+import brandLogo from "@/assets/logo/png/logo-mark-128.png";
 
 import { Login, Register, Reset } from "./components";
 
@@ -217,6 +221,7 @@ export default {
     },
     data: function () {
         return {
+            brandLogo: brandLogo,
             loadingWizard: false,
             backendServersError: false,
             prefersReducedMotion: false,
@@ -877,17 +882,34 @@ export default {
     }
 
     .brand-header {
-        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 16px;
         text-align: left;
+    }
+
+    .brand-logo {
+        flex: 0 0 58px;
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        display: block;
+        object-fit: contain;
+        filter: drop-shadow(0 6px 18px rgba(209, 28, 92, 0.42));
+    }
+
+    .brand-header__copy {
+        min-width: 0;
     }
 
     .logo-text {
         display: block;
         font-family: "Reislust", "Helvetica Neue", Helvetica, Arial, sans-serif;
-        font-size: 50px;
-        line-height: 1.08;
+        font-size: 48px;
+        line-height: 1.04;
         color: #ffffff;
-        margin: 0 0 4px;
+        margin: 0 0 3px;
         letter-spacing: 0.02em;
     }
 
@@ -1438,8 +1460,17 @@ export default {
         }
 
         .brand-header {
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
             text-align: center;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
+        }
+
+        .brand-logo {
+            flex: 0 0 50px;
+            width: 50px;
+            height: 50px;
         }
 
         .logo-text {

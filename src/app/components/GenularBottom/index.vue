@@ -49,10 +49,7 @@
             <div slot="title" class="about-hero">
                 <div class="about-hero__left">
                     <div class="about-hero__badge" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
-                            <circle cx="12" cy="12" r="3" fill="#ffffff" />
-                        </svg>
+                        <img :src="brandLogo" alt="" class="about-hero__logo" width="42" height="42" />
                     </div>
                     <div class="about-hero__text">
                         <div class="about-hero__title-row">
@@ -179,12 +176,14 @@
 import { mapMutations } from "vuex";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { isValidServerUrl, sanitizeHtml } from "@/utils/sanitize";
+import brandLogo from "@/assets/logo/png/logo-mark-128.png";
 
 export default {
     name: "GenularBottom",
     mixins: [responsiveMixin],
     data() {
         return {
+            brandLogo: brandLogo,
             centerDialogVisible: false,
         };
     },
@@ -391,27 +390,34 @@ export default {
         justify-content: space-between;
         gap: 12px;
         padding: 18px 20px 18px 22px;
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        background: linear-gradient(135deg, #0f172a 0%, #1d1433 100%);
         border-bottom: 1px solid rgba(148, 163, 184, 0.18);
     }
 
     .about-hero__left {
         display: flex;
         align-items: center;
-        gap: 13px;
+        gap: 14px;
         min-width: 0;
     }
 
     .about-hero__badge {
-        flex: 0 0 38px;
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+        flex: 0 0 42px;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.38);
+    }
+
+    .about-hero__logo {
+        display: block;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        object-fit: contain;
+        filter: drop-shadow(0 4px 12px rgba(209, 28, 92, 0.42));
     }
 
     .about-hero__text {

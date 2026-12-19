@@ -8,10 +8,7 @@
             @click.native="handleBrandClick"
         >
             <span class="sidebar-brand__icon" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" stroke="#ffffff" stroke-width="2.1" stroke-linejoin="round" />
-                    <circle cx="12" cy="12" r="3" fill="#ffffff" />
-                </svg>
+                <img :src="brandLogo" alt="" class="sidebar-brand__logo" width="28" height="28" />
             </span>
             <span v-if="!isCollapse" class="sidebar-brand__wordmark">PANDORA</span>
             <span v-if="!isCollapse" class="sidebar-brand__version">v{{ shortVersion }}</span>
@@ -38,6 +35,7 @@ import GenularBottom from "@/components/GenularBottom";
 import ServerLoad from "@/components/ServerLoad";
 import responsiveMixin from "@/utils/responsiveMixin";
 import { createVisibilityPoller } from "@/utils/visibilityPoll";
+import brandLogo from "@/assets/logo/png/logo-mark-128.png";
 
 export default {
     name: "Sidebar",
@@ -50,6 +48,7 @@ export default {
     },
     data() {
         return {
+            brandLogo: brandLogo,
             currentServerLoad: 0,
         };
     },
@@ -189,12 +188,25 @@ export default {
     flex: 0 0 28px;
     width: 28px;
     height: 28px;
-    border-radius: 7px;
-    background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+    border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+.sidebar-brand__logo {
+    display: block;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 6px rgba(209, 28, 92, 0.35));
+    transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.sidebar-brand:hover .sidebar-brand__logo {
+    transform: scale(1.05);
+    filter: drop-shadow(0 2px 9px rgba(253, 158, 2, 0.42));
 }
 
 .sidebar-brand__wordmark {

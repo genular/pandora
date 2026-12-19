@@ -1,19 +1,30 @@
 {
-    "name": "",
-    "short_name": "",
+    "name": "PANDORA — Data Science Knowledge Discovery",
+    "short_name": "PANDORA",
+    "description": "Open-source biomedical machine learning, multi-omics analysis, and knowledge discovery platform by aTomic Lab.",
+    "start_url": "/",
+    "scope": "/",
     "icons": [
         {
-            "src": "/static/favicon/android-chrome-192x192.png?v=1",
+            "src": "/static/favicon/android-chrome-192x192.png?v=3",
             "sizes": "192x192",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
         },
         {
-            "src": "/static/favicon/android-chrome-512x512.png?v=1",
+            "src": "/static/favicon/android-chrome-512x512.png?v=3",
             "sizes": "512x512",
-            "type": "image/png"
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/static/favicon/android-chrome-maskable-512x512.png?v=3",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ],
-    "theme_color": "#ffffff",
-    "background_color": "#ffffff",
+    "theme_color": "#0f172a",
+    "background_color": "#0f172a",
     "display": "standalone"
 }
